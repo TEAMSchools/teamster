@@ -11,7 +11,7 @@ description: >-
 
 ## Phase 1: Collect data
 
-Run [`scripts/day2_collect.py`](scripts/day2_collect.py) — it runs all 17 steps
+Run [`scripts/day2_collect.py`](scripts/day2_collect.py) — it runs all 18 steps
 (Dagster GraphQL with a 1Password-issued token, GCP REST with ADC) and writes a
 single artifact to `.claude/scratch/day2.json`. No subagent dispatch.
 
@@ -42,7 +42,8 @@ Output shape:
   "step_14_queued_runs": {"runs": [...], "stuckCount": N},
   "step_15_backfills":   {"requested": [...], "failed": [...]},
   "step_16_asset_checks":{"totalChecks": N, "failedCount": N, "inWindow_error": [...], "inWindow_warn": [...], "stale_error": [...], "stale_warn": [...]},
-  "step_17_degraded_assets":{"totalAssets": N, "degradedCount": N, "inWindowCount": N, "staleCount": N, "degraded": [{"asset":..., "latestRunId":..., "latestRunEndTime":..., "materializationType":"view|table|...|null"}], "byRun": [{"runId":..., "endTime":..., "endTimeEt":"...", "inWindow": bool, "count":N, "byMaterializationType":{"view": N, "non-dbt": N}, "assets":[...]}]}
+  "step_17_degraded_assets":{"totalAssets": N, "degradedCount": N, "inWindowCount": N, "staleCount": N, "degraded": [{"asset":..., "latestRunId":..., "latestRunEndTime":..., "materializationType":"view|table|...|null"}], "byRun": [{"runId":..., "endTime":..., "endTimeEt":"...", "inWindow": bool, "count":N, "byMaterializationType":{"view": N, "non-dbt": N}, "assets":[...]}]},
+  "step_18_dagster_alerts":{"notifications": [{"policy":..., "kind":"JobRunAlertNotification|AssetAlertNotification|TickAlertNotification|...", "sendTimeEt":"...", "status":..., "eventTypes":[...], "subjects":["<job|asset key|location/instigator>"], "runId":..., "errorMessage":...}], "disabledPolicies": [{"name":..., "eventTypes":[...]}], "unhandledKinds": [...], "truncatedPolicies": [...]}
 }
 ```
 
@@ -80,8 +81,13 @@ Run classification (`step_01_failed_runs.failures[].category`) is one of:
 `Preemption/Interrupt`, `Node OOM/eviction`, `Scheduling failure`,
 `K8s API failure`, `Backoff limit`, `Step preempt-hang`, `BigQuery transient`,
 `Network/SSH`, `Connection failure`, `Infra timeout`, `K8s pre-start kill`,
-`Max runtime`, `Code error`, `Unclassified`. Phase 2 may reclassify based on
-cross-signal context; see _Reclassify_ in Phase 2.
+`Max runtime`, `Code error`, `Unclassified`. The collector moves an
+`Unclassified` run whose own pod has a `Preempted`/`Preempting` (or
+`Evicted`/`OOMKilling`) step 10 event to `Preemption/Interrupt` (or
+`Node OOM/eviction`) and records the reason in `podEventReason`; such runs
+usually end "marked as failed from outside the execution context" with no other
+message. Phase 2 may reclassify further based on cross-signal context; see
+_Reclassify_ in Phase 2.
 
 - `BigQuery transient`: BigQuery failed the job itself (`internalError`,
   `backendError`). dbt never resubmits a failed job, since `job_retries` covers
@@ -305,7 +311,14 @@ missing warn and defense as an Action, not only the data fix.
 
 **Alerts**: `step_11_alerts.alerts` goes in the timeline. `priorDay` holds
 alerts opened in the 24 hours before the window; list them in a separate note
-under Impact, and check whether one caused a failure inside the window.
+under Impact, and check whether one caused a failure inside the window. Step 11
+is GCP Monitoring only. What Dagster+ sent to #dagster-alerts is
+`step_18_dagster_alerts.notifications`: put the first notification per incident
+in the timeline, and say in Impact which failures alerted and which did not.
+Never report "no alert" from step 11 alone. A failure with no notification and a
+policy in `disabledPolicies` whose `eventTypes` cover it is an Action. A
+non-empty `unhandledKinds` or `truncatedPolicies` means the list is incomplete:
+do not claim a failure went unalerted until that gap is closed.
 
 **Retry SUCCESS is not definitive for a dbt `table` model killed by
 `max_runtime` mid-query.** dbt cancels its open BigQuery jobs on SIGINT, but
@@ -334,8 +347,9 @@ seen before the window; leave it out of the report.
   blocked run). These are blocking data-quality failures.
 - **`inWindow_warn`** entries → Emerging Issues, grouped by check name. The
   `avro_schema_valid` checks belong here — surface the affected asset list and
-  the `extras` metadata; recommend either schema update (real new fields) or
-  allowlist (vendor positional fillers).
+  the `extras` metadata; recommend declaring each extra in the library Pydantic
+  model. The check already skips `filler_<number>` extras when the schema has a
+  `filler` field (_Avro schema validation_ in `src/teamster/CLAUDE.md`).
 - **`stale_error` / `stale_warn`** entries → Emerging Issues, labeled stale with
   last-run timestamp. Treat the same way you'd treat a stale error group:
   cleanup candidate, not active incident.
