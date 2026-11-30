@@ -690,6 +690,8 @@ typed on the BM Goals sheet. `int_assessments__dibels_benchmark_goals` matches
 the sheet's school name to the short name on the locations sheet. A name that
 matches no school is left out of the dimension, and the `not_null` warning test
 on the intermediate's `location_key` lists it. Fix the name on the sheet.
+`dim_dibels_benchmark_region_goals` takes its region from the matched schools
+the same way, and links to `dim_regions`.
 
 The region figures on the BM Goals sheet repeat on every school row of a region.
 `dim_dibels_benchmark_region_goals` projects them to one row per region, grade

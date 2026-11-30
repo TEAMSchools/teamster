@@ -3,7 +3,7 @@ with
     region_goals as (
         select distinct
             academic_year,
-            region,
+            business_unit_code,
             assessment_grade_int,
             `period`,
             benchmark_goal_season,
@@ -15,17 +15,20 @@ with
             n_admin_season_region_gl_at_above_expected,
             n_admin_season_region_gl_at_above_gap,
         from {{ ref("int_assessments__dibels_benchmark_goals") }}
+        -- a sheet school name that matches no school carries no region
+        where business_unit_code is not null
     )
 
 select
     {{
         dbt_utils.generate_surrogate_key(
-            ["academic_year", "region", "assessment_grade_int", "period"]
+            ["academic_year", "business_unit_code", "assessment_grade_int", "period"]
         )
     }} as dibels_benchmark_region_goal_key,
 
+    {{ region_key("business_unit_code") }} as region_key,
+
     academic_year,
-    region,
     grade_goal,
     grade_range_goal,
 

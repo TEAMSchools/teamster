@@ -19,6 +19,7 @@ select
     g.n_admin_season_region_gl_at_above_gap,
 
     l.location_key,
+    l.business_unit_code,
 from {{ ref("stg_google_sheets__dibels_bm_goals") }} as g
 left join
     {{ ref("stg_google_sheets__people__locations") }} as l

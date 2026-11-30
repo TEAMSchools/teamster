@@ -18,8 +18,8 @@ models:
       - name: dibels_benchmark_region_goal_key
         data_type: string
         description: >-
-          Surrogate key over academic year, region, grade and administration.
-          Primary key.
+          Surrogate key over academic year, the region's business unit code,
+          grade and administration. Primary key.
         constraints:
           - type: primary_key
             warn_unsupported: false
@@ -31,10 +31,14 @@ models:
       - name: academic_year
         data_type: int64
         description: Starting calendar year of the school year.
-      - name: region
+      - name: region_key
         data_type: string
-        description: >-
-          The city form of the region, Newark, Camden, Miami or Paterson.
+        description: Region the goal applies to. FK to dim_regions.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_regions')
+              to_columns: [region_key]
       - name: grade_level
         data_type: int64
         description: Grade of the assessment as an integer, kindergarten as 0.
