@@ -288,7 +288,7 @@ Dashboard's refresh; both schedules live in the spine's yml and
 
 - [ ] **Step 4: Check the cron is not after the dashboard refresh**
 
-`rg -n -A14 'name: literacy_dashboard' src/dbt/kipptaf/models/exposures/tableau.yml | rg cron`
+`rg -n -A20 'name: literacy_dashboard' src/dbt/kipptaf/models/exposures/tableau.yml | rg cron`
 
 Expected: `0 5 * * *`. If it differs, set the intermediate's tick 1 hour earlier
 than it and say so in the PR.

@@ -5,6 +5,11 @@
 > superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.
 
+> **Parked pending #6475.** The code this plan produced is on branch
+> `anthonygwalters/refactor/claude-dibels-roster-off-spine`, with no PR. Work
+> from that branch, not the worktree and branch named under _Global
+> Constraints_.
+
 **Goal:** `int_students__dibels_participation_roster` stops reading
 `int_extracts__student_enrollments_subjects`, with no change to its rows beyond
 refresh timing, so a mart can read the roster and the 2 criteria models.

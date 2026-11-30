@@ -468,3 +468,13 @@ What that means for this design:
   that matches the dashboard has the same property. Say so in its description.
 - The counts in #6475 were measured before #6499. Measure them again before that
   decision is made.
+
+## Revision 2026-11-30: the dashboard repeats a row for one reason only
+
+Under _Where the facts cannot match the dashboard_, the _Repeated rows_ entry
+names 2 causes. Only one happens. The dashboard model keeps one enrollment stint
+per student and administration, so overlapping stints do not repeat a row. A row
+repeats only when a student sat a Benchmark measure at 2 grades. Do not write a
+drift-test exception for overlapping stints.
+
+The issue for the Step 0 decision is #6475.

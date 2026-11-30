@@ -974,10 +974,11 @@ group by academic_year, model_type
 ### The roster's actual count is arbitrary when a round's scores disagree
 
 `int_amplify__all_assessments` repeats `actual_row_count` on every scored row of
-a round. For a rare student and round, those rows carry two different values.
-The roster keeps one row per round with a pick ordered by enrollment exit date
-only, so which value survives can change from one read to the next, and
-`round_test_status` can change with it. Start from how `actual_row_count` is
+a round. The roster keeps one row per round with a pick ordered by enrollment
+exit date only. When a round's rows carry two different values, which value
+survives can change from one read to the next, and `round_test_status` can
+change with it. The query below lists the rounds affected, and returns no rows
+when none is. For a round it returns, start from how `actual_row_count` is
 counted in `int_amplify__all_assessments`.
 
 ```sql
