@@ -5,20 +5,23 @@ views:
       Assessments), NJ and FL state tests, and vendor diagnostics (i-Ready,
       DIBELS, STAR), one row per student x assessment x administration x
       response type. Enrollment-scoped: a score appears only if it resolves to a
-      section enrollment. pct_proficient is the headline, on a common scale
-      across sources, though the mastery bar behind it differs by source;
-      scale_score is null for Illuminate and Focus Assessments rows and
-      percent_correct is null for every other source. response_type splits
-      scores into overall, standard and group rows: standard covers Illuminate
-      and Focus Assessments, and group covers Illuminate, i-Ready and DIBELS.
-      There is no growth measure. The Date members resolve for every source but
-      read different dates: the administration date for Illuminate, Focus
-      Assessments and college, the test date for state tests and vendor
-      diagnostics, so a cross-source date cut mixes the two. Filter
-      assessment_date, not date_day, for a single date or a date range: it reads
-      only the matching months of the fact, while date_day reads every month.
-      Use academic_year_label for school-year filters. Contains direct student
-      identifiers; see access_policy for PII gating.
+      section enrollment. Internal assessments cover tagged assessments only
+      (those with a module type), and leave out students in an out-of-district
+      placement, whose state and vendor scores stay. pct_proficient is the
+      headline, on a common scale across sources, though the mastery bar behind
+      it differs by source; scale_score is null for Illuminate and Focus
+      Assessments rows and percent_correct is null for every other source.
+      response_type splits scores into overall, standard and group rows:
+      standard covers Illuminate and Focus Assessments, and group covers
+      Illuminate, i-Ready and DIBELS. There is no growth measure. The Date
+      members resolve for every source but read different dates: the
+      administration date for Illuminate, Focus Assessments and college, the
+      test date for state tests and vendor diagnostics, so a cross-source date
+      cut mixes the two. Filter assessment_date, not date_day, for a single date
+      or a date range: it reads only the matching months of the fact, while
+      date_day reads every month. Use academic_year_label for school-year
+      filters. Contains direct student identifiers; see access_policy for PII
+      gating.
 
     cubes:
       - join_path: student_assessment_scores

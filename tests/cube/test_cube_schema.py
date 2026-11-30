@@ -979,14 +979,24 @@ def test_staff_pii_members_are_only_exposed_behind_staff_pii_groups() -> None:
     )
 
 
-# Refs #6417: the DDI Suite owner decided unscored assessments do not count.
-@pytest.mark.parametrize("level", ["grade", "school", "region"])
-def test_goal_helpers_skip_unscored_rows(level: str) -> None:
-    """A goal measure takes its goal only from rows pct_proficient counts.
+# Refs #6417, #6415: the DDI Suite owner decided unscored assessments do not
+# count, and the goal measures cover internal assessments only.
+@pytest.mark.parametrize(
+    "helper",
+    [
+        "_max_grade_goal_differentiated",
+        "_max_school_goal_differentiated",
+        "_max_region_goal_differentiated",
+        "_sum_proficient_internal",
+        "_count_scored_internal",
+    ],
+)
+def test_goal_helpers_read_scored_internal_rows(helper: str) -> None:
+    """Every goal-measure helper reads only scored internal-assessment rows.
 
-    The DDI Suite drops unscored rows before it takes the goal, so an unscored
-    assessment that carries a goal must not set the goal for a slice whose rate
-    comes from other assessments.
+    Goal and rate come from the same rows: count_scored's rows, narrowed to
+    internal assessments. An unscored assessment cannot set the goal, and a
+    state test or vendor diagnostic in the slice moves neither goal nor rate.
     """
     members = _members(_cube_docs()["student_assessment_scores"])
 
@@ -995,4 +1005,20 @@ def test_goal_helpers_skip_unscored_rows(level: str) -> None:
 
     scored = filter_set("count_scored")
     assert "{CUBE}.is_mastery IS NOT NULL" in scored
-    assert filter_set(f"_max_{level}_goal_differentiated") == scored
+    internal = _norm("{student_assessments.is_internal_assessment} IS TRUE")
+    assert filter_set(helper) == scored | {internal}
+
+
+def test_goal_measures_use_internal_rate() -> None:
+    """No goal measure compares its goal with the all-source pct_proficient."""
+    members = _members(_cube_docs()["student_assessment_scores"])
+    goal_measures = [
+        "grade_goal_distance",
+        "school_goal_distance",
+        "region_goal_distance",
+        "grade_goal_status",
+    ]
+    for name in goal_measures:
+        sql = members[name]["sql"]
+        assert "{_pct_proficient_internal}" in sql, name
+        assert "{pct_proficient}" not in sql, name
