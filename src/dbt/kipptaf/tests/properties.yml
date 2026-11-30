@@ -163,6 +163,18 @@ data_tests:
     config:
       severity: error
 
+  - name: test_int_finalsite__status_report_unpivot_window_year_newer_file
+    description: >-
+      Finalsite enrollment records in a FRESH window year that appear only in an
+      export file newer than the one FRESH reads that year from. FRESH reads a
+      year from its own file once that file has rows, and from the recruitment
+      year's file until then, so a record listed here is missing from the
+      dashboard. Usually it means Finalsite has started the next year's export
+      and the file is not loading yet -- check the status_report partitions in
+      Dagster. Records that sit only in an older file are not listed.
+    config:
+      severity: warn
+
   - name: test_int_surveys__manager_survey_details__terms_coverage
     description: >-
       Warns when int_surveys__manager_survey_details has a
