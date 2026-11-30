@@ -47,6 +47,10 @@ with
                 sr.job_function in ('Teacher', 'Teacher in Residence'), false
             ) as is_teacher,
 
+            coalesce(
+                sca.staff_observations_scope = 'teaching_staff', false
+            ) as has_teaching_staff_observations_scope,
+
             /* ADP records some Associate Directors at staff level */
             if(
                 sr.job_function = 'KTAF or Regional Staff'
@@ -90,6 +94,9 @@ with
             and sr.home_work_location_dagster_code_location = tgl._dbt_source_project
             and tgl.academic_year = {{ var("current_academic_year") }}
             and tgl.grade_level_rank = 1
+        left join
+            {{ ref("dim_staff_cube_access") }} as sca
+            on sr.google_email = sca.google_email
         where sr.home_work_location_dagster_code_location != 'kipppaterson'
     ),
 
@@ -130,8 +137,8 @@ with
 
             sr.tier = 'School Leader' as is_school_admin,
 
-            sr.tier
-            in ('Assistant School Leaders', 'Deans') as is_school_assistant_admin,
+            sr.tier in ('Assistant School Leaders', 'Deans')
+            or sr.has_teaching_staff_observations_scope as is_school_assistant_admin,
 
             sr.tier in (
                 'Chief Level',

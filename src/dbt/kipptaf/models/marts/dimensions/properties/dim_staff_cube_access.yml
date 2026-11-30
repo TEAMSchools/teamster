@@ -219,7 +219,11 @@ models:
 
       - name: staff_observations_scope
         data_type: string
-        description: Staff observation field visibility (same vocabulary).
+        description: >-
+          Staff observation field visibility (same vocabulary). A scope that
+          includes all teaching staff (teaching_staff) also makes the person a
+          School Assistant Admin in Grow at their home school; every other value
+          leaves their Grow roles as their ADP job sets them.
         data_tests:
           - not_null
           - accepted_values:
