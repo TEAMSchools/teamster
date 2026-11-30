@@ -1001,6 +1001,10 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          ai_context: >-
+            Filter assessment_family = internal when you show pct_proficient
+            beside it, so the rate matches the one this distance uses.
 
       - name: school_goal_distance
         description: >-
@@ -1016,6 +1020,10 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          ai_context: >-
+            Filter assessment_family = internal when you show pct_proficient
+            beside it, so the rate matches the one this distance uses.
 
       - name: region_goal_distance
         description: >-
@@ -1031,6 +1039,10 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          ai_context: >-
+            Filter assessment_family = internal when you show pct_proficient
+            beside it, so the rate matches the one this distance uses.
 
       - name: grade_goal_status
         description: >-
@@ -1050,6 +1062,10 @@ cubes:
           END
         type: string
         public: true
+        meta:
+          ai_context: >-
+            Filter assessment_family = internal when you show pct_proficient
+            beside it, so the rate matches the one this status uses.
 
     pre_aggregations:
       # Rollup on the additive proficiency primitives. A rollup serves a query
