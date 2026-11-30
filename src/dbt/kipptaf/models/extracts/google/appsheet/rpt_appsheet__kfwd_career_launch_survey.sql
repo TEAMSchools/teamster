@@ -20,6 +20,7 @@ with
             r.contact_expected_college_graduation as expected_college_grad_date,
             r.contact_owner_name as contact_owner,
             r.contact_postsec_advisor as postsec_advisor,
+            r.contact_postsec_advisor_name as postsec_advisor_name,
             r.contact_current_college_cumulative_gpa_source
             as current_college_cumulative_gpa_source,
 
@@ -110,7 +111,7 @@ select
     if(
         r.advising_provider = 'KIPP NYC',
         'Collab',
-        coalesce(r.postsec_advisor, 'No postsec advisor assigned')
+        coalesce(r.postsec_advisor_name, 'No postsec advisor assigned')
     ) as advisor,
 from roster as r
 left join current_enrollment as ce on r.contact_id = ce.student
