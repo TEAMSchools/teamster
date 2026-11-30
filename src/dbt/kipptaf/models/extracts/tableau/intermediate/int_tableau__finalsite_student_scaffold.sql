@@ -1,4 +1,6 @@
 with
+    -- keep in sync with the copy in
+    -- test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file
     window_year_files as (
         select
             enrollment_academic_year,

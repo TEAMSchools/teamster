@@ -163,15 +163,28 @@ data_tests:
     config:
       severity: error
 
-  - name: test_int_finalsite__status_report_unpivot_window_year_newer_file
+  - name: test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file
     description: >-
-      Finalsite enrollment records in a FRESH window year that appear only in an
-      export file newer than the one FRESH reads that year from. FRESH reads a
-      year from its own file once that file has rows, and from the recruitment
-      year's file until then, so a record listed here is missing from the
-      dashboard. Usually it means Finalsite has started the next year's export
-      and the file is not loading yet -- check the status_report partitions in
-      Dagster. Records that sit only in an older file are not listed.
+      Finalsite enrollment records in a FRESH window year that FRESH is not
+      reading. FRESH reads a year from its own export file once that file has
+      rows, and from the recruitment year's file until then. A record listed
+      here sits in an earlier file of the window and is missing from the file
+      its year is read from, so it has dropped off the dashboard. It fires when
+      Finalsite starts the next year's export with only part of that year's
+      records -- compare the two status_report files and ask SRE whether the
+      missing records should carry over. Files older than the recruitment year
+      are ignored.
+    config:
+      severity: warn
+
+  - name: test_int_finalsite__status_report_unpivot_window_year_school_unmapped
+    description: >-
+      Finalsite records in a FRESH window year whose assigned school has no
+      PowerSchool school id in the locations sheet. Those records resolve to "No
+      School Assigned" and have no row to land on in Progress to Goals, so their
+      students are missing from the school's counts. Returns one row per year,
+      region and Finalsite school name. Fix it in the locations sheet -- add the
+      school's PowerSchool id. A school opening next year is the usual cause.
     config:
       severity: warn
 

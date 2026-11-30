@@ -366,11 +366,17 @@ one file, chosen in its `window_year_files` CTE:
 The home file is the complete one for its year, so next year is read from the
 recruitment year's file until Finalsite starts next year's export, then from its
 own file. On the day that file first loads, next-year rows switch to it; if the
-first file is partial, next-year counts dip until it fills. A record that sits
-only in a newer file than the one its year is read from is missing from the
-dashboard, and
-`test_int_finalsite__status_report_unpivot_window_year_newer_file` (warn) lists
-it. Records that sit only in an older file are skipped and not listed.
+first file is partial, next-year counts dip until it fills. A record that is
+still in the recruitment year's file and missing from the file its year is read
+from has dropped off the dashboard, and
+`test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file`
+(warn) lists it. Records that sit only in a file older than the recruitment year
+are skipped and not listed.
+
+A record whose assigned school has no PowerSchool id in the locations sheet
+resolves to "No School Assigned" and reaches no Progress to Goals row.
+`test_int_finalsite__status_report_unpivot_window_year_school_unmapped` (warn)
+lists those schools; a school opening next year is the usual cause.
 
 The status crosswalk holds config for exactly one academic year at a time,
 guarded by `test_stg_google_sheets__finalsite__status_crosswalk_single_year`
