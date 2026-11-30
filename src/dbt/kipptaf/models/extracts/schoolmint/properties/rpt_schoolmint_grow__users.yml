@@ -197,6 +197,7 @@ unit_tests:
         format: sql
         rows: |
           select
+              cast(null as string) as staff_key,
               cast(null as string) as google_email,
               cast(null as string) as staff_observations_scope
           from unnest([1])
@@ -310,6 +311,7 @@ unit_tests:
         format: sql
         rows: |
           select
+              cast(null as string) as staff_key,
               cast(null as string) as google_email,
               cast(null as string) as staff_observations_scope
           from unnest([1])
@@ -436,6 +438,7 @@ unit_tests:
         format: sql
         rows: |
           select
+              cast(null as string) as staff_key,
               cast(null as string) as google_email,
               cast(null as string) as staff_observations_scope
           from unnest([1])
@@ -590,6 +593,7 @@ unit_tests:
         format: sql
         rows: |
           select
+              cast(null as string) as staff_key,
               cast(null as string) as google_email,
               cast(null as string) as staff_observations_scope
           from unnest([1])
@@ -777,6 +781,7 @@ unit_tests:
         format: sql
         rows: |
           select
+              cast(null as string) as staff_key,
               cast(null as string) as google_email,
               cast(null as string) as staff_observations_scope
           from unnest([1])
@@ -904,6 +909,7 @@ unit_tests:
         format: sql
         rows: |
           select
+              cast(null as string) as staff_key,
               cast(null as string) as google_email,
               cast(null as string) as staff_observations_scope
           from unnest([1])
@@ -1040,6 +1046,7 @@ unit_tests:
         format: sql
         rows: |
           select
+              cast(null as string) as staff_key,
               cast(null as string) as google_email,
               cast(null as string) as staff_observations_scope
           from unnest([1])
@@ -1208,6 +1215,7 @@ unit_tests:
         format: sql
         rows: |
           select
+              cast(null as string) as staff_key,
               cast(null as string) as google_email,
               cast(null as string) as staff_observations_scope
           from unnest([1])
@@ -1355,21 +1363,26 @@ unit_tests:
       School Assistant Admin even when their ADP tier gives no role (601), and
       an AP by tier with the same scope gets the role once, not twice (604).
       all_in_scope (602), reporting_chain (603), and a person with no mart row
-      (605) keep the roles ADP gives them, here none.
+      (605) keep the roles ADP gives them, here none. A second mart row that
+      shares 601's email under another staff key (999) must not duplicate 601,
+      so the join is on staff_key, not email.
     model: rpt_schoolmint_grow__users
     given:
       - input: ref('dim_staff_cube_access')
         format: sql
         rows: |
           select
+              to_hex(md5('601')) as staff_key,
               'u601@example.org' as google_email,
               'teaching_staff' as staff_observations_scope
           union all
-          select 'u602@example.org', 'all_in_scope'
+          select to_hex(md5('602')), 'u602@example.org', 'all_in_scope'
           union all
-          select 'u603@example.org', 'reporting_chain'
+          select to_hex(md5('603')), 'u603@example.org', 'reporting_chain'
           union all
-          select 'u604@example.org', 'teaching_staff'
+          select to_hex(md5('604')), 'u604@example.org', 'teaching_staff'
+          union all
+          select to_hex(md5('999')), 'u601@example.org', 'reporting_chain'
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
