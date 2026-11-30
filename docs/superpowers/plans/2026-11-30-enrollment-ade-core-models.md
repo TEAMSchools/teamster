@@ -87,14 +87,15 @@ plan.
 
 ## Prerequisites (need the user)
 
-1. **Rules sheet location.** Ask which existing data-team spreadsheet gets a new
-   tab, named `src_finance__ade_rules`, holding a named range of the same name
-   over the table. Pick one already listed in
-   `models/google/sheets/sources-external.yml`, so the BigLake connection and
-   the Drive sensor can already read it. Do not use the Finance & Accounting
-   sheet: the data team cannot edit it. Once the user names it, create the tab
-   and named range with the Google Sheets connector and enter these rows
-   (headers exactly as shown):
+1. **Rules sheet (done 2026-11-30).** The rules live on the
+   `ADE Attrition Rules` tab of the Finance & Accounting spreadsheet
+   (`https://docs.google.com/spreadsheets/d/1yCW2pmQYwLQuTel72QWCyq83qlyQEemYbONLPAIvy7c`),
+   the same URI as `src_google_sheets__finance__enrollment_targets`, so access
+   is already set up. The named range `src_finance__ade_rules` covers columns A
+   to H with open-ended rows. Because the tabs share a spreadsheet, an edit to
+   any of them re-runs every tab's asset; that is cheap here. The tab holds
+   these rows, with headers exactly as shown, and `full_year_credit_date`
+   formatted `yyyy-mm-dd`:
 
    | region   | academic_year | rounding_rule | rounding_status | status_as_of_rule | self_contained_handling | full_year_credit_date           | notes                                                                                                                       |
    | -------- | ------------- | ------------- | --------------- | ----------------- | ----------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
