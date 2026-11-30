@@ -261,8 +261,9 @@ with
             ) as measure_standard_round_verdicts,
 
             -- one PM score can sit under two grades; the row at the enrolled
-            -- grade wins
-            row_number() over (
+            -- grade wins. rank, not row_number: rows that repeat for any other
+            -- reason tie at 1 and reach the grain test
+            rank() over (
                 partition by
                     s.academic_year,
                     s.student_number,
@@ -271,7 +272,8 @@ with
                     e.expected_measure_standard
                 order by
                     if(a.assessment_grade_int = s.grade_level, 1, 0) desc,
-                    a.client_date desc
+                    a.client_date desc,
+                    a.assessment_grade_int desc
             ) as rn_sitting,
         from enrollments as s
         inner join

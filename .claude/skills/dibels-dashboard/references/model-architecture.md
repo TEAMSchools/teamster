@@ -534,8 +534,10 @@ matches the dashboard row for row. Change one and you must change the other.
 - When `int_assessments__dibels_aimline_expected_tests__matches_dashboard`
   fires, read its stored rows first: `dashboard_only` and `intermediate_only`
   point at a gate, filter or stint-pick change; `value_differs` at a column
-  expression; `dashboard_two_values` at a new fan-out on the dashboard side. Fix
-  the side that changed. Do not narrow the compared columns.
+  expression; `dashboard_two_values` at a key the dashboard holds in two
+  versions -- first the repeated score rows carrying different scores at the two
+  grades, then a new fan-out. Fix the side that changed. Do not narrow the
+  compared columns.
 - The round and season windows in the intermediate run before the row pick, on
   purpose. Moving them after the pick corrects `measure_standard_round_verdicts`
   for the few students with a repeated score row and breaks the match with the
@@ -543,7 +545,8 @@ matches the dashboard row for row. Change one and you must change the other.
   `int_amplify__all_assessments`, on both sides at once.
 - The test casts `goal` and `aimline_season_student_goal` to float64 on the
   intermediate side. The dashboard's union widens them, and JSON renders a
-  fractional NUMERIC as a string, so without the cast every Maze row differs.
+  fractional NUMERIC as a string, so without the cast every row with a
+  fractional goal differs.
 
 ## Filtering PM rows: `assessment_type` and `model_type` say the same thing
 
