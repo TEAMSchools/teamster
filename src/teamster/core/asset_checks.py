@@ -28,8 +28,8 @@ def check_avro_schema_valid(
 
     extras = record_fields - schema_fields
     if "filler" in schema_fields:
-        # Vendor spacer columns that FILLER_FIELD (collegeboard and pearson
-        # library schemas) folds into one `filler` field.
+        # Vendor spacer columns that a schema's FILLER_FIELD folds into one
+        # `filler` field.
         extras = {k for k in extras if not re.fullmatch(r"filler_\d+", k)}
 
     return AssetCheckResult(
