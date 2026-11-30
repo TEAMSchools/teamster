@@ -18,6 +18,22 @@ models:
           config:
             severity: error
     columns:
+      - name: location_key
+        data_type: string
+        description: >-
+          Location key of the school, matched on the sheet's school name against
+          the short name on the locations sheet. Null when the sheet's school
+          name matches no school there, which drops the row from
+          dim_dibels_benchmark_school_goals. Fix it by correcting the school
+          name on the BM Goals tab.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: school_id
+        data_type: int64
+        description: >-
+          School number of the matched school. Null when location_key is null.
       - name: academic_year
         data_type: int64
         description: >-

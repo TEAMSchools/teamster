@@ -2,9 +2,10 @@ models:
   - name: dim_dibels_benchmark_school_goals
     description: >-
       DIBELS Benchmark goal counts for a school. One row per academic year,
-      region, school, grade and Benchmark administration, for all students. The
-      region's goal and counts for the same grade and administration are in
-      dim_dibels_benchmark_region_goals.
+      school, grade and Benchmark administration, for all students. The region's
+      goal and counts for the same grade and administration are in
+      dim_dibels_benchmark_region_goals. A goal-sheet row whose school name
+      matches no school is left out.
     config:
       materialized: table
       meta:
@@ -18,7 +19,7 @@ models:
       - name: dibels_benchmark_school_goal_key
         data_type: string
         description: >-
-          Surrogate key over academic year, region, school, grade and
+          Surrogate key over academic year, school number, grade and
           administration. Primary key.
         constraints:
           - type: primary_key
@@ -31,13 +32,14 @@ models:
       - name: academic_year
         data_type: int64
         description: Starting calendar year of the school year.
-      - name: region
+      - name: location_key
         data_type: string
-        description: >-
-          The city form of the region, Newark, Camden, Miami or Paterson.
-      - name: school
-        data_type: string
-        description: School the counts apply to, by its short name.
+        description: School the counts apply to. FK to dim_locations.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_locations')
+              to_columns: [location_key]
       - name: grade_level
         data_type: int64
         description: Grade of the assessment as an integer, kindergarten as 0.
