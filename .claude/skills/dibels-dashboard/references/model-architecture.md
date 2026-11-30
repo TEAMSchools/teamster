@@ -680,6 +680,9 @@ Three things to keep when editing the intermediate:
   owner's rule and carries an A5 exemption in its yml. Do not replace it with a
   grade predicate on the score join: a student who sat only at another grade
   would then read Not Tested, where the dashboard shows Tested.
+- The pick ranks sittings before the ELA section and roster joins. Keep it
+  there: ranked after them, it would absorb a duplicate from either join and the
+  grain test could never fail.
 - The test reads the dashboard model once. A second reference to
   `rpt_tableau__dibels_dashboard` in one query fails with "query is too
   complex".
