@@ -72,19 +72,15 @@ def ask_owner(
     }
     found = {view: sort.posted_sort(loaded) for view, loaded in sorts.items()}
     unsettled = [u for run in runs for u in sort.unsettled(run, found[run.view])]
-    still = report.still_with_analyst(
-        unsettled,
-        {
-            run.view: {
-                cid: why
-                for cid, why in sort.comparisons_waiting(
-                    cfg, run, sorts[run.view]
-                ).items()
-                if cid not in sort.decided_whole(cfg, run)
-            }
-            for run, cfg in zip(runs, configs, strict=True)
-        },
-    )
+    waiting = {}
+    for run, cfg in zip(runs, configs, strict=True):
+        whole = sort.decided_whole(cfg, run)
+        waiting[run.view] = {
+            cid: why
+            for cid, why in sort.comparisons_waiting(cfg, run, sorts[run.view]).items()
+            if cid not in whole
+        }
+    still = report.still_with_analyst(unsettled, waiting)
     # What the run left unchecked: no difference, so never "with the analyst".
     notes = report.analyst_notes(
         {run.view: sort.formulas_not_compared(sorts[run.view]) for run in runs},

@@ -184,10 +184,10 @@ another `sort`.
 This section of the review issue counts what the analyst has not settled yet,
 per comparison: items not explained yet, and items explained but not decided
 yet. It also lists comparisons that were never compared, are stale, or were
-skipped, unless the analyst decided the whole comparison. Its items are not
-questions, and the owner does not answer them. The owner can still say if one
-looks familiar. The items, one by one, are in
-`reviews/<view>-still-with-analyst.md`, which the section links.
+skipped, unless the analyst decided the whole comparison and its entry has not
+changed since the run. Its items are not questions, and the owner does not
+answer them. The owner can still say if one looks familiar. The items, one by
+one, are in `reviews/<view>-still-with-analyst.md`, which the section links.
 
 ### "Notes"
 

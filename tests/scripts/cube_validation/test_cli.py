@@ -6609,6 +6609,38 @@ def test_decide_closes_a_whole_comparison_and_ask_owner_lists_it(
     assert MIAMI not in body
 
 
+@pytest.mark.parametrize("changed", [False, True])
+def test_ask_owner_lists_a_comparison_decided_whole_only_once_its_entry_changed(
+    fakes, tmp_path, capsys, changed
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _write_sorted_everywhere(tmp_path, [_sorted_item("e", "investigate")])
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, [WHOLE_ENTRY]))]) == 0
+    # Waiting either way: the sort found its result stale.
+    (sort_json,) = (tmp_path / "cache" / "v").glob("*/sort.json")
+    loaded = json.loads(sort_json.read_text())
+    sort_json.write_text(json.dumps({**loaded, "stale": {"ada-region": "stale"}}))
+    if changed:  # after the run, so the decision's fingerprints still hold
+        text = path.read_text()
+        path.write_text(
+            text.replace("cells: 2\n", "cells: 2\n      totals_skipped: 25\n")
+        )
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    body = capsys.readouterr().out
+    if changed:
+        still = _section(body, "## Still with the analyst", "## Notes")
+        assert "`ada-region` in `v`: stale" in still
+        notes = body.split("## Notes", 1)[1]
+        assert "`ada-region` in `v`: total rows not checked: 25 rows" in notes
+    else:
+        assert "## Still with the analyst" not in body
+        assert "(nothing left to explain)" in body
+
+
 def test_decide_refuses_a_whole_comparison_disagreeing_with_a_cause_decision(
     fakes, tmp_path, capsys
 ):

@@ -603,9 +603,19 @@ def decided_whole(cfg: ViewConfig, run: RunResult) -> set[str]:
     """The comparisons a comparison decision (`all_groups`) still decides on
     `run`: the analyst called them not worth explaining, so a review leaves
     them out while they wait to be compared again. One whose SQL changed
-    since (`applied.reconfirm`) is not."""
+    (`applied.reconfirm`) is not, nor one whose entry changed after the run:
+    the decision was checked against the run's entry only."""
     stale = {d.id for d in run.applied.reconfirm}
-    return {d.comparison for d in cfg.decisions if d.all_groups and d.id not in stale}
+    changed = {
+        c.id
+        for c in cfg.comparisons
+        if c.id in run.entries and latest.entry_fingerprint(c) != run.entries[c.id]
+    }
+    return {
+        d.comparison
+        for d in cfg.decisions
+        if d.all_groups and d.id not in stale and d.comparison not in changed
+    }
 
 
 def _closed(loaded: dict) -> list[dict]:
