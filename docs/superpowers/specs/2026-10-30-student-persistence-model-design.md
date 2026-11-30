@@ -70,7 +70,7 @@ replaces it.
 | #   | Was                                      | Now                                                                                                                                                                   |
 | --- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2   | The 2 most recent October 1 cohorts      | Every cohort year whose October 1 has passed. The newest cohort still joins on October 1, not July 1.                                                                 |
-| 5   | Finalsite or blank, for every year       | Finalsite first. Where a leaver has no Finalsite reason, the SIS exit code. `exit_reason_source` says which.                                                          |
+| 5   | Finalsite or blank, for every year       | Finalsite or blank from the 2026-27 cohort on. For 2025-26 and earlier, Finalsite first, then the SIS exit code. `exit_reason_source` says which.                     |
 | 6   | One crosswalk from Finalsite reason text | A crosswalk with 2 parts that never translate into each other: Finalsite reasons, and SIS exit codes with the labels and groups the Ops tab shows today.              |
 | —   | Students count at their last school      | The view carries both the October 1 school and the last school of the year. The dashboard uses the October 1 school, as the mockup does. This closes open question 5. |
 
@@ -89,13 +89,24 @@ so the terminal-grade rule works for every cohort.
 | `SIS code`                  | No Finalsite reason exists, and the SIS enrollment carries an exit code.     |
 | `None`                      | Neither source has a reason.                                                 |
 
+The SIS code counts as a reason only in cohort years before 2026-27. 2026-27 is
+the first cohort in which every region used the Finalsite withdrawal form from
+October 1. From that cohort on, a leaver with no Finalsite reason must read as
+missing one, so the dashboard's reason-coverage check still shows staff what to
+fix. The model holds the cutover year in one place.
+
 The first rule that applies sets the source:
 
 1. A Finalsite reason is present: `Finalsite form`. The "follow up" placeholder
    counts as a reason, and `is_exit_reason_follow_up` marks it.
-2. The SIS record carries an exit code: `SIS code`.
+2. The cohort year is before 2026-27 and the SIS record carries an exit code:
+   `SIS code`.
 3. A Finalsite form was saved without a reason: `Finalsite form, no reason`.
 4. Otherwise `None`.
+
+From 2026-27 on, rule 2 never fires. The `sis_exit_` columns are still filled on
+every "Left" row that has a code, so staff can see what the registrar entered
+beside a missing Finalsite reason.
 
 How each source fills the shared columns:
 
