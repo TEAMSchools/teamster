@@ -663,8 +663,8 @@ off the gates, supply Not Tested.
 
 One row per student, academic year, PM season, round and expected measure
 standard on the aimline method, whether or not the measure was sat. It is a
-table, built nightly ahead of the dashboard's refresh, and it is what the
-aimline fact for Cube reads.
+table, built nightly ahead of the dashboard's refresh, and the aimline fact for
+Cube is built on it.
 
 Its logic is a copy of the Aimline branch of `rpt_tableau__dibels_dashboard`:
 the same gate, stint pick, joins and round columns, with enrollment read from
@@ -673,16 +673,20 @@ made on both.
 
 It differs from the dashboard in one way. Where the dashboard repeats a row (see
 _Duplicate dashboard rows_ under _Known issues_), this model keeps one, the
-score row at the enrolled grade. The round and season columns are worked out
-before that pick, on purpose, so `measure_standard_round_verdicts` carries the
-same extra letter the dashboard shows for those students.
+score row at the enrolled grade. A row that repeats for any other reason is
+kept, and the model's uniqueness test fails on it. The round and season columns
+are worked out before that pick, on purpose, so
+`measure_standard_round_verdicts` carries the same extra letter the dashboard
+shows for those students.
 
 The test `int_assessments__dibels_aimline_expected_tests__matches_dashboard`
 compares the two key by key and returns counts by year, season and measure. It
 runs on every nightly build. A row from it means one side's Aimline logic
 changed without the other: find the changed side and make the same change on the
 other. `dashboard_two_values` means the dashboard holds two different versions
-of one key, which is a new defect on the dashboard side.
+of one key. The repeated score rows are identical today, so start there: check
+whether the two grades now carry different scores, then look for a new fan-out
+on the dashboard side.
 
 ### Shared upstreams
 

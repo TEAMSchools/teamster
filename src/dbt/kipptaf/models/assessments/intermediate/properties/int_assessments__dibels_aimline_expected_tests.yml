@@ -3,11 +3,12 @@ models:
     description: >-
       Every aimline progress monitoring measure a student was expected to sit,
       whether or not they sat it. One row per student, academic year, PM season,
-      round and expected measure standard. Students in scope are enrolled K-8
+      round and expected measure standard. Students in scope are enrolled
       students (enroll_status 0, 2 or 3) who are not self-contained and not out
-      of district, who hold a benchmark composite for the season, in a stint
-      that overlaps the round's window. The measures expected follow the
-      student's aimline cohort level.
+      of district, whose benchmark composite for the season is Below Benchmark
+      or Well Below Benchmark, in a stint that overlaps the round's window. The
+      grades covered and the measures expected come from the expectations sheet,
+      by region, grade and cohort level.
 
       The row belongs to one enrollment stint -- the latest stint holding the
       test date, or the window's last day when the student did not test, else
@@ -16,9 +17,10 @@ models:
       sat, and the status columns read Not Tested.
 
       One PM score can sit in the scores model under two grades. The row keeps
-      the one at the enrolled grade. The round and season columns are worked out
-      before that pick, so measure_standard_round_verdicts counts such a score
-      twice.
+      the one at the enrolled grade. A row that repeats for any other reason is
+      kept, so the uniqueness test fails on it. The round and season columns are
+      worked out before that pick, so measure_standard_round_verdicts counts
+      such a score twice.
 
       This model carries the same logic as the Aimline branch of
       rpt_tableau__dibels_dashboard, and a test compares the two. A change to
@@ -173,8 +175,8 @@ models:
       - name: aimline_cohort_level
         description: >-
           The student's composite level at the benchmark that opens the season,
-          which decides the measures they are expected to sit. No data when the
-          student has no level.
+          Below Benchmark or Well Below Benchmark, which decides the measures
+          they are expected to sit.
         config:
           meta:
             contains_pii: true
@@ -212,21 +214,25 @@ models:
       - name: met_admin_benchmark_goal
         description: >-
           1 when the score meets the next benchmark's standard, otherwise 0.
-          Null when not sat.
+          Null when not sat or when the expectations sheet holds no standard for
+          the measure.
         config:
           meta:
             contains_pii: true
       - name: met_measure_name_code_goal
         description: >-
           1 when every measure standard sat under the measure code met its
-          aimline, otherwise 0. Null when not sat.
+          aimline, 0 when any missed. Null when not sat, or when none missed and
+          at least one has no aimline.
         config:
           meta:
             contains_pii: true
       - name: met_pm_round_criteria
         description: >-
-          1 when the student met the aimline on the round, otherwise 0. Null
-          when not sat.
+          The round's result across its measure codes -- every code must meet
+          its aimline under the AND rule, any one under the OR rule. Null when
+          not sat or when the result cannot be settled from the aimlines
+          published.
         config:
           meta:
             contains_pii: true
@@ -239,8 +245,9 @@ models:
             contains_pii: true
       - name: missed_aimline_consecutive
         description: >-
-          Rounds in a row, ending with this one, where the student sat the
-          measure standard below their aimline. Null when not sat.
+          1 when the student sat the measure standard below their aimline in
+          this round and in the previous round they were expected to sit,
+          otherwise 0. Null when not sat.
         config:
           meta:
             contains_pii: true

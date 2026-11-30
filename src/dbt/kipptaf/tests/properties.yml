@@ -1380,12 +1380,13 @@ data_tests:
       The aimline expected-tests intermediate and the Aimline rows of the
       Literacy Dashboard model carry the same logic in two places. This test
       compares them key by key -- a key only one side holds, a key both hold
-      whose stint, scores, goals, verdicts or round fields differ, or a key the
-      dashboard model holds in two versions. Rows are counts by academic year,
-      PM season and measure, never a student. A failure means one side's Aimline
-      logic changed without the other. Make the same change on the other side;
-      do not loosen the test. The test retires when the dashboard model reads
-      the aimline fact.
+      whose school, grade, scores, goals, verdicts or round fields differ, or a
+      key the dashboard model holds in two versions. It does not compare the
+      stint's entry date or expected_round_selection. Rows are counts by
+      academic year, PM season and measure, never a student. A failure means one
+      side's Aimline logic changed without the other. Make the same change on
+      the other side; do not loosen the test. The test retires when the
+      dashboard model reads the aimline fact.
     config:
       meta:
         dagster:
