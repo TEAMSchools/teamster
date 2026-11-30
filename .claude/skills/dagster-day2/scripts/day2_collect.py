@@ -60,6 +60,7 @@ CATEGORY_RULES: list[tuple[str, list[str]]] = [
             "DagsterExecutionInterruptedError",
             "Step execution terminated by interrupt",
             "received SIGTERM",
+            "received termination signal",
         ],
     ),
     ("Node OOM/eviction", ["low on resource: memory", "exit code 137", "Evicted"]),
@@ -1267,6 +1268,115 @@ def step_11_alerts(utc_start: str) -> dict:
     return {"alerts": out, "priorDay": prior}
 
 
+# ─── Step 18: Dagster+ alert notifications ────────────────────────────────
+
+ALERT_POLICIES_QUERY = "{ alertPolicies { id name enabled eventTypes } }"
+
+ALERT_NOTIFICATIONS_QUERY = """
+query Notifications($id: String!, $cursor: String) {
+  alertPolicyNotifications(alertPolicyId: $id, limit: 100, cursor: $cursor) {
+    cursor
+    hasMore
+    results {
+      __typename
+      ... on JobRunAlertNotification {
+        status sendTimestamp errorMessage jobName eventType runId
+      }
+      ... on AssetAlertNotification {
+        status sendTimestamp errorMessage runId
+        assetsEvents { assetKey { path } eventType }
+      }
+      ... on TickAlertNotification {
+        status sendTimestamp errorMessage
+        instigatorEvents { instigatorName codeLocationName eventType }
+      }
+      ... on AgentAlertNotification { status sendTimestamp errorMessage }
+      ... on CodeLocationAlertNotification {
+        status sendTimestamp errorMessage codeLocationName failureMessage
+      }
+    }
+  }
+}
+"""
+
+
+async def _policy_notifications(
+    gql: GraphQL, policy: dict, after_epoch: float
+) -> list[dict]:
+    out: list[dict] = []
+    cursor = None
+    for _ in range(20):  # shortcut: 2,000 notifications per policy, raise if hit
+        conn = (
+            await gql.query(
+                ALERT_NOTIFICATIONS_QUERY, {"id": policy["id"], "cursor": cursor}
+            )
+        )["alertPolicyNotifications"]
+        results = conn.get("results") or []
+        for n in results:
+            ts = n.get("sendTimestamp") or 0
+            if ts < after_epoch:
+                continue
+            subjects = (
+                [n["jobName"]]
+                if n.get("jobName")
+                else [
+                    "/".join(e["assetKey"]["path"]) for e in n.get("assetsEvents") or []
+                ]
+                or [
+                    f"{e['codeLocationName']}/{e['instigatorName']}"
+                    for e in n.get("instigatorEvents") or []
+                ]
+                or ([n["codeLocationName"]] if n.get("codeLocationName") else [])
+            )
+            event_types = sorted(
+                {n["eventType"]}
+                if n.get("eventType")
+                else {
+                    e["eventType"]
+                    for e in (n.get("assetsEvents") or [])
+                    + (n.get("instigatorEvents") or [])
+                }
+            )
+            out.append(
+                {
+                    "policy": policy["name"],
+                    "kind": n["__typename"],
+                    "sendTimeEt": to_et(ts),
+                    "status": n.get("status"),
+                    "eventTypes": event_types,
+                    "subjects": subjects,
+                    "runId": n.get("runId"),
+                    "errorMessage": n.get("errorMessage") or n.get("failureMessage"),
+                }
+            )
+        # Newest first: stop once a page reaches back past the window start.
+        oldest = min((r.get("sendTimestamp") or 0 for r in results), default=0)
+        cursor = conn.get("cursor")
+        if not conn.get("hasMore") or not cursor or oldest < after_epoch:
+            break
+    return out
+
+
+async def step_18_dagster_alerts(gql: GraphQL, after_epoch: float) -> dict:
+    """Notifications Dagster+ alert policies sent in the window.
+
+    These are what reached #dagster-alerts. Step 11 covers GCP Monitoring only,
+    so without this step a report can say "no alerts" while Slack was posting.
+    """
+    policies = (await gql.query(ALERT_POLICIES_QUERY))["alertPolicies"]
+    per_policy = await asyncio.gather(
+        *(_policy_notifications(gql, p, after_epoch) for p in policies)
+    )
+    notifications = sorted(
+        (n for ns in per_policy for n in ns), key=lambda n: n["sendTimeEt"] or ""
+    )
+    return {
+        "notifications": notifications,
+        # A disabled policy sends nothing; name it so silence is not misread.
+        "disabledPolicies": [p["name"] for p in policies if not p.get("enabled")],
+    }
+
+
 # ─── Step 12: Error groups ────────────────────────────────────────────────
 
 
@@ -1508,6 +1618,30 @@ def step_13_oom_metrics(step_01: dict, _utc_end: str) -> dict:
 # ─── Driver ───────────────────────────────────────────────────────────────
 
 
+POD_EVENT_CATEGORY = {
+    "Preempted": "Preemption/Interrupt",
+    "Preempting": "Preemption/Interrupt",
+    "Evicted": "Node OOM/eviction",
+    "OOMKilling": "Node OOM/eviction",
+}
+
+
+def reclassify_from_pod_events(step_01: dict, step_10: dict) -> None:
+    """Relabel Unclassified failures whose own pod was preempted or evicted.
+
+    A run whose pod GKE removed often ends "marked as failed from outside the
+    execution context" with no other message, so only the pod event shows why.
+    """
+    reasons: dict[str, str] = {}
+    for e in step_10.get("podEvents", []):
+        if e.get("runId") and e.get("reason") in POD_EVENT_CATEGORY:
+            reasons.setdefault(e["runId"], e["reason"])
+    for f in step_01.get("failures", []):
+        if f.get("category") == "Unclassified" and f.get("runId") in reasons:
+            f["podEventReason"] = reasons[f["runId"]]
+            f["category"] = POD_EVENT_CATEGORY[reasons[f["runId"]]]
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--hours", type=int)
@@ -1549,6 +1683,7 @@ async def main() -> None:
             run_step("step_04_freshness", step_04_freshness(gql, epoch)),
             run_step("step_16_asset_checks", step_16_asset_checks(gql, epoch)),
             run_step("step_17_degraded_assets", step_17_degraded_assets(gql, epoch)),
+            run_step("step_18_dagster_alerts", step_18_dagster_alerts(gql, epoch)),
         )
         # Workspace once for steps 3, 5, 6.
         try:
@@ -1591,6 +1726,8 @@ async def main() -> None:
     )
     run_sync("step_11_alerts", step_11_alerts, utc_start)
     s10 = artifact.get("step_10_gke_events", {})
+    if "error" not in s1 and "error" not in s10:
+        reclassify_from_pod_events(s1, s10)
     run_sync(
         "step_12_error_groups",
         step_12_error_groups,

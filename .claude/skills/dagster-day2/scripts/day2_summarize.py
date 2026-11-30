@@ -135,6 +135,11 @@ def main() -> int:
         f"  (inWindow={s17.get('inWindowCount')} stale={s17.get('staleCount')})"
         f"  across {_len(s17.get('byRun'))} failing runs"
     )
+    s18 = data.get("step_18_dagster_alerts", {})
+    print(
+        f"step_18 dagster+:    {_len(s18.get('notifications'))} notifications"
+        f"  (disabled policies: {', '.join(s18.get('disabledPolicies') or []) or 'none'})"
+    )
     print()
     if errored:
         print(
@@ -249,6 +254,11 @@ def _print_details(data: dict) -> None:
         print(f"\n[step_11] alerts in the 24h before the window ({len(prior)}):")
         for a in prior:
             print(f"  {_trunc(a, 240)}")
+    notes = data.get("step_18_dagster_alerts", {}).get("notifications", [])
+    if notes:
+        print(f"\n[step_18] Dagster+ alert notifications ({len(notes)}):")
+        for n in notes:
+            print(f"  {_trunc(n, 240)}")
 
     s12 = data.get("step_12_error_groups", {})
     buckets = s12.get("buckets", {})
