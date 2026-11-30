@@ -1,0 +1,163 @@
+models:
+  - name: int_assessments__dibels_benchmark_expected_tests
+    description: >-
+      Every DIBELS Benchmark measure a student was expected to sit, whether or
+      not they sat it. One row per student, academic year, Benchmark
+      administration, round and expected measure standard. Students in scope are
+      enrolled K-8 students (enroll_status 0, 2 or 3) who are not self-contained
+      and not out of district, in a stint that overlaps the administration's
+      window.
+
+      The row belongs to one enrollment stint -- the latest stint holding the
+      test date, or the window's last day when the student did not test, else
+      the latest stint overlapping the window. The expected columns are filled
+      on every row. The score columns are null when the measure was not sat.
+
+      A student who sat a measure at two grades in one administration has two
+      scores. The row carries the sitting at the enrolled grade, and otherwise
+      the later one. A student who sat only at another grade keeps that score
+      and reads Tested.
+
+      This model carries the same logic as the Benchmark branch of
+      rpt_tableau__dibels_dashboard, and a test compares the two. A change to
+      either side's Benchmark logic must be made to both.
+    config:
+      materialized: table
+      meta:
+        contains_pii: true
+        standard_exempt:
+          A5: >-
+            Owner's rule for a student with 2 Benchmark sittings of one measure
+            -- the sitting at the enrolled grade wins
+        dagster:
+          # A nightly build after the enrollment spine's rebuild and ahead of
+          # the Literacy Dashboard's refresh, so the comparison test runs on
+          # every build. Those schedules live in
+          # int_extracts__student_enrollments_subjects.yml and
+          # models/exposures/tableau.yml.
+          automation_condition:
+            cron_schedule: 0 4 * * *
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - academic_year
+              - student_number
+              - expected_test
+              - expected_round_number
+              - expected_measure_standard
+          config:
+            severity: error
+    columns:
+      - name: academic_year
+        description: >-
+          Starting calendar year of the school year. Part of the grain.
+      - name: student_number
+        description: The student's network student number. Part of the grain.
+      - name: _dbt_source_project
+        description: District code location of the student's enrollment.
+      - name: entrydate
+        description: First day of the enrollment stint the row belongs to.
+      - name: region
+        description: >-
+          The city form of the region, Newark, Camden, Miami or Paterson.
+      - name: schoolid
+        description: School number of the enrollment stint.
+      - name: school
+        description: Short name of the stint's school.
+      - name: grade_level
+        description: Grade the student is enrolled in for the stint.
+      - name: expected_test
+        description: >-
+          The Benchmark administration the measure was expected in, BOY, MOY or
+          EOY. Part of the grain.
+      - name: expected_round_number
+        description: >-
+          Round number of the administration on the expectations sheet. Part of
+          the grain.
+      - name: expected_measure_standard
+        description: >-
+          The measure standard the student was expected to sit. Part of the
+          grain.
+      - name: expected_measure_name_code
+        description: Code of the expected measure, such as NWF or ORF.
+      - name: expected_measure_name
+        description: Name of the expected measure.
+      - name: expected_grade_level
+        description:
+          Expected grade as text, as the expectations sheet labels it.
+      - name: expected_month_round
+        description: Month the administration's window opens for the region.
+      - name: expected_start_date
+        description: First day of the administration's window.
+      - name: expected_end_date
+        description: Last day of the administration's window.
+      - name: expected_round_selection
+        description: >-
+          Current while the administration's window is open for the region and
+          grade on the day the model builds, otherwise the administration name.
+      - name: ela_section_cc_dcid
+        description: >-
+          Record id of the student's primary ELA section enrollment at the
+          stint's school that year. Null when the student has none.
+      - name: is_scheduled
+        description: True when the student has a primary ELA section.
+      - name: assessment_grade
+        description: Grade the measure was sat at. Null when not sat.
+      - name: client_date
+        description: Date the measure was sat. Null when not sat.
+      - name: measure_name
+        description: Name of the measure sat. Null when not sat.
+      - name: measure_name_code
+        description: Code of the measure sat. Null when not sat.
+      - name: measure_standard
+        description: Measure standard sat. Null when not sat.
+      - name: measure_standard_score
+        description: Score on the measure standard. Null when not sat.
+      - name: measure_standard_level
+        description: Benchmark level of the score. Null when not sat.
+      - name: measure_standard_level_int
+        description: >-
+          Benchmark level of the score as a number, 1 lowest. Null when not sat.
+      - name: measure_percentile
+        description: National percentile of the score. Null when not sat.
+      - name: measure_semester_growth
+        description: >-
+          Growth label for the measure against the prior administration. Null
+          when not sat.
+      - name: measure_year_growth
+        description: >-
+          Growth label for the measure across the school year. Null when not
+          sat.
+      - name: boy_composite
+        description: The student's BOY composite level that year.
+      - name: moy_composite
+        description: The student's MOY composite level that year.
+      - name: eoy_composite
+        description: The student's EOY composite level that year.
+      - name: aggregated_measure_standard_level
+        description: >-
+          The score's level grouped as At/Above or Below/Well Below. Null when
+          not sat.
+      - name: foundation_measure_standard_level
+        description: >-
+          The score's level as the foundation goals group it. Null when not sat.
+      - name: expected_row_count
+        description: >-
+          Measures the student's region and grade were expected to sit in the
+          administration.
+      - name: actual_row_count
+        description: Expected measures the student sat in the administration.
+      - name: completed_test_round
+        description: >-
+          True when the student sat every expected measure, or holds a composite
+          for the administration.
+      - name: participation_group
+        description: >-
+          Combo on every Benchmark row, the group used for one network
+          participation rate.
+      - name: round_test_status
+        description: >-
+          Fully Tested, Round Incomplete or Not Tested for the administration.
+      - name: measure_test_status
+        description: Tested when the measure was sat, otherwise Not Tested.
