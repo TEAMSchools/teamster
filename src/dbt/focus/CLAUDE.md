@@ -57,8 +57,7 @@ on `lower(column_name)`, since filtering to `custom_*`-prefixed columns silently
 misses the semantic-named ones.
 
 **The `__pivot` models now decode every populated field that has select
-options** (all 92, per #4597 — previously 32, all `custom_*`-prefixed).
-Semantic-named fields are covered too. Two exclusions are deliberate:
+options**. Semantic-named fields are covered too. Two exclusions are deliberate:
 `users.custom_l790` and `users.custom_l1472` are option_query-backed, so the
 catalog holds zero `custom_field_select_options` rows and there is nothing to
 decode. When adding a field to a pivot, check that it has options first — a
@@ -142,10 +141,12 @@ orphan until the next load, so a `relationships` test here fires on teacher
 activity, not on defects. The two kept, `stg_focus__test_history_scores`
 `administration_id` and `stg_focus__students_join_people` `person_id`, guard
 persistent orphans. Any `relationships` test stays `severity: warn`, because at
-`error` a teacher saving mid-load fails the whole district build. Single-table
-key tests (`unique`, `not_null` on a Focus id) stay `severity: error`, since one
-table IS read atomically. A single-table test of what staff entered (a duplicate
-FLEID, a blank ELL code) is a source-data check and lands at `warn`.
+`error` a teacher saving mid-load fails the whole district build: the
+loader-timing exception under _Warn, defend, error_ in
+`.claude/rules/dbt-yaml.md`. Single-table key tests (`unique`, `not_null` on a
+Focus id) stay `severity: error`, since one table IS read atomically. A
+single-table test of what staff entered (a duplicate FLEID, a blank ELL code) is
+a source-data check and follows warn, defend, error.
 
 ## Model Structure
 

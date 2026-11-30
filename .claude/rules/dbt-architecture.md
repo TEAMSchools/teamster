@@ -18,13 +18,13 @@ SQL style rules are in `.claude/rules/dbt-sql.md`.
 
 Data flows from source to consumer through these layers. Each layer has 1 job.
 
-| Layer         | Does                                                                                                           | Lives in (kipptaf)       |
-| ------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `stg_`        | 1 source table: rename, cast, filter soft-deletes, dedup source duplicates, unpivot a source that arrives wide | `<source>/staging/`      |
-| Source `int_` | Logic within 1 source system                                                                                   | `<source>/intermediate/` |
-| Domain `int_` | Cross-source business entities and identity resolution                                                         | Domain folders (A11)     |
-| Marts         | `dim_`, `fct_`, `bridge_`: the core every consumer reads                                                       | `marts/`                 |
-| `rpt_`        | Thin shaping of marts for 1 tool, including that tool's pivots                                                 | `extracts/<tool>/`       |
+| Layer         | Does                                                                                                                                                       | Lives in (kipptaf)       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `stg_`        | 1 source table: rename, cast, filter soft-deletes, dedup source duplicates, unpivot a source that arrives wide, decode or correct a value from its own row | `<source>/staging/`      |
+| Source `int_` | Logic within 1 source system                                                                                                                               | `<source>/intermediate/` |
+| Domain `int_` | Cross-source business entities and identity resolution                                                                                                     | Domain folders (A11)     |
+| Marts         | `dim_`, `fct_`, `bridge_`: the core every consumer reads                                                                                                   | `marts/`                 |
+| `rpt_`        | Thin shaping of marts for 1 tool, including that tool's pivots                                                                                             | `extracts/<tool>/`       |
 
 Source packages hold `stg_` and source `int_` only. District projects hold
 package config, district-only source models, and `rpt_` wrappers over kipptaf
@@ -37,13 +37,14 @@ extracts. Cross-region business logic lives only in kipptaf.
 | `stg_`        | `source()`, except a district `int_` or `base_`                                                                                                                                                                            |
 | Source `int_` | `stg_`, source `int_`, and `snapshot_` of a model in the same source folder; `source()` for district union wrappers                                                                                                        |
 | Domain `int_` | `stg_`, any source `int_`, domain `int_`, `snapshot_`                                                                                                                                                                      |
-| Marts         | Domain `int_`, other marts                                                                                                                                                                                                 |
+| Marts         | Domain `int_` other than `int_extracts__` (A12), other marts                                                                                                                                                               |
 | `rpt_`        | Marts, domain `int_`; in a district project, its kipptaf `rpt_` through `source("kipptaf_extracts", …)`; a wrapper that reconciles against its target system (kippmiami `rpt_focus__*`) may also read that system's `stg_` |
 | Exposures     | `rpt_`, marts; Cube reads marts only                                                                                                                                                                                       |
 
 `base_` models count as `int_` until
 [#2541](https://github.com/TEAMSchools/teamster/issues/2541) renames them;
-classify each as source or domain by what it reads, as for any `int_`.
+classify each as source or domain by what it reads, as for any `int_`. Do not
+create new `base_` models.
 
 ### Rules
 
@@ -186,14 +187,32 @@ domain is normal: add the folder and its list entry in 1 PR.
 - Bad: a new `enrollments/` folder of cross-source models missing from the list.
 - Enforced by: `dbt-layer-check`.
 
+#### A12. Marts never depend on `int_extracts__` models
+
+An `int_extracts__` model is a wide roster shaped for the `rpt_` layer. A mart
+does not read one, directly or through any intermediate. When a mart needs logic
+an extract holds, move that logic into the domain `int_` both read.
+
+- Why: an extract changes when a dashboard changes; a mart that depends on it
+  changes with every dashboard edit, and its meaning follows the dashboard's.
+- Good: `int_extracts__student_enrollments` and a mart both read
+  `int_students__student_enrollments`.
+- Bad: a domain `int_` reads `int_extracts__student_enrollments` and a mart
+  reads that `int_`.
+- Enforced by: `dbt-layer-check`, with a baseline.
+
 <!-- --8<-- [end:architecture] -->
 
 ## Claude-only notes
 
 - Apply the A, S, and R rules only to lines you add or change. Never propose a
-  sweep of untouched models. An existing A1, A2, or A8 edge is not a finding. A1
-  and A8 edges are tracked in `standard-baseline.tsv`; nothing records A2 edges,
-  so never call one tracked.
+  sweep of untouched models. An existing A1, A2, A8, or A12 edge is not a
+  finding. A1, A8, and A12 edges are tracked in `standard-baseline.tsv`; nothing
+  records A2 edges, so never call one tracked.
+- A refactor that moves an existing domain `int_` read from one model to
+  another, adding no new consumer of that data, is not a new A2 edge and needs
+  no mart-gap issue. A new A2 edge's issue is a deferral: ask the user before
+  filing it (root CLAUDE.md, _Pull requests and CI_).
 - Key macros live in `src/dbt/kipptaf/macros/`; an entity with none yet uses
   `generate_surrogate_key`.
 - Mart column naming, strict-chain traversal, and PK/FK shapes:

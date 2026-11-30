@@ -33,14 +33,27 @@ views:
           - pct_proficient
           - pct_proficient_formative
           - pct_proficient_crq
+          - count_students_banded
+          - pct_students_at_level
+          - pct_students_below
+          - pct_students_far_below
           - avg_percent_correct
           - avg_scale_score
+          - grade_goal_distance
+          - school_goal_distance
+          - region_goal_distance
+          - grade_goal_status
+          - grade_goal_differentiated
+          - school_goal_differentiated
+          - region_goal_differentiated
           - assessment_score_key
           - assessment_date
           - date_taken
           - enrollment_resolution
           - proficiency_level
           - performance_band_label_number
+          - mastery_level
+          - is_far_below
           - is_mastery
           - scale_score
           - percent_correct
@@ -49,11 +62,16 @@ views:
           - response_type_description
           - response_type_root_description
           - is_replacement
+          - bucket
+          - is_low_25
+          - state_test_proficiency
+          - dibels_most_recent_composite
 
       - join_path: student_assessment_scores.student_assessment_administrations.student_assessments
         includes:
           - title
           - academic_subject
+          - bucket_subject
           - assessment_type
           - category
           - module_code
@@ -76,6 +94,18 @@ views:
           - academic_year_label
           - month_number
           - month_name
+          - school_week_start_date
+          - school_week_end_date
+
+      - join_path: student_assessment_scores.student_assessment_goals
+        includes:
+          - grade_goal
+          - school_goal
+          - region_goal
+          - organization_goal
+          - grade_band_goal
+          - assessment_band_goal
+          - quarterly_assessment_goal
 
       - join_path: student_assessment_scores.student_section_enrollments.course_sections.courses
         includes:
@@ -129,12 +159,18 @@ views:
         includes:
           - is_ell
           - is_iep
+          - is_504
           - iep_classification
           - special_education_code
           - special_education_name
           - special_education_placement
           - is_meal_eligible
           - meal_eligibility
+          - is_sipps
+          - is_tutoring
+          - is_self_contained
+          - homeroom_name
+          - homeroom_section_number
 
       - join_path: >-
           student_assessment_scores.student_section_enrollments.student_school_enrollments.students
@@ -164,6 +200,22 @@ views:
                 use grade_level.
           - campus
           - city
+          - school_id
+          - head_of_school_staff_key
+
+      - join_path: >-
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.locations.staff_head_of_school
+        prefix: true
+        includes:
+          - name: full_name
+            meta:
+              ai_context: >-
+                Stored Last, First. Resolve a name against staff_directory
+                before filtering; a zero-row result is not proof the head of
+                school has no schools.
+          - first_name
+          - last_name
+          - google_email
 
       - join_path: >-
           student_assessment_scores.student_section_enrollments.student_school_enrollments.locations.regions
@@ -206,6 +258,7 @@ views:
           members:
             - title
             - academic_subject
+            - bucket_subject
             - assessment_type
             - category
             - module_code
@@ -221,6 +274,8 @@ views:
             - enrollment_resolution
             - proficiency_level
             - performance_band_label_number
+            - mastery_level
+            - is_far_below
             - is_mastery
             - scale_score
             - percent_correct
@@ -229,6 +284,18 @@ views:
             - response_type_description
             - response_type_root_description
             - is_replacement
+        - name: Goal
+          members:
+            - grade_goal
+            - school_goal
+            - region_goal
+            - organization_goal
+            - grade_band_goal
+            - assessment_band_goal
+            - quarterly_assessment_goal
+            - grade_goal_differentiated
+            - school_goal_differentiated
+            - region_goal_differentiated
         - name: Date
           members:
             - assessment_date
@@ -237,6 +304,8 @@ views:
             - academic_year_label
             - month_number
             - month_name
+            - school_week_start_date
+            - school_week_end_date
         - name: Course
           members:
             - discipline
@@ -260,8 +329,14 @@ views:
             - grade_band
             - campus
             - city
+            - school_id
             - region_name
             - state
+            - head_of_school_staff_key
+            - staff_head_of_school_full_name
+            - staff_head_of_school_first_name
+            - staff_head_of_school_last_name
+            - staff_head_of_school_google_email
         - name: Student
           members:
             - student_key
@@ -279,12 +354,22 @@ views:
           members:
             - is_ell
             - is_iep
+            - is_504
             - iep_classification
             - special_education_code
             - special_education_name
             - special_education_placement
             - is_meal_eligible
             - meal_eligibility
+            - bucket
+            - is_sipps
+            - is_tutoring
+            - is_self_contained
+            - homeroom_name
+            - homeroom_section_number
+            - is_low_25
+            - state_test_proficiency
+            - dibels_most_recent_composite
         - name: Enrollment
           members:
             - student_section_enrollment_key
