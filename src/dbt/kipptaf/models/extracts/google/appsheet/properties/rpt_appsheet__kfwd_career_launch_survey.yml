@@ -164,10 +164,12 @@ models:
       - name: postsec_advisor
         data_type: string
         description:
-          Postsecondary advisor assigned to the alumnus on their Salesforce
-          contact record.
+          Salesforce contact id of the postsecondary advisor assigned to the
+          alumnus on their Salesforce contact record.
       - name: advisor
         data_type: string
         description:
           Effective advisor for the alumnus — 'Collab' when the advising
-          provider is KIPP NYC, otherwise the Salesforce contact owner.
+          provider is KIPP NYC, otherwise the name of the postsecondary advisor
+          on the alumnus's Salesforce contact record, or 'No postsec advisor
+          assigned' when the record has none.

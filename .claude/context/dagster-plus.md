@@ -13,6 +13,10 @@ superset. Gotchas for that one: `.claude/context/dagster.md`.
   `create_or_update_alert_policy`, and `delete_alert_policy` execute on the
   first call. The homebrew server's `confirm=True` preview does not apply here,
   so state the target in plain text before calling one.
+- `launch_asset_run` on a multi-partition asset needs `tags` with each
+  `dagster/partition/<dimension>` value as well as the combined `partition`
+  string. With the combined key alone the run starts, then fails in any asset
+  that reads `context.partition_key` as a `MultiPartitionKey`.
 - **Jobs this server owns:** Insights metrics (`get_asset_metrics`,
   `get_job_metrics`, `get_deployment_metrics`, `get_asset_selection_metrics` —
   credit and runtime reporting), alert policies (read, plus write via a config
