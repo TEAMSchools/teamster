@@ -81,3 +81,10 @@ when queried, so an expired row drops out on the next sync.
   not; a person already an AP by tier is unchanged.
 - Whether `dim_staff_cube_access` stays the only new parent of the extract, so
   layer check A1 and A2 pass.
+
+## Revision 2026-11-30: join on `staff_key`
+
+The final review changed the join from `google_email` to `staff_key`, the mart's
+primary key, built in the extract with the `staff_key` macro. Two staff rows
+sharing an email would otherwise duplicate a Grow user. The join also moved into
+the `people` CTE so the mart view is read once.
