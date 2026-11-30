@@ -26,7 +26,10 @@ models:
       through the school's last, even after the student exits. Those credited
       days count in daily_membership and every ADE measure, but not in
       n_students_enrolled. A stint that starts after the date counts from its
-      own first day.
+      own first day. The credit belongs to the student, not the stint. On a day
+      the same student is enrolled in another stint in the same region, the
+      credited stint adds nothing, and its credit resumes when that stint ends.
+      A stint in another region does not pause it.
 
       Rounding rounds each stint's projected ADE to the nearest tenth before
       summing, never a group total. A student with 2 stints at one school in a
@@ -64,19 +67,6 @@ models:
         data_tests:
           - unique
 
-      - name: location_key
-        data_type: string
-        description: >-
-          The school the stints on this row belong to. FK to dim_locations; the
-          region is reached through it.
-        data_tests:
-          - not_null
-        config:
-          meta:
-            foreign_key:
-              to: ref('dim_locations')
-              to_columns: [location_key]
-
       - name: rounding_rule
         data_type: string
         description: >-
@@ -84,6 +74,17 @@ models:
           nearest_tenth. Null means the region has no rules row for the year.
         data_tests:
           - not_null
+
+      - name: location_key
+        data_type: string
+        description: >-
+          The school the stints on this row belong to. FK to dim_locations; the
+          region is reached through it.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_locations')
+              to_columns: [location_key]
 
       - name: academic_year
         data_type: int64
@@ -183,7 +184,8 @@ models:
         description: >-
           Membership on date_key, summed over stints. An enrolled stint counts
           its membership value (a half day is 0.5), and a stint on full-year
-          credit after its exit counts 1. Does not depend on recorded
+          credit after its exit counts 1 unless the student is enrolled in
+          another stint in the region that day. Does not depend on recorded
           attendance.
 
       - name: membership_days_to_date
@@ -204,11 +206,11 @@ models:
         data_type: numeric
         description: >-
           Projected ADE, unrounded. Per stint, membership days to date plus, if
-          the stint is enrolled on date_key or on full-year credit, the school
-          days left in the year after date_key, all divided by the school's
-          school days in the year; summed over stints. Assumes no one enrolls or
-          leaves after date_key. On the school's last school day it is the
-          full-year ADE.
+          the stint is enrolled on date_key or on full-year credit that day, the
+          school days left in the year after date_key, all divided by the
+          school's school days in the year; summed over stints. Assumes no one
+          enrolls or leaves after date_key. On the school's last school day it
+          is the full-year ADE.
 
       - name: projected_ade_rounded
         data_type: numeric
@@ -262,6 +264,7 @@ unit_tests:
         rows: |
           select
             'stint-a' as student_enrollment_key,
+            'student-a' as student_key,
             'loc-nwk' as location_key,
             date '2026-09-08' as entry_date_key,
             date '2026-09-10' as exit_date_key,
@@ -271,8 +274,8 @@ unit_tests:
             'D1' as resident_district_code
           union all
           select
-            'stint-b', 'loc-nwk', date '2026-09-09', cast(null as date), 2026,
-            5, false, 'D1'
+            'stint-b', 'student-b', 'loc-nwk', date '2026-09-09',
+            cast(null as date), 2026, 5, false, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -407,6 +410,7 @@ unit_tests:
         rows: |
           select
             'stint-c' as student_enrollment_key,
+            'student-c' as student_key,
             'loc-cmd' as location_key,
             date '2026-09-08' as entry_date_key,
             date '2026-09-11' as exit_date_key,
@@ -416,12 +420,12 @@ unit_tests:
             'D1' as resident_district_code
           union all
           select
-            'stint-d', 'loc-cmd', date '2026-09-08', date '2026-09-10', 2026, 5,
-            false, 'D1'
+            'stint-d', 'student-d', 'loc-cmd', date '2026-09-08',
+            date '2026-09-10', 2026, 5, false, 'D1'
           union all
           select
-            'stint-e', 'loc-cmd', date '2026-09-11', cast(null as date), 2026, 5,
-            false, 'D1'
+            'stint-e', 'student-e', 'loc-cmd', date '2026-09-11',
+            cast(null as date), 2026, 5, false, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -539,6 +543,7 @@ unit_tests:
         rows: |
           select
             'stint-nwk-1' as student_enrollment_key,
+            'student-nwk-1' as student_key,
             'loc-nwk' as location_key,
             date '2026-09-08' as entry_date_key,
             date '2026-09-09' as exit_date_key,
@@ -548,16 +553,16 @@ unit_tests:
             'D1' as resident_district_code
           union all
           select
-            'stint-nwk-2', 'loc-nwk', date '2026-09-08', date '2026-09-09',
-            2026, 5, false, 'D1'
+            'stint-nwk-2', 'student-nwk-2', 'loc-nwk', date '2026-09-08',
+            date '2026-09-09', 2026, 5, false, 'D1'
           union all
           select
-            'stint-pat-1', 'loc-pat', date '2026-09-08', date '2026-09-09',
-            2026, 5, false, 'D1'
+            'stint-pat-1', 'student-pat-1', 'loc-pat', date '2026-09-08',
+            date '2026-09-09', 2026, 5, false, 'D1'
           union all
           select
-            'stint-pat-2', 'loc-pat', date '2026-09-08', date '2026-09-09',
-            2026, 5, false, 'D1'
+            'stint-pat-2', 'student-pat-2', 'loc-pat', date '2026-09-08',
+            date '2026-09-09', 2026, 5, false, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -726,6 +731,7 @@ unit_tests:
         rows: |
           select
             'stint-nwk' as student_enrollment_key,
+            'student-nwk' as student_key,
             'loc-nwk' as location_key,
             date '2026-09-08' as entry_date_key,
             cast(null as date) as exit_date_key,
@@ -735,12 +741,12 @@ unit_tests:
             'D1' as resident_district_code
           union all
           select
-            'stint-pat', 'loc-pat', date '2026-09-08', cast(null as date), 2026,
-            5, false, 'D1'
+            'stint-pat', 'student-pat', 'loc-pat', date '2026-09-08',
+            cast(null as date), 2026, 5, false, 'D1'
           union all
           select
-            'stint-mia', 'loc-mia', date '2026-09-08', cast(null as date), 2026,
-            5, false, 'Unknown'
+            'stint-mia', 'student-mia', 'loc-mia', date '2026-09-08',
+            cast(null as date), 2026, 5, false, 'Unknown'
 
       - input: ref('dim_locations')
         format: sql
@@ -810,3 +816,214 @@ unit_tests:
           is_target_self_contained: false
         - location_key: loc-mia
           is_target_self_contained: false
+
+  - name: unit_fct_enrollment_ade_daily_full_year_credit_counts_a_student_once
+    description: >-
+      Eight school days at a Camden school and a Newark school, with Camden's
+      full-year credit date on day 2. Student S's first stint covers day 2 and
+      exits on day 3, so its credit starts on day 3. S re-enrolls at the same
+      Camden school on day 5 and exits on day 7. While the second stint is
+      enrolled the first stint's credit pauses, so S counts 1 a day in
+      daily_membership and projected_ade instead of 2, and the credit resumes on
+      day 7. Student U's credited Camden stint also exits on day 3, and U
+      enrolls in Newark on day 4. A different region does not pause the credit,
+      so U counts in both regions. Every Camden row reads 2 students' worth, 1
+      for S and 1 for U.
+    model: fct_enrollment_ade_daily
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            l as location_key,
+            true as is_in_session
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14', date '2026-09-15',
+            date '2026-09-16', date '2026-09-17'
+          ]) as d
+          cross join unnest(['loc-cmd', 'loc-nwk']) as l
+
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            2026 as academic_year
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14', date '2026-09-15',
+            date '2026-09-16', date '2026-09-17'
+          ]) as d
+
+      - input: ref('dim_student_enrollments')
+        format: sql
+        rows: |
+          select
+            'stint-s-1' as student_enrollment_key,
+            'student-s' as student_key,
+            'loc-cmd' as location_key,
+            date '2026-09-08' as entry_date_key,
+            date '2026-09-10' as exit_date_key,
+            2026 as academic_year,
+            5 as grade_level,
+            false as is_out_of_district,
+            'D1' as resident_district_code
+          union all
+          select
+            'stint-s-2', 'student-s', 'loc-cmd', date '2026-09-14',
+            date '2026-09-16', 2026, 5, false, 'D1'
+          union all
+          select
+            'stint-u-1', 'student-u', 'loc-cmd', date '2026-09-08',
+            date '2026-09-10', 2026, 5, false, 'D1'
+          union all
+          select
+            'stint-u-2', 'student-u', 'loc-nwk', date '2026-09-11',
+            cast(null as date), 2026, 5, false, 'D1'
+
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select
+            'loc-cmd' as location_key,
+            'reg-cmd' as region_key
+          union all
+          select 'loc-nwk', 'reg-nwk'
+
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select
+            'reg-cmd' as region_key,
+            'Camden' as `name`
+          union all
+          select 'reg-nwk', 'Newark'
+
+      - input: ref('dim_student_enrollment_status')
+        format: sql
+        rows: |
+          select
+            s as student_enrollment_key,
+            false as is_self_contained,
+            '00' as special_education_code,
+            false as is_ell,
+            false as is_504,
+            'P' as meal_eligibility
+          from unnest([
+            'stint-s-1', 'stint-s-2', 'stint-u-1', 'stint-u-2'
+          ]) as s
+
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+            'Camden' as region,
+            2026 as academic_year,
+            'none' as rounding_rule,
+            'broken_out' as self_contained_handling,
+            date '2026-09-09' as full_year_credit_date
+          union all
+          select 'Newark', 2026, 'none', 'broken_out', cast(null as date)
+
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+            'stint-s-1' as student_enrollment_key,
+            d as date_key,
+            1.0 as membership_value
+          from unnest([date '2026-09-08', date '2026-09-09']) as d
+          union all
+          select 'stint-s-2', d, 1.0
+          from unnest([date '2026-09-14', date '2026-09-15']) as d
+          union all
+          select 'stint-u-1', d, 1.0
+          from unnest([date '2026-09-08', date '2026-09-09']) as d
+          union all
+          select 'stint-u-2', d, 1.0
+          from unnest([
+            date '2026-09-11', date '2026-09-14', date '2026-09-15',
+            date '2026-09-16', date '2026-09-17'
+          ]) as d
+    expect:
+      rows:
+        - location_key: loc-cmd
+          date_key: 2026-09-08
+          n_students_enrolled: 2
+          daily_membership: 2
+          membership_days_to_date: 2
+          projected_ade: 2.0
+        - location_key: loc-cmd
+          date_key: 2026-09-09
+          n_students_enrolled: 2
+          daily_membership: 2
+          membership_days_to_date: 4
+          projected_ade: 2.0
+        - location_key: loc-cmd
+          date_key: 2026-09-10
+          n_students_enrolled: 0
+          daily_membership: 2
+          membership_days_to_date: 6
+          projected_ade: 2.0
+        - location_key: loc-cmd
+          date_key: 2026-09-11
+          n_students_enrolled: 0
+          daily_membership: 2
+          membership_days_to_date: 8
+          projected_ade: 2.0
+        - location_key: loc-cmd
+          date_key: 2026-09-14
+          n_students_enrolled: 1
+          daily_membership: 2
+          membership_days_to_date: 10
+          projected_ade: 2.0
+        - location_key: loc-cmd
+          date_key: 2026-09-15
+          n_students_enrolled: 1
+          daily_membership: 2
+          membership_days_to_date: 12
+          projected_ade: 2.0
+        - location_key: loc-cmd
+          date_key: 2026-09-16
+          n_students_enrolled: 0
+          daily_membership: 2
+          membership_days_to_date: 14
+          projected_ade: 2.0
+        - location_key: loc-cmd
+          date_key: 2026-09-17
+          n_students_enrolled: 0
+          daily_membership: 2
+          membership_days_to_date: 16
+          projected_ade: 2.0
+        - location_key: loc-nwk
+          date_key: 2026-09-11
+          n_students_enrolled: 1
+          daily_membership: 1
+          membership_days_to_date: 1
+          projected_ade: 0.625
+        - location_key: loc-nwk
+          date_key: 2026-09-14
+          n_students_enrolled: 1
+          daily_membership: 1
+          membership_days_to_date: 2
+          projected_ade: 0.625
+        - location_key: loc-nwk
+          date_key: 2026-09-15
+          n_students_enrolled: 1
+          daily_membership: 1
+          membership_days_to_date: 3
+          projected_ade: 0.625
+        - location_key: loc-nwk
+          date_key: 2026-09-16
+          n_students_enrolled: 1
+          daily_membership: 1
+          membership_days_to_date: 4
+          projected_ade: 0.625
+        - location_key: loc-nwk
+          date_key: 2026-09-17
+          n_students_enrolled: 1
+          daily_membership: 1
+          membership_days_to_date: 5
+          projected_ade: 0.625

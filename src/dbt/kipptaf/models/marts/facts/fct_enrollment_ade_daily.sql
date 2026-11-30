@@ -31,12 +31,15 @@ with
     stints as (
         select
             se.student_enrollment_key,
+            se.student_key,
             se.location_key,
             se.entry_date_key,
             se.academic_year,
             se.grade_level,
             se.is_out_of_district,
             se.resident_district_code,
+
+            dl.region_key,
 
             ses.is_self_contained,
             ses.special_education_code,
@@ -100,7 +103,13 @@ with
             sae.student_enrollment_key is not null as is_enrolled,
 
             st.is_full_year_credit
-            and sd.date_key >= st.exit_date_bound as is_credited_after_exit,
+            and sd.date_key >= st.exit_date_bound as is_past_credited_exit,
+
+            -- the full-year credit belongs to the student, so another stint in
+            -- the same region pauses it
+            logical_or(sae.student_enrollment_key is not null) over (
+                partition by st.student_key, st.region_key, sd.date_key
+            ) as is_student_enrolled_in_region,
         from stints as st
         inner join
             school_days as sd
@@ -118,6 +127,15 @@ with
         select
             *,
 
+            is_past_credited_exit
+            and not is_student_enrolled_in_region as is_credited_after_exit,
+        from stint_days
+    ),
+
+    stint_days_membership as (
+        select
+            *,
+
             is_enrolled or is_credited_after_exit as is_counted_to_year_end,
 
             case
@@ -127,7 +145,7 @@ with
                 then 1
                 else 0
             end as credited_membership,
-        from stint_days
+        from stint_days_credited
     ),
 
     stint_days_running as (
@@ -139,7 +157,7 @@ with
                 order by date_key asc
                 rows between unbounded preceding and current row
             ) as membership_days_to_date,
-        from stint_days_credited
+        from stint_days_membership
     ),
 
     stint_days_ade as (
