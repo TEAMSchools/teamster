@@ -106,7 +106,12 @@ select
 
     coalesce(ss.survey_response_count, 0) as survey_response_count,
 
-    if(r.advising_provider = 'KIPP NYC', 'Collab', r.contact_owner) as advisor,
+    -- TODO: refactor advisor to read from the KIPP Forward roster
+    if(
+        r.advising_provider = 'KIPP NYC',
+        'Collab',
+        coalesce(r.postsec_advisor, 'No postsec advisor assigned')
+    ) as advisor,
 from roster as r
 left join current_enrollment as ce on r.contact_id = ce.student
 left join survey_stats as ss on r.contact_id = ss.contact_id
