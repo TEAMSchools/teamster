@@ -1,0 +1,211 @@
+models:
+  - name: fct_dibels_benchmark_expected_tests
+    description: >-
+      Every DIBELS Benchmark measure a student was expected to sit, whether or
+      not they sat it. One row per student, academic year, Benchmark
+      administration, round and expected measure standard, for enrolled K-8
+      students who are not self-contained and not out of district. The expected
+      columns are filled on every row; the score columns are null when the
+      measure was not sat. A student who sat a measure at two grades in one
+      administration has one row, carrying the sitting at the enrolled grade.
+    config:
+      materialized: table
+      meta:
+        contains_pii: true
+        dagster:
+          # Same tick as int_assessments__dibels_benchmark_expected_tests, whose
+          # yml holds the rationale.
+          automation_condition:
+            cron_schedule: 0 4 * * *
+    columns:
+      - name: dibels_benchmark_expected_test_key
+        data_type: string
+        description: >-
+          Surrogate key over student, academic year, administration, round and
+          expected measure standard. Primary key.
+        constraints:
+          - type: primary_key
+            warn_unsupported: false
+            warn_unenforced: false
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: student_enrollment_key
+        data_type: string
+        description:
+          FK to dim_student_enrollments, the stint the row belongs to.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_student_enrollments')
+              to_columns: [student_enrollment_key]
+      - name: ela_student_section_enrollment_key
+        data_type: string
+        description: >-
+          FK to dim_student_section_enrollments, the student's primary ELA
+          section at the stint's school that year. Null when the student has
+          none.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_student_section_enrollments')
+              to_columns: [student_section_enrollment_key]
+      - name: dibels_benchmark_school_goal_key
+        data_type: string
+        description: >-
+          FK to dim_dibels_benchmark_school_goals. Null when the school, grade
+          and administration have no goal row.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_dibels_benchmark_school_goals')
+              to_columns: [dibels_benchmark_school_goal_key]
+      - name: dibels_benchmark_region_goal_key
+        data_type: string
+        description: >-
+          FK to dim_dibels_benchmark_region_goals. Null when the region, grade
+          and administration have no goal row.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_dibels_benchmark_region_goals')
+              to_columns: [dibels_benchmark_region_goal_key]
+      - name: academic_year
+        data_type: int64
+        description: Starting calendar year of the school year.
+      - name: expected_test
+        data_type: string
+        description: >-
+          The Benchmark administration the measure was expected in, BOY, MOY or
+          EOY.
+      - name: expected_round_number
+        data_type: int64
+        description: Round number of the administration.
+      - name: expected_measure_standard
+        data_type: string
+        description: The measure standard the student was expected to sit.
+      - name: expected_measure_name_code
+        data_type: string
+        description: Code of the expected measure, such as NWF or ORF.
+      - name: expected_measure_name
+        data_type: string
+        description: Name of the expected measure.
+      - name: expected_grade_level
+        data_type: string
+        description: Expected grade as text.
+      - name: expected_month_round
+        data_type: string
+        description: Month the administration's window opens for the region.
+      - name: expected_round_selection
+        data_type: string
+        description: >-
+          Current while the administration's window is open for the region and
+          grade on the day the table was built, otherwise the administration
+          name.
+      - name: expected_start_date_key
+        data_type: date
+        description: First day of the administration's window. FK to dim_dates.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_dates')
+              to_columns: [date_key]
+      - name: expected_end_date_key
+        data_type: date
+        description: Last day of the administration's window. FK to dim_dates.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_dates')
+              to_columns: [date_key]
+      - name: test_date_key
+        data_type: date
+        description: >-
+          Date the measure was sat. Null when not sat. FK to dim_dates.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_dates')
+              to_columns: [date_key]
+      - name: is_scheduled
+        data_type: boolean
+        description: True when the student has a primary ELA section.
+      - name: assessment_grade
+        data_type: string
+        description: Grade the measure was sat at. Null when not sat.
+      - name: measure_name
+        data_type: string
+        description: Name of the measure sat. Null when not sat.
+      - name: measure_name_code
+        data_type: string
+        description: Code of the measure sat. Null when not sat.
+      - name: measure_standard
+        data_type: string
+        description: Measure standard sat. Null when not sat.
+      - name: scale_score
+        data_type: float64
+        description: Score on the measure standard. Null when not sat.
+      - name: measure_standard_level
+        data_type: string
+        description: Benchmark level of the score. Null when not sat.
+      - name: measure_standard_level_int
+        data_type: int64
+        description: >-
+          Benchmark level of the score as a number, 1 lowest. Null when not sat.
+      - name: measure_percentile
+        data_type: float64
+        description: National percentile of the score. Null when not sat.
+      - name: measure_semester_growth
+        data_type: string
+        description: >-
+          Growth label for the measure against the prior administration. Null
+          when not sat.
+      - name: measure_year_growth
+        data_type: string
+        description: >-
+          Growth label for the measure across the school year. Null when not
+          sat.
+      - name: boy_composite
+        data_type: string
+        description: The student's BOY composite level that year.
+      - name: moy_composite
+        data_type: string
+        description: The student's MOY composite level that year.
+      - name: eoy_composite
+        data_type: string
+        description: The student's EOY composite level that year.
+      - name: aggregated_measure_standard_level
+        data_type: string
+        description: >-
+          The score's level grouped as At/Above or Below/Well Below. Null when
+          not sat.
+      - name: foundation_measure_standard_level
+        data_type: string
+        description: >-
+          The score's level as the foundation goals group it. Null when not sat.
+      - name: expected_row_count
+        data_type: int64
+        description: >-
+          Measures the student's region and grade were expected to sit in the
+          administration.
+      - name: actual_row_count
+        data_type: int64
+        description: Expected measures the student sat in the administration.
+      - name: is_completed_test_round
+        data_type: boolean
+        description: >-
+          True when the student sat every expected measure, or holds a composite
+          for the administration.
+      - name: participation_group
+        data_type: string
+        description: >-
+          Combo on every Benchmark row, the group used for one network
+          participation rate.
+      - name: round_test_status
+        data_type: string
+        description: >-
+          Fully Tested, Round Incomplete or Not Tested for the administration.
+      - name: measure_test_status
+        data_type: string
+        description: Tested when the measure was sat, otherwise Not Tested.
