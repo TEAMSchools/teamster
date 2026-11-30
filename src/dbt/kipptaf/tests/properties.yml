@@ -1374,6 +1374,24 @@ data_tests:
         - google_sheet
       severity: error
 
+  - name: stg_google_sheets__dibels_bm_goals__region_goals_agree
+    description: >-
+      On the BM Goals tab of the DIBELS goals sheet, the region goal and the
+      All-students region counts repeat on every school row of a region. Lists
+      each academic year, region, grade and administration whose school rows
+      carry more than one version of them. dim_dibels_benchmark_region_goals
+      then holds two rows for that region and its uniqueness test fails. Fix it
+      on the sheet by making every school row of the region carry the same
+      region figures.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__dibels_bm_goals
+
   # TODO(#6473): flip to error once this returns 0 rows in prod
   - name: int_assessments__dibels_benchmark_expected_tests__matches_dashboard
     description: >-

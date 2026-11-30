@@ -24,7 +24,6 @@ models:
     config:
       materialized: table
       meta:
-        contains_pii: true
         standard_exempt:
           A5: >-
             Owner's rule for a student with 2 Benchmark sittings of one measure
@@ -56,19 +55,37 @@ models:
           Starting calendar year of the school year. Part of the grain.
       - name: student_number
         description: The student's network student number. Part of the grain.
+        config:
+          meta:
+            contains_pii: true
       - name: _dbt_source_project
         description: District code location of the student's enrollment.
       - name: entrydate
         description: First day of the enrollment stint the row belongs to.
+        config:
+          meta:
+            contains_pii: true
       - name: region
         description: >-
           The city form of the region, Newark, Camden, Miami or Paterson.
+        config:
+          meta:
+            contains_pii: true
       - name: schoolid
         description: School number of the enrollment stint.
+        config:
+          meta:
+            contains_pii: true
       - name: school
         description: Short name of the stint's school.
+        config:
+          meta:
+            contains_pii: true
       - name: grade_level
         description: Grade the student is enrolled in for the stint.
+        config:
+          meta:
+            contains_pii: true
       - name: expected_test
         description: >-
           The Benchmark administration the measure was expected in, BOY, MOY or
@@ -106,56 +123,113 @@ models:
           stint's school that year. Null when the student has none.
       - name: is_scheduled
         description: True when the student has a primary ELA section.
+        config:
+          meta:
+            contains_pii: true
       - name: assessment_grade
         description: Grade the measure was sat at. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: client_date
         description: Date the measure was sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_name
         description: Name of the measure sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_name_code
         description: Code of the measure sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_standard
         description: Measure standard sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_standard_score
         description: Score on the measure standard. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_standard_level
         description: Benchmark level of the score. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_standard_level_int
         description: >-
           Benchmark level of the score as a number, 1 lowest. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_percentile
         description: National percentile of the score. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_semester_growth
         description: >-
           Growth label for the measure against the prior administration. Null
           when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_year_growth
         description: >-
           Growth label for the measure across the school year. Null when not
           sat.
+        config:
+          meta:
+            contains_pii: true
       - name: boy_composite
         description: The student's BOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
       - name: moy_composite
         description: The student's MOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
       - name: eoy_composite
         description: The student's EOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
       - name: aggregated_measure_standard_level
         description: >-
           The score's level grouped as At/Above or Below/Well Below. Null when
           not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: foundation_measure_standard_level
         description: >-
           The score's level as the foundation goals group it. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
       - name: expected_row_count
         description: >-
           Measures the student's region and grade were expected to sit in the
           administration.
       - name: actual_row_count
         description: Expected measures the student sat in the administration.
+        config:
+          meta:
+            contains_pii: true
       - name: completed_test_round
         description: >-
           True when the student sat every expected measure, or holds a composite
           for the administration.
+        config:
+          meta:
+            contains_pii: true
       - name: participation_group
         description: >-
           Combo on every Benchmark row, the group used for one network
@@ -163,5 +237,11 @@ models:
       - name: round_test_status
         description: >-
           Fully Tested, Round Incomplete or Not Tested for the administration.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_test_status
         description: Tested when the measure was sat, otherwise Not Tested.
+        config:
+          meta:
+            contains_pii: true
