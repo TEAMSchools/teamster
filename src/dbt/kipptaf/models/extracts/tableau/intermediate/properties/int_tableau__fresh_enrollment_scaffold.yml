@@ -2,33 +2,36 @@ models:
   - name: int_tableau__fresh_enrollment_scaffold
     description: >
       School x grade spine for the FRESH dashboard, fully SIS-derived; nothing
-      is hand-entered. One row per region, school and grade. PowerSchool
-      supplies schools and grade membership for Newark/Camden/Paterson; Focus
-      supplies both for Miami (Miami's live SIS), joined through
-      stg_google_sheets__people__locations to reach the PowerSchool-space
-      schoolid and the school abbreviation. Grade membership comes from actual
-      current enrollment (stg_powerschool__students where enroll_status = 0;
+      is hand-entered. One row per enrollment year, region, school and grade,
+      for the two FRESH window years (the finalsite_recruitment_year variable
+      and the year after it). PowerSchool supplies schools and grade membership
+      for Newark/Camden/Paterson; Focus supplies both for Miami (Miami's live
+      SIS), joined through stg_google_sheets__people__locations to reach the
+      PowerSchool-space schoolid and the school abbreviation. The SIS spine is
+      repeated once per window year, so next year's rows reuse this year's
+      schools and grades. Grade membership comes from actual current enrollment
+      (stg_powerschool__students where enroll_status = 0;
       int_focus__student_enrollment_roster where enroll_status = 0,
       academic_year = current_academic_year and rn_year = 1), not a static
       low_grade/high_grade-style span -- high_grade does track each school's max
       enrolled grade, but low_grade is stale-low on rebanded schools, so
       expanding the declared span injects rows for grades those schools don't
-      serve. Tradeoff: a school's very first student in a newly-opening grade
-      may not be entered in the SIS yet even though Finalsite is already
-      recruiting for it, so that grade won't appear until the SIS has at least
-      one enrolled student in it. The three row types no SIS produces directly
-      are derived -- grade_level = -9 whole-school totals (one per school),
-      schoolid = 0 region rollups (one per region and grade; no -9 row at region
-      level), and net-new schools/grades from
-      int_finalsite__status_report_unpivot that are not already in the SIS
-      spine. That last branch is gated by a predicate comparing the two year
-      vars, which renders as a constant (finalsite_recruitment_year !=
-      current_academic_year, e.g. "2026 != 2026"). It looks odd in the compiled
-      SQL but is deliberate: both sides are compile-time literals, so the branch
-      contributes zero rows until SRE's recruitment year runs ahead of
-      PowerSchool's academic year, then activates on its own. See
-      docs/models/fresh-dashboard-data-model.md for the full build and for why
-      school_level here can disagree with the goals sheet.
+      serve. The tradeoff is that a school's very first student in a
+      newly-opening grade may not be entered in the SIS yet even though
+      Finalsite is already recruiting for it, so in the year the SIS is in that
+      grade won't appear until the SIS has at least one enrolled student in it.
+      The three row types no SIS produces directly are derived -- grade_level =
+      -9 whole-school totals (one per school), schoolid = 0 region rollups (one
+      per region and grade; no -9 row at region level), and net-new
+      schools/grades from int_finalsite__status_report_unpivot that are not
+      already in that year's SIS spine. That last branch is gated per row by
+      enrollment_academic_year != current_academic_year, so it adds Finalsite's
+      schools and grades only for a window year the SIS is not in yet (the next
+      year, while the two vars are equal). For the year the SIS is in, a
+      Finalsite school or grade missing from the SIS is treated as a data-entry
+      error and gets no row. See docs/models/fresh-dashboard-data-model.md for
+      the full build and for why school_level here can disagree with the goals
+      sheet.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -50,23 +53,22 @@ models:
             where: schoolid != 0
           description: >
             Drift guard on the net-new anti-join. finalsite_new suppresses a
-            Finalsite school/grade already in the SIS spine by matching (region,
-            schoolid, grade_level). If int_finalsite__status_report_unpivot's
-            region ever disagrees with extract_region()'s output for the same
-            school, the anti-join misses and the same school/grade appears under
-            two region labels. The primary key still passes because it includes
-            region; this check drops region and catches the duplicate. Region
-            rollup rows (schoolid = 0) legitimately repeat across regions and
-            are excluded.
+            Finalsite school/grade already in the SIS spine by matching
+            (enrollment_academic_year, region, schoolid, grade_level). If
+            int_finalsite__status_report_unpivot's region ever disagrees with
+            extract_region()'s output for the same school, the anti-join misses
+            and the same school/grade appears under two region labels. The
+            primary key still passes because it includes region; this check
+            drops region and catches the duplicate. Region rollup rows (schoolid
+            = 0) legitimately repeat across regions and are excluded.
     columns:
       - name: enrollment_academic_year
         data_type: int64
         description: >
-          The current Finalsite recruitment cycle in start-year form
-          (AY2026-2027 = 2026), from the finalsite_recruitment_year dbt
-          variable. The same value on every row. The variable is bumped by hand
-          each cycle, not derived, because SRE's recruitment cycle has no fixed
-          rollover date.
+          The enrollment year in start-year form (AY2026-2027 = 2026) -- one of
+          the two FRESH window years, the finalsite_recruitment_year dbt
+          variable or that value plus one. The variable is bumped by hand, not
+          derived, because SRE's recruitment cycle has no fixed rollover date.
       - name: region
         data_type: string
         description: One of "Newark", "Camden", "Miami", "Paterson".
@@ -110,8 +112,8 @@ models:
         description: >
           Per-row lineage tag -- 'sis' (grade membership from PowerSchool or
           Focus), 'finalsite' (net-new schools/grades not yet live in either
-          SIS, present only while finalsite_recruitment_year !=
-          current_academic_year), or NULL on schoolid = 0 region rollups, which
-          aggregate across sources. On a grade_level = -9 total row the tag is a
-          priority pick across that school's real rows ('sis' if any, else
-          'finalsite'), not a single row's provenance.
+          SIS, present only for a window year other than current_academic_year),
+          or NULL on schoolid = 0 region rollups, which aggregate across
+          sources. On a grade_level = -9 total row the tag is a priority pick
+          across that school's real rows ('sis' if any, else 'finalsite'), not a
+          single row's provenance.

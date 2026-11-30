@@ -102,8 +102,9 @@ data_tests:
       same-day-tie tie-breaking in int_tableau__finalsite_student_scaffold's
       latest_status_calc with no error. This test fails loudly on any
       fs_status_field whose ranking differs between the two, or that's present
-      in one but missing from the other, scoped to the current Finalsite
-      academic year.
+      in one but missing from the other. It reads only the crosswalk rows whose
+      file_year equals the finalsite_recruitment_year variable, so it also fails
+      when the crosswalk's partition key names any other year.
     config:
       tags:
         - google_sheet
@@ -139,13 +140,12 @@ data_tests:
   - name: test_stg_google_sheets__finalsite__status_crosswalk_single_year
     description: >-
       status_crosswalk must hold config for exactly one academic year at a time
-      (a documented convention, not an enforced constraint). Several FRESH
-      dashboard models/tests hardcode "the current Finalsite cycle" as a literal
-      year (see the fresh-dashboard skill's year-toggle procedure) that must
-      match whichever year the sheet is actually configured for -- if two years'
-      config ever accumulates, joins scoped to that literal would silently miss
-      or double-count rows with no error. This test fails loudly on that
-      condition instead.
+      (a documented convention, not an enforced constraint).
+      int_tableau__finalsite_student_scaffold joins the crosswalk on
+      enrollment_type and detailed_status only, applying the one year's mapping
+      to both FRESH window years -- if two years' config ever accumulates, that
+      join fans out and double-counts students with no error. This test fails
+      loudly on that condition instead.
     config:
       tags:
         - google_sheet
