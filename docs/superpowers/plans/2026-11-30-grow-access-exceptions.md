@@ -52,8 +52,9 @@ command below runs with `--project-dir <worktree>/src/dbt/kipptaf` or
   fixture 604.
 - A roster member with no mart row (contractor-only or missing email) keeps
   their ADP roles: fixture 605.
-- Prod regression: the change must alter no current Grow role. Task 2 proves it
-  with a dev build diffed against prod.
+- Prod regression: the change must alter no current Grow role except the 1
+  person with a live `teaching_staff` exception row (Zendesk ticket 492836).
+  Task 2 proves it with a dev build diffed against prod.
 
 ---
 
@@ -235,10 +236,14 @@ Query via the BigQuery MCP: full outer comparison on `user_internal_id` between
 `zz_cristinabaldor_kipptaf_extracts.rpt_schoolmint_grow__users` and
 `kipptaf_extracts.rpt_schoolmint_grow__users`, counting rows where
 `array_to_string(role_ids, ',')` or `group_type` differ, plus rows present on
-only one side. Expected: 0 on every count, unless an exception row with
-`teaching_staff` went live after 2026-11-30; any non-zero row must be a person
-with `teaching_staff` in `dim_staff_cube_access` who is not School Admin or
-School Assistant Admin by tier. Report the count, never the rows, in the PR.
+only one side. First confirm the prod
+`stg_google_sheets__people__cube_access_individual_exceptions` table holds the
+ticket 492836 row (rebuilt after the sheet edit). Expected: exactly 1 changed
+row, the ticket's requester, whose `role_names` gain `School Assistant Admin`
+and whose `group_type` stays `observers`; 0 one-sided rows. Any other changed
+row must be a person with `teaching_staff` in `dim_staff_cube_access` who is not
+School Admin or School Assistant Admin by tier. Report the count, never the
+rows, in the PR.
 
 - [ ] **Step 3: Push and open the PR**
 
