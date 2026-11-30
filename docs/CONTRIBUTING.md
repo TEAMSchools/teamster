@@ -33,7 +33,7 @@ GitHub automatically assigns default reviewers based on the files changed:
 | `src/teamster/`                     | [Data Engineers](https://github.com/orgs/TEAMSchools/teams/data-engineers)           |
 | `docs/`                             | [Data Team](https://github.com/orgs/TEAMSchools/teams/data-team)                     |
 | `.claude/skills/`                   | [Data Team](https://github.com/orgs/TEAMSchools/teams/data-team)                     |
-| `.claude/skills/` scripts and SQL   | [Admins](https://github.com/orgs/TEAMSchools/teams/admins)                           |
+| `.claude/skills/` scripts and SQL   | [Platform](https://github.com/orgs/TEAMSchools/teams/platform)                       |
 | All other directories               | [Admins](https://github.com/orgs/TEAMSchools/teams/admins)                           |
 
 ### Automated checks
