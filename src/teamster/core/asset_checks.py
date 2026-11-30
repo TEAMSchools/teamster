@@ -1,3 +1,5 @@
+import re
+
 from dagster import (
     AssetCheckResult,
     AssetCheckSeverity,
@@ -25,6 +27,10 @@ def check_avro_schema_valid(
     schema_fields = set(field["name"] for field in schema["fields"])
 
     extras = record_fields - schema_fields
+    if "filler" in schema_fields:
+        # Vendor spacer columns that FILLER_FIELD (collegeboard and pearson
+        # library schemas) folds into one `filler` field.
+        extras = {k for k in extras if not re.fullmatch(r"filler_\d+", k)}
 
     return AssetCheckResult(
         passed=len(extras) == 0,
