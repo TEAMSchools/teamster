@@ -907,49 +907,56 @@ cubes:
       # Goal measures follow the DDI Suite workbook: the highest goal in the
       # slice against the slice's proficiency rate. None of them is in
       # proficiency_rollup, so a query using them reads the fact. Each helper
-      # reads only rows with a verdict, the rows pct_proficient counts, so an
-      # assessment with no scores yet cannot set the goal for a slice whose
-      # rate comes from other assessments; the workbook drops those rows the
-      # same way (Refs #6417).
+      # copies count_scored's filters, so the goal comes from exactly the rows
+      # pct_proficient counts: an assessment with no scores yet cannot set the
+      # goal for a slice whose rate comes from other assessments. The workbook
+      # drops those rows the same way (Refs #6417). A schema test keeps the
+      # filter sets equal.
       - name: _max_grade_goal_differentiated
         description: >-
-          Highest grade_goal_differentiated among the slice's scores carrying a
-          proficiency verdict. Building block for grade_goal_distance and
+          Highest grade_goal_differentiated among the slice's scored rows, the
+          rows count_scored counts. Building block for grade_goal_distance and
           grade_goal_status.
         sql: "{grade_goal_differentiated}"
         type: max
         public: false
         filters:
           - sql: "{CUBE}.is_mastery IS NOT NULL"
+          - sql: "{student_assessments.assessment_key} IS NOT NULL"
+          - sql: "{regions.region_key} IS NOT NULL"
 
       - name: _max_school_goal_differentiated
         description: >-
-          Highest school_goal_differentiated among the slice's scores carrying a
-          proficiency verdict. Building block for school_goal_distance.
+          Highest school_goal_differentiated among the slice's scored rows, the
+          rows count_scored counts. Building block for school_goal_distance.
         sql: "{school_goal_differentiated}"
         type: max
         public: false
         filters:
           - sql: "{CUBE}.is_mastery IS NOT NULL"
+          - sql: "{student_assessments.assessment_key} IS NOT NULL"
+          - sql: "{regions.region_key} IS NOT NULL"
 
       - name: _max_region_goal_differentiated
         description: >-
-          Highest region_goal_differentiated among the slice's scores carrying a
-          proficiency verdict. Building block for region_goal_distance.
+          Highest region_goal_differentiated among the slice's scored rows, the
+          rows count_scored counts. Building block for region_goal_distance.
         sql: "{region_goal_differentiated}"
         type: max
         public: false
         filters:
           - sql: "{CUBE}.is_mastery IS NOT NULL"
+          - sql: "{student_assessments.assessment_key} IS NOT NULL"
+          - sql: "{regions.region_key} IS NOT NULL"
 
       - name: grade_goal_distance
         description: >-
           Grain: meaningful only within one grade, subject and module, where the
-          goal is a single value; across grades it compares the highest goal in
-          the slice with a pooled rate, a silent-failure trap. How far the
-          proficiency rate falls short of the differentiated grade goal: the
-          goal minus pct_proficient. Positive means below goal; negative means
-          above it.
+          goal is a single value; across grades it compares the highest goal
+          among the slice's scored rows with a pooled rate, a silent-failure
+          trap. How far the proficiency rate falls short of the differentiated
+          grade goal: the goal minus pct_proficient. Positive means below goal;
+          negative means above it. Null where no scored row carries a goal.
         sql: "{_max_grade_goal_differentiated} - {pct_proficient}"
         type: number
         format: percent
@@ -959,10 +966,11 @@ cubes:
         description: >-
           Grain: meaningful only within one school, subject and module, where
           the goal is a single value; across schools or grades it compares the
-          highest goal in the slice with a pooled rate, a silent-failure trap.
-          How far the proficiency rate falls short of the differentiated school
-          goal: the goal minus pct_proficient. Positive means below goal;
-          negative means above it.
+          highest goal among the slice's scored rows with a pooled rate, a
+          silent-failure trap. How far the proficiency rate falls short of the
+          differentiated school goal: the goal minus pct_proficient. Positive
+          means below goal; negative means above it. Null where no scored row
+          carries a goal.
         sql: "{_max_school_goal_differentiated} - {pct_proficient}"
         type: number
         format: percent
@@ -972,10 +980,11 @@ cubes:
         description: >-
           Grain: meaningful only within one region, subject and module, where
           the goal is a single value; across regions it compares the highest
-          goal in the slice with a pooled rate, a silent-failure trap. How far
-          the proficiency rate falls short of the differentiated region goal:
-          the goal minus pct_proficient. Positive means below goal; negative
-          means above it.
+          goal among the slice's scored rows with a pooled rate, a
+          silent-failure trap. How far the proficiency rate falls short of the
+          differentiated region goal: the goal minus pct_proficient. Positive
+          means below goal; negative means above it. Null where no scored row
+          carries a goal.
         sql: "{_max_region_goal_differentiated} - {pct_proficient}"
         type: number
         format: percent

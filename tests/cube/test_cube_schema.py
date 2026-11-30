@@ -988,7 +988,11 @@ def test_goal_helpers_skip_unscored_rows(level: str) -> None:
     assessment that carries a goal must not set the goal for a slice whose rate
     comes from other assessments.
     """
-    cube = _cube_docs()["student_assessment_scores"]
-    helper = _members(cube)[f"_max_{level}_goal_differentiated"]
-    filters = [_norm(f["sql"]) for f in helper.get("filters", [])]
-    assert "{CUBE}.is_mastery IS NOT NULL" in filters
+    members = _members(_cube_docs()["student_assessment_scores"])
+
+    def filter_set(name: str) -> set[str]:
+        return {_norm(f["sql"]) for f in members[name].get("filters", [])}
+
+    scored = filter_set("count_scored")
+    assert "{CUBE}.is_mastery IS NOT NULL" in scored
+    assert filter_set(f"_max_{level}_goal_differentiated") == scored
