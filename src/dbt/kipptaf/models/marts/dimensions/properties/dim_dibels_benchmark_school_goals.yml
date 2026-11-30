@@ -19,7 +19,7 @@ models:
       - name: dibels_benchmark_school_goal_key
         data_type: string
         description: >-
-          Surrogate key over academic year, school number, grade and
+          Surrogate key over academic year, location key, grade and
           administration. Primary key.
         constraints:
           - type: primary_key

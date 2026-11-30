@@ -1,7 +1,7 @@
 select
     {{
         dbt_utils.generate_surrogate_key(
-            ["academic_year", "school_id", "assessment_grade_int", "period"]
+            ["academic_year", "location_key", "assessment_grade_int", "period"]
         )
     }} as dibels_benchmark_school_goal_key,
 

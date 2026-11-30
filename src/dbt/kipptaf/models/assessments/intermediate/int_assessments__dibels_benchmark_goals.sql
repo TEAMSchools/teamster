@@ -19,9 +19,9 @@ select
     g.n_admin_season_region_gl_at_above_gap,
 
     l.location_key,
-    l.powerschool_school_id as school_id,
 from {{ ref("stg_google_sheets__dibels_bm_goals") }} as g
 left join
     {{ ref("stg_google_sheets__people__locations") }} as l
     on g.school = l.abbreviation
     and not l.is_campus
+    and not l.is_pathways
