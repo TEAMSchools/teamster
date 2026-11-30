@@ -688,8 +688,10 @@ grade keeps that score on both sides.
 The region figures on the BM Goals sheet repeat on every school row of a region.
 `dim_dibels_benchmark_region_goals` projects them to one row per region, grade
 and administration. If two school rows of one region ever disagree, the
-dimension holds both rows and its uniqueness test fails. Fix the sheet when that
-happens.
+dimension holds both rows and its uniqueness test fails. The warning test
+`stg_google_sheets__dibels_bm_goals__region_goals_agree` fires first, on the
+sheet's staging model, and lists the region, grade and administration to fix on
+the sheet.
 
 ### Shared upstreams
 
