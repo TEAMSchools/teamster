@@ -134,7 +134,10 @@ with
 
             sr.tier in ('Assistant School Leaders', 'Deans')
             or coalesce(
-                sca.staff_observations_scope = 'teaching_staff', false
+                sca.staff_observations_scope = 'teaching_staff'
+                and not sr.is_teacher
+                and sr.tier != 'School Leader',
+                false
             ) as is_school_assistant_admin,
 
             sr.tier in (

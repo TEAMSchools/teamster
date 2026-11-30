@@ -273,10 +273,8 @@ models:
         description: >-
           Staff observation field visibility (same vocabulary and the same
           required inherit/none distinction as staff_pii_scope). No Cube view
-          consumes this yet. A scope that includes all teaching staff
-          (teaching_staff) makes the person a School Assistant Admin in Grow at
-          their home school through the Grow user sync, which is how the data
-          team grants AP-level Grow access; other values change nothing in Grow.
+          consumes this yet. It also grants Grow School Assistant Admin; the
+          rule is on rpt_schoolmint_grow__users.
         data_tests:
           - not_null:
               config:

@@ -19,11 +19,15 @@ models:
       also granted to Miami School Leaders in Residence, matched on job title
       and scoped to every school in their region, because their home location is
       the regional office rather than a campus. `School Assistant Admin` is also
-      granted when the person's Cube observations scope includes all teaching
-      staff (`dim_staff_cube_access.staff_observations_scope` is
-      `teaching_staff`), which is how the data team grants AP-level Grow access
-      at a person's own school through the Cube access individual exceptions
-      sheet; other scope values leave Grow roles as ADP sets them.
+      granted at the person's home school when their Cube observations scope
+      includes all teaching staff
+      (`dim_staff_cube_access.staff_observations_scope` is `teaching_staff`),
+      matched on `staff_key`. This is how the data team grants AP-level Grow
+      access, through a row on the Cube access individual exceptions sheet; the
+      Cube role sheet grants it the same way. A School Leader keeps `School
+      Admin` only, and a teacher keeps coaching access to their ADP reports
+      only, so neither gains the role this way. Other scope values leave Grow
+      roles as ADP sets them.
     data_tests:
       - dbt_utils.expression_is_true:
           arguments:
@@ -1365,7 +1369,9 @@ unit_tests:
       all_in_scope (602), reporting_chain (603), and a person with no mart row
       (605) keep the roles ADP gives them, here none. A second mart row that
       shares 601's email under another staff key (999) must not duplicate 601,
-      so the join is on staff_key, not email.
+      so the join is on staff_key, not email. A School Leader with the scope
+      stays School Admin only (606), and a teacher with the scope stays a
+      Teacher, whose coaching access comes only from ADP reports (607).
     model: rpt_schoolmint_grow__users
     given:
       - input: ref('dim_staff_cube_access')
@@ -1383,6 +1389,10 @@ unit_tests:
           select to_hex(md5('604')), 'u604@example.org', 'teaching_staff'
           union all
           select to_hex(md5('999')), 'u601@example.org', 'reporting_chain'
+          union all
+          select to_hex(md5('606')), 'u606@example.org', 'teaching_staff'
+          union all
+          select to_hex(md5('607')), 'u607@example.org', 'teaching_staff'
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
@@ -1398,18 +1408,32 @@ unit_tests:
               'Staff' as given_name,
               cast(employee_number as string) as family_name_1,
               'Active' as assignment_status,
-              if(
-                  employee_number = 604, 'Assistant School Leaders', 'DSOs'
-              ) as job_function,
-              if(
-                  employee_number = 604, 'Assistant Principal', 'Director'
-              ) as job_title,
+              case
+                  employee_number
+                  when 604
+                  then 'Assistant School Leaders'
+                  when 606
+                  then 'School Leader'
+                  when 607
+                  then 'Teacher'
+                  else 'DSOs'
+              end as job_function,
+              case
+                  employee_number
+                  when 604
+                  then 'Assistant Principal'
+                  when 606
+                  then 'Principal'
+                  when 607
+                  then 'Teacher'
+                  else 'Director'
+              end as job_title,
               cast(null as string) as powerschool_teacher_number,
               concat('u', cast(employee_number as string), '@example.org')
               as user_principal_name,
               cast(null as date) as worker_termination_date,
               cast(null as string) as worker_id
-          from unnest([601, 602, 603, 604, 605]) as employee_number
+          from unnest([601, 602, 603, 604, 605, 606, 607]) as employee_number
       - input: ref('int_students__teacher_grade_levels')
         rows: []
       - input: ref('stg_adp_workforce_now__employee_memberships')
@@ -1465,7 +1489,7 @@ unit_tests:
                   null as array<struct<`_id` string, name string>>
               ) as roles,
               cast([] as array<string>) as regional_admin_schools
-          from unnest([601, 602, 603, 604, 605]) as internal_id_int
+          from unnest([601, 602, 603, 604, 605, 606, 607]) as internal_id_int
       - input: ref('stg_schoolmint_grow__generic_tags')
         format: sql
         rows: |
@@ -1491,3 +1515,13 @@ unit_tests:
             group_type: observers,
           }
         - { user_internal_id: 605, role_names: [], group_type: "" }
+        - {
+            user_internal_id: 606,
+            role_names: [School Admin],
+            group_type: observers,
+          }
+        - {
+            user_internal_id: 607,
+            role_names: [Teacher],
+            group_type: observees,
+          }

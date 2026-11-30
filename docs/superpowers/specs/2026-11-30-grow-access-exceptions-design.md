@@ -88,3 +88,11 @@ The final review changed the join from `google_email` to `staff_key`, the mart's
 primary key, built in the extract with the `staff_key` macro. Two staff rows
 sharing an email would otherwise duplicate a Grow user. The join also moved into
 the `people` CTE so the mart view is read once.
+
+## Revision 2026-11-30: School Leaders and teachers excluded
+
+After the final review, the user ruled that a `teaching_staff` scope does not
+grant School Assistant Admin to a School Leader, who keeps School Admin only, or
+to a teacher, whose coaching access comes only from their ADP reports. The full
+rule lives in the `rpt_schoolmint_grow__users` description; the mart and sheet
+descriptions point to it.
