@@ -28,14 +28,17 @@ models:
 
       - name: student_number
         data_type: int64
-        description: District student number.
+        description: >-
+          District student number. Null when the student record is missing.
         config:
           meta:
             contains_pii: true
 
       - name: student_name
         data_type: string
-        description: Student full name (last, first).
+        description: >-
+          Student full name (last, first). Null when the student record is
+          missing.
         config:
           meta:
             contains_pii: true

@@ -36,12 +36,12 @@ from stints as st
 inner join
     {{ ref("dim_student_enrollments") }} as e
     on st.student_enrollment_key = e.student_enrollment_key
-inner join {{ ref("dim_students") }} as d on e.student_key = d.student_key
 inner join
     {{ ref("dim_student_enrollment_status") }} as s
     on st.student_enrollment_key = s.student_enrollment_key
 inner join {{ ref("dim_locations") }} as l on e.location_key = l.location_key
 inner join {{ ref("dim_regions") }} as r on l.region_key = r.region_key
+left join {{ ref("dim_students") }} as d on e.student_key = d.student_key
 left join
     {{ ref("int_people__leadership_crosswalk") }} as lc
     on l.school_id = lc.home_work_location_powerschool_school_id
