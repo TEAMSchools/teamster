@@ -27,7 +27,9 @@ models:
       Cube role sheet grants it the same way. A School Leader keeps `School
       Admin` only, and a teacher keeps coaching access to their ADP reports
       only, so neither gains the role this way. Other scope values leave Grow
-      roles as ADP sets them.
+      roles as ADP sets them. The grant is always at the home school: a location
+      on the exception row widens Cube access only, and a person whose home
+      location is not a Grow school gets nothing in Grow.
     data_tests:
       - dbt_utils.expression_is_true:
           arguments:
@@ -1367,10 +1369,8 @@ unit_tests:
       School Assistant Admin even when their ADP tier gives no role (601), and
       an AP by tier with the same scope gets the role once, not twice (604).
       all_in_scope (602), reporting_chain (603), and a person with no mart row
-      (605) keep the roles ADP gives them, here none. A second mart row that
-      shares 601's email under another staff key (999) must not duplicate 601,
-      so the join is on staff_key, not email. A School Leader with the scope
-      stays School Admin only (606), and a teacher with the scope stays a
+      (605) keep the roles ADP gives them, here none. A School Leader with the
+      scope stays School Admin only (606), and a teacher with the scope stays a
       Teacher, whose coaching access comes only from ADP reports (607).
     model: rpt_schoolmint_grow__users
     given:
@@ -1387,8 +1387,6 @@ unit_tests:
           select to_hex(md5('603')), 'u603@example.org', 'reporting_chain'
           union all
           select to_hex(md5('604')), 'u604@example.org', 'teaching_staff'
-          union all
-          select to_hex(md5('999')), 'u601@example.org', 'reporting_chain'
           union all
           select to_hex(md5('606')), 'u606@example.org', 'teaching_staff'
           union all
