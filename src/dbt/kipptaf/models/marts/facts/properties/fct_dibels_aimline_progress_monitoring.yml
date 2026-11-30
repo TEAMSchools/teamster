@@ -1,0 +1,308 @@
+models:
+  - name: fct_dibels_aimline_progress_monitoring
+    description: >-
+      Every aimline progress monitoring measure a student was expected to sit,
+      whether or not they sat it. One row per student, academic year, PM season,
+      round and expected measure standard, for enrolled K-8 students who are not
+      self-contained and not out of district and who hold a benchmark composite
+      for the season. The expected columns are filled on every row; the score
+      and goal columns are null when the measure was not sat, and the status
+      columns read Not Tested.
+    config:
+      materialized: table
+      meta:
+        contains_pii: true
+        dagster:
+          # Same tick as int_assessments__dibels_aimline_expected_tests, whose
+          # yml holds the rationale.
+          automation_condition:
+            cron_schedule: 0 4 * * *
+    columns:
+      - name: dibels_aimline_progress_monitoring_key
+        data_type: string
+        description: >-
+          Surrogate key over student, academic year, PM season, round and
+          expected measure standard. Primary key.
+        constraints:
+          - type: primary_key
+            warn_unsupported: false
+            warn_unenforced: false
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: student_enrollment_key
+        data_type: string
+        description: >-
+          FK to dim_student_enrollments, the stint the row belongs to.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_student_enrollments')
+              to_columns: [student_enrollment_key]
+      - name: ela_student_section_enrollment_key
+        data_type: string
+        description: >-
+          FK to dim_student_section_enrollments, the student's primary ELA
+          section at the stint's school that year. Null when the student has
+          none.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_student_section_enrollments')
+              to_columns: [student_section_enrollment_key]
+      - name: academic_year
+        data_type: int64
+        description: >-
+          Starting calendar year of the school year.
+      - name: expected_test
+        data_type: string
+        description: >-
+          The PM season the measure was expected in, such as BOY->MOY.
+      - name: expected_round_number
+        data_type: int64
+        description: >-
+          Round number within the season on the expectations sheet.
+      - name: expected_measure_standard
+        data_type: string
+        description: >-
+          The measure standard the student was expected to sit.
+      - name: expected_measure_name_code
+        data_type: string
+        description: >-
+          Code of the expected measure, such as NWF or ORF.
+      - name: expected_measure_name
+        data_type: string
+        description: >-
+          Name of the expected measure.
+      - name: expected_grade_level
+        data_type: string
+        description: >-
+          Expected grade as text, as the expectations sheet labels it.
+      - name: expected_month_round
+        data_type: string
+        description: >-
+          Hand-written month and round label from the expectations sheet. It can
+          disagree with expected_start_date.
+      - name: expected_round_label
+        data_type: string
+        description: >-
+          The season and round as one label, such as BOY->MOY R2.
+      - name: expected_round_selection
+        data_type: string
+        description: >-
+          Current for the latest round that has started for the region and grade
+          on the day the model builds, otherwise the round label.
+      - name: benchmark_goal
+        data_type: float64
+        description: >-
+          Score that meets the next benchmark's standard for the measure, from
+          the expectations sheet. The same for every student in the grade.
+      - name: is_scheduled
+        data_type: bool
+        description: >-
+          True when the student has a primary ELA section.
+      - name: assessment_grade
+        data_type: string
+        description: >-
+          Grade the measure was sat at. Null when not sat.
+      - name: measure_name
+        data_type: string
+        description: >-
+          Name of the measure sat. Null when not sat.
+      - name: measure_name_code
+        data_type: string
+        description: >-
+          Code of the measure sat. Null when not sat.
+      - name: measure_standard
+        data_type: string
+        description: >-
+          Measure standard sat. Null when not sat.
+      - name: boy_composite
+        data_type: string
+        description: >-
+          The student's BOY composite level that year.
+      - name: moy_composite
+        data_type: string
+        description: >-
+          The student's MOY composite level that year.
+      - name: eoy_composite
+        data_type: string
+        description: >-
+          The student's EOY composite level that year.
+      - name: aimline_cohort_level
+        data_type: string
+        description: >-
+          The student's composite level at the benchmark that opens the season,
+          which decides the measures they are expected to sit. No data when the
+          student has no level.
+      - name: goal
+        data_type: numeric
+        description: >-
+          The student's own aimline value on the date the measure was sat. Null
+          when not sat or when Amplify published no aimline.
+      - name: aimline_season_student_goal
+        data_type: numeric
+        description: >-
+          The student's own aimline goal for the end of the season. Null when
+          not sat or when Amplify published no aimline.
+      - name: aimline_season_student_goal_gap
+        data_type: float64
+        description: >-
+          The score minus aimline_season_student_goal.
+      - name: benchmark_goal_gap
+        data_type: float64
+        description: >-
+          The score minus benchmark_goal.
+      - name: missed_aimline_consecutive
+        data_type: int64
+        description: >-
+          Rounds in a row, ending with this one, where the student sat the
+          measure standard below their aimline. Null when not sat.
+      - name: measure_standard_goal_status
+        data_type: string
+        description: >-
+          Aimline verdict on the measure standard. Not Tested when not sat.
+      - name: measure_name_code_goal_status
+        data_type: string
+        description: >-
+          Aimline verdict on the measure code. Not Tested when not sat.
+      - name: admin_benchmark_goal_status
+        data_type: string
+        description: >-
+          Verdict on the measure standard against the next benchmark's standard.
+          Not Tested when not sat.
+      - name: pm_round_status
+        data_type: string
+        description: >-
+          Aimline verdict on the round, the same on every row of the student's
+          round. Not Tested when nothing in the round was sat.
+      - name: measure_name_code_benchmark_status
+        data_type: string
+        description: >-
+          Verdict on the measure code against the next benchmark's standard. Not
+          Tested when not sat.
+      - name: round_benchmark_status
+        data_type: string
+        description: >-
+          Verdict on the round against the next benchmark's standard, the same
+          on every row of the student's round. Not Tested when nothing in the
+          round was sat.
+      - name: measure_name_code_aimline_benchmark_status
+        data_type: string
+        description: >-
+          Combined aimline and benchmark verdict on the measure code. Not Tested
+          when not sat.
+      - name: measure_name_code_trajectory_status
+        data_type: string
+        description: >-
+          Trajectory verdict on the measure code. Not Tested when not sat.
+      - name: round_trajectory_status
+        data_type: string
+        description: >-
+          Trajectory verdict on the round, the same on every row of the
+          student's round. Not Tested when nothing in the round was sat.
+      - name: aimline_category
+        data_type: string
+        description: >-
+          Teaching and Learning's category for the measure standard, where
+          meeting the benchmark standard outranks the aimline. Not Tested when
+          not sat.
+      - name: aimline_trajectory_category
+        data_type: string
+        description: >-
+          Reporting bucket for the row from its own two verdicts, ignoring
+          whether the round is complete -- Not Tested, No Aimline Data, Below
+          Aimline, On Track to Benchmark, or On Aimline, Below Benchmark.
+      - name: aimline_round_category
+        data_type: string
+        description: >-
+          Reporting bucket for the round. Not Tested or Round Incomplete from
+          round_test_status, otherwise the round's aimline category.
+      - name: measure_standard_round_verdicts
+        data_type: string
+        description: >-
+          The student's verdicts on the measure standard across the season's
+          rounds in round order, joined by hyphens -- A at or above the aimline,
+          B below, a period when not sat, a question mark when sat with no
+          aimline.
+      - name: expected_row_count
+        data_type: int64
+        description: >-
+          Measures the student's cohort was expected to sit in the round.
+      - name: actual_row_count
+        data_type: int64
+        description: >-
+          Expected measures the student sat in the round.
+      - name: participation_group
+        data_type: string
+        description: >-
+          The group the round counts in for participation rates.
+      - name: round_test_status
+        data_type: string
+        description: >-
+          Fully Tested, Round Incomplete or Not Tested for the round.
+      - name: measure_test_status
+        data_type: string
+        description: >-
+          Tested when the measure was sat, otherwise Not Tested.
+      - name: expected_start_date_key
+        data_type: date
+        description: >-
+          First day of the round's window.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_dates')
+              to_columns: [date_key]
+      - name: expected_end_date_key
+        data_type: date
+        description: >-
+          Last day of the round's window.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_dates')
+              to_columns: [date_key]
+      - name: test_date_key
+        data_type: date
+        description: >-
+          Date the measure was sat. Null when not sat.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_dates')
+              to_columns: [date_key]
+      - name: scale_score
+        data_type: float64
+        description: >-
+          Score on the measure standard. Null when not sat.
+      - name: is_completed_test_round
+        data_type: bool
+        description: >-
+          True when the student sat every expected measure.
+      - name: has_met_measure_standard_goal
+        data_type: int64
+        description: >-
+          1 when the score is at or above the student's aimline on the test
+          date, 0 when below. Null when not sat or no aimline exists.
+      - name: has_met_admin_benchmark_goal
+        data_type: int64
+        description: >-
+          1 when the score meets the next benchmark's standard, otherwise 0.
+          Null when not sat.
+      - name: has_met_measure_name_code_goal
+        data_type: int64
+        description: >-
+          1 when every measure standard sat under the measure code met its
+          aimline, otherwise 0. Null when not sat.
+      - name: has_met_pm_round_criteria
+        data_type: int64
+        description: >-
+          1 when the student met the aimline on the round, otherwise 0. Null
+          when not sat.
+      - name: has_met_pm_round_overall_criteria
+        data_type: int64
+        description: >-
+          1 when the student met the round's overall criteria, otherwise 0. Null
+          when not sat.
