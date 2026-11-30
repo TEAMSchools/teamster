@@ -1400,7 +1400,7 @@ async def step_18_dagster_alerts(gql: GraphQL, after_epoch: float) -> dict:
         # Either one means the list above can be missing notifications.
         "unhandledKinds": sorted({k for _, u, _ in per_policy for k in u}),
         "truncatedPolicies": [
-            p["name"] for p, (_, _, t) in zip(policies, per_policy) if t
+            p["name"] for p, (_, _, t) in zip(policies, per_policy, strict=True) if t
         ],
     }
 
