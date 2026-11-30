@@ -183,6 +183,20 @@ data_tests:
     config:
       severity: error
 
+  - name: test_rpt_tableau__fresh_dashboard_years
+    description: >-
+      Year scope of the three FRESH reporting models. Progress to Goals and
+      Aggregated may hold only the two window years (the recruitment year and
+      the one after it). The QC worklist may hold only the recruitment year,
+      because it compares Finalsite with the SIS and the SIS has no next-year
+      records. Returns one row per model and out-of-scope year.
+    config:
+      severity: error
+      meta:
+        dagster:
+          ref:
+            name: rpt_tableau__fresh_dashboard_qc
+
   - name: test_int_surveys__manager_survey_details__terms_coverage
     description: >-
       Warns when int_surveys__manager_survey_details has a
