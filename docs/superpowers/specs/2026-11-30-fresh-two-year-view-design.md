@@ -105,10 +105,14 @@ The rollover rule changes. Today the guide says to bump the var after 15 March,
 once SRE says its cycle has advanced; that bump existed so SRE could see next
 year's recruitment. The window now shows next year without it, and a March bump
 would drop the current year's open-seat counts in the middle of backfill season.
-The new rule: bump `finalsite_recruitment_year` when the school year ends,
-alongside the 1 July `current_academic_year` rollover. Rewrite the timing in
+The new rule: bump `finalsite_recruitment_year` when SRE confirms it no longer
+needs the ending year, and never before the school year ends. Expect that to be
+around 1 July, when each SIS rolls over and the Landing Page's SIS checks line
+up with the dashboard's current year again. SRE still decides; the var is not
+tied to `current_academic_year`. Rewrite the timing in
 `docs/models/fresh-dashboard-data-model.md` and in the `fresh-dashboard` skill's
-rollover reference to say so. The owner decided this on 2026-11-30.
+rollover reference to say so. The owner decided this on 2026-11-30. Whether SRE
+needs the ending year after June is a question for the stakeholder review.
 
 ### `int_tableau__fresh_enrollment_scaffold`
 
