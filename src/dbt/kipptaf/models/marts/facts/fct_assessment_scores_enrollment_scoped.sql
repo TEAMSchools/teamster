@@ -48,10 +48,12 @@ with
 
             'internal' as score_source,
         from {{ ref("int_assessments__response_rollup") }} as rr
+        -- an untagged assessment (no module type) is not official
         inner join
             {{ ref("int_assessments__assessments_members") }} as a
             on rr.source = a.source
             and rr.assessment_id = a.assessment_id
+            and a.module_type is not null
         inner join
             {{ ref("int_assessments__assessments_canonical") }} as c
             on rr.source = c.source
@@ -373,6 +375,20 @@ with
                 )
             }} as assessment_module_goal_rule_key,
         from {{ ref("int_assessments__module_goal_rules") }}
+    ),
+
+    out_of_district_stints as (
+        select
+            {{
+                student_enrollment_key(
+                    "student_number",
+                    "_dbt_source_project",
+                    "academic_year",
+                    "entrydate",
+                )
+            }} as student_enrollment_key,
+        from {{ ref("int_students__student_enrollments") }}
+        where is_out_of_district
     )
 
 /* internal assessments */
@@ -495,6 +511,15 @@ left join
     and ia.module_type = mga.module_type
     and sr.grade_level between mga.grade_min and mga.grade_max
     and mga.illuminate_subject_area is null
+-- anti-join: drops internal scores whose section enrollment links to an
+-- out-of-district stint; a match can only drop rows, never fan them out
+left join
+    {{ ref("dim_student_section_enrollments") }} as sse
+    on sr.student_section_enrollment_key = sse.student_section_enrollment_key
+left join
+    out_of_district_stints as ood
+    on sse.student_enrollment_key = ood.student_enrollment_key
+where ood.student_enrollment_key is null
 
 union all
 

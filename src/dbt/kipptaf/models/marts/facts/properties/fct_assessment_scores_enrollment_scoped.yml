@@ -12,6 +12,11 @@ models:
       not in this table, most often a new student tested before their class
       schedule starts.
 
+      Internal assessments cover tagged assessments only: an assessment with no
+      module type is not official and is left out. Internal scores are also left
+      out for a student whose section enrollment belongs to an out-of-district
+      placement; that student's state and vendor scores stay.
+
       Vendor breakdown rows sit alongside the summary row, not in place of it.
       DIBELS contributes one row per subtest next to the Composite. i-Ready
       contributes one row per domain next to the subject-level row, with two
@@ -550,6 +555,10 @@ unit_tests:
         rows: []
       - input: ref("int_assessments__academic_goals")
         rows: []
+      - input: ref("dim_student_section_enrollments")
+        rows: []
+      - input: ref("int_students__student_enrollments")
+        rows: []
     expect:
       rows:
         # fa44baa2...: Newark ET Mathematics 3-5
@@ -574,3 +583,158 @@ unit_tests:
         - { percent_correct: 0.6, assessment_module_goal_rule_key: null }
         - { percent_correct: 0.7, assessment_module_goal_rule_key: null }
         - { percent_correct: 0.8, assessment_module_goal_rule_key: null }
+
+  - name: test_fct_assessment_scores_enrollment_scoped_internal_scope
+    description: >-
+      Keeps an internal score only when its assessment has a module type and its
+      section enrollment does not belong to an out-of-district stint. A score
+      whose section enrollment links to no stint is kept. percent_correct
+      identifies each score.
+    model: fct_assessment_scores_enrollment_scoped
+    given:
+      - input: ref("int_assessments__response_rollup")
+        format: sql
+        rows: |
+          select
+              s.student_number,
+              'illuminate' as source,
+              s.assessment_id,
+              cast(null as int64) as response_type_id,
+              cast(null as string) as response_type_code,
+              cast(null as string) as response_type_description,
+              cast(null as string) as response_type_root_description,
+              false as is_replacement,
+              cast(null as string) as performance_band_label,
+              cast(null as numeric) as performance_band_label_number,
+              true as is_mastery,
+              1 as n_assessments,
+              s.percent_correct,
+              'kippnewark' as _dbt_source_project,
+              cast('2026-10-01' as date) as date_taken,
+              'overall' as response_type,
+              [s.assessment_id] as assessment_ids,
+              cast(null as int64) as performance_band_set_id,
+              true as is_internal_assessment,
+          from
+              unnest(
+                  [
+                      struct(
+                          1 as student_number,
+                          1 as assessment_id,
+                          cast(0.1 as numeric) as percent_correct
+                      ),
+                      struct(2, 1, cast(0.2 as numeric)),
+                      struct(3, 3, cast(0.3 as numeric)),
+                      struct(4, 1, cast(0.4 as numeric))
+                  ]
+              ) as s
+      - input: ref("int_assessments__assessments_members")
+        rows:
+          - {
+              source: illuminate,
+              assessment_id: 1,
+              academic_year: 2026,
+              module_code: M1,
+              module_type: QA,
+            }
+          - {
+              source: illuminate,
+              assessment_id: 3,
+              academic_year: 2026,
+              module_code: M3,
+              module_type: null,
+            }
+      - input: ref("int_assessments__assessments_canonical")
+        rows:
+          - {
+              source: illuminate,
+              canonical_assessment_id: 1,
+              administered_date: 2026-10-01,
+            }
+          - {
+              source: illuminate,
+              canonical_assessment_id: 3,
+              administered_date: 2026-10-01,
+            }
+      - input: ref("int_assessments__resolved_section_enrollments")
+        rows:
+          # in-district stint: kept
+          - {
+              student_number: 1,
+              source: illuminate,
+              canonical_assessment_id: 1,
+              _dbt_source_project: kippnewark,
+              source_type: internal,
+              student_section_enrollment_key: sse1,
+            }
+          # out-of-district stint: dropped
+          - {
+              student_number: 2,
+              source: illuminate,
+              canonical_assessment_id: 1,
+              _dbt_source_project: kippnewark,
+              source_type: internal,
+              student_section_enrollment_key: sse2,
+            }
+          # untagged assessment: dropped
+          - {
+              student_number: 3,
+              source: illuminate,
+              canonical_assessment_id: 3,
+              _dbt_source_project: kippnewark,
+              source_type: internal,
+              student_section_enrollment_key: sse3,
+            }
+          # section enrollment links to no stint: kept
+          - {
+              student_number: 4,
+              source: illuminate,
+              canonical_assessment_id: 1,
+              _dbt_source_project: kippnewark,
+              source_type: internal,
+              student_section_enrollment_key: sse4,
+            }
+      - input: ref("dim_student_section_enrollments")
+        rows:
+          - {
+              student_section_enrollment_key: sse1,
+              student_enrollment_key: in1,
+            }
+          # student_enrollment_key of student 2's out-of-district stint below
+          - {
+              student_section_enrollment_key: sse2,
+              student_enrollment_key: 6cfef7be64c9163b02e40c5e8376da5c,
+            }
+          - {
+              student_section_enrollment_key: sse3,
+              student_enrollment_key: in3,
+            }
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - {
+              student_number: 2,
+              _dbt_source_project: kippnewark,
+              academic_year: 2026,
+              entrydate: 2025-08-01,
+              is_out_of_district: true,
+            }
+      - input: ref("int_assessments__module_goal_rules")
+        rows: []
+      - input: ref("int_assessments__performance_band_union")
+        rows: []
+      - input: ref("int_assessments__state_scores")
+        rows: []
+      - input: ref("int_assessments__benchmark_scores")
+        rows: []
+      - input: ref("int_assessments__iready_domain_unpivot")
+        rows: []
+      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
+        rows: []
+      - input: ref("stg_google_sheets__reporting__terms")
+        rows: []
+      - input: ref("int_assessments__academic_goals")
+        rows: []
+    expect:
+      rows:
+        - { percent_correct: 0.1 }
+        - { percent_correct: 0.4 }
