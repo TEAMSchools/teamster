@@ -155,6 +155,14 @@ data_tests:
           ref:
             name: stg_google_sheets__finalsite__status_crosswalk
 
+  - name: test_int_tableau__finalsite_student_scaffold_window_years
+    description: >-
+      int_tableau__finalsite_student_scaffold must hold exactly the two FRESH
+      window years -- the recruitment year and the one after it. Fails when
+      either year is missing or any other year is present.
+    config:
+      severity: error
+
   - name: test_int_surveys__manager_survey_details__terms_coverage
     description: >-
       Warns when int_surveys__manager_survey_details has a
