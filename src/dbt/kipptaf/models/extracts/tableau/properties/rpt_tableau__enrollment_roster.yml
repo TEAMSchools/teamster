@@ -1,0 +1,139 @@
+models:
+  - name: rpt_tableau__enrollment_roster
+    description: >-
+      Student list behind the enrollment dashboard, for click-through from the
+      counts. One row per enrollment stint (a student at one school in one
+      academic year), covering the same stints as
+      rpt_tableau__enrollment_all_year, so the list and the counts describe the
+      same students. Student-level, so school_leader_tableau_username restricts
+      each row to the school leader of the stint's school through Tableau
+      row-level security. Users with no matching leader, such as Finance, see no
+      rows. No ADE value appears on this model.
+    columns:
+      - name: student_enrollment_key
+        data_type: string
+        description: >-
+          Surrogate key of the enrollment stint. FK to dim_student_enrollments.
+          Primary key.
+        data_tests:
+          - unique:
+              config:
+                severity: error
+
+      - name: academic_year
+        data_type: int64
+        description: >-
+          Academic year, as the calendar year in which the academic year begins
+          (2026 for 2026-27).
+
+      - name: student_number
+        data_type: int64
+        description: District student number.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: student_name
+        data_type: string
+        description: Student full name (last, first).
+        config:
+          meta:
+            contains_pii: true
+
+      - name: region_name
+        data_type: string
+        description: Region of the school.
+
+      - name: school_name
+        data_type: string
+        description: School name.
+
+      - name: grade_level
+        data_type: int64
+        description: Grade level of the stint.
+
+      - name: entry_date
+        data_type: date
+        description: First day of the stint.
+
+      - name: exit_date
+        data_type: date
+        description: >-
+          Last enrolled day of the stint. A stint still open at the end of the
+          academic year carries the last day of that year's window.
+
+      - name: is_self_contained
+        data_type: boolean
+        description: >-
+          Whether the stint is in a self-contained special education program
+          this school year. Null for Miami, which has no source for it.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_code
+        data_type: string
+        description: >-
+          New Jersey special education code of the stint. Null for Miami and for
+          stints with no IEP span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_iep
+        data_type: boolean
+        description: Whether the student had an IEP during the stint.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_ell
+        data_type: boolean
+        description: >-
+          Whether the student was classified as an English learner during the
+          stint.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_504
+        data_type: boolean
+        description: Whether the student had a 504 plan during the stint.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: meal_eligibility
+        data_type: string
+        description: >-
+          Meal eligibility category of the stint. Values F (Free), R (Reduced),
+          FDC (Free Direct Certification), P (Paid), Unknown. Null when the
+          stint has no meal span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_out_of_district
+        data_type: boolean
+        description: >-
+          Whether the stint is a special education out-of-district placement for
+          the year. Not the same as living outside the district.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: resident_district_code
+        data_type: string
+        description: >-
+          New Jersey district of residence code of the stint. Unknown when the
+          stint has no code, and for every Miami stint.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: school_leader_tableau_username
+        data_type: string
+        description: >-
+          School leader Tableau username for the stint's school (row-level
+          security). Null when the school has no leader on the leadership
+          crosswalk.
