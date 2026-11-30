@@ -134,8 +134,8 @@ models:
         data_type: string
         description: >-
           The student's composite level at the benchmark that opens the season,
-          which decides the measures they are expected to sit. No data when the
-          student has no level.
+          Below Benchmark or Well Below Benchmark, which decides the measures
+          they are expected to sit.
       - name: goal
         data_type: numeric
         description: >-
@@ -157,8 +157,9 @@ models:
       - name: missed_aimline_consecutive
         data_type: int64
         description: >-
-          Rounds in a row, ending with this one, where the student sat the
-          measure standard below their aimline. Null when not sat.
+          1 when the student sat the measure standard below their aimline in
+          this round and in the previous round they were expected to sit,
+          otherwise 0. Null when not sat.
       - name: measure_standard_goal_status
         data_type: string
         description: >-
@@ -290,17 +291,21 @@ models:
         data_type: int64
         description: >-
           1 when the score meets the next benchmark's standard, otherwise 0.
-          Null when not sat.
+          Null when not sat or when the expectations sheet holds no standard for
+          the measure.
       - name: has_met_measure_name_code_goal
         data_type: int64
         description: >-
           1 when every measure standard sat under the measure code met its
-          aimline, otherwise 0. Null when not sat.
+          aimline, 0 when any missed. Null when not sat, or when none missed and
+          at least one has no aimline.
       - name: has_met_pm_round_criteria
         data_type: int64
         description: >-
-          1 when the student met the aimline on the round, otherwise 0. Null
-          when not sat.
+          The round's result across its measure codes -- every code must meet
+          its aimline under the AND rule, any one under the OR rule. Null when
+          not sat or when the result cannot be settled from the aimlines
+          published.
       - name: has_met_pm_round_overall_criteria
         data_type: int64
         description: >-
