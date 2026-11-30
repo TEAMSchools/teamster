@@ -658,14 +658,18 @@ When that test fires, one side changed without the other. Its rows are counts by
 violation kind, year, administration and measure:
 
 - `dashboard_only` or `intermediate_only`: the row sets differ. Look at the
-  enrollment filters, the gate join and the stint pick.
-- `value_differs`: a compared column differs. The measure and administration in
-  the row say where to look.
+  enrollment filters and the gate join.
+- `value_differs`: a compared column differs. A changed stint pick lands here,
+  because it moves the row's school and grade, not its key. So does a changed
+  two-sitting pick. The measure and administration in the row say where to look.
 
 Never make the test pass by dropping a column from its compared list or by
-narrowing its rows. The exceptions already built in are the only ones: the
-dashboard model's second row for a student who sat one measure at two grades,
-and `expected_round_selection`, which reads today's date.
+narrowing its rows. Two things are left out on purpose: the dashboard model's
+second row for a student who sat one measure at two grades (the test ranks that
+side by the intermediate's own rule and compares the winner), and
+`expected_round_selection`, which reads today's date. The ELA section's identity
+is not compared either, because the dashboard model does not carry it; only
+whether the student is scheduled is.
 
 Three things to keep when editing the intermediate:
 

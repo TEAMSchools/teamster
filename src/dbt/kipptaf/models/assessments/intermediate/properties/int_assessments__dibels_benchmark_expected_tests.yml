@@ -15,8 +15,8 @@ models:
 
       A student who sat a measure at two grades in one administration has two
       scores. The row carries the sitting at the enrolled grade, and otherwise
-      the later one. A student who sat only at another grade keeps that score
-      and reads Tested.
+      the later one. A student who sat only at another grade keeps that score,
+      and measure_test_status reads Tested.
 
       This model carries the same logic as the Benchmark branch of
       rpt_tableau__dibels_dashboard, and a test compares the two. A change to
@@ -34,7 +34,9 @@ models:
           # the Literacy Dashboard's refresh, so the comparison test runs on
           # every build. Those schedules live in
           # int_extracts__student_enrollments_subjects.yml and
-          # models/exposures/tableau.yml.
+          # models/exposures/tableau.yml. Not ahead of
+          # int_students__course_enrollments' own tick either, or is_scheduled
+          # lags the dashboard by a build.
           automation_condition:
             cron_schedule: 0 4 * * *
     data_tests:
@@ -87,7 +89,9 @@ models:
         description:
           Expected grade as text, as the expectations sheet labels it.
       - name: expected_month_round
-        description: Month the administration's window opens for the region.
+        description: >-
+          Hand-written month and round label from the expectations sheet. It can
+          disagree with expected_start_date.
       - name: expected_start_date
         description: First day of the administration's window.
       - name: expected_end_date

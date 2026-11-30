@@ -665,14 +665,18 @@ off the gates, supply Not Tested.
 
 `int_assessments__dibels_benchmark_expected_tests` carries the same logic as the
 Benchmark branch of `rpt_tableau__dibels_dashboard`: the same enrollment spine,
-the same gate, the same stint pick and the same joins. It exists so the marts
-can hold a row for every expected Benchmark measure without reading an `rpt_`
-model. Until the dashboard model reads the marts, a change to either side's
-Benchmark logic must be made to both.
+the same gate, the same stint pick and the same joins. It exists so a Benchmark
+fact can hold a row for every expected Benchmark measure without reading an
+`rpt_` model. Whether a mart may read it is the open layer-rule decision in
+[#6475](https://github.com/TEAMSchools/teamster/issues/6475). Until the
+dashboard model reads the marts, a change to either side's Benchmark logic must
+be made to both.
 
 The test `int_assessments__dibels_benchmark_expected_tests__matches_dashboard`
 compares the two key by key and returns counts by year, administration and
-measure. It runs on every build of the intermediate, which is a table on a
+measure. Where the dashboard model holds two sittings for a key, the test ranks
+them by the rule below and compares the winner, so a change to the pick fails
+the test. It runs on every build of the intermediate, which is a table on a
 nightly schedule.
 
 The two differ in one place, on purpose. A student who sat a measure at two
@@ -683,8 +687,9 @@ grade keeps that score on both sides.
 
 The region figures on the BM Goals sheet repeat on every school row of a region.
 `dim_dibels_benchmark_region_goals` projects them to one row per region, grade
-and administration, so its build fails on a duplicate key if two school rows of
-one region ever disagree. Fix the sheet when that happens.
+and administration. If two school rows of one region ever disagree, the
+dimension holds both rows and its uniqueness test fails. Fix the sheet when that
+happens.
 
 ### Shared upstreams
 

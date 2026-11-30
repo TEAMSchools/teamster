@@ -1,19 +1,24 @@
 with
     -- the dashboard model is read once: a second reference does not plan
-    sides as (
+    dashboard_sittings as (
         select
             academic_year,
             student_number,
             expected_test,
             expected_measure_standard,
 
-            'dashboard' as side,
-
             cast(expected_round_number as int64) as expected_round_number,
 
             to_json_string(
                 struct(
+                    region,
+                    schoolid,
+                    school,
+                    grade_level_int as grade_level,
                     expected_measure_name_code,
+                    expected_measure_name,
+                    expected_grade_level,
+                    expected_month_round,
                     expected_start_date,
                     expected_end_date,
                     scheduled = 1 as is_scheduled,
@@ -41,8 +46,37 @@ with
                     measure_test_status
                 )
             ) as compared,
+
+            -- the dashboard model holds 2 rows where a student sat a measure at
+            -- two grades; the intermediate must carry the enrolled-grade one
+            row_number() over (
+                partition by
+                    academic_year,
+                    student_number,
+                    expected_test,
+                    expected_round_number,
+                    expected_measure_standard
+                order by
+                    if(assessment_grade = expected_grade_level, 1, 0) desc,
+                    client_date desc
+            ) as rn_sitting,
         from {{ ref("rpt_tableau__dibels_dashboard") }}
         where model_type = 'BM'
+    ),
+
+    sides as (
+        select
+            academic_year,
+            student_number,
+            expected_test,
+            expected_measure_standard,
+
+            'dashboard' as side,
+
+            expected_round_number,
+            compared,
+        from dashboard_sittings
+        where rn_sitting = 1
 
         union all
 
@@ -58,7 +92,14 @@ with
 
             to_json_string(
                 struct(
+                    region,
+                    schoolid,
+                    school,
+                    grade_level,
                     expected_measure_name_code,
+                    expected_measure_name,
+                    expected_grade_level,
+                    expected_month_round,
                     expected_start_date,
                     expected_end_date,
                     is_scheduled,
@@ -89,8 +130,6 @@ with
         from {{ ref("int_assessments__dibels_benchmark_expected_tests") }}
     ),
 
-    -- the dashboard model holds 2 rows for a key where a student sat a measure
-    -- at two grades, so a key can have 2 value sets on that side
     value_sets as (
         select
             academic_year,

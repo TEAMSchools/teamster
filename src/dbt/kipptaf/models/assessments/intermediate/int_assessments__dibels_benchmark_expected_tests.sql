@@ -90,7 +90,9 @@ with
             expected_measure_standard
     ),
 
-    expected_tests as (
+    -- ranked before the section and roster joins, so a fan-out from either one
+    -- reaches the grain test
+    sittings as (
         select
             s.academic_year,
             s.student_number,
@@ -101,6 +103,7 @@ with
             s.school,
             s.grade_level,
 
+            a.grade as expected_grade_level_int,
             a.admin_season as expected_test,
             a.round_number as expected_round_number,
             a.expected_measure_standard,
@@ -110,8 +113,6 @@ with
             a.month_round as expected_month_round,
             a.start_date as expected_start_date,
             a.end_date as expected_end_date,
-
-            c.cc_dcid as ela_section_cc_dcid,
 
             b.assessment_grade,
             b.client_date,
@@ -129,14 +130,6 @@ with
             b.eoy_composite,
             b.aggregated_measure_standard_level,
             b.foundation_measure_standard_level,
-
-            r.expected_row_count,
-            r.actual_row_count,
-            r.completed_test_round,
-            r.participation_group,
-            r.round_test_status,
-
-            c.students_student_number is not null as is_scheduled,
 
             if(
                 b.measure_standard is null, 'Not Tested', 'Tested'
@@ -189,72 +182,75 @@ with
             and a.round_number = p.round_number
             and a.expected_measure_standard = p.expected_measure_standard
         left join
-            {{ ref("int_students__course_enrollments") }} as c
-            on s.academic_year = c.cc_academic_year
-            and s.schoolid = c.cc_schoolid
-            and s.student_number = c.students_student_number
-            and s._dbt_source_project = c._dbt_source_project
-            and c.core_subject = 'ELA'
-            and c.rn_core_subject_year = 1
-            and c.cc_section_number not like '%SC%'
-        left join
             {{ ref("int_amplify__all_assessments") }} as b
             on a.academic_year = b.academic_year
             and a.admin_season = b.period
             and a.expected_measure_standard = b.measure_standard
             and s.student_number = b.student_number
             and b.model_type = 'BM'
-        left join
-            {{ ref("int_students__dibels_participation_roster") }} as r
-            on a.academic_year = r.academic_year
-            and a.grade = r.grade_level
-            and a.admin_season = r.admin_season
-            and a.round_number = r.round_number
-            and s.student_number = r.student_number
     )
 
 select
-    academic_year,
-    student_number,
-    _dbt_source_project,
-    entrydate,
-    region,
-    schoolid,
-    school,
-    grade_level,
-    expected_test,
-    expected_round_number,
-    expected_measure_standard,
-    expected_measure_name_code,
-    expected_measure_name,
-    expected_grade_level,
-    expected_month_round,
-    expected_start_date,
-    expected_end_date,
-    expected_round_selection,
-    ela_section_cc_dcid,
-    is_scheduled,
-    assessment_grade,
-    client_date,
-    measure_name,
-    measure_name_code,
-    measure_standard,
-    measure_standard_score,
-    measure_standard_level,
-    measure_standard_level_int,
-    measure_percentile,
-    measure_semester_growth,
-    measure_year_growth,
-    boy_composite,
-    moy_composite,
-    eoy_composite,
-    aggregated_measure_standard_level,
-    foundation_measure_standard_level,
-    expected_row_count,
-    actual_row_count,
-    completed_test_round,
-    participation_group,
-    round_test_status,
-    measure_test_status,
-from expected_tests
-where rn_sitting = 1
+    t.academic_year,
+    t.student_number,
+    t._dbt_source_project,
+    t.entrydate,
+    t.region,
+    t.schoolid,
+    t.school,
+    t.grade_level,
+    t.expected_test,
+    t.expected_round_number,
+    t.expected_measure_standard,
+    t.expected_measure_name_code,
+    t.expected_measure_name,
+    t.expected_grade_level,
+    t.expected_month_round,
+    t.expected_start_date,
+    t.expected_end_date,
+    t.expected_round_selection,
+    t.assessment_grade,
+    t.client_date,
+    t.measure_name,
+    t.measure_name_code,
+    t.measure_standard,
+    t.measure_standard_score,
+    t.measure_standard_level,
+    t.measure_standard_level_int,
+    t.measure_percentile,
+    t.measure_semester_growth,
+    t.measure_year_growth,
+    t.boy_composite,
+    t.moy_composite,
+    t.eoy_composite,
+    t.aggregated_measure_standard_level,
+    t.foundation_measure_standard_level,
+    t.measure_test_status,
+
+    c.cc_dcid as ela_section_cc_dcid,
+
+    r.expected_row_count,
+    r.actual_row_count,
+    r.completed_test_round,
+    r.participation_group,
+    r.round_test_status,
+
+    c.students_student_number is not null as is_scheduled,
+from sittings as t
+left join
+    {{ ref("int_students__course_enrollments") }} as c
+    on t.academic_year = c.cc_academic_year
+    and t.schoolid = c.cc_schoolid
+    and t.student_number = c.students_student_number
+    and t._dbt_source_project = c._dbt_source_project
+    and c.core_subject = 'ELA'
+    and c.rn_core_subject_year = 1
+    and c.cc_section_number not like '%SC%'
+left join
+    {{ ref("int_students__dibels_participation_roster") }} as r
+    on t.academic_year = r.academic_year
+    and t.expected_grade_level_int = r.grade_level
+    and t.expected_test = r.admin_season
+    and t.expected_round_number = r.round_number
+    and t.student_number = r.student_number
+where t.rn_sitting = 1
