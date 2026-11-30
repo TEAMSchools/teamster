@@ -114,14 +114,19 @@ unit_tests:
             'stint-s1-l1' as student_enrollment_key,
             'student-1' as student_key,
             'loc-1' as location_key,
+            date '2026-09-08' as entry_date_key,
             2026 as academic_year,
             5 as grade_level,
             false as is_out_of_district,
             'D1' as resident_district_code
           union all
-          select 'stint-s1-l2', 'student-1', 'loc-2', 2026, 5, false, 'D1'
+          select
+            'stint-s1-l2', 'student-1', 'loc-2', date '2026-11-02', 2026, 5,
+            false, 'D1'
           union all
-          select 'stint-s2-l1', 'student-2', 'loc-1', 2026, 5, false, 'D1'
+          select
+            'stint-s2-l1', 'student-2', 'loc-1', date '2026-09-08', 2026, 5,
+            false, 'D1'
 
       - input: ref('dim_student_enrollment_status')
         format: sql
@@ -176,4 +181,124 @@ unit_tests:
           region_name: null
           location_key: null
           grade_level: null
+          n_students: 2
+
+  - name: unit_rpt_tableau__enrollment_all_year_latest_stint_status
+    description: >-
+      Student S1 is an English learner in a grade 5 stint at L1 and not one in a
+      later grade 5 stint at L2, in the same region. Student S2 is an English
+      learner in a grade 5 stint at L1 and not one in a later stint at the same
+      school and grade. Each level counts a student once, under the statuses of
+      their latest stint in that level's scope, so L1 shows S1 as an English
+      learner and S2 as not one, while the region and network count both
+      students once, as not English learners. The region rows sum to 2, the
+      distinct students.
+    model: rpt_tableau__enrollment_all_year
+    given:
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select s as student_enrollment_key, 2026 as academic_year
+          from unnest([
+            'stint-s1-a', 'stint-s1-b', 'stint-s2-a', 'stint-s2-b'
+          ]) as s
+
+      - input: ref('dim_student_enrollments')
+        format: sql
+        rows: |
+          select
+            'stint-s1-a' as student_enrollment_key,
+            'student-1' as student_key,
+            'loc-1' as location_key,
+            date '2026-09-08' as entry_date_key,
+            2026 as academic_year,
+            5 as grade_level,
+            false as is_out_of_district,
+            'D1' as resident_district_code
+          union all
+          select
+            'stint-s1-b', 'student-1', 'loc-2', date '2026-11-02', 2026, 5,
+            false, 'D1'
+          union all
+          select
+            'stint-s2-a', 'student-2', 'loc-1', date '2026-09-08', 2026, 5,
+            false, 'D1'
+          union all
+          select
+            'stint-s2-b', 'student-2', 'loc-1', date '2027-01-11', 2026, 5,
+            false, 'D1'
+
+      - input: ref('dim_student_enrollment_status')
+        format: sql
+        rows: |
+          select
+            s as student_enrollment_key,
+            false as is_self_contained,
+            '00' as special_education_code,
+            s in ('stint-s1-a', 'stint-s2-a') as is_ell,
+            'P' as meal_eligibility
+          from unnest([
+            'stint-s1-a', 'stint-s1-b', 'stint-s2-a', 'stint-s2-b'
+          ]) as s
+
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select 'loc-1' as location_key, 'reg-nwk' as region_key
+          union all
+          select 'loc-2', 'reg-nwk'
+
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select 'reg-nwk' as region_key, 'Newark' as `name`
+    expect:
+      rows:
+        - aggregation_level: school_grade
+          region_name: Newark
+          location_key: loc-1
+          grade_level: 5
+          is_ell: true
+          n_students: 1
+        - aggregation_level: school_grade
+          region_name: Newark
+          location_key: loc-1
+          grade_level: 5
+          is_ell: false
+          n_students: 1
+        - aggregation_level: school_grade
+          region_name: Newark
+          location_key: loc-2
+          grade_level: 5
+          is_ell: false
+          n_students: 1
+        - aggregation_level: school
+          region_name: Newark
+          location_key: loc-1
+          grade_level: null
+          is_ell: true
+          n_students: 1
+        - aggregation_level: school
+          region_name: Newark
+          location_key: loc-1
+          grade_level: null
+          is_ell: false
+          n_students: 1
+        - aggregation_level: school
+          region_name: Newark
+          location_key: loc-2
+          grade_level: null
+          is_ell: false
+          n_students: 1
+        - aggregation_level: region
+          region_name: Newark
+          location_key: null
+          grade_level: null
+          is_ell: false
+          n_students: 2
+        - aggregation_level: network
+          region_name: null
+          location_key: null
+          grade_level: null
+          is_ell: false
           n_students: 2
