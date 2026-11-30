@@ -685,6 +685,12 @@ intermediate keeps one: the sitting at the enrolled grade, and otherwise the
 later one. That rule is the owner's decision. A student who sat only at another
 grade keeps that score on both sides.
 
+`dim_dibels_benchmark_school_goals` is keyed on the school, not on the name
+typed on the BM Goals sheet. `int_assessments__dibels_benchmark_goals` matches
+the sheet's school name to the short name on the locations sheet. A name that
+matches no school is left out of the dimension, and the `not_null` warning test
+on the intermediate's `location_key` lists it. Fix the name on the sheet.
+
 The region figures on the BM Goals sheet repeat on every school row of a region.
 `dim_dibels_benchmark_region_goals` projects them to one row per region, grade
 and administration. If two school rows of one region ever disagree, the
