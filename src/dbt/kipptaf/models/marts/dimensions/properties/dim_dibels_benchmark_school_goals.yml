@@ -1,0 +1,65 @@
+models:
+  - name: dim_dibels_benchmark_school_goals
+    description: >-
+      DIBELS Benchmark goal counts for a school. One row per academic year,
+      region, school, grade and Benchmark administration, for all students. The
+      region's goal and counts for the same grade and administration are in
+      dim_dibels_benchmark_region_goals.
+    config:
+      materialized: table
+      meta:
+        dagster:
+          # Same tick as dim_assessment_goals, so a goal-sheet edit reaches
+          # every goal dimension together. Rationale in
+          # fct_assessment_scores_enrollment_scoped.
+          automation_condition:
+            cron_schedule: 30 0,10,13,15,17 * * *
+    columns:
+      - name: dibels_benchmark_school_goal_key
+        data_type: string
+        description: >-
+          Surrogate key over academic year, region, school, grade and
+          administration. Primary key.
+        constraints:
+          - type: primary_key
+            warn_unsupported: false
+            warn_unenforced: false
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: academic_year
+        data_type: int64
+        description: Starting calendar year of the school year.
+      - name: region
+        data_type: string
+        description: >-
+          The city form of the region, Newark, Camden, Miami or Paterson.
+      - name: school
+        data_type: string
+        description: School the counts apply to, by its short name.
+      - name: grade_level
+        data_type: int64
+        description: Grade of the assessment as an integer, kindergarten as 0.
+      - name: administration_period
+        data_type: string
+        description: The Benchmark administration, BOY, MOY or EOY.
+      - name: n_students
+        data_type: int64
+        description: Students at the school in this grade and administration.
+      - name: n_students_at_above
+        data_type: int64
+        description: Students at the school scoring At or Above Benchmark.
+      - name: n_students_below_well_below
+        data_type: int64
+        description: >-
+          Students at the school scoring Below or Well Below Benchmark.
+      - name: n_students_at_above_expected
+        data_type: int64
+        description: >-
+          Students the school's goal implies should score At or Above Benchmark.
+      - name: n_students_at_above_gap
+        data_type: float64
+        description: >-
+          Padded count of students the school still needs At or Above Benchmark
+          to meet its goal.

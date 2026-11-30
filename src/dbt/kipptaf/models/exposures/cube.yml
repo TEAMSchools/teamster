@@ -20,6 +20,8 @@ exposures:
       - ref("dim_course_sections")
       - ref("dim_courses")
       - ref("dim_dates")
+      - ref("dim_dibels_benchmark_region_goals")
+      - ref("dim_dibels_benchmark_school_goals")
       - ref("dim_job_candidates")
       - ref("dim_job_postings")
       - ref("dim_locations")
