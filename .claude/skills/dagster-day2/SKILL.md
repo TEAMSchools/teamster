@@ -43,7 +43,7 @@ Output shape:
   "step_15_backfills":   {"requested": [...], "failed": [...]},
   "step_16_asset_checks":{"totalChecks": N, "failedCount": N, "inWindow_error": [...], "inWindow_warn": [...], "stale_error": [...], "stale_warn": [...]},
   "step_17_degraded_assets":{"totalAssets": N, "degradedCount": N, "inWindowCount": N, "staleCount": N, "degraded": [{"asset":..., "latestRunId":..., "latestRunEndTime":..., "materializationType":"view|table|...|null"}], "byRun": [{"runId":..., "endTime":..., "endTimeEt":"...", "inWindow": bool, "count":N, "byMaterializationType":{"view": N, "non-dbt": N}, "assets":[...]}]},
-  "step_18_dagster_alerts":{"notifications": [{"policy":..., "kind":"JobRunAlertNotification|AssetAlertNotification|TickAlertNotification|...", "sendTimeEt":"...", "status":..., "eventTypes":[...], "subjects":["<job|asset key|location/instigator>"], "runId":..., "errorMessage":...}], "disabledPolicies": [...]}
+  "step_18_dagster_alerts":{"notifications": [{"policy":..., "kind":"JobRunAlertNotification|AssetAlertNotification|TickAlertNotification|...", "sendTimeEt":"...", "status":..., "eventTypes":[...], "subjects":["<job|asset key|location/instigator>"], "runId":..., "errorMessage":...}], "disabledPolicies": [{"name":..., "eventTypes":[...]}], "unhandledKinds": [...], "truncatedPolicies": [...]}
 }
 ```
 
@@ -316,7 +316,9 @@ is GCP Monitoring only. What Dagster+ sent to #dagster-alerts is
 `step_18_dagster_alerts.notifications`: put the first notification per incident
 in the timeline, and say in Impact which failures alerted and which did not.
 Never report "no alert" from step 11 alone. A failure with no notification and a
-policy in `disabledPolicies` that covers it is an Action.
+policy in `disabledPolicies` whose `eventTypes` cover it is an Action. A
+non-empty `unhandledKinds` or `truncatedPolicies` means the list is incomplete:
+do not claim a failure went unalerted until that gap is closed.
 
 **Retry SUCCESS is not definitive for a dbt `table` model killed by
 `max_runtime` mid-query.** dbt cancels its open BigQuery jobs on SIGINT, but

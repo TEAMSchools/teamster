@@ -322,4 +322,36 @@ def test_dagster_alerts_stop_at_window_start():
     out = asyncio.run(dc.step_18_dagster_alerts(gql, 100.0))
     assert [n["subjects"] for n in out["notifications"]] == [["loc/s"]]
     assert out["notifications"][0]["eventTypes"] == ["TICK_FAILURE"]
-    assert out["disabledPolicies"] == ["schedule_alert"]
+    assert out["disabledPolicies"] == [{"name": "schedule_alert", "eventTypes": None}]
+    assert out["unhandledKinds"] == [] and out["truncatedPolicies"] == []
+
+
+def test_dagster_alerts_unlisted_kind_does_not_stop_paging():
+    job = {
+        "__typename": "JobRunAlertNotification",
+        "status": "SENT",
+        "jobName": "j",
+        "eventType": "JOB_FAILURE",
+        "runId": "r",
+    }
+    pages = [
+        {
+            "cursor": "c1",
+            "hasMore": True,
+            "results": [
+                {"__typename": "FutureAlertNotification"},
+                {**job, "sendTimestamp": 300.0},
+            ],
+        },
+        {
+            "cursor": None,
+            "hasMore": False,
+            "results": [{**job, "sendTimestamp": 200.0}],
+        },
+        {"cursor": None, "hasMore": False, "results": []},
+    ]
+    out = asyncio.run(dc.step_18_dagster_alerts(FakeAlertGQL(pages), 100.0))
+    assert [n["sendTimestamp"] for n in out["notifications"]] == [200.0, 300.0]
+    assert out["notifications"][0]["subjects"] == ["j"]
+    assert out["notifications"][0]["eventTypes"] == ["JOB_FAILURE"]
+    assert out["unhandledKinds"] == ["FutureAlertNotification"]

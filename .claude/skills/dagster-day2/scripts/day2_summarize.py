@@ -138,8 +138,13 @@ def main() -> int:
     s18 = data.get("step_18_dagster_alerts", {})
     print(
         f"step_18 dagster+:    {_len(s18.get('notifications'))} notifications"
-        f"  (disabled policies: {', '.join(s18.get('disabledPolicies') or []) or 'none'})"
+        f"  (disabled policies: {', '.join(p['name'] for p in s18.get('disabledPolicies') or []) or 'none'})"
     )
+    for key in ("unhandledKinds", "truncatedPolicies"):
+        if s18.get(key):
+            print(
+                f"  WARNING step_18 {key}: {', '.join(s18[key])} (list is incomplete)"
+            )
     print()
     if errored:
         print(

@@ -1294,6 +1294,12 @@ query Notifications($id: String!, $cursor: String) {
       ... on CodeLocationAlertNotification {
         status sendTimestamp errorMessage codeLocationName failureMessage
       }
+      ... on InsightsAlertNotification {
+        status sendTimestamp errorMessage metricName
+      }
+      ... on MetricsAlertNotification {
+        status sendTimestamp errorMessage metricName
+      }
     }
   }
 }
@@ -1302,8 +1308,10 @@ query Notifications($id: String!, $cursor: String) {
 
 async def _policy_notifications(
     gql: GraphQL, policy: dict, after_epoch: float
-) -> list[dict]:
+) -> tuple[list[dict], set[str], bool]:
+    """Returns (notifications in window, unhandled __typenames, truncated)."""
     out: list[dict] = []
+    unhandled: set[str] = set()
     cursor = None
     for _ in range(20):  # shortcut: 2,000 notifications per policy, raise if hit
         conn = (
@@ -1313,7 +1321,11 @@ async def _policy_notifications(
         )["alertPolicyNotifications"]
         results = conn.get("results") or []
         for n in results:
-            ts = n.get("sendTimestamp") or 0
+            ts = n.get("sendTimestamp")
+            if ts is None:
+                # A union member the query has no fragment for.
+                unhandled.add(n.get("__typename") or "?")
+                continue
             if ts < after_epoch:
                 continue
             subjects = (
@@ -1327,6 +1339,7 @@ async def _policy_notifications(
                     for e in n.get("instigatorEvents") or []
                 ]
                 or ([n["codeLocationName"]] if n.get("codeLocationName") else [])
+                or ([n["metricName"]] if n.get("metricName") else [])
             )
             event_types = sorted(
                 {n["eventType"]}
@@ -1341,6 +1354,7 @@ async def _policy_notifications(
                 {
                     "policy": policy["name"],
                     "kind": n["__typename"],
+                    "sendTimestamp": ts,
                     "sendTimeEt": to_et(ts),
                     "status": n.get("status"),
                     "eventTypes": event_types,
@@ -1350,11 +1364,15 @@ async def _policy_notifications(
                 }
             )
         # Newest first: stop once a page reaches back past the window start.
-        oldest = min((r.get("sendTimestamp") or 0 for r in results), default=0)
+        stamps = [r["sendTimestamp"] for r in results if r.get("sendTimestamp")]
         cursor = conn.get("cursor")
-        if not conn.get("hasMore") or not cursor or oldest < after_epoch:
-            break
-    return out
+        if (
+            not conn.get("hasMore")
+            or not cursor
+            or min(stamps, default=0) < after_epoch
+        ):
+            return out, unhandled, False
+    return out, unhandled, True
 
 
 async def step_18_dagster_alerts(gql: GraphQL, after_epoch: float) -> dict:
@@ -1368,12 +1386,22 @@ async def step_18_dagster_alerts(gql: GraphQL, after_epoch: float) -> dict:
         *(_policy_notifications(gql, p, after_epoch) for p in policies)
     )
     notifications = sorted(
-        (n for ns in per_policy for n in ns), key=lambda n: n["sendTimeEt"] or ""
+        (n for ns, _, _ in per_policy for n in ns), key=lambda n: n["sendTimestamp"]
     )
     return {
         "notifications": notifications,
-        # A disabled policy sends nothing; name it so silence is not misread.
-        "disabledPolicies": [p["name"] for p in policies if not p.get("enabled")],
+        # A disabled policy sends nothing; list what it covers so silence is
+        # not misread.
+        "disabledPolicies": [
+            {"name": p["name"], "eventTypes": p.get("eventTypes")}
+            for p in policies
+            if not p.get("enabled")
+        ],
+        # Either one means the list above can be missing notifications.
+        "unhandledKinds": sorted({k for _, u, _ in per_policy for k in u}),
+        "truncatedPolicies": [
+            p["name"] for p, (_, _, t) in zip(policies, per_policy) if t
+        ],
     }
 
 
