@@ -33,8 +33,12 @@ with
 
             a.academic_year,
             a.module_code,
+            a.module_type,
 
             c.administered_date,
+
+            pb.mastery_level,
+            pb.is_far_below,
 
             coalesce(c.administered_date, rr.date_taken) as assessment_date_key,
 
@@ -50,8 +54,14 @@ with
             and rr.assessment_id = a.assessment_id
         inner join
             {{ ref("int_assessments__assessments_canonical") }} as c
-            on a.source = c.source
-            and a.canonical_assessment_id = c.canonical_assessment_id
+            on rr.source = c.source
+            and rr.assessment_id = c.canonical_assessment_id
+        -- LEFT: a score with no band set or no band has no level
+        left join
+            {{ ref("int_assessments__performance_band_union") }} as pb
+            on rr.source = pb.source
+            and rr.performance_band_set_id = pb.performance_band_set_id
+            and rr.performance_band_label_number = pb.band_number
         where rr.is_internal_assessment
     ),
 
@@ -324,6 +334,45 @@ with
             `type`, code, `name`, `start_date`, end_date, region, school_id, grade_band,
         from {{ ref("stg_google_sheets__reporting__terms") }}
         where `type` = 'RT'
+    ),
+
+    -- dim_assessment_goals' rows, with its key rebuilt through the same macro
+    academic_goals as (
+        select
+            academic_year,
+            school_id,
+            grade_level,
+            state_assessment_code,
+            illuminate_subject_area,
+
+            {{
+                assessment_goal_key(
+                    "academic_year",
+                    "school_id",
+                    "state_assessment_code",
+                    "grade_level",
+                    "illuminate_subject_area",
+                )
+            }} as assessment_goal_key,
+        from {{ ref("int_assessments__academic_goals") }}
+    ),
+
+    -- dim_assessment_module_goal_rules' rows, with its key rebuilt through the
+    -- same macro
+    module_goal_rules as (
+        select
+            region,
+            module_type,
+            illuminate_subject_area,
+            grade_min,
+            grade_max,
+
+            {{
+                assessment_module_goal_rule_key(
+                    "region", "module_type", "illuminate_subject_area", "grade_min"
+                )
+            }} as assessment_module_goal_rule_key,
+        from {{ ref("int_assessments__module_goal_rules") }}
     )
 
 /* internal assessments */
@@ -373,6 +422,11 @@ select
         cast(null as string)
     ) as term_key,
 
+    coalesce(gg.assessment_goal_key, gs.assessment_goal_key) as assessment_goal_key,
+    coalesce(
+        mgs.assessment_module_goal_rule_key, mga.assessment_module_goal_rule_key
+    ) as assessment_module_goal_rule_key,
+
     sr.student_section_enrollment_key,
 
     ia.test_date as test_date_key,
@@ -391,6 +445,8 @@ select
     ia.response_type_root_description,
     ia.is_replacement,
     ia.performance_band_label_number,
+    ia.mastery_level,
+    ia.is_far_below,
 
     sr.resolution_type as enrollment_resolution,
 from internal_assessments as ia
@@ -410,6 +466,35 @@ left join
     on sr.powerschool_school_id = rt.school_id
     and sr.region = rt.region
     and ia.assessment_date_key between rt.`start_date` and rt.end_date
+-- the goal for the student's grade; high school goal rows carry no grade and
+-- apply to every grade at the school
+left join
+    academic_goals as gg
+    on sr.powerschool_school_id = gg.school_id
+    and sr.enrollment_academic_year = gg.academic_year
+    and sr.grade_level = gg.grade_level
+    and sr.subject_area = gg.illuminate_subject_area
+left join
+    academic_goals as gs
+    on sr.powerschool_school_id = gs.school_id
+    and sr.enrollment_academic_year = gs.academic_year
+    and sr.subject_area = gs.illuminate_subject_area
+    and gs.grade_level is null
+-- the goal rule for the score's module type: the subject's own rule, or the
+-- rule for every subject. Overlapping rules are dropped upstream, so at most
+-- one of the two matches.
+left join
+    module_goal_rules as mgs
+    on sr.region = mgs.region
+    and ia.module_type = mgs.module_type
+    and sr.subject_area = mgs.illuminate_subject_area
+    and sr.grade_level between mgs.grade_min and mgs.grade_max
+left join
+    module_goal_rules as mga
+    on sr.region = mga.region
+    and ia.module_type = mga.module_type
+    and sr.grade_level between mga.grade_min and mga.grade_max
+    and mga.illuminate_subject_area is null
 
 union all
 
@@ -460,6 +545,10 @@ select
         cast(null as string)
     ) as term_key,
 
+    gc.assessment_goal_key,
+
+    cast(null as string) as assessment_module_goal_rule_key,
+
     sr.student_section_enrollment_key,
 
     su.test_date as test_date_key,
@@ -479,6 +568,8 @@ select
     cast(null as string) as response_type_root_description,
     cast(null as bool) as is_replacement,
     cast(null as numeric) as performance_band_label_number,
+    cast(null as string) as mastery_level,
+    cast(null as bool) as is_far_below,
 
     sr.resolution_type as enrollment_resolution,
 from state_union as su
@@ -500,6 +591,12 @@ left join
     on sr.powerschool_school_id = rt.school_id
     and sr.region = rt.region
     and su.test_date between rt.`start_date` and rt.end_date
+-- state goals are keyed on the state test code, not on subject and grade
+left join
+    academic_goals as gc
+    on sr.powerschool_school_id = gc.school_id
+    and sr.enrollment_academic_year = gc.academic_year
+    and su.module_code = gc.state_assessment_code
 
 union all
 
@@ -553,6 +650,9 @@ select
         cast(null as string)
     ) as term_key,
 
+    cast(null as string) as assessment_goal_key,
+    cast(null as string) as assessment_module_goal_rule_key,
+
     sr.student_section_enrollment_key,
 
     va.test_date as test_date_key,
@@ -572,6 +672,8 @@ select
     cast(null as string) as response_type_root_description,
     cast(null as bool) as is_replacement,
     cast(null as numeric) as performance_band_label_number,
+    cast(null as string) as mastery_level,
+    cast(null as bool) as is_far_below,
 
     sr.resolution_type as enrollment_resolution,
 from vendor_all as va
