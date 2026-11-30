@@ -4,6 +4,325 @@ Refs [#6195](https://github.com/TEAMSchools/teamster/issues/6195).
 
 Status: proposal for team review. Nothing is built yet.
 
+## Revision 2026-11-30: all years, SIS exit codes, and the interim dashboard
+
+Refs [#6529](https://github.com/TEAMSchools/teamster/issues/6529) for the
+follow-up mart.
+
+This revision changes the scope and several decisions below. Where it disagrees
+with a later section, this revision wins. Sections it does not mention stand as
+written.
+
+### Intent
+
+The new dashboard takes over the job of the Ops Dashboard's 2 student attrition
+tabs, "Attrition Analysis - Reasons" and "Attrition Reasons". Those tabs show
+every school year, so the new view must too. The dashboard follows the mockup's
+2 tabs. It does not copy the Ops tabs sheet by sheet.
+
+Since the first draft, an interim dashboard shipped for 2026-27. It is a Claude
+dashboard that reads a Google Sheet, which reads views in the personal dataset
+`ldesimon_dev` (`student_persistence_2627_interim` and 3 rollups). It proved
+several rules this revision adopts. It stays in use until the Tableau workbook
+replaces it.
+
+### Goals
+
+- One Tableau reporting view, `rpt_tableau__student_persistence`, with one row
+  per student per cohort year, for every cohort year in the enrollment history.
+- dbt makes every student-level judgment. Tableau counts, filters, and exports.
+- Past years keep the exit reasons staff recorded at the time.
+- The 2 intermediate models can later become the mart in #6529 without a change
+  to the view's columns.
+
+### Non-goals
+
+- A sheet-by-sheet copy of the Ops tabs.
+- The mart itself (#6529), and any Cube model.
+- The topline Student Retention metric.
+- A mapping of old SIS exit codes into the new Finalsite categories.
+
+### Anti-goals
+
+- A dashboard that waits on a stakeholder to map or approve codes before it can
+  ship.
+- A past year whose numbers shift because a rule written for the current year
+  ran on it.
+- A logic copy in Tableau: no calculation there may decide who left, why, or
+  when.
+
+### Approaches considered in this revision
+
+- **A, the layout already selected: 2 intermediate tables and 1 view, extended
+  to every year.** Every year rebuilds each day. Selected. It keeps the reviewed
+  design, and the data is small: the Ops view serves all 23 years in one query
+  of under 1 GB.
+- **B, the same layout with finished years frozen.** Only the open cohort would
+  rebuild. Rejected: a late SIS correction or a rule change would not reach a
+  past year without a manual full refresh, and scheduled runs never do one.
+- **C, a mart (`fct_student_persistence`) with the view as thin shaping.**
+  Preferred in the long run, because a mart is the shared definition Cube and
+  the topline metric could read. Deferred to #6529 for practical reasons: keys,
+  dimension links, and naming add work the Tableau view does not need now.
+
+### Decisions changed
+
+| #   | Was                                      | Now                                                                                                                                                                   |
+| --- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2   | The 2 most recent October 1 cohorts      | Every cohort year whose October 1 has passed. The newest cohort still joins on October 1, not July 1.                                                                 |
+| 5   | Finalsite or blank, for every year       | Finalsite first. Where a leaver has no Finalsite reason, the SIS exit code. `exit_reason_source` says which.                                                          |
+| 6   | One crosswalk from Finalsite reason text | A crosswalk with 2 parts that never translate into each other: Finalsite reasons, and SIS exit codes with the labels and groups the Ops tab shows today.              |
+| —   | Students count at their last school      | The view carries both the October 1 school and the last school of the year. The dashboard uses the October 1 school, as the mockup does. This closes open question 5. |
+
+Enrollment history starts in 2004 for Newark, 2014 for Camden, 2018 for Miami,
+and 2023 for Paterson. `int_students__school_directory` covers the same years,
+so the terminal-grade rule works for every cohort.
+
+### Exit reasons across years
+
+`exit_reason_source` takes 4 values:
+
+| Value                       | Meaning                                                                      |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `Finalsite form`            | The reason comes from a Finalsite withdrawal form.                           |
+| `Finalsite form, no reason` | A form was saved with a category, notes, or codes, but no reason was picked. |
+| `SIS code`                  | No Finalsite reason exists, and the SIS enrollment carries an exit code.     |
+| `None`                      | Neither source has a reason.                                                 |
+
+The first rule that applies sets the source:
+
+1. A Finalsite reason is present: `Finalsite form`. The "follow up" placeholder
+   counts as a reason, and `is_exit_reason_follow_up` marks it.
+2. The SIS record carries an exit code: `SIS code`.
+3. A Finalsite form was saved without a reason: `Finalsite form, no reason`.
+4. Otherwise `None`.
+
+How each source fills the shared columns:
+
+| Column            | `Finalsite form`             | `SIS code`                  |
+| ----------------- | ---------------------------- | --------------------------- |
+| `exit_reason`     | The Finalsite reason text    | The SIS code's label        |
+| `exit_category`   | From the reason's prefix     | Null. Use `sis_exit_group`. |
+| `is_controllable` | From the Finalsite crosswalk | From the SIS crosswalk      |
+| `exit_comments`   | The form's notes             | The SIS exit comment        |
+
+- The SIS code comes from the enrollment record that supplied the withdrawal
+  date: the last enrollment of the cohort year, or next year's enrollment when
+  withdrawal-date rule 4 fired.
+- `sis_exit_code` is the raw SIS `exitcode`. The SIS crosswalk keys on region
+  and `exitcode`, and carries the label, `sis_exit_group` (the Ops tab's
+  controllable or non-controllable group), the controllable flag, and
+  `sis_exit_timing` (the Ops tab's mid-year, end-of-year, or summer group).
+- Finalsite forms start in 2025-26. Every earlier year is `SIS code` or `None`.
+- For 2025-26, the 380 leavers whose reason came only from PowerSchool keep that
+  reason, flagged `SIS code`. The blank count stays near the published 96. This
+  closes open question 2.
+- The SIS part of the crosswalk reproduces today's Ops tab: each exit code's
+  label, its controllable or non-controllable group, and its mid-year,
+  end-of-year, or summer group. The data team copies these once from the
+  workbook's calculations. No stakeholder decision is needed, because the result
+  matches what staff see now.
+- `exit_code_kf` and `exit_code_ts` are filled only for Newark and Camden. Miami
+  and Paterson rows carry the raw SIS `exitcode`.
+- The dashboard charts one source's categories at a time. It never adds
+  Finalsite categories and SIS groups into one total.
+- For a Finalsite reason, `exit_category` comes from the reason's own prefix
+  ("MOVE:", "TRANSP:", and so on), as the interim view does. On November 11,
+  2026 the prefix agreed with the form's category on all but 2 of about 2,500
+  contacts, and it fills Paterson, whose form has no category field. On November
+  30, 2026 no 2026-27 leaver was unmapped. The Finalsite part of the crosswalk
+  supplies only the reason code and the controllable flag. It keys on region,
+  reason text, and a start date, because new withdrawal forms are coming
+  mid-year.
+- `is_exit_reason_unmapped` is true when a Finalsite reason has no known prefix
+  or no crosswalk row.
+- These crosswalk tests replace the ones in _Testing and acceptance_: one row
+  per region, reason text, and start date in the Finalsite part; one row per
+  region and `exitcode` in the SIS part; no blank code or label; and a warning
+  when a reason or code in the data has no row.
+
+### Finalsite source: read the school-year value first
+
+The _Evidence_ section says every withdrawal field sits in `custom_attributes`.
+That is no longer true. On November 30, 2026, contacts with a withdrawal reason
+stored per school year (`track_attributes`) numbered 300 in Newark, 64 in
+Camden, 33 in Miami, and 23 in Paterson.
+
+A value's school year alone does not place it in a cohort. Summer withdrawals
+are written to either year: of the school-year values with a last-attended date
+from June through September 2026, Newark has 138 under 2025-26 and 199 under
+2026-27, and the other regions split the same way.
+
+For cohort year Y, the candidates are the school-year values for Y and Y + 1 and
+the contact-level value. The first rule that applies picks one:
+
+1. A school-year value whose last-attended date falls from October 1 of Y
+   through September 30 of Y + 1.
+2. The school-year value for Y with no last-attended date.
+3. The school-year value for Y + 1 with no last-attended date, when the student
+   was not enrolled on October 1 of Y + 1.
+4. The contact-level value, placed by the status-timestamp window in _Exit
+   reasons and timing_.
+
+- All of a row's Finalsite fields come from the one value picked. Never mix
+  fields from 2 candidates.
+- Flag a contact-level value dated before the cohort's October 1 as
+  `is_finalsite_form_before_oct01`. It may belong to an earlier withdrawal.
+- This settles most of open question 1: a withdrawal in a later year no longer
+  replaces an earlier year's answers. A second withdrawal in the same school
+  year still does.
+- PR 1 changes shape. The Finalsite package's
+  `int_finalsite__contact_track_attributes` keeps one row per contact and takes
+  the maximum value across years, so it cannot hold a value per school year, and
+  `int_finalsite__enrollment_lifecycle` joins it on the contact alone. Leave it
+  as it is. PR 1 adds a new package model at one row per contact, school year,
+  and field for the withdrawal fields, and still adds New Jersey's
+  `withdrawal_reason_notes_txt` to the contact-level pivot. kipptaf has no
+  source entry or union for school-year values today, so PR 2 adds both for all
+  4 regions.
+
+### Columns added to the view
+
+| Column                                                                                                  | Why                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oct01_region`, `oct01_schoolid`, `oct01_school_name`, `oct01_school_abbreviation`, `oct01_grade_level` | Where the student counted on October 1. Null for a late joiner.                                                                                   |
+| `exit_reason_source`                                                                                    | The 4 values above.                                                                                                                               |
+| `sis_exit_code`, `sis_exit_code_label`, `sis_exit_group`, `sis_exit_timing`                             | The SIS reason and its Ops tab groups, filled on every "Left" row that has a code, whatever the source flag says.                                 |
+| `is_finalsite_form_before_oct01`, `finalsite_last_attended_date`                                        | Data quality checks the interim view already runs.                                                                                                |
+| `data_through_date`                                                                                     | The last day the cohort's outcome covers: the day before the build for the open cohort, and the closing September 30 for a final one. Never null. |
+| `withdrawal_week_start`, `withdrawal_month`                                                             | Monday week and calendar month of the withdrawal date.                                                                                            |
+| `is_withdrawal_in_latest_week`, `is_withdrawal_in_latest_month`                                         | True when the withdrawal falls in the week or month that holds `data_through_date`. Tableau never calls `TODAY()`.                                |
+| `cohort_month_number`                                                                                   | 1 for October through 12 for September, from the withdrawal date. Lines up "this month last year" across cohorts.                                 |
+| `first_recorded_left_date`                                                                              | The first day the warehouse saw the student as "Left". See below.                                                                                 |
+| `years_at_kipp_group`                                                                                   | "1st year", "2-3 years", "4+ years", from `year_in_network`.                                                                                      |
+
+### A stable "recorded on" date
+
+Schools enter withdrawals late. In one November 2026 refresh, 27 of 29 newly
+counted leavers had exit dates the earlier refresh already covered. A count by
+withdrawal date therefore grows for past weeks.
+
+- A daily dbt snapshot records each student's persistence status.
+  `first_recorded_left_date` is the first snapshot day the student read "Left".
+- Rows that were already "Left" when the snapshot starts carry their withdrawal
+  date.
+- The dashboard's week and month charts keep using the withdrawal date. A second
+  measure by `first_recorded_left_date` answers "what was entered this week",
+  and the difference is the backfill staff ask about.
+- This replaces the last item of open question 6. The same snapshot can hold the
+  Finalsite answers that open question 1 recommends keeping.
+
+### Mockup changes
+
+- The school year filter lists every cohort year. The default is the open
+  cohort.
+- The mockup's "no comparisons with last year" rule is dropped. On November 11,
+  2026, stakeholders asked for last year's withdrawals through the same month.
+  `cohort_month_number` supplies it.
+- The mockup's "SIS code" reason source stays. The earlier note in _Dashboard
+  mockup_ that removes it no longer applies.
+- "Left this week" and "Left this month" use the 2 `is_withdrawal_in_latest_`
+  flags. For a final cohort both are false, and the dashboard hides them.
+
+### Timing in past years
+
+The withdrawal-date rules and `exit_timing` buckets stand. Some evidence does
+not exist in every year:
+
+- The summer and end-of-year exit tags began in 2023-24. They are custom SIS
+  exit codes, and the SIS crosswalk's `sis_exit_timing` column names them.
+- Finalsite statuses and forms began in 2025-26.
+- The 30-missed-days rule needs daily attendance, and runs only from 2025-26.
+
+When no withdrawal-date rule gives a bucket, the first of these that applies
+does:
+
+1. The code's `sis_exit_timing`, when the crosswalk gives one.
+2. "Summer", when the exit is dated on or after the school's last day and the
+   student has no enrollment the next year.
+3. "Unknown".
+
+### Sources the intermediates read
+
+- Enrollment comes from `int_students__student_enrollments`, not from
+  `int_extracts__student_enrollments`. A mart may not depend on an extract model
+  (rule A12), and these models are meant to become the mart in #6529. The model
+  derives `iep_status` and `ml_status` itself, with the same labels the extract
+  uses.
+- For the open cohort, the next year's grade list counts as existing only once
+  `int_students__school_directory` holds rows for that year with
+  `school_source = 'sis'`. Its Finalsite rows for the coming year list only
+  grades with assigned students, so they would mark offered grades as terminal.
+
+### Query cost
+
+- Both intermediate models rebuild in full each day. Measure the build before
+  adding any incremental logic.
+- Finalsite fields: unnest each contact's attributes once and pivot. Do not look
+  up each field with its own subquery, as the interim view does.
+- Join Finalsite, the status report, and attendance only to cohort years from
+  2025-26. Earlier years skip them.
+- `rpt_tableau__student_persistence` stays a view. Tableau reads it through an
+  extract.
+- The outcome for an open cohort depends on the build date. The model stores
+  `data_through_date` so the view never calls `current_date`.
+
+### Acceptance, replacing the table in _Testing and acceptance_
+
+| Check                | Pass when                                                                                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2025-26 cohort       | The October 1 population matches `ldesimon_dev.student_retention_base` student for student, and persisted = 8,491, allowing for late SIS edits.                        |
+| 2025-26 reasons      | Sources total near the October 19 roster: Finalsite 1,669, SIS code 380, none 96. Exact student-for-student ties are not required, for the reasons in open question 1. |
+| 2025-26 late joiners | 369, allowing for late SIS edits.                                                                                                                                      |
+| 2025-26 timing       | Buckets are near the prototype's 570 mid-year, 664 end of year, 459 summer, and 452 start of next year. Explain any bucket that moves by more than 2%.                 |
+| 2026-27 open cohort  | On the same day, cohort, "Left", and late joiners equal `ldesimon_dev.student_persistence_2627_interim` (10,997, 168, and 184 on November 30, 2026).                   |
+| Past years           | For each cohort year and region, attrition matches the Ops tab after removing students this model reads as "Completed terminal grade" whom the tab counts as leavers.  |
+| Past-year reasons    | For each cohort year, leavers by SIS exit code match the Ops tab.                                                                                                      |
+| Every year           | One row per `academic_year` and `student_number`; exit fields blank unless "Left"; a final cohort has no "Active" row.                                                 |
+
+Add unit tests for the October 1 roll, the open-to-final change, the provisional
+terminal grade, and the reason-source order.
+
+### Rollout changes
+
+- The Tableau workbook replaces the function of both Ops attrition tabs. Hide
+  both with the workbook owner once the acceptance checks pass.
+- Then retire the interim Claude dashboard, its Google Sheet, and the
+  `ldesimon_dev` views, and point the launch page entry at the Tableau workbook.
+
+### Open questions after this revision
+
+1. **Roster access.** The mockup asks for access by school. The design plans
+   region-level row security. Which one, and where does the user-to-school list
+   come from?
+2. **Same-year second withdrawals** still replace Finalsite answers. The
+   snapshot above keeps them from the day it ships. The 3 questions for the
+   Finalsite admin stand.
+3. **Crosswalk owner.** Who adds a code when a new Finalsite reason appears?
+4. **"Active"** is still a working label.
+
+Closed by this revision: open questions 2 and 5, and the "recorded on" item of
+question 6. Open question 4 moves to #6529.
+
+### Left to the builder
+
+- Model names for the snapshot and the crosswalk staging models.
+- How to copy the SIS code labels and groups out of the Ops workbook. Its
+  calculations are not readable through the Tableau connector, so download the
+  workbook.
+- Which withdrawal-date rules fire in each past year. Record the result in the
+  model's description.
+- Whether the package and kipptaf changes ship as 2 PRs or through the single-PR
+  cross-project pattern.
+- Which SIS field the Ops tab's reason views group on. This design assumes the
+  raw `exitcode`. If the workbook groups on `exit_code_kf` or `exit_code_ts`,
+  carry that field as well so the past-year reason check can tie.
+
+### Out of scope, replacing 2 lines of that section
+
+"Cohort years before 2025-26" and "PowerSchool and Focus exit codes, for any
+year" are now in scope.
+
 ## Summary
 
 We propose a single Tableau reporting view, `rpt_tableau__student_persistence`,
