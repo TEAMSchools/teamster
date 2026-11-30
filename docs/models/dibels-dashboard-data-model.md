@@ -653,10 +653,38 @@ pull directly from Amplify. It has its own reference page,
 | `stg_google_sheets__dibels_goals_long`, `_foundation_goals`, `_bm_goals`, `_pm_goals`                         | The goal sheets                                                                        |
 | `int_students__dibels_participation_roster`                                                                   | Did each student sit what they owed, per round and method                              |
 | `int_amplify__pm_met_criteria`, `int_amplify__pm_met_criteria_aimline`                                        | The verdicts and labels for each PM method                                             |
+| `int_assessments__dibels_benchmark_expected_tests`                                                            | Every Benchmark measure a student was expected to sit, tested or not, for the marts    |
+| `int_assessments__dibels_benchmark_goals`                                                                     | The BM Goals sheet's all-students columns, for the two goal dimensions                 |
+| `dim_dibels_benchmark_school_goals`, `dim_dibels_benchmark_region_goals`                                      | Benchmark goal counts per school, and the region's goal and counts                     |
 
 `int_amplify__all_assessments` carries scored rows only. An expected round with
 no score does not become a row there; the roster and the dashboard, which drive
 off the gates, supply Not Tested.
+
+### The Benchmark logic lives in two places
+
+`int_assessments__dibels_benchmark_expected_tests` carries the same logic as the
+Benchmark branch of `rpt_tableau__dibels_dashboard`: the same enrollment spine,
+the same gate, the same stint pick and the same joins. It exists so the marts
+can hold a row for every expected Benchmark measure without reading an `rpt_`
+model. Until the dashboard model reads the marts, a change to either side's
+Benchmark logic must be made to both.
+
+The test `int_assessments__dibels_benchmark_expected_tests__matches_dashboard`
+compares the two key by key and returns counts by year, administration and
+measure. It runs on every build of the intermediate, which is a table on a
+nightly schedule.
+
+The two differ in one place, on purpose. A student who sat a measure at two
+grades in one administration has two rows on the dashboard model. The
+intermediate keeps one: the sitting at the enrolled grade, and otherwise the
+later one. That rule is the owner's decision. A student who sat only at another
+grade keeps that score on both sides.
+
+The region figures on the BM Goals sheet repeat on every school row of a region.
+`dim_dibels_benchmark_region_goals` projects them to one row per region, grade
+and administration, so its build fails on a duplicate key if two school rows of
+one region ever disagree. Fix the sheet when that happens.
 
 ### Shared upstreams
 

@@ -21,6 +21,7 @@ grain hazards that have bitten.
 - Filtering PM rows: `assessment_type` and `model_type` say the same thing
 - The OR criteria is spelled NULL, and it is live on history
 - all_assessments changed grain -- every consumer must NAME its model_type
+- The Benchmark branch has a twin for the marts
 - TODO -- shared active/current schools model needs more eyes
 
 ## Benchmark is not per data model -- it must be single-sourced
@@ -645,6 +646,39 @@ way rather than inferring the method from a column that happens to differ.
 `overall_probe_eligible` would discriminate today -- `'Yes'` on every Internal
 PM row, the composite level on every Aimline one -- until someone changes what
 the aimline branch projects into it.
+
+## The Benchmark branch has a twin for the marts
+
+`int_assessments__dibels_benchmark_expected_tests` is a port of the dashboard
+model's Benchmark branch, kept so the marts can read it. The same rules live in
+both files. **Edit both, in the same PR**, then build the intermediate and run
+`int_assessments__dibels_benchmark_expected_tests__matches_dashboard`.
+
+When that test fires, one side changed without the other. Its rows are counts by
+violation kind, year, administration and measure:
+
+- `dashboard_only` or `intermediate_only`: the row sets differ. Look at the
+  enrollment filters, the gate join and the stint pick.
+- `value_differs`: a compared column differs. The measure and administration in
+  the row say where to look.
+
+Never make the test pass by dropping a column from its compared list or by
+narrowing its rows. The exceptions already built in are the only ones: the
+dashboard model's second row for a student who sat one measure at two grades,
+and `expected_round_selection`, which reads today's date.
+
+Three things to keep when editing the intermediate:
+
+- It reads enrollment from the extract spine, as the dashboard does. The roster
+  reads the spine too, so a live enrollment read here would leave a blank round
+  status for a student whose stint changed since the spine's rebuild.
+- Its two-sitting pick (enrolled grade first, then the later sitting) is the
+  owner's rule and carries an A5 exemption in its yml. Do not replace it with a
+  grade predicate on the score join: a student who sat only at another grade
+  would then read Not Tested, where the dashboard shows Tested.
+- The test reads the dashboard model once. A second reference to
+  `rpt_tableau__dibels_dashboard` in one query fails with "query is too
+  complex".
 
 ## TODO -- shared active/current schools model needs more eyes
 
