@@ -16,5 +16,6 @@ select
     et.sped_ratio,
 
     sch._dbt_source_project,
+    sch.location_key,
 from {{ ref("stg_google_sheets__finance__enrollment_targets") }} as et
 inner join {{ ref("int_students__schools") }} as sch on et.schoolid = sch.school_number
