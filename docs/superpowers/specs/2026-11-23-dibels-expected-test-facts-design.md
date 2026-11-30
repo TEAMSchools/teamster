@@ -443,3 +443,28 @@ Until that issue is decided, this design changes as follows.
 - The nightly tick only has to follow the spine's 01:00 rebuild. Keep it as late
   before 05:00 as the build's run time allows, so scores match what the
   dashboard shows that day.
+
+## Revision 2026-11-30: partial aimline rounds score each measure sat
+
+PR #6499 merged on 2026-11-30. On the aimline method, a student who sat some of
+a round's measures now gets a result on each measure they sat, at the measure
+standard and measure grains. The round grain still reads Round Incomplete until
+the student finishes. The rule applies to every school year.
+
+What that means for this design:
+
+- The Benchmark pieces (PR PM1) do not change.
+- The aimline intermediate (PR PM2) reads
+  `int_amplify__pm_met_criteria_aimline`, so it carries the new rule with no
+  extra logic. Write its drift test and its row-count reconcile against `main`
+  as of #6499 or later.
+- The aimline fact carries `round_test_status` and `measure_test_status`. The
+  dashboard's Round Incomplete tile now counts a student when
+  `round_test_status = 'Round Incomplete'` and `measure_test_status = 'Tested'`,
+  so PR PM4 needs both columns.
+- At the measure standard and measure grains, the dashboard's headline tiles can
+  add to more than 100 percent: a student who has not finished a round counts in
+  the Round Incomplete tile and in the tile for their result. A Cube measure
+  that matches the dashboard has the same property. Say so in its description.
+- The counts in #6475 were measured before #6499. Measure them again before that
+  decision is made.
