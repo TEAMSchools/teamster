@@ -906,30 +906,41 @@ cubes:
 
       # Goal measures follow the DDI Suite workbook: the highest goal in the
       # slice against the slice's proficiency rate. None of them is in
-      # proficiency_rollup, so a query using them reads the fact.
+      # proficiency_rollup, so a query using them reads the fact. Each helper
+      # reads only rows with a verdict, the rows pct_proficient counts, so an
+      # assessment with no scores yet cannot set the goal for a slice whose
+      # rate comes from other assessments; the workbook drops those rows the
+      # same way (Refs #6417).
       - name: _max_grade_goal_differentiated
         description: >-
-          Highest grade_goal_differentiated in the slice. Building block for
-          grade_goal_distance and grade_goal_status.
+          Highest grade_goal_differentiated among the slice's scores carrying a
+          proficiency verdict. Building block for grade_goal_distance and
+          grade_goal_status.
         sql: "{grade_goal_differentiated}"
         type: max
         public: false
+        filters:
+          - sql: "{CUBE}.is_mastery IS NOT NULL"
 
       - name: _max_school_goal_differentiated
         description: >-
-          Highest school_goal_differentiated in the slice. Building block for
-          school_goal_distance.
+          Highest school_goal_differentiated among the slice's scores carrying a
+          proficiency verdict. Building block for school_goal_distance.
         sql: "{school_goal_differentiated}"
         type: max
         public: false
+        filters:
+          - sql: "{CUBE}.is_mastery IS NOT NULL"
 
       - name: _max_region_goal_differentiated
         description: >-
-          Highest region_goal_differentiated in the slice. Building block for
-          region_goal_distance.
+          Highest region_goal_differentiated among the slice's scores carrying a
+          proficiency verdict. Building block for region_goal_distance.
         sql: "{region_goal_differentiated}"
         type: max
         public: false
+        filters:
+          - sql: "{CUBE}.is_mastery IS NOT NULL"
 
       - name: grade_goal_distance
         description: >-

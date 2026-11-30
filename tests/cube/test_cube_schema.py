@@ -977,3 +977,18 @@ def test_staff_pii_members_are_only_exposed_behind_staff_pii_groups() -> None:
     assert exposed_somewhere == members, (
         f"registered but exposed by no view: {sorted(members - exposed_somewhere)}"
     )
+
+
+# Refs #6417: the DDI Suite owner decided unscored assessments do not count.
+@pytest.mark.parametrize("level", ["grade", "school", "region"])
+def test_goal_helpers_skip_unscored_rows(level: str) -> None:
+    """A goal measure takes its goal only from rows pct_proficient counts.
+
+    The DDI Suite drops unscored rows before it takes the goal, so an unscored
+    assessment that carries a goal must not set the goal for a slice whose rate
+    comes from other assessments.
+    """
+    cube = _cube_docs()["student_assessment_scores"]
+    helper = _members(cube)[f"_max_{level}_goal_differentiated"]
+    filters = [_norm(f["sql"]) for f in helper.get("filters", [])]
+    assert "{CUBE}.is_mastery IS NOT NULL" in filters
