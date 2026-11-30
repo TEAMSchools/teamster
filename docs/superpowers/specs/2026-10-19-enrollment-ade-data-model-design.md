@@ -2,6 +2,23 @@
 
 Refs #6003.
 
+## Revision 2026-11-30: attrition method and Camden's April 30 rule
+
+Finance answered three questions after the 11/3 attrition memo ("Projected ADE
+after attrition: proposed calculation"):
+
+- Attrition method: Susie Chu signed off on 11/20, on the condition that the
+  current numbers stay visible so finance can run its own calculations. Section
+  2c is new.
+- Camden: a student enrolled on April 30 counts as enrolled for the rest of the
+  year, every year, as the Camden City School District counts it. Otherwise
+  Camden's ADE uses the same math as Newark and Paterson, and neither of them
+  has a date like this. The rules sheet gets a column for it (section 3).
+- Trend view: show both actual results and the projection as it looked on each
+  past date (section 2c). Finance answered this on 11/4.
+
+Still open for finance: _Open questions_ items 1, 2, 3, 5 and 11.
+
 ## Revision 2026-11-03: follow-up review on #6011
 
 Charlie's follow-up on #6011 (items 1, 2 and 11) changed the design again:
@@ -184,6 +201,9 @@ clamped to the school year) and the school calendar in `dim_school_calendars`.
 days with recorded attendance, which undercounts Paterson, whose attendance
 values are unreliable while membership is clean.
 
+In Camden, a stint that covers April 30 counts every school day through the
+school's last school day, even after the student leaves (section 3).
+
 Verified 2026-10-19: on 2026-10-16 the fact's count of students enrolled matched
 the count of `enroll_status = 0` students whose stint covered that date in all 4
 regions (Newark 6,550, Camden 2,182, Miami 1,498, Paterson 832). Pre-registered
@@ -207,6 +227,7 @@ dim_student_enrollment_status ────────────┤
 int_finance__ade_rules (new) ─────────────┘
 stint-level inputs + rules ──────────────────▶ monthly snapshot
 student-grain marts above ───────────────────▶ all-year counts rpt
+daily fact + calendars + rules ──▶ net change and attrition marts ─▶ attrition rpt
 int_finance__enrollment_targets ─────────────▶ targets rpt
 student-grain marts + student identity ──────▶ roster rpt (PII, row-level security)
 survey data (state files now, Focus export later) ─▶ Miami surveys rpt
@@ -298,19 +319,73 @@ from date-level totals. A level column tells Tableau which rows to show, since
 these counts cannot be summed across levels. A unit test checks that a student
 who changes schools counts once at region level and once at each school.
 
+### 2c. Projected ADE after attrition (`fct_enrollment_net_change_monthly`, `fct_enrollment_attrition_daily`, `rpt_tableau__enrollment_attrition`)
+
+Projected ADE assumes no one enrolls or leaves. Projected ADE after attrition
+subtracts the ADE each region is expected to lose, or gain, over the rest of the
+year, using the method finance approved on 11/20.
+
+- Net change: for each region and month, enrolled on the month's last school day
+  minus enrolled on the previous month's last school day, divided by the earlier
+  count. New students offset students who leave, as in finance's hand method. A
+  student who changes schools inside a region does not count.
+- `fct_enrollment_net_change_monthly` holds the actual rates, region × academic
+  year × month, from the daily fact. It keeps enough years for the oldest trend
+  year's 3-year average.
+- The rate for each remaining month, as of date D:
+  - Before January 1: the region's average rate for that month over the 3 prior
+    school years.
+  - From January 1: the average of the region's rates for the last 3 complete
+    months of this year, used for every remaining month.
+- A month's expected change is its rate × the region's enrollment on D. The
+  month that contains D counts in proportion to its school days left.
+- A change in a given month is worth the share of the year's school days left
+  after that month's middle school day, from the region's calendar.
+- Camden's expected changes after April 30 count zero, because the April 30 rule
+  (section 3) credits those students for the rest of the year.
+- Paterson has 3 years of history and small monthly numbers, so it uses the
+  combined New Jersey rate: the 3 regions' net changes pooled, divided by their
+  pooled enrollment.
+- Region and network level only. Schools and grades show Projected ADE without
+  the adjustment. The network figure covers Newark, Camden and Paterson.
+- Miami is projected in students, not ADE: enrollment at its Survey 3 week and
+  at year end, with the same rate rule. Check Miami's history first, because its
+  August records look wrong in the last 2 years.
+- `fct_enrollment_attrition_daily`: region × as-of date, for every school day in
+  the trend years, with projected ADE, the expected ADE change and projected ADE
+  after attrition (Miami: projected enrollment at Survey 3 and at year end).
+  Each date uses only the rates known on it, so the trend view can show the
+  projection as it looked on each past date. Past dates are rebuilt from today's
+  SIS records, so they can look steadier than they did at the time.
+- Current numbers stay visible, the condition of finance's sign-off. Projected
+  ADE before attrition always shows next to the adjusted figure.
+  `rpt_tableau__enrollment_attrition` shows, by region and month, enrollment,
+  the actual net change, the month's 3-year average and the rate the projection
+  used, and can be downloaded from Tableau.
+- No manual adjustments in year 1. Students the state does not approve or fund
+  stay with finance's hand adjustment.
+- Tests: a grain test on both marts, and unit tests for the January switch, the
+  Camden April 30 cutoff and the pooled Paterson rate.
+
 ### 3. Rules sheet (`stg_google_sheets__finance__ade_rules`, `int_finance__ade_rules`)
 
 A new Google Sheet tab, 1 row per region per academic year, edited by the data
 team after finance decides. A domain `int_`, `int_finance__ade_rules`, sits over
 the staging model, because A1 lets neither the mart nor an `rpt_` read `stg_`.
 
-| Column                    | Values                                                                                                                                                                                                          |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rounding_rule`           | `none` or `nearest_tenth`                                                                                                                                                                                       |
-| `rounding_status`         | `confirmed` or `pending`                                                                                                                                                                                        |
-| `status_as_of_rule`       | `latest` for now (item 2)                                                                                                                                                                                       |
-| `self_contained_handling` | `broken_out` (own rows and own targets: Camden, Newark) or `rolled_in` (counted against the school's regular targets: Miami, and Paterson, which has no self-contained students). Neither value drops students. |
-| `notes`                   | free text shown in the dashboard's definitions                                                                                                                                                                  |
+| Column                    | Values                                                                                                                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rounding_rule`           | `none` or `nearest_tenth`                                                                                                                                                                                          |
+| `rounding_status`         | `confirmed` or `pending`                                                                                                                                                                                           |
+| `status_as_of_rule`       | `latest` for now (item 2)                                                                                                                                                                                          |
+| `self_contained_handling` | `broken_out` (own rows and own targets: Camden, Newark) or `rolled_in` (counted against the school's regular targets: Miami, and Paterson, which has no self-contained students). Neither value drops students.    |
+| `full_year_credit_date`   | The date on which an enrolled student starts counting as enrolled through the school's last school day. April 30 for Camden every year, as the Camden City School District counts it. Blank for the other regions. |
+| `notes`                   | free text shown in the dashboard's definitions                                                                                                                                                                     |
+
+The mart applies `full_year_credit_date` per stint: a stint that covers the date
+counts membership on every school day after it, through the school's last school
+day, even after the student exits. A stint that starts after the date counts
+from its first day. A unit test covers a Camden student who leaves in May.
 
 The mart joins `int_finance__ade_rules`, so a region with no rule row for its
 year shows up as a null rule column there. A `not_null` test on that column, on
