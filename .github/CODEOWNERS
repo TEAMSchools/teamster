@@ -5,9 +5,11 @@
 /.github/ @TEAMSchools/admins @TEAMSchools/platform
 /.devcontainer/ @TEAMSchools/admins @TEAMSchools/platform
 /.claude/ @TEAMSchools/admins @TEAMSchools/platform
-# skill scripts and assets need an admin; skill markdown is open to the data team
-/.claude/skills/ @TEAMSchools/admins
-/.claude/skills/**/*.md @TEAMSchools/admins @TEAMSchools/platform @TEAMSchools/data-team
+# skills are open to the data team; scripts and SQL need an admin
+/.claude/skills/ @TEAMSchools/admins @TEAMSchools/platform @TEAMSchools/data-team
+/.claude/skills/**/scripts/ @TEAMSchools/admins
+/.claude/skills/**/*.py @TEAMSchools/admins
+/.claude/skills/**/*.sql @TEAMSchools/admins
 /.trunk/ @TEAMSchools/admins @TEAMSchools/platform
 /Dockerfile @TEAMSchools/admins @TEAMSchools/platform
 /scripts/ @TEAMSchools/admins @TEAMSchools/platform
