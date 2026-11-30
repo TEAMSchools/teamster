@@ -1,0 +1,179 @@
+models:
+  - name: rpt_tableau__enrollment_all_year
+    description: >-
+      Distinct students enrolled at any point in an academic year, for the "All
+      year" preset on the enrollment dashboard. One row per academic year,
+      aggregation level, region, school, grade, self-contained flag, special
+      education code, English learner flag, meal eligibility, out-of-district
+      flag and district of residence code. A student counts once per row, so a
+      student who changed schools counts once at the region and network levels
+      and once at each school. The levels cannot be summed into each other: a
+      region row is not the sum of its school rows, and a network row is not the
+      sum of its region rows. No row describes a single student.
+    columns:
+      - name: enrollment_all_year_key
+        data_type: string
+        description: >-
+          Surrogate key of aggregation_level, academic_year, region_name,
+          location_key, grade_level and the 6 status and residence columns.
+          Primary key.
+        data_tests:
+          - unique:
+              config:
+                severity: error
+
+      - name: academic_year
+        data_type: int64
+        description: >-
+          Academic year, as the calendar year in which the academic year begins
+          (2026 for 2026-27).
+
+      - name: aggregation_level
+        data_type: string
+        description: >-
+          What the row groups by, one of school_grade, school, region or
+          network. Filter to one level before summing; the levels overlap.
+
+      - name: region_name
+        data_type: string
+        description: >-
+          Region of the row. Null at the network level.
+
+      - name: location_key
+        data_type: string
+        description: >-
+          The school of the row. FK to dim_locations. Null above the school
+          level.
+
+      - name: grade_level
+        data_type: int64
+        description: >-
+          Grade level of the row. Null above the school_grade level.
+
+      - name: is_self_contained
+        data_type: boolean
+        description: >-
+          Whether the stints are in a self-contained special education program
+          this school year. Null for Miami, which has no source for it.
+
+      - name: special_education_code
+        data_type: string
+        description: >-
+          New Jersey special education code of the stints. Null for Miami and
+          for stints with no IEP span.
+
+      - name: is_ell
+        data_type: boolean
+        description: >-
+          Whether the stints were classified as English learners during the
+          stint.
+
+      - name: meal_eligibility
+        data_type: string
+        description: >-
+          Meal eligibility category of the stints. Values F (Free), R (Reduced),
+          FDC (Free Direct Certification), P (Paid), Unknown. Null when a stint
+          has no meal span.
+
+      - name: is_out_of_district
+        data_type: boolean
+        description: >-
+          Whether the stints are special education out-of-district placements
+          for the year. Not the same as living outside the district.
+
+      - name: resident_district_code
+        data_type: string
+        description: >-
+          New Jersey district of residence code of the stints. Unknown when the
+          stint has no code, and for every Miami stint.
+
+      - name: n_students
+        data_type: int64
+        description: >-
+          Distinct students with at least one stint on the row in the academic
+          year, whether or not they are still enrolled.
+
+unit_tests:
+  - name: unit_rpt_tableau__enrollment_all_year_school_change
+    description: >-
+      Student S1 has a grade 5 stint at school L1 and another at L2 in the same
+      region. Student S2 has one stint at L1. S1 counts once at the region and
+      network levels, and once at each school.
+    model: rpt_tableau__enrollment_all_year
+    given:
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select s as student_enrollment_key, 2026 as academic_year
+          from unnest(['stint-s1-l1', 'stint-s1-l2', 'stint-s2-l1']) as s
+
+      - input: ref('dim_student_enrollments')
+        format: sql
+        rows: |
+          select
+            'stint-s1-l1' as student_enrollment_key,
+            'student-1' as student_key,
+            'loc-1' as location_key,
+            2026 as academic_year,
+            5 as grade_level,
+            false as is_out_of_district,
+            'D1' as resident_district_code
+          union all
+          select 'stint-s1-l2', 'student-1', 'loc-2', 2026, 5, false, 'D1'
+          union all
+          select 'stint-s2-l1', 'student-2', 'loc-1', 2026, 5, false, 'D1'
+
+      - input: ref('dim_student_enrollment_status')
+        format: sql
+        rows: |
+          select
+            s as student_enrollment_key,
+            false as is_self_contained,
+            '00' as special_education_code,
+            false as is_ell,
+            'P' as meal_eligibility
+          from unnest(['stint-s1-l1', 'stint-s1-l2', 'stint-s2-l1']) as s
+
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select 'loc-1' as location_key, 'reg-nwk' as region_key
+          union all
+          select 'loc-2', 'reg-nwk'
+
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select 'reg-nwk' as region_key, 'Newark' as `name`
+    expect:
+      rows:
+        - aggregation_level: school_grade
+          region_name: Newark
+          location_key: loc-1
+          grade_level: 5
+          n_students: 2
+        - aggregation_level: school_grade
+          region_name: Newark
+          location_key: loc-2
+          grade_level: 5
+          n_students: 1
+        - aggregation_level: school
+          region_name: Newark
+          location_key: loc-1
+          grade_level: null
+          n_students: 2
+        - aggregation_level: school
+          region_name: Newark
+          location_key: loc-2
+          grade_level: null
+          n_students: 1
+        - aggregation_level: region
+          region_name: Newark
+          location_key: null
+          grade_level: null
+          n_students: 2
+        - aggregation_level: network
+          region_name: null
+          location_key: null
+          grade_level: null
+          n_students: 2
