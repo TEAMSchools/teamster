@@ -244,3 +244,114 @@ def test_exception_line_takes_newest_entry(monkeypatch):
 def test_to_et():
     assert dc.to_et(1793246580.0) == "2026-10-29 00:03:00 EDT"
     assert dc.to_et(None) is None
+
+
+def test_classify_executor_termination_signal():
+    msg = "Multiprocess executor: received termination signal - forwarding"
+    assert dc.classify(msg) == "Preemption/Interrupt"
+
+
+def test_unclassified_run_with_own_preempted_pod_is_preemption():
+    s1 = {
+        "failures": [
+            {"runId": "a", "category": "Unclassified"},
+            {"runId": "b", "category": "Unclassified"},
+            {"runId": "c", "category": "Code error"},
+        ]
+    }
+    s10 = {
+        "podEvents": [
+            {"runId": "a", "reason": "Preempting"},
+            {"runId": "c", "reason": "Evicted"},
+            {"runId": "b", "reason": "BackOff"},
+        ]
+    }
+    dc.reclassify_from_pod_events(s1, s10)
+    a, b, c = s1["failures"]
+    assert a["category"] == "Preemption/Interrupt"
+    assert a["podEventReason"] == "Preempting"
+    assert b["category"] == "Unclassified"
+    assert c["category"] == "Code error"
+
+
+class FakeAlertGQL:
+    def __init__(self, pages: list[dict]) -> None:
+        self.pages = pages
+        self.calls = 0
+
+    async def query(self, query: str, _variables: dict | None = None) -> dict:
+        if "alertPolicies {" in query:
+            return {
+                "alertPolicies": [
+                    {"id": "p", "name": "sensor_alert", "enabled": True},
+                    {"id": "q", "name": "schedule_alert", "enabled": False},
+                ]
+            }
+        self.calls += 1
+        return {"alertPolicyNotifications": self.pages[self.calls - 1]}
+
+
+def test_dagster_alerts_stop_at_window_start():
+    tick = {
+        "__typename": "TickAlertNotification",
+        "status": "SENT",
+        "instigatorEvents": [
+            {
+                "instigatorName": "s",
+                "codeLocationName": "loc",
+                "eventType": "TICK_FAILURE",
+            }
+        ],
+    }
+    pages = [
+        {
+            "cursor": "c1",
+            "hasMore": True,
+            "results": [
+                {**tick, "sendTimestamp": 300.0},
+                {**tick, "sendTimestamp": 50.0},
+            ],
+        },
+        {
+            "cursor": None,
+            "hasMore": False,
+            "results": [{**tick, "sendTimestamp": 10.0}],
+        },
+    ]
+    gql = FakeAlertGQL(pages)
+    out = asyncio.run(dc.step_18_dagster_alerts(gql, 100.0))
+    assert [n["subjects"] for n in out["notifications"]] == [["loc/s"]]
+    assert out["notifications"][0]["eventTypes"] == ["TICK_FAILURE"]
+    assert out["disabledPolicies"] == [{"name": "schedule_alert", "eventTypes": None}]
+    assert out["unhandledKinds"] == [] and out["truncatedPolicies"] == []
+
+
+def test_dagster_alerts_unlisted_kind_does_not_stop_paging():
+    job = {
+        "__typename": "JobRunAlertNotification",
+        "status": "SENT",
+        "jobName": "j",
+        "eventType": "JOB_FAILURE",
+        "runId": "r",
+    }
+    pages = [
+        {
+            "cursor": "c1",
+            "hasMore": True,
+            "results": [
+                {"__typename": "FutureAlertNotification"},
+                {**job, "sendTimestamp": 300.0},
+            ],
+        },
+        {
+            "cursor": None,
+            "hasMore": False,
+            "results": [{**job, "sendTimestamp": 200.0}],
+        },
+        {"cursor": None, "hasMore": False, "results": []},
+    ]
+    out = asyncio.run(dc.step_18_dagster_alerts(FakeAlertGQL(pages), 100.0))
+    assert [n["sendTimestamp"] for n in out["notifications"]] == [200.0, 300.0]
+    assert out["notifications"][0]["subjects"] == ["j"]
+    assert out["notifications"][0]["eventTypes"] == ["JOB_FAILURE"]
+    assert out["unhandledKinds"] == ["FutureAlertNotification"]

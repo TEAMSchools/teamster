@@ -125,7 +125,9 @@ flagged; a clean check is not evidence of nested coverage. Clear a drift warning
 by adding the field to the **Pydantic model** in
 `libraries/<integration>/.../schema.py` (the code-location `schema.py` only
 regenerates the Avro via `py_avro_schema.generate()`) — there is no allowlist,
-the fix is always to declare the field. Shared models (e.g. amplify mclass
+the fix is always to declare the field. One built-in exception: when the schema
+has a `filler` field, the check skips `filler_<number>` keys, the vendor spacer
+columns that `FILLER_FIELD` folds into it. Shared models (e.g. amplify mclass
 `PMStudentSummary`) fix every district that generates from them in one edit.
 
 **Partition key substitution**: SFTP assets use regex named groups in
