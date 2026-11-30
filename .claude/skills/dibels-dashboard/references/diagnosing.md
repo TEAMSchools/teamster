@@ -204,7 +204,9 @@ render matched every tile. These counts drift without any code change, because
 `enroll_status` is the student's current status. #5607 also moved Miami's AY2025
 students to their current status, and the baseline predates scoring the measures
 of partial rounds, which moves students still testing into tiles 1, 2 and 4.
-Re-measure before comparing with this baseline.
+Re-measure before comparing with this baseline. The query reads Decoding, and
+the dashboard opens on Reading Accuracy, so render with
+`vf("Granularity Options", "Decoding (NWF-WRC)")` to compare like with like.
 
 ## SY2026-2027 header rename: null ids are a column move, not missing data
 
