@@ -18,6 +18,7 @@ grain hazards that have bitten.
 - Slice on `expected_*`, never on a scores-side column
 - The ELA schedule join: crosswalk, not title search; Miami's two sources
 - A code's standards are sat together, and a warn test guards the rollup
+- The aimline intermediate copies the dashboard's Aimline branch
 - Filtering PM rows: `assessment_type` and `model_type` say the same thing
 - The OR criteria is spelled NULL, and it is live on history
 - all_assessments changed grain -- every consumer must NAME its model_type
@@ -523,6 +524,26 @@ invent a third shape: copy the aimline sibling's `n_code_unpublished` /
 verdict unknown. That fix is also the point at which `Incomplete Measure` stops
 being dead and becomes the right status value to add, because the aimline null
 would then mean either No Aimline Data or a participation gap.
+
+## The aimline intermediate copies the dashboard's Aimline branch
+
+`int_assessments__dibels_aimline_expected_tests` holds the same logic as the
+Aimline branch of `rpt_tableau__dibels_dashboard`, so the aimline fact for Cube
+matches the dashboard row for row. Change one and you must change the other.
+
+- When `int_assessments__dibels_aimline_expected_tests__matches_dashboard`
+  fires, read its stored rows first: `dashboard_only` and `intermediate_only`
+  point at a gate, filter or stint-pick change; `value_differs` at a column
+  expression; `dashboard_two_values` at a new fan-out on the dashboard side. Fix
+  the side that changed. Do not narrow the compared columns.
+- The round and season windows in the intermediate run before the row pick, on
+  purpose. Moving them after the pick corrects `measure_standard_round_verdicts`
+  for the few students with a repeated score row and breaks the match with the
+  dashboard. That fix belongs at the repeated rows in
+  `int_amplify__all_assessments`, on both sides at once.
+- The test casts `goal` and `aimline_season_student_goal` to float64 on the
+  intermediate side. The dashboard's union widens them, and JSON renders a
+  fractional NUMERIC as a string, so without the cast every Maze row differs.
 
 ## Filtering PM rows: `assessment_type` and `model_type` say the same thing
 

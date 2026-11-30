@@ -659,6 +659,31 @@ pull directly from Amplify. It has its own reference page,
 no score does not become a row there; the roster and the dashboard, which drive
 off the gates, supply Not Tested.
 
+### `int_assessments__dibels_aimline_expected_tests`
+
+One row per student, academic year, PM season, round and expected measure
+standard on the aimline method, whether or not the measure was sat. It is a
+table, built nightly ahead of the dashboard's refresh, and it is what the
+aimline fact for Cube reads.
+
+Its logic is a copy of the Aimline branch of `rpt_tableau__dibels_dashboard`:
+the same gate, stint pick, joins and round columns, with enrollment read from
+the same extract spine. A change to the Aimline logic on either side must be
+made on both.
+
+It differs from the dashboard in one way. Where the dashboard repeats a row (see
+_Duplicate dashboard rows_ under _Known issues_), this model keeps one, the
+score row at the enrolled grade. The round and season columns are worked out
+before that pick, on purpose, so `measure_standard_round_verdicts` carries the
+same extra letter the dashboard shows for those students.
+
+The test `int_assessments__dibels_aimline_expected_tests__matches_dashboard`
+compares the two key by key and returns counts by year, season and measure. It
+runs on every nightly build. A row from it means one side's Aimline logic
+changed without the other: find the changed side and make the same change on the
+other. `dashboard_two_values` means the dashboard holds two different versions
+of one key, which is a new defect on the dashboard side.
+
 ### Shared upstreams
 
 - `int_extracts__student_enrollments_subjects`: the enrollment spine for the
@@ -847,11 +872,15 @@ group by academic_year, region, admin_season
 
 On the Benchmark branch, a student who sat a measure at two grades in one
 administration gets a row per sitting, because the score join has no grade. On
-the PM branches a few keys repeat as identical rows; the cause is not yet
-traced. No repeated key differs by ELA section or by enrollment stint: the
-section join returns at most one section per row (`rn_core_subject_year` is
-numbered within source project, year, school, student and core subject), and the
-stint pick keeps one stint. The model's uniqueness test warns on these keys.
+the PM branches a few keys repeat as identical rows. The cause is one PM score
+held in `int_amplify__all_assessments` under two `assessment_grade_int` values
+with one `assessment_grade` text, and the PM score joins have no grade either.
+The repeated row also counts twice in `measure_standard_round_verdicts`, so
+those students carry an extra letter there. No repeated key differs by ELA
+section or by enrollment stint: the section join returns at most one section per
+row (`rn_core_subject_year` is numbered within source project, year, school,
+student and core subject), and the stint pick keeps one stint. The model's
+uniqueness test warns on these keys.
 
 ```sql
 with
