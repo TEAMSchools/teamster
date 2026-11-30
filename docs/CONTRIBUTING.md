@@ -32,6 +32,8 @@ GitHub automatically assigns default reviewers based on the files changed:
 | `src/dbt/kipptaf/models/exposures/` | [Analytics Engineers](https://github.com/orgs/TEAMSchools/teams/analytics-engineers) |
 | `src/teamster/`                     | [Data Engineers](https://github.com/orgs/TEAMSchools/teams/data-engineers)           |
 | `docs/`                             | [Data Team](https://github.com/orgs/TEAMSchools/teams/data-team)                     |
+| `.claude/skills/**/*.md`            | [Data Team](https://github.com/orgs/TEAMSchools/teams/data-team)                     |
+| `.claude/skills/` (other files)     | [Admins](https://github.com/orgs/TEAMSchools/teams/admins)                           |
 | All other directories               | [Admins](https://github.com/orgs/TEAMSchools/teams/admins)                           |
 
 ### Automated checks
