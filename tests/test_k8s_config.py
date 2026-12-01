@@ -22,9 +22,9 @@ CODE_LOCATIONS = ["kippcamden", "kippmiami", "kippnewark", "kipppaterson", "kipp
 
 GRACE_PERIOD_KEY = "DAGSTER_CLOUD_CLEANUP_SERVER_GRACE_PERIOD_SECONDS"
 
-# Autopilot minimum requests for an extended-duration (safe-to-evict) pod
+# Autopilot minimum requests for a podFamily custom compute class pod
 CODE_SERVER_MIN_CPU = "500m"
-CODE_SERVER_MIN_MEMORY = "2.0Gi"
+CODE_SERVER_MIN_MEMORY_GI = 0.5
 
 
 def _helm_values() -> dict[str, Any]:
@@ -183,16 +183,18 @@ def test_every_dagster_pod_is_pinned_against_the_autoscaler():
         assert annotations[key] == "false"
 
 
-def test_code_server_requests_meet_extended_duration_minimum():
-    """Autopilot applies a 500m / 2GiB minimum to extended-duration pods, which
-    the safe-to-evict annotation makes these.
+@pytest.mark.parametrize("config_key", ["serverK8sConfig", "runK8sConfig"])
+def test_requests_meet_compute_class_minimum(config_key):
+    """Autopilot applies a 500m / 0.5GiB minimum to podFamily custom compute class
+    pods, which code server and run pods are.
     """
-    requests = _helm_values()["workspace"]["serverK8sConfig"]["containerConfig"][
-        "resources"
-    ]["requests"]
+    requests = _helm_values()["workspace"][config_key]["containerConfig"]["resources"][
+        "requests"
+    ]
 
     assert requests["cpu"] == CODE_SERVER_MIN_CPU
-    assert requests["memory"] == CODE_SERVER_MIN_MEMORY
+    assert requests["memory"].endswith("Gi")
+    assert float(requests["memory"].removesuffix("Gi")) >= CODE_SERVER_MIN_MEMORY_GI
 
 
 def test_agent_readiness_budget_covers_worst_case_first_reconcile():

@@ -12,6 +12,7 @@ with
             is_sipps,
             is_tutoring,
             is_self_contained,
+            is_out_of_district,
             advisory_name,
             advisory_section_number,
 
@@ -150,6 +151,7 @@ select
 
     coalesce(ell.is_ell, false) as is_ell,
     coalesce(sf.is_504, false) as is_504,
+    coalesce(sf.is_out_of_district, false) as is_out_of_district,
     coalesce(iep.is_iep, false) as is_iep,
     coalesce(meal.is_meal_eligible, false) as is_meal_eligible,
 
