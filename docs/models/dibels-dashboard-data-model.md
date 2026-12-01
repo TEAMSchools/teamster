@@ -407,11 +407,11 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   score and level, whether they completed the administration, and the school and
   region benchmark goal counts.
 - Grain: student, expected measure standard, administration (BOY, MOY, EOY).
-- Reads: the internal gate (`assessment_type = 'Benchmark'`, live rows, a window
-  that overlaps the student's enrollment); `stg_google_sheets__dibels_bm_goals`
+- Reads: `int_assessments__benchmark_expected_tests` for the expected measure,
+  score and completion (see _Benchmark rows come from one intermediate_); the
+  enrollment spine for student attributes; `stg_google_sheets__dibels_bm_goals`
   by school, grade and season (left join, so goal columns are null until the BM
-  Goals paste lands); `int_amplify__all_assessments` for the score (left join);
-  the participation roster for completion (left join).
+  Goals paste lands); the ELA section for the teacher (left join).
 - Worth knowing: PM columns are null here. The goal columns come only from the
   frozen BM Goals sheet; nothing on the dashboard reads the foundation goals
   sheet, which is why the BM goals process has two pastes.
@@ -654,53 +654,24 @@ pull directly from Amplify. It has its own reference page,
 | `stg_google_sheets__dibels_goals_long`, `_foundation_goals`, `_bm_goals`, `_pm_goals`                         | The goal sheets                                                                        |
 | `int_students__dibels_participation_roster`                                                                   | Did each student sit what they owed, per round and method                              |
 | `int_amplify__pm_met_criteria`, `int_amplify__pm_met_criteria_aimline`                                        | The verdicts and labels for each PM method                                             |
-| `int_assessments__dibels_benchmark_expected_tests`                                                            | Every Benchmark measure a student was expected to sit, tested or not, for the marts    |
-| `int_assessments__dibels_benchmark_goals`                                                                     | The BM Goals sheet's all-students columns, for the two goal dimensions                 |
-| `dim_dibels_benchmark_school_goals`, `dim_dibels_benchmark_region_goals`                                      | Benchmark goal counts per school, and the region's goal and counts                     |
+| `int_assessments__benchmark_expected_tests`                                                                   | Every Benchmark measure a student was expected to sit, tested or not                   |
+| `int_assessments__benchmark_goals`                                                                            | Foundation goals by administration, with grades 6-8's EOY goal at MOY                  |
 
 `int_amplify__all_assessments` carries scored rows only. An expected round with
 no score does not become a row there; the roster and the dashboard, which drive
 off the gates, supply Not Tested.
 
-### The Benchmark logic lives in two places
+### Benchmark rows come from one intermediate
 
-`int_assessments__dibels_benchmark_expected_tests` carries the same logic as the
-Benchmark branch of `rpt_tableau__dibels_dashboard`: the same enrollment spine,
-the same gate, the same stint pick and the same joins. It exists so a Benchmark
-fact can hold a row for every expected Benchmark measure without reading an
-`rpt_` model. Whether a mart may read it is the open layer-rule decision in
-[#6475](https://github.com/TEAMSchools/teamster/issues/6475). Until the
-dashboard model reads the marts, a change to either side's Benchmark logic must
-be made to both.
+The dashboard's Benchmark rows read `int_assessments__benchmark_expected_tests`.
+It holds the enrollment filter, the gate join, the stint pick, the score and the
+roster join. The dashboard adds student attributes from the enrollment spine,
+the BM Goals sheet's columns, and the ELA teacher. A Benchmark fact can read the
+same model without reading an `rpt_`.
 
-The test `int_assessments__dibels_benchmark_expected_tests__matches_dashboard`
-compares the two key by key and returns counts by year, administration and
-measure. Where the dashboard model holds two sittings for a key, the test ranks
-them by the rule below and compares the winner, so a change to the pick fails
-the test. It runs on every build of the intermediate, which is a table on a
-nightly schedule.
-
-The two differ in one place, on purpose. A student who sat a measure at two
-grades in one administration has two rows on the dashboard model. The
-intermediate keeps one: the sitting at the enrolled grade, and otherwise the
-later one. That rule is the owner's decision. A student who sat only at another
-grade keeps that score on both sides.
-
-`dim_dibels_benchmark_school_goals` is keyed on the school, not on the name
-typed on the BM Goals sheet. `int_assessments__dibels_benchmark_goals` matches
-the sheet's school name to the short name on the locations sheet. A name that
-matches no school is left out of the dimension, and the `not_null` warning test
-on the intermediate's `location_key` lists it. Fix the name on the sheet.
-`dim_dibels_benchmark_region_goals` takes its region from the matched schools
-the same way, and links to `dim_regions`.
-
-The region figures on the BM Goals sheet repeat on every school row of a region.
-`dim_dibels_benchmark_region_goals` projects them to one row per region, grade
-and administration. If two school rows of one region ever disagree, the
-dimension holds both rows and its uniqueness test fails. The warning test
-`stg_google_sheets__dibels_bm_goals__region_goals_agree` fires first, on the
-sheet's staging model, and lists the region, grade and administration to fix on
-the sheet.
+A student who sat a measure at two grades in one administration has one row: the
+sitting at the enrolled grade, and otherwise the later one. That rule is the
+owner's decision. A student who sat only at another grade keeps that score.
 
 ### Shared upstreams
 
@@ -888,9 +859,7 @@ group by academic_year, region, admin_season
 
 ### Duplicate dashboard rows
 
-On the Benchmark branch, a student who sat a measure at two grades in one
-administration gets a row per sitting, because the score join has no grade. On
-the PM branches a few keys repeat as identical rows; the cause is not yet
+On the PM branches a few keys repeat as identical rows; the cause is not yet
 traced. No repeated key differs by ELA section or by enrollment stint: the
 section join returns at most one section per row (`rn_core_subject_year` is
 numbered within source project, year, school, student and core subject), and the

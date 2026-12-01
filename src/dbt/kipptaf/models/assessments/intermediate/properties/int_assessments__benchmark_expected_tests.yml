@@ -1,9 +1,10 @@
 models:
-  - name: int_assessments__dibels_benchmark_expected_tests
+  - name: int_assessments__benchmark_expected_tests
     description: >-
-      Every DIBELS Benchmark measure a student was expected to sit, whether or
-      not they sat it. One row per student, academic year, Benchmark
-      administration, round and expected measure standard. Students in scope are
+      Every Benchmark measure a student was expected to sit, whether or not they
+      sat it. One row per assessment, student, academic year, Benchmark
+      administration, round and expected measure standard. score_source names
+      the assessment; DIBELS is the only one today. Students in scope are
       enrolled K-8 students (enroll_status 0, 2 or 3) who are not self-contained
       and not out of district, in a stint that overlaps the administration's
       window.
@@ -18,9 +19,7 @@ models:
       the later one. A student who sat only at another grade keeps that score,
       and measure_test_status reads Tested.
 
-      This model carries the same logic as the Benchmark branch of
-      rpt_tableau__dibels_dashboard, and a test compares the two. A change to
-      either side's Benchmark logic must be made to both.
+      The Benchmark rows of rpt_tableau__dibels_dashboard read this model.
     config:
       materialized: table
       meta:
@@ -30,8 +29,7 @@ models:
             -- the sitting at the enrolled grade wins
         dagster:
           # A nightly build after the enrollment spine's rebuild and ahead of
-          # the Literacy Dashboard's refresh, so the comparison test runs on
-          # every build. Those schedules live in
+          # the Literacy Dashboard's refresh. Those schedules live in
           # int_extracts__student_enrollments_subjects.yml and
           # models/exposures/tableau.yml. Not ahead of
           # int_students__course_enrollments' own tick either, or is_scheduled
@@ -42,6 +40,7 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns:
+              - score_source
               - academic_year
               - student_number
               - expected_test
@@ -50,6 +49,10 @@ models:
           config:
             severity: error
     columns:
+      - name: score_source
+        description: >-
+          The assessment the row belongs to, dibels for DIBELS 8th Edition
+          through Amplify mClass. Part of the grain.
       - name: academic_year
         description: >-
           Starting calendar year of the school year. Part of the grain.
@@ -136,6 +139,14 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: assessment_start_date
+        description: >-
+          First day of the administration window on the score record. Null when
+          not sat.
+      - name: assessment_end_date
+        description: >-
+          Last day of the administration window on the score record. Null when
+          not sat.
       - name: measure_name
         description: Name of the measure sat. Null when not sat.
         config:
@@ -230,6 +241,11 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: completed_test_round_int
+        description: completed_test_round as 1 or 0.
+        config:
+          meta:
+            contains_pii: true
       - name: participation_group
         description: >-
           Combo on every Benchmark row, the group used for one network
@@ -245,3 +261,72 @@ models:
         config:
           meta:
             contains_pii: true
+
+unit_tests:
+  - name: unit_int_assessments__benchmark_expected_tests_one_stint_per_row
+    description: >-
+      A student who changes schools mid-window keeps one row, owned by the stint
+      holding the test date, else the latest overlapping stint. 1001 tested at
+      the new school. 1002 tested on the shared boundary day, so the later stint
+      wins. 1003 left before the window closed untested and keeps their only
+      stint. 1004 tested on the last enrolled day of an inclusive (Focus-style)
+      exit date, so the old stint wins.
+    model: int_assessments__benchmark_expected_tests
+    given:
+      - input: ref("int_extracts__student_enrollments_subjects")
+        rows:
+          - &stint_old
+            academic_year: 2025
+            region: Newark
+            grade_level: 3
+            iready_subject: Reading
+            is_self_contained: false
+            is_out_of_district: false
+            enroll_status: 0
+            student_number: 1001
+            schoolid: 100
+            entrydate: 2025-07-01
+            exitdate: 2025-09-15
+          - &stint_new
+            <<: *stint_old
+            schoolid: 200
+            entrydate: 2025-09-15
+            exitdate: 2026-06-30
+          - { <<: *stint_old, student_number: 1002 }
+          - { <<: *stint_new, student_number: 1002 }
+          - { <<: *stint_old, student_number: 1003, exitdate: 2025-09-10 }
+          - { <<: *stint_old, student_number: 1004, exitdate: 2025-09-12 }
+          - { <<: *stint_new, student_number: 1004, entrydate: 2025-09-15 }
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        rows:
+          - academic_year: 2025
+            region: Newark
+            grade: 3
+            assessment_type: Benchmark
+            assessment_include: null
+            admin_season: BOY
+            round_number: 1
+            expected_measure_standard: Composite
+            start_date: 2025-09-01
+            end_date: 2025-09-30
+      - input: ref("int_amplify__all_assessments")
+        rows:
+          - &test
+            academic_year: 2025
+            model_type: BM
+            period: BOY
+            measure_standard: Composite
+            student_number: 1001
+            client_date: 2025-09-20
+          - { <<: *test, student_number: 1002, client_date: 2025-09-15 }
+          - { <<: *test, student_number: 1004, client_date: 2025-09-12 }
+      - input: ref("int_students__course_enrollments")
+        rows: []
+      - input: ref("int_students__dibels_participation_roster")
+        rows: []
+    expect:
+      rows:
+        - { student_number: 1001, schoolid: 200 }
+        - { student_number: 1002, schoolid: 200 }
+        - { student_number: 1003, schoolid: 100 }
+        - { student_number: 1004, schoolid: 100 }

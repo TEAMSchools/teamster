@@ -21,7 +21,7 @@ grain hazards that have bitten.
 - Filtering PM rows: `assessment_type` and `model_type` say the same thing
 - The OR criteria is spelled NULL, and it is live on history
 - all_assessments changed grain -- every consumer must NAME its model_type
-- The Benchmark branch has a twin for the marts
+- The Benchmark branch reads one intermediate
 - TODO -- shared active/current schools model needs more eyes
 
 ## Benchmark is not per data model -- it must be single-sourced
@@ -48,7 +48,7 @@ Getting this wrong is silent. When the stack first landed, Benchmark rows were
 emitted from both branches at identical counts (576 and 576 for AY2026), and
 three things broke without any test or contract failing:
 
-- `rpt_tableau__dibels_dashboard`'s Benchmark branch inner-joins the gate on
+- `int_assessments__benchmark_expected_tests` inner-joins the gate on
   `assessment_type = 'Benchmark'` with **no `data_model` predicate**, so every
   Benchmark row doubled.
 - `int_students__dibels_participation_roster` computed
@@ -647,35 +647,18 @@ way rather than inferring the method from a column that happens to differ.
 PM row, the composite level on every Aimline one -- until someone changes what
 the aimline branch projects into it.
 
-## The Benchmark branch has a twin for the marts
+## The Benchmark branch reads one intermediate
 
-`int_assessments__dibels_benchmark_expected_tests` is a port of the dashboard
-model's Benchmark branch, kept so the marts can read it. The same rules live in
-both files. **Edit both, in the same PR**, then build the intermediate and run
-`int_assessments__dibels_benchmark_expected_tests__matches_dashboard`.
-
-When that test fires, one side changed without the other. Its rows are counts by
-violation kind, year, administration and measure:
-
-- `dashboard_only` or `intermediate_only`: the row sets differ. Look at the
-  enrollment filters and the gate join.
-- `value_differs`: a compared column differs. A changed stint pick lands here,
-  because it moves the row's school and grade, not its key. So does a changed
-  two-sitting pick. The measure and administration in the row say where to look.
-
-Never make the test pass by dropping a column from its compared list or by
-narrowing its rows. Two things are left out on purpose: the dashboard model's
-second row for a student who sat one measure at two grades (the test ranks that
-side by the intermediate's own rule and compares the winner), and
-`expected_round_selection`, which reads today's date. The ELA section's identity
-is not compared either, because the dashboard model does not carry it; only
-whether the student is scheduled is.
+The dashboard model's Benchmark rows read
+`int_assessments__benchmark_expected_tests`. Change Benchmark row logic there,
+not in the dashboard model, which only adds student attributes, the BM Goals
+columns and the ELA teacher.
 
 Three things to keep when editing the intermediate:
 
-- It reads enrollment from the extract spine, as the dashboard does. The roster
-  reads the spine too, so a live enrollment read here would leave a blank round
-  status for a student whose stint changed since the spine's rebuild.
+- It reads enrollment from the extract spine, as the roster does. A live
+  enrollment read here would leave a blank round status for a student whose
+  stint changed since the spine's rebuild. Move both together.
 - Its two-sitting pick (enrolled grade first, then the later sitting) is the
   owner's rule and carries an A5 exemption in its yml. Do not replace it with a
   grade predicate on the score join: a student who sat only at another grade
@@ -683,9 +666,6 @@ Three things to keep when editing the intermediate:
 - The pick ranks sittings before the ELA section and roster joins. Keep it
   there: ranked after them, it would absorb a duplicate from either join and the
   grain test could never fail.
-- The test reads the dashboard model once. A second reference to
-  `rpt_tableau__dibels_dashboard` in one query fails with "query is too
-  complex".
 
 ## TODO -- shared active/current schools model needs more eyes
 

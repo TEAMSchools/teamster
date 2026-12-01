@@ -116,6 +116,8 @@ with
 
             b.assessment_grade,
             b.client_date,
+            b.start_date as assessment_start_date,
+            b.end_date as assessment_end_date,
             b.measure_name,
             b.measure_name_code,
             b.measure_standard,
@@ -211,6 +213,8 @@ select
     t.expected_round_selection,
     t.assessment_grade,
     t.client_date,
+    t.assessment_start_date,
+    t.assessment_end_date,
     t.measure_name,
     t.measure_name_code,
     t.measure_standard,
@@ -232,8 +236,11 @@ select
     r.expected_row_count,
     r.actual_row_count,
     r.completed_test_round,
+    r.completed_test_round_int,
     r.participation_group,
     r.round_test_status,
+
+    'dibels' as score_source,
 
     c.students_student_number is not null as is_scheduled,
 from sittings as t
