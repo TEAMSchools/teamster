@@ -79,6 +79,30 @@ models:
             source_model: stg_kippadb__contact
             source_column: id
             contains_pii: true
+      - name: most_recent_grade_level
+        data_type: int64
+        description: >-
+          The grade of the student's latest enrollment (0 = kindergarten, -1 =
+          pre-K). The graduate placeholder grade (99) is skipped, so a graduate
+          shows the grade they last attended. A student moved back a grade shows
+          the lower grade, not the highest one reached. Null for a student with
+          no enrollment.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: middle_school_location_key
+        data_type: string
+        description: >-
+          The middle school of the student's latest middle school enrollment.
+          Null for a student never enrolled at a middle school. Out-of-district
+          placements do not count. FK to dim_locations.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_locations')
+              to_columns: [location_key]
+
       - name: full_name
         data_type: string
         description: >-

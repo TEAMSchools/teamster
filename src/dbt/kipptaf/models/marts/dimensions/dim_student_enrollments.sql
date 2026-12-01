@@ -23,8 +23,17 @@ select
     enr.is_retained_year,
     enr.year_in_network,
 
+    ise.is_out_of_district,
+
 from {{ ref("int_students__student_enrollment_union") }} as enr
 left join
     {{ ref("int_students__schools") }} as sch
     on enr.schoolid = sch.school_number
     and enr._dbt_source_project = sch._dbt_source_project
+left join
+    {{ ref("int_students__student_enrollments") }} as ise
+    on enr.student_number = ise.student_number
+    and enr._dbt_source_project = ise._dbt_source_project
+    and enr.academic_year = ise.academic_year
+    and enr.schoolid = ise.schoolid
+    and enr.entrydate = ise.entrydate

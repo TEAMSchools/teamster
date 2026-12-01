@@ -1,0 +1,31 @@
+cubes:
+  # dim_locations in the role of the student's middle school, joined from
+  # students on middle_school_location_key. A separate cube, not extends of
+  # locations, so it carries none of locations' joins and forms no cycle.
+  - name: student_middle_schools
+    public: false
+    sql_table: kipptaf_marts.dim_locations
+
+    dimensions:
+      - name: location_key
+        description: Surrogate key derived from location name.
+        sql: location_key
+        type: string
+        primary_key: true
+
+      - name: middle_school_name
+        description: >-
+          Name of the student's middle school: the school of their latest middle
+          school enrollment. Null for a student never enrolled at a middle
+          school.
+        sql: "{CUBE}.`name`"
+        type: string
+        public: true
+
+      - name: middle_school_abbreviation
+        description: >-
+          Short display name of the student's middle school. Null for a student
+          never enrolled at a middle school.
+        sql: abbreviation
+        type: string
+        public: true

@@ -111,3 +111,14 @@ models:
           Count of years the student has been enrolled in the network. Populated
           on the student's primary enrollment stint per academic year; null on
           additional same-year stints (multi-stint students).
+
+      - name: is_out_of_district
+        data_type: boolean
+        description: >-
+          TRUE when the student is enrolled with KIPP but placed at another
+          institution outside the district for this enrollment, such as a
+          special education placement. Null on graduate placeholder rows (grade
+          level 99), which mark a graduation, not an enrollment.
+        config:
+          meta:
+            contains_pii: true

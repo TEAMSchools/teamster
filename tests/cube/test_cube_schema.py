@@ -632,8 +632,21 @@ TWINS.update(
                 "academic_subject",
                 "grade_level_tested",
                 "bucket_subject",
+                "category",
             ]
         },
+        ("students", "most_recent_grade_level"): (
+            "dim_students",
+            "most_recent_grade_level",
+        ),
+        ("students", "middle_school_location_key"): (
+            "dim_students",
+            "middle_school_location_key",
+        ),
+        ("student_school_enrollments", "is_out_of_district"): (
+            "dim_student_enrollments",
+            "is_out_of_district",
+        ),
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
             for c in ["ela_bucket", "math_bucket"]

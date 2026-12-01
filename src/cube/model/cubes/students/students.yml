@@ -3,6 +3,16 @@ cubes:
     public: false
     sql_table: kipptaf_marts.dim_students
 
+    joins:
+      # A role-played copy of dim_locations: locations is already reached
+      # through student_school_enrollments, so a second join here to the same
+      # cube would make a diamond.
+      - name: student_middle_schools
+        sql: >-
+          {student_middle_schools.location_key} =
+          {CUBE}.middle_school_location_key
+        relationship: many_to_one
+
     dimensions:
       - name: student_key
         description: >-
@@ -100,3 +110,22 @@ cubes:
         sql: is_gifted
         type: boolean
         public: true
+
+      - name: most_recent_grade_level
+        description: >-
+          The grade of the student's latest enrollment (0 = kindergarten, -1 =
+          pre-K). The graduate placeholder grade (99) is skipped, so a graduate
+          shows the grade they last attended. A student moved back a grade shows
+          the lower grade, not the highest one reached. Null for a student with
+          no enrollment.
+        sql: most_recent_grade_level
+        type: number
+        public: true
+
+      - name: middle_school_location_key
+        description: >-
+          The middle school of the student's latest middle school enrollment.
+          Null for a student never enrolled at a middle school. Out-of-district
+          placements do not count. FK to dim_locations.
+        sql: middle_school_location_key
+        type: string

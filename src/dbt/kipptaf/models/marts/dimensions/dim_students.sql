@@ -2,6 +2,39 @@ with
     students_with_region as (
         select s.*, {{ extract_region("s") }} as region,
         from {{ ref("int_students__students") }} as s
+    ),
+
+    latest_grade as (
+        select
+            student_number,
+
+            array_agg(
+                grade_level ignore nulls
+                order by academic_year desc, entrydate desc
+                limit 1
+            )[safe_offset(0)] as most_recent_grade_level,
+        from {{ ref("int_students__student_enrollments") }}
+        -- 99 is the NJ graduate placeholder, not a grade the student attended
+        where grade_level != 99
+        group by student_number
+    ),
+
+    latest_middle_school as (
+        select
+            e.student_number,
+
+            array_agg(
+                sch.location_key ignore nulls
+                order by e.academic_year desc, e.entrydate desc
+                limit 1
+            )[safe_offset(0)] as middle_school_location_key,
+        from {{ ref("int_students__student_enrollments") }} as e
+        inner join
+            {{ ref("int_students__schools") }} as sch
+            on e.schoolid = sch.school_number
+            and e._dbt_source_project = sch._dbt_source_project
+        where e.school_level = 'MS'
+        group by e.student_number
     )
 
 select
@@ -18,6 +51,10 @@ select
     ) as state_student_identifier,
 
     adb.id as salesforce_contact_id,
+
+    lg.most_recent_grade_level,
+
+    lms.middle_school_location_key,
 
     concat(s.last_name, ', ', s.first_name) as full_name,
 
@@ -76,3 +113,5 @@ left join
     {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
     on s.dcid = njs.studentsdcid
     and s._dbt_source_project = njs._dbt_source_project
+left join latest_grade as lg on s.student_number = lg.student_number
+left join latest_middle_school as lms on s.student_number = lms.student_number
