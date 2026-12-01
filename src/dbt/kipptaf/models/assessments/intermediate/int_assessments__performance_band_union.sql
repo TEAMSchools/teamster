@@ -38,8 +38,8 @@ with
             b.band_number,
             b.is_mastery,
 
-            -- Focus 6-12 FAST (QAs) and K-4 FAST (QAs): Low 2 and High 2 are
-            -- both Approaching
+            -- kippmiami Focus band set ids for 6-12 FAST (QAs) and K-4 FAST
+            -- (QAs), where both bands below mastery are Approaching
             b.source = 'apex'
             and b.performance_band_set_id in (3, 4) as has_two_approaching_bands,
 
