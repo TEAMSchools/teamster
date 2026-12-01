@@ -174,3 +174,83 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: enroll_status
+
+unit_tests:
+  - name: test_students_latest_grade_and_middle_school
+    description:
+      The grade is the latest stint that is not a graduate placeholder, so a
+      graduate shows their last attended grade and a student moved back a grade
+      shows the lower one. The middle school is the latest middle school stint's
+      school, and stays null when that school has no location key. A student
+      with no enrollment gets null for both.
+    model: dim_students
+    given:
+      - input: ref('int_students__students')
+        format: sql
+        rows: |
+          select
+            1001 as student_number,
+            'kippnewark' as _dbt_source_project,
+            1 as dcid,
+            cast(null as string) as state_studentnumber,
+            'A' as last_name,
+            'Student' as first_name,
+            cast(null as date) as dob,
+            cast(null as string) as gender,
+            cast(null as string) as ethnicity,
+            3 as enroll_status
+          union all select 1002, 'kippnewark', 2, null, 'B', 'Student', null, null, null, 0
+          union all select 1003, 'kippnewark', 3, null, 'C', 'Student', null, null, null, 0
+          union all select 1004, 'kippnewark', 4, null, 'D', 'Student', null, null, null, -1
+      - input: ref('int_students__student_enrollments')
+        format: sql
+        rows: |
+          select
+            1001 as student_number,
+            'kippnewark' as _dbt_source_project,
+            2022 as academic_year,
+            date '2022-09-01' as entrydate,
+            date '2023-06-30' as exitdate,
+            100 as schoolid,
+            8 as grade_level,
+            'MS' as school_level,
+            2 as rn_undergrad,
+            1 as rn_school_level
+          union all select 1001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-15', 300, 12, 'HS', 1, 1
+          union all select 1001, 'kippnewark', 2027, date '2027-06-16', date '2027-06-16', 999999, 99, cast(null as string), null, 1
+          union all select 1002, 'kippnewark', 2025, date '2025-09-01', date '2026-06-30', 100, 6, 'MS', 2, 1
+          union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-30', 400, 5, 'ES', 1, 1
+          union all select 1003, 'kippnewark', 2024, date '2024-09-01', date '2025-06-30', 100, 6, 'MS', 2, 2
+          union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-30', 200, 7, 'MS', 1, 1
+      - input: ref('int_students__schools')
+        format: sql
+        rows: |
+          select
+            100 as school_number,
+            'kippnewark' as _dbt_source_project,
+            'ms_a' as location_key
+          union all select 200, 'kippnewark', cast(null as string)
+          union all select 300, 'kippnewark', 'hs_a'
+          union all select 400, 'kippnewark', 'es_a'
+      - input: ref('stg_kippadb__contact')
+        rows: []
+      - input: ref('int_students__student_user_fields')
+        rows: []
+      - input: ref('stg_powerschool__s_nj_stu_x')
+        rows: []
+    expect:
+      rows:
+        # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
+        - student_key: b8c37e33defde51cf91e1e03e51657da
+          most_recent_grade_level: 12
+          middle_school_location_key: ms_a
+        # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
+        - student_key: fba9d88164f3e2d9109ee770223212a0
+          most_recent_grade_level: 5
+          middle_school_location_key: ms_a
+        - student_key: aa68c75c4a77c87f97fb686b2f068676
+          most_recent_grade_level: 7
+          middle_school_location_key: null
+        - student_key: fed33392d3a48aa149a87a38b875ba4a
+          most_recent_grade_level: null
+          middle_school_location_key: null

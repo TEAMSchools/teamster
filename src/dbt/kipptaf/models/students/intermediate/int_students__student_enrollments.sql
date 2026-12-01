@@ -501,6 +501,11 @@ with
                 true,
                 false
             ) as is_enrolled_mar15_stint,
+
+            row_number() over (
+                partition by student_number, _dbt_source_project, school_level
+                order by academic_year desc, entrydate desc, exitdate desc
+            ) as rn_school_level,
         from with_region
     )
 

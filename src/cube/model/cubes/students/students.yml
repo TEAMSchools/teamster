@@ -121,6 +121,10 @@ cubes:
         sql: most_recent_grade_level
         type: number
         public: true
+        meta:
+          ai_context: >-
+            The student's grade now, not the grade on a given row's date. For
+            the grade a student was in when tested or enrolled, use grade_level.
 
       - name: middle_school_location_key
         description: >-
