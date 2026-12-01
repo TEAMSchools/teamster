@@ -35,7 +35,7 @@ cubes:
         type: number
         public: true
         meta:
-          contains_pii: true
+          contains_pii: false
 
       - name: job_function_code
         description: >-

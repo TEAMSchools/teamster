@@ -134,7 +134,7 @@ models:
           True if this work assignment is designated a management position.
         config:
           meta:
-            contains_pii: true
+            contains_pii: false
       - name: full_time_equivalency
         data_type: float64
         description: FTE ratio for the assignment (1.0 = full-time).

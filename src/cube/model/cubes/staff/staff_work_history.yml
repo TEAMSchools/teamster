@@ -170,7 +170,7 @@ cubes:
         type: boolean
         public: true
         meta:
-          contains_pii: true
+          contains_pii: false
 
       - name: full_time_equivalency
         description: >-

@@ -329,7 +329,7 @@ models:
           does not resolve.
         config:
           meta:
-            contains_pii: true
+            contains_pii: false
 
       - name: is_employee
         data_type: boolean
