@@ -38,6 +38,11 @@ with
             b.band_number,
             b.is_mastery,
 
+            -- Focus 6-12 FAST (QAs) and K-4 FAST (QAs): Low 2 and High 2 are
+            -- both Approaching
+            b.source = 'apex'
+            and b.performance_band_set_id in (3, 4) as has_two_approaching_bands,
+
             min(if(b.is_mastery, b.band_number, null)) over w_set
             as mastery_band_number,
             row_number() over (w_set order by b.minimum_score) as cut_rank,
@@ -57,8 +62,8 @@ with
             coalesce(
                 is_mastery = (band_number >= mastery_band_number)
                 and band_number = cut_rank
-                -- 3+ so Approaching and Far Below never share a band
-                and mastery_band_number >= 3,
+                -- so Approaching and Far Below never share a band
+                and mastery_band_number >= if(has_two_approaching_bands, 4, 3),
                 false
             ) as is_band_valid,
         from set_attributes
@@ -90,6 +95,8 @@ select
         when band_number >= mastery_band_number
         then 'At/Above'
         when band_number = mastery_band_number - 1
+        then 'Approaching'
+        when has_two_approaching_bands and band_number = mastery_band_number - 2
         then 'Approaching'
         else 'Below'
     end as mastery_level,

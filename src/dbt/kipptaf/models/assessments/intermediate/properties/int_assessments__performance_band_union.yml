@@ -37,10 +37,10 @@ models:
           True when the band set meets the 3 assumptions the level rule needs:
           every band from the set's mastery band up is a mastery band and no
           band below it is; band numbers run 1 to N in cut-point order; and
-          mastery starts at band 3 or later, so Approaching and Far Below never
-          fall on 1 band. False flags a band set to fix in Illuminate or Focus
-          band-set setup, or a rule to decide; until then its scores load with
-          no level.
+          mastery starts at band 3 or later (band 4 or later on a set with 2
+          Approaching bands), so Approaching and Far Below never fall on 1 band.
+          False flags a band set to fix in Illuminate or Focus band-set setup,
+          or a rule to decide; until then its scores load with no level.
         data_tests:
           - not_null:
               config:
@@ -74,8 +74,10 @@ models:
         description: >-
           The band's level relative to its set's mastery band. At/Above is the
           mastery band and every band above it; Approaching is the band directly
-          below the mastery band; Below is every band under that. Null when the
-          set fails the level rule's assumptions (is_level_rule_valid).
+          below the mastery band, or the 2 bands below it on the Focus 6-12 FAST
+          (QAs) and K-4 FAST (QAs) sets (Low 2 and High 2); Below is every band
+          under that. Null when the set fails the level rule's assumptions
+          (is_level_rule_valid).
       - name: is_far_below
         data_type: boolean
         description: >-
@@ -90,7 +92,11 @@ unit_tests:
       the label Low Level 1 on bands 1 and 4. Illuminate set 4 scores only a
       non-internal row, so it is left out. Illuminate set 5 starts mastery at
       band 2, fails the level rule, and gets no level. Illuminate set 6 starts
-      mastery at band 3 but flags band 4 as not mastery, so it fails too.
+      mastery at band 3 but flags band 4 as not mastery, so it fails too. Focus
+      set 3 has 2 Approaching bands and the same layout as Focus set 1, so its
+      band 4 is Approaching where set 1's is Below. Focus set 4 also has 2
+      Approaching bands but starts mastery at band 3, so Approaching would land
+      on band 1 and the set fails the level rule.
     model: int_assessments__performance_band_union
     given:
       # sql format: the model reads only these 3 columns
@@ -103,6 +109,8 @@ unit_tests:
           union all select 'illuminate', 4, false
           union all select 'illuminate', 5, true
           union all select 'illuminate', 6, true
+          union all select 'apex', 3, true
+          union all select 'apex', 4, true
           union all select 'illuminate', null, true
       - input: ref('int_illuminate__performance_band_sets')
         rows:
@@ -285,6 +293,18 @@ unit_tests:
           union all select 1, 'Level 3', 60, 'Set C', 70, 6, true, 'x', 'kippmiami'
           union all select 1, 'Level 4', 70, 'Set C', 80, 7, true, 'x', 'kippmiami'
           union all select 1, 'Level 5', 80, 'Set C', 1000000, 8, true, 'x', 'kippmiami'
+          union all select 3, 'Low 1', 0, 'Set G', 20, 1, false, 'x', 'kippmiami'
+          union all select 3, 'Mid 1', 20, 'Set G', 30, 2, false, 'x', 'kippmiami'
+          union all select 3, 'High 1', 30, 'Set G', 40, 3, false, 'x', 'kippmiami'
+          union all select 3, 'Low 2', 40, 'Set G', 50, 4, false, 'x', 'kippmiami'
+          union all select 3, 'High 2', 50, 'Set G', 60, 5, false, 'x', 'kippmiami'
+          union all select 3, 'Level 3', 60, 'Set G', 70, 6, true, 'x', 'kippmiami'
+          union all select 3, 'Level 4', 70, 'Set G', 80, 7, true, 'x', 'kippmiami'
+          union all select 3, 'Level 5', 80, 'Set G', 1000000, 8, true, 'x', 'kippmiami'
+          union all select 4, 'H1', 0, 'Set H', 40, 1, false, 'x', 'kippmiami'
+          union all select 4, 'H2', 40, 'Set H', 60, 2, false, 'x', 'kippmiami'
+          union all select 4, 'H3', 60, 'Set H', 80, 3, true, 'x', 'kippmiami'
+          union all select 4, 'H4', 80, 'Set H', 1000000, 4, true, 'x', 'kippmiami'
     expect:
       rows:
         - {
@@ -448,6 +468,114 @@ unit_tests:
             mastery_level: At/Above,
             is_far_below: false,
             is_level_rule_valid: true,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 3,
+            band_number: 1,
+            mastery_band_number: 6,
+            mastery_level: Below,
+            is_far_below: true,
+            is_level_rule_valid: true,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 3,
+            band_number: 2,
+            mastery_band_number: 6,
+            mastery_level: Below,
+            is_far_below: false,
+            is_level_rule_valid: true,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 3,
+            band_number: 3,
+            mastery_band_number: 6,
+            mastery_level: Below,
+            is_far_below: false,
+            is_level_rule_valid: true,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 3,
+            band_number: 4,
+            mastery_band_number: 6,
+            mastery_level: Approaching,
+            is_far_below: false,
+            is_level_rule_valid: true,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 3,
+            band_number: 5,
+            mastery_band_number: 6,
+            mastery_level: Approaching,
+            is_far_below: false,
+            is_level_rule_valid: true,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 3,
+            band_number: 6,
+            mastery_band_number: 6,
+            mastery_level: At/Above,
+            is_far_below: false,
+            is_level_rule_valid: true,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 3,
+            band_number: 7,
+            mastery_band_number: 6,
+            mastery_level: At/Above,
+            is_far_below: false,
+            is_level_rule_valid: true,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 3,
+            band_number: 8,
+            mastery_band_number: 6,
+            mastery_level: At/Above,
+            is_far_below: false,
+            is_level_rule_valid: true,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 4,
+            band_number: 1,
+            mastery_band_number: 3,
+            mastery_level: null,
+            is_far_below: null,
+            is_level_rule_valid: false,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 4,
+            band_number: 2,
+            mastery_band_number: 3,
+            mastery_level: null,
+            is_far_below: null,
+            is_level_rule_valid: false,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 4,
+            band_number: 3,
+            mastery_band_number: 3,
+            mastery_level: null,
+            is_far_below: null,
+            is_level_rule_valid: false,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 4,
+            band_number: 4,
+            mastery_band_number: 3,
+            mastery_level: null,
+            is_far_below: null,
+            is_level_rule_valid: false,
           }
         - {
             source: illuminate,
