@@ -3,8 +3,9 @@
 # https://docs.cloud.google.com/kubernetes-engine/docs/concepts/autopilot-resource-requests
 #
 # No spot nodeSelector: when the operator restarts, it syncs changed secrets
-# without restarting the code servers that read them, so a reclaim can strand a
-# rotated credential until someone reloads the code location.
+# without restarting the code servers that read them, so any restart can strand
+# a rotated credential until someone reloads the code location. Spot reclaims
+# would add restarts.
 
 # This section of values is for 1Password Connect API and Sync Configuration
 connect:
