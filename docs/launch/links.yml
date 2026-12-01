@@ -562,11 +562,12 @@
   url: https://claude.ai/artifact/5kTFWZXkRCxEfYVqBbHYtF
   description:
     Shows how many students enrolled on October 1 are still with us, by region,
-    school, grade, and key demographics, and when and why students left.
-    Requires a KTAF Claude account.
+    school, grade, and key demographics, and when and why students left
+    (requires a KTAF Claude account).
   audiences: [leaders, ops, region]
   system: other
   group: operations
+  guide: https://teamschools.zendesk.com/hc/en-us/articles/45315515232023--User-Guide-Student-Persistence-Dashboard
   access: limited
   status: verified
 
