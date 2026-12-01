@@ -5,10 +5,10 @@ models:
       year, school day, school, grade, self-contained flag, special education
       code, English learner flag, meal eligibility, out-of-district flag and
       district of residence code. Every filter the enrollment dashboard offers
-      is a grain column, so any mix of filters sums rows without student detail.
-      Rows are group totals with no student identifiers, but at full detail many
-      rows cover a single student, and no small-cell suppression is applied. The
-      mart keeps the current academic year and the 4 before it.
+      is a grain column, so any mix of filters is a plain sum of rows. Rows are
+      group totals with no student identifiers, but at full detail many rows
+      cover a single student, and no small-cell suppression is applied. The mart
+      keeps the current academic year and the 4 before it.
 
       Rows exist only on each school's own school days, the days its calendar
       has in session, from the first school day of each year through today. An

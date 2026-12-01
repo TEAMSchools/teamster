@@ -108,7 +108,8 @@ models:
         description: >-
           Students whose latest stint in the level's scope carries the row's
           school, grade, statuses and residence, whether or not they are still
-          enrolled. Each student counts on one row per level.
+          enrolled. Each student counts on one row per level scope (each school
+          and grade, each school, their region, or the network).
 
 unit_tests:
   - name: unit_rpt_tableau__enrollment_all_year_school_change

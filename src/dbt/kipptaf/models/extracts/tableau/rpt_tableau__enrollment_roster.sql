@@ -3,6 +3,7 @@ with
         -- grain projection, not dup-masking: 1 row per stint on student_enrollment_key
         select distinct student_enrollment_key,
         from {{ ref("fct_student_attendance_enrollment_daily") }}
+        -- 5-year trend window: the current academic year and the 4 before it
         where academic_year >= {{ var("current_academic_year") }} - 4
     )
 
@@ -16,9 +17,6 @@ select
     e.is_out_of_district,
     e.resident_district_code,
 
-    d.lea_student_identifier as student_number,
-    d.full_name as student_name,
-
     s.is_self_contained,
     s.special_education_code,
     s.is_iep,
@@ -29,6 +27,9 @@ select
     l.`name` as school_name,
 
     r.`name` as region_name,
+
+    d.lea_student_identifier as student_number,
+    d.full_name as student_name,
 
     ds.active_directory_username as school_leader_tableau_username,
 

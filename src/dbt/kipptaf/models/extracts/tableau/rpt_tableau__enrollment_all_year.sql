@@ -3,6 +3,7 @@ with
         -- grain projection, not dup-masking: 1 row per stint on student_enrollment_key
         select distinct student_enrollment_key,
         from {{ ref("fct_student_attendance_enrollment_daily") }}
+        -- 5-year trend window: the current academic year and the 4 before it
         where academic_year >= {{ var("current_academic_year") }} - 4
     ),
 
