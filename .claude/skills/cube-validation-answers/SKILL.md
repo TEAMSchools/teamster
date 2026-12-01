@@ -43,10 +43,12 @@ validation files or runs the validator, and neither does this session.
    `hand_checks`, `moment`, `expires` and `expired`; a cause question also has
    `reproduce`. `moment` is the earliest of its comparisons' moments, and
    `expires` follows from it. A section "Still with the analyst" in the issue
-   counts differences not explained yet per comparison, links a file listing
-   them one by one, and lists comparisons never compared, stale or skipped: they
-   are not questions, so never ask them or answer them in the comment. Neither
-   is "Also decided (no answer needed)": the analyst's own calls. A line there
+   counts differences not explained yet, or explained but not decided yet, per
+   comparison, links a file listing them one by one, and lists comparisons never
+   compared, stale or skipped: they are not questions, so never ask them or
+   answer them in the comment. Neither is "Notes", which lists what the run did
+   not check (formulas not compared, total rows the rebuild check skipped), nor
+   "Also decided (no answer needed)": the analyst's own calls. A line there
    reading "every open row group of `<comparison>`" means the analyst decided
    that whole comparison's remaining differences are intended (`deliberate`),
    with the reason given, including differences new data adds later while the

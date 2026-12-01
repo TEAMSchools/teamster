@@ -34,6 +34,11 @@ specifics live there.
 - Before creating a branch: ask worktree or branch switch. For a quick fix, also
   ask whether to anchor with an issue, and honor a decline.
 - Before writing any file (spec, code, config): be on the feature branch.
+- Open a bug issue only when a confirmed or plausible code fix in this repo
+  exists. A problem with no repo change (a vendor outage, a revoked credential,
+  an access request) becomes a task in the TEAMster Asana project with Type
+  `Ad Hoc`. If the user asks for an issue anyway, say no code fix is known and
+  confirm first. Feature requests for code changes still go to GitHub.
 - Opening an issue via `mcp__github__issue_write`: the API applies no template.
   Read `.github/ISSUE_TEMPLATE/bug_report.md` or `feature_request.md` and match
   its structure, plain-language sections first and a "For Claude" fold-out last.

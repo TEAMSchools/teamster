@@ -5,6 +5,11 @@
 /.github/ @TEAMSchools/admins @TEAMSchools/platform
 /.devcontainer/ @TEAMSchools/admins @TEAMSchools/platform
 /.claude/ @TEAMSchools/admins @TEAMSchools/platform
+# skills are open to the data team; scripts and SQL stay with platform
+/.claude/skills/ @TEAMSchools/admins @TEAMSchools/platform @TEAMSchools/data-team
+/.claude/skills/**/scripts/ @TEAMSchools/admins @TEAMSchools/platform
+/.claude/skills/**/*.py @TEAMSchools/admins @TEAMSchools/platform
+/.claude/skills/**/*.sql @TEAMSchools/admins @TEAMSchools/platform
 /.trunk/ @TEAMSchools/admins @TEAMSchools/platform
 /Dockerfile @TEAMSchools/admins @TEAMSchools/platform
 /scripts/ @TEAMSchools/admins @TEAMSchools/platform

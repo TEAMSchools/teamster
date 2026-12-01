@@ -249,9 +249,11 @@ and results from both sit side by side in the dashboard.
 - Aimline categories: `Meeting Aimline, Meeting Benchmark`,
   `Meeting Aimline, Not Yet at Benchmark`, `Below Aimline`,
   `No Aimline Data, Meeting Benchmark`, `No Aimline Data, Not Yet at Benchmark`,
-  `Round Incomplete`, plus `Not Tested` on the dashboard. At or above benchmark
-  wins outright, so a student at benchmark but below their aimline still reads
-  `Meeting Aimline, Meeting Benchmark`.
+  plus `Not Tested` on the dashboard. Every measure a student sat carries its
+  category, whether or not they have finished the round. The round column,
+  `aimline_round_category`, adds `Round Incomplete` for a round the student has
+  not finished. At or above benchmark wins outright, so a student at benchmark
+  but below their aimline still reads `Meeting Aimline, Meeting Benchmark`.
 - Trajectory: a comparison item (`aimline_trajectory_category` and two round and
   code columns) that academics' rules made identical to Aimline and Benchmark.
   It is being dropped.
@@ -328,9 +330,10 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   expected to sit in each Benchmark administration and PM round, the score if
   they sat it, whether they tested, and their verdicts against each goal.
 - Grain: one row per student, expected measure standard, administration or
-  round, and method (`model_type`). Rows are not guaranteed unique: the ELA
-  course join can match more than one section, and overlapping enrollment stints
-  can repeat a row.
+  round, and method (`model_type`). Rows are not guaranteed unique: a student
+  who sat a Benchmark measure at two grades gets a row per sitting, and a few PM
+  keys repeat as identical rows. See _Duplicate dashboard rows_ under _Known
+  issues_.
 - Reads: the enrollment spine (`int_extracts__student_enrollments_subjects`,
   Reading only, enrolled statuses 0, 2 and 3, not self-contained, not out of
   district), then one `UNION ALL` branch per method, below. All three branches
@@ -375,12 +378,23 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   - Round numbers are not unique across regions: Miami runs a different number
     of rounds per season, so filter on `expected_round_label`, not the bare
     round number.
-  - On the Aimline dashboards the BAN tiles always count `aimline_category`,
-    while the bars and the Category Status Over Time line follow the Comparison
-    Item. The default is `Aimline and Benchmark`, which reads the same column as
-    the BANs. Under `Aimline` the bars read `measure_standard_goal_status`,
-    which has no Round Incomplete, so they show a higher below-aimline rate than
-    the BAN on the same page.
+  - On the Aimline dashboards the BAN tiles follow the Granularity selector, not
+    the Comparison Item. Through the workbook's `BAN Category` calc they read
+    `aimline_category`, `measure_name_code_aimline_benchmark_status` or
+    `aimline_round_category`. The bars and the Category Status Over Time line
+    follow the Comparison Item. The default is `Aimline and Benchmark`, which
+    reads the same columns as the BANs. Under `Aimline` the bars read
+    `measure_standard_goal_status`, which does not apply the benchmark-wins
+    rule, so they show a higher below-aimline rate than the BAN on the same
+    page.
+  - The ⏳ Round Incomplete tile counts students who sat the measure in view and
+    have not finished the round: `round_test_status = 'Round Incomplete'` and
+    `measure_test_status = 'Tested'`. At Measure Standard and Measure those
+    students also count in the tile for their verdict, so the tiles can add to
+    more than 100%, by design. That stays true after the round's window closes,
+    for every student who never finished it. At Round the tiles do not overlap,
+    because an unfinished round reads `Round Incomplete` in
+    `aimline_round_category`.
   - The Category Status Over Time line shows every round of one season, chosen
     by its own Trend Window control, not by the Admin Window filter.
   - The workbook filters `enroll_status = 0`, the student's status today, so a
@@ -772,10 +786,12 @@ edits; adding a new year's rows can be an append.
   overstate what it checks.
 - Below Aimline outranks No Aimline Data at the round and code grains. Academics
   confirmed on 2026-09-22.
-- On the aimline method any unfinished round reads `Round Incomplete`, even if a
-  measure the student sat was below, so schools finish testing first (academics,
-  2026-09-24). The internal method still settles a round when the missing
-  measures could not change the answer.
+- On the aimline method an unfinished round reads `Round Incomplete` at Round
+  granularity, even if a measure the student sat was below, so a round is judged
+  only once testing is finished (academics, 2026-09-24). Each measure the
+  student sat still shows its verdict at Measure Standard and Measure
+  (academics, 2026-11-24). The internal method still settles a round when the
+  missing measures could not change the answer.
 - The status column names are inconsistent (`<grain>_<lens>_status` on the newer
   five). Aligning all nine was deferred because three are shared with the
   internal tabs.
@@ -787,17 +803,17 @@ edits; adding a new year's rows can be an append.
 Returned in the label crosswalk workbook. Blank answers were read as keep
 today's label.
 
-| Item                                    | Decision                                                                                                                                                                                                                                                       | Status                                                                                                                                                                                                     |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Aimline and Benchmark labels            | `Meeting Aimline, On-Track` becomes `Meeting Aimline, Meeting Benchmark`; `Meeting Aimline, Off-Track` becomes `Meeting Aimline, Not Yet at Benchmark`; the two `No Aimline Data` labels change the same way; `Below Aimline` and `Round Incomplete` unchanged | Built at all three grains                                                                                                                                                                                  |
-| Trajectory comparison item              | Dropped by the dashboard owner, to be confirmed with academics. Under academics' rules it sorts every student exactly as Aimline and Benchmark does, and without the aimline a round-to-round rule could not judge about half of below-benchmark rows          | Removal from the workbook pending. `aimline_trajectory_category`, `measure_name_code_trajectory_status` and `round_trajectory_status` stay in the extract until the workbook stops using them, then retire |
-| Students below aimline but at benchmark | Leave as is                                                                                                                                                                                                                                                    | Built. Several hundred students read `Meeting Aimline, Meeting Benchmark`, which is false for them; academics chose that knowingly                                                                         |
-| Partial rounds                          | Hold them out as `Round Incomplete` at Round granularity on every comparison item. At Measure Standard and Measure, keep scoring each measure the student sat, except on Aimline and Benchmark, which keeps `Round Incomplete` at every grain                  | Built on the aimline method. `round_trajectory_status` still scores them and goes with Trajectory. Internal round columns unchanged                                                                        |
-| Uncoloured No Aimline Data categories   | Existing grey                                                                                                                                                                                                                                                  | Workbook                                                                                                                                                                                                   |
-| Aimline comparison item labels          | No change                                                                                                                                                                                                                                                      | Keep all four, plus `Round Incomplete` at Round granularity                                                                                                                                                |
-| What "Meeting Aimline" measures         | Keep Amplify's definition: judged against the aimline value by date (the round target), not the student's season goal                                                                                                                                          | Decided                                                                                                                                                                                                    |
-| Roster                                  | Season Verdicts renamed Aimline History; Benchmark Goal and Benchmark Gap added                                                                                                                                                                                | Built; `benchmark_goal_gap` supplies Benchmark Gap                                                                                                                                                         |
-| Season goal and season gap              | Not shown anywhere on the dashboard, including the roster                                                                                                                                                                                                      | Decided. The columns stay in the extract, unbound                                                                                                                                                          |
+| Item                                    | Decision                                                                                                                                                                                                                                                                                                                    | Status                                                                                                                                                                                                     |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aimline and Benchmark labels            | `Meeting Aimline, On-Track` becomes `Meeting Aimline, Meeting Benchmark`; `Meeting Aimline, Off-Track` becomes `Meeting Aimline, Not Yet at Benchmark`; the two `No Aimline Data` labels change the same way; `Below Aimline` and `Round Incomplete` unchanged                                                              | Built at all three grains                                                                                                                                                                                  |
+| Trajectory comparison item              | Dropped by the dashboard owner, to be confirmed with academics. Under academics' rules it sorts every student exactly as Aimline and Benchmark does, and without the aimline a round-to-round rule could not judge about half of below-benchmark rows                                                                       | Removal from the workbook pending. `aimline_trajectory_category`, `measure_name_code_trajectory_status` and `round_trajectory_status` stay in the extract until the workbook stops using them, then retire |
+| Students below aimline but at benchmark | Leave as is                                                                                                                                                                                                                                                                                                                 | Built. Several hundred students read `Meeting Aimline, Meeting Benchmark`, which is false for them; academics chose that knowingly                                                                         |
+| Partial rounds                          | Revised 2026-11-24. At Measure Standard and Measure, score each measure the student sat on every comparison item. Hold the round out as `Round Incomplete` at Round granularity, and keep the ⏳ Round Incomplete tile counting students who have not finished. Applies to every school year, so earlier rounds re-read too | Built on the aimline method. `round_trajectory_status` still scores them and goes with Trajectory. Internal round columns unchanged                                                                        |
+| Uncoloured No Aimline Data categories   | `No Aimline Data, Meeting Benchmark` takes the Meeting Aimline, Meeting Benchmark blue (`#1170aa`); `No Aimline Data, Not Yet at Benchmark` takes a lighter orange (`#ffbc79`)                                                                                                                                              | Built in the workbook                                                                                                                                                                                      |
+| Aimline comparison item labels          | No change                                                                                                                                                                                                                                                                                                                   | Keep all four, plus `Round Incomplete` at Round granularity                                                                                                                                                |
+| What "Meeting Aimline" measures         | Keep Amplify's definition: judged against the aimline value by date (the round target), not the student's season goal                                                                                                                                                                                                       | Decided                                                                                                                                                                                                    |
+| Roster                                  | Season Verdicts renamed Aimline History; Benchmark Goal and Benchmark Gap added                                                                                                                                                                                                                                             | Built; `benchmark_goal_gap` supplies Benchmark Gap                                                                                                                                                         |
+| Season goal and season gap              | Not shown anywhere on the dashboard, including the roster                                                                                                                                                                                                                                                                   | Decided. The columns stay in the extract, unbound                                                                                                                                                          |
 
 ## Known issues, need to fix
 
@@ -829,11 +845,13 @@ group by academic_year, region, admin_season
 
 ### Duplicate dashboard rows
 
-Two overlapping enrollment stints repeat a row, and more than one matching ELA
-section repeats a row on every branch. The Benchmark branch has the most
-repeated keys; it uses the same `between` check on enrollment stints as the PM
-branches. The fix is one shared enrollment date predicate, applied to all three
-branches together.
+On the Benchmark branch, a student who sat a measure at two grades in one
+administration gets a row per sitting, because the score join has no grade. On
+the PM branches a few keys repeat as identical rows; the cause is not yet
+traced. No repeated key differs by ELA section or by enrollment stint: the
+section join returns at most one section per row (`rn_core_subject_year` is
+numbered within source project, year, school, student and core subject), and the
+stint pick keeps one stint. The model's uniqueness test warns on these keys.
 
 ```sql
 with
@@ -953,6 +971,45 @@ where
 group by academic_year, model_type
 ```
 
+### The roster's actual count is arbitrary when a round's scores disagree
+
+`int_amplify__all_assessments` repeats `actual_row_count` on every scored row of
+a round. The roster keeps one row per round with a pick ordered by enrollment
+exit date only. When a round's rows carry two different values, which value
+survives can change from one read to the next, and `round_test_status` can
+change with it. The query below lists the rounds affected, and returns no rows
+when none is. For a round it returns, start from how `actual_row_count` is
+counted in `int_amplify__all_assessments`.
+
+```sql
+with
+    per_round as (
+        select
+            academic_year,
+            region,
+            student_number,
+            assessment_grade_int,
+            model_type,
+            `period`,
+            round_number,
+            count(distinct coalesce(actual_row_count, -1)) as n_counts,
+        from `teamster-332318`.kipptaf_amplify.int_amplify__all_assessments
+        group by
+            academic_year,
+            region,
+            student_number,
+            assessment_grade_int,
+            model_type,
+            `period`,
+            round_number
+    )
+
+select academic_year, model_type, count(*) as rounds_with_two_counts,
+from per_round
+where n_counts > 1
+group by academic_year, model_type
+```
+
 ### Aimline goals missing for whole school-grade cells
 
 Amplify published no aimline goal for nearly every student in a couple of
@@ -1052,9 +1109,14 @@ group by grade_level_int
 Tracked in the skill's `references/aimline-method.md`. Every PM view in the
 Literacy Dashboard must filter `model_type`, and the `PM - Met Goal Selector`
 calc should return the `*_status` strings, with its No Data alias moved from
-null to `Not Tested`. The Trajectory item left the workbook on 2026-09-28; its
-three columns are still in the extract. The workbook's datasource is embedded,
-so these checks need Tableau Desktop.
+null to `Not Tested`. Until it does, the Region Overview - PM tab counts a
+student who met one ORF standard and missed the other in both segments at the
+Measure grouping, so its bars add to more than 100%. Academics decided on
+2026-11-24 that meeting ORF at the Measure grouping means meeting both
+standards, which is what the measure-grain status columns already compute. The
+Trajectory item left the workbook on 2026-09-28; its three columns are still in
+the extract. The workbook's datasource is embedded, so these checks need Tableau
+Desktop.
 
 ## Yearly upkeep
 
