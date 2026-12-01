@@ -3,7 +3,7 @@
 # dependencies = ["pyyaml>=6.0", "ruamel.yaml>=0.18"]
 # ///
 
-"""Sync dbt mart YAML descriptions into Cube cube YAML files.
+"""Sync dbt mart YAML descriptions and contains_pii into Cube cube YAML files.
 
 Reads each cube file under ``src/cube/model/cubes/``, locates the matching
 dbt mart YAML via ``sql_table:``, and inserts dbt column descriptions onto

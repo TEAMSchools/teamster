@@ -160,6 +160,8 @@ acceptable; both forms are `config.meta.contains_pii: true`.
   column-level `config.meta.contains_pii: true`; follow it in new YAML. The
   existing staging tags are narrower than tier 3 (they omit gender, race, and
   grades). Widen them when you touch a file for another reason; do not sweep.
+- **A mart a Cube reads tags every column `true` or `false`.** An untagged
+  column fails the Cube sync check.
 - **A PII-heavy new model** gets a one-line confirmation of scope with the user
   before tagging: direct-only, or direct plus student-level content. The default
   when no one answers is tiers 1 through 3.
