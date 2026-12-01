@@ -4,6 +4,97 @@ Refs [#6195](https://github.com/TEAMSchools/teamster/issues/6195).
 
 Status: proposal for team review. Nothing is built yet.
 
+## Revision 2026-12-01: what the Ops workbook showed
+
+We downloaded the Ops Dashboard workbook on November 30, 2026 and read its
+calculations. This revision changes how SIS exit codes are read. Where it
+disagrees with the 2026-11-30 revision or a later section, this revision wins.
+
+### How the Ops tabs work today
+
+- The workbook has 3 student attrition tabs, not 2: "Attrition Analysis -
+  Reasons", "Attrition Reasons", and "Attrition Analysis - Demographics". The
+  third shows donuts by gender, race, and special education, and a treemap of
+  state exit codes.
+- A student reads "Transferred" when they were not enrolled on the next October
+  1 and have no graduate placeholder record the next year. Only "Counts Toward
+  Official Rate" students (enrolled on October 1) count in the rate.
+- The exit date, code, and comment come from next year's record when it has one,
+  else from this year's.
+- The reason is the KIPP reason code, `exit_code_ts`. Its first letter sets the
+  type: R is "Controllable", N is "Non Controllable", U is "Unknown", and any
+  other code is "Legacy Code".
+- Timing comes from the other KIPP code field, `exit_code_kf`. Zero-padded
+  values are timing tags: "01" is end of year, "02" to "06" are July, and "07"
+  to "09" are August through the first day. Every other value reads as mid-year.
+- The raw SIS `exitcode` is the state transfer code. The workbook gives it no
+  label and shows the bare code.
+
+### Decisions changed
+
+- **The SIS reason is `exit_code_ts` where one exists, else the raw
+  `exitcode`.** Newark carries `exit_code_ts` from 2016 and Camden from 2017.
+  Miami and Paterson have only the raw code. The view adds
+  `sis_exit_code_field`, which names the field used. This replaces
+  "`sis_exit_code` is the raw SIS `exitcode`".
+- **`sis_exit_timing` comes from `exit_code_kf`,** through its crosswalk row,
+  not from the reason code.
+- **Neither part of the crosswalk has a region column.** Finalsite reasons are
+  worded the same in every region, and a code means the same thing in every
+  region. The Finalsite part keys on reason text and start date. The SIS part
+  keys on `code_field` and `code`.
+- **R, N, and U codes share the Finalsite categories.** Their labels are the
+  current Finalsite reasons, nearly word for word, with the same prefixes. For a
+  row flagged `SIS code` whose code starts with R, N, or U, `exit_reason` is the
+  code's label and `exit_category` comes from that label's prefix, by the same
+  rule as a Finalsite reason. A label that starts "ACADEMIC:" reads as
+  "Academics". The rule that the 2 parts never translate into each other now
+  holds only for the older K codes and for raw state codes: their
+  `exit_category` stays null, and `sis_exit_group` carries the Ops grouping.
+- **`sis_exit_group` is the Ops tab's "Exit Code Reason Groupings" value,** not
+  the controllable group. A new column, `sis_exit_code_type`, carries the
+  4-value type above. `is_controllable` is true for R, false for N, and null
+  otherwise.
+- **Ethnicity stays out of the view,** as decision 8 has it, even though the
+  Demographics tab charts race. The dashboard follows the mockup.
+
+### The crosswalk sheet
+
+The sheet exists:
+[Ops crosswalk](https://docs.google.com/spreadsheets/d/1uQIq6ZT9uWNKIWTqrLJyzPEJ3otc8ILV-tz1Hwtxpx4).
+
+| Tab                                                   | Columns                                                                                                                                       |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src_google_sheets__finalsite__exit_reason_crosswalk` | `finalsite_exit_reason`, `valid_from`, `exit_reason_code`, `is_controllable`, `regions_used`                                                  |
+| `src_google_sheets__students__sis_exit_codes`         | `code_field`, `code`, `sis_exit_code_label`, `sis_exit_group`, `sis_exit_code_type`, `is_controllable`, `sis_exit_timing`, `ops_timing_group` |
+
+- The SIS tab's labels and groups are copied from the workbook, with 2 fixes:
+  the group "Trasportation" is spelled "Transportation", and the N08 label is
+  reworded to drop a stray quotation mark.
+- The Finalsite tab's codes were matched to the R, N, and U labels by their
+  wording. 2 reasons have no matching code and are blank: "…did not feel safe at
+  school because of Drugs" and "…because of Self identification / Race".
+- Raw state codes and 3 unlabeled `exit_code_kf` values (101, 111, 200) are
+  listed with no label. For those, `sis_exit_code_label` is the code itself.
+- "NEW: Test Reason", used on 4 Paterson contacts, is left out so it reads as
+  unmapped.
+- `exit_code_kf` codes must stay text, so "01" does not become 1.
+- Crosswalk tests, replacing the earlier list: one row per reason text and start
+  date; one row per `code_field` and `code`; a label on every `exit_code_ts`
+  row; and a warning when a reason or code in the data has no row.
+
+### Acceptance changes
+
+- Past-year reasons tie to the Ops tab by "TS exit code (recent)", which is
+  `exit_code_ts` from next year's record when present, else this year's.
+- Past-year attrition uses the Ops rule above. Students the tab reads as
+  "Graduated" or "Graduated (8th)" are not leavers there.
+
+### Closed by this revision
+
+The "which SIS field" item in _Left to the builder_, and prerequisites P1 to P3
+of the plan apart from sharing the sheet with the pipeline's service account.
+
 ## Revision 2026-11-30: all years, SIS exit codes, and the interim dashboard
 
 Refs [#6529](https://github.com/TEAMSchools/teamster/issues/6529) for the

@@ -70,26 +70,16 @@ Tableau.
 
 ## Prerequisites (a person must do these)
 
-- [ ] **P1: Create the crosswalk Google Sheet.** One spreadsheet, shared with
-      the Dagster service account, with 2 named ranges:
-  - `src_google_sheets__finalsite__exit_reason_crosswalk`: `region`,
-    `finalsite_exit_reason`, `valid_from` (date), `exit_reason_code`,
-    `is_controllable` (TRUE/FALSE).
-  - `src_google_sheets__students__sis_exit_codes`: `region`, `exitcode`,
-    `sis_exit_code_label`, `sis_exit_group`, `is_controllable`,
-    `sis_exit_timing`.
-- [ ] **P2: Fill the SIS part from the Ops workbook.** Download the Ops
-      Dashboard workbook (invoke the `tableau-workbook-xml` skill) and copy each
-      exit code's label, controllable group, and mid-year, end-of-year, or
-      summer group from the calculations behind "Attrition Analysis - Reasons"
-      and "Attrition Reasons". Note which SIS field those views group on
-      (`exitcode`, `exit_code_kf`, or `exit_code_ts`).
-- [ ] **P3: Fill the Finalsite part.** One row per region and distinct
-      `withdrawal_reason_ss` value in the 4 regional `stg_finalsite__contacts`
-      tables, `valid_from` = 2025-07-01, code and flag from the existing R, N,
-      and U codes where one exists.
+- [x] **P1 to P3: The crosswalk sheet exists and is filled** from the Ops
+      workbook, as the spec's "Revision 2026-12-01" records. Spreadsheet id
+      `1uQIq6ZT9uWNKIWTqrLJyzPEJ3otc8ILV-tz1Hwtxpx4`. Its 2 tabs are named for
+      their sources, so each `sheet_range` is the tab name.
+- [ ] **P4: Share the sheet** with the service account the pipeline reads Google
+      Sheets with. Task 3 cannot build until this is done.
+- [ ] **P5: Skim the Finalsite tab's codes.** They were matched to the R, N, and
+      U codes by wording, and 2 reasons are blank.
 
-Tasks 1, 2, 4, and 5 do not depend on the prerequisites. Tasks 3 and 6 do.
+Tasks 1, 2, 4, and 5 do not depend on the prerequisites. Tasks 3 and 6 need P4.
 
 ---
 
@@ -199,20 +189,26 @@ materialize in prod for all 4 regions before Task 2 starts.
 
 **Interfaces:**
 
-- Produces `stg_google_sheets__finalsite__exit_reason_crosswalk`: `region`
-  string, `finalsite_exit_reason` string, `valid_from` date, `exit_reason_code`
-  string, `is_controllable` bool.
-- Produces `stg_google_sheets__students__sis_exit_codes`: `region` string,
-  `exitcode` string, `sis_exit_code_label` string, `sis_exit_group` string,
-  `is_controllable` bool, `sis_exit_timing` string.
+- Produces `stg_google_sheets__finalsite__exit_reason_crosswalk`:
+  `finalsite_exit_reason` string, `valid_from` date, `exit_reason_code` string,
+  `is_controllable` bool, `regions_used` string.
+- Produces `stg_google_sheets__students__sis_exit_codes`: `code_field` string
+  (`exit_code_ts`, `exit_code_kf`, or `exitcode`), `code` string,
+  `sis_exit_code_label` string, `sis_exit_group` string, `sis_exit_code_type`
+  string, `is_controllable` bool, `sis_exit_timing` string, `ops_timing_group`
+  string.
+- Declare every sheet column as a string at the source level, and cast in
+  staging. `code` must stay a string so "01" does not become 1.
 
 - [ ] **Step 1: Write the tests.** Uniqueness at `severity: error` on
-      `[region, finalsite_exit_reason, valid_from]` and on `[region, exitcode]`.
-      `not_null` on `exit_reason_code` and `sis_exit_code_label`.
-      `accepted_values` on `sis_exit_timing`: `Mid-year`, `End of year`,
-      `Summer`, or null.
+      `[finalsite_exit_reason, valid_from]` and on `[code_field, code]`.
+      `not_null` on `sis_exit_code_label` where `code_field = 'exit_code_ts'`.
+      `accepted_values` on `code_field` (the 3 values), on `sis_exit_timing`
+      (`Mid-year`, `End of year`, `Summer`, or null), and on
+      `sis_exit_code_type` (`Controllable`, `Non Controllable`, `Unknown`,
+      `Legacy Code`, or null).
 - [ ] **Step 2: Write both staging models.** Filter phantom rows with
-      `where region is not null`.
+      `where finalsite_exit_reason is not null` and `where code is not null`.
 - [ ] **Step 3: Stage the externals and build.** Run
       `uv run dbt run-operation stage_external_sources --project-dir src/dbt/kipptaf --target dev --args "select: google_sheets.src_google_sheets__finalsite__exit_reason_crosswalk google_sheets.src_google_sheets__students__sis_exit_codes"`,
       then build both models. Expected: tests pass with the sheet's rows.
@@ -387,7 +383,8 @@ materialize in prod for all 4 regions before Task 2 starts.
   `is_withdrawal_in_latest_month`, `first_recorded_left_date`,
   `exit_reason_source`, `exit_reason`, `exit_reason_code`, `exit_category`,
   `is_controllable`, `is_exit_reason_unmapped`, `is_exit_reason_follow_up`,
-  `exit_comments`, `sis_exit_code`, `sis_exit_code_label`, `sis_exit_group`,
+  `exit_comments`, `sis_exit_code`, `sis_exit_code_field`,
+  `sis_exit_code_label`, `sis_exit_group`, `sis_exit_code_type`,
   `sis_exit_timing`, `finalsite_exit_reason`, `finalsite_exit_category`,
   `fl_state_withdraw_code`, `finalsite_transfer_type`, `new_school_name`,
   `new_school_city`, `new_school_state`, `finalsite_last_attended_date`,
@@ -404,6 +401,14 @@ materialize in prod for all 4 regions before Task 2 starts.
   `first_recorded_left_date` is the earliest snapshot `dbt_valid_from` date with
   status "Left"; when that equals the snapshot's first run date, use
   `withdrawal_date`.
+- SIS code rules, from the spec's "Revision 2026-12-01": `sis_exit_code` is
+  `exit_code_ts` when filled, else the raw `exitcode`, each taken from the
+  record that supplied the withdrawal date; `sis_exit_code_field` names which.
+  Join the crosswalk on `code_field` and `code`. `sis_exit_code_label` falls
+  back to the code itself. `sis_exit_timing` comes from the crosswalk row for
+  that record's `exit_code_kf`. When the code starts with R, N, or U,
+  `exit_category` comes from the label's prefix by the same mapping as a
+  Finalsite reason, with "ACADEMIC:" read as "Academics"; otherwise it is null.
 
 - [ ] **Step 1: Write the data tests.** Uniqueness at `severity: error`.
       `accepted_values` on `exit_timing` (`Mid-year`, `End of year`, `Summer`,
@@ -411,12 +416,19 @@ materialize in prod for all 4 regions before Task 2 starts.
       A warn test listing Finalsite reasons and SIS codes with no crosswalk row.
 - [ ] **Step 2: Write the unit tests:**
   - `test_exits_reason_source_order`: cohort 2025 with a Finalsite reason reads
-    `Finalsite form`; with only an SIS code, `SIS code` with `exit_reason` equal
-    to the code's label and `exit_category` null; with a form but no reason and
-    no code, `Finalsite form, no reason`; with nothing, `None`.
-  - `test_exits_sis_code_ignored_from_2026` (Review Focus 2): cohort 2026, SIS
-    code `T2`, no Finalsite answers: source `None`, `exit_reason` null,
-    `sis_exit_code` `T2`, `sis_exit_code_label` filled.
+    `Finalsite form`; with only `exit_code_ts` `N03`, `SIS code` with
+    `exit_reason` "MOVE: Moving to a different city", `exit_category`
+    "Family/Move", and `is_controllable` false; with only `exit_code_ts` `K1`,
+    `SIS code` with `exit_category` null and `sis_exit_group` filled; with a
+    form but no reason and no code, `Finalsite form, no reason`; with nothing,
+    `None`.
+  - `test_exits_sis_code_field`: `exit_code_ts` `R05` and `exitcode` `T4` gives
+    `sis_exit_code` `R05` and `sis_exit_code_field` `exit_code_ts`; a Miami row
+    with only `exitcode` `W02` gives `sis_exit_code` `W02`, field `exitcode`,
+    and label `W02`.
+  - `test_exits_sis_code_ignored_from_2026` (Review Focus 2): cohort 2026,
+    `exit_code_ts` `N05`, no Finalsite answers: source `None`, `exit_reason`
+    null, `sis_exit_code` `N05`, `sis_exit_code_label` filled.
   - `test_exits_unknown_prefix` (Review Focus 3): reason `NEWTHING: something`:
     `exit_category` "Unmapped", `is_exit_reason_unmapped` true, row present.
   - `test_exits_candidate_pick`: for cohort 2025, a school-year 2026 value with
@@ -498,9 +510,11 @@ Expected: no error. The new A2 edge is covered by #6529.
 - [ ] **Step 1: Run the spec's revised acceptance table** through the BigQuery
       MCP against the dev build, one aggregate query per row. For past years,
       compare attrition by cohort year and region with
-      `kipptaf_tableau.rpt_tableau__ops_dashboard`, applying the attrition rule
-      found in P2, after removing students this model reads as "Completed
-      terminal grade".
+      `kipptaf_tableau.rpt_tableau__ops_dashboard`, applying the Ops attrition
+      rule in the spec's "Revision 2026-12-01" (enrolled on October 1, not
+      enrolled on the next October 1, and `next_schoolid` is not 999999), after
+      removing students this model reads as "Completed terminal grade". Compare
+      past-year reasons on `coalesce(next_exit_code_ts, exit_code_ts)`.
 - [ ] **Step 2: Write the results** into the PR body as a table of check, pass
       or fail, and counts. A failed check is reported, not hidden.
 - [ ] **Step 3: Push and open PR 2** from `.github/pull_request_template.md`,
