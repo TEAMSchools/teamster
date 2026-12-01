@@ -26,6 +26,217 @@ This PR builds the capture only: the server change, the Dagster asset and the
 dbt staging model. The analysis built on it is described in
 [Deferred](#deferred-to-the-analysis-pr) and ships in a later PR.
 
+## Revision 2026-12-01: short-lived text, split from grading
+
+The team asked for a shorter retention period on free text, and for a way to
+grade calls soon after they happen. This revision changes the capture so that no
+free text and no student value outlives a short window. Grading is a separate
+project with its own spec; this spec only defines the table it reads. Where this
+section and a later one disagree, this section wins.
+
+### Why
+
+- **Free text is the risk.** A staff question can carry a discipline, health or
+  family detail that exists nowhere else in the warehouse. Keeping it 730 days
+  is the irreversible default. Keeping it 30 days caps the exposure.
+- **The long-lived numbers must survive.** The pre-aggregation hit rate, latency
+  and coverage need months of history. A short expiration on 1 combined table
+  would delete them with the text.
+- **Grading needs the text, but only briefly.** A grader reads each call within
+  a day and keeps labels, not text. The labels are what the fortnightly review
+  uses.
+
+### Approaches considered
+
+- **2 log lines per call, written by `server.py` (chosen).** 1 line holds no
+  free text and no filter values; the other holds the text, keyed by
+  `cube_request_id`. Each line routes to its own dataset and expiration. Masking
+  happens in Python before anything is written.
+- **1 raw line with a 30-day expiration, plus an incremental dbt model that
+  copies the safe columns forward.** Smaller `server.py` change. Rejected: the
+  long-term history would exist only in that incremental model, so a
+  `--full-refresh` or a month of failed runs deletes everything older than 30
+  days, with no way back.
+
+### What changed
+
+1. **2 log lines per call.** `"event": "cube_mcp_call"` holds no free text and
+   no filter values, and is kept 730 days. `"event": "cube_mcp_call_text"` holds
+   the text, and is kept 30 days. Both carry `cube_request_id`, `ts`, `tool` and
+   `session_id`, so they join 1 to 1.
+2. **All 4 text fields move to the text line**: `question`, `assumptions`,
+   `query_json` and `error_message`. The long-lived line gets 2 replacements
+   with no PII: `query_shape` (below) and `error_type`.
+3. **The switch narrows.** `CUBE_MCP_LOG_FREE_TEXT` still gates `question` and
+   `assumptions` only, and is still off by default. The text line is written on
+   every call with `query_json` and `error_message`, so the grader has real
+   query rows before People Operations signs off on question text.
+4. **Every tool is recorded.** `main` has 7 tools: `meta`, `load`, `sql`,
+   `dry_run`, `cubesql`, `convert_query` and `graphql_to_json`.
+5. **New field `response_bytes`**: the size of the payload each tool returns to
+   the model. `meta` responses have grown large enough to cost context on every
+   call
+   ([comment](https://github.com/TEAMSchools/teamster/issues/5613#issuecomment-6221186102)).
+6. **The text line stays out of the `_Default` log bucket.** That bucket keeps
+   every entry 30 days whatever BigQuery does, so it sets a floor on retention.
+   An exclusion on the `_Default` sink drops the text line there; user-defined
+   sinks are unaffected by it.
+
+### The 2 lines
+
+| Field                   | `cube_mcp_call` (730 days) | `cube_mcp_call_text` (30 days) | Note                                                                    |
+| ----------------------- | -------------------------- | ------------------------------ | ----------------------------------------------------------------------- |
+| `cube_request_id`       | yes                        | yes                            | The join key                                                            |
+| `ts`, `tool`            | yes                        | yes                            |                                                                         |
+| `session_id`            | yes                        | yes                            |                                                                         |
+| `session_id_minted`     | yes                        | no                             |                                                                         |
+| `email`                 | yes                        | no                             | Staff identity; see _Calls to check_                                    |
+| `client`                | yes                        | no                             |                                                                         |
+| `question_provided`     | yes                        | no                             | Fill rate while the switch is off                                       |
+| `views_referenced`      | yes                        | no                             |                                                                         |
+| `members_referenced`    | yes                        | no                             |                                                                         |
+| `query_shape`           | yes                        | no                             | JSON string, filter values masked                                       |
+| `outcome`               | yes                        | no                             |                                                                         |
+| `error_type`            | yes                        | no                             | Exception class name, plus the HTTP status for a Cube error             |
+| `external`              | yes                        | no                             |                                                                         |
+| `used_pre_aggregations` | yes                        | no                             |                                                                         |
+| `last_refresh_time`     | yes                        | no                             |                                                                         |
+| `row_count`             | yes                        | no                             |                                                                         |
+| `response_bytes`        | yes                        | no                             | UTF-8 length of the serialized tool result                              |
+| `latency_ms`            | yes                        | no                             |                                                                         |
+| `server_sha`            | yes                        | no                             |                                                                         |
+| `question`              | no                         | switch                         |                                                                         |
+| `assumptions`           | no                         | switch                         |                                                                         |
+| `query_json`            | no                         | yes                            | The JSON query, or the SQL or GraphQL text for the tools that take text |
+| `error_message`         | no                         | yes                            |                                                                         |
+
+`CALL_RECORD_FIELDS` becomes 2 tuples, 1 per line, and unit test 1 asserts each
+line's keys equal its tuple exactly.
+
+### `query_shape`
+
+The Cube query with every filter value replaced by `"?"`, except on an allowlist
+of members that cannot identify a person. The detectors check shape, so most of
+them run on any past date; any detector that needs the exact value runs inside
+the 30 days.
+
+- **Masked:** the `values` of every entry in `filters`, walking nested `and` and
+  `or`, unless the member is on the allowlist. The list length is kept, so "1
+  value" and "40 values" stay distinguishable.
+- **Kept:** members, measures, dimensions, segments, `order`, `limit`,
+  `timeDimensions` with their `dateRange` and `granularity`, and every operator.
+- **The allowlist** is a constant in `server.py`, matched on the member name
+  after the dot so it covers every view: `academic_year`, `academic_year_label`,
+  `region_name`, `grade_level`, `assessment_type`, `assessment_family`,
+  `administration_period`, `academic_subject`, `module_code`, `module_type` and
+  `response_type`. A member added later is masked until someone adds it, so a
+  miss fails safe. A test asserts a `student_number` filter value never appears
+  in the line.
+- **After [#6538](https://github.com/TEAMSchools/teamster/issues/6538):** once
+  Cube members carry `meta.contains_pii`, the server also masks any tagged
+  member, allowlisted or not. Cube has no PII tag today, so this PR does not
+  wait on it.
+- **Tools that take text** (`cubesql`, `convert_query`, `graphql_to_json`) get
+  `query_shape: null`. Their text can embed literal values, and parsing SQL to
+  mask it is out of scope. Their outcome, latency and size still log; see
+  _Settled after the builder check_ for their members.
+- **`meta`** gets `query_shape: null`; `views_referenced` covers it.
+
+### Retention and sinks
+
+Replaces the _Sink_ steps in the 2026-10-08 revision.
+
+1. Dataset `cube_mcp_logs` in `teamster-332318`, default partition expiration
+   730 days. Sink filter adds `jsonPayload.event="cube_mcp_call"`.
+2. Dataset `cube_mcp_text` in `teamster-332318`, default partition expiration 30
+   days. Sink filter adds `jsonPayload.event="cube_mcp_call_text"`.
+3. Each sink's writer identity gets `roles/bigquery.dataEditor` on its own
+   dataset only. Readers are the same for both datasets: the data team, dbt
+   Cloud and CI, as for other `kipptaf_*` sources. The short window is the
+   control on the text, not narrower access, so dbt dev and CI can build
+   `stg_cube__mcp_call_text`.
+4. An exclusion on the `teamster-mcp` `_Default` sink drops
+   `jsonPayload.event="cube_mcp_call_text"`.
+
+Create all 4 before PR 1 deploys. 30 days is the default until People Operations
+picks a number. It must stay longer than the review cycle (14 days), or text
+expires before anyone reads it.
+
+### dbt (PR 2)
+
+- `stg_cube__mcp_calls` reads `cube_mcp_logs`, as in the 2026-10-08 revision.
+- `stg_cube__mcp_call_text` reads `cube_mcp_text` and is materialized as a
+  **view**, so no copy of the text exists outside the 30-day dataset. A table
+  would hold expired rows until its next build, and forever if builds stop.
+  `contains_pii: true` on `question`, `assumptions`, `query_json` and
+  `error_message`.
+
+### The contract with the grader
+
+The grader is a separate project, specified and built by another teammate. It
+depends on this spec for exactly these things:
+
+- **Input:** `stg_cube__mcp_call_text` joined to `stg_cube__mcp_calls` on
+  `cube_request_id`. Rows arrive within minutes of the call and expire after the
+  retention window.
+- **Output:** the grader writes labels keyed by `cube_request_id` to its own
+  table, with no free text. This spec does not define the labels.
+- **Timing:** the grader must run inside the window. A daily run leaves 29 days
+  of slack for failures.
+- **Before production:** the grader can be built and scored on eval harness runs
+  (`src/cube/mcp/eval/`, results in the gitignored `out/` folder). Each eval
+  record carries the prompt, the `load` queries the model built and a known
+  right answer.
+
+### Calls to check
+
+These are calls made in this revision, not confirmed by anyone else.
+
+- **`email` stays in the long-lived line.** The analysis cuts by permission
+  shape over months, and the address is staff directory data the warehouse
+  already holds, not free text. The alternative is a keyed hash, which adds a
+  secret to manage on both sides.
+- **The allowlist above.** It is built from the members the #5495 traps and the
+  academic-year eval filter on.
+- **`query_shape: null` for the text-input tools**, rather than masking SQL
+  literals.
+
+### Settled after the builder check
+
+A fresh reviewer read this revision as the builder would. These are its
+questions and the calls made on them.
+
+- **The allowlist matches exact exposed names, not suffixes.** Views expose
+  joined members under a prefix (`dates_academic_year`, `regions_region_name`).
+  The allowlist lists each exposed name in full, prefixed forms included, and a
+  test compiles the catalog (`src/cube/compile-meta.js`) and fails if an
+  allowlisted name no longer exists. A suffix rule would keep values for any
+  future `*_region_name`, which breaks "a miss fails safe".
+- **`dateRange` is masked too, unless its member is allowlisted.** `birth_date`
+  is a time dimension on `students` and `staff`, so a 1-day range is a lookup.
+  The allowlist gains the calendar members (`date_day` and the week start and
+  end dates). A second test asserts a `birth_date` range never appears in the
+  long-lived line.
+- **`session_id` is returned only where the model reads the result and does not
+  pass it on.** `meta`, `load`, `dry_run` and `cubesql` return it.
+  `convert_query` and `graphql_to_json` return a query the model passes to
+  `load`, and `sql` can return a list, so those 3 accept `session_id` but do not
+  add it to their result. Every tool except `meta` accepts `question`; only
+  `load` accepts `assumptions`.
+- **Members for the text-input tools.** `convert_query` and `graphql_to_json`
+  take members and `query_shape` from the query object they return. `cubesql`,
+  and `sql` given a SQL string, log `members_referenced` and `views_referenced`
+  as null. Coverage analysis counts the JSON paths only.
+
+### Delivery
+
+1. PR 1 starts by merging `main`: the branch is far behind, and `server.py`,
+   `tests/cube/test_mcp_server.py` and `docs/guides/cube.md` conflict.
+2. PR 1 ships the 2 lines, all 7 tools, `query_shape`, `response_bytes`, tests,
+   the deploy setting and the sink guide. Target: before winter break.
+3. PR 2 ships both staging models once rows exist in both datasets.
+4. The grader ships on its own schedule, against the contract above.
+
 ## Revision 2026-10-08: engineering review
 
 Bini's
