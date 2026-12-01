@@ -115,31 +115,41 @@ line's keys equal its tuple exactly.
 
 ### `query_shape`
 
-The Cube query with every filter value replaced by `"?"`, except on an allowlist
-of members that cannot identify a person. The detectors check shape, so most of
-them run on any past date; any detector that needs the exact value runs inside
-the 30 days.
+The Cube query with filter values replaced by `"?"`, unless Cube tags the member
+`contains_pii: false`. The detectors check shape, so most of them run on any
+past date; any detector that needs the exact value runs inside the 30 days.
 
+- **The rule reads Cube's PII tag.** A value is kept only when its member's
+  `meta.contains_pii` is explicitly `false`. A `true` or missing tag masks it,
+  so a forgotten tag fails safe. There is no allowlist in `server.py`: tagging
+  the member in Cube is the only decision, made once for every use.
+- **Tags come from
+  [#6538](https://github.com/TEAMSchools/teamster/issues/6538).** Cube has no
+  PII tag today. Until #6538 merges, every value is masked in the long-lived
+  line, and detectors that need a value (the academic-year traps) read the
+  30-day table. This PR does not wait on #6538; the only loss is long-term value
+  history for the gap between the 2 merges.
+- **Where the server reads tags:** the caller's cached catalog from `meta`. The
+  logging path never fetches the catalog; if none is cached, every value is
+  masked. A model almost always calls `meta` first in a session, so the cache is
+  usually warm.
+- **View members:** check during the build whether a view member's `/v1/meta`
+  entry carries its cube member's `meta`. If not, resolve the view member to its
+  cube member before reading the tag. #6538 has the same open question.
 - **Masked:** the `values` of every entry in `filters`, walking nested `and` and
-  `or`, unless the member is on the allowlist. The list length is kept, so "1
-  value" and "40 values" stay distinguishable.
+  `or`, and every `timeDimensions` `dateRange`, by the rule above. The list
+  length is kept, so "1 value" and "40 values" stay distinguishable.
 - **Kept:** members, measures, dimensions, segments, `order`, `limit`,
-  `timeDimensions` with their `dateRange` and `granularity`, and every operator.
-- **The allowlist** is a constant in `server.py`, matched on the member name
-  after the dot so it covers every view: `academic_year`, `academic_year_label`,
-  `region_name`, `grade_level`, `assessment_type`, `assessment_family`,
-  `administration_period`, `academic_subject`, `module_code`, `module_type` and
-  `response_type`. A member added later is masked until someone adds it, so a
-  miss fails safe. A test asserts a `student_number` filter value never appears
-  in the line.
-- **After [#6538](https://github.com/TEAMSchools/teamster/issues/6538):** once
-  Cube members carry `meta.contains_pii`, the server also masks any tagged
-  member, allowlisted or not. Cube has no PII tag today, so this PR does not
-  wait on it.
-- **Tools that take text** (`cubesql`, `convert_query`, `graphql_to_json`) get
+  `granularity`, and every operator.
+- **Tests:** a `student_number` filter value and a `birth_date` range never
+  appear in the long-lived line, whatever the tags say about other members; a
+  member tagged `false` keeps its value; a member with no tag, or no cached
+  catalog, masks it.
+- **Tools that take text** (`cubesql`, and `sql` given a SQL string) get
   `query_shape: null`. Their text can embed literal values, and parsing SQL to
-  mask it is out of scope. Their outcome, latency and size still log; see
-  _Settled after the builder check_ for their members.
+  mask it is out of scope. Their outcome, latency and size still log.
+- **`convert_query` and `graphql_to_json`** take `query_shape` from the query
+  object they return, masked by the same rule.
 - **`meta`** gets `query_shape: null`; `views_referenced` covers it.
 
 ### Retention and sinks
@@ -196,8 +206,6 @@ These are calls made in this revision, not confirmed by anyone else.
   shape over months, and the address is staff directory data the warehouse
   already holds, not free text. The alternative is a keyed hash, which adds a
   secret to manage on both sides.
-- **The allowlist above.** It is built from the members the #5495 traps and the
-  academic-year eval filter on.
 - **`query_shape: null` for the text-input tools**, rather than masking SQL
   literals.
 
@@ -206,17 +214,12 @@ These are calls made in this revision, not confirmed by anyone else.
 A fresh reviewer read this revision as the builder would. These are its
 questions and the calls made on them.
 
-- **The allowlist matches exact exposed names, not suffixes.** Views expose
-  joined members under a prefix (`dates_academic_year`, `regions_region_name`).
-  The allowlist lists each exposed name in full, prefixed forms included, and a
-  test compiles the catalog (`src/cube/compile-meta.js`) and fails if an
-  allowlisted name no longer exists. A suffix rule would keep values for any
-  future `*_region_name`, which breaks "a miss fails safe".
-- **`dateRange` is masked too, unless its member is allowlisted.** `birth_date`
-  is a time dimension on `students` and `staff`, so a 1-day range is a lookup.
-  The allowlist gains the calendar members (`date_day` and the week start and
-  end dates). A second test asserts a `birth_date` range never appears in the
-  long-lived line.
+- **Prefixed view members** (`dates_academic_year`, `regions_region_name`) are
+  matched by their full exposed name in the catalog, never by suffix. The
+  reviewer asked this about a hand allowlist; the tag rule that replaced it
+  (decided 2026-12-01, after the check) reads each member's own catalog entry.
+- **`dateRange` is masked by the same rule as filter values.** `birth_date` is a
+  time dimension on `students` and `staff`, so a 1-day range is a lookup.
 - **`session_id` is returned only where the model reads the result and does not
   pass it on.** `meta`, `load`, `dry_run` and `cubesql` return it.
   `convert_query` and `graphql_to_json` return a query the model passes to
