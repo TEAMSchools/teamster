@@ -700,6 +700,7 @@ TWINS.update(
                 "is_sipps",
                 "is_tutoring",
                 "is_self_contained",
+                "is_out_of_district",
                 "homeroom_name",
                 "homeroom_section_number",
             ]
@@ -990,3 +991,70 @@ def test_staff_pii_members_are_only_exposed_behind_staff_pii_groups() -> None:
     assert exposed_somewhere == members, (
         f"registered but exposed by no view: {sorted(members - exposed_somewhere)}"
     )
+
+
+# Refs #6417, #6415: the DDI Suite owner decided unscored assessments do not
+# count, and the goal measures cover internal assessments only.
+@pytest.mark.parametrize(
+    "helper",
+    [
+        "_max_grade_goal_differentiated",
+        "_max_school_goal_differentiated",
+        "_max_region_goal_differentiated",
+        "_sum_proficient_internal",
+        "_count_scored_internal",
+    ],
+)
+def test_goal_helpers_read_scored_internal_rows(helper: str) -> None:
+    """Every goal-measure helper reads only scored internal-assessment rows.
+
+    Goal and rate come from the same rows: count_scored's rows, narrowed to
+    internal assessments. An unscored assessment cannot set the goal, and a
+    state test or vendor diagnostic in the slice moves neither goal nor rate.
+    """
+    members = _members(_cube_docs()["student_assessment_scores"])
+
+    def filter_set(name: str) -> set[str]:
+        return {_norm(f["sql"]) for f in members[name].get("filters", [])}
+
+    scored = filter_set("count_scored")
+    assert "{CUBE}.is_mastery IS NOT NULL" in scored
+    internal = _norm("{student_assessments.is_internal_assessment} IS TRUE")
+    assert filter_set(helper) == scored | {internal}
+
+
+def test_goal_measures_use_internal_rate() -> None:
+    """No goal measure compares its goal with the all-source pct_proficient."""
+    members = _members(_cube_docs()["student_assessment_scores"])
+    goal_measures = [
+        "grade_goal_distance",
+        "school_goal_distance",
+        "region_goal_distance",
+        "grade_goal_status",
+    ]
+    for name in goal_measures:
+        sql = members[name]["sql"]
+        assert "{_pct_proficient_internal}" in sql, name
+        assert "{pct_proficient}" not in sql, name
+
+
+# Refs #6415: the owner's internal-assessment scope applies to every query.
+def test_assessment_view_filters_every_query_to_reporting_scope() -> None:
+    """Every student-group query on the scores view drops out-of-scope rows.
+
+    The scope lives in the row-level filter, not in guidance, so no caller can
+    skip it. test_pre_aggregation_covers_row_level_scoping_members keeps the
+    rollup carrying the member.
+    """
+    path = (
+        CUBE_MODEL_DIR / "views/student_assessments/student_assessment_scores_view.yml"
+    )
+    view = yaml.safe_load(path.read_text())["views"][0]
+    policies = view.get("access_policy", []) or []
+    assert policies, "student_assessment_scores_view has no access_policy"
+    for policy in policies:
+        filters = policy.get("row_level", {}).get("filters", []) or []
+        scope = [f for f in filters if f.get("member") == "is_in_reporting_scope"]
+        assert scope, f"group {policy.get('group')!r} lacks the scope filter"
+        assert scope[0].get("operator") == "equals"
+        assert [str(v).lower() for v in scope[0].get("values", [])] == ["true"]
