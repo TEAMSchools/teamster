@@ -426,3 +426,166 @@ def test_pii_pass_is_idempotent(tmp_path) -> None:
     first = cube_path.read_bytes()
     assert mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True) == []
     assert cube_path.read_bytes() == first
+
+
+def test_expression_refs_parses_all_forms() -> None:
+    mod = _load_script()
+    sql = (
+        "CONCAT(CAST(start_date AS TIMESTAMP), {CUBE}.`name`, "
+        "{dates.academic_year}, {_max_goal}, 'region')"
+    )
+    cols, members = mod._expression_refs(sql, "x", {"start_date", "name", "region"})
+    assert cols == {"start_date", "name"}
+    assert members == {("dates", "academic_year"), ("x", "_max_goal")}
+
+
+def _expr_dbt(**tags: bool) -> str:
+    out = "models:\n  - name: dim_x\n    columns:\n"
+    for col, tag in tags.items():
+        out += (
+            f"      - name: {col}\n"
+            "        config:\n"
+            "          meta:\n"
+            f"            contains_pii: {str(tag).lower()}\n"
+        )
+    return out
+
+
+def _expr_cube(name: str, dims: str, extra: str = "") -> str:
+    return (
+        "cubes:\n"
+        f"  - name: {name}\n"
+        "    sql_table: kipptaf_marts.dim_x\n"
+        f"{extra}"
+        "    dimensions:\n"
+        f"{dims}"
+    )
+
+
+def _dim(name: str, sql: str, meta: str = "") -> str:
+    return f'      - name: {name}\n        sql: "{sql}"\n        type: string\n{meta}'
+
+
+def test_expression_true_if_any_ref_true(tmp_path) -> None:
+    mod = _load_script()
+    cube = _expr_cube("x", _dim("e", "CONCAT(first_name, region)"))
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, cube, _expr_dbt(first_name=True, region=False)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is True
+
+
+def test_expression_false_if_all_refs_false(tmp_path) -> None:
+    mod = _load_script()
+    cube = _expr_cube("x", _dim("e", "CONCAT(region, {CUBE}.grade)"))
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, cube, _expr_dbt(region=False, grade=False)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is False
+
+
+def test_expression_cross_cube_ref(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path,
+        _expr_cube("a_first", _dim("e", "{z_other.flag}")),
+        _expr_dbt(flag=True),
+    )
+    # z_other sorts after a_first, so its tag is not known when a_first loads.
+    (cube_dir / "z_other.yml").write_text(
+        _expr_cube("z_other", _dim("flag", "flag")), encoding="utf-8"
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is True
+
+
+def test_expression_same_cube_member_ref(tmp_path) -> None:
+    mod = _load_script()
+    dims = _dim("e", "UPPER({base})") + _dim("base", "first_name")
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, _expr_cube("x", dims), _expr_dbt(first_name=True)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is True
+
+
+def test_expression_unresolved_keeps_hand_tag(tmp_path) -> None:
+    mod = _load_script()
+    hand = "        meta:\n          contains_pii: true\n"
+    dims = _dim("lit", "'x'", hand) + _dim("bare", "'y'")
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, _expr_cube("x", dims), _expr_dbt(first_name=True)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    out = _members(path, "dimensions")
+    assert out["lit"]["meta"]["contains_pii"] is True
+    assert "meta" not in out["bare"]
+
+
+def test_expression_cycle_raises(tmp_path) -> None:
+    mod = _load_script()
+    dims = _dim("a", "{b}") + _dim("b", "{a}")
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(
+        tmp_path, _expr_cube("x", dims), _expr_dbt(first_name=True)
+    )
+    with pytest.raises(ValueError, match="x.a"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+
+
+def test_pii_missing_mart_yaml_raises(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(tmp_path)
+    (dbt_dir / "dim_x.yml").unlink()
+    with pytest.raises(mod.MissingMartYamlError, match="x.*dim_x"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+
+
+_VIEW = (
+    "views:\n"
+    "  - name: v\n"
+    "    cubes:\n"
+    "      - join_path: {path}\n"
+    "        prefix: true\n"
+    "        includes:\n"
+    "          - region\n"
+    "          - name: first_name\n"
+    "            meta:\n"
+    "              ai_context: keep me\n"
+    "          - name: region\n"
+    "            title: R\n"
+)
+
+
+def test_view_override_gets_source_tag(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path)
+    view = view_dir / "v.yml"
+    view.write_text(_VIEW.replace("{path}", "x"), encoding="utf-8")
+    changed = mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert view in changed
+    inc = _yaml.safe_load(view.read_text(encoding="utf-8"))["views"][0]["cubes"][0][
+        "includes"
+    ]
+    assert inc[0] == "region"
+    assert inc[1]["meta"]["contains_pii"] is True
+    assert inc[1]["meta"]["ai_context"] == "keep me"
+    assert "meta" not in inc[2]
+    assert mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True) == []
+
+
+def test_view_override_follows_extends(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path)
+    (cube_dir / "child.yml").write_text(
+        "cubes:\n  - name: child\n    extends: x\n    public: false\n",
+        encoding="utf-8",
+    )
+    view = view_dir / "v.yml"
+    view.write_text(_VIEW.replace("{path}", "x.child"), encoding="utf-8")
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    inc = _yaml.safe_load(view.read_text(encoding="utf-8"))["views"][0]["cubes"][0][
+        "includes"
+    ]
+    assert inc[1]["meta"]["contains_pii"] is True

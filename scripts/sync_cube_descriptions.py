@@ -60,6 +60,16 @@ class UntaggedColumnError(ValueError):
     """A dimension reads a dbt column that has no ``contains_pii`` tag."""
 
 
+class MissingMartYamlError(ValueError):
+    """A cube reads a mart that has no dbt YAML, so its columns have no tags."""
+
+
+_CUBE_COLUMN_RE = re.compile(r"\{CUBE\}\.`?([A-Za-z_]\w*)`?")
+_MEMBER_REF_RE = re.compile(r"\{(?:([A-Za-z_]\w*)\.)?([A-Za-z_]\w*)\}")
+_STRING_LITERAL_RE = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
+_IDENTIFIER_RE = re.compile(r"[A-Za-z_]\w*")
+
+
 def _load_dbt_descriptions(
     table: str,
     search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
@@ -244,6 +254,47 @@ def _patch_cube_file(
     return counts
 
 
+def _expression_refs(
+    sql: str, cube_name: str, columns: set[str]
+) -> tuple[set[str], set[tuple[str, str]]]:
+    """Return ``(dbt columns read, member references)`` for an expression.
+
+    Columns come from ``{CUBE}.col`` and from bare identifiers found in
+    ``columns``. Member references are ``{cube.member}`` and ``{member}``, the
+    latter as ``(cube_name, member)``. String literals are ignored.
+    """
+    cols = set(_CUBE_COLUMN_RE.findall(sql))
+    rest = _CUBE_COLUMN_RE.sub(" ", sql)
+    members: set[tuple[str, str]] = set()
+    for owner, member in _MEMBER_REF_RE.findall(rest):
+        if owner == "" and member == "CUBE":
+            continue
+        members.add((cube_name if owner in ("", "CUBE") else owner, member))
+    rest = _MEMBER_REF_RE.sub(" ", rest)
+    rest = _STRING_LITERAL_RE.sub(" ", rest)
+    cols |= {ident for ident in _IDENTIFIER_RE.findall(rest) if ident in columns}
+    return cols, members
+
+
+def _member_owner(
+    cubes: dict[str, dict], cube_name: str, member: str
+) -> tuple[str, str] | None:
+    """Find the cube that defines ``member``, following ``extends:`` upward."""
+    seen: set[str] = set()
+    current: str | None = cube_name
+    while current is not None and current not in seen and current in cubes:
+        seen.add(current)
+        cube = cubes[current]
+        names = {
+            m["name"]
+            for m in (cube.get("dimensions") or []) + (cube.get("measures") or [])
+        }
+        if member in names:
+            return current, member
+        current = cube.get("extends")
+    return None
+
+
 def _resolve_tags(
     cubes: dict[str, dict],
     search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
@@ -253,12 +304,21 @@ def _resolve_tags(
 
     A dimension that reads a dbt column directly takes that column's tag and
     raises ``UntaggedColumnError`` when the column has none. An aggregate
-    measure is ``False``. Any other member keeps its hand tag, else ``None``.
+    measure is ``False``. An expression dimension is ``True`` if any column or
+    member it reads is ``True`` and ``False`` if all are; otherwise it keeps its
+    hand tag, else ``None``. Member references follow ``extends:``. A cube whose
+    mart has no dbt YAML raises ``MissingMartYamlError``; a reference cycle
+    raises ``ValueError``.
     """
     out: dict[str, dict[str, bool | None]] = {}
+    pending: dict[tuple[str, str], tuple[dict, set[tuple[str, str]]]] = {}
     for cube_name, cube in cubes.items():
         table = _resolve_table_from_sql_table(cube.get("sql_table"))
         dbt_tags = _load_dbt_pii_tags(table, search_dirs=search_dirs) if table else None
+        if table and dbt_tags is None:
+            raise MissingMartYamlError(
+                f"{cube_name}: no dbt YAML found for mart {table}"
+            )
         tags: dict[str, bool | None] = {}
         for dim in cube.get("dimensions") or []:
             col = _resolve_dbt_column(dim.get("sql"))
@@ -270,14 +330,60 @@ def _resolve_tags(
                         f"{table} has no contains_pii tag"
                     )
                 tags[dim["name"]] = tag
-            else:
-                tags[dim["name"]] = _hand_tag(dim)
+                continue
+            sql = dim.get("sql")
+            cols, refs = _expression_refs(
+                sql if isinstance(sql, str) else "", cube_name, set(dbt_tags or {})
+            )
+            col_tags: list[bool] = []
+            for c in sorted(cols):
+                tag = (dbt_tags or {}).get(c)
+                if tag is None:
+                    raise UntaggedColumnError(
+                        f"{cube_name}.{dim['name']}: dbt column {c} on "
+                        f"{table} has no contains_pii tag"
+                    )
+                col_tags.append(tag)
+            tags[dim["name"]] = _hand_tag(dim)
+            if col_tags or refs:
+                pending[(cube_name, dim["name"])] = (
+                    {"col_tags": col_tags, "hand": _hand_tag(dim)},
+                    refs,
+                )
         for measure in cube.get("measures") or []:
             if measure.get("type") in AGGREGATE_MEASURE_TYPES:
                 tags[measure["name"]] = False
             else:
                 tags[measure["name"]] = _hand_tag(measure)
         out[cube_name] = tags
+
+    while pending:
+        progressed = False
+        for key, (info, refs) in list(pending.items()):
+            values: list[bool | None] = list(info["col_tags"])
+            waiting = False
+            for ref_cube, ref_member in refs:
+                owner = _member_owner(cubes, ref_cube, ref_member)
+                if owner is None:
+                    values.append(None)
+                elif owner in pending:
+                    waiting = True
+                else:
+                    values.append(out[owner[0]][owner[1]])
+            if any(v is True for v in values):
+                result: bool | None = True
+            elif waiting:
+                continue
+            elif values and all(v is False for v in values):
+                result = False
+            else:
+                result = info["hand"]
+            out[key[0]][key[1]] = result
+            del pending[key]
+            progressed = True
+        if not progressed:
+            names = ", ".join(f"{c}.{m}" for c, m in sorted(pending))
+            raise ValueError(f"contains_pii reference cycle among: {names}")
     return out
 
 
@@ -311,9 +417,12 @@ def _patch_pii(
     *,
     write: bool,
 ) -> list[Path]:
-    """Tag every cube member under ``cube_dir``; return the files that changed.
+    """Tag every cube member under ``cube_dir`` and every view ``includes``
+    override under ``view_dir``; return the files that changed.
 
-    Files are rewritten only when ``write`` is true.
+    An override takes the tag of the member it re-exposes, found on the last
+    ``join_path`` cube and followed through ``extends:``. Files are rewritten
+    only when ``write`` is true.
     """
     ry, _ = _get_ryaml()
     docs: dict[Path, object] = {}
@@ -334,6 +443,28 @@ def _patch_pii(
                 tag = cube_tags.get(member["name"])
                 if tag is not None and _set_member_tag(member, tag):
                     dirty = True
+        if dirty:
+            changed.append(path)
+            if write:
+                with path.open("w", encoding="utf-8") as f:
+                    ry.dump(doc, f)
+    for path in sorted(Path(view_dir).rglob("*.yml")):
+        with path.open(encoding="utf-8") as f:
+            doc = ry.load(f)
+        dirty = False
+        for view in (doc or {}).get("views") or []:
+            for entry in view.get("cubes") or []:
+                source = str(entry.get("join_path") or "").split(".")[-1]
+                includes = entry.get("includes")
+                if not isinstance(includes, list):
+                    continue
+                for include in includes:
+                    if not isinstance(include, dict) or not include.get("meta"):
+                        continue
+                    owner = _member_owner(cubes, source, include["name"])
+                    tag = tags[owner[0]][owner[1]] if owner else None
+                    if tag is not None and _set_member_tag(include, tag):
+                        dirty = True
         if dirty:
             changed.append(path)
             if write:
@@ -379,7 +510,7 @@ def main(argv: list[str] | None = None) -> int:
         pii_changed = _patch_pii(
             _CUBE_MODEL_DIR, _CUBE_VIEW_DIR, _DBT_MART_DIRS, write=write
         )
-    except UntaggedColumnError as exc:
+    except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     for f in pii_changed:
