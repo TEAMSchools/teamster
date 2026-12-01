@@ -5,9 +5,11 @@ models:
       dashboard. One row per academic year, school day, school, grade,
       self-contained flag, special education code, English learner flag, meal
       eligibility, out-of-district flag and district of residence code. Adds the
-      region and school names and the region's rounding status and notes. No row
-      describes a single student, and ADE is never shown per student. Read the
-      enrollment mart's description for how the measures are built.
+      school and region names and the region's rounding status and ADE rule
+      notes. Rows are group totals with no student identifiers, but at full
+      detail many rows cover a single student, and no small-cell suppression is
+      applied. Read the enrollment mart's description for how the measures are
+      built.
     columns:
       - name: enrollment_ade_daily_key
         data_type: string
@@ -94,9 +96,14 @@ models:
       - name: next_school_date
         data_type: date
         description: >-
-          This school's next school day after date_key, or 9999-12-31 when none
-          exists. The row answers for every date from date_key through the day
-          before next_school_date.
+          This school's next school day after date_key, crossing into the next
+          academic year when that calendar exists, or 9999-12-31 when none does.
+          The row answers for every date from date_key through the day before
+          next_school_date. Because the value runs into the next academic year,
+          a closed year's last row stops answering on the next year's first
+          school day, and from then on today never resolves to it. For a closed
+          year, Tableau's "Today" must use each school's latest date_key in that
+          year.
 
       - name: built_timestamp
         data_type: timestamp
@@ -173,8 +180,8 @@ models:
           pending means the rule is a placeholder until finance decides. Null
           when the region has no rules row for the year.
 
-      - name: rounding_notes
+      - name: ade_rule_notes
         data_type: string
         description: >-
-          Free text from the finance rules sheet shown in the dashboard's
-          definitions.
+          Free text about the region's ADE rules for the year, from the finance
+          rules sheet, shown in the dashboard's definitions.

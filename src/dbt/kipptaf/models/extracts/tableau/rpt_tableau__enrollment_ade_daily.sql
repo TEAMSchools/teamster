@@ -23,13 +23,13 @@ select
     f.projected_ade_rounded,
     f.official_projected_ade,
 
-    r.`name` as region_name,
-
     l.`name` as school_name,
     l.abbreviation as school_abbreviation,
 
+    r.`name` as region_name,
+
     ru.rounding_status,
-    ru.notes as rounding_notes,
+    ru.notes as ade_rule_notes,
 from {{ ref("fct_enrollment_ade_daily") }} as f
 left join {{ ref("dim_locations") }} as l on f.location_key = l.location_key
 left join {{ ref("dim_regions") }} as r on l.region_key = r.region_key

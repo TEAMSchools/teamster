@@ -6,7 +6,9 @@ models:
       code, English learner flag, meal eligibility, out-of-district flag and
       district of residence code. Every filter the enrollment dashboard offers
       is a grain column, so any mix of filters sums rows without student detail.
-      No row describes a single student, and ADE is never shown per student.
+      Rows are group totals with no student identifiers, but at full detail many
+      rows cover a single student, and no small-cell suppression is applied. The
+      mart keeps the current academic year and the 4 before it.
 
       Rows exist only on each school's own school days, the days its calendar
       has in session, from the first school day of each year through today. An
@@ -14,6 +16,10 @@ models:
       row whose date_key is on or before it and whose next_school_date is after
       it, at each school separately. Calendars end on different days, so never
       anchor a point-in-time number on a network-wide latest date.
+      next_school_date runs into the next academic year, so a closed year's last
+      row stops answering on the next year's first school day, and from then on
+      today never resolves to it. For a closed year, Tableau's "Today" must use
+      each school's latest date_key in that year.
 
       The math runs per enrollment stint, then sums to the row. A stint's
       membership counts on school days whether or not attendance was taken, so
@@ -161,7 +167,11 @@ models:
           This school's next school day after date_key, crossing into the next
           academic year when that calendar exists, or 9999-12-31 when none does.
           The row answers for every date from date_key through the day before
-          next_school_date.
+          next_school_date. Because the value runs into the next academic year,
+          a closed year's last row stops answering on the next year's first
+          school day, and from then on today never resolves to it. For a closed
+          year, Tableau's "Today" must use each school's latest date_key in that
+          year.
 
       - name: built_timestamp
         data_type: timestamp
@@ -504,12 +514,17 @@ unit_tests:
 
   - name: unit_fct_enrollment_ade_daily_rounds_each_stint
     description: >-
-      Eight school days at a Newark school that rounds to the nearest tenth and
-      a Paterson school that does not round. Each school has 2 stints enrolled
-      only on day 1. From day 2 each stint projects 1/8 = 0.125, which rounds to
-      0.1, so the rounded sum is 0.2 while the unrounded sum is 0.25. A rounded
-      group total would read 0.3 instead, so this proves rounding runs per stint
-      before the sum. official_projected_ade follows each region's rule.
+      Eight school days at a Newark school that rounds to the nearest tenth, and
+      four at a Paterson school that does not round, so the 2 calendars end on
+      different days. Each school has 2 stints enrolled only on day 1. From day
+      2 each Newark stint projects 1/8 = 0.125, which rounds to 0.1, so the
+      rounded sum is 0.2 while the unrounded sum is 0.25. A rounded group total
+      would read 0.3 instead, so this proves rounding runs per stint before the
+      sum. Each Paterson stint projects 1/4 = 0.25, which rounds to 0.3, so the
+      rounded sum is 0.6 while official_projected_ade keeps the unrounded 0.5,
+      following each region's rule. next_school_date follows each school's own
+      calendar, so Paterson's last day has none while Newark's same day points
+      to its next school day.
     model: fct_enrollment_ade_daily
     given:
       - input: ref('dim_school_calendars')
@@ -517,14 +532,19 @@ unit_tests:
         rows: |
           select
             d as date_key,
-            l as location_key,
+            'loc-nwk' as location_key,
             true as is_in_session
           from unnest([
             date '2026-09-08', date '2026-09-09', date '2026-09-10',
             date '2026-09-11', date '2026-09-14', date '2026-09-15',
             date '2026-09-16', date '2026-09-17'
           ]) as d
-          cross join unnest(['loc-nwk', 'loc-pat']) as l
+          union all
+          select d, 'loc-pat', true
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11'
+          ]) as d
 
       - input: ref('dim_dates')
         format: sql
@@ -625,81 +645,73 @@ unit_tests:
           projected_ade: 2.0
           projected_ade_rounded: 2.0
           official_projected_ade: 2.0
+          next_school_date: 2026-09-09
         - location_key: loc-nwk
           date_key: 2026-09-09
           projected_ade: 0.25
           projected_ade_rounded: 0.2
           official_projected_ade: 0.2
+          next_school_date: 2026-09-10
         - location_key: loc-nwk
           date_key: 2026-09-10
           projected_ade: 0.25
           projected_ade_rounded: 0.2
           official_projected_ade: 0.2
+          next_school_date: 2026-09-11
         - location_key: loc-nwk
           date_key: 2026-09-11
           projected_ade: 0.25
           projected_ade_rounded: 0.2
           official_projected_ade: 0.2
+          next_school_date: 2026-09-14
         - location_key: loc-nwk
           date_key: 2026-09-14
           projected_ade: 0.25
           projected_ade_rounded: 0.2
           official_projected_ade: 0.2
+          next_school_date: 2026-09-15
         - location_key: loc-nwk
           date_key: 2026-09-15
           projected_ade: 0.25
           projected_ade_rounded: 0.2
           official_projected_ade: 0.2
+          next_school_date: 2026-09-16
         - location_key: loc-nwk
           date_key: 2026-09-16
           projected_ade: 0.25
           projected_ade_rounded: 0.2
           official_projected_ade: 0.2
+          next_school_date: 2026-09-17
         - location_key: loc-nwk
           date_key: 2026-09-17
           projected_ade: 0.25
           projected_ade_rounded: 0.2
           official_projected_ade: 0.2
+          next_school_date: 9999-12-31
         - location_key: loc-pat
           date_key: 2026-09-08
           projected_ade: 2.0
           projected_ade_rounded: 2.0
           official_projected_ade: 2.0
+          next_school_date: 2026-09-09
         - location_key: loc-pat
           date_key: 2026-09-09
-          projected_ade: 0.25
-          projected_ade_rounded: 0.2
-          official_projected_ade: 0.25
+          projected_ade: 0.5
+          projected_ade_rounded: 0.6
+          official_projected_ade: 0.5
+          next_school_date: 2026-09-10
         - location_key: loc-pat
           date_key: 2026-09-10
-          projected_ade: 0.25
-          projected_ade_rounded: 0.2
-          official_projected_ade: 0.25
+          projected_ade: 0.5
+          projected_ade_rounded: 0.6
+          official_projected_ade: 0.5
+          next_school_date: 2026-09-11
         - location_key: loc-pat
           date_key: 2026-09-11
-          projected_ade: 0.25
-          projected_ade_rounded: 0.2
-          official_projected_ade: 0.25
-        - location_key: loc-pat
-          date_key: 2026-09-14
-          projected_ade: 0.25
-          projected_ade_rounded: 0.2
-          official_projected_ade: 0.25
-        - location_key: loc-pat
-          date_key: 2026-09-15
-          projected_ade: 0.25
-          projected_ade_rounded: 0.2
-          official_projected_ade: 0.25
-        - location_key: loc-pat
-          date_key: 2026-09-16
-          projected_ade: 0.25
-          projected_ade_rounded: 0.2
-          official_projected_ade: 0.25
-        - location_key: loc-pat
-          date_key: 2026-09-17
-          projected_ade: 0.25
-          projected_ade_rounded: 0.2
-          official_projected_ade: 0.25
+          projected_ade: 0.5
+          projected_ade_rounded: 0.6
+          official_projected_ade: 0.5
+          next_school_date: 9999-12-31
 
   - name: unit_fct_enrollment_ade_daily_target_self_contained
     description: >-

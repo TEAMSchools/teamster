@@ -24,6 +24,7 @@ with
         inner join
             {{ ref("dim_dates") }} as dd
             on sc.date_key = dd.date_key
+            -- 5-year trend window: the current academic year and the 4 before it
             and dd.academic_year >= {{ var("current_academic_year") - 4 }}
         where sc.is_in_session
     ),
@@ -74,6 +75,7 @@ with
         -- 99 marks a New Jersey graduate placeholder, not an enrollment
         where
             se.grade_level != 99
+            -- 5-year trend window: the current academic year and the 4 before it
             and se.academic_year >= {{ var("current_academic_year") - 4 }}
     ),
 
