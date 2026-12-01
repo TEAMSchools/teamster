@@ -25,6 +25,9 @@ models:
           value is NULL, or when any in-progress course's unweighted grade scale
           cannot be resolved — the max is then unknowable, so the flag reads
           unknown rather than a misstated false.
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - not_null:
               config:
@@ -48,24 +51,48 @@ models:
         data_type: string
       - name: earned_credits_cum
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: potential_credits_cum
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: earned_credits_cum_projected
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: earned_credits_cum_projected_s1
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa_unweighted
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa_projected
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa_projected_s1
         data_type: float64
         description: >-
           Weighted cumulative Y1 GPA as of semester 1 — every stored Y1 grade
           plus this year's unstored Y1 grades as of Q2. A Q2 course with no Y1
           letter grade yet adds no credits, so it does not pull the GPA down.
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa_projected_s1_unweighted
         data_type: float64
         description: >-
@@ -73,8 +100,14 @@ models:
           grades count at their points on the course's unweighted grade scale,
           the same basis as `cumulative_y1_gpa_unweighted`, so a student with
           only stored grades gets that value.
+        config:
+          meta:
+            contains_pii: true
       - name: core_cumulative_y1_gpa
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: potential_gpa_credits_cum_projected
         data_type: float64
         description: >-
@@ -82,6 +115,9 @@ models:
           in-progress current-year courses — the denominator behind
           `cumulative_y1_gpa_projected`, exposed so the projected ratio is
           auditable and joinable downstream.
+        config:
+          meta:
+            contains_pii: true
       - name: potential_gpa_credits_current_year
         data_type: float64
         description: >-
@@ -89,6 +125,9 @@ models:
           academic year (in-progress courses with a Y1 grade plus any
           already-stored current-year courses). NULL when the student has no
           current-year GPA credits.
+        config:
+          meta:
+            contains_pii: true
       - name: gpa_needed_for_cumulative_3_0
         data_type: float64
         description: >-
@@ -100,6 +139,9 @@ models:
           values mean 3.00 is already guaranteed; values above the student's
           unweighted scale maximum are not attainable this year. NULL when the
           student has no current-year GPA credits.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: unit_gpa_cumulative_needed_gpa
