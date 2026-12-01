@@ -273,7 +273,8 @@ def _expression_refs(
     never resolves.
     """
     canonical = {c.lower(): c for c in columns}
-    cols = {canonical.get(c.lower(), c) for c in _CUBE_COLUMN_RE.findall(sql)}
+    found: list[str] = _CUBE_COLUMN_RE.findall(sql)
+    cols = {canonical.get(c.lower(), c) for c in found}
     rest = _CUBE_COLUMN_RE.sub(" ", sql)
     members: set[tuple[str, str]] = set()
     for owner, member in _MEMBER_REF_RE.findall(rest):
