@@ -17,8 +17,6 @@ cubes:
         sql: "{CUBE}.`name`"
         type: string
         public: true
-        meta:
-          contains_pii: false
 
       - name: state
         description: US state (NJ or FL).
