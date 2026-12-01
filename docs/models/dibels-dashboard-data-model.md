@@ -688,6 +688,28 @@ of one key. The repeated score rows are identical today, so start there: check
 whether the two grades now carry different scores, then look for a new fan-out
 on the dashboard side.
 
+### `fct_dibels_aimline_progress_monitoring`
+
+The aimline fact for Cube. It holds one row for each row of
+`int_assessments__dibels_aimline_expected_tests` and adds no logic of its own. A
+change to how aimline rows are counted or scored goes in the intermediate and
+the dashboard, never here.
+
+It swaps the student, enrollment stint and ELA section columns for keys to the
+enrollment and section enrollment dimensions. The section key is null when the
+student has no primary ELA section. Dates become date keys, and a few columns
+take mart names:
+
+| Intermediate             | Fact                      |
+| ------------------------ | ------------------------- |
+| `measure_standard_score` | `scale_score`             |
+| `client_date`            | `test_date_key`           |
+| `completed_test_round`   | `is_completed_test_round` |
+| `met_*`                  | `has_met_*`               |
+
+Cube does not read it yet. That waits on the roster decision in
+[#6475](https://github.com/TEAMSchools/teamster/issues/6475).
+
 ### Shared upstreams
 
 - `int_extracts__student_enrollments_subjects`: the enrollment spine for the

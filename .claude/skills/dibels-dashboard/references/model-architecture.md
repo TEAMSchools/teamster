@@ -550,6 +550,9 @@ matches the dashboard row for row. Change one and you must change the other.
   intermediate side. The dashboard's union widens them, and JSON renders a
   fractional NUMERIC as a string, so without the cast every row with a
   fractional goal differs.
+- `fct_dibels_aimline_progress_monitoring` adds keys and mart column names to
+  the intermediate and nothing else. Put a logic change in the intermediate and
+  the dashboard, never in the fact.
 
 ## Filtering PM rows: `assessment_type` and `model_type` say the same thing
 
