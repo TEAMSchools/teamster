@@ -245,6 +245,9 @@ unit_tests:
       the 2 stints each hold 2/3 in NUMERIC, which rounds at 9 decimals, so the
       sum is 1.333333334. The last day has no next school day.
     model: fct_enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
     given:
       - input: ref('dim_school_calendars')
         format: sql
@@ -391,6 +394,9 @@ unit_tests:
       and keeps only its 2 days. Stint E enrolls on day 4, after the credit
       date, and projects (1 + 1) / 5 = 0.4 from its first day.
     model: fct_enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
     given:
       - input: ref('dim_school_calendars')
         format: sql
@@ -526,6 +532,9 @@ unit_tests:
       calendar, so Paterson's last day has none while Newark's same day points
       to its next school day.
     model: fct_enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
     given:
       - input: ref('dim_school_calendars')
         format: sql
@@ -721,6 +730,9 @@ unit_tests:
       regular targets, does not. A Miami stint, whose self-contained flag is
       null, reads as not self-contained.
     model: fct_enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
     given:
       - input: ref('dim_school_calendars')
         format: sql
@@ -842,6 +854,9 @@ unit_tests:
       so U counts in both regions. Every Camden row reads 2 students' worth, 1
       for S and 1 for U.
     model: fct_enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
     given:
       - input: ref('dim_school_calendars')
         format: sql

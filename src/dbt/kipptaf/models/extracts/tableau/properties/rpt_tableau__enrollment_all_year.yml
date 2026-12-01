@@ -118,6 +118,9 @@ unit_tests:
       region. Student S2 has one stint at L1. S1 counts once at the region and
       network levels, and once at each school.
     model: rpt_tableau__enrollment_all_year
+    overrides:
+      vars:
+        current_academic_year: 2026
     given:
       - input: ref('fct_student_attendance_enrollment_daily')
         format: sql
@@ -212,6 +215,9 @@ unit_tests:
       students once, as not English learners. The region rows sum to 2, the
       distinct students.
     model: rpt_tableau__enrollment_all_year
+    overrides:
+      vars:
+        current_academic_year: 2026
     given:
       - input: ref('fct_student_attendance_enrollment_daily')
         format: sql
