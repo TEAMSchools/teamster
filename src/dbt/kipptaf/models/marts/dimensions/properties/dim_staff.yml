@@ -24,6 +24,9 @@ models:
             warn_unenforced: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: false
 
       - name: staff_unique_id
         data_type: int64
@@ -33,71 +36,116 @@ models:
         data_tests:
           - unique
           - not_null
+        config:
+          meta:
+            contains_pii: true
 
       - name: full_name
         data_type: string
         description: Staff member's preferred name in Last, First Middle format.
+        config:
+          meta:
+            contains_pii: true
 
       - name: first_name
         data_type: string
         description: Staff member's preferred first name.
+        config:
+          meta:
+            contains_pii: true
 
       - name: last_name
         data_type: string
         description: Staff member's preferred last name.
+        config:
+          meta:
+            contains_pii: true
 
       - name: birth_date
         data_type: date
         description: Staff member's date of birth.
+        config:
+          meta:
+            contains_pii: true
 
       - name: gender_identity
         data_type: string
         description: >-
           Staff member's preferred gender identity as reported in the staff
           information survey, with ADP gender_code as fallback.
+        config:
+          meta:
+            contains_pii: true
 
       - name: race
         data_type: string
         description: >-
           Staff member's racial category for reporting purposes, sourced from
           the staff information survey with ADP as fallback.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_hispanic
         data_type: boolean
         description: >-
           TRUE if the staff member identified as Hispanic/Latino/Latinx in the
           staff information survey or ADP ethnicity record.
+        config:
+          meta:
+            contains_pii: true
 
       - name: work_email
         data_type: string
         description: Staff member's work email address from ADP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: personal_email
         data_type: string
         description: Staff member's personal email address from ADP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: personal_cell_phone
         data_type: string
         description: Staff member's personal cell phone number from ADP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: active_directory_username
         data_type: string
         description: >-
           Staff member's Active Directory username (lowercased), used as a
           cross-system identifier.
+        config:
+          meta:
+            contains_pii: true
 
       - name: google_email
         data_type: string
         description: Staff member's Google Workspace email address from LDAP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: original_hire_date
         data_type: date
         description: >-
           The date the staff member was originally hired at KIPP, from
           worker_dates in ADP.
+        config:
+          meta:
+            contains_pii: true
 
       - name: rehire_date
         data_type: date
         description: >-
           The most recent rehire date for the staff member, if rehired, from
           worker_dates in ADP.
+        config:
+          meta:
+            contains_pii: true
