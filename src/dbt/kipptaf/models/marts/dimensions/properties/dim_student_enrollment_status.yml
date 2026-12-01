@@ -152,6 +152,16 @@ models:
             contains_pii: true
             source_column: int_students__student_enrollments.is_self_contained
 
+      - name: is_out_of_district
+        data_type: boolean
+        description: >-
+          TRUE when the student attends an out-of-district placement during this
+          enrollment stint instead of a KIPP school; FALSE otherwise.
+        config:
+          meta:
+            contains_pii: true
+            source_column: int_students__student_enrollments.is_out_of_district
+
       - name: homeroom_name
         data_type: string
         description: >-
@@ -213,6 +223,7 @@ unit_tests:
               cast(null as bool) as is_sipps,
               cast(null as bool) as is_tutoring,
               cast(null as bool) as is_self_contained,
+              cast(null as bool) as is_out_of_district,
               cast(null as string) as advisory_name,
               cast(null as string) as advisory_section_number,
           from unnest([1])
@@ -254,11 +265,12 @@ unit_tests:
 
   - name: unit_dim_student_enrollment_status_student_flags
     description: >-
-      Copies each stint's SIPPS, tutoring, self-contained and homeroom values
-      from its own enrollment row, matched by region, student, year and entry
-      date. A student number reused in another region keeps that region's
-      values, 2 stints in 1 year keep their own values, Miami's null
-      self-contained stays null, and a stint with no enrollment row gets nulls.
+      Copies each stint's SIPPS, tutoring, self-contained, out-of-district and
+      homeroom values from its own enrollment row, matched by region, student,
+      year and entry date. A student number reused in another region keeps that
+      region's values, 2 stints in 1 year keep their own values, Miami's null
+      self-contained stays null, and a stint with no enrollment row gets nulls,
+      except out-of-district, which reads FALSE.
     model: dim_student_enrollment_status
     given:
       - input: ref("dim_student_enrollments")
@@ -290,20 +302,21 @@ unit_tests:
               true as is_sipps,
               true as is_tutoring,
               true as is_self_contained,
+              false as is_out_of_district,
               'Harvard' as advisory_name,
               '5HAR' as advisory_section_number,
           union all
           select
               'kippmiami', 1001, 2026, cast('2026-09-02' as date), false, false, false,
-              null, 'Rm 12', 'HR12'
+              null, true, 'Rm 12', 'HR12'
           union all
           select
               'kippnewark', 1002, 2026, cast('2026-09-02' as date), false, false, false,
-              false, 'Yale', '6YAL'
+              false, false, 'Yale', '6YAL'
           union all
           select
               'kippnewark', 1002, 2026, cast('2027-01-10' as date), false, false, false,
-              false, 'Penn', '6PEN'
+              false, true, 'Penn', '6PEN'
       - input: ref("dim_student_iep_status")
         rows: []
       - input: ref("dim_student_meal_eligibility_status")
@@ -325,6 +338,7 @@ unit_tests:
           is_sipps: true
           is_tutoring: true
           is_self_contained: true
+          is_out_of_district: false
           homeroom_name: Harvard
           homeroom_section_number: 5HAR
         # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
@@ -332,6 +346,7 @@ unit_tests:
           is_sipps: false
           is_tutoring: false
           is_self_contained: null
+          is_out_of_district: true
           homeroom_name: Rm 12
           homeroom_section_number: HR12
         # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
@@ -339,6 +354,7 @@ unit_tests:
           is_sipps: false
           is_tutoring: false
           is_self_contained: false
+          is_out_of_district: false
           homeroom_name: Yale
           homeroom_section_number: 6YAL
         # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
@@ -346,6 +362,7 @@ unit_tests:
           is_sipps: false
           is_tutoring: false
           is_self_contained: false
+          is_out_of_district: true
           homeroom_name: Penn
           homeroom_section_number: 6PEN
         # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
@@ -353,5 +370,6 @@ unit_tests:
           is_sipps: null
           is_tutoring: null
           is_self_contained: null
+          is_out_of_district: false
           homeroom_name: null
           homeroom_section_number: null
