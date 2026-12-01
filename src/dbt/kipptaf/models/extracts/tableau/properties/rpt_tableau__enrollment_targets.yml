@@ -26,16 +26,20 @@ models:
               config:
                 severity: error
 
+      - name: grade_level
+        data_type: int64
+        description: >-
+          Grade level the target applies to, where 0 is kindergarten.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
       - name: academic_year
         data_type: int64
         description: >-
           Academic year the target applies to, as the calendar year in which the
           academic year begins (2026 for 2026-27).
-
-      - name: grade_level
-        data_type: int64
-        description: >-
-          Grade level the target applies to, where 0 is kindergarten.
 
       - name: target_enrollment
         data_type: int64
@@ -56,8 +60,7 @@ models:
       - name: is_self_contained
         data_type: boolean
         description: >-
-          Whether the target is for a self-contained special education program.
-          False on every row until the finance sheet carries the column.
+          Always false: the targets sheet has no self-contained targets.
 
       - name: target_ade
         data_type: float64
