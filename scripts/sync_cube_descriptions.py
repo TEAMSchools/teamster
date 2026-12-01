@@ -320,11 +320,14 @@ def _resolve_tags(
 
     A dimension that reads a dbt column directly takes that column's tag and
     raises ``UntaggedColumnError`` when the column has none. An aggregate
-    measure is ``False``. An expression dimension is ``True`` if any column or
-    member it reads is ``True`` and ``False`` if all are; otherwise it keeps its
-    hand tag, else ``None``. Member references follow ``extends:``. A cube whose
-    mart has no dbt YAML raises ``MissingMartYamlError``; a reference cycle
-    raises ``ValueError``.
+    measure is ``False``; any other measure keeps its hand tag, else ``None``.
+    An expression dimension is ``True`` if any column or member it reads is
+    ``True`` and ``False`` if every one resolves to ``False``. If a reference
+    cannot be resolved, the expression keeps a hand tag of ``True``; anything
+    else raises ``UnresolvedExpressionError``. An expression that reads nothing
+    keeps its hand tag, else ``None``. Member references follow ``extends:``.
+    A cube whose mart has no dbt YAML raises ``MissingMartYamlError``; a
+    reference cycle raises ``ValueError``.
     """
     out: dict[str, dict[str, bool | None]] = {}
     pending: dict[tuple[str, str], tuple[dict, set[tuple[str, str]]]] = {}
@@ -419,21 +422,61 @@ def _hand_tag(member: dict) -> bool | None:
     return tag if isinstance(tag, bool) else None
 
 
-def _set_member_tag(member: dict, value: bool) -> bool:
-    """Put ``contains_pii`` first in the member's ``meta:``.
+_TAG_VALUE_RE = re.compile(r"contains_pii:[ \t]*[^ \t#\r\n]*")
 
-    Creates ``meta:`` as the member's last key when absent. Returns whether
-    anything changed.
+
+def _tag_edit(
+    lines: list[str], member, value: bool
+) -> tuple[int, int, list[str]] | None:
+    """Return a ``(start, stop, new_lines)`` slice edit that sets the member's
+    ``meta.contains_pii`` to ``value``, or ``None`` when it already is.
+
+    Edits text rather than re-dumping YAML, because a ruamel dump re-folds
+    descriptions and rewraps ``sql:`` and ``join_path:`` lines. ``member`` is a
+    ruamel round-trip mapping loaded from ``lines``; its line info places the
+    edit. An existing tag is rewritten on its own line; otherwise
+    ``contains_pii`` becomes the first key of an existing ``meta:``, or a new
+    ``meta:`` goes after the member's last content line.
     """
-    meta = member.get("meta")
-    if meta is None:
-        member["meta"] = {"contains_pii": value}
-        return True
-    if meta.get("contains_pii") is value:
-        return False
-    meta.pop("contains_pii", None)
-    meta.insert(0, "contains_pii", value)
-    return True
+    text = f"contains_pii: {'true' if value else 'false'}"
+    if "meta" in member:
+        meta = member["meta"]
+        if not meta or not hasattr(meta, "fa") or meta.fa.flow_style():
+            raise ValueError(
+                f"{member.get('name')}: meta must be a non-empty block mapping"
+            )
+        if "contains_pii" in meta:
+            if meta["contains_pii"] is value:
+                return None
+            line, col = meta.lc.key("contains_pii")
+            old = lines[line]
+            match = _TAG_VALUE_RE.match(old, col)
+            if match is None:
+                raise ValueError(f"{member.get('name')}: cannot find contains_pii")
+            return line, line + 1, [old[:col] + text + old[match.end() :]]
+        line, col = meta.lc.line, meta.lc.col
+        return line, line, [" " * col + text + "\n"]
+    col = member.lc.col
+    end = member.lc.line + 1
+    for i in range(member.lc.line + 1, len(lines)):
+        stripped = lines[i].strip()
+        if not stripped:
+            continue
+        if len(lines[i]) - len(lines[i].lstrip(" ")) < col:
+            break
+        if not stripped.startswith("#"):
+            end = i + 1
+    prefix = ""
+    if end == len(lines) and not lines[-1].endswith("\n"):
+        prefix = "\n"
+    return end, end, [prefix + " " * col + "meta:\n", " " * (col + 2) + text + "\n"]
+
+
+def _apply_edits(path: Path, lines: list[str], edits: list) -> None:
+    """Apply non-overlapping slice edits bottom-up and write ``path``."""
+    for start, stop, new in sorted(edits, key=lambda e: e[0], reverse=True):
+        lines[start:stop] = new
+    path.write_text("".join(lines), encoding="utf-8")
 
 
 def _patch_pii(
@@ -447,37 +490,39 @@ def _patch_pii(
     override under ``view_dir``; return the files that changed.
 
     An override takes the tag of the member it re-exposes, found on the last
-    ``join_path`` cube and followed through ``extends:``. Files are rewritten
-    only when ``write`` is true.
+    ``join_path`` cube and followed through ``extends:``. A write only adds
+    ``contains_pii`` and ``meta:`` lines or rewrites an existing tag's value;
+    every other byte stays. Files are rewritten only when ``write`` is true.
     """
     ry, _ = _get_ryaml()
-    docs: dict[Path, object] = {}
+    docs: dict[Path, tuple] = {}
     cubes: dict[str, dict] = {}
     for path in sorted(Path(cube_dir).rglob("*.yml")):
-        with path.open(encoding="utf-8") as f:
-            doc = ry.load(f)
-        docs[path] = doc
+        text = path.read_text(encoding="utf-8")
+        doc = ry.load(text)
+        docs[path] = (doc, text.splitlines(keepends=True))
         for cube in (doc or {}).get("cubes") or []:
             cubes[cube["name"]] = cube
     tags = _resolve_tags(cubes, search_dirs)
     changed: list[Path] = []
-    for path, doc in docs.items():
-        dirty = False
+    for path, (doc, lines) in docs.items():
+        edits = []
         for cube in (doc or {}).get("cubes") or []:
             cube_tags = tags[cube["name"]]
             for member in (cube.get("dimensions") or []) + (cube.get("measures") or []):
                 tag = cube_tags.get(member["name"])
-                if tag is not None and _set_member_tag(member, tag):
-                    dirty = True
-        if dirty:
+                edit = _tag_edit(lines, member, tag) if tag is not None else None
+                if edit is not None:
+                    edits.append(edit)
+        if edits:
             changed.append(path)
             if write:
-                with path.open("w", encoding="utf-8") as f:
-                    ry.dump(doc, f)
+                _apply_edits(path, lines, edits)
     for path in sorted(Path(view_dir).rglob("*.yml")):
-        with path.open(encoding="utf-8") as f:
-            doc = ry.load(f)
-        dirty = False
+        text = path.read_text(encoding="utf-8")
+        doc = ry.load(text)
+        lines = text.splitlines(keepends=True)
+        edits = []
         for view in (doc or {}).get("views") or []:
             for entry in view.get("cubes") or []:
                 source = str(entry.get("join_path") or "").split(".")[-1]
@@ -489,13 +534,13 @@ def _patch_pii(
                         continue
                     owner = _member_owner(cubes, source, include["name"])
                     tag = tags[owner[0]][owner[1]] if owner else None
-                    if tag is not None and _set_member_tag(include, tag):
-                        dirty = True
-        if dirty:
+                    edit = _tag_edit(lines, include, tag) if tag is not None else None
+                    if edit is not None:
+                        edits.append(edit)
+        if edits:
             changed.append(path)
             if write:
-                with path.open("w", encoding="utf-8") as f:
-                    ry.dump(doc, f)
+                _apply_edits(path, lines, edits)
     return changed
 
 

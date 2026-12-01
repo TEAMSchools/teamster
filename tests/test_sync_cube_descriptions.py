@@ -1,6 +1,8 @@
 """Tests for scripts/sync_cube_descriptions.py."""
 
+import difflib
 import importlib.util
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -630,3 +632,65 @@ def test_view_override_follows_extends(tmp_path) -> None:
         "includes"
     ]
     assert inc[1]["meta"]["contains_pii"] is True
+
+
+_TAG_LINE_RE = re.compile(r"^\s*contains_pii: (true|false)\b")
+_ADDED_LINE_RE = re.compile(r"^\s*(contains_pii: (true|false)|meta:)\n$")
+
+
+def _strip_pii_tags(text: str) -> str:
+    """Undo the PII writer: drop ``contains_pii`` lines, then any ``meta:``
+    left with no keys under it."""
+    lines = [ln for ln in text.splitlines(keepends=True) if not _TAG_LINE_RE.match(ln)]
+    out = []
+    for i, line in enumerate(lines):
+        if line.strip() == "meta:":
+            indent = len(line) - len(line.lstrip())
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            if not nxt.strip() or len(nxt) - len(nxt.lstrip()) <= indent:
+                continue
+        out.append(line)
+    return "".join(out)
+
+
+def test_pii_writer_preserves_formatting(tmp_path) -> None:
+    """On the real Cube model, the PII pass only adds ``contains_pii`` and
+    ``meta:`` lines; every original line survives, in order."""
+    mod = _load_script()
+    cube_dir = tmp_path / "cubes"
+    view_dir = tmp_path / "views"
+    for src, dst in ((mod._CUBE_MODEL_DIR, cube_dir), (mod._CUBE_VIEW_DIR, view_dir)):
+        for path in Path(src).rglob("*.yml"):
+            out = dst / path.relative_to(src)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(_strip_pii_tags(path.read_text(encoding="utf-8")))
+    before = {p: p.read_text(encoding="utf-8") for p in tmp_path.rglob("*.yml")}
+
+    changed = mod._patch_pii(cube_dir, view_dir, mod._DBT_MART_DIRS, write=True)
+
+    assert changed
+    for path, old in before.items():
+        old_lines = old.splitlines(keepends=True)
+        new_lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        matcher = difflib.SequenceMatcher(a=old_lines, b=new_lines, autojunk=False)
+        for op, i1, i2, j1, j2 in matcher.get_opcodes():
+            if op == "equal":
+                continue
+            assert op == "insert", (path, op, old_lines[i1:i2], new_lines[j1:j2])
+            for line in new_lines[j1:j2]:
+                assert _ADDED_LINE_RE.match(line), (path, line)
+    after = {p: p.read_bytes() for p in before}
+    assert mod._patch_pii(cube_dir, view_dir, mod._DBT_MART_DIRS, write=True) == []
+    assert {p: p.read_bytes() for p in before} == after
+
+
+def test_pii_writer_flips_tag_in_place(tmp_path) -> None:
+    mod = _load_script()
+    cube_text = _PII_CUBE.replace(
+        "          contains_pii: true\n", "          contains_pii: true  # keep\n"
+    )
+    cube_dir, view_dir, dbt_dir, cube_path = _pii_setup(tmp_path, cube_text)
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    lines = cube_path.read_text(encoding="utf-8").splitlines()
+    assert "          contains_pii: false  # keep" in lines
+    assert "          contains_pii: true  # keep" not in lines
