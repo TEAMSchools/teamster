@@ -343,6 +343,30 @@ cubes:
             bucket and read pct_proficient. To leave out scores with no bucket,
             filter bucket set. Every score before 2025-26 reads null, because
             the bucket model starts that year.
+
+      # The DDI Suite owner's scope for internal assessments (Refs #6415). The
+      # view's access_policy filters every query on it, so no caller can skip
+      # it; proficiency_rollup carries it so filtered queries still hit the
+      # rollup. NULLs keep the row: a score with no assessment or no enrollment
+      # stint is not known to be out of scope.
+      - name: is_in_reporting_scope
+        description: >-
+          FALSE for an internal-assessment score on an untagged assessment (no
+          module type) or from a student in an out-of-district placement during
+          the score's enrollment stint; TRUE for every other score, including
+          every state test and vendor diagnostic.
+        sql: >-
+          NOT COALESCE(
+            {student_assessments.is_internal_assessment}
+            AND (
+              {student_assessments.module_type} IS NULL
+              OR {student_enrollment_status.is_out_of_district}
+            ),
+            FALSE
+          )
+        type: boolean
+        public: true
+
       # The DDI Suite's differentiated goals, computed as rpt_tableau__ddi_dashboard
       # does from the Module Goal Rules sheet (student_assessment_module_goal_rules,
       # matched to each score in dbt). The 3 members differ only in the base
@@ -1124,6 +1148,11 @@ cubes:
           # is_iep is the one independent addition (binary, so at most 2x rows);
           # it serves the IEP-vs-gen-ed disparity cut.
           - student_enrollment_status.is_iep
+          # is_in_reporting_scope is the view's row-level filter, so every query
+          # carries it and the rollup must too. It follows from the module and
+          # assessment type already here, plus a rare out-of-district flag, so
+          # it adds width and few rows.
+          - student_assessment_scores.is_in_reporting_scope
           # bucket serves the DDI bucket-count and bucket-mastery cuts. It adds
           # rows only from 2025-26, where buckets start. Like is_iep, its values
           # follow the fact's rebuilds (refresh_key below), not the status

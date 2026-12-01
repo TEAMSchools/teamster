@@ -687,6 +687,7 @@ TWINS.update(
                 "is_sipps",
                 "is_tutoring",
                 "is_self_contained",
+                "is_out_of_district",
                 "homeroom_name",
                 "homeroom_section_number",
             ]
@@ -1022,3 +1023,25 @@ def test_goal_measures_use_internal_rate() -> None:
         sql = members[name]["sql"]
         assert "{_pct_proficient_internal}" in sql, name
         assert "{pct_proficient}" not in sql, name
+
+
+# Refs #6415: the owner's internal-assessment scope applies to every query.
+def test_assessment_view_filters_every_query_to_reporting_scope() -> None:
+    """Every student-group query on the scores view drops out-of-scope rows.
+
+    The scope lives in the row-level filter, not in guidance, so no caller can
+    skip it. test_pre_aggregation_covers_row_level_scoping_members keeps the
+    rollup carrying the member.
+    """
+    path = (
+        CUBE_MODEL_DIR / "views/student_assessments/student_assessment_scores_view.yml"
+    )
+    view = yaml.safe_load(path.read_text())["views"][0]
+    policies = view.get("access_policy", []) or []
+    assert policies, "student_assessment_scores_view has no access_policy"
+    for policy in policies:
+        filters = policy.get("row_level", {}).get("filters", []) or []
+        scope = [f for f in filters if f.get("member") == "is_in_reporting_scope"]
+        assert scope, f"group {policy.get('group')!r} lacks the scope filter"
+        assert scope[0].get("operator") == "equals"
+        assert [str(v).lower() for v in scope[0].get("values", [])] == ["true"]
