@@ -15,11 +15,9 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             # assessment_grade_int is IN the key here, unlike on the criteria
-            # models where it is deliberately left out. A student can be assessed
-            # at two grades inside one benchmark window and each sitting is its
-            # own administration, so grade is part of this model's grain rather
-            # than a mid-year change to catch -- without it, 5 of 409,906 AY2025
-            # rows collide.
+            # models where it is deliberately left out. Benchmark rows hold one
+            # sitting per window, but a PM round can hold sittings at two grades,
+            # each its own administration.
             combination_of_columns:
               - academic_year
               - student_number

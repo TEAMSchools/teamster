@@ -14,19 +14,13 @@ models:
       the latest stint overlapping the window. The expected columns are filled
       on every row. The score columns are null when the measure was not sat.
 
-      A student who sat a measure at two grades in one administration has two
-      scores. The row carries the sitting at the enrolled grade, and otherwise
-      the later one. A student who sat only at another grade keeps that score,
-      and measure_test_status reads Tested.
+      A student who sat a measure at a grade other than the enrolled grade keeps
+      that score, and measure_test_status reads Tested.
 
       The Benchmark rows of rpt_tableau__dibels_dashboard read this model.
     config:
       materialized: table
       meta:
-        standard_exempt:
-          A5: >-
-            Owner's rule for a student with 2 Benchmark sittings of one measure
-            -- the sitting at the enrolled grade wins
         dagster:
           # A nightly build after the enrollment spine's rebuild and ahead of
           # the Literacy Dashboard's refresh. Those schedules live in

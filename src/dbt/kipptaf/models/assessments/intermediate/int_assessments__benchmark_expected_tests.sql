@@ -90,8 +90,6 @@ with
             expected_measure_standard
     ),
 
-    -- ranked before the section and roster joins, so a fan-out from either one
-    -- reaches the grain test
     sittings as (
         select
             s.academic_year,
@@ -149,20 +147,6 @@ with
                 'Current',
                 a.admin_season
             ) as expected_round_selection,
-
-            -- a student can sit one measure at two grades in one administration;
-            -- the sitting at the enrolled grade wins
-            row_number() over (
-                partition by
-                    s.academic_year,
-                    s.student_number,
-                    a.admin_season,
-                    a.round_number,
-                    a.expected_measure_standard
-                order by
-                    if(b.assessment_grade_int = s.grade_level, 1, 0) desc,
-                    b.client_date desc
-            ) as rn_sitting,
         from enrollments as s
         inner join
             {{ ref("int_google_sheets__dibels_expected_assessments") }} as a
@@ -260,4 +244,3 @@ left join
     and t.expected_test = r.admin_season
     and t.expected_round_number = r.round_number
     and t.student_number = r.student_number
-where t.rn_sitting = 1

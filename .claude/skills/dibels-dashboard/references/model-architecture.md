@@ -203,12 +203,11 @@ Three things about it are load-bearing:
   The model's own grain is one row per measure, so a PM round joined to it
   without this filter fans out by the measure count (measured 9x and 7.6x on the
   two methods before the fix). Both PM branches filter `rn_pm_eligibility = 1`.
-- **`assessment_grade_int` is in that partition, and must stay.** A student can
-  be assessed at two grades inside one benchmark window; each sitting is its own
-  administration with its own expectations, and the PM consumers join assessed
-  grade to enrolled grade. Leaving it out looks like tighter dedup and silently
-  drops the second sitting. Per the user: "we can have mid benchmark grade level
-  changes and there is nothing we can do about it."
+- **One Benchmark sitting per student and window.** Two sittings at different
+  grades in one window are an mCLASS data error: a warn test on
+  `int_amplify__mclass__benchmark_student_summary` lists them for deletion in
+  mCLASS, and this model keeps the later one. Its grain test, without
+  `assessment_grade_int`, proves the pick held.
 - **`overall_aimline_composite_level` uses the literal `'No data'`, never
   null.** It inner-joins to `measure_standard_level` on the by-levels gate, and
   null joins to nothing -- which would look identical to "not eligible" but for
@@ -293,9 +292,8 @@ and orders by `measure_standard_score desc, client_date desc`. **`academic_year`
 is load-bearing**: round numbers restart every year, so without it a student's
 AY2026 round 1 competes with their AY2025 round 1 for the same measure and one
 real score is dropped. `model_type` keeps the two methods from ranking against
-each other, and `period` and `assessment_grade_int` keep a second sitting at
-another grade from being dropped, for the same reason `rn_pm_eligibility`
-carries the grade.
+each other, and `period` and `assessment_grade_int` keep a PM sitting at another
+grade in the same round from being dropped.
 
 ## A dedup step belongs to exactly one grain
 
@@ -654,18 +652,13 @@ The dashboard model's Benchmark rows read
 not in the dashboard model, which only adds student attributes, the BM Goals
 columns and the ELA teacher.
 
-Three things to keep when editing the intermediate:
+Two things to keep when editing the intermediate:
 
 - It reads enrollment from the extract spine, as the roster does. A live
   enrollment read here would leave a blank round status for a student whose
   stint changed since the spine's rebuild. Move both together.
-- Its two-sitting pick (enrolled grade first, then the later sitting) is the
-  owner's rule and carries an A5 exemption in its yml. Do not replace it with a
-  grade predicate on the score join: a student who sat only at another grade
-  would then read Not Tested, where the dashboard shows Tested.
-- The pick ranks sittings before the ELA section and roster joins. Keep it
-  there: ranked after them, it would absorb a duplicate from either join and the
-  grain test could never fail.
+- Its score join has no grade predicate. A student who sat only at another grade
+  keeps that score and reads Tested, as the dashboard shows.
 
 ## TODO -- shared active/current schools model needs more eyes
 

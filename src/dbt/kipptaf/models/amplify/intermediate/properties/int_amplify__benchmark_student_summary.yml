@@ -8,10 +8,13 @@ models:
       Two jobs. The first is to clean the Benchmark scores -- union the mCLASS
       and the frozen SY24 grade 7/8 DDS sources, keep only measures the
       Benchmark expectation gate lists for the region, grade and season (and
-      does not switch off with assessment_include), and drop mCLASS rows where
-      the assessed grade disagrees with the enrolled grade. The second is to
-      decide PM eligibility from the composite, which the PM chain needs before
-      it can match a student to an expectation row.
+      does not switch off with assessment_include), drop mCLASS rows where the
+      assessed grade disagrees with the enrolled grade, and keep the later
+      sitting when a student sat one window at two grades. Two sittings in one
+      window are an Amplify data error; the warn test on
+      int_amplify__mclass__benchmark_student_summary lists them. The second is
+      to decide PM eligibility from the composite, which the PM chain needs
+      before it can match a student to an expectation row.
 
       Consumers read it two ways. The Benchmark branch of
       int_amplify__all_assessments takes the score rows whole. Both PM branches
@@ -19,13 +22,17 @@ models:
       is a property of the student's composite and does not vary by measure.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
+          description: >-
+            One score per student, measure and window. Proves the latest-sitting
+            pick held.
           arguments:
             combination_of_columns:
               - academic_year
               - student_number
               - period
-              - assessment_grade_int
               - measure_standard
+          config:
+            severity: error
     columns:
       - name: rn_pm_eligibility
         data_type: int64
@@ -39,13 +46,6 @@ models:
           = 'Composite' filter because a student can have measure rows and no
           composite, and a filter would drop them while a rank keeps them on
           their alphabetically first measure.
-
-          The grade is in the partition because a student can be assessed at two
-          grades inside one benchmark window. Each sitting passes the
-          enrolled-grade filter on its own, so nothing upstream collapses them,
-          and each is a real administration deserving its own eligibility row.
-          Leaving the grade out would keep one arbitrarily and could drop the
-          student from an expectation gate keyed on their enrolled grade.
         data_tests:
           - not_null
       - name: overall_probe_eligible
@@ -217,13 +217,6 @@ models:
           MOY->EOY on a MOY row, null on EOY. Joins the expectation gate's
           admin_season, which is how a benchmark composite reaches the PM rounds
           it gates.
-      # composite_by_window pivots with max(measure_standard_level) keyed on
-      # (academic_year, student_number) only, so a student assessed at two grades
-      # inside one benchmark window has these three columns blended across both
-      # sittings. Carried over unchanged from the pre-split model. Measured on
-      # the current data: 1 student-window of 62,380 has two grades, and its
-      # levels agree, so nothing is blended today -- but both PM eligibility
-      # gates read these columns, so re-measure before assuming it stays inert.
       - name: boy_composite
         data_type: string
         description: >

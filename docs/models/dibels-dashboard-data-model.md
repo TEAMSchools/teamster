@@ -330,8 +330,7 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   expected to sit in each Benchmark administration and PM round, the score if
   they sat it, whether they tested, and their verdicts against each goal.
 - Grain: one row per student, expected measure standard, administration or
-  round, and method (`model_type`). Rows are not guaranteed unique: a student
-  who sat a Benchmark measure at two grades gets a row per sitting, and a few PM
+  round, and method (`model_type`). Rows are not guaranteed unique: a few PM
   keys repeat as identical rows. See _Duplicate dashboard rows_ under _Known
   issues_.
 - Reads: the enrollment spine (`int_extracts__student_enrollments_subjects`,
@@ -669,9 +668,11 @@ roster join. The dashboard adds student attributes from the enrollment spine,
 the BM Goals sheet's columns, and the ELA teacher. A Benchmark fact can read the
 same model without reading an `rpt_`.
 
-A student who sat a measure at two grades in one administration has one row: the
-sitting at the enrolled grade, and otherwise the later one. That rule is the
-owner's decision. A student who sat only at another grade keeps that score.
+A student holds one Benchmark sitting per window. When mCLASS holds sittings at
+two grades in one window, `int_amplify__benchmark_student_summary` keeps the
+later one, and a warn test on `int_amplify__mclass__benchmark_student_summary`
+lists the pair for deletion in mCLASS. A student who sat only at a grade other
+than the enrolled grade keeps that score.
 
 ### Shared upstreams
 
@@ -910,29 +911,6 @@ with
 select count(*) as duplicated_keys,
 from keyed
 where n > 1
-```
-
-### A student benchmarked at two grades gets blended composite levels
-
-In `int_amplify__benchmark_student_summary` the composite pivot is keyed on year
-and student with no grade, so a student with two sittings in one period carries
-both sittings' levels mixed together. Rare: a handful of student-periods a year.
-
-```sql
-with
-    grades as (
-        select
-            academic_year,
-            student_number,
-            `period`,
-            count(distinct assessment_grade_int) as n_grades,
-        from `teamster-332318`.kipptaf_amplify.int_amplify__benchmark_student_summary
-        group by academic_year, student_number, `period`
-    )
-
-select academic_year, countif(n_grades > 1) as two_grade_student_periods,
-from grades
-group by academic_year
 ```
 
 ### The archived API staging models have no uniqueness test
