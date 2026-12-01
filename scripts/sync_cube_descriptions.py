@@ -61,6 +61,34 @@ def _load_dbt_descriptions(
     return None
 
 
+def _load_dbt_pii_tags(
+    table: str,
+    search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
+) -> dict[str, bool | None] | None:
+    """Find ``<table>.yml`` in any of ``search_dirs`` and return
+    ``{column_name: contains_pii}`` for every column.
+
+    The value is ``config.meta.contains_pii`` when it is a ``bool``, else
+    ``None`` (untagged, string-typed, or set outside ``config.meta``).
+    Returns ``None`` if no YAML defines the model.
+    """
+    for d in search_dirs:
+        path = Path(d) / f"{table}.yml"
+        if not path.exists():
+            continue
+        doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for model in doc.get("models", []) or []:
+            if model.get("name") != table:
+                continue
+            out: dict[str, bool | None] = {}
+            for col in model.get("columns", []) or []:
+                meta = (col.get("config") or {}).get("meta") or {}
+                tag = meta.get("contains_pii")
+                out[col["name"]] = tag if isinstance(tag, bool) else None
+            return out
+    return None
+
+
 def _resolve_table_from_sql_table(sql_table: str | None) -> str | None:
     """Extract ``<table>`` from ``kipptaf_marts.<table>``; ``None`` otherwise."""
     if not isinstance(sql_table, str):
@@ -69,6 +97,18 @@ def _resolve_table_from_sql_table(sql_table: str | None) -> str | None:
     if len(parts) != 2 or parts[0] != _EXPECTED_SCHEMA:
         return None
     return parts[1].strip() or None
+
+
+def _cube_read_marts(cube_dir: Path = _CUBE_MODEL_DIR) -> list[str]:
+    """Sorted distinct mart table names from every cube's ``sql_table:``."""
+    tables: set[str] = set()
+    for path in Path(cube_dir).rglob("*.yml"):
+        doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for cube in doc.get("cubes", []) or []:
+            table = _resolve_table_from_sql_table(cube.get("sql_table"))
+            if table:
+                tables.add(table)
+    return sorted(tables)
 
 
 def _resolve_dbt_column(sql: str | None) -> str | None:

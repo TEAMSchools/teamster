@@ -216,3 +216,65 @@ def test_patch_raises_on_multiple_cubes_per_file(tmp_path) -> None:
     )
     with pytest.raises(ValueError, match="expected exactly one cube"):
         mod._patch_cube_file(cube_path, search_dirs=[])
+
+
+def _write_model(tmp_path, body: str) -> Path:
+    d = tmp_path / "props"
+    d.mkdir()
+    (d / "dim_x.yml").write_text(body, encoding="utf-8")
+    return d
+
+
+def test_load_pii_tags_reads_config_meta(tmp_path) -> None:
+    mod = _load_script()
+    d = _write_model(
+        tmp_path,
+        "models:\n"
+        "  - name: dim_x\n"
+        "    columns:\n"
+        "      - name: a\n"
+        "        config:\n"
+        "          meta:\n"
+        "            contains_pii: true\n"
+        "      - name: b\n"
+        "        config:\n"
+        "          meta:\n"
+        "            contains_pii: false\n"
+        "      - name: c\n",
+    )
+    assert mod._load_dbt_pii_tags("dim_x", [d]) == {"a": True, "b": False, "c": None}
+
+
+def test_load_pii_tags_ignores_top_level_meta_and_strings(tmp_path) -> None:
+    mod = _load_script()
+    d = _write_model(
+        tmp_path,
+        "models:\n"
+        "  - name: dim_x\n"
+        "    columns:\n"
+        "      - name: a\n"
+        "        meta:\n"
+        "          contains_pii: true\n"
+        "      - name: b\n"
+        "        config:\n"
+        "          meta:\n"
+        '            contains_pii: "true"\n',
+    )
+    assert mod._load_dbt_pii_tags("dim_x", [d]) == {"a": None, "b": None}
+
+
+def test_load_pii_tags_missing_model_returns_none(tmp_path) -> None:
+    mod = _load_script()
+    assert mod._load_dbt_pii_tags("dim_nope", [tmp_path]) is None
+
+
+def test_cube_read_marts_lists_sql_tables(tmp_path) -> None:
+    mod = _load_script()
+    (tmp_path / "a.yml").write_text(
+        "cubes:\n  - name: a\n    sql_table: kipptaf_marts.dim_x\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "b.yml").write_text(
+        "cubes:\n  - name: b\n    extends: a\n", encoding="utf-8"
+    )
+    assert mod._cube_read_marts(tmp_path) == ["dim_x"]

@@ -38,6 +38,9 @@ models:
             warn_unenforced: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: false
 
       - name: assessment_key
         data_type: string
@@ -53,6 +56,7 @@ models:
             foreign_key:
               to: ref('dim_assessments')
               to_columns: [assessment_key]
+            contains_pii: false
 
       - name: administered_date_key
         data_type: date
@@ -74,6 +78,7 @@ models:
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
+            contains_pii: false
 
       - name: _dbt_source_project
         data_type: string
@@ -84,6 +89,9 @@ models:
           Illuminate, derived by unnesting the regions_assessed list — a
           multi-region assessment produces one row per district. For Focus
           Assessments, the district whose Focus instance holds the assessment.
+        config:
+          meta:
+            contains_pii: false
 
       # The upstream NJ value FallBlock is normalized to Fall.
       - name: administration_period
@@ -98,6 +106,9 @@ models:
           and PSAT. Null for Illuminate, Focus Assessments and AP. i-Ready EOY
           falls after spring state testing and DIBELS EOY overlaps it; MOY is
           the last named round before it.
+        config:
+          meta:
+            contains_pii: false
 
       # A discriminator within the administration hash, so region-specific
       # copies of the same Illuminate module checkpoint stay distinct
@@ -109,6 +120,9 @@ models:
           canonical id). Illuminate and Focus Assessments only; null for every
           other source. Each source numbers its assessments separately, so an id
           names an assessment only together with assessment_type.
+        config:
+          meta:
+            contains_pii: false
 
       - name: test_type
         data_type: string
@@ -117,3 +131,6 @@ models:
           college-entrance assessments. Values are Official or Practice. Null
           for all non-college branches (Illuminate, Focus Assessments, state,
           AP).
+        config:
+          meta:
+            contains_pii: false
