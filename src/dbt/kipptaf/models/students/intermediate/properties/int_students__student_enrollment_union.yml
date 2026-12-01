@@ -90,7 +90,8 @@ models:
         description: >-
           The district of residence recorded for this stint, from the
           re-enrollment record for an earlier stint and from the student record
-          for the current one. Null for Miami.
+          for the current one. Null for Miami, and for a New Jersey stint whose
+          record has no code.
         data_type: string
 
 unit_tests:

@@ -41,13 +41,15 @@ models:
         data_type: string
         description: >-
           How self-contained students are counted. `broken_out` gives them their
-          own rows and targets; `rolled_in` counts them against the school's
-          regular targets.
+          own rows and targets. `rolled_in` counts them against the school's
+          regular targets. Neither value drops students. See the rules sheet for
+          each region's value.
       - name: full_year_credit_date
         data_type: date
         description: >-
           Date on which an enrolled student starts counting as enrolled through
-          the school's last school day. Blank for regions with no such rule.
+          the school's last school day. Blank when the region has no such rule.
+          See the rules sheet for each region's date.
       - name: notes
         data_type: string
         description: >-
