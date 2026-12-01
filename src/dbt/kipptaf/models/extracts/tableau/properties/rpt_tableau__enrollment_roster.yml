@@ -26,6 +26,14 @@ models:
           Academic year, as the calendar year in which the academic year begins
           (2026 for 2026-27).
 
+      - name: location_key
+        data_type: string
+        description: >-
+          The school of the stint. FK to dim_locations. Matches location_key on
+          the totals views (rpt_tableau__enrollment_ade_daily and
+          rpt_tableau__enrollment_all_year), so a click on a school's count
+          filters this list to that school.
+
       - name: student_number
         data_type: int64
         description: >-
@@ -54,16 +62,25 @@ models:
       - name: grade_level
         data_type: int64
         description: Grade level of the stint.
+        config:
+          meta:
+            contains_pii: true
 
       - name: entry_date
         data_type: date
         description: First day of the stint.
+        config:
+          meta:
+            contains_pii: true
 
       - name: exit_date
         data_type: date
         description: >-
           Last enrolled day of the stint. A stint still open at the end of the
           academic year carries the last day of that year's window.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_self_contained
         data_type: boolean
@@ -137,6 +154,7 @@ models:
       - name: school_leader_tableau_username
         data_type: string
         description: >-
-          School leader Tableau username for the stint's school (row-level
-          security). Null when the school has no leader on the leadership
-          crosswalk.
+          Active Directory username of the stint's school leader, from dim_staff
+          through dim_locations.school_leader_staff_key. Tableau row-level
+          security matches it to the viewer's username. Null when the school has
+          no leader in dim_locations.

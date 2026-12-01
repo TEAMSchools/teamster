@@ -10,6 +10,7 @@ select
     st.student_enrollment_key,
 
     e.academic_year,
+    e.location_key,
     e.grade_level,
     e.entry_date_key as entry_date,
     e.is_out_of_district,
@@ -29,7 +30,7 @@ select
 
     r.`name` as region_name,
 
-    lc.school_leader_sam_account_name as school_leader_tableau_username,
+    ds.active_directory_username as school_leader_tableau_username,
 
     date_sub(e.exit_date_key, interval 1 day) as exit_date,
 from stints as st
@@ -42,6 +43,4 @@ inner join
 inner join {{ ref("dim_locations") }} as l on e.location_key = l.location_key
 inner join {{ ref("dim_regions") }} as r on l.region_key = r.region_key
 left join {{ ref("dim_students") }} as d on e.student_key = d.student_key
-left join
-    {{ ref("int_people__leadership_crosswalk") }} as lc
-    on l.school_id = lc.home_work_location_powerschool_school_id
+left join {{ ref("dim_staff") }} as ds on l.school_leader_staff_key = ds.staff_key
