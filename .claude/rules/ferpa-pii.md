@@ -160,16 +160,17 @@ acceptable; both forms are `config.meta.contains_pii: true`.
   column-level `config.meta.contains_pii: true`; follow it in new YAML. The
   existing staging tags are narrower than tier 3 (they omit gender, race, and
   grades). Widen them when you touch a file for another reason; do not sweep.
-- **A mart a Cube reads tags every column `true` or `false`.** An untagged
-  column fails the Cube sync check.
+- **A mart a Cube reads tags every column `true` or `false`.** Tiers 4 through 6
+  are `false` there, not untagged; the "do not tag" above applies to other
+  models. An untagged column fails the Cube sync check.
 - **A PII-heavy new model** gets a one-line confirmation of scope with the user
   before tagging: direct-only, or direct plus student-level content. The default
   when no one answers is tiers 1 through 3.
 - **Outbound surfaces** (commits, PR comments, issue bodies, scheduled agents):
   redact values from any tier-1 through tier-4 column to `Student A` or to the
-  column name before posting. Tier 4 is redacted here although it is not tagged:
-  a posted key sits next to the row content that makes it linkable. Aggregates
-  with no small cell may go out as numbers. The row content of a query result is
-  PII even when the query had no name column.
+  column name before posting. Tier 4 is redacted here although it is not tagged
+  `true`: a posted key sits next to the row content that makes it linkable.
+  Aggregates with no small cell may go out as numbers. The row content of a
+  query result is PII even when the query had no name column.
 - **Staff data** is outside FERPA but not outside policy. `staff_pii` in Cube
   governs it; redact staff contact fields on outbound surfaces like tier 1.
