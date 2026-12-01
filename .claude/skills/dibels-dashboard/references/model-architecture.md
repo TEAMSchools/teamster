@@ -531,6 +531,9 @@ would then mean either No Aimline Data or a participation gap.
 Aimline branch of `rpt_tableau__dibels_dashboard`, so the aimline fact for Cube
 matches the dashboard row for row. Change one and you must change the other.
 
+- Which score row the model keeps is the DIBELS owner's rule, not a dedup to
+  tidy up: the row at the enrolled grade wins, else the later test date. Do not
+  swap it for the highest score. The repeated score rows are tracked on #6022.
 - When `int_assessments__dibels_aimline_expected_tests__matches_dashboard`
   fires, read its stored rows first: `dashboard_only` and `intermediate_only`
   point at a gate, filter or stint-pick change; `value_differs` at a column

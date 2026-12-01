@@ -673,11 +673,11 @@ made on both.
 
 It differs from the dashboard in one way. Where the dashboard repeats a row (see
 _Duplicate dashboard rows_ under _Known issues_), this model keeps one, the
-score row at the enrolled grade. A row that repeats for any other reason is
-kept, and the model's uniqueness test fails on it. The round and season columns
-are worked out before that pick, on purpose, so
-`measure_standard_round_verdicts` carries the same extra letter the dashboard
-shows for those students.
+score row at the enrolled grade, else the later test date. That pick is the
+DIBELS owner's rule. A row that repeats for any other reason is kept, and the
+model's uniqueness test fails on it. The round and season columns are worked out
+before that pick, on purpose, so `measure_standard_round_verdicts` carries the
+same extra letter the dashboard shows for those students.
 
 The test `int_assessments__dibels_aimline_expected_tests__matches_dashboard`
 compares the two key by key and returns counts by year, season and measure. It
