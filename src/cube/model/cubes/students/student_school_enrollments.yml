@@ -121,13 +121,3 @@ cubes:
         sql: is_retained_year
         type: boolean
         public: true
-
-      - name: is_out_of_district
-        description: >-
-          TRUE when the student is enrolled with KIPP but placed at another
-          institution outside the district for this enrollment, such as a
-          special education placement. Null on graduate placeholder rows (grade
-          level 99), which mark a graduation, not an enrollment.
-        sql: is_out_of_district
-        type: boolean
-        public: true

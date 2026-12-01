@@ -643,10 +643,6 @@ TWINS.update(
             "dim_students",
             "middle_school_location_key",
         ),
-        ("student_school_enrollments", "is_out_of_district"): (
-            "dim_student_enrollments",
-            "is_out_of_district",
-        ),
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
             for c in ["ela_bucket", "math_bucket"]
