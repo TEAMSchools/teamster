@@ -11,6 +11,9 @@ cube dimensions that lack them. Patches dimensions only — measures are
 calculations and require hand-authored descriptions. Existing Cube
 descriptions are preserved.
 
+Also writes ``meta.contains_pii`` onto dimensions and measures; ``--check``
+reports drift from either pass without writing.
+
 Usage:
     uv run scripts/sync_cube_descriptions.py [--check]
 """
@@ -33,6 +36,28 @@ _DBT_MART_DIRS: tuple[Path, ...] = (
 _EXPECTED_SCHEMA = "kipptaf_marts"
 
 _CUBE_MODEL_DIR = Path("src/cube/model/cubes")
+
+_CUBE_VIEW_DIR = Path("src/cube/model/views")
+
+# Measures of these types aggregate rows, so they carry no row-level PII.
+# ``string``, ``time``, and ``boolean`` measures can expose a value and need a
+# hand tag.
+AGGREGATE_MEASURE_TYPES: frozenset[str] = frozenset(
+    {
+        "count",
+        "count_distinct",
+        "count_distinct_approx",
+        "sum",
+        "avg",
+        "min",
+        "max",
+        "number",
+    }
+)
+
+
+class UntaggedColumnError(ValueError):
+    """A dimension reads a dbt column that has no ``contains_pii`` tag."""
 
 
 def _load_dbt_descriptions(
@@ -162,8 +187,12 @@ def _patch_cube_file(
     path: Path,
     *,
     search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
+    write: bool = True,
 ) -> dict[str, int]:
-    """Patch dimensions in a single cube file. Return per-action counts."""
+    """Patch dimensions in a single cube file. Return per-action counts.
+
+    With ``write=False`` the counts are the same but the file is untouched.
+    """
     counts = {
         "updated": 0,
         "skipped_already": 0,
@@ -209,10 +238,108 @@ def _patch_cube_file(
         name_idx = keys.index("name") if "name" in keys else 0
         dim.insert(name_idx + 1, "description", scalar)
         counts["updated"] += 1
-    if counts["updated"]:
+    if counts["updated"] and write:
         with path.open("w", encoding="utf-8") as f:
             ry.dump(doc, f)
     return counts
+
+
+def _resolve_tags(
+    cubes: dict[str, dict],
+    search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
+) -> dict[str, dict[str, bool | None]]:
+    """Map cube name -> member name -> ``contains_pii`` for dimensions and
+    measures.
+
+    A dimension that reads a dbt column directly takes that column's tag and
+    raises ``UntaggedColumnError`` when the column has none. An aggregate
+    measure is ``False``. Any other member keeps its hand tag, else ``None``.
+    """
+    out: dict[str, dict[str, bool | None]] = {}
+    for cube_name, cube in cubes.items():
+        table = _resolve_table_from_sql_table(cube.get("sql_table"))
+        dbt_tags = _load_dbt_pii_tags(table, search_dirs=search_dirs) if table else None
+        tags: dict[str, bool | None] = {}
+        for dim in cube.get("dimensions") or []:
+            col = _resolve_dbt_column(dim.get("sql"))
+            if col is not None and dbt_tags is not None:
+                tag = dbt_tags.get(col)
+                if tag is None:
+                    raise UntaggedColumnError(
+                        f"{cube_name}.{dim['name']}: dbt column {col} on "
+                        f"{table} has no contains_pii tag"
+                    )
+                tags[dim["name"]] = tag
+            else:
+                tags[dim["name"]] = _hand_tag(dim)
+        for measure in cube.get("measures") or []:
+            if measure.get("type") in AGGREGATE_MEASURE_TYPES:
+                tags[measure["name"]] = False
+            else:
+                tags[measure["name"]] = _hand_tag(measure)
+        out[cube_name] = tags
+    return out
+
+
+def _hand_tag(member: dict) -> bool | None:
+    """The member's own ``meta.contains_pii`` when it is a ``bool``."""
+    tag = (member.get("meta") or {}).get("contains_pii")
+    return tag if isinstance(tag, bool) else None
+
+
+def _set_member_tag(member: dict, value: bool) -> bool:
+    """Put ``contains_pii`` first in the member's ``meta:``.
+
+    Creates ``meta:`` as the member's last key when absent. Returns whether
+    anything changed.
+    """
+    meta = member.get("meta")
+    if meta is None:
+        member["meta"] = {"contains_pii": value}
+        return True
+    if meta.get("contains_pii") is value:
+        return False
+    meta.pop("contains_pii", None)
+    meta.insert(0, "contains_pii", value)
+    return True
+
+
+def _patch_pii(
+    cube_dir: Path,
+    view_dir: Path,
+    search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
+    *,
+    write: bool,
+) -> list[Path]:
+    """Tag every cube member under ``cube_dir``; return the files that changed.
+
+    Files are rewritten only when ``write`` is true.
+    """
+    ry, _ = _get_ryaml()
+    docs: dict[Path, object] = {}
+    cubes: dict[str, dict] = {}
+    for path in sorted(Path(cube_dir).rglob("*.yml")):
+        with path.open(encoding="utf-8") as f:
+            doc = ry.load(f)
+        docs[path] = doc
+        for cube in (doc or {}).get("cubes") or []:
+            cubes[cube["name"]] = cube
+    tags = _resolve_tags(cubes, search_dirs)
+    changed: list[Path] = []
+    for path, doc in docs.items():
+        dirty = False
+        for cube in (doc or {}).get("cubes") or []:
+            cube_tags = tags[cube["name"]]
+            for member in (cube.get("dimensions") or []) + (cube.get("measures") or []):
+                tag = cube_tags.get(member["name"])
+                if tag is not None and _set_member_tag(member, tag):
+                    dirty = True
+        if dirty:
+            changed.append(path)
+            if write:
+                with path.open("w", encoding="utf-8") as f:
+                    ry.dump(doc, f)
+    return changed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -223,6 +350,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Exit non-zero if any file would change.",
     )
     args = parser.parse_args(argv)
+    write = not args.check
     files = sorted(_CUBE_MODEL_DIR.rglob("*.yml"))
     total: dict[str, int] = {
         "updated": 0,
@@ -236,7 +364,7 @@ def main(argv: list[str] | None = None) -> int:
     any_errors = False
     for f in files:
         try:
-            counts = _patch_cube_file(f)
+            counts = _patch_cube_file(f, search_dirs=_DBT_MART_DIRS, write=write)
         except ValueError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             any_errors = True
@@ -247,6 +375,16 @@ def main(argv: list[str] | None = None) -> int:
         for k, v in counts.items():
             total[k] += v
     print(f"\nTotal: {total}")
+    try:
+        pii_changed = _patch_pii(
+            _CUBE_MODEL_DIR, _CUBE_VIEW_DIR, _DBT_MART_DIRS, write=write
+        )
+    except UntaggedColumnError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    for f in pii_changed:
+        print(f"{f}: contains_pii updated")
+    any_changes = any_changes or bool(pii_changed)
     if any_errors:
         return 1
     if args.check and any_changes:

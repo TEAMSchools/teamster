@@ -278,3 +278,151 @@ def test_cube_read_marts_lists_sql_tables(tmp_path) -> None:
         "cubes:\n  - name: b\n    extends: a\n", encoding="utf-8"
     )
     assert mod._cube_read_marts(tmp_path) == ["dim_x"]
+
+
+_PII_DBT = (
+    "models:\n"
+    "  - name: dim_x\n"
+    "    columns:\n"
+    "      - name: first_name\n"
+    "        config:\n"
+    "          meta:\n"
+    "            contains_pii: true\n"
+    "      - name: region\n"
+    "        config:\n"
+    "          meta:\n"
+    "            contains_pii: false\n"
+    "      - name: loose\n"
+)
+
+_PII_CUBE = (
+    "cubes:\n"
+    "  - name: x\n"
+    "    sql_table: kipptaf_marts.dim_x\n"
+    "    dimensions:\n"
+    "      - name: first_name\n"
+    "        sql: first_name\n"
+    "        type: string\n"
+    "      - name: region\n"
+    "        sql: '{CUBE}.region'\n"
+    "        type: string\n"
+    "        meta:\n"
+    "          contains_pii: true\n"
+    "      - name: with_ctx\n"
+    "        sql: region\n"
+    "        type: string\n"
+    "        meta:\n"
+    "          ai_context: >-\n"
+    "            Keep this text.\n"
+    "    measures:\n"
+    "      - name: n\n"
+    "        type: count\n"
+    "      - name: ratio\n"
+    "        type: number\n"
+    "        sql: 1\n"
+    "      - name: label\n"
+    "        type: string\n"
+    "        sql: region\n"
+)
+
+
+def _pii_setup(tmp_path, cube_text: str = _PII_CUBE, dbt_text: str = _PII_DBT):
+    cube_dir = tmp_path / "cubes"
+    view_dir = tmp_path / "views"
+    dbt_dir = tmp_path / "props"
+    for d in (cube_dir, view_dir, dbt_dir):
+        d.mkdir()
+    cube_path = cube_dir / "x.yml"
+    cube_path.write_text(cube_text, encoding="utf-8")
+    (dbt_dir / "dim_x.yml").write_text(dbt_text, encoding="utf-8")
+    return cube_dir, view_dir, dbt_dir, cube_path
+
+
+def _members(path: Path, kind: str) -> dict:
+    doc = _yaml.safe_load(path.read_text(encoding="utf-8"))
+    return {m["name"]: m for m in doc["cubes"][0][kind]}
+
+
+def test_pii_direct_dimension_takes_dbt_tag(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, cube_path = _pii_setup(tmp_path)
+    changed = mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert changed == [cube_path]
+    dims = _members(cube_path, "dimensions")
+    assert dims["first_name"]["meta"]["contains_pii"] is True
+    assert dims["region"]["meta"]["contains_pii"] is False
+
+
+def test_pii_dbt_tag_overwrites_cube_tag(tmp_path) -> None:
+    mod = _load_script()
+    cube_text = (
+        "cubes:\n"
+        "  - name: x\n"
+        "    sql_table: kipptaf_marts.dim_x\n"
+        "    dimensions:\n"
+        "      - name: first_name\n"
+        "        sql: first_name\n"
+        "        type: string\n"
+        "        meta:\n"
+        "          contains_pii: false\n"
+    )
+    cube_dir, view_dir, dbt_dir, cube_path = _pii_setup(tmp_path, cube_text)
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    dims = _members(cube_path, "dimensions")
+    assert dims["first_name"]["meta"]["contains_pii"] is True
+
+
+def test_pii_untagged_column_raises(tmp_path) -> None:
+    mod = _load_script()
+    cube_text = (
+        "cubes:\n"
+        "  - name: x\n"
+        "    sql_table: kipptaf_marts.dim_x\n"
+        "    dimensions:\n"
+        "      - name: loose_dim\n"
+        "        sql: loose\n"
+        "        type: string\n"
+    )
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path, cube_text)
+    with pytest.raises(mod.UntaggedColumnError, match="loose"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+
+
+def test_pii_aggregate_measure_is_false(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, cube_path = _pii_setup(tmp_path)
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    measures = _members(cube_path, "measures")
+    assert measures["n"]["meta"]["contains_pii"] is False
+    assert measures["ratio"]["meta"]["contains_pii"] is False
+    assert "meta" not in measures["label"]
+
+
+def test_pii_tag_sits_beside_ai_context(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, cube_path = _pii_setup(tmp_path)
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    meta = _members(cube_path, "dimensions")["with_ctx"]["meta"]
+    assert meta["ai_context"].strip() == "Keep this text."
+    assert meta["contains_pii"] is False
+    assert list(meta) == ["contains_pii", "ai_context"]
+
+
+def test_check_mode_does_not_write(tmp_path, monkeypatch) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, cube_path = _pii_setup(tmp_path)
+    monkeypatch.setattr(mod, "_CUBE_MODEL_DIR", cube_dir)
+    monkeypatch.setattr(mod, "_CUBE_VIEW_DIR", view_dir)
+    monkeypatch.setattr(mod, "_DBT_MART_DIRS", (dbt_dir,))
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*.yml")}
+    assert mod.main(["--check"]) == 1
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*.yml")} == before
+
+
+def test_pii_pass_is_idempotent(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, cube_path = _pii_setup(tmp_path)
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    first = cube_path.read_bytes()
+    assert mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True) == []
+    assert cube_path.read_bytes() == first
