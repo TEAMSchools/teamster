@@ -289,3 +289,22 @@ dependencies are not in `pyproject.toml`. This also puts the existing
 - `uv run --with ruamel.yaml scripts/sync_cube_descriptions.py --check` exits 0.
 - The new workflow runs on the PR and passes, and fails on a branch commit that
   removes one tag (checked once, then reverted).
+
+## Revision 2026-12-01: view overrides serve `containsPii`
+
+Found while planning. Cube camelCases the `meta` keys of a view `includes`
+override, but not of a cube member. A tag on a cube member reaches `/v1/meta` as
+`contains_pii`; the same tag on a view override reaches it as `containsPii`.
+`src/cube/mcp/server.py` already tells the model `ai_context` arrives as
+`aiContext` on some view members, for the same reason.
+
+Decision: the sync still writes `contains_pii` onto the 6 view overrides (the
+YAML key stays snake_case, like `ai_context`). Readers of `/v1/meta` accept
+either spelling: `meta.get("contains_pii", meta.get("containsPii"))`.
+
+- The compiled-meta check in section 4 accepts either key.
+- #5613's tag reader must accept either key, or those 6 members always mask.
+  Raised on #5613.
+
+Rejected: removing the 6 overrides so the members inherit the cube's `meta`.
+That loses the view-specific `ai_context` text.
