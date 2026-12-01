@@ -511,17 +511,58 @@ def test_expression_same_cube_member_ref(tmp_path) -> None:
     assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is True
 
 
-def test_expression_unresolved_keeps_hand_tag(tmp_path) -> None:
+def test_expression_no_refs_keeps_hand_false(tmp_path) -> None:
     mod = _load_script()
-    hand = "        meta:\n          contains_pii: true\n"
+    hand = "        meta:\n          contains_pii: false\n"
     dims = _dim("lit", "'x'", hand) + _dim("bare", "'y'")
     cube_dir, view_dir, dbt_dir, path = _pii_setup(
         tmp_path, _expr_cube("x", dims), _expr_dbt(first_name=True)
     )
     mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
     out = _members(path, "dimensions")
-    assert out["lit"]["meta"]["contains_pii"] is True
+    assert out["lit"]["meta"]["contains_pii"] is False
     assert "meta" not in out["bare"]
+
+
+def test_expression_unmatched_brace_is_unresolved(tmp_path) -> None:
+    mod = _load_script()
+    cols, members = mod._expression_refs(
+        "CONCAT({CUBE}.region, {a.b.c})", "x", {"region"}
+    )
+    assert cols == {"region"}
+    assert members
+    cube = _expr_cube("x", _dim("e", "CONCAT({CUBE}.region, {a.b.c})"))
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path, cube, _expr_dbt(region=False))
+    with pytest.raises(mod.UnresolvedExpressionError, match="x.e"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+
+
+def test_expression_partly_unresolved_with_hand_false_raises(tmp_path) -> None:
+    mod = _load_script()
+    hand = "        meta:\n          contains_pii: false\n"
+    cube = _expr_cube("x", _dim("e", "CONCAT(region, {gone.member})", hand))
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path, cube, _expr_dbt(region=False))
+    with pytest.raises(mod.UnresolvedExpressionError, match="gone.member"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+
+
+def test_expression_partly_unresolved_with_hand_true_keeps_true(tmp_path) -> None:
+    mod = _load_script()
+    hand = "        meta:\n          contains_pii: true\n"
+    cube = _expr_cube("x", _dim("e", "CONCAT(region, {gone.member})", hand))
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, cube, _expr_dbt(region=False)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is True
+
+
+def test_expression_refs_case_insensitive() -> None:
+    mod = _load_script()
+    cols, _ = mod._expression_refs(
+        "CAST(Start_Date AS TIMESTAMP) || {CUBE}.NAME", "x", {"start_date", "name"}
+    )
+    assert cols == {"start_date", "name"}
 
 
 def test_expression_cycle_raises(tmp_path) -> None:

@@ -70,6 +70,11 @@ _STRING_LITERAL_RE = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
 _IDENTIFIER_RE = re.compile(r"[A-Za-z_]\w*")
 
 
+class UnresolvedExpressionError(ValueError):
+    """An expression reads something the script cannot tag, so ``false`` would
+    be a guess."""
+
+
 def _load_dbt_descriptions(
     table: str,
     search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
@@ -260,10 +265,15 @@ def _expression_refs(
     """Return ``(dbt columns read, member references)`` for an expression.
 
     Columns come from ``{CUBE}.col`` and from bare identifiers found in
-    ``columns``. Member references are ``{cube.member}`` and ``{member}``, the
-    latter as ``(cube_name, member)``. String literals are ignored.
+    ``columns``, matched
+    case-insensitively. Member references are ``{cube.member}`` and
+    ``{member}``, the latter as ``(cube_name, member)``. String literals are
+    ignored. Any brace left after both substitutions (a Jinja call, a
+    three-part path) is returned as a member reference of cube ``"?"``, which
+    never resolves.
     """
-    cols = set(_CUBE_COLUMN_RE.findall(sql))
+    canonical = {c.lower(): c for c in columns}
+    cols = {canonical.get(c.lower(), c) for c in _CUBE_COLUMN_RE.findall(sql)}
     rest = _CUBE_COLUMN_RE.sub(" ", sql)
     members: set[tuple[str, str]] = set()
     for owner, member in _MEMBER_REF_RE.findall(rest):
@@ -272,7 +282,13 @@ def _expression_refs(
         members.add((cube_name if owner in ("", "CUBE") else owner, member))
     rest = _MEMBER_REF_RE.sub(" ", rest)
     rest = _STRING_LITERAL_RE.sub(" ", rest)
-    cols |= {ident for ident in _IDENTIFIER_RE.findall(rest) if ident in columns}
+    if "{" in rest or "}" in rest:
+        members.add(("?", rest.strip()))
+    cols |= {
+        canonical[ident.lower()]
+        for ident in _IDENTIFIER_RE.findall(rest)
+        if ident.lower() in canonical
+    }
     return cols, members
 
 
@@ -360,24 +376,34 @@ def _resolve_tags(
     while pending:
         progressed = False
         for key, (info, refs) in list(pending.items()):
-            values: list[bool | None] = list(info["col_tags"])
+            values: list[bool] = list(info["col_tags"])
+            unresolved: list[str] = []
             waiting = False
             for ref_cube, ref_member in refs:
                 owner = _member_owner(cubes, ref_cube, ref_member)
                 if owner is None:
-                    values.append(None)
+                    unresolved.append(f"{ref_cube}.{ref_member}")
                 elif owner in pending:
                     waiting = True
                 else:
-                    values.append(out[owner[0]][owner[1]])
+                    tag = out[owner[0]][owner[1]]
+                    if tag is None:
+                        unresolved.append(f"{owner[0]}.{owner[1]}")
+                    else:
+                        values.append(tag)
             if any(v is True for v in values):
                 result: bool | None = True
             elif waiting:
                 continue
-            elif values and all(v is False for v in values):
-                result = False
+            elif unresolved:
+                if info["hand"] is not True:
+                    raise UnresolvedExpressionError(
+                        f"{key[0]}.{key[1]}: cannot derive contains_pii; "
+                        f"unresolved references: {', '.join(unresolved)}"
+                    )
+                result = True
             else:
-                result = info["hand"]
+                result = False
             out[key[0]][key[1]] = result
             del pending[key]
             progressed = True
