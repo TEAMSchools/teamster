@@ -2897,11 +2897,16 @@ decisions:
   - id: ddi-115
     comparison: pct_students_at_level__dki_bars
     formula: true
-    call: domain_owner
-    task: "#6415"
+    call: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
     reason:
-      Where rows match, the 2 sides still compute the percent of students at
-      each level differently. Which formula is right?
+      "Where rows match, the 2 sides still compute the percent of students at
+      each level differently. Which formula is right? Owner: Cube's rule is
+      right: levels follow each assessment's own mastery band. One exception, on
+      the Focus band sets 6-12 FAST (QAs) and K-4 FAST (QAs): Low 2 and High 2
+      (bands 4-5) are both Approaching. The dashboard fix is a subtask of DDI
+      Suite Dashboard Fixes in Asana; the Cube side of the exception is tracked
+      on #6417."
     fingerprints:
       cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9
       dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9
@@ -2910,11 +2915,16 @@ decisions:
   - id: ddi-116
     comparison: pct_students_at_level__dki_standards_bars
     formula: true
-    call: domain_owner
-    task: "#6415"
+    call: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
     reason:
-      Where rows match, the 2 sides still compute the percent of students at
-      each level differently. Which formula is right?
+      "Where rows match, the 2 sides still compute the percent of students at
+      each level differently. Which formula is right? Owner: Cube's rule is
+      right: levels follow each assessment's own mastery band. One exception, on
+      the Focus band sets 6-12 FAST (QAs) and K-4 FAST (QAs): Low 2 and High 2
+      (bands 4-5) are both Approaching. The dashboard fix is a subtask of DDI
+      Suite Dashboard Fixes in Asana; the Cube side of the exception is tracked
+      on #6417."
     fingerprints:
       cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
       dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
