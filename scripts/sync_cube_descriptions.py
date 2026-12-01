@@ -15,12 +15,14 @@ Also writes ``meta.contains_pii`` onto dimensions and measures; ``--check``
 reports drift from either pass without writing.
 
 Usage:
-    uv run scripts/sync_cube_descriptions.py [--check]
+    uv run --with ruamel.yaml scripts/sync_cube_descriptions.py [--check]
 """
 
 import argparse
+import io
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 import yaml
@@ -68,11 +70,21 @@ _CUBE_COLUMN_RE = re.compile(r"\{CUBE\}\.`?([A-Za-z_]\w*)`?")
 _MEMBER_REF_RE = re.compile(r"\{(?:([A-Za-z_]\w*)\.)?([A-Za-z_]\w*)\}")
 _STRING_LITERAL_RE = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
 _IDENTIFIER_RE = re.compile(r"[A-Za-z_]\w*")
+# A qualified name (``other_table.col``) or a subquery keyword reads something
+# outside the cube's mart, which no dbt tag covers.
+_FOREIGN_READ_RE = re.compile(
+    r"`?[A-Za-z_]\w*`?\.`?[A-Za-z_]|\b(?:SELECT|FROM)\b", re.IGNORECASE
+)
 
 
 class UnresolvedExpressionError(ValueError):
     """An expression reads something the script cannot tag, so ``false`` would
     be a guess."""
+
+
+class UnresolvedViewMemberError(ValueError):
+    """A view ``includes`` override with its own ``meta:`` names no member of
+    its ``join_path`` cube, so its tag cannot be synced."""
 
 
 def _load_dbt_descriptions(
@@ -198,6 +210,50 @@ def _make_description_scalar(text: str, FoldedScalarString):
     return text
 
 
+def _description_edit(
+    lines: list[str], member, text: str
+) -> tuple[int, int, list[str]]:
+    """Return a ``(start, stop, new_lines)`` slice edit that inserts
+    ``description:`` right after the member's ``name:`` line.
+
+    Edits text rather than re-dumping YAML, for the reason ``_tag_edit`` gives.
+    A folded description made of single-spaced paragraphs is wrapped here at
+    column 80, a blank line between paragraphs (ruamel overruns its width by a
+    word). Any other text is rendered by ruamel, which picks quoting and
+    escapes.
+    """
+    _require_block(member)
+    if "name" not in member:
+        raise ValueError(f"member without name: {dict(member)}")
+    ry, FoldedScalarString = _get_ryaml()
+    line, col = member.lc.key("name")
+    scalar = _make_description_scalar(text, FoldedScalarString)
+    paragraphs = text.split("\n")
+    if scalar is not text and all(p and " ".join(p.split()) == p for p in paragraphs):
+        body = ["description: >-\n"]
+        for i, paragraph in enumerate(paragraphs):
+            if i:
+                body.append("\n")
+            body += [
+                f"  {ln}\n"
+                for ln in textwrap.wrap(
+                    paragraph,
+                    width=max(80 - col - 2, 40),
+                    break_long_words=False,
+                    break_on_hyphens=False,
+                )
+            ]
+    else:
+        ry.width = max(80 - col, 40) if scalar is not text else 1 << 20
+        buf = io.StringIO()
+        ry.dump({"description": scalar}, buf)
+        body = buf.getvalue().splitlines(keepends=True)
+    new = [ln if ln == "\n" else " " * col + ln for ln in body]
+    if not lines[line].endswith("\n"):
+        new[0] = "\n" + new[0]
+    return line + 1, line + 1, new
+
+
 def _patch_cube_file(
     path: Path,
     *,
@@ -216,9 +272,11 @@ def _patch_cube_file(
         "skipped_wrong_schema": 0,
         "skipped_no_dbt_yaml": 0,
     }
-    ry, FoldedScalarString = _get_ryaml()
-    with path.open(encoding="utf-8") as f:
-        doc = ry.load(f)
+    ry, _ = _get_ryaml()
+    text = path.read_text(encoding="utf-8")
+    doc = ry.load(text) or {}
+    lines = text.splitlines(keepends=True)
+    edits = []
     cubes = doc.get("cubes") or []
     if not cubes:
         return counts
@@ -247,15 +305,10 @@ def _patch_cube_file(
         if not desc:
             counts["skipped_no_match"] += 1
             continue
-        scalar = _make_description_scalar(desc, FoldedScalarString)
-        # Insert ``description:`` immediately after ``name:``.
-        keys = list(dim.keys())
-        name_idx = keys.index("name") if "name" in keys else 0
-        dim.insert(name_idx + 1, "description", scalar)
+        edits.append(_description_edit(lines, dim, desc))
         counts["updated"] += 1
-    if counts["updated"] and write:
-        with path.open("w", encoding="utf-8") as f:
-            ry.dump(doc, f)
+    if edits and write:
+        _apply_edits(path, lines, edits)
     return counts
 
 
@@ -269,8 +322,9 @@ def _expression_refs(
     case-insensitively. Member references are ``{cube.member}`` and
     ``{member}``, the latter as ``(cube_name, member)``. String literals are
     ignored. Any brace left after both substitutions (a Jinja call, a
-    three-part path) is returned as a member reference of cube ``"?"``, which
-    never resolves.
+    three-part path), a qualified name (``other_table.col``), or a ``SELECT``
+    or ``FROM`` keyword is returned as a member reference of cube ``"?"``,
+    which never resolves: each reads something outside the cube's mart.
     """
     canonical = {c.lower(): c for c in columns}
     found: list[str] = _CUBE_COLUMN_RE.findall(sql)
@@ -285,6 +339,7 @@ def _expression_refs(
     rest = _STRING_LITERAL_RE.sub(" ", rest)
     if "{" in rest or "}" in rest:
         members.add(("?", rest.strip()))
+    members |= {("?", m.group(0)) for m in _FOREIGN_READ_RE.finditer(rest)}
     cols |= {
         canonical[ident.lower()]
         for ident in _IDENTIFIER_RE.findall(rest)
@@ -426,6 +481,16 @@ def _hand_tag(member: dict) -> bool | None:
 _TAG_VALUE_RE = re.compile(r"contains_pii:[ \t]*[^ \t#\r\n]*")
 
 
+def _require_block(member) -> None:
+    """Raise unless ``member`` is a block mapping; a line edit after a
+    flow-style ``{name: x, sql: y}`` member would break the YAML."""
+    if not hasattr(member, "fa") or member.fa.flow_style():
+        name = member.get("name") if isinstance(member, dict) else member
+        raise ValueError(
+            f"{name}: flow-style member; rewrite it as a block mapping to sync it"
+        )
+
+
 def _tag_edit(
     lines: list[str], member, value: bool
 ) -> tuple[int, int, list[str]] | None:
@@ -439,6 +504,7 @@ def _tag_edit(
     ``contains_pii`` becomes the first key of an existing ``meta:``, or a new
     ``meta:`` goes after the member's last content line.
     """
+    _require_block(member)
     text = f"contains_pii: {'true' if value else 'false'}"
     if "meta" in member:
         meta = member["meta"]
@@ -526,7 +592,7 @@ def _patch_pii(
         edits = []
         for view in (doc or {}).get("views") or []:
             for entry in view.get("cubes") or []:
-                source = str(entry.get("join_path") or "").split(".")[-1]
+                source = str(entry.get("join_path") or "").split(".")[-1].strip()
                 includes = entry.get("includes")
                 if not isinstance(includes, list):
                     continue
@@ -534,7 +600,13 @@ def _patch_pii(
                     if not isinstance(include, dict) or not include.get("meta"):
                         continue
                     owner = _member_owner(cubes, source, include["name"])
-                    tag = tags[owner[0]][owner[1]] if owner else None
+                    if owner is None:
+                        raise UnresolvedViewMemberError(
+                            f"{view.get('name')}: includes override "
+                            f"{include['name']} has meta but is not a member of "
+                            f"cube {source!r}"
+                        )
+                    tag = tags[owner[0]][owner[1]]
                     edit = _tag_edit(lines, include, tag) if tag is not None else None
                     if edit is not None:
                         edits.append(edit)

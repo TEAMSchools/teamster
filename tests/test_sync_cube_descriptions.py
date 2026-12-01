@@ -694,3 +694,238 @@ def test_pii_writer_flips_tag_in_place(tmp_path) -> None:
     lines = cube_path.read_text(encoding="utf-8").splitlines()
     assert "          contains_pii: false  # keep" in lines
     assert "          contains_pii: true  # keep" not in lines
+
+
+def test_view_override_strips_folded_join_path(tmp_path) -> None:
+    """A folded ``join_path: >`` keeps a trailing newline; the override must
+    still resolve and take the source tag over its own."""
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path)
+    view = view_dir / "v.yml"
+    view.write_text(
+        "views:\n"
+        "  - name: v\n"
+        "    cubes:\n"
+        "      - join_path: >\n"
+        "          x\n"
+        "        includes:\n"
+        "          - name: first_name\n"
+        "            meta:\n"
+        "              contains_pii: false\n",
+        encoding="utf-8",
+    )
+    assert view in mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    inc = _yaml.safe_load(view.read_text(encoding="utf-8"))["views"][0]["cubes"][0][
+        "includes"
+    ]
+    assert inc[0]["meta"]["contains_pii"] is True
+
+
+def test_view_override_unresolved_raises(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path)
+    view = view_dir / "v.yml"
+    view.write_text(
+        "views:\n"
+        "  - name: v\n"
+        "    cubes:\n"
+        "      - join_path: x\n"
+        "        includes:\n"
+        "          - name: gone\n"
+        "            meta:\n"
+        "              contains_pii: false\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(mod.UnresolvedViewMemberError, match=r"v\b.*gone"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+
+
+def test_expression_qualified_identifier_is_unresolved(tmp_path) -> None:
+    mod = _load_script()
+    _, members = mod._expression_refs(
+        "IF(region IN (other_table.region), 1, 0)", "x", {"region"}
+    )
+    assert any(owner == "?" for owner, _ in members)
+    cube = _expr_cube("x", _dim("e", "IF(region IN (other_table.region), 1, 0)"))
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path, cube, _expr_dbt(region=False))
+    with pytest.raises(mod.UnresolvedExpressionError, match="x.e"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "region IN (SELECT r FROM t)",
+        "region IN (select r from t)",
+        "EXISTS (SELECT 1)",
+    ],
+)
+def test_expression_subquery_keyword_is_unresolved(sql: str) -> None:
+    mod = _load_script()
+    _, members = mod._expression_refs(sql, "x", {"region"})
+    assert any(owner == "?" for owner, _ in members)
+
+
+def test_expression_keyword_inside_identifier_or_literal_is_fine() -> None:
+    mod = _load_script()
+    _, members = mod._expression_refs(
+        "IF(selected_from = 'SELECT x FROM y', 1.5, 0)",
+        "x",
+        {"selected_from"},
+    )
+    assert members == set()
+
+
+def test_expression_unresolved_qualified_keeps_hand_true(tmp_path) -> None:
+    mod = _load_script()
+    hand = "        meta:\n          contains_pii: true\n"
+    cube = _expr_cube("x", _dim("e", "IF(region IN (other.region), 1, 0)", hand))
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, cube, _expr_dbt(region=False)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is True
+
+
+def test_expression_hand_true_overwritten_when_all_refs_false(tmp_path) -> None:
+    """dbt wins for expressions too: a resolvable all-``false`` expression
+    overwrites a hand ``true``."""
+    mod = _load_script()
+    hand = "        meta:\n          contains_pii: true\n"
+    cube = _expr_cube("x", _dim("e", "CONCAT(region, {CUBE}.grade)", hand))
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, cube, _expr_dbt(region=False, grade=False)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is False
+
+
+def test_pii_flow_style_member_raises(tmp_path) -> None:
+    mod = _load_script()
+    cube_text = (
+        "cubes:\n"
+        "  - name: x\n"
+        "    sql_table: kipptaf_marts.dim_x\n"
+        "    dimensions:\n"
+        "      - {name: first_name, sql: first_name, type: string}\n"
+    )
+    cube_dir, view_dir, dbt_dir, cube_path = _pii_setup(tmp_path, cube_text)
+    with pytest.raises(ValueError, match="first_name.*flow"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert cube_path.read_text(encoding="utf-8") == cube_text
+
+
+def _strip_descriptions(text: str, names: set[str]) -> str:
+    """Drop the ``description:`` entry, continuation lines included, of every
+    dimension in ``names``."""
+    lines = text.splitlines(keepends=True)
+    out: list[str] = []
+    member: str | None = None
+    skip_indent: int | None = None
+    for line in lines:
+        indent = len(line) - len(line.lstrip(" "))
+        if skip_indent is not None:
+            if not line.strip() or indent > skip_indent:
+                continue
+            skip_indent = None
+        match = re.match(r"^\s*- name: (\S+)", line)
+        if match:
+            member = match.group(1)
+        if (
+            member in names
+            and line.lstrip().startswith("description:")
+            and not line.lstrip().startswith("- ")
+        ):
+            skip_indent = indent
+            continue
+        out.append(line)
+    return "".join(out)
+
+
+def test_description_writer_preserves_formatting(tmp_path) -> None:
+    """On the real Cube model, filling a missing description only inserts the
+    ``description:`` lines; every original line survives, in order, and a
+    second run changes nothing."""
+    mod = _load_script()
+    stripped: dict[Path, tuple[str, set[str]]] = {}
+    for src in sorted(Path(mod._CUBE_MODEL_DIR).rglob("*.yml")):
+        original = src.read_text(encoding="utf-8")
+        doc = _yaml.safe_load(original) or {}
+        names: set[str] = set()
+        for cube in doc.get("cubes") or []:
+            table = mod._resolve_table_from_sql_table(cube.get("sql_table"))
+            descs = mod._load_dbt_descriptions(table) if table else None
+            for dim in cube.get("dimensions") or []:
+                col = mod._resolve_dbt_column(dim.get("sql"))
+                if descs and col in descs and "description" in dim:
+                    names.add(dim["name"])
+        if not names:
+            continue
+        out = tmp_path / src.relative_to(mod._CUBE_MODEL_DIR)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        text = _strip_descriptions(original, names)
+        out.write_text(text, encoding="utf-8")
+        stripped[out] = (text, names)
+    assert stripped
+
+    for path, (old, names) in stripped.items():
+        counts = mod._patch_cube_file(path, write=True)
+        assert counts["updated"] == len(names), path
+        new = path.read_text(encoding="utf-8")
+        old_lines = old.splitlines(keepends=True)
+        new_lines = new.splitlines(keepends=True)
+        matcher = difflib.SequenceMatcher(a=old_lines, b=new_lines, autojunk=False)
+        for op, i1, i2, j1, j2 in matcher.get_opcodes():
+            if op == "equal":
+                continue
+            assert op == "insert", (path, op, old_lines[i1:i2], new_lines[j1:j2])
+            assert new_lines[j1].lstrip().startswith("description:"), (
+                path,
+                new_lines[j1:j2],
+            )
+            for line in new_lines[j1 + 1 : j2]:
+                assert len(line.rstrip("\n")) <= 80 or " " not in line.strip(), (
+                    path,
+                    line,
+                )
+        doc = _yaml.safe_load(new)
+        cube = doc["cubes"][0]
+        descs = mod._load_dbt_descriptions(
+            mod._resolve_table_from_sql_table(cube["sql_table"])
+        )
+        for dim in cube["dimensions"]:
+            if dim["name"] in names:
+                col = mod._resolve_dbt_column(dim["sql"])
+                assert dim["description"] == descs[col], (path, dim["name"])
+        assert mod._patch_cube_file(path, write=True)["updated"] == 0
+        assert path.read_text(encoding="utf-8") == new
+
+
+def test_description_writer_quotes_special_text(tmp_path) -> None:
+    mod = _load_script()
+    facts = tmp_path / "props"
+    facts.mkdir()
+    (facts / "fct_sample.yml").write_text(
+        "models:\n"
+        "  - name: fct_sample\n"
+        "    columns:\n"
+        "      - name: a\n"
+        "        description: 'Key: value # not a comment'\n",
+        encoding="utf-8",
+    )
+    cube_path = tmp_path / "cube.yml"
+    cube_path.write_text(
+        "cubes:\n"
+        "  - name: sample\n"
+        "    sql_table: kipptaf_marts.fct_sample\n"
+        "    dimensions:\n"
+        "      - name: a  # keep\n"
+        "        sql: a\n"
+        "        type: string\n",
+        encoding="utf-8",
+    )
+    mod._patch_cube_file(cube_path, search_dirs=[facts], write=True)
+    lines = cube_path.read_text(encoding="utf-8").splitlines()
+    assert lines[4] == "      - name: a  # keep"
+    dim = _yaml.safe_load("\n".join(lines))["cubes"][0]["dimensions"][0]
+    assert dim["description"] == "Key: value # not a comment"
