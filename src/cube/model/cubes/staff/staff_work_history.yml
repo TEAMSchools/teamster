@@ -63,6 +63,8 @@ cubes:
         sql: staff_work_history_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: status_name
         description: >-
@@ -74,6 +76,8 @@ cubes:
         sql: status_name
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: status_reason
         description: >-
@@ -83,6 +87,8 @@ cubes:
         sql: status_reason
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: position_title
         description:
@@ -91,6 +97,8 @@ cubes:
         sql: position_title
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: job_code
         description:
@@ -98,6 +106,8 @@ cubes:
         sql: job_code
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: worker_type
         description:
@@ -106,6 +116,8 @@ cubes:
         sql: worker_type
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: department_name
         description: >-
@@ -115,6 +127,8 @@ cubes:
         sql: department_name
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: business_unit_name
         description: >-
@@ -124,6 +138,8 @@ cubes:
         sql: business_unit_name
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       # Degenerate FK to locations — descriptors come via the locations join.
       - name: work_location_key
@@ -133,6 +149,8 @@ cubes:
           no canonical mapping. Descriptors come via the locations join.
         sql: work_location_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: is_primary_position
         description: >-
@@ -142,6 +160,8 @@ cubes:
         sql: is_primary_position
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_management_position
         description:
@@ -149,6 +169,8 @@ cubes:
         sql: is_management_position
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: full_time_equivalency
         description: >-
@@ -157,6 +179,8 @@ cubes:
         sql: full_time_equivalency
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: effective_start_date
         description:
@@ -164,6 +188,8 @@ cubes:
         sql: CAST(effective_start_date AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
     measures:
       - name: count_employees
@@ -174,3 +200,5 @@ cubes:
         sql: staff_key
         type: count_distinct
         public: true
+        meta:
+          contains_pii: false

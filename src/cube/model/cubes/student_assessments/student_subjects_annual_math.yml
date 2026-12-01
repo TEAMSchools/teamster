@@ -15,12 +15,16 @@ cubes:
         type: string
         primary_key: true
         public: false
+        meta:
+          contains_pii: false
 
       - name: student_key
         description: FK to dim_students.
         sql: student_key
         type: string
         public: false
+        meta:
+          contains_pii: false
 
       - name: academic_year
         description: >-
@@ -28,12 +32,16 @@ cubes:
         sql: academic_year
         type: number
         public: false
+        meta:
+          contains_pii: true
 
       - name: discipline
         description: The subject of the row, ELA or Math. Part of the grain.
         sql: discipline
         type: string
         public: false
+        meta:
+          contains_pii: false
 
       - name: prior_year_state_test_proficiency
         description: >-
@@ -42,6 +50,8 @@ cubes:
         sql: prior_year_state_test_proficiency
         type: string
         public: false
+        meta:
+          contains_pii: true
 
       - name: is_prior_year_low_25
         description: >-
@@ -51,3 +61,5 @@ cubes:
         sql: is_prior_year_low_25
         type: boolean
         public: false
+        meta:
+          contains_pii: true

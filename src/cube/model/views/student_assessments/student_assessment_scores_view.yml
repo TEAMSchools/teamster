@@ -115,6 +115,7 @@ views:
           - credit_type
           - name: is_foundations
             meta:
+              contains_pii: false
               ai_context: >-
                 The only intervention signal on this view; there is no program-
                 or MTSS-tracking dimension. Treat it as course enrollment, not a
@@ -140,6 +141,7 @@ views:
         includes:
           - name: full_name
             meta:
+              contains_pii: true
               ai_context: >-
                 Stored Last, First. Resolve a name against staff_directory
                 before filtering; a zero-row result is not proof the teacher has
@@ -195,6 +197,7 @@ views:
           - region_key
           - name: grade_band
             meta:
+              contains_pii: false
               ai_context: >-
                 A grade_band filter is a school filter. For a student's grade,
                 use grade_level.
@@ -209,6 +212,7 @@ views:
         includes:
           - name: full_name
             meta:
+              contains_pii: true
               ai_context: >-
                 Stored Last, First. Resolve a name against staff_directory
                 before filtering; a zero-row result is not proof the head of

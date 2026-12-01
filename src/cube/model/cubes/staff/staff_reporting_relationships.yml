@@ -19,27 +19,37 @@ cubes:
         sql: staff_reporting_periods_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: staff_key
         description: FK to staff — the reportee.
         sql: staff_key
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: manager_staff_key
         description: FK to staff (via staff_manager alias) — the manager.
         sql: manager_staff_key
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: effective_start_date
         description: Start of the contiguous reporting-relationship period.
         sql: "CAST({CUBE}.effective_start_date AS TIMESTAMP)"
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: effective_end_date
         description: End of the contiguous reporting-relationship period.
         sql: "CAST({CUBE}.effective_end_date AS TIMESTAMP)"
         type: time
         public: true
+        meta:
+          contains_pii: true

@@ -56,6 +56,8 @@ cubes:
         sql: assessment_score_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: date_taken
         description: >-
@@ -66,6 +68,7 @@ cubes:
         type: time
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             A standalone date, not joined to the calendar. Do not use it to find
             the most recent diagnostic; administration_period covers that. To
@@ -92,11 +95,15 @@ cubes:
         sql: CAST({CUBE}.assessment_date_key AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: term_key
         description: FK to terms — the reporting quarter containing the score.
         sql: term_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: enrollment_resolution
         description: >-
@@ -107,6 +114,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Filter to subject_section for course- and section-level rollups.
 
@@ -130,6 +138,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             On Illuminate and Focus Assessments rows, a band can carry more than
             one label spelling; group by performance_band_label_number there.
@@ -152,6 +161,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Compare band numbers within one assessment and one response_type.
             There, prefer this number to proficiency_level text for grouping and
@@ -171,6 +181,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Compares across assessments, where band numbers do not. To see
             whether a student moved between bands on 2 assessments, compare
@@ -185,6 +196,8 @@ cubes:
         sql: "{CUBE}.is_far_below"
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_mastery
         description: >-
@@ -203,6 +216,7 @@ cubes:
         type: boolean
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             For i-Ready at or above grade level, filter proficiency_level to Mid
             or Above Grade Level instead. When reporting an Illuminate or Focus
@@ -220,6 +234,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Report a scale-score change separately for elementary and middle
             grades, and as a point difference, not a percent of the BOY score.
@@ -233,6 +248,8 @@ cubes:
         sql: percent_correct
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: response_type
         description: >-
@@ -247,6 +264,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Filter it on every query; default to overall unless a standard or
             group breakdown is asked for.
@@ -265,6 +283,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             For a standards rollup, merge the 2 spellings first: remove a dot
             only when it sits right before a trailing lowercase letter. Then
@@ -284,6 +303,8 @@ cubes:
         sql: response_type_description
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: response_type_root_description
         description: >-
@@ -297,6 +318,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Use it for a domain rollup on Illuminate rows only; on Focus
             Assessments rows it returns 1 row per subject.
@@ -314,6 +336,8 @@ cubes:
         sql: is_replacement
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       # Reads 2 joined cubes: the assessment's bucket_subject picks the
       # student's ELA or math bucket for the enrollment stint. Both sit on this
@@ -338,6 +362,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Values are Bucket 1 to Bucket 4. For a bucket's mastery rate, filter
             bucket and read pct_proficient. To leave out scores with no bucket,
@@ -365,6 +390,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             The goal the DDI Suite compares internal assessment mastery against.
             Compare it with pct_proficient at one grade, subject and module, or
@@ -390,6 +416,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             The school goal the DDI Suite compares internal assessment mastery
             against. Compare it with pct_proficient for one school, subject and
@@ -413,6 +440,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             The region goal the DDI Suite compares internal assessment mastery
             against. Compare it with pct_proficient for one region, subject and
@@ -437,6 +465,7 @@ cubes:
         type: boolean
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             The DDI Suite's Low 25 (FL) filter. Miami only, so an NJ filter on
             it returns no TRUE rows.
@@ -457,6 +486,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Prior-year proficiency, fixed for the school year, not the result of
             this assessment. For this assessment's own level, use
@@ -481,6 +511,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             The latest composite in the school year, not the one in force on the
             assessment date, so it can postdate the score it sits beside.
@@ -506,6 +537,7 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             For assessments actually sat use count_taken; for the population
             pct_proficient is computed over use count_scored.
@@ -526,6 +558,7 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             Use this for "how many assessments were taken".
 
@@ -541,6 +574,7 @@ cubes:
         type: count_distinct
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Heavier than the plain counts, and has timed out at standard grain;
             use count_taken there, and report it as assessments taken, not
@@ -559,6 +593,8 @@ cubes:
         filters:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
+        meta:
+          contains_pii: false
 
       # Exact count_distinct: non-additive, so proficiency_rollup cannot serve
       # it and every query using it reads the fact. Fast enough at standard
@@ -577,6 +613,7 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             Use this for "how many times was this assessed", with
             assessment_type filtered to 1 source: each source numbers its own
@@ -597,6 +634,7 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             Report it alongside pct_proficient whenever the rate carries weight;
             it is the n the rate rests on.
@@ -609,6 +647,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Use this for "how many were proficient" rather than multiplying
             pct_proficient by a count.
@@ -627,6 +666,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Filter assessment_type to illuminate before reporting it. There is
             no participation rate for Focus Assessments; say so rather than
@@ -645,6 +685,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Pair it with count_scored; never multiply it by count_assigned to
             get a proficient count.
@@ -665,6 +706,7 @@ cubes:
         filters:
           - sql: "{CUBE}.mastery_level IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             Group by mastery_level for the number of students at each level. A
             student with scores at 2 levels in the slice counts at both, so the
@@ -683,6 +725,8 @@ cubes:
         reduce_by:
           - mastery_level
         public: false
+        meta:
+          contains_pii: false
 
       - name: pct_students_at_level
         description: >-
@@ -697,6 +741,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Group by mastery_level and filter response_type to overall. The
             levels of a slice add to 100% only when each student has 1 score in
@@ -716,6 +761,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.mastery_level = 'Below'"
+        meta:
+          contains_pii: false
 
       - name: _count_students_far_below
         description: >-
@@ -726,6 +773,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.is_far_below"
+        meta:
+          contains_pii: false
 
       - name: pct_students_below
         description: >-
@@ -741,6 +790,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: &band_share_context >-
             Filter response_type to overall for a share of students by their
             overall score. With response_type open, a student counts as Below
@@ -760,6 +810,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: *band_share_context
 
       - name: _sum_percent_correct
@@ -769,6 +820,8 @@ cubes:
         sql: percent_correct
         type: sum
         public: false
+        meta:
+          contains_pii: false
 
       - name: _count_percent_correct
         description: >-
@@ -778,6 +831,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.percent_correct IS NOT NULL"
+        meta:
+          contains_pii: false
 
       - name: avg_percent_correct
         description: >-
@@ -790,6 +845,8 @@ cubes:
         sql: "{_sum_percent_correct} / NULLIF({_count_percent_correct}, 0)"
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: _sum_scale_score
         description: >-
@@ -798,6 +855,8 @@ cubes:
         sql: scale_score
         type: sum
         public: false
+        meta:
+          contains_pii: false
 
       - name: _count_scale_score
         description: >-
@@ -807,6 +866,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.scale_score IS NOT NULL"
+        meta:
+          contains_pii: false
 
       - name: avg_scale_score
         description: >-
@@ -818,6 +879,8 @@ cubes:
         sql: "{_sum_scale_score} / NULLIF({_count_scale_score}, 0)"
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: _sum_proficient_formative
         description: >-
@@ -830,6 +893,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.module_type} IN ('QA', 'MQQ', 'CRQ')"
+        meta:
+          contains_pii: false
 
       - name: _count_scored_formative
         description: >-
@@ -844,6 +909,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.module_type} IN ('QA', 'MQQ', 'CRQ')"
+        meta:
+          contains_pii: false
 
       # Built from additive primitives so pre-aggregations roll it up.
       - name: pct_proficient_formative
@@ -861,6 +928,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Not "all internal checkpoints". For that, build the rollup from the
             intended module types and flag the pooling choice as an open
@@ -877,6 +945,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.module_type} = 'CRQ'"
+        meta:
+          contains_pii: false
 
       - name: _count_scored_crq
         description: >-
@@ -891,6 +961,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.module_type} = 'CRQ'"
+        meta:
+          contains_pii: false
 
       - name: pct_proficient_crq
         description: >-
@@ -903,6 +975,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       # Goal measures follow the DDI Suite workbook: the highest goal in the
       # slice against the slice's proficiency rate. None of them is in
@@ -914,6 +988,8 @@ cubes:
         sql: "{grade_goal_differentiated}"
         type: max
         public: false
+        meta:
+          contains_pii: false
 
       - name: _max_school_goal_differentiated
         description: >-
@@ -922,6 +998,8 @@ cubes:
         sql: "{school_goal_differentiated}"
         type: max
         public: false
+        meta:
+          contains_pii: false
 
       - name: _max_region_goal_differentiated
         description: >-
@@ -930,6 +1008,8 @@ cubes:
         sql: "{region_goal_differentiated}"
         type: max
         public: false
+        meta:
+          contains_pii: false
 
       - name: grade_goal_distance
         description: >-
@@ -943,6 +1023,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: school_goal_distance
         description: >-
@@ -956,6 +1038,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: region_goal_distance
         description: >-
@@ -969,6 +1053,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: grade_goal_status
         description: >-
@@ -987,6 +1073,9 @@ cubes:
           END
         type: string
         public: true
+        # Hand tag: compares two aggregate measures, so it labels a group.
+        meta:
+          contains_pii: false
 
     pre_aggregations:
       # Rollup on the additive proficiency primitives. A rollup serves a query

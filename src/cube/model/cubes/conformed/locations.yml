@@ -29,6 +29,8 @@ cubes:
         sql: location_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: region_key
         description: >-
@@ -38,6 +40,8 @@ cubes:
           to KIPP_TAF.
         sql: region_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: head_of_school_staff_key
         description: >-
@@ -52,6 +56,8 @@ cubes:
           active.
         sql: head_of_school_staff_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: school_leader_staff_key
         description: >-
@@ -61,6 +67,8 @@ cubes:
           today's leader. Null for campus rows and while the seat is vacant.
         sql: school_leader_staff_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: operations_director_staff_key
         description: >-
@@ -71,6 +79,8 @@ cubes:
           the seat is vacant.
         sql: operations_director_staff_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: school_id
         description: >-
@@ -82,18 +92,24 @@ cubes:
         sql: school_id
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: location_name
         description: Canonical location name.
         sql: "{CUBE}.`name`"
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: abbreviation
         description: Short display name for the location.
         sql: abbreviation
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: grade_band
         description: >-
@@ -105,6 +121,7 @@ cubes:
         meta:
           # Shared with staff_directory, which has no grade_level; the student
           # views add the grade_level pointer in their own overrides.
+          contains_pii: false
           ai_context: >-
             A grade_band filter is a school filter.
 
@@ -113,12 +130,16 @@ cubes:
         sql: campus
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: is_campus
         description:
           TRUE if this location record represents a campus-level entity.
         sql: is_campus
         type: boolean
+        meta:
+          contains_pii: false
 
       - name: city
         description:
@@ -126,3 +147,5 @@ cubes:
         sql: city
         type: string
         public: true
+        meta:
+          contains_pii: false

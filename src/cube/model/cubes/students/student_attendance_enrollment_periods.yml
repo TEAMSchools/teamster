@@ -43,6 +43,8 @@ cubes:
         type: string
         primary_key: true
         public: false
+        meta:
+          contains_pii: false
 
       - name: period_type
         description: >-
@@ -55,6 +57,8 @@ cubes:
         sql: period_type
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: period_start_date
         description: >-
@@ -64,6 +68,8 @@ cubes:
         sql: CAST(period_start_date_key AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: period_start_membership_date
         description: >-
@@ -76,6 +82,8 @@ cubes:
         sql: CAST({CUBE}.period_start_membership_date_key AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: period_end_date
         description: >-
@@ -87,6 +95,8 @@ cubes:
         sql: CAST(period_end_date_key AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: academic_year
         description: >-
@@ -98,6 +108,8 @@ cubes:
         sql: academic_year
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: academic_year_label
         description: >-
@@ -110,6 +122,8 @@ cubes:
           CAST({CUBE}.academic_year + 1 AS STRING))
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: ada_tier
         description: >-
@@ -123,6 +137,8 @@ cubes:
         sql: ada_tier
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_chronically_absent
         description: >-
@@ -134,6 +150,8 @@ cubes:
         sql: is_chronically_absent
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_truant
         description: >-
@@ -149,6 +167,8 @@ cubes:
         sql: is_truant
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: n_membership_days_ytd
         description: >-
@@ -159,6 +179,8 @@ cubes:
         sql: n_membership_days_ytd
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: n_present_days_ytd
         description: >-
@@ -172,6 +194,8 @@ cubes:
         sql: n_present_days_ytd
         type: number
         public: true
+        meta:
+          contains_pii: true
 
     measures:
       - name: count_students
@@ -190,6 +214,8 @@ cubes:
         sql: "{student_school_enrollments.student_key}"
         type: count_distinct
         public: true
+        meta:
+          contains_pii: false
 
       - name: count_students_measured
         description: >-
@@ -206,6 +232,8 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.n_membership_days_ytd > 0"
+        meta:
+          contains_pii: false
 
       - name: count_chronically_absent
         description: >-
@@ -219,6 +247,8 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.is_chronically_absent"
+        meta:
+          contains_pii: false
 
       - name: pct_chronically_absent
         description: >-
@@ -239,6 +269,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: _count_tier_1_2
         sql: "{student_school_enrollments.student_key}"
@@ -246,6 +278,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.ada_tier IN ('Tier 1', 'Tier 2')"
+        meta:
+          contains_pii: false
 
       - name: pct_tier_1_2
         description: >-
@@ -262,6 +296,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: _count_tier_3
         sql: "{student_school_enrollments.student_key}"
@@ -269,6 +305,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.ada_tier = 'Tier 3'"
+        meta:
+          contains_pii: false
 
       - name: pct_tier_3
         description: >-
@@ -285,6 +323,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: count_truants
         description: >-
@@ -306,6 +346,8 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.is_truant"
+        meta:
+          contains_pii: false
 
       - name: pct_truant
         description: >-
@@ -325,3 +367,5 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false

@@ -18,6 +18,8 @@ cubes:
         sql: assessment_goal_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: grade_goal
         description: >-
@@ -26,6 +28,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: school_goal
         description: >-
@@ -34,6 +38,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: region_goal
         description: >-
@@ -42,6 +48,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: organization_goal
         description: >-
@@ -50,6 +58,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: grade_band_goal
         description: >-
@@ -58,6 +68,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: assessment_band_goal
         description: >-
@@ -66,6 +78,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: quarterly_assessment_goal
         description: >-
@@ -77,3 +91,5 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
