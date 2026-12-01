@@ -347,8 +347,9 @@ seen before the window; leave it out of the report.
   blocked run). These are blocking data-quality failures.
 - **`inWindow_warn`** entries → Emerging Issues, grouped by check name. The
   `avro_schema_valid` checks belong here — surface the affected asset list and
-  the `extras` metadata; recommend either schema update (real new fields) or
-  allowlist (vendor positional fillers).
+  the `extras` metadata; recommend declaring each extra in the library Pydantic
+  model. The check already skips `filler_<number>` extras when the schema has a
+  `filler` field (_Avro schema validation_ in `src/teamster/CLAUDE.md`).
 - **`stale_error` / `stale_warn`** entries → Emerging Issues, labeled stale with
   last-run timestamp. Treat the same way you'd treat a stale error group:
   cleanup candidate, not active incident.
