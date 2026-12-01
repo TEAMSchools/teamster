@@ -1,15 +1,28 @@
 models:
   - name: rpt_tableau__enrollment_all_year
     description: >-
-      Distinct students enrolled at any point in an academic year, for the "All
-      year" preset on the enrollment dashboard. One row per academic year,
-      aggregation level, region, school, grade, self-contained flag, special
-      education code, English learner flag, meal eligibility, out-of-district
-      flag and district of residence code. A student counts once per row, so a
-      student who changed schools counts once at the region and network levels
-      and once at each school. The levels cannot be summed into each other: a
-      region row is not the sum of its school rows, and a network row is not the
-      sum of its region rows. No row describes a single student.
+      Students enrolled at any point in an academic year, for the "All year"
+      preset on the enrollment dashboard. One row per academic year, aggregation
+      level, region, school, grade, self-contained flag, special education code,
+      English learner flag, meal eligibility, out-of-district flag and district
+      of residence code. Within one level every student counts exactly once,
+      with the statuses and residence of their latest stint in that level's
+      scope (the school and grade, the school, the region, or the whole year;
+      latest entry date first, ties broken by stint key). A level's rows
+      therefore sum to its distinct students, per school and grade, per school,
+      per region or for the network. A student who changed schools counts once
+      at the region and network levels and once at each school, so the levels
+      still cannot be summed into each other: a region row is not the sum of its
+      school rows, and a network row is not the sum of its region rows. Rows are
+      group totals with no student identifiers, but at full detail many rows
+      cover a single student, and no small-cell suppression is applied.
+    config:
+      meta:
+        standard_exempt:
+          A5: >-
+            The rn_* picks are the business rule, not a dedup — one status
+            combination per student per level, from their latest stint in that
+            level's scope.
     columns:
       - name: enrollment_all_year_key
         data_type: string
@@ -53,45 +66,49 @@ models:
       - name: is_self_contained
         data_type: boolean
         description: >-
-          Whether the stints are in a self-contained special education program
-          this school year. Null for Miami, which has no source for it.
+          Whether the latest stint in the level's scope is in a self-contained
+          special education program this school year. Null for Miami, which has
+          no source for it.
 
       - name: special_education_code
         data_type: string
         description: >-
-          New Jersey special education code of the stints. Null for Miami and
-          for stints with no IEP span.
+          New Jersey special education code of the latest stint in the level's
+          scope. Null for Miami and for stints with no IEP span.
 
       - name: is_ell
         data_type: boolean
         description: >-
-          Whether the stints were classified as English learners during the
-          stint.
+          Whether the student was classified as an English learner during the
+          latest stint in the level's scope.
 
       - name: meal_eligibility
         data_type: string
         description: >-
-          Meal eligibility category of the stints. Values F (Free), R (Reduced),
-          FDC (Free Direct Certification), P (Paid), Unknown. Null when a stint
-          has no meal span.
+          Meal eligibility category of the latest stint in the level's scope.
+          Values F (Free), R (Reduced), FDC (Free Direct Certification), P
+          (Paid), Unknown. Null when that stint has no meal span.
 
       - name: is_out_of_district
         data_type: boolean
         description: >-
-          Whether the stints are special education out-of-district placements
-          for the year. Not the same as living outside the district.
+          Whether the latest stint in the level's scope is a special education
+          out-of-district placement for the year. Not the same as living outside
+          the district.
 
       - name: resident_district_code
         data_type: string
         description: >-
-          New Jersey district of residence code of the stints. Unknown when the
-          stint has no code, and for every Miami stint.
+          New Jersey district of residence code of the latest stint in the
+          level's scope. Unknown when that stint has no code, and for every
+          Miami stint.
 
       - name: n_students
         data_type: int64
         description: >-
-          Distinct students with at least one stint on the row in the academic
-          year, whether or not they are still enrolled.
+          Students whose latest stint in the level's scope carries the row's
+          school, grade, statuses and residence, whether or not they are still
+          enrolled. Each student counts on one row per level.
 
 unit_tests:
   - name: unit_rpt_tableau__enrollment_all_year_school_change

@@ -21,6 +21,27 @@ with
             s.meal_eligibility,
 
             r.`name` as region_name,
+
+            row_number() over (
+                partition by
+                    e.academic_year, e.location_key, e.grade_level, e.student_key
+                order by e.entry_date_key desc, e.student_enrollment_key desc
+            ) as rn_school_grade,
+
+            row_number() over (
+                partition by e.academic_year, e.location_key, e.student_key
+                order by e.entry_date_key desc, e.student_enrollment_key desc
+            ) as rn_school,
+
+            row_number() over (
+                partition by e.academic_year, r.`name`, e.student_key
+                order by e.entry_date_key desc, e.student_enrollment_key desc
+            ) as rn_region,
+
+            row_number() over (
+                partition by e.academic_year, e.student_key
+                order by e.entry_date_key desc, e.student_enrollment_key desc
+            ) as rn_network,
         from stints as st
         inner join
             {{ ref("dim_student_enrollments") }} as e
@@ -32,7 +53,7 @@ with
         inner join {{ ref("dim_regions") }} as r on l.region_key = r.region_key
     ),
 
-    counts as (
+    level_students as (
         select
             academic_year,
             region_name,
@@ -44,64 +65,98 @@ with
             meal_eligibility,
             is_out_of_district,
             resident_district_code,
+            student_key,
 
-            count(distinct student_key) as n_students,
-
-            case
-                when grouping(grade_level) = 0
-                then 'school_grade'
-                when grouping(location_key) = 0
-                then 'school'
-                when grouping(region_name) = 0
-                then 'region'
-                else 'network'
-            end as aggregation_level,
+            'school_grade' as aggregation_level,
         from student_stints
+        where rn_school_grade = 1
+
+        union all
+
+        select
+            academic_year,
+            region_name,
+            location_key,
+            cast(null as int64) as grade_level,
+            is_self_contained,
+            special_education_code,
+            is_ell,
+            meal_eligibility,
+            is_out_of_district,
+            resident_district_code,
+            student_key,
+
+            'school' as aggregation_level,
+        from student_stints
+        where rn_school = 1
+
+        union all
+
+        select
+            academic_year,
+            region_name,
+            cast(null as string) as location_key,
+            cast(null as int64) as grade_level,
+            is_self_contained,
+            special_education_code,
+            is_ell,
+            meal_eligibility,
+            is_out_of_district,
+            resident_district_code,
+            student_key,
+
+            'region' as aggregation_level,
+        from student_stints
+        where rn_region = 1
+
+        union all
+
+        select
+            academic_year,
+            cast(null as string) as region_name,
+            cast(null as string) as location_key,
+            cast(null as int64) as grade_level,
+            is_self_contained,
+            special_education_code,
+            is_ell,
+            meal_eligibility,
+            is_out_of_district,
+            resident_district_code,
+            student_key,
+
+            'network' as aggregation_level,
+        from student_stints
+        where rn_network = 1
+    ),
+
+    counts as (
+        select
+            academic_year,
+            aggregation_level,
+            region_name,
+            location_key,
+            grade_level,
+            is_self_contained,
+            special_education_code,
+            is_ell,
+            meal_eligibility,
+            is_out_of_district,
+            resident_district_code,
+
+            count(student_key) as n_students,
+        from level_students
         group by
-            grouping sets (
-                (
-                    academic_year,
-                    region_name,
-                    location_key,
-                    grade_level,
-                    is_self_contained,
-                    special_education_code,
-                    is_ell,
-                    meal_eligibility,
-                    is_out_of_district,
-                    resident_district_code
-                ),
-                (
-                    academic_year,
-                    region_name,
-                    location_key,
-                    is_self_contained,
-                    special_education_code,
-                    is_ell,
-                    meal_eligibility,
-                    is_out_of_district,
-                    resident_district_code
-                ),
-                (
-                    academic_year,
-                    region_name,
-                    is_self_contained,
-                    special_education_code,
-                    is_ell,
-                    meal_eligibility,
-                    is_out_of_district,
-                    resident_district_code
-                ),
-                (
-                    academic_year,
-                    is_self_contained,
-                    special_education_code,
-                    is_ell,
-                    meal_eligibility,
-                    is_out_of_district,
-                    resident_district_code
-                )
-            )
+            academic_year,
+            aggregation_level,
+            region_name,
+            location_key,
+            grade_level,
+            is_self_contained,
+            special_education_code,
+            is_ell,
+            meal_eligibility,
+            is_out_of_district,
+            resident_district_code
     )
 
 select
