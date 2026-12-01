@@ -1,24 +1,28 @@
+# Autopilot bills spot pods by their requests, so requests sit just above the
+# per-pod floor (50m CPU / 52 MiB, CPU:memory ratio 1:1 to 1:6.5) and limits
+# leave room to burst.
+
 # This section of values is for 1Password Connect API and Sync Configuration
 connect:
   # The 1Password Connect API Specific Values
   api:
     resources:
       requests:
-        cpu: 250m
-        memory: 0.5Gi
+        cpu: 40m
+        memory: 128Mi
       limits:
-        cpu: 500m
-        memory: 1.0Gi
+        cpu: 250m
+        memory: 256Mi
 
   # The 1Password Connect Sync Specific Values
   sync:
     resources:
       requests:
-        cpu: 250m
-        memory: 0.5Gi
+        cpu: 10m
+        memory: 32Mi
       limits:
-        cpu: 500m
-        memory: 1.0Gi
+        cpu: 100m
+        memory: 128Mi
 
   # Node selector stanza for the Connect pod
   nodeSelector:
@@ -36,11 +40,11 @@ operator:
   # The resources requests/limits for the 1Password Operator pod
   resources:
     requests:
-      cpu: 250m
-      memory: 0.5Gi
+      cpu: 50m
+      memory: 64Mi
     limits:
-      cpu: 500m
-      memory: 1.0Gi
+      cpu: 250m
+      memory: 256Mi
 
   # Node selector stanza for the Operator pod
   nodeSelector:
