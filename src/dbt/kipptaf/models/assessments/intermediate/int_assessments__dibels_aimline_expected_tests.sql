@@ -170,9 +170,7 @@ with
             ) as measure_name_code_trajectory_status,
             coalesce(pm.aimline_category, 'Not Tested') as aimline_category,
 
-            concat(
-                e.admin_season, ': R', cast(e.round_number as string)
-            ) as expected_round_label,
+            format('%s: R%d', e.admin_season, e.round_number) as expected_round_label,
 
             if(
                 a.measure_standard is null, 'Not Tested', 'Tested'
@@ -235,7 +233,7 @@ with
                     )
                 ) over (partition by s.academic_year, s.region, e.grade),
                 'Current',
-                concat(e.admin_season, ': R', cast(e.round_number as string))
+                format('%s: R%d', e.admin_season, e.round_number)
             ) as expected_round_selection,
 
             string_agg(
