@@ -1,7 +1,8 @@
 with
     candidates_subject as (
         select
-            s.powerschool_student_number,
+            s.student_number,
+            s.source,
             s.canonical_assessment_id,
             s.academic_year,
             s.administration_period,
@@ -16,6 +17,8 @@ with
             ce.cc_dateleft,
             ce.powerschool_school_id,
             ce.region,
+            ce.enrollment_academic_year,
+            ce.grade_level,
 
             1 as tier,
 
@@ -23,9 +26,9 @@ with
         from {{ ref("int_assessments__score_anchors") }} as s
         inner join
             {{ ref("int_assessments__course_enrollments") }} as ce
-            on s.powerschool_student_number = ce.powerschool_student_number
+            on s.student_number = ce.student_number
             and s._dbt_source_project = ce._dbt_source_project
-            and s.subject_area = ce.illuminate_subject_area
+            and s.subject_area = ce.subject_area
             and s.anchor_date >= ce.cc_dateenrolled
             and s.anchor_date < ce.cc_dateleft
             -- only sections with a real course-enrollment row resolve to a
@@ -60,7 +63,8 @@ with
 
     candidates_discipline as (
         select
-            s.powerschool_student_number,
+            s.student_number,
+            s.source,
             s.canonical_assessment_id,
             s.academic_year,
             s.administration_period,
@@ -75,6 +79,8 @@ with
             ce.cc_dateleft,
             ce.powerschool_school_id,
             ce.region,
+            ce.enrollment_academic_year,
+            ce.grade_level,
 
             2 as tier,
 
@@ -82,7 +88,7 @@ with
         from scores_unresolved as s
         inner join
             {{ ref("int_assessments__course_enrollments") }} as ce
-            on s.powerschool_student_number = ce.powerschool_student_number
+            on s.student_number = ce.student_number
             and s._dbt_source_project = ce._dbt_source_project
             and s.discipline = ce.discipline
             and s.anchor_date >= ce.cc_dateenrolled
@@ -93,7 +99,8 @@ with
 
     candidates_homeroom as (
         select
-            s.powerschool_student_number,
+            s.student_number,
+            s.source,
             s.canonical_assessment_id,
             s.academic_year,
             s.administration_period,
@@ -108,6 +115,8 @@ with
             ce.cc_dateleft,
             ce.powerschool_school_id,
             ce.region,
+            ce.enrollment_academic_year,
+            ce.grade_level,
 
             3 as tier,
 
@@ -115,7 +124,7 @@ with
         from scores_unresolved as s
         inner join
             {{ ref("int_assessments__course_enrollments") }} as ce
-            on s.powerschool_student_number = ce.powerschool_student_number
+            on s.student_number = ce.student_number
             and s._dbt_source_project = ce._dbt_source_project
             and ce.courses_credittype = 'HR'
             and s.anchor_date >= ce.cc_dateenrolled
@@ -154,7 +163,8 @@ with
 
     resolved as (
         select
-            powerschool_student_number,
+            student_number,
+            source,
             canonical_assessment_id,
             academic_year,
             administration_period,
@@ -167,12 +177,15 @@ with
             cc_source_project,
             powerschool_school_id,
             region,
+            enrollment_academic_year,
+            grade_level,
         from all_candidates_ranked
         where rn = 1
     )
 
 select
-    powerschool_student_number,
+    student_number,
+    source,
     canonical_assessment_id,
     academic_year,
     administration_period,
@@ -188,6 +201,8 @@ select
     -- date of every score row sharing that grain.
     powerschool_school_id,
     region,
+    enrollment_academic_year,
+    grade_level,
 
     {{ dbt_utils.generate_surrogate_key(["cc_dcid", "cc_source_project"]) }}
     as student_section_enrollment_key,

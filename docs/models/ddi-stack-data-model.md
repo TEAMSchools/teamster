@@ -4,9 +4,10 @@
 
 The DDI (data-driven instruction) stack turns internal Illuminate assessment
 results into the dashboards, report-card feeds and planning sheets KTAF's NJ
-regions run their assessment cycle on. Achievement directors enter assessments
-in Illuminate and tag them in an AppSheet app; teachers administer and score
-them; the stack fans the results out to:
+regions run their assessment cycle on; from SY26-27 on it also carries Miami's
+Focus Apex results. Achievement directors enter assessments in Illuminate and
+tag them in an AppSheet app; teachers administer and score them; the stack fans
+the results out to:
 
 - the **DDI Suite** Tableau workbook (two extracts: the assessment dashboard and
   the weekly DDI dashboard),
@@ -20,9 +21,11 @@ them; the stack fans the results out to:
   `student_assessment_scores_view`).
 
 "Internal assessment" here means an Illuminate assessment someone tagged in the
-AppSheet — the tag is literally what makes it internal (see Terms). The stack
-covers the three NJ regions. Miami's final year on it is SY25-26; Miami returns
-when Focus assessment data is ingested, and there is no interim exception.
+AppSheet — the tag is literally what makes it internal — or a Miami Focus Apex
+assessment, which is internal tagged or not (see Terms). The stack covers the
+three NJ regions through Illuminate. Miami's Illuminate data ends with SY25-26;
+from SY26-27 on, Miami's Focus Apex assessments enter the same internal branch
+(the scaffold and the response rollup), with rows only for students who tested.
 
 Owner: Anthony Walters, Director, Data. Marya Shukla owns assessment-tagging
 quality control in the AppSheet and the standard-domains lookup; achievement
@@ -92,7 +95,10 @@ A new score therefore reaches a consumer only after:
 3. The consumer refreshes: the DDI Suite Tableau extracts at 1am and 6pm daily
    plus Friday 4pm (exposure `ddi_suite` cron, Dagster-owned); the DeansList
    SFTP extracts at 1:25am daily; Cube's `proficiency_rollup` pre-aggregation
-   daily.
+   within about 30 minutes plus one partition build of each scores-fact rebuild,
+   for the quarterly partitions from July 1 of the previous school year on.
+   Older partitions are frozen and need a manual rebuild in Cube Cloud after a
+   historical backfill.
 
 ## Terms
 
@@ -100,22 +106,28 @@ A new score therefore reaches a consumer only after:
   surfaced as `is_normed_scope`): an Illuminate assessment with a row in the
   AppSheet Illuminate Assessments Extension. The flag is
   `if(iae.assessment_id is not null, ...)` in
-  `int_assessments__assessments_members`. Untagged assessments still flow
-  through the scaffold's non-internal branch into
+  `int_assessments__assessments_members`. Its Focus Apex branch (Miami, SY26-27
+  on) sets the flag true for every Apex assessment, tagged or not; the tag
+  supplies an Apex assessment's module fields. Untagged Illuminate assessments
+  still flow through the scaffold's non-internal branch into
   `rpt_tableau__assessment_dashboard`, so the Assessment Dashboard worksheet can
   analyze every Illuminate assessment — but the Module Dashboard and DKI
-  worksheets display only normed (tagged) assessments, and the canonical
-  grouping, the report-card feeds and the star's internal branch use only tagged
-  ones. An untagged assessment is otherwise invisible to every consumer below
-  except the raw Illuminate intermediates.
+  worksheets display only normed assessments: tagged Illuminate ones and every
+  Apex one. For Illuminate, the canonical grouping, the report-card feeds and
+  the star's internal branch use only tagged ones. An untagged Illuminate
+  assessment is otherwise invisible to every consumer below except the raw
+  Illuminate intermediates.
 - **Canonical assessment** (`canonical_assessment_id`): internal assessments are
-  created once per region/variant in Illuminate, so members that share
+  created as several Illuminate copies when one assessment is too big for one
+  (multi-part assessments), so within each region tagged in `regions_assessed`,
+  members that share
   `(academic_year, scope, subject_area, module_code, grade_level_id)` are
-  grouped, and the lowest member `assessment_id` names the group. Miami-only
-  Florida copies (AppSheet `regions_assessed` exactly `Miami`) group separately,
-  so New Jersey rows never inherit a Florida title or date. Non-internal
-  assessments are their own canonical. Known defect: inconsistent SY25-26
-  tagging destabilizes the grouping
+  grouped, and the lowest member `assessment_id` names the group. Groups never
+  span regions: a copy tagged for 2 regions sits in 2 groups, one per region,
+  and each region keeps its own title, date and band set. Miami-only Florida
+  copies (AppSheet `regions_assessed` exactly `Miami`) also group apart.
+  Non-internal and Apex assessments are their own canonical. Known defect:
+  inconsistent SY25-26 tagging destabilizes the grouping
   ([#5654](https://github.com/TEAMSchools/teamster/issues/5654)).
 - **Scope**: Illuminate's assessment category (decoded from `dna_scopes`) — Unit
   Assessment ("UA"), Cumulative Review Quizzes ("CRQ"), Cold Read Quizzes, Sight
@@ -190,13 +202,22 @@ A new score therefore reaches a consumer only after:
   443-472 are on the dlt schedules; the 16 enabled stubs below 443 never sync,
   so their data is frozen (known issue). Owned by the data team; assessment
   content is owned by the achievement directors who build it.
+- **Focus Apex** (Miami, SY26-27 on): `int_focus__apex_assessments` supplies the
+  assessment catalog to `int_assessments__assessments_members`, and
+  `int_focus__apex_results` tells the scaffold who tested and supplies the
+  scores and performance bands to the response rollup. The scaffold builds Apex
+  rows from the results alone, one per student who tested, so Apex has no
+  assigned-but-not-taken rows.
 - **The AppSheet Illuminate Assessments Extension**: the tagging app writes a
   BigQuery table read as
-  `stg_google_appsheet__illuminate_assessments_extension`. The app's item list
-  comes back out of the warehouse as `rpt_appsheet__assessments`, so the loop
-  is: catalog feed → staff tag in the app → tags land in BigQuery → tags drive
-  everything. Marya Shukla runs QC; achievement directors tag their own
-  assessments.
+  `stg_google_appsheet__illuminate_assessments_extension`, keyed on `source`
+  (`illuminate` or `apex`) plus `assessment_id`, since the two systems' ids
+  collide. The app links the two tables on `assessment_key`, those two values
+  joined with a hyphen (`apex-123`). The app's item list comes back out of the
+  warehouse as `rpt_appsheet__assessments`, Miami's Focus Assessments included,
+  so the loop is: catalog feed → staff tag in the app → tags land in BigQuery →
+  tags drive everything. Marya Shukla runs QC; achievement directors tag their
+  own assessments.
 - **The Assessments lookup spreadsheet** (ask the data team for it): one
   spreadsheet, five named ranges, five staging models — `standard_domains`
   (Marya Shukla), `academic_goals`, `course_subject_crosswalk`,
@@ -234,9 +255,10 @@ the owner's walkthrough or a workbook download.
 ### rpt_tableau__assessment_dashboard
 
 - **What it shows**: Illuminate assessment response rows (overall, standard and
-  group level) joined to enrollment, course/teacher and student-subject context.
-  Carries every Illuminate assessment, tagged or not, with `is_normed_scope`
-  marking the tagged ones; drives the Assessment Dashboard worksheet (all
+  group level), plus Miami's Focus Apex rows from SY26-27 on, joined to
+  enrollment, course/teacher and student-subject context. Carries every
+  Illuminate assessment, tagged or not, with `is_normed_scope` marking the
+  tagged ones and every Apex row; drives the Assessment Dashboard worksheet (all
   assessments) and the Module Dashboard worksheet (normed only).
 - **Grain**: student x response record; the course join is pinned to one section
   per subject (`rn_student_year_illuminate_subject_desc = 1`), yet prod shows
@@ -248,11 +270,45 @@ the owner's walkthrough or a workbook download.
 - **Worth knowing**:
   - Population: `rn_year = 1`, `grade_level != 99`, current and prior academic
     year only.
-  - Miami holds **zero rows in prod** in every year (measured 2026-10-02): the
-    rollup still carries Miami AY2025 responses, but none survive this model's
-    enrollment join after the Focus cutover.
+  - Miami rows from SY26-27 on are Focus Apex assessments. Focus Apex holds a
+    row only for a student who tested, so Miami has no assigned-but-not-taken
+    rows and its Module Dashboard completion reads about 100%.
   - `power_standard_goal`, `is_power_standard`, `standard_domain` are hardcoded
     null — retired fields kept so the workbook's field list does not break.
+  - Module Dashboard completion is computed in the workbook. An assignment is
+    one student and one assessment: its `overall` row when taken, its
+    null-`response_type` row when not. An assignment is counted once its
+    `administered_at` is today or earlier, and taken when its `overall` row has
+    a `percent_correct`. Completion is taken over counted assignments, counted
+    distinctly per student and assessment, in a cell of academic year, school,
+    subject area, module type, module number, replacement flag and heatmap
+    column. An assessment not yet due has no counted assignments, so its
+    completion is null. The `% Completion` filter is saved cleared (all values,
+    nulls included), so by default every cell with a score shows, including one
+    for an assessment not yet due. Once a user sets a range, the filter hides
+    cells below it and every cell whose completion is null.
+  - The Module Dashboard reads the null-`response_type` rows only for
+    completion. On the sheets that use the completion calcs, the `response_type`
+    filter still shows only the `overall` rows, but as an ordinary filter rather
+    than a context filter, so the `FIXED` completion calcs see the not-taken
+    rows. Where a mark covers several cells (the summary row, the Assessments
+    Over Time tooltip), completion is pooled: taken over counted across those
+    cells. A cell where nobody has a score shows no mark and is left out of a
+    pooled number. An untagged assessment has no not-taken rows; one with no
+    `administered_at` is never counted as due, so its completion is null. The
+    Assessment Dashboard does not display completion.
+  - Completion counts every assigned student in the cell, so it does not change
+    with the student-group filters. A pooled number covers the cells on screen:
+    every cell by default, or only the cells inside the range a user sets on the
+    completion filter. Completion depends on the extract being refreshed: an
+    assessment that has come due counts against completion until its scores are
+    in the extract.
+  - The Module Dashboard's `Heatmap Columns` control puts either grade level or,
+    for grades 9 to 12, the assessment's `subject_area` across the top of its
+    two heatmaps; grades K to 8 keep their grade either way. The control is
+    workbook-wide, so in Course Subject mode a high school's completion cell is
+    one subject across all its grades on every sheet that shows completion or is
+    filtered by it.
 
 ### rpt_tableau__ddi_dashboard
 
@@ -270,13 +326,20 @@ the owner's walkthrough or a workbook download.
 - **Grain**: three unioned branches — ES/MS (grades 0-8) and HS (9-12) at
   student x week x response row; walkthrough rows at observation-row grain with
   student columns nulled and staff overloaded into them (`student_name` is the
-  staff member, `subject_area` is their microgoals, `response_type` is the
-  literal `walkthrough`). No uniqueness test (known issue).
+  staff member, `subject_area` is their assigned Grow goals, microgoals and
+  look-fors, `response_type` is the literal `walkthrough`). No uniqueness test
+  (known issue).
 - **Reads**: `int_extracts__student_enrollments_weeks`,
   `int_assessments__response_rollup`, the standard-domains and QBLs sheets,
-  `int_assessments__academic_goals`, courses, the iReady lesson union, and the
-  SchoolMint Grow/performance-management chain.
+  `int_assessments__academic_goals`, `int_assessments__module_goal_rules`,
+  courses, the iReady lesson union, and the SchoolMint
+  Grow/performance-management chain.
 - **Worth knowing**:
+  - `grade_goal`, `school_goal` and `region_goal` are the plain academic goals
+    lookup values. `grade_goal_differentiated`, `school_goal_differentiated` and
+    `region_goal_differentiated` apply, in order, a fixed goal from the Module
+    Goal Rules tab, the Academic Goals tab's QA goal on QA and CRQ modules, and
+    the raw goal plus a rule's offset.
   - Eligibility is enrollment as of the week end (`is_enrolled_week_end`,
     `enroll_status in (0, 2, 3)`), not current status — pinning to
     `enroll_status = 0` retroactively erased withdrawn students' history
@@ -429,8 +492,10 @@ What the Illuminate branch contributes:
   Illuminate rows is the join path
   `assessment_administration_key -> dim_assessment_administrations.assessment_key -> dim_assessments.type = 'illuminate'`.
 - The public surface is `student_assessment_scores_view`, row-level-secured per
-  viewer; its `proficiency_rollup` pre-aggregation refreshes daily, which is why
-  the intraday star rebuilds are invisible in Cube.
+  viewer; its `proficiency_rollup` pre-aggregation picks up each star rebuild
+  within about 30 minutes plus one partition build, for the quarterly partitions
+  from July 1 of the previous school year on. Filter `assessment_date` rather
+  than `date_day` for date ranges: it prunes the month-partitioned scores fact.
 
 ## Supporting models
 
@@ -458,20 +523,21 @@ here moves those consumers too):
 
 ## Inputs (hand-maintained)
 
-| Input                              | Maintainer            | Feeds                                                | Update rhythm                            |
-| ---------------------------------- | --------------------- | ---------------------------------------------------- | ---------------------------------------- |
-| AppSheet assessment tagging        | ADs; QC: Marya Shukla | everything (`is_internal_assessment`)                | frequent; turned over every year         |
-| Standard domains named range       | Marya Shukla          | report-card domains, DDI dashboard                   | largely static                           |
-| Academic goals named range         | data team             | goals on the DDI dashboard, `dim_assessment_goals`   | once a year in theory, several each fall |
-| Course subject crosswalk           | data team             | `int_assessments__course_enrollments`, `dim_courses` | annual audit (below)                     |
-| Vendor subject crosswalk           | data team             | state/vendor branches of the star                    | rare                                     |
-| QBLs / Power Standards named range | nobody (retired)      | `rpt_tableau__ddi_dashboard.is_qbl` ([#5656])        | none                                     |
+| Input                              | Maintainer            | Feeds                                                                                      | Update rhythm                            |
+| ---------------------------------- | --------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| AppSheet assessment tagging        | ADs; QC: Marya Shukla | everything (`is_internal_assessment`)                                                      | frequent; turned over every year         |
+| Standard domains named range       | Marya Shukla          | report-card domains, DDI dashboard                                                         | largely static                           |
+| Academic goals named range         | data team             | goals on the DDI dashboard, `dim_assessment_goals`                                         | once a year in theory, several each fall |
+| Module goal rules named range      | data team, with T&L   | `*_goal_differentiated` on the DDI dashboard                                               | when T&L change an ET, CRQ or TP rule    |
+| Course subject crosswalk           | data team             | `int_assessments__course_enrollments`, `dim_courses`, `int_assessments__module_goal_rules` | annual audit (below)                     |
+| Vendor subject crosswalk           | data team             | state/vendor branches of the star                                                          | rare                                     |
+| QBLs / Power Standards named range | nobody (retired)      | `rpt_tableau__ddi_dashboard.is_qbl` ([#5656])                                              | none                                     |
 
 The course subject crosswalk's annual audit is worth systematizing (the family
 skill should carry it as a procedure): list new courses with current-year
 enrollments that are missing from the sheet, then hand the list to c3/academic
 ops to confirm which are tested subjects — connected to Illuminate results,
-state testing results, both, or eventually Focus Apex assessments.
+state testing results, both, or eventually Focus Assessments.
 
 [#5656]: https://github.com/TEAMSchools/teamster/issues/5656
 
@@ -481,10 +547,10 @@ state testing results, both, or eventually Focus Apex assessments.
   what is a DDI assessment. This keeps the stack robust to Illuminate's messy
   catalog (duplicates, "Copy of" titles) at the cost of making the tags a single
   point of failure.
-- **Canonical grouping by attributes, not region.** Network policy is one shared
-  internal assessment per module, so regional copies share a canonical id via
-  their shared attributes. The one exception is Miami's own Florida versions,
-  which stay in a separate group.
+- **Canonical grouping per region.** Grouping exists only to merge the parts of
+  a multi-part assessment that Illuminate forces into separate copies. Regional
+  variants are distinct assessments, so a group never spans regions, even when
+  copies share every other attribute.
 - **Replacement sittings are visible but unscored.** Off-grade sittings show on
   rosters and the student-scoped bridge but never anchor scores — the section
   resolver cannot place them.
@@ -494,9 +560,9 @@ state testing results, both, or eventually Focus Apex assessments.
 - **NJ state history is capped at 7 years in the fact; FL is not.**
 - **5x/day star, daily Cube pre-agg.** Intraday rebuilds serve Tableau; Cube
   users see daily data.
-- **Miami exit.** Miami's Illuminate feed ended with SY25-26. Its historical
-  rows stay; nothing new lands until Focus assessment data is ingested, at which
-  point the internal branch grows a Focus source (decided 2026-09-30).
+- **Miami exit.** Miami's Illuminate feed ended with SY25-26, and its historical
+  rows stay. From SY26-27 on, the internal branch reads Miami's Focus Apex
+  assessments instead (decided 2026-09-30).
 
 ## Support themes
 
@@ -583,9 +649,6 @@ Found during the documentation run, not yet tracked separately:
   `int_assessments__academic_goals` and are masked downstream by
   `dim_assessment_goals`' highest-school-goal-wins dedupe. Check: `group by` the
   5 goal keys `having count(*) > 1`.
-- `rpt_tableau__assessment_dashboard`'s description carries a stale Miami row
-  count and says Miami AY2026 rows have "not landed upstream yet"; prod holds
-  zero Miami rows in any year and none will land — Miami left the stack.
 - `dim_assessments` documentation points at
   `bridge_assessment_administration_members` as the member drill-down, but that
   bridge is disabled with zero consumers.
@@ -608,7 +671,10 @@ Found during the documentation run, not yet tracked separately:
 2. Before the first administration: achievement directors create the year's
    assessments in Illuminate and tag them in the AppSheet; Marya Shukla QCs the
    tags. Nothing shows anywhere until this happens.
-3. Goals: add the new year's rows to the academic-goals named range.
+3. Goals: add the new year's rows to the academic-goals named range, including
+   T&L's QA goals in its `QA Goal` column. Review the Module Goal Rules tab with
+   T&L too: its rules carry no year, so a change applies to every year the DDI
+   Suite shows.
 4. Standard domains: update the named range when standards or domains change.
 5. Reporting terms: confirm the year's RT rows exist (shared hub, but this
    family breaks visibly when they lag).

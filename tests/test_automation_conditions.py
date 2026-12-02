@@ -19,6 +19,7 @@ from teamster.core.automation_conditions import (
     dbt_table_automation_condition,
     dbt_union_relations_automation_condition,
     dbt_view_automation_condition,
+    with_failed_deps_guard,
 )
 
 _VIEW_TAG = {"dagster/materialized": "view"}
@@ -1100,6 +1101,29 @@ class TestKipptafDbtAssets:
                 ["kipptaf", "powerschool", name]
             ), f"{name} lost its explicit asset_key"
 
+    def test_adp_workers_staging_blocks_on_failed_deps(self, nodes_by_name):
+        """ADP workers staging must not build over a failed ADP partition.
+
+        dbt merges meta one level deep, so the model's dagster block replaces
+        the folder's; the model restates group to keep the asset's group.
+        """
+        from teamster.libraries.dbt.dagster_dbt_translator import (
+            CustomDagsterDbtTranslator,
+        )
+
+        translator = CustomDagsterDbtTranslator(
+            code_location="kipptaf", local_timezone="America/New_York"
+        )
+        props = nodes_by_name["stg_adp_workforce_now__workers"]
+
+        assert props["config"]["meta"]["dagster"]["group"] == "adp_workforce_now"
+        assert translator.get_automation_condition(props) == with_failed_deps_guard(
+            dbt_table_automation_condition()
+        )
+        assert translator.get_asset_key(props) == AssetKey(
+            ["kipptaf", "adp_workforce_now", "stg_adp_workforce_now__workers"]
+        )
+
     def test_table_view_table_chain_exists_in_kipptaf(self, all_specs, specs_by_key):
         """Find and validate a real table→view→table chain in kipptaf.
 
@@ -1775,6 +1799,121 @@ def test_intacct_extract_partition_aware_on_payroll_update():
     )
     # Exactly 1 partition requested — not both
     assert result.get_num_requested(AssetKey("adp_payroll_date_group_code_csv")) == 1
+
+
+def test_table_held_while_dep_partition_failed():
+    """A guarded table is not requested while any parent partition's latest
+    attempt failed, stays held on later ticks, and is requested once that
+    partition succeeds. The unguarded table shows the scenario would
+    otherwise request.
+    """
+    _PARTITIONS = StaticPartitionsDefinition(["2024-01-01", "2024-01-02"])
+
+    @asset(key="workers", partitions_def=_PARTITIONS, tags=_TABLE_TAG)
+    def workers_ok():
+        return 1
+
+    @asset(key="workers", partitions_def=_PARTITIONS, tags=_TABLE_TAG)
+    def workers_fails():
+        raise Exception("intentional failure")
+
+    @asset(
+        deps=[workers_ok],
+        automation_condition=with_failed_deps_guard(dbt_table_automation_condition()),
+        tags=_TABLE_TAG,
+    )
+    def guarded():
+        return 2
+
+    @asset(
+        deps=[workers_ok],
+        automation_condition=dbt_table_automation_condition(),
+        tags=_TABLE_TAG,
+    )
+    def unguarded():
+        return 3
+
+    instance = DagsterInstance.ephemeral()
+    defs = Definitions(assets=[workers_ok, guarded, unguarded])
+
+    for pk in ["2024-01-01", "2024-01-02"]:
+        materialize(assets=[workers_ok], instance=instance, partition_key=pk)
+    materialize(assets=[guarded, unguarded], instance=instance)
+
+    result = evaluate_automation_conditions(defs=defs, instance=instance)
+    assert result.total_requested == 0
+
+    materialize(assets=[workers_ok], instance=instance, partition_key="2024-01-01")
+    materialize(
+        assets=[workers_fails],
+        instance=instance,
+        partition_key="2024-01-02",
+        raise_on_error=False,
+    )
+
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(AssetKey("unguarded")) == 1
+    assert result.get_num_requested(AssetKey("guarded")) == 0
+
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(AssetKey("guarded")) == 0
+
+    materialize(assets=[workers_ok], instance=instance, partition_key="2024-01-02")
+
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(AssetKey("guarded")) == 1
+
+
+def test_table_allow_missing_deps_builds_over_partition_gap():
+    """A table with allow_missing_deps rebuilds when a dep partition lands even
+    though an earlier dep partition was never materialized. The default table
+    stays blocked on the gap for good (#6413).
+    """
+    _PARTITIONS = StaticPartitionsDefinition(["2024-01-01", "2024-01-02", "2024-01-03"])
+
+    @asset(key="snapshot", partitions_def=_PARTITIONS, tags=_TABLE_TAG)
+    def snapshot():
+        return 1
+
+    @asset(
+        deps=[snapshot],
+        automation_condition=dbt_table_automation_condition(allow_missing_deps=True),
+        tags=_TABLE_TAG,
+    )
+    def gap_tolerant():
+        return 2
+
+    @asset(
+        deps=[snapshot],
+        automation_condition=dbt_table_automation_condition(),
+        tags=_TABLE_TAG,
+    )
+    def gap_blocked():
+        return 3
+
+    instance = DagsterInstance.ephemeral()
+    defs = Definitions(assets=[snapshot, gap_tolerant, gap_blocked])
+
+    # 2024-01-02 is never materialized
+    materialize(assets=[snapshot], instance=instance, partition_key="2024-01-01")
+    materialize(assets=[gap_tolerant, gap_blocked], instance=instance)
+
+    result = evaluate_automation_conditions(defs=defs, instance=instance)
+    assert result.total_requested == 0
+
+    materialize(assets=[snapshot], instance=instance, partition_key="2024-01-03")
+
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(AssetKey("gap_tolerant")) == 1
+    assert result.get_num_requested(AssetKey("gap_blocked")) == 0
 
 
 def test_intacct_extract_all_partitions_on_mapping_update():
@@ -2465,6 +2604,85 @@ def test_translator_meta_cron_schedule_override():
     )
 
 
+def test_translator_meta_block_on_failed_deps():
+    """meta.dagster.automation_condition.block_on_failed_deps wraps the table
+    or cron condition in the failed-deps guard; views ignore it."""
+    from teamster.libraries.dbt.dagster_dbt_translator import (
+        CustomDagsterDbtTranslator,
+    )
+
+    translator = CustomDagsterDbtTranslator(
+        code_location="kipptaf", local_timezone="America/New_York"
+    )
+
+    def props(materialized: str, **condition_meta) -> dict:
+        return {
+            "config": {
+                "materialized": materialized,
+                "meta": {"dagster": {"automation_condition": condition_meta}},
+            }
+        }
+
+    assert translator.get_automation_condition(
+        props("table", block_on_failed_deps=True)
+    ) == with_failed_deps_guard(dbt_table_automation_condition())
+
+    assert translator.get_automation_condition(
+        props("table", block_on_failed_deps=True, cron_schedule="0 0 * * *")
+    ) == with_failed_deps_guard(
+        dbt_cron_automation_condition("0 0 * * *", cron_timezone="America/New_York")
+    )
+
+    assert (
+        translator.get_automation_condition(props("view", block_on_failed_deps=True))
+        == dbt_view_automation_condition()
+    )
+
+    assert (
+        translator.get_automation_condition(props("table", block_on_failed_deps=False))
+        == dbt_table_automation_condition()
+    )
+
+
+def test_translator_meta_allow_missing_deps():
+    """meta.dagster.automation_condition.allow_missing_deps drops the
+    missing-deps guard from the table or cron condition; views ignore it."""
+    from teamster.libraries.dbt.dagster_dbt_translator import (
+        CustomDagsterDbtTranslator,
+    )
+
+    translator = CustomDagsterDbtTranslator(
+        code_location="kippcamden", local_timezone="America/New_York"
+    )
+
+    def props(materialized: str, **condition_meta) -> dict:
+        return {
+            "config": {
+                "materialized": materialized,
+                "meta": {"dagster": {"automation_condition": condition_meta}},
+            }
+        }
+
+    assert translator.get_automation_condition(
+        props("table", allow_missing_deps=True)
+    ) == dbt_table_automation_condition(allow_missing_deps=True)
+    assert (
+        dbt_table_automation_condition(allow_missing_deps=True)
+        != dbt_table_automation_condition()
+    )
+
+    assert translator.get_automation_condition(
+        props("table", allow_missing_deps=True, cron_schedule="0 0 * * *")
+    ) == dbt_cron_automation_condition(
+        "0 0 * * *", cron_timezone="America/New_York", allow_missing_deps=True
+    )
+
+    assert (
+        translator.get_automation_condition(props("view", allow_missing_deps=True))
+        == dbt_view_automation_condition()
+    )
+
+
 def test_cron_table_tick_latched_while_dep_missing():
     """A tick that fires while a dep is missing is not lost: the
     .since(newly_requested | newly_updated) wrapper latches the trigger and
@@ -2523,3 +2741,212 @@ def test_cron_table_tick_latched_while_dep_missing():
         evaluation_time=datetime(2026, 1, 2, 0, 10, tzinfo=UTC),
     )
     assert result.get_num_requested(AssetKey("latch_cron_table")) == 1
+
+
+def test_table_dep_update_during_own_run_triggers_follow_up():
+    """A dep update that lands while the table's own run is in flight must
+    trigger one more run, not be cleared by that run's completion (#5822).
+
+    The stale run read the old dep. Its materialization and the dep update
+    land in the same tick window, so a newly_updated reset would win.
+    """
+
+    @asset(tags=_TABLE_TAG)
+    def midrun_dep():
+        return 1
+
+    @asset(
+        deps=[midrun_dep],
+        automation_condition=_get_table_condition(),
+        tags=_TABLE_TAG,
+    )
+    def midrun_table():
+        return 2
+
+    instance = DagsterInstance.ephemeral()
+    all_assets = [midrun_dep, midrun_table]
+    defs = Definitions(assets=all_assets)
+    table = AssetKey("midrun_table")
+
+    materialize(assets=all_assets, instance=instance)
+    result = evaluate_automation_conditions(defs=defs, instance=instance)
+
+    materialize(assets=all_assets, instance=instance, selection=[midrun_dep])
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(table) == 1
+
+    # run is in flight; nothing new lands this tick
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(table) == 0
+
+    # dep lands mid-run, then the stale run finishes, in one tick window
+    materialize(assets=all_assets, instance=instance, selection=[midrun_dep])
+    materialize(assets=all_assets, instance=instance, selection=[midrun_table])
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(table) == 1
+
+    # exactly one follow-up
+    materialize(assets=all_assets, instance=instance, selection=[midrun_table])
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(table) == 0
+
+
+def test_table_two_feed_race_triggers_follow_up():
+    """kippmiami int_finalsite__enrollment_lifecycle joins two feeds that
+    rebuild in separate concurrent runs (#4834). A run triggered by one feed
+    must not swallow the other feed's update when it lands in the same tick
+    the run finishes, even after the run's materialization.
+    """
+
+    @asset(tags=_TABLE_TAG)
+    def contacts_feed():
+        return 1
+
+    @asset(tags=_TABLE_TAG)
+    def status_report_feed():
+        return 1
+
+    @asset(
+        deps=[contacts_feed, status_report_feed],
+        automation_condition=_get_table_condition(),
+        tags=_TABLE_TAG,
+    )
+    def two_feed_table():
+        return 2
+
+    instance = DagsterInstance.ephemeral()
+    all_assets = [contacts_feed, status_report_feed, two_feed_table]
+    defs = Definitions(assets=all_assets)
+    table = AssetKey("two_feed_table")
+
+    materialize(assets=all_assets, instance=instance)
+    result = evaluate_automation_conditions(defs=defs, instance=instance)
+
+    materialize(assets=all_assets, instance=instance, selection=[contacts_feed])
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(table) == 1
+
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(table) == 0
+
+    # run finishes on the old status report, then the new one lands, one tick
+    materialize(assets=all_assets, instance=instance, selection=[two_feed_table])
+    materialize(assets=all_assets, instance=instance, selection=[status_report_feed])
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(table) == 1
+
+    # exactly one follow-up
+    materialize(assets=all_assets, instance=instance, selection=[two_feed_table])
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(table) == 0
+
+
+def test_table_not_rerun_after_dep_updated_in_same_run():
+    """A dep updated by the same run as the table must not re-trigger it:
+    any_deps_updated drops updates from runs that targeted this asset.
+    """
+
+    @asset(tags=_TABLE_TAG)
+    def same_run_dep():
+        return 1
+
+    @asset(
+        deps=[same_run_dep],
+        automation_condition=_get_table_condition(),
+        tags=_TABLE_TAG,
+    )
+    def same_run_table():
+        return 2
+
+    instance = DagsterInstance.ephemeral()
+    all_assets = [same_run_dep, same_run_table]
+    defs = Definitions(assets=all_assets)
+    table = AssetKey("same_run_table")
+
+    materialize(assets=all_assets, instance=instance)
+    result = evaluate_automation_conditions(defs=defs, instance=instance)
+
+    # materialize() records an empty run asset_selection, which
+    # executed_with_root_target reads; a job run records it, as sensor runs do
+    defs.resolve_implicit_global_asset_job_def().execute_in_process(
+        instance=instance, asset_selection=[AssetKey("same_run_dep"), table]
+    )
+    for _ in range(2):
+        result = evaluate_automation_conditions(
+            defs=defs, instance=instance, cursor=result.cursor
+        )
+        assert result.get_num_requested(table) == 0
+
+
+def test_cron_table_tick_during_own_run_triggers_follow_up():
+    """A cron tick that passes while the table's own run is in flight must
+    not be cleared by that run's completion (#5822).
+    """
+
+    @asset(tags=_TABLE_TAG)
+    def midrun_cron_dep():
+        return 1
+
+    @asset(
+        deps=[midrun_cron_dep],
+        automation_condition=dbt_cron_automation_condition(
+            "0 0 * * *", cron_timezone="UTC"
+        ),
+        tags=_TABLE_TAG,
+    )
+    def midrun_cron_table():
+        return 2
+
+    instance = DagsterInstance.ephemeral()
+    all_assets = [midrun_cron_dep, midrun_cron_table]
+    defs = Definitions(assets=all_assets)
+    table = AssetKey("midrun_cron_table")
+
+    materialize(assets=all_assets, instance=instance)
+    result = evaluate_automation_conditions(
+        defs=defs,
+        instance=instance,
+        evaluation_time=datetime(2026, 1, 1, 23, 0, tzinfo=UTC),
+    )
+
+    result = evaluate_automation_conditions(
+        defs=defs,
+        instance=instance,
+        cursor=result.cursor,
+        evaluation_time=datetime(2026, 1, 2, 0, 1, tzinfo=UTC),
+    )
+    assert result.get_num_requested(table) == 1
+
+    result = evaluate_automation_conditions(
+        defs=defs,
+        instance=instance,
+        cursor=result.cursor,
+        evaluation_time=datetime(2026, 1, 2, 0, 2, tzinfo=UTC),
+    )
+    assert result.get_num_requested(table) == 0
+
+    # the run spans the next tick and finishes in the same tick window
+    materialize(assets=all_assets, instance=instance, selection=[midrun_cron_table])
+    result = evaluate_automation_conditions(
+        defs=defs,
+        instance=instance,
+        cursor=result.cursor,
+        evaluation_time=datetime(2026, 1, 3, 0, 1, tzinfo=UTC),
+    )
+    assert result.get_num_requested(table) == 1

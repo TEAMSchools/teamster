@@ -4,7 +4,7 @@
 # ///
 """Day-2 ops data collector — replaces Phase 1 of the /dagster-day2 skill.
 
-Issues 15 queries against Dagster Cloud GraphQL and GCP REST APIs (Cloud
+Runs 17 steps against Dagster Cloud GraphQL and GCP REST APIs (Cloud
 Logging, Service Health, Error Reporting, Cloud Monitoring). Writes a single
 artifact to .claude/scratch/day2.json keyed by step.
 
@@ -36,8 +36,10 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
+from time import sleep
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -58,6 +60,7 @@ CATEGORY_RULES: list[tuple[str, list[str]]] = [
             "DagsterExecutionInterruptedError",
             "Step execution terminated by interrupt",
             "received SIGTERM",
+            "received termination signal",
         ],
     ),
     ("Node OOM/eviction", ["low on resource: memory", "exit code 137", "Evicted"]),
@@ -67,7 +70,20 @@ CATEGORY_RULES: list[tuple[str, list[str]]] = [
     ),
     ("K8s API failure", ["DagsterK8sUnrecoverableAPIError"]),
     ("Backoff limit", ["BackoffLimitExceeded"]),
-    ("Step preempt-hang", ["Exiting to prevent re-running"]),
+    (
+        "Step preempt-hang",
+        ["Exiting to prevent re-running", "completed without a step result"],
+    ),
+    # BigQuery failed the job itself; dbt never resubmits one (job_retries
+    # covers only the submit and poll API calls), so only a Dagster retry helps.
+    (
+        "BigQuery transient",
+        [
+            "reason: internalError",
+            "reason: backendError",
+            "This is usually caused by a transient issue",
+        ],
+    ),
     (
         "Network/SSH",
         [
@@ -91,6 +107,16 @@ def classify(message: str) -> str:
     return "Unclassified"
 
 
+ET = ZoneInfo("America/New_York")
+
+
+def to_et(epoch: float | None) -> str | None:
+    """Float-seconds epoch as an ET wall-clock string."""
+    if epoch is None:
+        return None
+    return datetime.fromtimestamp(epoch, ET).strftime("%Y-%m-%d %H:%M:%S %Z")
+
+
 def get_token() -> str:
     if env := os.environ.get("DAGSTER_CLOUD_API_TOKEN"):
         return env
@@ -111,19 +137,18 @@ def get_token() -> str:
 
 def compute_window(args: argparse.Namespace) -> tuple[float, str, str]:
     """Returns (epoch_start, utc_start_iso, utc_end_iso)."""
-    et = ZoneInfo("America/New_York")
     now_utc = datetime.now(UTC)
     if args.hours:
         start = now_utc - timedelta(hours=args.hours)
     elif args.since:
         date = datetime.strptime(args.since, "%Y-%m-%d").date()
-        start = datetime.combine(date, time(17, 0), tzinfo=et).astimezone(UTC)
+        start = datetime.combine(date, time(17, 0), tzinfo=ET).astimezone(UTC)
     else:
         # Default: 5pm ET previous business day.
-        today_et = now_utc.astimezone(et).date()
+        today_et = now_utc.astimezone(ET).date()
         offset = {0: 3, 6: 2}.get(today_et.weekday(), 1)  # Mon→Fri, Sun→Fri
         prev = today_et - timedelta(days=offset)
-        start = datetime.combine(prev, time(17, 0), tzinfo=et).astimezone(UTC)
+        start = datetime.combine(prev, time(17, 0), tzinfo=ET).astimezone(UTC)
     return (
         start.timestamp(),
         start.isoformat().replace("+00:00", "Z"),
@@ -190,7 +215,8 @@ query RunEvents($runId: ID!) {
         __typename
         ... on MessageEvent { message }
         ... on RunFailureEvent { error { message className } }
-        ... on ExecutionStepFailureEvent { error { message className } }
+        ... on ExecutionStepFailureEvent { stepKey error { message className } }
+        ... on LogsCapturedEvent { stepKeys }
       }
     }
     ... on PythonError { message }
@@ -244,6 +270,8 @@ async def fetch_failure_detail(gql: GraphQL, run: dict) -> dict:
     error_class = ""
     error_detail = ""
     engine_match = ""
+    failed_step = ""
+    captured_steps: set[str] = set()
     for ev in events:
         t = ev.get("__typename")
         msg = ev.get("message") or ""
@@ -254,6 +282,9 @@ async def fetch_failure_detail(gql: GraphQL, run: dict) -> dict:
         elif t == "ExecutionStepFailureEvent":
             error_class = error_class or (err.get("className") or "")
             error_detail = error_detail or (err.get("message") or "")
+            failed_step = failed_step or (ev.get("stepKey") or "")
+        elif t == "LogsCapturedEvent":
+            captured_steps.update(ev.get("stepKeys") or [])
         elif (
             t == "EngineEvent"
             and not engine_match
@@ -263,7 +294,21 @@ async def fetch_failure_detail(gql: GraphQL, run: dict) -> dict:
     tags = {t["key"]: t["value"] for t in run.get("tags", [])}
     haystack = " ".join([run_failure_msg, error_class, error_detail, engine_match])
     category = classify(haystack)
-    if category == "Unclassified" and error_detail:
+    max_runtime = tags.get("dagster/max_runtime")
+    start, end = run.get("startTime"), run.get("endTime")
+    runtime = round(end - start) if start is not None and end is not None else None
+    if max_runtime and runtime is not None and runtime >= float(max_runtime) - 5:
+        # The cap's SIGTERM reads as an interrupt and often leaves no failure
+        # message, so the run's own duration is the only reliable signal.
+        category = "Max runtime"
+    elif (
+        category == "Unclassified"
+        and "Discovered failed Kubernetes job" in error_detail
+        and failed_step not in captured_steps
+    ):
+        # No captured logs for the step: its container never ran user code.
+        category = "K8s pre-start kill"
+    elif category == "Unclassified" and error_detail:
         # Step-level Python exception with no infra signals → user code error.
         category = "Code error"
     return {
@@ -272,12 +317,16 @@ async def fetch_failure_detail(gql: GraphQL, run: dict) -> dict:
         "codeLocation": tags.get("dagster/code_location"),
         "startTime": run.get("startTime"),
         "endTime": run.get("endTime"),
+        "startTimeEt": to_et(run.get("startTime")),
+        "endTimeEt": to_et(run.get("endTime")),
         "willRetry": tags.get("dagster/will_retry"),
         "autoRetryRunId": tags.get("dagster/auto_retry_run_id"),
         "runFailureMessage": run_failure_msg,
         "errorClass": error_class,
         "errorDetail": error_detail,
         "engineEventMatch": engine_match,
+        "maxRuntimeSeconds": max_runtime,
+        "runtimeSeconds": runtime,
         "category": category,
     }
 
@@ -551,13 +600,26 @@ query AssetsLatest($keys: [AssetKeyInput!]!) {
 }
 """
 
+ASSET_MATERIALIZATION_TYPE_QUERY = """
+query AssetMaterializationType($keys: [AssetKeyInput!]!) {
+  assetNodes(assetKeys: $keys) {
+    assetKey { path }
+    metadataEntries { label ... on TextMetadataEntry { text } }
+  }
+}
+"""
 
-async def step_17_degraded_assets(gql: GraphQL, _after_epoch: float) -> dict:
+
+async def step_17_degraded_assets(gql: GraphQL, after_epoch: float) -> dict:
     """Assets whose latest run failed.
 
     Caveat: dbt failures are run-level, not step-level, so an asset can be
     flagged here even though its own materialization step succeeded mid-run.
     Use this list as a starting point and verify per-asset.
+
+    `materializationType` is the dbt materialization (view/table/...) or null
+    for non-dbt assets. A plain dbt view only re-runs on a code change, so a
+    failed view run stays flagged until someone materializes it by hand.
     """
     nodes = (await gql.query(ASSETS_QUERY)).get("assetNodes") or []
     keys = [{"path": n["assetKey"]["path"]} for n in nodes]
@@ -579,29 +641,50 @@ async def step_17_degraded_assets(gql: GraphQL, _after_epoch: float) -> dict:
                 }
             )
 
-    by_run: dict[str, list[str]] = {}
+    mat_type: dict[str, str | None] = {}
+    degraded_keys = [{"path": d["asset"].split("/")} for d in degraded]
+    for i in range(0, len(degraded_keys), chunk):
+        data = await gql.query(
+            ASSET_MATERIALIZATION_TYPE_QUERY, {"keys": degraded_keys[i : i + chunk]}
+        )
+        for node in data.get("assetNodes") or []:
+            mat_type["/".join(node["assetKey"]["path"])] = next(
+                (
+                    e.get("text")
+                    for e in node.get("metadataEntries") or []
+                    if e.get("label") == "dagster-dbt/materialization_type"
+                ),
+                None,
+            )
     for d in degraded:
-        by_run.setdefault(d["latestRunId"] or "", []).append(d["asset"])
+        d["materializationType"] = mat_type.get(d["asset"])
+
+    by_run: dict[str, list[dict]] = {}
+    for d in degraded:
+        by_run.setdefault(d["latestRunId"] or "", []).append(d)
+    clusters = []
+    for rid, items in sorted(by_run.items(), key=lambda x: -len(x[1])):
+        end = items[0]["latestRunEndTime"]
+        clusters.append(
+            {
+                "runId": rid,
+                "endTime": end,
+                "endTimeEt": to_et(end),
+                "inWindow": end is not None and end >= after_epoch,
+                "count": len(items),
+                "byMaterializationType": dict(
+                    Counter(d["materializationType"] or "non-dbt" for d in items)
+                ),
+                "assets": [d["asset"] for d in items],
+            }
+        )
     return {
         "totalAssets": len(keys),
         "degradedCount": len(degraded),
+        "inWindowCount": sum(c["count"] for c in clusters if c["inWindow"]),
+        "staleCount": sum(c["count"] for c in clusters if not c["inWindow"]),
         "degraded": degraded,
-        "byRun": [
-            {
-                "runId": rid,
-                "endTime": next(
-                    (
-                        d["latestRunEndTime"]
-                        for d in degraded
-                        if d["latestRunId"] == rid
-                    ),
-                    None,
-                ),
-                "count": len(assets),
-                "assets": assets,
-            }
-            for rid, assets in sorted(by_run.items(), key=lambda x: -len(x[1]))
-        ],
+        "byRun": clusters,
     }
 
 
@@ -907,24 +990,44 @@ def gcp_token() -> str:
     return credentials.token
 
 
+LOG_MAX_PAGES = 10
+
+
 def logging_read(
     query: str, utc_start: str, utc_end: str, limit: int = 100
 ) -> list[dict]:
+    # Pages newest-first; a single page would drop the oldest events of a burst.
     full = f'({query}) AND timestamp >= "{utc_start}" AND timestamp <= "{utc_end}"'
-    resp = httpx.post(
-        "https://logging.googleapis.com/v2/entries:list",
-        headers={"Authorization": f"Bearer {gcp_token()}"},
-        json={
+    entries: list[dict] = []
+    token = None
+    for _ in range(LOG_MAX_PAGES):
+        body = {
             "resourceNames": [f"projects/{PROJECT_ID}"],
             "filter": full,
             "orderBy": "timestamp desc",
             "pageSize": limit,
-        },
-        timeout=60.0,
-    )
-    if resp.status_code >= 400:
-        raise RuntimeError(f"logging HTTP {resp.status_code}: {resp.text[:300]}")
-    return resp.json().get("entries", [])
+        }
+        if token:
+            body["pageToken"] = token
+        # The read quota is per minute and shared project-wide; wait it out.
+        for wait in (0, 20, 40, 60):
+            sleep(wait)
+            resp = httpx.post(
+                "https://logging.googleapis.com/v2/entries:list",
+                headers={"Authorization": f"Bearer {gcp_token()}"},
+                json=body,
+                timeout=60.0,
+            )
+            if resp.status_code != 429:
+                break
+        if resp.status_code >= 400:
+            raise RuntimeError(f"logging HTTP {resp.status_code}: {resp.text[:300]}")
+        data = resp.json()
+        entries.extend(data.get("entries", []))
+        token = data.get("nextPageToken")
+        if not token:
+            break
+    return entries
 
 
 # ─── Step 8: Agent pod churn ──────────────────────────────────────────────
@@ -967,19 +1070,50 @@ DAGSTER_RUN_POD_RE = re.compile(
 
 
 def _attribute_pod_event(
-    pod_name: str | None, failed_ids: set[str], success_ids: set[str]
+    pod_name: str | None,
+    failed_ids: set[str],
+    success_ids: set[str],
+    step_run_ids: dict[str, str] | None = None,
 ) -> tuple[str | None, str]:
     if not pod_name:
         return None, "UNKNOWN"
     m = DAGSTER_RUN_POD_RE.match(pod_name)
-    if not m:
+    run_id = m.group(1) if m else (step_run_ids or {}).get(pod_name)
+    if not run_id:
         return None, "UNKNOWN"
-    run_id = m.group(1)
     if run_id in success_ids:
         return run_id, "SUCCESS"
     if run_id in failed_ids:
         return run_id, "FAILURE"
     return run_id, "UNKNOWN"
+
+
+def _step_pod_labels(
+    pod_names: list[str], utc_start: str, utc_end: str
+) -> dict[str, dict]:
+    """Dagster labels of each step pod, from the audit log entry that created it.
+
+    A step pod's name hashes its run id, so the pod event alone cannot name the
+    run. Pods can be created before the window opens, so the search starts 12h
+    earlier.
+    """
+    lead = (
+        datetime.fromisoformat(utc_start.replace("Z", "+00:00")) - timedelta(hours=12)
+    ).strftime("%Y-%m-%dT%H:%M:%SZ")
+    names = sorted(set(pod_names))
+    labels: dict[str, dict] = {}
+    for i in range(0, len(names), 50):
+        quoted = " OR ".join(f'"{n}"' for n in names[i : i + 50])
+        query = (
+            f'logName="projects/{PROJECT_ID}/logs/cloudaudit.googleapis.com%2Factivity" '
+            'AND protoPayload.methodName="io.k8s.core.v1.pods.create" '
+            f"AND protoPayload.response.metadata.name=({quoted})"
+        )
+        for e in logging_read(query, lead, utc_end):
+            md = e.get("protoPayload", {}).get("response", {}).get("metadata", {})
+            if md.get("name"):
+                labels[md["name"]] = md.get("labels") or {}
+    return labels
 
 
 def step_10_gke_events(utc_start: str, utc_end: str, step_01: dict) -> dict:
@@ -1002,21 +1136,54 @@ def step_10_gke_events(utc_start: str, utc_end: str, step_01: dict) -> dict:
     pod = logging_read(pod_query, utc_start, utc_end)
     failed_ids = {f.get("runId") for f in step_01.get("failures", []) if f.get("runId")}
     success_ids = set(step_01.get("successRunIds", []) or [])
+    step_pods = [
+        n
+        for e in pod
+        if (
+            n := e.get("resource", {}).get("labels", {}).get("pod_name") or ""
+        ).startswith("dagster-step-")
+    ]
+    step_labels: dict[str, dict] = {}
+    step_lookup_error = None
+    if step_pods:
+        # Enrichment only: a failed lookup leaves step pods unattributed.
+        try:
+            step_labels = _step_pod_labels(step_pods, utc_start, utc_end)
+        except (RuntimeError, httpx.HTTPError) as exc:
+            step_lookup_error = str(exc)[:300]
+    step_run_ids = {
+        n: lb["dagster/run-id"]
+        for n, lb in step_labels.items()
+        if "dagster/run-id" in lb
+    }
     pod_events = []
     for e in pod:
         pod_name = e.get("resource", {}).get("labels", {}).get("pod_name")
-        run_id, run_status = _attribute_pod_event(pod_name, failed_ids, success_ids)
+        run_id, run_status = _attribute_pod_event(
+            pod_name, failed_ids, success_ids, step_run_ids
+        )
         pod_events.append(
             {
                 "timestamp": e["timestamp"],
+                "timestampEt": to_et(
+                    datetime.fromisoformat(
+                        e["timestamp"].replace("Z", "+00:00")
+                    ).timestamp()
+                ),
                 "podName": pod_name,
                 "reason": e.get("jsonPayload", {}).get("reason"),
                 "message": e.get("jsonPayload", {}).get("message"),
                 "runId": run_id,
                 "runStatus": run_status,
+                "stepKey": step_labels.get(pod_name or "", {}).get("dagster/op"),
             }
         )
     return {
+        "stepPodLookupError": step_lookup_error,
+        # Step pods the audit lookup did not find; they stay UNKNOWN.
+        "stepPodsUnmatched": len(set(step_pods) - set(step_labels)),
+        # At the page cap, the oldest events of the window are missing.
+        "podEventsTruncated": len(pod) >= 100 * LOG_MAX_PAGES,
         "clusterEvents": [
             {
                 "timestamp": e["timestamp"],
@@ -1038,6 +1205,9 @@ def step_10_gke_events(utc_start: str, utc_end: str, step_01: dict) -> dict:
 def step_11_alerts(utc_start: str) -> dict:
     """Cloud Monitoring alert-policy violations: open now, or opened in window.
 
+    Alerts opened in the 24 hours before the window go in `priorDay`: one that
+    opened and closed just before the window start is otherwise never seen.
+
     Uses Monitoring rather than the Service Health API because the codespaces
     service account ADC resolves to can read Monitoring but not
     `servicehealth.events.list`. Monitoring is also the better fit: it covers
@@ -1045,24 +1215,42 @@ def step_11_alerts(utc_start: str) -> dict:
     incidents, which reach it through the log-based `Confirmed relevant
     incidents` policy.
     """
-    resp = httpx.get(
-        f"https://monitoring.googleapis.com/v3/projects/{PROJECT_ID}/alerts",
-        headers={"Authorization": f"Bearer {gcp_token()}"},
-        params={"pageSize": 50, "orderBy": "open_time desc"},
-        timeout=30.0,
-    )
-    if resp.status_code >= 400:
-        raise RuntimeError(f"monitoring HTTP {resp.status_code}: {resp.text[:300]}")
-    out = []
-    for a in resp.json().get("alerts", []):
-        in_window = (a.get("openTime") or "") >= utc_start
-        if not (in_window or a.get("state") == "OPEN"):
+    prior_start = (
+        datetime.fromisoformat(utc_start.replace("Z", "+00:00")) - timedelta(days=1)
+    ).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Follow every page: an OPEN alert older than the lookback can sort past page 1.
+    alerts, token = [], None
+    while True:
+        params = {"pageSize": 50, "orderBy": "open_time desc"}
+        if token:
+            params["pageToken"] = token
+        resp = httpx.get(
+            f"https://monitoring.googleapis.com/v3/projects/{PROJECT_ID}/alerts",
+            headers={"Authorization": f"Bearer {gcp_token()}"},
+            params=params,
+            timeout=30.0,
+        )
+        if resp.status_code >= 400:
+            raise RuntimeError(f"monitoring HTTP {resp.status_code}: {resp.text[:300]}")
+        data = resp.json()
+        alerts.extend(data.get("alerts", []))
+        token = data.get("nextPageToken")
+        if not token:
+            break
+    out, prior = [], []
+    for a in alerts:
+        open_time = a.get("openTime") or ""
+        if open_time >= utc_start or a.get("state") == "OPEN":
+            bucket = out
+        elif open_time >= prior_start:
+            bucket = prior
+        else:
             continue
         resource = a.get("resource") or {}
         labels = resource.get("labels") or {}
         extracted = (a.get("log") or {}).get("extractedLabels") or {}
         policy = a.get("policy") or {}
-        out.append(
+        bucket.append(
             {
                 "name": a.get("name"),
                 "state": a.get("state"),
@@ -1077,7 +1265,144 @@ def step_11_alerts(utc_start: str) -> dict:
                 "message": extracted.get("message") or extracted.get("description"),
             }
         )
-    return {"alerts": out}
+    return {"alerts": out, "priorDay": prior}
+
+
+# ─── Step 18: Dagster+ alert notifications ────────────────────────────────
+
+ALERT_POLICIES_QUERY = "{ alertPolicies { id name enabled eventTypes } }"
+
+ALERT_NOTIFICATIONS_QUERY = """
+query Notifications($id: String!, $cursor: String) {
+  alertPolicyNotifications(alertPolicyId: $id, limit: 100, cursor: $cursor) {
+    cursor
+    hasMore
+    results {
+      __typename
+      ... on JobRunAlertNotification {
+        status sendTimestamp errorMessage jobName eventType runId
+      }
+      ... on AssetAlertNotification {
+        status sendTimestamp errorMessage runId
+        assetsEvents { assetKey { path } eventType }
+      }
+      ... on TickAlertNotification {
+        status sendTimestamp errorMessage
+        instigatorEvents { instigatorName codeLocationName eventType }
+      }
+      ... on AgentAlertNotification { status sendTimestamp errorMessage }
+      ... on CodeLocationAlertNotification {
+        status sendTimestamp errorMessage codeLocationName failureMessage
+      }
+      ... on InsightsAlertNotification {
+        status sendTimestamp errorMessage metricName
+      }
+      ... on MetricsAlertNotification {
+        status sendTimestamp errorMessage metricName
+      }
+    }
+  }
+}
+"""
+
+
+async def _policy_notifications(
+    gql: GraphQL, policy: dict, after_epoch: float
+) -> tuple[list[dict], set[str], bool]:
+    """Returns (notifications in window, unhandled __typenames, truncated)."""
+    out: list[dict] = []
+    unhandled: set[str] = set()
+    cursor = None
+    for _ in range(20):  # shortcut: 2,000 notifications per policy, raise if hit
+        conn = (
+            await gql.query(
+                ALERT_NOTIFICATIONS_QUERY, {"id": policy["id"], "cursor": cursor}
+            )
+        )["alertPolicyNotifications"]
+        results = conn.get("results") or []
+        for n in results:
+            ts = n.get("sendTimestamp")
+            if ts is None:
+                # A union member the query has no fragment for.
+                unhandled.add(n.get("__typename") or "?")
+                continue
+            if ts < after_epoch:
+                continue
+            subjects = (
+                [n["jobName"]]
+                if n.get("jobName")
+                else [
+                    "/".join(e["assetKey"]["path"]) for e in n.get("assetsEvents") or []
+                ]
+                or [
+                    f"{e['codeLocationName']}/{e['instigatorName']}"
+                    for e in n.get("instigatorEvents") or []
+                ]
+                or ([n["codeLocationName"]] if n.get("codeLocationName") else [])
+                or ([n["metricName"]] if n.get("metricName") else [])
+            )
+            event_types = sorted(
+                {n["eventType"]}
+                if n.get("eventType")
+                else {
+                    e["eventType"]
+                    for e in (n.get("assetsEvents") or [])
+                    + (n.get("instigatorEvents") or [])
+                }
+            )
+            out.append(
+                {
+                    "policy": policy["name"],
+                    "kind": n["__typename"],
+                    "sendTimestamp": ts,
+                    "sendTimeEt": to_et(ts),
+                    "status": n.get("status"),
+                    "eventTypes": event_types,
+                    "subjects": subjects,
+                    "runId": n.get("runId"),
+                    "errorMessage": n.get("errorMessage") or n.get("failureMessage"),
+                }
+            )
+        # Newest first: stop once a page reaches back past the window start.
+        stamps = [r["sendTimestamp"] for r in results if r.get("sendTimestamp")]
+        cursor = conn.get("cursor")
+        if (
+            not conn.get("hasMore")
+            or not cursor
+            or min(stamps, default=0) < after_epoch
+        ):
+            return out, unhandled, False
+    return out, unhandled, True
+
+
+async def step_18_dagster_alerts(gql: GraphQL, after_epoch: float) -> dict:
+    """Notifications Dagster+ alert policies sent in the window.
+
+    These are what reached #dagster-alerts. Step 11 covers GCP Monitoring only,
+    so without this step a report can say "no alerts" while Slack was posting.
+    """
+    policies = (await gql.query(ALERT_POLICIES_QUERY))["alertPolicies"]
+    per_policy = await asyncio.gather(
+        *(_policy_notifications(gql, p, after_epoch) for p in policies)
+    )
+    notifications = sorted(
+        (n for ns, _, _ in per_policy for n in ns), key=lambda n: n["sendTimestamp"]
+    )
+    return {
+        "notifications": notifications,
+        # A disabled policy sends nothing; list what it covers so silence is
+        # not misread.
+        "disabledPolicies": [
+            {"name": p["name"], "eventTypes": p.get("eventTypes")}
+            for p in policies
+            if not p.get("enabled")
+        ],
+        # Either one means the list above can be missing notifications.
+        "unhandledKinds": sorted({k for _, u, _ in per_policy for k in u}),
+        "truncatedPolicies": [
+            p["name"] for p, (_, _, t) in zip(policies, per_policy, strict=True) if t
+        ],
+    }
 
 
 # ─── Step 12: Error groups ────────────────────────────────────────────────
@@ -1113,7 +1438,8 @@ def _resolve_exception_line(pod_name: str, last_seen: str) -> str | None:
     except (RuntimeError, httpx.HTTPError):
         return None
     candidates: list[str] = []
-    for e in entries:
+    # Entries arrive newest-first; walk oldest-first so the last match is newest.
+    for e in reversed(entries):
         text = e.get("textPayload") or e.get("jsonPayload", {}).get("message") or ""
         for line in text.splitlines():
             stripped = line.strip()
@@ -1125,7 +1451,7 @@ def _resolve_exception_line(pod_name: str, last_seen: str) -> str | None:
 def _correlate_pod_event(
     pod_names: list[str], last_seen: str, pod_events: list[dict]
 ) -> dict | None:
-    """Find a Preempted/Evicted/OOMKilling event on the same pod within ±10s."""
+    """Find a preemption, eviction, or OOM event on the same pod within ±10s."""
     if not pod_names or not last_seen or not pod_events:
         return None
     try:
@@ -1133,7 +1459,7 @@ def _correlate_pod_event(
     except ValueError:
         return None
     target_pods = set(pod_names)
-    benign_reasons = {"Preempted", "Evicted", "OOMKilling"}
+    benign_reasons = {"Preempted", "Preempting", "Evicted", "OOMKilling"}
     for ev in pod_events:
         if ev.get("podName") not in target_pods:
             continue
@@ -1320,6 +1646,30 @@ def step_13_oom_metrics(step_01: dict, _utc_end: str) -> dict:
 # ─── Driver ───────────────────────────────────────────────────────────────
 
 
+POD_EVENT_CATEGORY = {
+    "Preempted": "Preemption/Interrupt",
+    "Preempting": "Preemption/Interrupt",
+    "Evicted": "Node OOM/eviction",
+    "OOMKilling": "Node OOM/eviction",
+}
+
+
+def reclassify_from_pod_events(step_01: dict, step_10: dict) -> None:
+    """Relabel Unclassified failures whose own pod was preempted or evicted.
+
+    A run whose pod GKE removed often ends "marked as failed from outside the
+    execution context" with no other message, so only the pod event shows why.
+    """
+    reasons: dict[str, str] = {}
+    for e in step_10.get("podEvents", []):
+        if e.get("runId") and e.get("reason") in POD_EVENT_CATEGORY:
+            reasons.setdefault(e["runId"], e["reason"])
+    for f in step_01.get("failures", []):
+        if f.get("category") == "Unclassified" and f.get("runId") in reasons:
+            f["podEventReason"] = reasons[f["runId"]]
+            f["category"] = POD_EVENT_CATEGORY[reasons[f["runId"]]]
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--hours", type=int)
@@ -1361,6 +1711,7 @@ async def main() -> None:
             run_step("step_04_freshness", step_04_freshness(gql, epoch)),
             run_step("step_16_asset_checks", step_16_asset_checks(gql, epoch)),
             run_step("step_17_degraded_assets", step_17_degraded_assets(gql, epoch)),
+            run_step("step_18_dagster_alerts", step_18_dagster_alerts(gql, epoch)),
         )
         # Workspace once for steps 3, 5, 6.
         try:
@@ -1403,6 +1754,8 @@ async def main() -> None:
     )
     run_sync("step_11_alerts", step_11_alerts, utc_start)
     s10 = artifact.get("step_10_gke_events", {})
+    if "error" not in s1 and "error" not in s10:
+        reclassify_from_pod_events(s1, s10)
     run_sync(
         "step_12_error_groups",
         step_12_error_groups,

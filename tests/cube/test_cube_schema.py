@@ -1,8 +1,13 @@
 """Cube schema invariants — cube/view names carry no warehouse prefix."""
 
+import functools
+import json
 import pathlib
 import re
+import shutil
+import subprocess
 
+import pytest
 import yaml
 
 CUBE_MODEL_DIR = pathlib.Path(__file__).parents[2] / "src" / "cube" / "model"
@@ -92,6 +97,12 @@ def _filter_members(filters: list[dict]) -> list[str]:
     return members
 
 
+def _include_name(include: str | dict) -> str:
+    # An includes entry is a member name, or an object ({name, meta, ...})
+    # when the view overrides that member's meta.
+    return include["name"] if isinstance(include, dict) else include
+
+
 def _view_member_to_qualified_name(view_doc: dict) -> dict[str, str]:
     # Maps each member name exposed by this view back to its cube-qualified
     # name, honoring each includes block's prefix: setting (see
@@ -101,7 +112,7 @@ def _view_member_to_qualified_name(view_doc: dict) -> dict[str, str]:
     for cube_ref in view_doc.get("cubes", []) or []:
         join_cube = cube_ref["join_path"].split(".")[-1]
         prefixed = cube_ref.get("prefix", False)
-        for member in cube_ref.get("includes", []) or []:
+        for member in map(_include_name, cube_ref.get("includes", []) or []):
             exposed = f"{join_cube}_{member}" if prefixed else member
             mapping[exposed] = f"{join_cube}.{member}"
     return mapping
@@ -116,7 +127,7 @@ def _view_exposed_members(view_doc: dict) -> set[str]:
     for cube_ref in view_doc.get("cubes", []) or []:
         join_cube = cube_ref["join_path"].split(".")[-1]
         prefixed = cube_ref.get("prefix", False)
-        for member in cube_ref.get("includes", []) or []:
+        for member in map(_include_name, cube_ref.get("includes", []) or []):
             exposed.add(f"{join_cube}_{member}" if prefixed else member)
     return exposed
 
@@ -205,6 +216,27 @@ def test_refresh_key_sql_names_its_cubes_table() -> None:
     )
 
 
+def test_refresh_key_window_ends_at_build_range_end() -> None:
+    # A refresh_key that limits rebuilds to a date window must end that window at
+    # build_range_end. If the window ends earlier, a partition past it reads
+    # 'frozen' forever and stops picking up new rows, with no error.
+    offenders = []
+    for path in CUBE_MODEL_DIR.rglob("cubes/**/*.yml"):
+        doc = yaml.safe_load(path.read_text()) or {}
+        for cube in doc.get("cubes", []) or []:
+            for pre_agg in cube.get("pre_aggregations", []) or []:
+                key_sql = (pre_agg.get("refresh_key") or {}).get("sql") or ""
+                end_sql = (pre_agg.get("build_range_end") or {}).get("sql") or ""
+                if "GENERATE_DATE_ARRAY" not in key_sql or not end_sql:
+                    continue
+                ceiling = re.sub(r"\s+", "", re.sub(r"^\s*SELECT", "", end_sql))
+                if ceiling not in re.sub(r"\s+", "", key_sql):
+                    offenders.append(f"{path}: {cube['name']}.{pre_agg['name']}")
+    assert not offenders, (
+        "refresh_key window does not end at build_range_end:\n" + "\n".join(offenders)
+    )
+
+
 def test_row_level_filter_members_are_exposed_by_their_view() -> None:
     # A row_level filter naming a member the view doesn't (or no longer)
     # expose compiles fine but silently never matches -- Cube has no
@@ -228,6 +260,677 @@ def test_row_level_filter_members_are_exposed_by_their_view() -> None:
         "row_level filter references a member the view doesn't expose:\n"
         + "\n".join(offenders)
     )
+
+
+REPO_ROOT = pathlib.Path(__file__).parents[2]
+DBT_MODELS_DIR = REPO_ROOT / "src" / "dbt" / "kipptaf" / "models"
+AI_CONTEXT_MAX = 2000
+
+# (cube, member) -> (dbt model, column). A Cube member that reads one column
+# directly carries the same description as that column in dbt.
+TWINS: dict[tuple[str, str], tuple[str, str]] = {}
+
+# "<cube>.<member>" or "<view>" -> phrases that must appear in that member's
+# description or ai_context (case-insensitive, whitespace-collapsed), so a later
+# edit cannot drop a moved fact silently.
+PHRASES: dict[str, list[str]] = {}
+
+
+def _norm(text: str | None) -> str:
+    return " ".join((text or "").split())
+
+
+def _cube_docs() -> dict[str, dict]:
+    docs: dict[str, dict] = {}
+    for path in (CUBE_MODEL_DIR / "cubes").rglob("*.yml"):
+        doc = yaml.safe_load(path.read_text()) or {}
+        for cube in doc.get("cubes", []):
+            docs[cube["name"]] = cube
+    return docs
+
+
+def _view_docs() -> dict[str, dict]:
+    docs: dict[str, dict] = {}
+    for path in (CUBE_MODEL_DIR / "views").rglob("*.yml"):
+        doc = yaml.safe_load(path.read_text()) or {}
+        for view in doc.get("views", []):
+            docs[view["name"]] = view
+    return docs
+
+
+def _members(cube: dict) -> dict[str, dict]:
+    return {m["name"]: m for m in cube.get("dimensions", []) + cube.get("measures", [])}
+
+
+def _resolve_member(cubes: dict[str, dict], cube_name: str, member: str) -> dict | None:
+    """Find a member on a cube, following `extends` (staff_lead_teacher)."""
+    cube = cubes.get(cube_name)
+    while cube is not None:
+        found = _members(cube).get(member)
+        if found is not None:
+            return found
+        parent = cube.get("extends")
+        cube = cubes.get(parent) if parent else None
+    return None
+
+
+@functools.cache
+def _dbt_columns() -> dict[tuple[str, str], dict]:
+    index: dict[tuple[str, str], dict] = {}
+    for path in DBT_MODELS_DIR.rglob("*.yml"):
+        doc = yaml.safe_load(path.read_text()) or {}
+        for m in doc.get("models", []) or []:
+            for c in m.get("columns", []) or []:
+                index[(m["name"], c["name"])] = c
+    return index
+
+
+def _dbt_column(model: str, column: str) -> dict:
+    found = _dbt_columns().get((model, column))
+    assert found is not None, f"dbt column {model}.{column} not found"
+    return found
+
+
+def _view_override_texts(view: dict) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for block in view.get("cubes", []):
+        for inc in block.get("includes", []) or []:
+            if isinstance(inc, dict):
+                text = (inc.get("meta") or {}).get("ai_context")
+                if text:
+                    out.append((inc["name"], text))
+    return out
+
+
+def _ai_contexts() -> list[tuple[str, str]]:
+    """Every ai_context in the model: cube members, views, view overrides."""
+    out: list[tuple[str, str]] = []
+    for name, cube in _cube_docs().items():
+        for m in _members(cube).values():
+            text = (m.get("meta") or {}).get("ai_context")
+            if text:
+                out.append((f"{name}.{m['name']}", text))
+    for name, view in _view_docs().items():
+        text = (view.get("meta") or {}).get("ai_context")
+        if text:
+            out.append((name, text))
+        out += [(f"{name}:{member}", t) for member, t in _view_override_texts(view)]
+    return out
+
+
+def test_moved_facts_keep_their_key_phrases() -> None:
+    cubes, views = _cube_docs(), _view_docs()
+    missing: list[str] = []
+    for key, phrases in PHRASES.items():
+        if key in views:
+            view = views[key]
+            parts = [
+                view.get("description"),
+                (view.get("meta") or {}).get("ai_context"),
+            ]
+            parts += [t for _, t in _view_override_texts(view)]
+        else:
+            cube_name, member_name = key.split(".", 1)
+            member = _resolve_member(cubes, cube_name, member_name)
+            assert member is not None, f"{key}: member not found"
+            parts = [
+                member.get("description"),
+                (member.get("meta") or {}).get("ai_context"),
+            ]
+        text = " ".join(_norm(p) for p in parts).lower()
+        missing += [f"{key}: {p!r}" for p in phrases if _norm(p).lower() not in text]
+    assert not missing, "moved facts missing:\n" + "\n".join(missing)
+
+
+_ONE_COLUMN = re.compile(r"^\s*(?:\{CUBE\}\.)?`?(\w+)`?\s*$")
+
+
+def test_twinned_members_match_their_dbt_description() -> None:
+    cubes = _cube_docs()
+    mismatches: list[str] = []
+    for (cube_name, member_name), (model, column) in TWINS.items():
+        member = _members(cubes[cube_name])[member_name]
+        read = _ONE_COLUMN.match(str(member.get("sql", "")))
+        assert read and read.group(1) == column, (
+            f"{cube_name}.{member_name} does not read {column} directly"
+        )
+        cube_text = _norm(member.get("description"))
+        dbt_text = _norm(_dbt_column(model, column).get("description"))
+        if cube_text != dbt_text:
+            mismatches.append(
+                f"{cube_name}.{member_name} vs {model}.{column}:\n"
+                f"  cube: {cube_text}\n  dbt:  {dbt_text}"
+            )
+    assert not mismatches, "\n".join(mismatches)
+
+
+def test_ai_context_fits_the_cap() -> None:
+    too_long = [
+        f"{key}: {len(text)} chars"
+        for key, text in _ai_contexts()
+        if len(text) > AI_CONTEXT_MAX
+    ]
+    assert not too_long, (
+        f"ai_context over {AI_CONTEXT_MAX} chars (Cube truncates silently):\n"
+        + "\n".join(too_long)
+    )
+
+
+def test_view_overrides_do_not_hide_cube_ai_context() -> None:
+    """An include-level override replaces the member's whole meta in that view,
+    so it must restate any ai_context the cube member already carries."""
+    cubes = _cube_docs()
+    hidden: list[str] = []
+    for view_name, view in _view_docs().items():
+        for block in view.get("cubes", []):
+            cube_name = str(block["join_path"]).split(".")[-1].strip()
+            for inc in block.get("includes", []) or []:
+                if not isinstance(inc, dict) or "meta" not in inc:
+                    continue
+                member = _resolve_member(cubes, cube_name, inc["name"])
+                assert member is not None, (
+                    f"{view_name}: override on {cube_name}.{inc['name']} "
+                    "matches no member"
+                )
+                base = _norm((member.get("meta") or {}).get("ai_context"))
+                override = _norm((inc.get("meta") or {}).get("ai_context"))
+                if base and base not in override:
+                    hidden.append(f"{view_name}: {cube_name}.{inc['name']}")
+    assert not hidden, "overrides hide a cube-level ai_context:\n" + "\n".join(hidden)
+
+
+def _exposed_name(block: dict, member: str) -> str:
+    if block.get("prefix"):
+        return f"{str(block['join_path']).split('.')[-1].strip()}_{member}"
+    return member
+
+
+def test_grade_band_points_to_grade_level_only_where_it_exists() -> None:
+    """locations is shared with staff_directory, which has no grade_level, so
+    the pointer lives in per-view overrides, not on the cube member."""
+    cubes = _cube_docs()
+    base = _norm(
+        (_members(cubes["locations"])["grade_band"].get("meta") or {}).get("ai_context")
+    )
+    wrong: list[str] = []
+    for view_name, view in _view_docs().items():
+        names = {_include_name(i) for b in view.get("cubes", []) for i in b["includes"]}
+        for block in view.get("cubes", []):
+            if not str(block["join_path"]).strip().endswith("locations"):
+                continue
+            for inc in block["includes"]:
+                if _include_name(inc) != "grade_band":
+                    continue
+                text = base
+                if isinstance(inc, dict) and "meta" in inc:
+                    text = _norm(inc["meta"].get("ai_context"))
+                if ("grade_level" in names) != ("use grade_level" in text):
+                    wrong.append(view_name)
+    assert not wrong, "grade_band pointer to grade_level is wrong in: " + ", ".join(
+        wrong
+    )
+
+
+_COMPILER = (
+    REPO_ROOT / "src" / "cube" / "node_modules" / "@cubejs-backend" / "schema-compiler"
+)
+
+
+_NEEDS_CUBE = pytest.mark.skipif(
+    not _COMPILER.exists() or shutil.which("node") is None,
+    reason="Cube node_modules not installed (npm ci in src/cube)",
+)
+
+
+@functools.cache
+def _compile_model() -> subprocess.CompletedProcess:
+    # One compile per session; the tests below share it.
+    return subprocess.run(
+        [
+            "node",
+            str(REPO_ROOT / "src" / "cube" / "compile-meta.js"),
+            str(CUBE_MODEL_DIR),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+
+
+@_NEEDS_CUBE
+def test_model_compiles_with_cube() -> None:
+    out = _compile_model()
+    assert out.returncode == 0, out.stderr[-2000:]
+    compiled = {c["name"]: c for c in json.loads(out.stdout)["cubes"]}
+    assert "student_assessment_scores_view" in compiled
+
+    # Every YAML override must land on its member as aiContext, the key REST
+    # /meta serves overrides under.
+    misplaced: list[str] = []
+    for view_name, view in _view_docs().items():
+        members = {
+            m["name"]: m
+            for m in compiled[view_name]["dimensions"] + compiled[view_name]["measures"]
+        }
+        for block in view.get("cubes", []):
+            for inc in block.get("includes", []) or []:
+                if not isinstance(inc, dict) or "meta" not in inc:
+                    continue
+                name = f"{view_name}.{_exposed_name(block, inc['name'])}"
+                got = (members.get(name, {}).get("meta") or {}).get("aiContext")
+                if _norm(got) != _norm(inc["meta"].get("ai_context")):
+                    misplaced.append(name)
+    assert not misplaced, "overrides not served as aiContext:\n" + "\n".join(misplaced)
+
+
+# Dimensions the DDI Suite workbook's sheets read, which Cube must serve on the
+# assessment-scores view (spec: 2026-11-11-ddi-suite-student-dimensions).
+DDI_SUITE_VIEW_MEMBERS = [
+    "school_week_start_date",
+    "school_week_end_date",
+    "is_sipps",
+    "is_tutoring",
+    "is_self_contained",
+    "homeroom_name",
+    "homeroom_section_number",
+    "is_low_25",
+    "state_test_proficiency",
+    "dibels_most_recent_composite",
+]
+
+# Each subject-picked flag on the scores cube: the column it reads from the ELA
+# and math role cubes of fct_student_subjects_annual.
+DDI_SUITE_SUBJECT_FLAGS = {
+    "is_low_25": "is_prior_year_low_25",
+    "state_test_proficiency": "prior_year_state_test_proficiency",
+}
+
+
+def test_subject_flags_pick_their_role_cube_by_bucket_subject() -> None:
+    cubes = _cube_docs()
+    scores = {d["name"]: d for d in cubes["student_assessment_scores"]["dimensions"]}
+    problems: list[str] = []
+    for member, col in DDI_SUITE_SUBJECT_FLAGS.items():
+        sql = _norm(scores.get(member, {}).get("sql"))
+        if "CASE {student_assessments.bucket_subject}" not in sql:
+            problems.append(f"{member}: does not pick by bucket_subject")
+        if "ELSE" in sql.upper().split():
+            problems.append(f"{member}: has an ELSE; other subjects must be null")
+        if f"WHEN 'Reading' THEN {{student_subjects_annual_ela.{col}}}" not in sql:
+            problems.append(f"{member}: Reading does not read the ELA role cube")
+        if f"WHEN 'Math' THEN {{student_subjects_annual_math.{col}}}" not in sql:
+            problems.append(f"{member}: Math does not read the math role cube")
+    assert not problems, "\n".join(problems)
+
+
+def test_subject_role_cubes_join_on_their_discipline() -> None:
+    cubes = _cube_docs()
+    joins = {j["name"]: j for j in cubes["student_school_enrollments"]["joins"]}
+    for role, disc in (("ela", "ELA"), ("math", "Math")):
+        name = f"student_subjects_annual_{role}"
+        sql = _norm(joins[name]["sql"])
+        assert f"{{{name}.discipline}} = '{disc}'" in sql
+        assert joins[name]["relationship"] == "many_to_one"
+        assert cubes[name]["sql_table"] == "kipptaf_marts.fct_student_subjects_annual"
+
+
+def test_dibels_composite_reads_the_ela_role_cube() -> None:
+    cubes = _cube_docs()
+    scores = {d["name"]: d for d in cubes["student_assessment_scores"]["dimensions"]}
+    sql = _norm(scores["dibels_most_recent_composite"]["sql"])
+    assert "CASE {student_assessments.bucket_subject}" in sql
+    assert "{student_subjects_annual_ela.latest_dibels_composite_level}" in sql
+    assert "WHEN 'Math' THEN 'No Composite Score Available'" in sql
+    assert "ELSE" not in sql.upper().split()
+
+
+@_NEEDS_CUBE
+def test_assessment_view_exposes_ddi_suite_members() -> None:
+    out = _compile_model()
+    assert out.returncode == 0, out.stderr[-2000:]
+    view = next(
+        c
+        for c in json.loads(out.stdout)["cubes"]
+        if c["name"] == "student_assessment_scores_view"
+    )
+    exposed = {d["name"].split(".", 1)[1] for d in view["dimensions"]}
+    missing = [m for m in DDI_SUITE_VIEW_MEMBERS if m not in exposed]
+    assert not missing, f"missing from student_assessment_scores_view: {missing}"
+
+
+_SCORES_FACT = "fct_assessment_scores_enrollment_scoped"
+
+TWINS.update(
+    {
+        **{
+            ("student_assessment_scores", c): (_SCORES_FACT, c)
+            for c in [
+                "response_type",
+                "response_type_code",
+                "response_type_description",
+                "response_type_root_description",
+                "performance_band_label_number",
+                "mastery_level",
+                "is_far_below",
+                "proficiency_level",
+                "is_mastery",
+                "scale_score",
+                "percent_correct",
+                "is_replacement",
+                "enrollment_resolution",
+            ]
+        },
+        ("student_assessments", "assessment_type"): ("dim_assessments", "type"),
+        **{
+            ("student_assessments", c): ("dim_assessments", c)
+            for c in [
+                "is_internal_assessment",
+                "assessment_family",
+                "module_type",
+                "module_code",
+                "academic_subject",
+                "grade_level_tested",
+                "bucket_subject",
+            ]
+        },
+        **{
+            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
+            for c in ["ela_bucket", "math_bucket"]
+        },
+        ("student_assessment_administrations", "administration_period"): (
+            "dim_assessment_administrations",
+            "administration_period",
+        ),
+        ("student_assessment_administrations", "source_assessment_id"): (
+            "dim_assessment_administrations",
+            "source_assessment_id",
+        ),
+        ("student_assessments", "title"): ("dim_assessments", "title"),
+        ("locations", "grade_band"): ("dim_locations", "grade_band"),
+        **{
+            ("locations", c): ("dim_locations", c)
+            for c in [
+                "head_of_school_staff_key",
+                "school_leader_staff_key",
+                "operations_director_staff_key",
+                "school_id",
+            ]
+        },
+        ("student_enrollment_status", "is_504"): (
+            "dim_student_enrollment_status",
+            "is_504",
+        ),
+        **{
+            ("student_assessment_goals", c): ("dim_assessment_goals", c)
+            for c in [
+                "assessment_goal_key",
+                "grade_goal",
+                "school_goal",
+                "region_goal",
+                "organization_goal",
+                "grade_band_goal",
+                "assessment_band_goal",
+                "quarterly_assessment_goal",
+            ]
+        },
+        **{
+            ("student_assessment_module_goal_rules", c): (
+                "dim_assessment_module_goal_rules",
+                c,
+            )
+            for c in ["assessment_module_goal_rule_key", "goal", "goal_offset"]
+        },
+        **{
+            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
+            for c in [
+                "is_sipps",
+                "is_tutoring",
+                "is_self_contained",
+                "is_out_of_district",
+                "homeroom_name",
+                "homeroom_section_number",
+            ]
+        },
+        **{
+            (f"student_subjects_annual_{role}", c): ("fct_student_subjects_annual", c)
+            for role in ("ela", "math")
+            for c in [
+                "student_subject_annual_key",
+                "student_key",
+                "academic_year",
+                "discipline",
+                "prior_year_state_test_proficiency",
+                "is_prior_year_low_25",
+            ]
+        },
+        ("student_subjects_annual_ela", "latest_dibels_composite_level"): (
+            "fct_student_subjects_annual",
+            "latest_dibels_composite_level",
+        ),
+        ("courses", "is_foundations"): ("dim_courses", "is_foundations"),
+        ("student_attendance_enrollment_daily", "n_absent_days_rolling_90"): (
+            "fct_student_attendance_enrollment_daily",
+            "n_absent_days_rolling_90",
+        ),
+    }
+)
+
+PHRASES.update(
+    {
+        # Scores cube dimensions
+        "student_assessment_scores.response_type": [
+            "not_taken",
+            "strand or domain rollup",
+            "Not additive across values",
+            "default to overall",
+        ],
+        "student_assessment_scores.response_type_code": [
+            "8.EE.C.8b",
+            "an empty string, not null",
+            "never average",
+            "summed count_proficient",
+            "group on response_type_description",
+        ],
+        "student_assessment_scores.response_type_description": [
+            "capitalization or spacing variants"
+        ],
+        "student_assessment_scores.response_type_root_description": [
+            "Florida's own standards",
+            "every Illuminate and Focus Assessments standard row",
+            "not a domain",
+            "1 row per subject",
+        ],
+        "student_assessment_scores.performance_band_label_number": [
+            "Illuminate and Focus Assessments only; null for every other source",
+            "Not comparable across assessments",
+            "across response types",
+            "compare mastery_level instead",
+        ],
+        "student_assessment_scores.pct_students_below": [
+            "percent of students",
+            "Far Below included",
+            "Filter response_type to overall",
+        ],
+        "student_assessment_scores.pct_students_far_below": [
+            "Filter response_type to overall",
+        ],
+        "student_assessment_scores.mastery_level": [
+            "band numbers do not",
+            "name both assessments",
+        ],
+        "student_assessment_scores.pct_students_at_level": [
+            "Group by mastery_level",
+            "add to 100% only when each student has 1 score",
+            "rather than filtering on it",
+        ],
+        "student_assessment_scores.count_students_banded": [
+            "Group by mastery_level",
+            "can add up to more than the ungrouped total",
+        ],
+        "student_assessment_scores.proficiency_level": [
+            "Tested Out",
+            "Graduation Ready",
+            "Tier-movement rates are not comparable",
+            "filter it with notSet",
+            "no verdict nearly all carry Tested Out",
+            "the same without Partially Met Expectations",
+        ],
+        "student_assessment_scores.is_mastery": [
+            "Early On is a looser bar",
+            "Illuminate rate mixes different bars",
+            "Focus Assessments, Level 3 and up",
+            "Focus Assessments tests with no band set",
+            "Mid or Above Grade Level instead",
+        ],
+        "student_assessment_scores.scale_score": [
+            "compresses at higher grades",
+            "not a percent of the BOY score",
+        ],
+        "student_assessment_scores.percent_correct": [
+            "Illuminate and Focus Assessments only; null for every other source",
+            "0 to 100 scale",
+        ],
+        "student_assessment_scores.is_replacement": [
+            "i-Ready, DIBELS and STAR",
+            "Never TRUE here",
+        ],
+        "student_assessment_scores.enrollment_resolution": [
+            "active on the test date",
+            "Filter to subject_section",
+        ],
+        "student_assessment_scores.date_taken": [
+            "date_day and academic_year",
+            "find the most recent diagnostic; administration_period",
+        ],
+        # Scores cube measures
+        "student_assessment_scores.count_assigned": [
+            "widest of 3 nested counts",
+            "use count_taken",
+        ],
+        "student_assessment_scores.count_taken": [
+            "DIBELS Tested Out subtests",
+            "Early Literacy and nearly all kindergarten",
+            "how many assessments were taken",
+        ],
+        "student_assessment_scores.count_scored": [
+            "denominator of pct_proficient",
+            "the n the rate rests on",
+        ],
+        "student_assessment_scores.count_proficient": [
+            "numerator of pct_proficient",
+            "how many were proficient",
+        ],
+        "student_assessment_scores.pct_taken": [
+            "meaningful only within Illuminate",
+            "Filter assessment_type to illuminate",
+            "no participation rate for Focus Assessments",
+        ],
+        "student_assessment_scores.pct_proficient": [
+            "the mastery bar behind it differs by source",
+            "never multiply it by count_assigned",
+        ],
+        "student_assessment_scores.count_students": [
+            "has timed out at standard grain",
+            "count_taken",
+            "report it as assessments taken, not students",
+        ],
+        "student_assessment_scores.count_assessments": [
+            "not sittings",
+            "Illuminate and Focus Assessments only",
+            "each source numbers its own assessments",
+            "thin base",
+        ],
+        "student_assessment_scores.avg_percent_correct": [
+            "Illuminate and Focus Assessments only; null for every other source",
+        ],
+        "student_assessment_scores._count_scale_score": [
+            "every source except Illuminate and Focus Assessments",
+        ],
+        "student_assessment_scores.pct_proficient_formative": [
+            "excludes every other module type",
+            'Not "all internal checkpoints"',
+            "Pools Illuminate and Focus Assessments rows",
+        ],
+        # Assessments cube
+        "student_assessments.assessment_type": [
+            "filter assessment_family instead",
+            "computer-adaptive",
+            "select a source",
+            "college (SAT, ACT and PSAT, Official and Practice)",
+            "carry no scores on this view today",
+        ],
+        "student_assessments.is_internal_assessment": [
+            "KIPP-authored interims, Illuminate and Focus Assessments",
+            "internal source can change between years",
+            "Filter assessment_family instead to select any kind of source",
+        ],
+        "student_assessments.assessment_family": [
+            "vendor_diagnostic (iready, dibels and star)",
+            "filter assessment_type to select 1 source",
+            "report them per source rather than pooled",
+        ],
+        "student_assessments.module_type": [
+            "UA (Unit Assessment)",
+            "WPP (Writing Process Piece)",
+            "pct_proficient_formative covers only",
+        ],
+        "student_assessments.module_code": [
+            "DIBELS: Composite",
+            "Always pair it with academic_subject",
+            "not reliably chronological",
+        ],
+        "student_assessments.academic_subject": [
+            "Math and Reading",
+            "Text Study",
+            "open decision",
+        ],
+        "student_assessments.grade_level_tested": [
+            "0 is kindergarten",
+            "end-of-course",
+            "filter grade_level instead",
+        ],
+        # Administrations and shared cubes
+        "student_assessment_administrations.administration_period": [
+            "Outside Round",
+            "FL end-of-course and science: PM3",
+            "use MOY",
+            "Fall, Winter or Spring for STAR",
+            "never sort by date_taken",
+            "Null for Illuminate, Focus Assessments and AP",
+        ],
+        "student_assessment_administrations.source_assessment_id": [
+            "Illuminate and Focus Assessments only; null for every other source",
+            "only together with assessment_type",
+            "count_assessments",
+        ],
+        "locations.grade_band": [
+            "a school attribute, not a student's grade",
+            "A grade_band filter is a school filter",
+        ],
+        "courses.is_foundations": [
+            "not a record of intervention services delivered",
+        ],
+        # The assessment view
+        "student_assessment_scores_view": [
+            "Enrollment-scoped",
+            "group covers Illuminate, i-Ready and DIBELS",
+            "There is no growth measure",
+            "calibration difference",
+            "which sitting counts is an open decision",
+            "Repeat sittings inflate count_scored and pull pct_proficient down",
+            "will not reconcile",
+            "Coverage is uneven",
+            "Query this view",
+            "Stored Last, First",
+            "release lag",
+            "spiral review",
+            "Resolve a name against staff_directory",
+            "The only intervention signal on this view",
+            "report each source's years as its own series",
+        ],
+    }
+)
 
 
 def _staff_pii_scoped_members() -> set[str]:
@@ -275,3 +978,70 @@ def test_staff_pii_members_are_only_exposed_behind_staff_pii_groups() -> None:
     assert exposed_somewhere == members, (
         f"registered but exposed by no view: {sorted(members - exposed_somewhere)}"
     )
+
+
+# Refs #6417, #6415: the DDI Suite owner decided unscored assessments do not
+# count, and the goal measures cover internal assessments only.
+@pytest.mark.parametrize(
+    "helper",
+    [
+        "_max_grade_goal_differentiated",
+        "_max_school_goal_differentiated",
+        "_max_region_goal_differentiated",
+        "_sum_proficient_internal",
+        "_count_scored_internal",
+    ],
+)
+def test_goal_helpers_read_scored_internal_rows(helper: str) -> None:
+    """Every goal-measure helper reads only scored internal-assessment rows.
+
+    Goal and rate come from the same rows: count_scored's rows, narrowed to
+    internal assessments. An unscored assessment cannot set the goal, and a
+    state test or vendor diagnostic in the slice moves neither goal nor rate.
+    """
+    members = _members(_cube_docs()["student_assessment_scores"])
+
+    def filter_set(name: str) -> set[str]:
+        return {_norm(f["sql"]) for f in members[name].get("filters", [])}
+
+    scored = filter_set("count_scored")
+    assert "{CUBE}.is_mastery IS NOT NULL" in scored
+    internal = _norm("{student_assessments.is_internal_assessment} IS TRUE")
+    assert filter_set(helper) == scored | {internal}
+
+
+def test_goal_measures_use_internal_rate() -> None:
+    """No goal measure compares its goal with the all-source pct_proficient."""
+    members = _members(_cube_docs()["student_assessment_scores"])
+    goal_measures = [
+        "grade_goal_distance",
+        "school_goal_distance",
+        "region_goal_distance",
+        "grade_goal_status",
+    ]
+    for name in goal_measures:
+        sql = members[name]["sql"]
+        assert "{_pct_proficient_internal}" in sql, name
+        assert "{pct_proficient}" not in sql, name
+
+
+# Refs #6415: the owner's internal-assessment scope applies to every query.
+def test_assessment_view_filters_every_query_to_reporting_scope() -> None:
+    """Every student-group query on the scores view drops out-of-scope rows.
+
+    The scope lives in the row-level filter, not in guidance, so no caller can
+    skip it. test_pre_aggregation_covers_row_level_scoping_members keeps the
+    rollup carrying the member.
+    """
+    path = (
+        CUBE_MODEL_DIR / "views/student_assessments/student_assessment_scores_view.yml"
+    )
+    view = yaml.safe_load(path.read_text())["views"][0]
+    policies = view.get("access_policy", []) or []
+    assert policies, "student_assessment_scores_view has no access_policy"
+    for policy in policies:
+        filters = policy.get("row_level", {}).get("filters", []) or []
+        scope = [f for f in filters if f.get("member") == "is_in_reporting_scope"]
+        assert scope, f"group {policy.get('group')!r} lacks the scope filter"
+        assert scope[0].get("operator") == "equals"
+        assert [str(v).lower() for v in scope[0].get("values", [])] == ["true"]

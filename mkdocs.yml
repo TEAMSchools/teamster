@@ -54,6 +54,7 @@ nav:
       - SFTP Integration: guides/sftp-integration.md
       - Claude Code & Superpowers: guides/superpowers.md
       - Cube: guides/cube.md
+      - Cube Validation: guides/cube-validation.md
       - Claude + Cube Connector: guides/claude-cube-connector.md
       - Cube Access - Individual Exceptions:
           guides/cube-access-individual-exceptions.md
@@ -95,6 +96,9 @@ markdown_extensions:
   - attr_list
   - pymdownx.details
   - pymdownx.keys
+  - pymdownx.snippets:
+      base_path: [.]
+      check_paths: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
