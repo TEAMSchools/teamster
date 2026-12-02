@@ -86,19 +86,20 @@ models:
           True if the region's own KTAF rate (the 'Region' row with the same
           year, school level, grade band, assessment, discipline, test code,
           region and subgroup) equals this row's rate. Always true on 'Region'
-          rows, and false when no matching KTAF region row exists.
+          rows. Null when no matching KTAF region row exists or either rate is
+          missing, so a comparison that could not be made never reads as a loss.
       - name: region_outperformed
         data_type: boolean
         description: >
           True if the region's own KTAF rate, matched as in region_matched,
-          exceeds this row's rate. False when no matching KTAF region row
-          exists.
+          exceeds this row's rate. Null when there is nothing to compare, as for
+          region_matched.
       - name: region_matched_or_outperformed
         data_type: boolean
         description: >
           True if the region's own KTAF rate, matched as in region_matched,
-          meets or exceeds this row's rate. False when no matching KTAF region
-          row exists.
+          meets or exceeds this row's rate. Null when there is nothing to
+          compare, as for region_matched.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

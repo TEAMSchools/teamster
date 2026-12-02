@@ -55,7 +55,7 @@ check the `.twb` for it too (`tableau-workbook-xml` skill).
 
 ---
 
-## Procedure: A comparison reads false, or a comp is missing
+## Procedure: A comparison reads false or null, or a comp is missing
 
 Work in this order.
 
@@ -65,17 +65,17 @@ Work in this order.
    the distinct `comparison_demographic_subgroup` values in
    `rpt_tableau__state_assessments_dashboard_comps` for the region and year, and
    compare against the vocabulary in [comps-sheet.md](comps-sheet.md) Step 4. A
-   value outside it finds no Region partner and every comparison reads `false`.
-   A whole subgroup, region or year reading `false` on every test code is this
-   signature; a single test code reading `false` is more likely step 3.
+   value outside it finds no Region partner and every comparison reads null. A
+   whole subgroup, region or year reading null on every test code is this
+   signature; a single test code reading null is more likely step 3.
 3. **Does a Region partner row exist at all?** About a third of the non-Region
-   rows have no partner (2026-09-29), overwhelmingly subgroups KTAF has no
-   students in. **That is the expected state, not a bug**, and it does not
-   surface as a wrong number: Advanced Comps lays the entities out as columns,
-   so a missing Region is simply an empty cell. It bites only through the
-   `region_outperformed` quick filter, which cannot tell a real loss from an
-   absent comparison. Read doc _Comparisons with no Region partner read `false`_
-   before investigating.
+   rows have no partner, overwhelmingly subgroups KTAF has no students in.
+   **That is the expected state, not a bug**: Advanced Comps shows an empty
+   Region cell and the three booleans read null.
+
+   A subgroup with no `Region` rows for a year when earlier years had them is a
+   KTAF-side gap, not a sheet problem: check that demographic's fill rate in
+   `int_assessments__state_nj_scores` for the region and year.
 
    A whole test code with no partner is different: check `grade_range_band`.
    `int_tableau__state_assessments_demographic_comps` takes each KTAF row's

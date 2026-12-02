@@ -162,12 +162,9 @@ select
 
     -- when a.comparison_entity = 'Region', b is the same row, so region_matched is
     -- always true
-    if(b.percent_proficient = a.percent_proficient, true, false) as region_matched,
-    if(b.percent_proficient > a.percent_proficient, true, false) as region_outperformed,
-
-    if(
-        b.percent_proficient >= a.percent_proficient, true, false
-    ) as region_matched_or_outperformed,
+    b.percent_proficient = a.percent_proficient as region_matched,
+    b.percent_proficient > a.percent_proficient as region_outperformed,
+    b.percent_proficient >= a.percent_proficient as region_matched_or_outperformed,
 
 from grouped_comps as a
 left join
