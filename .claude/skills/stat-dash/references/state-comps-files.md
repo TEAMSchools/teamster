@@ -61,8 +61,17 @@ uv run python .claude/skills/stat-dash/scripts/build_fl_comps.py \
 `--academic-year` is the starting year; `--school-year` is FLDOE's label. The
 summary prints row counts by entity, neighborhood schools with no rows, files
 ignored for their name, and any `PROBLEM` line. The script exits non-zero on a
-problem. A `level check failed` line means a state file is really Miami-Dade or
-a city file is really statewide: re-download that pair.
+problem:
+
+- `level check failed`: a state file is really Miami-Dade or a city file is
+  really statewide. Re-download that pair.
+- `missing file` or `empty file`: one of the 18 is absent, misnamed or blank.
+  Download it again.
+
+Two `note` lines list what the run dropped: indicator values with no sheet
+subgroup, and assessments with no test code. Read them against _Method notes_
+below. A value that should have mapped means FLDOE renamed it; add it to
+`INDICATORS` or `assessment_meta` and rerun.
 
 ### Neighborhood schools
 
@@ -78,9 +87,10 @@ Miami-Dade school numbers, kept as a constant in the script:
 | 6391   | Madison Middle               |
 | 4501   | Poinciana Park Elementary    |
 
-4501 has no 2025-26 data, so 2025-26 used the other six. Ask Walters whether
-that list still stands. A new KTAF Florida school outside Miami needs its own
-neighborhood schools and its own City (county): ask Walters before the next run.
+4501 has no 2025-26 data, so 2025-26 used the other six. Ask the STAT owner
+whether that list still stands. A new KTAF Florida school outside Miami needs
+its own neighborhood schools and its own City (county): ask the STAT owner
+before the next run.
 
 ### Method notes
 
@@ -94,10 +104,10 @@ neighborhood schools and its own City (county): ask Walters before the next run.
 - Grade 9+ and the high school EOCs are left out. They start with 2026-27
   results, pulled with FLDOE's Grade Enrolled filter so middle schoolers compare
   to middle schoolers and high schoolers to high schoolers (#5636).
-- Known suspicious 2024-25 rows, left for Walters: Miami City SOC08 All Students
-  (302 students), Miami State SOC08 (42,703), Neighborhood Schools race rows
-  that add up to more than the Neighborhood Schools total, and Miami State MAT08
-  (272,013).
+- Known suspicious 2024-25 rows, left for the STAT owner: Miami City SOC08 All
+  Students (302 students), Miami State SOC08 (42,703), Neighborhood Schools race
+  rows that add up to more than the Neighborhood Schools total, and Miami State
+  MAT08 (272,013).
 
 ## New Jersey (Newark, Camden, Paterson)
 
@@ -137,58 +147,53 @@ What the script does:
 - ML is current MLs only (`Current - Ml`, `Current - Njml` from 2025-26), as the
   sheet has always carried it. NJDOE's `Multilingual Learners` adds former MLs
   and is not used.
+- A file whose title names another spring, or that has no `County Code` header
+  row, is a `PROBLEM` and loads nothing: the folder holds another year's files,
+  or a download saved an error page.
 - NJDOE's 2025-26 renames map to the sheet's names: `Pacific Islander` to
   `Native Hawaiian`, `Multi-Racial` to `Other`. `Declined-To-Report` is dropped.
   A value in neither `SUBGROUPS` nor `IGNORED_SUBGROUPS` is a `PROBLEM`: map it
-  or list it as ignored, then rerun.
+  or list it as ignored, then rerun. So is a file that carries two spellings
+  that map to one sheet subgroup: keep one and move the other to
+  `IGNORED_SUBGROUPS`.
 - A host district with no `District Total` row for ALG01, GEO01 or ALG02 is a
   note: it had no takers. For a grade-level test it is a `PROBLEM`.
-- When most of a host district's testers are race `Declined-To-Report`, or not
-  economically disadvantaged, the run reports a `PROBLEM`: NJDOE's file did not
-  record that field for the district. Ask whether NJDOE will post a corrected
-  file. If not, add the district and year to `WITHHELD`, which leaves its City
-  race or economic-status rows blank instead of loading wrong figures.
+- Two checks catch a host district field NJDOE's file did not record. Each
+  reports a `PROBLEM` naming the district, field and test:
+  - Most of the district's testers are race `Declined-To-Report`, or not
+    economically disadvantaged.
+  - From 2025-26, the ML or disability count falls well short of a second NJDOE
+    field that counts nearly the same students (`SECOND_FIELD`: ML-Yes for ML,
+    IEP-Yes for disability).
 
-Checked against the sheet's 2024 NJ rows using the 2024-25 files: all 1,375 rows
-reproduced; 1,369 identical in every column. The 6 that differ are Paterson
-State Female rows the sheet left blank. The script also writes 279 rows the old
-manual load skipped: ALG02, American Indian and Native Hawaiian, State subgroups
-whose City cell is suppressed, and rows with a suppressed count. Keep them: a
-comp KTAF has no students for shows as an empty cell, not a wrong number.
+  Ask whether NJDOE will post a corrected file. If not, add the district, year
+  and field to `WITHHELD`, which leaves those City rows blank instead of loading
+  wrong figures. `WITHHELD` holds the current entries; the data model doc's
+  _Known issues_ says why each is there.
+
+- The script writes rows a manual load would skip: ALG02, American Indian and
+  Native Hawaiian, State subgroups whose City cell is suppressed, and rows with
+  a suppressed count. Keep them: a comp KTAF has no students for shows as an
+  empty cell, not a wrong number.
 
 ## Loading into the sheet
 
-1. Check whether the year is already in the sheet (the query in
+1. Compare the output with the year before. For each region, entity and test,
+   take each subgroup's `total_students` as a share of All Students, and compare
+   it with the prior year's rows in the sheet. A share that moved by more than a
+   quarter of its prior value is a question about the file, not a fact. Look for
+   a second NJDOE or FLDOE field that counts the same students. If it agrees,
+   load the rows and add a note to the data model doc's _Known issues_. If it
+   disagrees, treat it like a `PROBLEM` above: ask about a corrected file, then
+   withhold.
+2. Check whether the year is already in the sheet (the query in
    [comps-sheet.md](comps-sheet.md), _Replace interim comps_). Empty means
    append; otherwise do the full swap described there.
-2. For an append, paste the TSV at the first empty row of the tab.
-3. Verify by reading the tab back through ADC. The row count for the year and
-   region must equal the TSV's line count:
-
-   ```python
-   # uv run --with google-api-python-client python <script.py>
-   import google.auth
-   from googleapiclient.discovery import build
-
-   creds, _ = google.auth.default(
-       scopes=["https://www.googleapis.com/auth/spreadsheets.readonly"]
-   )
-   values = (
-       build("sheets", "v4", credentials=creds)
-       .spreadsheets()
-       .values()
-       .get(
-           spreadsheetId="1yS6xU7ygiOrrtc29pUc3jr590qk7ttag3RuzVHaPOv8",
-           range="'State Assesssment Comps Demographics'!A:N",
-       )
-       .execute()["values"]
-   )
-   header, rows = values[0], values[1:]
-   pasted = [r for r in rows if r[0] == "2025" and r[7] == "Miami"]
-   print(len(pasted))
-   ```
-
-   Then run the Step 6 audit in [comps-sheet.md](comps-sheet.md).
-
-4. dbt picks up the sheet on its own. The STAT dashboard does not: it is a
-   manual Tableau refresh, and its owner (Walters) has to run it.
+3. For an append, paste the TSV at the first empty row of the tab.
+4. Read the tab back with the Google Sheets MCP (`get_values`, range
+   `'State Assesssment Comps Demographics'!A:N`). Count the rows for the year
+   whose region is one the TSV covers (Miami, or Newark, Camden and Paterson):
+   the count must equal the TSV's line count. Then run the Step 6 audit in
+   [comps-sheet.md](comps-sheet.md).
+5. dbt picks up the sheet on its own. The STAT dashboard does not: it is a
+   manual Tableau refresh, and the STAT owner has to run it.

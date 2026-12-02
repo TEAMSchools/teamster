@@ -7,6 +7,8 @@ from pathlib import Path
 from types import ModuleType
 from xml.sax.saxutils import escape
 
+import pytest
+
 SKILL_SCRIPTS = Path(__file__).resolve().parents[2] / ".claude/skills/stat-dash/scripts"
 
 
@@ -94,7 +96,8 @@ def test_fl_maps_subgroups_and_tests(tmp_path):
         ],
     )
     _fl_file(tmp_path, "state", "ml", [_state(ELA3, "Current ELL", "50", "10")])
-    rows = _by_key(fl.build(tmp_path, 2025, "2025-26").rows)
+    result = fl.build(tmp_path, 2025, "2025-26")
+    rows = _by_key(result.rows)
     assert set(rows) == {
         ("State", "ELA03", "African American"),
         ("State", "ELA03", "Other"),
@@ -111,6 +114,16 @@ def test_fl_maps_subgroups_and_tests(tmp_path):
         "Social Studies",
         "MS",
     )
+    # what was dropped is listed for the summary, so a renamed label shows up
+    assert result.dropped_values == {
+        ("race", "Pacific Islander"),
+        ("race", "Not Reported"),
+    }
+    assert result.skipped_assessments == {
+        "09-Ninth - English Language Arts - FAST",
+        "Algebra 1 - EOC",
+        "06-Sixth - Science",
+    }
 
 
 def test_fl_neighborhood_schools_sum_and_drop_suppressed(tmp_path):
@@ -152,7 +165,36 @@ def test_fl_level_check_passes_and_flags_wrong_district(tmp_path):
         [_city(ELA3, "", "100", "50"), _city(ELA3, "", "100", "50", "06")],
     )
     problems = fl.build(tmp_path, 2025, "2025-26").problems
-    assert problems == ["2026-09-30 city all.csv: unexpected district 06"]
+    assert [p for p in problems if not p.startswith("missing file")] == [
+        "2026-09-30 city all.csv: unexpected district 06"
+    ]
+
+
+def test_fl_missing_and_empty_files_are_problems(tmp_path):
+    fl = _load("build_fl_comps")
+    _fl_file(tmp_path, "state", "all", [_state(ELA3, "", "10", "5")])
+    (tmp_path / "2026-09-30 city all.csv").write_bytes(b"")
+    problems = fl.build(tmp_path, 2025, "2025-26").problems
+    assert "2026-09-30 city all.csv: empty file; download it again" in problems
+    missing = [p for p in problems if p.startswith("missing file")]
+    assert len(missing) == 16  # 18 files expected, 2 present
+    assert "missing file for schools swd" in missing
+
+
+def test_fl_state_file_at_district_level_is_not_loaded(tmp_path):
+    fl = _load("build_fl_comps")
+    lines = ["\t".join(FL_CITY_HEADER), "\t".join(_city(ELA3, "", "100", "50"))]
+    path = tmp_path / "2026-09-30 state all.csv"
+    path.write_bytes(("\n".join(lines) + "\n").encode("utf-16"))
+    result = fl.build(tmp_path, 2025, "2025-26")
+    assert result.rows == []
+    assert any("has a District Number column" in p for p in result.problems)
+
+
+def test_fl_zero_testers_is_skipped(tmp_path):
+    fl = _load("build_fl_comps")
+    _fl_file(tmp_path, "state", "all", [_state(ELA3, "", "0", "0")])
+    assert fl.build(tmp_path, 2025, "2025-26").rows == []
 
 
 def test_fl_writes_headerless_tsv_and_ignores_unnamed_files(tmp_path):
@@ -267,7 +309,7 @@ def test_nj_reads_xlsx_and_maps_subgroups(tmp_path):
             _nj("City", "Total", "All Students", "90", "20", "5", district="3570"),
             _nj("City", "Total", "All Students", "90", "99", "0", district="9999"),
         ],
-        preamble=3,  # NJGPA files put the header on row 4
+        preamble=3,  # header on row 4, as in NJGPA files
     )
     rows, *_ = _nj_rows(nj, tmp_path, "ELA03")
     newark = {
@@ -322,6 +364,49 @@ def test_nj_suppression(tmp_path):
     assert "ELA03: no District Total rows for Newark" in problems
 
 
+def test_nj_suppressed_state_cell_counts_once(tmp_path):
+    nj = _load("build_nj_comps")
+    _nj_file(
+        tmp_path,
+        "ELA03",
+        [
+            _nj("State", "Total", "All Students", "1000", "30", "10"),
+            _nj("State", "Gender", "Female", "8", "*", "*"),
+        ]
+        + _all_cities([("Total", "All Students", "90", "20", "5")]),
+    )
+    # written under three regions, suppressed once
+    assert _nj_rows(nj, tmp_path, "ELA03")[3] == 1
+
+
+def test_nj_file_from_another_year_is_a_problem(tmp_path):
+    nj = _load("build_nj_comps")
+    path = tmp_path / "ELA03.xlsx"
+    _write_xlsx(
+        path,
+        [
+            ["NJSLA Spring 2025 Data For ELA03"],
+            ["note"],
+            NJ_HEADER,
+            _nj("State", "Total", "All Students", "1000", "30", "10"),
+        ],
+    )
+    assert nj.read_results(path, 2024)  # Spring 2025 is academic year 2024
+    with pytest.raises(ValueError, match="Spring 2025 results, not Spring 2026"):
+        nj.read_results(path, 2025)
+    result = nj.build(tmp_path, 2025)
+    assert result.rows == []
+    assert any(p.startswith("ELA03.xlsx: holds Spring 2025") for p in result.problems)
+
+
+def test_nj_file_without_header_is_a_problem(tmp_path):
+    nj = _load("build_nj_comps")
+    _write_xlsx(tmp_path / "ELA03.xlsx", [["Page not found"]])
+    result = nj.build(tmp_path, 2024)
+    no_header = "ELA03.xlsx: no County Code header row; check the file"
+    assert no_header in result.problems
+
+
 def test_nj_alg01_splits_middle_and_high_school(tmp_path):
     nj = _load("build_nj_comps")
     _nj_file(
@@ -355,6 +440,16 @@ def test_nj_alg01_splits_middle_and_high_school(tmp_path):
         ("HS_09", "HS", "Grade", "Grade - 09"): (0.2, 600, "TRUE"),
         ("HS_10", "HS", "Grade", "Grade - 10"): (0.15, 70, "TRUE"),
     }
+
+
+def test_nj_alg01_fold_needs_every_grade(tmp_path, monkeypatch):
+    nj = _load("build_nj_comps")
+    monkeypatch.setattr(nj, "ALG01_MS_GRADES", ("07", "08"))
+    _nj_file(
+        tmp_path, "ALG01", [_nj("State", "Grade", "Grade - 08", "300", "50", "10")]
+    )
+    rows, *_ = _nj_rows(nj, tmp_path, "ALG01")
+    assert [r for r in rows if r["school_level"] == "MS"] == []
 
 
 def test_nj_alg01_middle_school_can_fold_grades(tmp_path, monkeypatch):
@@ -454,6 +549,23 @@ def test_nj_unknown_label_is_a_problem(tmp_path):
     assert "ELA03" in problems[0] and "Two Or More Races" in problems[0]
 
 
+def test_nj_two_spellings_for_one_subgroup_is_a_problem(tmp_path):
+    nj = _load("build_nj_comps")
+    both = [
+        ("Subgroup", "Current - Ml", "80", "10", "0"),
+        ("Subgroup", "Current - Njml", "80", "10", "0"),
+    ]
+    _nj_file(
+        tmp_path,
+        "ELA03",
+        [_nj("State", *row) for row in both] + _all_cities(both),
+    )
+    _, problems, _, _ = _nj_rows(nj, tmp_path, "ELA03")
+    # one problem, not one per entity
+    assert len(problems) == 1
+    assert "Current - Ml and Subgroup / Current - Njml both map to" in problems[0]
+
+
 def test_nj_end_of_course_test_without_district_rows_is_a_note(tmp_path):
     nj = _load("build_nj_comps")
     _nj_file(
@@ -503,6 +615,39 @@ def test_nj_flags_implausible_city_demographics(tmp_path):
     assert all("ELA03" in p and "Camden" in p for p in problems)
     assert any("race" in p for p in problems)
     assert any("economic status" in p for p in problems)
+
+
+def test_nj_flags_a_loaded_count_short_of_its_second_field(tmp_path, monkeypatch):
+    nj = _load("build_nj_comps")
+    monkeypatch.setattr(nj, "WITHHELD", {})
+
+    def city(district, value, n):
+        return _nj("City", "Subgroup", value, n, "20", "5", district=district)
+
+    _nj_file(
+        tmp_path,
+        "ELA03",
+        [_nj("State", "Total", "All Students", "1000", "30", "10")]
+        + _all_cities([("Total", "All Students", "200", "20", "5")])
+        + [
+            city("0680", "Current - Njml", "18"),
+            city("0680", "Multilingual Learner (Ml)- Yes", "70"),
+            city("3570", "Current - Njml", "58"),
+            city("3570", "Multilingual Learner (Ml)- Yes", "60"),
+            city("4010", "Students With Disabilities", "21"),
+            city("4010", "Iep - Yes", "28"),
+        ],
+    )
+    _, problems, _, _ = _nj_rows(nj, tmp_path, "ELA03", 2025)
+    assert len(problems) == 2
+    assert any("Camden City ML" in p and "18 testers against 70" in p for p in problems)
+    assert any("Paterson City disability" in p for p in problems)
+
+    # a withheld family is not checked
+    monkeypatch.setattr(
+        nj, "WITHHELD", {(2025, "0680"): ("ML",), (2025, "4010"): ("disability",)}
+    )
+    assert _nj_rows(nj, tmp_path, "ELA03", 2025)[1] == []
 
 
 def test_nj_withheld_city_subgroups_are_left_out(tmp_path, monkeypatch):

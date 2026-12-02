@@ -62,11 +62,10 @@ NEIGHBORHOOD_SCHOOLS = {
 }
 
 # High school tests (grade 9+ FAST, Algebra 1, Geometry, Biology 1, U.S. History)
-# are left out until KTAF has 2026-27 results. When they come in, pull them
-# with FLDOE's Grade Enrolled filter so middle schoolers taking an EOC compare
-# to middle schoolers and high schoolers to high schoolers (issue #5636). This
-# switch only documents that the mapping for them does not exist yet.
-INCLUDE_HIGH_SCHOOL = False
+# have no mapping in assessment_meta until KTAF has 2026-27 results. When they
+# come in, pull them with FLDOE's Grade Enrolled filter so middle schoolers
+# taking an EOC compare to middle schoolers and high schoolers to high
+# schoolers (issue #5636).
 
 # indicator file -> (sheet group, {FLDOE value: sheet subgroup}).
 # Values not listed are dropped: Pacific Islander and Not Reported have no sheet
@@ -120,11 +119,14 @@ def assessment_meta(individual_assessment: str) -> tuple[str, str, str, int] | N
         return ("FAST", "Math", f"MAT{grade:02d}", grade)
     if individual_assessment.startswith("Civics"):
         return ("EOC", "Social Studies", "SOC08", 8)
-    return None  # Algebra 1, Geometry, Biology 1, U.S. History: see INCLUDE_HIGH_SCHOOL
+    return None  # Algebra 1, Geometry, Biology 1, U.S. History: high school tests
 
 
 def read_crosstab(path: Path) -> list[dict[str, str]]:
-    """Read a Build A Table crosstab: UTF-16 tab-separated, or UTF-8 CSV/TSV."""
+    """Read a Build A Table crosstab: UTF-16 tab-separated, or UTF-8 CSV/TSV.
+
+    An empty file returns no rows.
+    """
     raw = path.read_bytes()
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
         text = raw.decode("utf-16")
@@ -132,6 +134,8 @@ def read_crosstab(path: Path) -> list[dict[str, str]]:
         text = raw.decode("utf-8-sig")
     delimiter = "\t" if "\t" in text.split("\n", 1)[0] else ","
     rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
+    if not rows:
+        return []
     header = [c.replace("\xa0", " ").strip() for c in rows[0]]
     return [
         dict(zip(header, (v.strip() for v in r), strict=False)) for r in rows[1:] if r
@@ -151,6 +155,9 @@ class Result:
     ignored_files: list[str] = field(default_factory=list)
     schools_found: set[str] = field(default_factory=set)
     level_totals: dict[tuple[str, str], int] = field(default_factory=dict)
+    # in-scope rows dropped because no sheet subgroup or test code takes them
+    dropped_values: set[tuple[str, str]] = field(default_factory=set)
+    skipped_assessments: set[str] = field(default_factory=set)
 
 
 def build(input_dir: Path, academic_year: int, school_year: str) -> Result:
@@ -158,6 +165,9 @@ def build(input_dir: Path, academic_year: int, school_year: str) -> Result:
     problems: list[str] = []
     ignored: list[str] = []
     seen_ns: set[str] = set()
+    seen_files: set[tuple[str, str]] = set()
+    dropped: set[tuple[str, str]] = set()
+    skipped: set[str] = set()
     # (level, indicator) -> students over every in-scope row, for the level check
     level_totals: dict[tuple[str, str], int] = defaultdict(int)
 
@@ -168,14 +178,19 @@ def build(input_dir: Path, academic_year: int, school_year: str) -> Result:
                 ignored.append(path.name)
             continue
         level, indicator = m.groups()
+        seen_files.add((level, indicator))
         group, value_map = INDICATORS[indicator]
         rows = read_crosstab(path)
-        columns = set(rows[0]) if rows else set()
+        if not rows:
+            problems.append(f"{path.name}: empty file; download it again")
+            continue
+        columns = set(rows[0])
         if level == "state" and "District Number" in columns:
             problems.append(
                 f"{path.name}: has a District Number column; a state file "
                 "should be built with District (All)"
             )
+            continue
         if level == "schools" and "School Number" not in columns:
             problems.append(
                 f"{path.name}: no School Number column; expand the drilldown "
@@ -206,14 +221,16 @@ def build(input_dir: Path, academic_year: int, school_year: str) -> Result:
                 seen_ns.add(r["School Number"])
             meta = assessment_meta(r.get("Individual Assessment", ""))
             if meta is None:
+                skipped.add(r.get("Individual Assessment", ""))
                 continue
             subgroup = value_map.get(r.get("Indicator - 1", ""))
             if subgroup is None:
+                dropped.add((indicator, r.get("Indicator - 1", "")))
                 continue
             n = num(r.get("# of Students"))
             prof = num(r.get("# of Students (Level 3 and Above)"))
-            if n is None or prof is None:
-                continue  # suppressed
+            if not n or prof is None:
+                continue  # suppressed, or no testers to divide by
             level_totals[(level, indicator)] += n
             key = (level, meta, group, subgroup)
             sums[key][0] += n
@@ -236,6 +253,10 @@ def build(input_dir: Path, academic_year: int, school_year: str) -> Result:
                 f"{state_n:,} do not exceed city students {city_n:,}; one of "
                 "the two files was downloaded at the wrong level"
             )
+    for level in ENTITY:
+        for indicator in INDICATORS:
+            if (level, indicator) not in seen_files:
+                problems.append(f"missing file for {level} {indicator}")
 
     out: list[dict[str, object]] = []
     for (level, meta, group, subgroup), (n, prof) in sums.items():
@@ -266,7 +287,15 @@ def build(input_dir: Path, academic_year: int, school_year: str) -> Result:
             r["comparison_demographic_subgroup"],
         )
     )
-    return Result(out, problems, ignored, seen_ns, dict(level_totals))
+    return Result(
+        out,
+        problems,
+        ignored,
+        seen_ns,
+        dict(level_totals),
+        dropped_values=dropped,
+        skipped_assessments=skipped,
+    )
 
 
 def write_tsv(rows: list[dict[str, object]], output: Path) -> None:
@@ -291,6 +320,20 @@ def summarize(result: Result) -> str:
     )
     if result.ignored_files:
         lines.append("ignored files: " + ", ".join(result.ignored_files))
+    # Read these against INDICATORS and assessment_meta: a value here that a
+    # sheet subgroup should take means FLDOE renamed it.
+    if result.dropped_values:
+        lines.append(
+            "note: values with no sheet subgroup: "
+            + "; ".join(
+                f"{i} {v or '(blank)'}" for i, v in sorted(result.dropped_values)
+            )
+        )
+    if result.skipped_assessments:
+        lines.append(
+            "note: assessments not carried: "
+            + ", ".join(sorted(result.skipped_assessments))
+        )
     for p in result.problems:
         lines.append(f"PROBLEM {p}")
     return "\n".join(lines)

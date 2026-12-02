@@ -22,7 +22,6 @@ import argparse
 import csv
 import re
 import sys
-import urllib.error
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -168,15 +167,17 @@ FAMILIES = {
         "Economically Disadvantaged",
         "Non Economically Disadvantaged",
     ),
+    "ML": ("ML",),
+    "disability": ("Students With Disabilities",),
 }
 
 # (academic_year, district code) -> families whose City rows are left blank
 # because NJDOE's file plainly fails to record them for that district. A blank
 # comp reads as "the state gave no usable figure"; a loaded one is wrong. The
-# demographics check in rows_for_test finds these; add an entry only once
-# NJDOE will not correct the file.
+# TELLTALE and SECOND_FIELD checks in rows_for_test find these; add an entry
+# only once NJDOE will not correct the file.
 WITHHELD: dict[tuple[int, str], tuple[str, ...]] = {
-    (2025, "0680"): ("race", "economic status"),
+    (2025, "0680"): ("race", "economic status", "ML", "disability"),
 }
 
 # family -> the NJDOE value that, holding most of a host district's testers,
@@ -186,6 +187,22 @@ TELLTALE = {
     "race": ("Race/Ethnicity", "Declined-To-Report"),
     "economic status": ("Subgroup", "Non-Econ. Disadvantaged"),
 }
+
+# family -> (the value loaded, a second NJDOE value that counts nearly the same
+# testers). Where the loaded count falls well short of the second one, the
+# loaded field went unrecorded for that district. The 2024-25 files carry no
+# second value, so the check runs from 2025-26 on.
+SECOND_FIELD = {
+    "ML": (
+        ("Subgroup", "Current - Njml"),
+        ("Subgroup", "Multilingual Learner (Ml)- Yes"),
+    ),
+    "disability": (
+        ("Subgroup", "Students With Disabilities"),
+        ("Subgroup", "Iep - Yes"),
+    ),
+}
+SECOND_FIELD_MIN_SHARE = 0.8
 
 # Grade subgroups, carried for the end-of-course tests only. The sheet stores
 # them as group "Grade":
@@ -251,14 +268,31 @@ def _clean(header: str) -> str:
     return re.sub(r"\s+", " ", header).strip()
 
 
-def read_results(path: Path) -> list[dict[str, str]]:
+def read_results(path: Path, academic_year: int | None = None) -> list[dict[str, str]]:
     """Rows of an NJDOE result file, keyed by the (whitespace-normalized) header.
 
     The header row moves (row 3 for NJSLA, row 4 for NJGPA), so it is found by
-    its first cell. Footnote rows after the table are dropped.
+    its first cell. Footnote rows after the table are dropped. With
+    academic_year, a title above the header naming another spring raises, so a
+    folder reused from another year cannot load silently.
+
+    Raises:
+        ValueError: no header row, or the title names another year.
     """
     rows = read_xlsx(path)
-    start = next(i for i, r in enumerate(rows) if r and _clean(r[0]) == "County Code")
+    start = next(
+        (i for i, r in enumerate(rows) if r and _clean(r[0]) == "County Code"), None
+    )
+    if start is None:
+        raise ValueError(f"{path.name}: no County Code header row; check the file")
+    if academic_year is not None:
+        title = " ".join(v for r in rows[:start] for v in r)
+        spring = re.search(r"Spring (\d{4})", title)
+        if spring and int(spring.group(1)) != academic_year + 1:
+            raise ValueError(
+                f"{path.name}: holds Spring {spring.group(1)} results, not "
+                f"Spring {academic_year + 1}; is the folder from another year?"
+            )
     header = [_clean(h) for h in rows[start]]
     out = []
     for r in rows[start + 1 :]:
@@ -303,6 +337,17 @@ def _row(year, test: Test, region, entity, level, band, group, sub, pct, n, remo
     }
 
 
+def _blank_subgroups(academic_year: int, entity_key: tuple[str, str]) -> set[str]:
+    """Sheet subgroups left blank for this entity under WITHHELD."""
+    if entity_key[0] != "City":
+        return set()
+    return {
+        sub
+        for family in WITHHELD.get((academic_year, entity_key[1]), ())
+        for sub in FAMILIES[family]
+    }
+
+
 def rows_for_test(
     test: Test, records: list[dict[str, str]], academic_year: int
 ) -> tuple[list[dict[str, object]], list[str], list[str], int]:
@@ -310,7 +355,8 @@ def rows_for_test(
     problems: list[str] = []
     notes: list[str] = []
     unmapped: list[tuple[str, str]] = []
-    suppressed = 0
+    # (entity key, sheet subgroup) -> the NJDOE pair mapped to it
+    mapped: dict[tuple[tuple[str, str], tuple[str, str]], tuple[str, str]] = {}
     # entity key -> {(category, value): (percent proficient, valid scores)}
     cells: dict[tuple[str, str], dict[tuple[str, str], tuple[float, int] | None]] = (
         defaultdict(dict)
@@ -334,6 +380,16 @@ def rows_for_test(
             and pair not in unmapped
         ):
             unmapped.append(pair)
+        if pair in SUBGROUPS:
+            # Two NJDOE spellings in one file would load two rows for one comp
+            other = mapped.setdefault((entity_key, SUBGROUPS[pair]), pair)
+            clash = (
+                f"{test.file_code}: {other[0]} / {other[1]} and {cat} / {value} "
+                f"both map to {' / '.join(SUBGROUPS[pair])}; keep one in SUBGROUPS "
+                "and move the other to IGNORED_SUBGROUPS"
+            )
+            if other != pair and clash not in problems:
+                problems.append(clash)
         levels = [percent(rec.get(f"{lv} Percent")) for lv in test.proficient_levels]
         n_raw = (rec.get("Valid Scores") or "").replace(",", "")
         if any(p is None for p in levels):
@@ -367,6 +423,34 @@ def rows_for_test(
                     f"testers are {telltale[1]}. Check the file; if NJDOE will "
                     "not correct it, add it to WITHHELD"
                 )
+        for family, (loaded, second) in SECOND_FIELD.items():
+            cell, ref = got.get(loaded), got.get(second)
+            if family in withheld or not (cell and cell[1] and ref and ref[1]):
+                continue
+            if cell[1] < ref[1] * SECOND_FIELD_MIN_SHARE:
+                problems.append(
+                    f"{test.file_code}: {region} City {family} looks wrong: "
+                    f"{cell[1]} testers against {ref[1]} in {second[1]}. Check the "
+                    "file; if NJDOE will not correct it, add it to WITHHELD"
+                )
+
+    # A suppressed cell is counted once per entity, not once per region it
+    # is written under.
+    carried = set(SUBGROUPS)
+    if test.code == "ALG01":
+        carried |= {("Grade", f"Grade - {g}") for g in ALG01_MS_GRADES}
+    if test.code in HS_GRADE_TESTS:
+        carried |= {("Grade", f"Grade - {g}") for g in HS_GRADES}
+    suppressed = 0
+    for entity_key, got in cells.items():
+        blank = _blank_subgroups(academic_year, entity_key)
+        suppressed += sum(
+            1
+            for pair, cell in got.items()
+            if cell is None
+            and pair in carried
+            and SUBGROUPS.get(pair, ("", ""))[1] not in blank
+        )
 
     out: list[dict[str, object]] = []
     for region in REGION_ORDER:
@@ -376,15 +460,9 @@ def rows_for_test(
         ):
             got = cells.get(entity_key, {})
             remove_all = test.code == "ALG01"
-            blank: list[str] = []
-            if entity == "City":
-                for family in WITHHELD.get((academic_year, entity_key[1]), ()):
-                    blank.extend(FAMILIES[family])
+            blank = _blank_subgroups(academic_year, entity_key)
             for pair, (group, sub) in SUBGROUPS.items():
-                if pair not in got or sub in blank:
-                    continue
-                if got[pair] is None:
-                    suppressed += 1
+                if got.get(pair) is None or sub in blank:
                     continue
                 pct, n = got[pair]  # type: ignore[misc]
                 out.append(
@@ -422,7 +500,9 @@ def rows_for_test(
                             False,
                         )
                     )
-                elif ms and all(c[1] for c in ms):
+                # fold only when every grade is present with a count, so a
+                # missing grade cannot pass for the whole middle school
+                elif len(ms) == len(ALG01_MS_GRADES) and all(c[1] for c in ms):
                     n = sum(c[1] for c in ms)
                     pct = round(sum(c[0] * c[1] for c in ms) / n, 3)
                     out.append(
@@ -488,7 +568,7 @@ def download(academic_year: int, target: Path) -> list[str]:
             # trunk-ignore(bandit/B310): the URL is built from a fixed https base
             with urllib.request.urlopen(file_url(test, academic_year), timeout=60) as r:
                 dest.write_bytes(r.read())
-        except urllib.error.URLError as exc:
+        except OSError as exc:  # URLError, HTTPError and socket timeouts
             failed.append(f"{test.file_code} ({exc})")
     return failed
 
@@ -505,9 +585,12 @@ def build(input_dir: Path, academic_year: int) -> Result:
         if path is None:
             result.missing_files.append(test.file_code)
             continue
-        rows, problems, notes, suppressed = rows_for_test(
-            test, read_results(path), academic_year
-        )
+        try:
+            records = read_results(path, academic_year)
+        except ValueError as exc:
+            result.problems.append(str(exc))
+            continue
+        rows, problems, notes, suppressed = rows_for_test(test, records, academic_year)
         result.rows.extend(rows)
         result.problems.extend(problems)
         result.notes.extend(notes)
