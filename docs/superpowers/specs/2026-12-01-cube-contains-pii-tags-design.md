@@ -308,3 +308,23 @@ either spelling: `meta.get("contains_pii", meta.get("containsPii"))`.
 
 Rejected: removing the 6 overrides so the members inherit the cube's `meta`.
 That loses the view-specific `ai_context` text.
+
+## Revision 2026-12-02: review decisions
+
+Decided while answering review on the PR.
+
+- Person keys are `true`. On a mart Cube reads, a surrogate key that identifies
+  a student or staff member, or one of their records, is tagged `true`:
+  `student_key`, `staff_key`, every `*_staff_key`, and the row keys of student
+  facts and of staff reporting-period and work-history rows. Reference keys
+  (location, region, term, course, section, assessment, goal) stay `false`.
+  Their hash values would otherwise persist in the Cube MCP call log.
+- A hand `true` stands. An expression dimension tagged `true` by hand keeps it
+  even when every reference resolves `false`, since a combination of non-PII
+  columns can identify a person. A hand `false` is still overwritten by a
+  derived `true`.
+- `min` and `max` are not aggregates. Over a string or date they return one
+  row's value, so a `min` or `max` measure is tagged like an expression
+  dimension, from what its `sql:` reads.
+- A member defined on an `extends:` cube reads its parent's mart, so it takes
+  that mart's dbt tag and fails the same way when the column is untagged.
