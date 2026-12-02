@@ -2674,20 +2674,75 @@ def test_cubesql_logs_rows_and_empty(
 
 
 def test_meta_views_gate_skips_non_str_entries(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    row = server._CallRecord(
+        tool="meta",
+        session_id="1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+        session_id_minted=False,
+        views=["ok_view", 5, None],
+    ).call_row()
+    assert row["views_referenced"] == ["ok_view"]
+
+
+def test_cubesql_timeout_logs_cube_timeout_error(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     server = _stdio_server(monkeypatch, tmp_path)
-    _fake_cube(server, monkeypatch, {"cubes": []})
-    # The SDK's schema rejects these before the tool runs; called directly, the
-    # scope key's sort raises, and the record still writes both lines.
-    with contextlib.suppress(TypeError):
-        asyncio.run(
-            server.meta(MagicMock(), views=["ok_view", 5, None])  # pyright: ignore[reportArgumentType]
-        )
-    [call], [_text] = _logged(capsys)
-    assert call["views_referenced"] == ["ok_view"]
+    _fake_cube(server, monkeypatch, '{"error":"Continue wait"}')  # pyright: ignore[reportArgumentType]
+    monkeypatch.setattr(server, "TIMEOUT_SECONDS", 0)
+    with pytest.raises(server.ToolError, match="did not complete"):
+        asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+    [call], _ = _logged(capsys)
+    assert call["error_type"] == "CubeTimeoutError"
+    assert call["outcome"] == "error"
+
+
+def test_cubesql_cube_error_logs_error_outcome(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, '{"error":"Table not found"}\n')  # pyright: ignore[reportArgumentType]
+    with pytest.raises(server.ToolError, match="Table not found"):
+        asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+    [call], _ = _logged(capsys)
+    assert call["outcome"] == "error"
+
+
+def test_blank_question_through_load_is_not_a_question(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}, question="   "))
+    [call], _ = _logged(capsys)
+    assert call["has_question"] is False
+
+
+def test_text_line_keeps_non_ascii_query_text_unescaped(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    query = {
+        "measures": ["v.count"],
+        "filters": [
+            {"member": "v.name", "operator": "equals", "values": ["Jos\u00e9"]}
+        ],
+    }
+    asyncio.run(server.load(MagicMock(), query, question="Q"))
+    _, [text] = _logged(capsys)
+    assert "Jos\u00e9" in text["query_json"]
+    assert "\\u00e9" not in text["query_json"]
 
 
 def test_response_bytes_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:

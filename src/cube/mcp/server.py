@@ -595,8 +595,8 @@ _RESPONSE_FORMATS = frozenset({"default", "compact", "columnar"})
 _CACHE_MODES = frozenset(
     {"stale-if-slow", "stale-while-revalidate", "must-revalidate", "no-cache"}
 )
-# A longer `values` list is logged as a count, so a huge IN-list cannot push the
-# call line past Cloud Logging's entry limit.
+# A longer `values` list is logged as a count. This bounds how many values are
+# logged, not their bytes: a few very long strings still pass.
 _MAX_LOGGED_VALUES = 100
 _TIMEZONES: frozenset[str] | None = None
 
@@ -904,7 +904,9 @@ class _CallRecord:
         if self.query_text is not None:
             query_json = _clip(self.query_text)
         elif self.query is not None:
-            query_json = _clip(json.dumps(self.query, sort_keys=True, default=str))
+            query_json = _clip(
+                json.dumps(self.query, sort_keys=True, default=str, ensure_ascii=False)
+            )
         else:
             query_json = None
         row = {
