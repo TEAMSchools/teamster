@@ -2155,12 +2155,125 @@ def test_query_shape_tolerates_malformed_queries(
     assert server._query_shape(None, keep) is None
 
 
+LEAK_QUERIES = {
+    "S-LEAK-1": {
+        "filters": [
+            {"member": "v.student_number", "operator": "equals", "value": "S-LEAK-1"}
+        ]
+    },
+    "S-LEAK-2": {
+        "filters": [
+            {
+                "member": {"expression": "student_number = 'S-LEAK-2'"},
+                "operator": "set",
+            }
+        ],
+        "dimensions": [{"expression": "student_number = 'S-LEAK-2'"}],
+        "order": {"v.count": "S-LEAK-2"},
+    },
+    "S-LEAK-3": {
+        "timeDimensions": [{"dimension": "v.birth_date", "date_range": ["S-LEAK-3"]}]
+    },
+    "S-LEAK-4": {"subqueryJoins": [{"sql": "select 1 where id = 'S-LEAK-4'"}]},
+}
+
+
+@pytest.mark.parametrize("marker", sorted(LEAK_QUERIES))
+@pytest.mark.parametrize("seeded", [False, True])
+def test_query_shape_never_carries_an_unlisted_key_value(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, marker: str, seeded: bool
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    if seeded:
+        server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    shape = server._query_shape(
+        LEAK_QUERIES[marker], server._pii_free_members(SHAPE_EMAIL)
+    )
+    assert isinstance(shape, str)
+    assert marker not in shape
+
+
+def test_query_shape_masks_compare_range_nested_and_dimension_filters(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    keep = server._pii_free_members(SHAPE_EMAIL)
+    query = {
+        "filters": [
+            {
+                "and": [
+                    {"and": [{"member": "v.student_number", "values": ["S-NEST"]}]},
+                    {"dimension": "v.student_number", "values": ["S-DIM"]},
+                    {"dimension": "v.region", "values": ["Newark"]},
+                ]
+            }
+        ],
+        "timeDimensions": [
+            {
+                "dimension": "v.birth_date",
+                "compareDateRange": ["S-CMP", "S-CMP"],
+            }
+        ],
+    }
+    out = server._query_shape(query, keep)
+    assert "S-NEST" not in out and "S-DIM" not in out and "S-CMP" not in out
+    shape = json.loads(out)
+    inner = shape["filters"][0]["and"]
+    assert inner[2]["values"] == ["Newark"]
+    assert shape["timeDimensions"][0]["compareDateRange"] == "[masked]"
+
+
+def test_query_shape_keeps_allowlisted_values(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    keep = server._pii_free_members(SHAPE_EMAIL)
+    query = {
+        "measures": ["v.count"],
+        "dimensions": ["v.region"],
+        "order": {"v.count": "desc"},
+        "limit": 10,
+        "timezone": "America/New_York",
+        "timeDimensions": [
+            {
+                "dimension": "v.dates_academic_year",
+                "granularity": "month",
+                "dateRange": ["2025-01-01", "2025-12-31"],
+            }
+        ],
+        "filters": [{"member": "v.region", "operator": "equals", "values": ["Camden"]}],
+    }
+    shape = json.loads(server._query_shape(query, keep))
+    assert shape == query
+
+
+def test_query_shape_fallback_never_returns_raw_values(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(server, "_mask_filter", boom)
+    out = server._query_shape(
+        {"filters": [{"member": "v.student_number", "values": ["S-BOOM"]}]},
+        frozenset(),
+    )
+    assert isinstance(out, str) and "S-BOOM" not in out
+    assert isinstance(server._query_shape("S-BOOM", frozenset()), str)  # type: ignore[arg-type]
+    assert "S-BOOM" not in server._query_shape("S-BOOM", frozenset())  # type: ignore[arg-type]
+
+
 def test_load_call_line_never_holds_an_untagged_value(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
     _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
     asyncio.run(
         server.load(

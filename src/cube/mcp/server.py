@@ -544,58 +544,128 @@ def _mask_values(values: Any) -> Any:
     return MASKED_VALUE
 
 
+def _str_or_masked(value: Any) -> Any:
+    return value if isinstance(value, str) else MASKED_VALUE
+
+
+def _members_or_masked(value: Any) -> Any:
+    """A member list keeps string names; a member-expression object can embed
+    a literal, so any non-string entry is replaced."""
+    if not isinstance(value, list):
+        return MASKED_VALUE
+    return [_str_or_masked(entry) for entry in value]
+
+
+def _order_or_masked(value: Any) -> Any:
+    directions = ("asc", "desc")
+    if isinstance(value, dict):
+        return {
+            key: item if item in directions else MASKED_VALUE
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [
+            entry
+            if isinstance(entry, list)
+            and len(entry) == 2
+            and isinstance(entry[0], str)
+            and entry[1] in directions
+            else MASKED_VALUE
+            for entry in value
+        ]
+    return MASKED_VALUE
+
+
+def _int_or_masked(value: Any) -> Any:
+    return (
+        value
+        if isinstance(value, int) and not isinstance(value, bool)
+        else MASKED_VALUE
+    )
+
+
+def _bool_or_masked(value: Any) -> Any:
+    return value if isinstance(value, bool) else MASKED_VALUE
+
+
 def _mask_filter(node: Any, keep: frozenset[str]) -> Any:
-    """Mask a filter tree's values unless its member is cleared. Anything that
-    is not a dict could hold a raw value, so it is replaced."""
+    """Allowlist a filter node: only `member`/`dimension`/`operator` (strings),
+    `and`/`or` and tag-cleared `values` survive. Every other key keeps its name
+    and loses its value, since Cube ignores unknown keys but a raw value in one
+    would still reach the long-lived line."""
     if not isinstance(node, dict):
         return MASKED_VALUE
-    out = dict(node)
-    for key in ("and", "or"):
-        if key in out:
-            children = out[key]
+    member = node.get("member", node.get("dimension"))
+    cleared = isinstance(member, str) and member in keep
+    out: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in ("and", "or"):
             out[key] = (
-                [_mask_filter(child, keep) for child in children]
-                if isinstance(children, list)
+                [_mask_filter(child, keep) for child in value]
+                if isinstance(value, list)
                 else MASKED_VALUE
             )
-    if "values" in out:
-        member = out.get("member", out.get("dimension"))
-        if not (isinstance(member, str) and member in keep):
-            out["values"] = _mask_values(out["values"])
+        elif key in ("member", "dimension", "operator"):
+            out[key] = _str_or_masked(value)
+        elif key == "values":
+            out[key] = value if cleared else _mask_values(value)
+        else:
+            out[key] = MASKED_VALUE
+    return out
+
+
+def _mask_time_dimension(entry: Any, keep: frozenset[str]) -> Any:
+    if not isinstance(entry, dict):
+        return MASKED_VALUE
+    dimension = entry.get("dimension")
+    cleared = isinstance(dimension, str) and dimension in keep
+    out: dict[str, Any] = {}
+    for key, value in entry.items():
+        if key in ("dimension", "granularity"):
+            out[key] = _str_or_masked(value)
+        elif key in ("dateRange", "compareDateRange"):
+            out[key] = value if cleared else MASKED_VALUE
+        else:
+            out[key] = MASKED_VALUE
     return out
 
 
 def _query_shape(query: dict[str, Any] | None, keep: frozenset[str]) -> str | None:
-    """The query as JSON for the long-lived line: structure kept, filter values
-    and date ranges masked unless Cube's catalog clears the member. Works on a
-    copy and never raises, because this line outlives the 30-day text line."""
+    """The query as JSON for the long-lived line, built from an allowlist of
+    Cube query keys: a key outside it keeps its name and loses its value, and
+    filter values and date ranges survive only for members Cube's catalog
+    clears. Never raises: on a failure it returns a fully masked shape."""
     if query is None:
         return None
     try:
-        shape = dict(query)
-        if "filters" in shape:
-            filters = shape["filters"]
-            shape["filters"] = (
-                [_mask_filter(f, keep) for f in filters]
-                if isinstance(filters, list)
-                else MASKED_VALUE
-            )
-        if "timeDimensions" in shape:
-            time_dims = shape["timeDimensions"]
-            if isinstance(time_dims, list):
-                masked_dims: list[Any] = []
-                for entry in time_dims:
-                    if isinstance(entry, dict):
-                        entry = dict(entry)
-                        for key in ("dateRange", "compareDateRange"):
-                            if key in entry:
-                                entry[key] = MASKED_VALUE
-                    else:
-                        entry = MASKED_VALUE
-                    masked_dims.append(entry)
-                shape["timeDimensions"] = masked_dims
+        if not isinstance(query, dict):
+            return json.dumps(MASKED_VALUE)
+        shape: dict[str, Any] = {}
+        for key, value in query.items():
+            if key in ("measures", "dimensions", "segments"):
+                shape[key] = _members_or_masked(value)
+            elif key == "order":
+                shape[key] = _order_or_masked(value)
+            elif key in ("limit", "offset"):
+                shape[key] = _int_or_masked(value)
+            elif key in ("total", "ungrouped", "renewQuery"):
+                shape[key] = _bool_or_masked(value)
+            elif key in ("timezone", "responseFormat"):
+                shape[key] = _str_or_masked(value)
+            elif key == "filters":
+                shape[key] = (
+                    [_mask_filter(f, keep) for f in value]
+                    if isinstance(value, list)
+                    else MASKED_VALUE
+                )
+            elif key == "timeDimensions":
+                shape[key] = (
+                    [_mask_time_dimension(e, keep) for e in value]
+                    if isinstance(value, list)
+                    else MASKED_VALUE
+                )
             else:
-                shape["timeDimensions"] = MASKED_VALUE
+                shape[key] = MASKED_VALUE
         return json.dumps(shape, sort_keys=True, default=str)
     except Exception:
         return json.dumps({"query_shape": MASKED_VALUE})
