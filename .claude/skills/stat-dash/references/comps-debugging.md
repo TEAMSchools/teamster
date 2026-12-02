@@ -75,7 +75,7 @@ Work in this order.
 
    A subgroup with no `Region` rows for a year when earlier years had them is a
    KTAF-side gap, not a sheet problem: check that demographic's fill rate in
-   `int_assessments__state_nj_scores` for the region and year.
+   `int_assessments__state_scores` (NJ and Florida) for the region and year.
 
    A whole test code with no partner is different: check `grade_range_band`.
    `int_tableau__state_assessments_demographic_comps` takes each KTAF row's
@@ -88,11 +88,11 @@ Work in this order.
    view once into memory and do it there: about 15,000 aggregate rows
    (2026-09-29), no PII.
 
-4. **Is the year in the sheet at all?** Official comparison data stops at
-   `academic_year = 2024`; later years hold only interim rows (as of the last
-   build, AY2025 is NJ `State`, `All Students`, no counts). NJ starts at 2018
-   with no 2019 or 2020 rows, Miami starts at 2020, and Paterson at 2023. Read
-   the live sheet, not the `stg_` table, before concluding a year is absent.
+4. **Is the year in the sheet at all?** NJ starts at 2018 with no 2019 or 2020
+   rows, Miami starts at 2020, and Paterson at 2023. The data model doc's _Comps
+   sheet_ section says which later years are official and which hold interim
+   rows. Read the live sheet, not the `stg_` table, before concluding a year is
+   absent.
 5. **Is it the wrong comps path?** If the number in question is on Overview,
    Landing Page, Demographics, Proficiency YoY or Teacher/Student Roster, it
    came from the `state_comps` CTE — Total / All Students only, pivoted wide —

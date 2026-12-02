@@ -85,9 +85,10 @@ models:
         description: >
           True if the region's own KTAF rate (the 'Region' row with the same
           year, school level, grade band, assessment, discipline, test code,
-          region and subgroup) equals this row's rate. Always true on 'Region'
-          rows. Null when no matching KTAF region row exists or either rate is
-          missing, so a comparison that could not be made never reads as a loss.
+          region and subgroup) equals this row's rate. A 'Region' row is its own
+          partner, so it reads true whenever it has a rate. Null when no
+          matching KTAF region row exists or either rate is missing, so a
+          comparison that could not be made never reads as a loss.
       - name: region_outperformed
         data_type: boolean
         description: >
@@ -112,3 +113,159 @@ models:
               - comparison_entity
               - comparison_demographic_group
               - comparison_demographic_subgroup
+unit_tests:
+  - name: test_state_comps_flags_null_when_nothing_to_compare
+    description: >-
+      Each row is compared with the KTAF Region row for the same year, test,
+      region and subgroup. A Region row is its own partner, so it matches itself
+      when it has a rate. A row with no Region partner, a row with no rate of
+      its own, and a Region row with no rate all read null on the three flags,
+      never false.
+    model: rpt_tableau__state_assessments_dashboard_comps
+    given:
+      - input: ref('int_tableau__state_assessments_demographic_comps')
+        rows:
+          - academic_year: 2025
+            district_state: KTAF FL
+            region: Miami
+            assessment_name: FAST
+            test_code: ELA03
+            school_level: ES
+            grade_range_band: 3-8
+            discipline: ELA
+            comparison_entity: Region
+            comparison_demographic_group: Total
+            comparison_demographic_subgroup: All Students
+            total_proficient_students: 5
+            total_students: 10
+          - academic_year: 2025
+            district_state: KTAF FL
+            region: Miami
+            assessment_name: FAST
+            test_code: ELA03
+            school_level: ES
+            grade_range_band: 3-8
+            discipline: ELA
+            comparison_entity: Region
+            comparison_demographic_group: Gender
+            comparison_demographic_subgroup: Female
+            total_proficient_students: 3
+            total_students: 10
+          - academic_year: 2025
+            district_state: KTAF FL
+            region: Miami
+            assessment_name: FAST
+            test_code: ELA03
+            school_level: ES
+            grade_range_band: 3-8
+            discipline: ELA
+            comparison_entity: Region
+            comparison_demographic_group: Subgroup
+            comparison_demographic_subgroup: ML
+            total_proficient_students: null
+            total_students: null
+      - input: ref('stg_google_sheets__state_test_comparison_demographics')
+        rows:
+          - academic_year: 2025
+            region: Miami
+            assessment_name: FAST
+            aligned_test_code: ELA03
+            school_level: ES
+            grade_range_band: 3-8
+            discipline: ELA
+            comparison_entity: State
+            comparison_demographic_group: Total
+            comparison_demographic_subgroup: All Students
+            total_proficient_students: 4
+            total_students: 10
+          - academic_year: 2025
+            region: Miami
+            assessment_name: FAST
+            aligned_test_code: ELA03
+            school_level: ES
+            grade_range_band: 3-8
+            discipline: ELA
+            comparison_entity: City
+            comparison_demographic_group: Total
+            comparison_demographic_subgroup: All Students
+            total_proficient_students: 5
+            total_students: 10
+          - academic_year: 2025
+            region: Miami
+            assessment_name: FAST
+            aligned_test_code: ELA03
+            school_level: ES
+            grade_range_band: 3-8
+            discipline: ELA
+            comparison_entity: Neighborhood Schools
+            comparison_demographic_group: Total
+            comparison_demographic_subgroup: All Students
+            total_proficient_students: 6
+            total_students: 10
+          - academic_year: 2025
+            region: Miami
+            assessment_name: FAST
+            aligned_test_code: ELA03
+            school_level: ES
+            grade_range_band: 3-8
+            discipline: ELA
+            comparison_entity: State
+            comparison_demographic_group: Subgroup
+            comparison_demographic_subgroup: Students With Disabilities
+            total_proficient_students: 2
+            total_students: 10
+          - academic_year: 2025
+            region: Miami
+            assessment_name: FAST
+            aligned_test_code: ELA03
+            school_level: ES
+            grade_range_band: 3-8
+            discipline: ELA
+            comparison_entity: City
+            comparison_demographic_group: Gender
+            comparison_demographic_subgroup: Female
+            total_proficient_students: null
+            total_students: null
+            percent_proficient: null
+    expect:
+      rows:
+        - comparison_entity: Region
+          comparison_demographic_subgroup: All Students
+          region_matched: true
+          region_outperformed: false
+          region_matched_or_outperformed: true
+        - comparison_entity: Region
+          comparison_demographic_subgroup: Female
+          region_matched: true
+          region_outperformed: false
+          region_matched_or_outperformed: true
+        - comparison_entity: Region
+          comparison_demographic_subgroup: ML
+          region_matched: null
+          region_outperformed: null
+          region_matched_or_outperformed: null
+        - comparison_entity: State
+          comparison_demographic_subgroup: All Students
+          region_matched: false
+          region_outperformed: true
+          region_matched_or_outperformed: true
+        - comparison_entity: City
+          comparison_demographic_subgroup: All Students
+          region_matched: true
+          region_outperformed: false
+          region_matched_or_outperformed: true
+        - comparison_entity: Neighborhood Schools
+          comparison_demographic_subgroup: All Students
+          region_matched: false
+          region_outperformed: false
+          region_matched_or_outperformed: false
+        - comparison_entity: State
+          comparison_demographic_subgroup: Students With Disabilities
+          region_matched: null
+          region_outperformed: null
+          region_matched_or_outperformed: null
+        - comparison_entity: City
+          comparison_demographic_subgroup: Female
+          region_matched: null
+          region_outperformed: null
+          region_matched_or_outperformed: null
