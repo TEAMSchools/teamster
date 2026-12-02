@@ -84,16 +84,43 @@ models:
           config:
             severity: warn
     columns:
+      - name: academic_year
+        data_type: int64
+        description:
+          Starting calendar year of the school year (e.g. 2025 for 2025-2026).
+        data_tests:
+          - not_null
+      - name: student_number
+        data_type: int64
+        description: Student Number assigned by the school.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - not_null
+      - name: expected_test
+        data_type: string
+        description: The administration or PM season the row is expected in.
+        data_tests:
+          - not_null
+      - name: expected_round_number
+        data_type: string
+        description:
+          The expected PM round, or the Benchmark administration's round number,
+          as a string for the Tableau filter.
+        data_tests:
+          - not_null
+      - name: expected_measure_standard
+        data_type: string
+        description: The measure standard expected in this round.
+        data_tests:
+          - not_null
       - name: _dbt_source_relation
         data_type: string
         description:
           Source relation the row was unioned from. Encodes schema plus table
           name, so never join on it -- join the materialized
           _dbt_source_project.
-      - name: academic_year
-        data_type: int64
-        description:
-          Starting calendar year of the school year (e.g. 2025 for 2025-2026).
       - name: academic_year_display
         data_type: string
         description: The school year in its written form, e.g. 2025-2026.
@@ -122,12 +149,6 @@ models:
         description:
           PowerSchool internal student key. Not the school-facing student
           number.
-      - name: student_number
-        data_type: int64
-        description: Student Number assigned by the school.
-        config:
-          meta:
-            contains_pii: true
       - name: student_name
         data_type: string
         description: Student's name as recorded in the SIS.
@@ -252,9 +273,6 @@ models:
         description:
           Last day of the expected round or administration window, from the
           expectation gate.
-      - name: expected_test
-        data_type: string
-        description: The administration or PM season the row is expected in.
       - name: expected_month_round
         data_type: string
         description: Calendar month of the expected window.
@@ -267,9 +285,6 @@ models:
       - name: expected_measure_name
         data_type: string
         description: Full name of the measure expected in this round.
-      - name: expected_measure_standard
-        data_type: string
-        description: The measure standard expected in this round.
       - name: admin_goal_season
         data_type: string
         description: The administration the Benchmark goal applies to.
@@ -780,11 +795,6 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: expected_round_number
-        data_type: string
-        description:
-          The expected PM round, or the Benchmark administration's round number,
-          as a string for the Tableau filter.
       - name: expected_round_label
         data_type: string
         description: >-

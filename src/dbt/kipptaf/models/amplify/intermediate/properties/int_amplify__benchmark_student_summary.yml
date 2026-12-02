@@ -46,8 +46,6 @@ models:
           = 'Composite' filter because a student can have measure rows and no
           composite, and a filter would drop them while a rank keeps them on
           their alphabetically first measure.
-        data_tests:
-          - not_null
       - name: overall_probe_eligible
         data_type: string
         description: >

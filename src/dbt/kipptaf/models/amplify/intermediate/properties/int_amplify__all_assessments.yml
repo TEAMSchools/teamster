@@ -26,6 +26,8 @@ models:
               - round_number
               - measure_standard
               - assessment_grade_int
+          config:
+            severity: error
     columns:
       - name: academic_year
         data_type: int64
