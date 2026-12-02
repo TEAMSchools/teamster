@@ -925,12 +925,21 @@ routes only entries written after it exists.
      --add-exclusion=name=cube-mcp-call-text,filter='jsonPayload.event="cube_mcp_call_text"'
    ```
 
+6. After the server change deploys, make 1 tool call and check:
+
+   - Each dataset's table, `cube_mcp_logs.run_googleapis_com_stderr` and
+     `cube_mcp_text.run_googleapis_com_stderr`, has 1 new row for the call.
+   - Logs Explorer on `teamster-mcp`, with the filter
+     `jsonPayload.event="cube_mcp_call_text"`, shows no entry in the `_Default`
+     bucket.
+
 The first routed entry creates table `run_googleapis_com_stderr` in each
 dataset, partitioned by day on `timestamp`. Each field lands under the
 `jsonPayload` record.
 
 !!! warning "The text line holds what staff type"
 
-    `cube_mcp_call_text` is kept 30 days and excluded from `_Default`, which
-    would otherwise hold it 30 days on its own. Readers of `cube_mcp_text` are
-    the same as `cube_mcp_logs`; the short window is the control.
+    `cube_mcp_call_text` is kept 30 days. The `_Default` exclusion means the
+    text exists only in `cube_mcp_text`, so the dataset's 30-day expiry is the
+    only copy's lifetime. Readers of `cube_mcp_text` are the same as
+    `cube_mcp_logs`; the short window is the control.
