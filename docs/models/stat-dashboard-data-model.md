@@ -465,6 +465,18 @@ Fourteen columns, one row per academic year, test code, school level, region,
 comparison entity and demographic subgroup (a uniqueness test on seven of them
 fails the build on a duplicate).
 
+The sheet has official rows through academic year 2025 for all four regions,
+except the Camden City AY2025 subgroups under
+[Known issues](#camden-city-has-no-ay2025-race-economic-status-ml-or-disability-comps).
+NJ has no 2019 or 2020 rows (COVID) and Paterson starts at 2023.
+
+Paterson City's AY2025 ML comps are loaded as published, but read them against
+AY2024 with care. NJDOE's 2025-26 files count far more current MLs in Paterson
+City than the 2024-25 files did (586 against 396 in grade 3 ELA) and no former
+MLs at all. The files' own ML-Yes field agrees with the new count, so the rows
+stand, but the jump may come from how the field was recorded rather than from
+the students.
+
 #### Interim comps from media, before the official files
 
 Official comparison files do not arrive in usable form until roughly November.
@@ -584,25 +596,33 @@ demographic rows include every student who took the test.
 
 Run these read-only in BigQuery. Report counts only.
 
-### Official comparison data stops at AY2024
+### Camden City has no AY2025 race, economic-status, ML or disability comps
 
-The sheet has official rows through academic year 2024. AY2025 holds only
-interim NJ statewide `Total` / `All Students` rows with no counts; no City,
-Miami or subgroup rows. NJ has no 2019 or 2020 rows (COVID) and Paterson starts
-at 2023.
+NJDOE's 2025-26 files did not record four fields for Camden City testers, so
+those breakouts describe how the fields were recorded, not the students:
+
+- Race: most testers are Declined-To-Report.
+- Economic status: most testers are not economically disadvantaged.
+- ML: the current-ML count is a fraction of the files' own ML-Yes count (18
+  against 70 in grade 3 ELA).
+- Disability: the count is suppressed in nearly every test, including tests
+  where IEP-Yes counts 50 to 82 students, and falls well short of IEP-Yes in
+  grade 11 science and NJGPA ELA.
+
+The comps build leaves these Camden City rows out for AY2025 (`WITHHELD` in the
+`stat-dash` skill's `build_nj_comps.py`), so Camden has no City comparison for
+those subgroups. Its City total, gender and SE Accommodation rows are loaded. If
+NJDOE republishes corrected files, rebuild Camden, remove the `WITHHELD` entry
+and replace the year.
 
 ```sql
 select
-    academic_year,
-    region,
-    comparison_entity,
+    comparison_demographic_group,
     count(*) as sheet_rows,
-    countif(total_students is null) as no_denominator,
-    countif(comparison_demographic_subgroup != 'All Students') as subgroup_rows,
 from kipptaf_google_sheets.stg_google_sheets__state_test_comparison_demographics
-where academic_year >= 2024
-group by academic_year, region, comparison_entity
-order by academic_year, region, comparison_entity
+where academic_year = 2025 and region = 'Camden' and comparison_entity = 'City'
+group by comparison_demographic_group
+order by comparison_demographic_group
 ```
 
 This reads the prod staging table, which lags the sheet; confirm against the
