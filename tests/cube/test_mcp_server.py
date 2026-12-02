@@ -2267,6 +2267,116 @@ def test_query_shape_fallback_never_returns_raw_values(
     assert "S-BOOM" not in server._query_shape("S-BOOM", frozenset())  # type: ignore[arg-type]
 
 
+ROUND2_LEAKS = {
+    "S-LEAK-J": {
+        "filters": [
+            {
+                "member": "v.region",
+                "dimension": "v.student_number",
+                "operator": "equals",
+                "values": ["S-LEAK-J"],
+            }
+        ]
+    },
+    "S-LEAK-I": {
+        "filters": [
+            {
+                "member": "v.region",
+                "operator": "equals",
+                "values": [{"student_number": "S-LEAK-I"}],
+            }
+        ]
+    },
+    "S-LEAK-O": {
+        "timeDimensions": [
+            {
+                "dimension": "v.dates_academic_year",
+                "dateRange": {"x": "S-LEAK-O"},
+                "compareDateRange": [{"x": "S-LEAK-O"}],
+            }
+        ]
+    },
+    "S-LEAK-N": {
+        "measures": ["count where id = 'S-LEAK-N'"],
+        "dimensions": ["v.region", "x = 'S-LEAK-N'"],
+        "segments": ["S-LEAK-N"],
+        "order": {"x = 'S-LEAK-N'": "asc", "v.count": "desc"},
+        "filters": [
+            {"member": "x = 'S-LEAK-N'", "operator": "equals", "values": ["S-LEAK-N"]}
+        ],
+        "timeDimensions": [{"dimension": "S-LEAK-N", "dateRange": "S-LEAK-N"}],
+    },
+    "S-LEAK-P": {
+        "filters": [{"member": "v.region", "operator": "S-LEAK-P", "values": ["a"]}],
+        "timeDimensions": [{"dimension": "v.region", "granularity": "S-LEAK-P"}],
+        "timezone": "S-LEAK-P",
+        "responseFormat": "S-LEAK-P",
+    },
+    "S-LEAK-K": {
+        "S-LEAK-K": 1,
+        "filters": [{"S-LEAK-K": 1}],
+        "timeDimensions": [{"S-LEAK-K": 1}],
+    },
+}
+
+
+@pytest.mark.parametrize("marker", sorted(ROUND2_LEAKS))
+@pytest.mark.parametrize("seeded", [False, True])
+def test_query_shape_closes_the_remaining_literal_paths(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, marker: str, seeded: bool
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    if seeded:
+        server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    shape = server._query_shape(
+        ROUND2_LEAKS[marker], server._pii_free_members(SHAPE_EMAIL)
+    )
+    assert isinstance(shape, str)
+    assert marker not in shape
+
+
+def test_query_shape_counts_dropped_keys(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    shape = json.loads(
+        server._query_shape(
+            {
+                "measures": ["v.count"],
+                "a": 1,
+                "b": 2,
+                "filters": [{"member": "v.region", "x": 1}],
+                "timeDimensions": [{"dimension": "v.region", "y": 1}],
+            },
+            frozenset(),
+        )
+    )
+    assert shape["[masked_keys]"] == 2
+    assert shape["filters"][0]["[masked_keys]"] == 1
+    assert shape["timeDimensions"][0]["[masked_keys]"] == 1
+    assert "a" not in shape and "x" not in shape["filters"][0]
+
+
+def test_query_shape_keeps_allowed_names_and_enums(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    query = {
+        "measures": ["v.count"],
+        "timezone": "America/New_York",
+        "responseFormat": "compact",
+        "filters": [{"member": "v.region", "operator": "equals", "values": ["x"]}],
+        "timeDimensions": [{"dimension": "v.region", "granularity": "month"}],
+    }
+    shape = json.loads(server._query_shape(query, frozenset()))
+    assert shape["measures"] == ["v.count"]
+    assert shape["timezone"] == "America/New_York"
+    assert shape["responseFormat"] == "compact"
+    assert shape["filters"][0]["operator"] == "equals"
+    assert shape["filters"][0]["values"] == ["[masked]"]
+    assert shape["timeDimensions"][0]["granularity"] == "month"
+
+
 def test_load_call_line_never_holds_an_untagged_value(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

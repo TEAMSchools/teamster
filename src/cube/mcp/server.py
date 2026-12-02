@@ -35,9 +35,11 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import uuid
+import zoneinfo
 from collections.abc import AsyncGenerator, AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -510,6 +512,7 @@ def _client_user_agent(ctx: Context) -> str | None:
 
 
 MASKED_VALUE = "[masked]"
+MASKED_KEYS = "[masked_keys]"
 
 
 def _pii_free_members(email: str | None) -> frozenset[str]:
@@ -538,37 +541,97 @@ def _pii_free_members(email: str | None) -> frozenset[str]:
         return frozenset()
 
 
+_MEMBER_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+){1,2}$")
+_FILTER_OPERATORS = frozenset(
+    {
+        "equals",
+        "notEquals",
+        "contains",
+        "notContains",
+        "startsWith",
+        "notStartsWith",
+        "endsWith",
+        "notEndsWith",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "set",
+        "notSet",
+        "inDateRange",
+        "notInDateRange",
+        "beforeDate",
+        "beforeOrOnDate",
+        "afterDate",
+        "afterOrOnDate",
+        "measureFilter",
+    }
+)
+_GRANULARITIES = frozenset(
+    {"second", "minute", "hour", "day", "week", "month", "quarter", "year"}
+)
+_RESPONSE_FORMATS = frozenset({"default", "compact", "columnar"})
+_TIMEZONES: frozenset[str] | None = None
+
+
+def _timezones() -> frozenset[str]:
+    global _TIMEZONES
+    if _TIMEZONES is None:
+        _TIMEZONES = frozenset(zoneinfo.available_timezones())
+    return _TIMEZONES
+
+
+# Every slot below keeps a value only when it has a fixed shape or vocabulary:
+# the long-lived line gives up detail rather than risk a literal. The 30-day
+# text line keeps the raw query for diagnostics.
+
+
 def _mask_values(values: Any) -> Any:
     if isinstance(values, list):
         return [MASKED_VALUE] * len(values)
     return MASKED_VALUE
 
 
-def _str_or_masked(value: Any) -> Any:
-    return value if isinstance(value, str) else MASKED_VALUE
+def _name_or_masked(value: Any) -> Any:
+    if isinstance(value, str) and _MEMBER_NAME.match(value):
+        return value
+    return MASKED_VALUE
+
+
+def _choice_or_masked(value: Any, choices: frozenset[str]) -> Any:
+    if isinstance(value, str) and value in choices:
+        return value
+    return MASKED_VALUE
 
 
 def _members_or_masked(value: Any) -> Any:
-    """A member list keeps string names; a member-expression object can embed
-    a literal, so any non-string entry is replaced."""
+    """A member list keeps well-formed names; a member-expression object or a
+    free string can embed a literal, so any other entry is replaced."""
     if not isinstance(value, list):
         return MASKED_VALUE
-    return [_str_or_masked(entry) for entry in value]
+    return [_name_or_masked(entry) for entry in value]
 
 
 def _order_or_masked(value: Any) -> Any:
     directions = ("asc", "desc")
     if isinstance(value, dict):
-        return {
-            key: item if item in directions else MASKED_VALUE
-            for key, item in value.items()
-        }
+        out: dict[str, Any] = {}
+        dropped = 0
+        for key, item in value.items():
+            if isinstance(key, str) and _MEMBER_NAME.match(key):
+                out[key] = item if item in directions else MASKED_VALUE
+            else:
+                dropped += 1
+        if dropped:
+            out[MASKED_KEYS] = dropped
+        return out
     if isinstance(value, list):
         return [
             entry
             if isinstance(entry, list)
             and len(entry) == 2
             and isinstance(entry[0], str)
+            and _MEMBER_NAME.match(entry[0])
             and entry[1] in directions
             else MASKED_VALUE
             for entry in value
@@ -577,27 +640,60 @@ def _order_or_masked(value: Any) -> Any:
 
 
 def _int_or_masked(value: Any) -> Any:
-    return (
-        value
-        if isinstance(value, int) and not isinstance(value, bool)
-        else MASKED_VALUE
-    )
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return MASKED_VALUE
 
 
 def _bool_or_masked(value: Any) -> Any:
     return value if isinstance(value, bool) else MASKED_VALUE
 
 
+def _cleared(names: list[Any], keep: frozenset[str]) -> bool:
+    """True when the node names at least one member and every one it names is a
+    well-formed string the catalog tags `contains_pii: false`."""
+    return bool(names) and all(
+        isinstance(name, str) and _MEMBER_NAME.match(name) and name in keep
+        for name in names
+    )
+
+
+_SCALARS = (str, int, float, bool, type(None))
+
+
+def _cleared_values(values: Any) -> Any:
+    if not isinstance(values, list):
+        return MASKED_VALUE
+    return [v if isinstance(v, _SCALARS) else MASKED_VALUE for v in values]
+
+
+def _date_range_or_masked(value: Any) -> Any:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return value
+    return MASKED_VALUE
+
+
+def _compare_range_or_masked(value: Any) -> Any:
+    if isinstance(value, list) and all(
+        isinstance(v, str)
+        or (isinstance(v, list) and all(isinstance(w, str) for w in v))
+        for v in value
+    ):
+        return value
+    return MASKED_VALUE
+
+
 def _mask_filter(node: Any, keep: frozenset[str]) -> Any:
-    """Allowlist a filter node: only `member`/`dimension`/`operator` (strings),
-    `and`/`or` and tag-cleared `values` survive. Every other key keeps its name
-    and loses its value, since Cube ignores unknown keys but a raw value in one
-    would still reach the long-lived line."""
+    """Allowlist a filter node: `member`/`dimension` names, `operator`,
+    `and`/`or` and tag-cleared `values` survive; other keys are dropped and
+    counted."""
     if not isinstance(node, dict):
         return MASKED_VALUE
-    member = node.get("member", node.get("dimension"))
-    cleared = isinstance(member, str) and member in keep
+    cleared = _cleared([node[k] for k in ("member", "dimension") if k in node], keep)
     out: dict[str, Any] = {}
+    dropped = 0
     for key, value in node.items():
         if key in ("and", "or"):
             out[key] = (
@@ -605,42 +701,53 @@ def _mask_filter(node: Any, keep: frozenset[str]) -> Any:
                 if isinstance(value, list)
                 else MASKED_VALUE
             )
-        elif key in ("member", "dimension", "operator"):
-            out[key] = _str_or_masked(value)
+        elif key in ("member", "dimension"):
+            out[key] = _name_or_masked(value)
+        elif key == "operator":
+            out[key] = _choice_or_masked(value, _FILTER_OPERATORS)
         elif key == "values":
-            out[key] = value if cleared else _mask_values(value)
+            out[key] = _cleared_values(value) if cleared else _mask_values(value)
         else:
-            out[key] = MASKED_VALUE
+            dropped += 1
+    if dropped:
+        out[MASKED_KEYS] = dropped
     return out
 
 
 def _mask_time_dimension(entry: Any, keep: frozenset[str]) -> Any:
     if not isinstance(entry, dict):
         return MASKED_VALUE
-    dimension = entry.get("dimension")
-    cleared = isinstance(dimension, str) and dimension in keep
+    cleared = _cleared([entry.get("dimension")], keep)
     out: dict[str, Any] = {}
+    dropped = 0
     for key, value in entry.items():
-        if key in ("dimension", "granularity"):
-            out[key] = _str_or_masked(value)
-        elif key in ("dateRange", "compareDateRange"):
-            out[key] = value if cleared else MASKED_VALUE
+        if key == "dimension":
+            out[key] = _name_or_masked(value)
+        elif key == "granularity":
+            out[key] = _choice_or_masked(value, _GRANULARITIES)
+        elif key == "dateRange":
+            out[key] = _date_range_or_masked(value) if cleared else MASKED_VALUE
+        elif key == "compareDateRange":
+            out[key] = _compare_range_or_masked(value) if cleared else MASKED_VALUE
         else:
-            out[key] = MASKED_VALUE
+            dropped += 1
+    if dropped:
+        out[MASKED_KEYS] = dropped
     return out
 
 
 def _query_shape(query: dict[str, Any] | None, keep: frozenset[str]) -> str | None:
     """The query as JSON for the long-lived line, built from an allowlist of
-    Cube query keys: a key outside it keeps its name and loses its value, and
-    filter values and date ranges survive only for members Cube's catalog
-    clears. Never raises: on a failure it returns a fully masked shape."""
+    Cube query keys and value shapes. Filter values and date ranges survive only
+    for members Cube's catalog clears; unlisted keys are dropped and counted.
+    Never raises: on a failure it returns a fully masked shape."""
     if query is None:
         return None
     try:
         if not isinstance(query, dict):
             return json.dumps(MASKED_VALUE)
         shape: dict[str, Any] = {}
+        dropped = 0
         for key, value in query.items():
             if key in ("measures", "dimensions", "segments"):
                 shape[key] = _members_or_masked(value)
@@ -650,8 +757,10 @@ def _query_shape(query: dict[str, Any] | None, keep: frozenset[str]) -> str | No
                 shape[key] = _int_or_masked(value)
             elif key in ("total", "ungrouped", "renewQuery"):
                 shape[key] = _bool_or_masked(value)
-            elif key in ("timezone", "responseFormat"):
-                shape[key] = _str_or_masked(value)
+            elif key == "timezone":
+                shape[key] = _choice_or_masked(value, _timezones())
+            elif key == "responseFormat":
+                shape[key] = _choice_or_masked(value, _RESPONSE_FORMATS)
             elif key == "filters":
                 shape[key] = (
                     [_mask_filter(f, keep) for f in value]
@@ -665,7 +774,9 @@ def _query_shape(query: dict[str, Any] | None, keep: frozenset[str]) -> str | No
                     else MASKED_VALUE
                 )
             else:
-                shape[key] = MASKED_VALUE
+                dropped += 1
+        if dropped:
+            shape[MASKED_KEYS] = dropped
         return json.dumps(shape, sort_keys=True, default=str)
     except Exception:
         return json.dumps({"query_shape": MASKED_VALUE})
