@@ -67,10 +67,10 @@ section and a later one disagree, this section wins.
 2. **All 4 text fields move to the text line**: `question`, `assumptions`,
    `query_json` and `error_message`. The long-lived line gets 2 replacements
    with no PII: `query_shape` (below) and `error_type`.
-3. **The switch narrows.** `CUBE_MCP_LOG_FREE_TEXT` still gates `question` and
-   `assumptions` only, and is still off by default. The text line is written on
-   every call with `query_json` and `error_message`, so the grader has real
-   query rows before People Operations signs off on question text.
+3. **No switch.** The text line carries all 4 fields on every call. The 30-day
+   window is the control on free text. `CUBE_MCP_LOG_FREE_TEXT` is removed, and
+   so is everything below that depends on it: the deploy setting, unit test 7's
+   switch case, and the sign-off and legal steps gated on turning it on.
 4. **Every tool is recorded.** `main` has 7 tools: `meta`, `load`, `sql`,
    `dry_run`, `cubesql`, `convert_query` and `graphql_to_json`.
 5. **New field `response_bytes`**: the size of the payload each tool returns to
@@ -92,7 +92,7 @@ section and a later one disagree, this section wins.
 | `session_id_minted`     | yes                        | no                             |                                                                         |
 | `email`                 | yes                        | no                             | Staff identity; see _Calls to check_                                    |
 | `client`                | yes                        | no                             |                                                                         |
-| `question_provided`     | yes                        | no                             | Fill rate while the switch is off                                       |
+| `question_provided`     | yes                        | no                             | Fill-rate trend that outlives the 30-day text                           |
 | `views_referenced`      | yes                        | no                             |                                                                         |
 | `members_referenced`    | yes                        | no                             |                                                                         |
 | `query_shape`           | yes                        | no                             | JSON string, filter values masked                                       |
@@ -105,8 +105,8 @@ section and a later one disagree, this section wins.
 | `response_bytes`        | yes                        | no                             | UTF-8 length of the serialized tool result                              |
 | `latency_ms`            | yes                        | no                             |                                                                         |
 | `server_sha`            | yes                        | no                             |                                                                         |
-| `question`              | no                         | switch                         |                                                                         |
-| `assumptions`           | no                         | switch                         |                                                                         |
+| `question`              | no                         | yes                            |                                                                         |
+| `assumptions`           | no                         | yes                            |                                                                         |
 | `query_json`            | no                         | yes                            | The JSON query, or the SQL or GraphQL text for the tools that take text |
 | `error_message`         | no                         | yes                            |                                                                         |
 
@@ -182,9 +182,8 @@ Replaces the _Sink_ steps in the 2026-10-08 revision.
 4. An exclusion on the `teamster-mcp` `_Default` sink drops
    `jsonPayload.event="cube_mcp_call_text"`.
 
-Create all 4 before PR 1 deploys. 30 days is the default until People Operations
-picks a number. It must stay longer than the review cycle (14 days), or text
-expires before anyone reads it.
+Create all 4 before PR 1 deploys. The text window must stay longer than the
+review cycle (14 days), or text expires before anyone reads it.
 
 ### dbt (PR 2)
 
@@ -253,17 +252,14 @@ questions and the calls made on them.
   and `sql` given a SQL string, log `members_referenced` and `views_referenced`
   as null. Coverage analysis counts the JSON paths only.
 
-### Open for People Operations
+### Retention windows
 
-1. **The text window.** 30 days by default. It must stay longer than the 14-day
-   review cycle.
-2. **The long-lived window.** 730 days by default. Masking removed student
-   values, but `email` still makes each row a record of 1 staff member's
-   activity, including use of `staff_pii`. The choices: keep 730 days, keep
-   forever, or keep 730 days of rows plus a summary kept forever (below).
-   Extending 730 days later is 1 setting, as long as it happens before December
-   2028, when the first rows expire.
-3. **Sign-off on `question` capture**, unchanged.
+- **Text: 30 days.**
+- **Calls: 730 days, plus a daily summary kept forever** (below). Masking
+  removed student values, but `email` still makes each row a record of 1 staff
+  member's activity, so per-call rows do not live forever. Extending 730 days
+  later is 1 setting, as long as it happens before December 2028, when the first
+  rows expire.
 
 ### Added to the deferred analysis work
 
