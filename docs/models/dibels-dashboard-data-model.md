@@ -330,8 +330,7 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   expected to sit in each Benchmark administration and PM round, the score if
   they sat it, whether they tested, and their verdicts against each goal.
 - Grain: one row per student, expected measure standard, administration or
-  round, and method (`model_type`). Rows are not guaranteed unique: a student
-  who sat a Benchmark measure at two grades gets a row per sitting, and a few PM
+  round, and method (`model_type`). Rows are not guaranteed unique: a few PM
   keys repeat as identical rows. See _Duplicate dashboard rows_ under _Known
   issues_.
 - Reads: the enrollment spine (`int_extracts__student_enrollments_subjects`,
@@ -407,11 +406,11 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   score and level, whether they completed the administration, and the school and
   region benchmark goal counts.
 - Grain: student, expected measure standard, administration (BOY, MOY, EOY).
-- Reads: the internal gate (`assessment_type = 'Benchmark'`, live rows, a window
-  that overlaps the student's enrollment); `stg_google_sheets__dibels_bm_goals`
+- Reads: `int_assessments__benchmark_expected_tests` for the expected measure,
+  score and completion (see _Benchmark rows come from one intermediate_); the
+  enrollment spine for student attributes; `stg_google_sheets__dibels_bm_goals`
   by school, grade and season (left join, so goal columns are null until the BM
-  Goals paste lands); `int_amplify__all_assessments` for the score (left join);
-  the participation roster for completion (left join).
+  Goals paste lands); the ELA section for the teacher (left join).
 - Worth knowing: PM columns are null here. The goal columns come only from the
   frozen BM Goals sheet; nothing on the dashboard reads the foundation goals
   sheet, which is why the BM goals process has two pastes.
@@ -654,10 +653,26 @@ pull directly from Amplify. It has its own reference page,
 | `stg_google_sheets__dibels_goals_long`, `_foundation_goals`, `_bm_goals`, `_pm_goals`                         | The goal sheets                                                                        |
 | `int_students__dibels_participation_roster`                                                                   | Did each student sit what they owed, per round and method                              |
 | `int_amplify__pm_met_criteria`, `int_amplify__pm_met_criteria_aimline`                                        | The verdicts and labels for each PM method                                             |
+| `int_assessments__benchmark_expected_tests`                                                                   | Every Benchmark measure a student was expected to sit, tested or not                   |
+| `int_assessments__benchmark_goals`                                                                            | Foundation goals by administration, with grades 6-8's EOY goal at MOY                  |
 
 `int_amplify__all_assessments` carries scored rows only. An expected round with
 no score does not become a row there; the roster and the dashboard, which drive
 off the gates, supply Not Tested.
+
+### Benchmark rows come from one intermediate
+
+The dashboard's Benchmark rows read `int_assessments__benchmark_expected_tests`.
+It holds the enrollment filter, the gate join, the stint pick, the score and the
+roster join. The dashboard adds student attributes from the enrollment spine,
+the BM Goals sheet's columns, and the ELA teacher. A Benchmark fact can read the
+same model without reading an `rpt_`.
+
+A student holds one Benchmark sitting per window. When mCLASS holds sittings at
+two grades in one window, `int_amplify__benchmark_student_summary` keeps the
+later one, and a warn test on `int_amplify__mclass__benchmark_student_summary`
+lists the pair for deletion in mCLASS. A student who sat only at a grade other
+than the enrolled grade keeps that score.
 
 ### Shared upstreams
 
@@ -845,9 +860,7 @@ group by academic_year, region, admin_season
 
 ### Duplicate dashboard rows
 
-On the Benchmark branch, a student who sat a measure at two grades in one
-administration gets a row per sitting, because the score join has no grade. On
-the PM branches a few keys repeat as identical rows; the cause is not yet
+On the PM branches a few keys repeat as identical rows; the cause is not yet
 traced. No repeated key differs by ELA section or by enrollment stint: the
 section join returns at most one section per row (`rn_core_subject_year` is
 numbered within source project, year, school, student and core subject), and the
@@ -898,29 +911,6 @@ with
 select count(*) as duplicated_keys,
 from keyed
 where n > 1
-```
-
-### A student benchmarked at two grades gets blended composite levels
-
-In `int_amplify__benchmark_student_summary` the composite pivot is keyed on year
-and student with no grade, so a student with two sittings in one period carries
-both sittings' levels mixed together. Rare: a handful of student-periods a year.
-
-```sql
-with
-    grades as (
-        select
-            academic_year,
-            student_number,
-            `period`,
-            count(distinct assessment_grade_int) as n_grades,
-        from `teamster-332318`.kipptaf_amplify.int_amplify__benchmark_student_summary
-        group by academic_year, student_number, `period`
-    )
-
-select academic_year, countif(n_grades > 1) as two_grade_student_periods,
-from grades
-group by academic_year
 ```
 
 ### The archived API staging models have no uniqueness test

@@ -21,6 +21,7 @@ grain hazards that have bitten.
 - Filtering PM rows: `assessment_type` and `model_type` say the same thing
 - The OR criteria is spelled NULL, and it is live on history
 - all_assessments changed grain -- every consumer must NAME its model_type
+- The Benchmark branch reads one intermediate
 - TODO -- shared active/current schools model needs more eyes
 
 ## Benchmark is not per data model -- it must be single-sourced
@@ -47,7 +48,7 @@ Getting this wrong is silent. When the stack first landed, Benchmark rows were
 emitted from both branches at identical counts (576 and 576 for AY2026), and
 three things broke without any test or contract failing:
 
-- `rpt_tableau__dibels_dashboard`'s Benchmark branch inner-joins the gate on
+- `int_assessments__benchmark_expected_tests` inner-joins the gate on
   `assessment_type = 'Benchmark'` with **no `data_model` predicate**, so every
   Benchmark row doubled.
 - `int_students__dibels_participation_roster` computed
@@ -202,12 +203,11 @@ Three things about it are load-bearing:
   The model's own grain is one row per measure, so a PM round joined to it
   without this filter fans out by the measure count (measured 9x and 7.6x on the
   two methods before the fix). Both PM branches filter `rn_pm_eligibility = 1`.
-- **`assessment_grade_int` is in that partition, and must stay.** A student can
-  be assessed at two grades inside one benchmark window; each sitting is its own
-  administration with its own expectations, and the PM consumers join assessed
-  grade to enrolled grade. Leaving it out looks like tighter dedup and silently
-  drops the second sitting. Per the user: "we can have mid benchmark grade level
-  changes and there is nothing we can do about it."
+- **One Benchmark sitting per student and window.** Two sittings at different
+  grades in one window are an mCLASS data error: a warn test on
+  `int_amplify__mclass__benchmark_student_summary` lists them for deletion in
+  mCLASS, and this model keeps the later one. Its grain test, without
+  `assessment_grade_int`, proves the pick held.
 - **`overall_aimline_composite_level` uses the literal `'No data'`, never
   null.** It inner-joins to `measure_standard_level` on the by-levels gate, and
   null joins to nothing -- which would look identical to "not eligible" but for
@@ -292,9 +292,8 @@ and orders by `measure_standard_score desc, client_date desc`. **`academic_year`
 is load-bearing**: round numbers restart every year, so without it a student's
 AY2026 round 1 competes with their AY2025 round 1 for the same measure and one
 real score is dropped. `model_type` keeps the two methods from ranking against
-each other, and `period` and `assessment_grade_int` keep a second sitting at
-another grade from being dropped, for the same reason `rn_pm_eligibility`
-carries the grade.
+each other, and `period` and `assessment_grade_int` keep a PM sitting at another
+grade in the same round from being dropped.
 
 ## A dedup step belongs to exactly one grain
 
@@ -645,6 +644,21 @@ way rather than inferring the method from a column that happens to differ.
 `overall_probe_eligible` would discriminate today -- `'Yes'` on every Internal
 PM row, the composite level on every Aimline one -- until someone changes what
 the aimline branch projects into it.
+
+## The Benchmark branch reads one intermediate
+
+The dashboard model's Benchmark rows read
+`int_assessments__benchmark_expected_tests`. Change Benchmark row logic there,
+not in the dashboard model, which only adds student attributes, the BM Goals
+columns and the ELA teacher.
+
+Two things to keep when editing the intermediate:
+
+- It reads enrollment from the extract spine, as the roster does. A live
+  enrollment read here would leave a blank round status for a student whose
+  stint changed since the spine's rebuild. Move both together.
+- Its score join has no grade predicate. A student who sat only at another grade
+  keeps that score and reads Tested, as the dashboard shows.
 
 ## TODO -- shared active/current schools model needs more eyes
 
