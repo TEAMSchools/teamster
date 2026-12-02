@@ -463,6 +463,9 @@ Fourteen columns, one row per academic year, test code, school level, region,
 comparison entity and demographic subgroup (a uniqueness test on seven of them
 fails the build on a duplicate).
 
+The sheet has official rows through academic year 2025 for all four regions. NJ
+has no 2019 or 2020 rows (COVID) and Paterson starts at 2023.
+
 #### Interim comps from media, before the official files
 
 Official comparison files do not arrive in usable form until roughly November.
@@ -620,25 +623,25 @@ left join
 The fix is to drop the three `if(..., true, false)` wrappers so the filter gets
 a null. Owner's decision, see [Decisions](#decisions).
 
-### Official comparison data stops at AY2024
+### Camden City has no AY2025 race or economic-status comps
 
-The sheet has official rows through academic year 2024. AY2025 holds only
-interim NJ statewide `Total` / `All Students` rows with no counts; no City,
-Miami or subgroup rows. NJ has no 2019 or 2020 rows (COVID) and Paterson starts
-at 2023.
+NJDOE's 2025-26 files record most Camden City testers as Declined-To-Report for
+race and as not economically disadvantaged, so those breakouts describe how the
+fields were recorded, not the students. The comps build leaves Camden City race
+and economic-status rows out for AY2025 (`WITHHELD` in the `stat-dash` skill's
+`build_nj_comps.py`), so Camden has no City comparison for those subgroups. Its
+City total, gender, ML and SE Accommodation rows are loaded. If NJDOE
+republishes corrected files, rebuild Camden, remove the `WITHHELD` entry and
+replace the year.
 
 ```sql
 select
-    academic_year,
-    region,
-    comparison_entity,
+    comparison_demographic_group,
     count(*) as sheet_rows,
-    countif(total_students is null) as no_denominator,
-    countif(comparison_demographic_subgroup != 'All Students') as subgroup_rows,
 from kipptaf_google_sheets.stg_google_sheets__state_test_comparison_demographics
-where academic_year >= 2024
-group by academic_year, region, comparison_entity
-order by academic_year, region, comparison_entity
+where academic_year = 2025 and region = 'Camden' and comparison_entity = 'City'
+group by comparison_demographic_group
+order by comparison_demographic_group
 ```
 
 This reads the prod staging table, which lags the sheet; confirm against the
