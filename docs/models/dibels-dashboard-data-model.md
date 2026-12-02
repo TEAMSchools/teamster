@@ -65,6 +65,7 @@ flowchart LR
     gate_i --> all
     gate_a --> all
     all --> roster
+    bss --> roster
     gate_i --> roster
     gate_a --> roster
     all --> pmset
@@ -108,10 +109,12 @@ models and the four Amplify mCLASS intermediates
 fresh as the tables under it, so a new paste into a sheet reaches the dashboard
 only after its staging table rebuilds.
 
-The diagram leaves out two shared models every branch uses: the enrollment spine
+The diagram leaves out three shared models: the enrollment spine
 (`int_extracts__student_enrollments_subjects`), which drives the dashboard's
-three branches and the participation roster, and the school calendar
-(`int_students__calendar_day`), which
+three branches; the enrollment model the spine is built from
+(`int_students__student_enrollments`), which the participation roster and
+`int_assessments__benchmark_expected_tests` read directly; and the school
+calendar (`int_students__calendar_day`), which
 `int_google_sheets__dibels_pm_expectations` counts school days from together
 with `reporting__terms`. Dagster refreshes the Literacy Dashboard extract each
 morning.
@@ -399,6 +402,13 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   - The workbook filters `enroll_status = 0`, the student's status today, so a
     completed year shows only students who are still enrolled; see _Known
     issues_.
+  - The dashboard's own rows read enrollment from the spine, a table rebuilt
+    nightly. The participation roster and the Benchmark intermediate read
+    enrollment live. A stint that is added, closed or re-dated after the spine's
+    rebuild and before the dashboard's morning refresh can, until the next
+    night, leave that student's rows without a round status or PM verdicts. If
+    the stint is new or its start date changed, the student's Benchmark rows are
+    missing, because the dashboard joins them to the spine on entry date.
 
 #### BM branch
 
@@ -677,8 +687,14 @@ than the enrolled grade keeps that score.
 ### Shared upstreams
 
 - `int_extracts__student_enrollments_subjects`: the enrollment spine for the
-  dashboard, the roster and sight words; also carries each student's DIBELS
-  composites and eligibility.
+  dashboard and sight words, a table rebuilt nightly; also carries each
+  student's DIBELS composites and eligibility.
+- `int_students__student_enrollments`: enrollment for the participation roster
+  and `int_assessments__benchmark_expected_tests`, read live. The spine is built
+  from it, so they differ only by what changed since the spine's last rebuild.
+  Neither may read the spine: the DIBELS marts will read them, directly or
+  through the criteria models, and a mart may not reach an `int_extracts__`
+  model.
 - `stg_google_sheets__reporting__terms`: Benchmark and PM round windows, and
   sight words term names.
 - `int_students__calendar_day`: in-session days, from PowerSchool for NJ and

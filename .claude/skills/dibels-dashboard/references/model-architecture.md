@@ -22,6 +22,8 @@ grain hazards that have bitten.
 - The OR criteria is spelled NULL, and it is live on history
 - all_assessments changed grain -- every consumer must NAME its model_type
 - The Benchmark branch reads one intermediate
+- The roster and the Benchmark intermediate read enrollment live, the dashboard
+  spine reads it nightly
 - TODO -- shared active/current schools model needs more eyes
 
 ## Benchmark is not per data model -- it must be single-sourced
@@ -654,11 +656,59 @@ columns and the ELA teacher.
 
 Two things to keep when editing the intermediate:
 
-- It reads enrollment from the extract spine, as the roster does. A live
-  enrollment read here would leave a blank round status for a student whose
-  stint changed since the spine's rebuild. Move both together.
+- It reads enrollment live from `int_students__student_enrollments`, as the
+  roster does. Do not move either back onto the spine (next section).
 - Its score join has no grade predicate. A student who sat only at another grade
   keeps that score and reads Tested, as the dashboard shows.
+
+## The roster and the Benchmark intermediate read enrollment live, the dashboard spine reads it nightly
+
+Models in the family read enrollment from different places:
+
+| Model                                       | Enrollment source                                                     |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| `rpt_tableau__dibels_dashboard`             | `int_extracts__student_enrollments_subjects`, a table rebuilt nightly |
+| `int_students__dibels_participation_roster` | `int_students__student_enrollments`, a view, read live                |
+| `int_assessments__benchmark_expected_tests` | `int_students__student_enrollments`, read at its 04:00 build          |
+
+The spine is built from that same enrollment model through left joins only, with
+no filter on enrollment rows. So a stint that differs between them changed after
+the spine's last rebuild. Nothing else can make them differ.
+
+**Do not move the roster or the intermediate back onto the spine.** Both
+criteria models read the roster, and the DIBELS marts will read the criteria
+models and the intermediate. A mart may not reach an `int_extracts__` model
+directly or through an intermediate (A12).
+
+What the gap does on the dashboard, until the spine's next rebuild:
+
+- A student whose stint changed can have rows without a round status and without
+  PM verdicts, because both criteria models inner join the roster.
+- A student whose stint start date changed, or who newly enrolled, loses their
+  Benchmark rows: the dashboard joins the intermediate's rows to the spine on
+  `entrydate`.
+
+When the roster or the intermediate and the dashboard disagree for a handful of
+students, treat it as refresh timing until shown otherwise, and check that
+before reading any logic. Compare each student's stints (`entrydate`,
+`exitdate`, `region`, `grade_level`, `enroll_status`) between the spine's ELA
+rows and `int_students__student_enrollments`, and compare the 4 eligibility
+columns between the spine and `int_amplify__benchmark_student_summary`. A
+student who differs on neither is not a timing case.
+
+One cause looks like timing and is not. The roster keeps one row per round with
+a pick ordered by exit date only, and its join to `int_amplify__all_assessments`
+is at measure grain. When that model carries two different `actual_row_count`
+values inside one round, the surviving value is arbitrary and can differ between
+two reads of the same data. The query for it is under _Known issues_ in the
+reference document.
+
+The roster inlines the enrollment view, and the dashboard model expands the
+roster several times. So a query that references two builds of
+`rpt_tableau__dibels_dashboard` fails with "query is too complex". Run one query
+per build and compare a row fingerprint:
+`sum(cast(farm_fingerprint(to_json_string(t)) as bignumeric))` by `model_type`,
+`academic_year` and `region`.
 
 ## TODO -- shared active/current schools model needs more eyes
 
