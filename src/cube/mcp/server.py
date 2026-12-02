@@ -443,8 +443,11 @@ def _load_summary(payload: dict[str, Any]) -> dict[str, Any]:
         "external": all(externals) if externals else None,
         "used_pre_aggregations": sorted(used),
         "last_refresh_time": min(refresh_times) if refresh_times else None,
+        # Every `responseFormat`: compact and columnar `data` is a dict.
         "row_count": sum(
-            len(p["data"]) for p in parts if isinstance(p.get("data"), list)
+            len(rows)
+            for p in parts
+            if (rows := _result_rows(p.get("data"))) is not None
         ),
     }
 
@@ -532,7 +535,7 @@ class _CallRecord:
             self.tool == "load"
             and self.result is not None
             and self.query is not None
-            and _is_empty_result(self.result, self.query)
+            and _is_empty_load(self.result, self.query)
         ):
             outcome = "empty"
         else:
@@ -689,6 +692,17 @@ def _is_empty_result(payload: dict[str, Any], query: dict[str, Any]) -> bool:
             )
         )
     )
+
+
+def _is_empty_load(payload: dict[str, Any], query: dict[str, Any]) -> bool:
+    """The call record's empty test: a multi-query response (`results`, e.g.
+    compareDateRange) is empty only when every part is."""
+    results = payload.get("results")
+    if isinstance(results, list):
+        return all(
+            _is_empty_result(part, query) for part in results if isinstance(part, dict)
+        )
+    return _is_empty_result(payload, query)
 
 
 def _with_empty_result_note(

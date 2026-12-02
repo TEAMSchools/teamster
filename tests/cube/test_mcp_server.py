@@ -1701,6 +1701,57 @@ def test_ungrouped_all_null_row_logs_as_empty(
     assert record["outcome"] == "empty"
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"members": ["v.school"], "dataset": [["A"], ["B"]]},
+        {"members": ["v.school"], "columns": [["A", "B"]]},
+    ],
+    ids=["compact", "columnar"],
+)
+def test_compact_and_columnar_load_log_their_row_count(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    data: dict[str, Any],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": data})
+    asyncio.run(server.load(MagicMock(), {"dimensions": ["v.school"]}))
+    [record] = _call_records(capsys)
+    assert record["row_count"] == 2
+    assert record["outcome"] == "ok"
+
+
+@pytest.mark.parametrize(
+    ("second_part", "outcome"),
+    [([], "empty"), ([{"v.count": "3"}], "ok")],
+    ids=["all-empty", "one-part-with-rows"],
+)
+def test_multi_query_load_is_empty_only_when_every_part_is(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    second_part: list[dict[str, Any]],
+    outcome: str,
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(
+        server,
+        monkeypatch,
+        {
+            "queryType": "compareDateRangeQuery",
+            "results": [
+                {"data": []},
+                {"data": second_part},
+            ],
+        },
+    )
+    asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    [record] = _call_records(capsys)
+    assert record["outcome"] == outcome
+
+
 def test_load_never_logs_response_rows(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
