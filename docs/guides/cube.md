@@ -872,6 +872,7 @@ routes only entries written after it exists.
    options (
        location = "US",
        default_partition_expiration_days = 30,
+       max_time_travel_hours = 48,
        description = "Cube MCP call text routed from Cloud Logging"
    )'
    ```
