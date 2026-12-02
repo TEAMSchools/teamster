@@ -494,9 +494,14 @@ CALL_TEXT_FIELDS: tuple[str, ...] = (
 )
 
 
-def _response_bytes(result: Any) -> int:
-    """Size of the payload the tool returns, as the client receives it."""
-    return len(json.dumps(result, default=str).encode("utf-8"))
+def _response_bytes(result: Any) -> int | None:
+    """Approximate size of the payload the tool returns: its `json.dumps`
+    length. `None` when it cannot be serialized, so recording never fails a
+    call."""
+    try:
+        return len(json.dumps(result, default=str).encode("utf-8"))
+    except Exception:
+        return None
 
 
 def _utc_now() -> str:
@@ -822,11 +827,15 @@ class _CallRecord:
         views = (
             _views_referenced(members)
             if self.query is not None
-            else sorted(v for v in self.views or [] if _VIEW_NAME.fullmatch(v))
+            else sorted(
+                v
+                for v in self.views or []
+                if isinstance(v, str) and _VIEW_NAME.fullmatch(v)
+            )
         )
         summary: dict[str, Any] = (
             _load_summary(self.result)
-            if self.tool == "load" and self.result is not None
+            if self.tool in ("load", "cubesql") and self.result is not None
             else {}
         )
         if self.error is not None:
@@ -837,6 +846,8 @@ class _CallRecord:
             and self.query is not None
             and _is_empty_load(self.result, self.query)
         ):
+            outcome = "empty"
+        elif self.tool == "cubesql" and summary.get("row_count") == 0:
             outcome = "empty"
         else:
             outcome = "ok"
@@ -1208,6 +1219,10 @@ async def meta(
     the full catalog's cached fetch to build its filtered result. Pass
     `force_refresh=True` after a model deploy. Refresh before concluding a member
     is missing.
+
+    Every call is recorded for the data team. This response carries a
+    `session_id`; pass it as `session_id` on every later cube call in this
+    conversation.
     """
     async with _recorded(ctx, "meta", session_id=session_id, views=views) as record:
         record.email = await _get_user_email(ctx)
@@ -1418,17 +1433,19 @@ async def sql(
     Queries default to timezone UTC (mart dates are date-grain UTC); pass an
     explicit `timezone` only when wall-clock conversion is intended.
 
-    Every call is recorded for the data team. Pass `question`: the person's
-    question, verbatim, and the same text on every call made for it. If an
-    earlier cube response in this conversation gave you a `session_id`, pass
-    it.
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
     """
-    # A SQL string is not a query object, so the record logs no query for it.
+    # A SQL string is not a query object: the record keeps it as text only.
     sent = _with_default_timezone(query) if isinstance(query, dict) else None
     async with _recorded(
         ctx, "sql", session_id=session_id, question=question, query=sent
     ) as record:
         email = record.email = await _get_user_email(ctx)
+        if isinstance(query, str):
+            record.query_text = query
         # GET, not POST: the gateway serves both, and GET is the method proven
         # against Cube Cloud.
         if isinstance(query, str):
@@ -1485,7 +1502,11 @@ def _summarize_transformed_query(
 
 @mcp.tool()
 async def dry_run(
-    ctx: Context, query: dict[str, Any], full: bool = False
+    ctx: Context,
+    query: dict[str, Any],
+    full: bool = False,
+    question: str | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
     """Validate and normalize a Cube query without compiling or running SQL.
     Takes the same query object as `load`.
@@ -1503,19 +1524,31 @@ async def dry_run(
     field is dropped; `full=True` returns Cube's raw objects.
 
     Queries default to timezone UTC; see `load`.
+
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
     """
-    email = await _get_user_email(ctx)
-    body = await _request(
-        "POST", "/dry-run", json={"query": _with_default_timezone(query)}, email=email
-    )
-    if full:
-        return body
-    return {
-        **body,
-        "transformedQueries": [
-            _summarize_transformed_query(t) for t in body.get("transformedQueries", [])
-        ],
-    }
+    sent = _with_default_timezone(query)
+    async with _recorded(
+        ctx, "dry_run", session_id=session_id, question=question, query=sent
+    ) as record:
+        email = record.email = await _get_user_email(ctx)
+        body = await _request("POST", "/dry-run", json={"query": sent}, email=email)
+        if full:
+            out = {**body, "session_id": record.session_id}
+        else:
+            out = {
+                **body,
+                "transformedQueries": [
+                    _summarize_transformed_query(t)
+                    for t in body.get("transformedQueries", [])
+                ],
+                "session_id": record.session_id,
+            }
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 def _parse_cubesql_stream(text: str) -> dict[str, Any]:
@@ -1544,7 +1577,11 @@ def _parse_cubesql_stream(text: str) -> dict[str, Any]:
 
 @mcp.tool()
 async def cubesql(
-    ctx: Context, query: str, timezone: str | None = None
+    ctx: Context,
+    query: str,
+    timezone: str | None = None,
+    question: str | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
     """Run a query in Cube's SQL API dialect (Postgres-flavored SQL) over REST.
     An alternative to `load` when SQL is the easier way to say it.
@@ -1577,72 +1614,121 @@ async def cubesql(
     `note` saying what to check.
 
     `timezone` defaults to UTC (mart dates are date-grain UTC).
+
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
     """
-    email = await _get_user_email(ctx)
-    payload = {
-        "query": query,
-        "timezone": timezone or DEFAULT_QUERY_TIMEZONE,
-        "throwContinueWait": True,
-    }
-    try:
-        async with asyncio.timeout(TIMEOUT_SECONDS):
-            while True:
-                text = await _request(
-                    "POST", "/cubesql", json=payload, email=email, raw=True
-                )
-                result = _parse_cubesql_stream(text)
-                error = result.get("error")
-                if error == "Continue wait":
-                    await asyncio.sleep(1)
-                    continue
-                if error:
-                    raise ToolError(f"Cube POST /cubesql: {error}")
-                # Zero rows only: grouping is not visible in a SQL string, so
-                # the measure-only null row that `load` catches is not.
-                if not result["data"]:
-                    return {**result, "note": EMPTY_RESULT_NOTE}
-                return result
-    except TimeoutError:
-        raise ToolError(_deadline_message("POST", "/cubesql", True)) from None
+    async with _recorded(
+        ctx, "cubesql", session_id=session_id, question=question
+    ) as record:
+        record.query_text = query
+        email = record.email = await _get_user_email(ctx)
+        payload = {
+            "query": query,
+            "timezone": timezone or DEFAULT_QUERY_TIMEZONE,
+            "throwContinueWait": True,
+        }
+        try:
+            async with asyncio.timeout(TIMEOUT_SECONDS):
+                while True:
+                    text = await _request(
+                        "POST", "/cubesql", json=payload, email=email, raw=True
+                    )
+                    result = _parse_cubesql_stream(text)
+                    error = result.get("error")
+                    if error == "Continue wait":
+                        await asyncio.sleep(1)
+                        continue
+                    if error:
+                        raise ToolError(f"Cube POST /cubesql: {error}")
+                    break
+        except TimeoutError:
+            raise ToolError(_deadline_message("POST", "/cubesql", True)) from None
+        record.result = result
+        out = {**result, "session_id": record.session_id}
+        # Zero rows only: grouping is not visible in a SQL string, so the
+        # measure-only null row that `load` catches is not.
+        if not result["data"]:
+            out["note"] = EMPTY_RESULT_NOTE
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 @mcp.tool()
-async def convert_query(ctx: Context, sql: str) -> dict[str, Any]:
+async def convert_query(
+    ctx: Context,
+    sql: str,
+    question: str | None = None,
+    session_id: str | None = None,
+) -> dict[str, Any]:
     """Convert a SQL API query (the dialect `cubesql` takes) into a REST query
     object, without running it. Pass the result's query object to `load`,
     `sql`, or `dry_run`. Useful when a question is easier to write as SQL but
-    you want `load`'s response or `dry_run`'s pre-aggregation check."""
-    email = await _get_user_email(ctx)
-    body = await _request(
-        "POST",
-        "/convert-query",
-        json={"input": "sql", "output": "rest", "query": sql},
-        email=email,
-    )
-    # Cube answers a conversion failure with HTTP 200 and an `error` field.
-    if body.get("error") or body.get("status") == "error":
-        raise ToolError(f"Cube POST /convert-query: {body.get('error')}")
+    you want `load`'s response or `dry_run`'s pre-aggregation check.
+
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
+    """
+    async with _recorded(
+        ctx, "convert_query", session_id=session_id, question=question
+    ) as record:
+        record.query_text = sql
+        email = record.email = await _get_user_email(ctx)
+        body = await _request(
+            "POST",
+            "/convert-query",
+            json={"input": "sql", "output": "rest", "query": sql},
+            email=email,
+        )
+        # Cube answers a conversion failure with HTTP 200 and an `error` field.
+        if body.get("error") or body.get("status") == "error":
+            raise ToolError(f"Cube POST /convert-query: {body.get('error')}")
+        if isinstance(body.get("query"), dict):
+            record.query = body["query"]
+        record.response_bytes = _response_bytes(body)
     return body
 
 
 @mcp.tool()
 async def graphql_to_json(
-    ctx: Context, query: str, variables: dict[str, Any] | None = None
+    ctx: Context,
+    query: str,
+    variables: dict[str, Any] | None = None,
+    question: str | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
     """Convert a Cube GraphQL query into a REST query object, without running
     it. Pass the result to `load`, `sql`, or `dry_run`. Raises when Cube cannot
-    parse the GraphQL."""
-    email = await _get_user_email(ctx)
-    body = await _request(
-        "POST",
-        "/graphql-to-json",
-        json={"query": query, "variables": variables or {}},
-        email=email,
-    )
-    # Cube answers a parse failure with HTTP 200 and `{"jsonQuery": null}`.
-    if body.get("jsonQuery") is None:
-        raise ToolError("Cube could not parse the GraphQL query")
-    return body["jsonQuery"]
+    parse the GraphQL.
+
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
+    """
+    async with _recorded(
+        ctx, "graphql_to_json", session_id=session_id, question=question
+    ) as record:
+        record.query_text = query
+        email = record.email = await _get_user_email(ctx)
+        body = await _request(
+            "POST",
+            "/graphql-to-json",
+            json={"query": query, "variables": variables or {}},
+            email=email,
+        )
+        # Cube answers a parse failure with HTTP 200 and `{"jsonQuery": null}`.
+        if body.get("jsonQuery") is None:
+            raise ToolError("Cube could not parse the GraphQL query")
+        out = body["jsonQuery"]
+        if isinstance(out, dict):
+            record.query = out
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 def main() -> None:

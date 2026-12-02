@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib.util
 import json
 import sys
@@ -844,9 +845,8 @@ def test_dry_run_posts_query_and_summarizes(monkeypatch: pytest.MonkeyPatch) -> 
     assert len(json.dumps(result)) < 5_000
     assert result["queryType"] == "regularQuery"
 
-    assert (
-        asyncio.run(server.dry_run(ctx, {"measures": ["x.count"]}, full=True)) == body
-    )
+    full = asyncio.run(server.dry_run(ctx, {"measures": ["x.count"]}, full=True))
+    assert {k: v for k, v in full.items() if k != "session_id"} == body
 
 
 def test_dry_run_summarizes_every_query_in_multi_query(
@@ -2509,3 +2509,212 @@ def test_cancelled_call_logs_a_stable_message(
     assert record["outcome"] == "error"
     assert record["error_type"] == "CancelledError"
     assert text["error_message"] == "cancelled"
+
+
+def _call_each_tool(server: ModuleType, tool: str) -> Any:
+    ctx = MagicMock()
+    query = {"measures": ["v.count"]}
+    calls: dict[str, Any] = {
+        "meta": lambda: server.meta(ctx),
+        "load": lambda: server.load(ctx, query),
+        "sql": lambda: server.sql(ctx, query),
+        "dry_run": lambda: server.dry_run(ctx, query),
+        "cubesql": lambda: server.cubesql(ctx, "SELECT 1"),
+        "convert_query": lambda: server.convert_query(ctx, "SELECT 1"),
+        "graphql_to_json": lambda: server.graphql_to_json(ctx, "{ x }"),
+    }
+    return asyncio.run(calls[tool]())
+
+
+_TOOL_BODIES: dict[str, Any] = {
+    "meta": {"cubes": []},
+    "load": {"data": [{"v.count": "1"}]},
+    "sql": {"sql": {"sql": ["SELECT 1", []]}},
+    "dry_run": {"transformedQueries": []},
+    "cubesql": CUBESQL_STREAM,
+    "convert_query": {"query": {"measures": ["v.m"]}},
+    "graphql_to_json": {"jsonQuery": {"measures": ["v.m"]}},
+}
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        "meta",
+        "load",
+        "sql",
+        "dry_run",
+        "cubesql",
+        "convert_query",
+        "graphql_to_json",
+    ],
+)
+def test_every_tool_writes_both_lines(
+    tool: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, _TOOL_BODIES[tool])
+    _call_each_tool(server, tool)
+    [call], [text] = _logged(capsys)
+    assert call["tool"] == text["tool"] == tool
+    assert call["cube_request_id"] == text["cube_request_id"]
+    assert call["outcome"] == "ok"
+    assert call["email"] == "engineer@apps.teamschools.org"
+    assert call["response_bytes"] > 0
+
+
+def test_session_id_returned_only_where_the_model_reads_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    for tool in ("meta", "load", "dry_run", "cubesql"):
+        _fake_cube(server, monkeypatch, _TOOL_BODIES[tool])
+        assert "session_id" in _call_each_tool(server, tool), tool
+    for tool in ("sql", "convert_query", "graphql_to_json"):
+        _fake_cube(server, monkeypatch, _TOOL_BODIES[tool])
+        assert "session_id" not in _call_each_tool(server, tool), tool
+    _fake_cube(server, monkeypatch, {"sql": {"sql": "SELECT 1"}})
+    out = asyncio.run(server.sql(ctx, "SELECT 1"))
+    assert "session_id" not in out
+    out = asyncio.run(server.sql(ctx, {"measures": ["v.count"]}))
+    assert "session_id" not in out
+
+
+def test_text_input_tools_log_text_and_no_shape(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    _fake_cube(server, monkeypatch, CUBESQL_STREAM)
+    asyncio.run(server.cubesql(ctx, "SELECT 1"))
+    _fake_cube(server, monkeypatch, {"sql": {"sql": "SELECT 1"}})
+    asyncio.run(server.sql(ctx, "SELECT 1"))
+    calls, texts = _logged(capsys)
+    assert [c["tool"] for c in calls] == ["cubesql", "sql"]
+    for call, text in zip(calls, texts, strict=True):
+        assert text["query_json"] == "SELECT 1"
+        assert call["query_shape"] is None
+        assert call["members_referenced"] is None
+        assert call["views_referenced"] is None
+
+
+def test_convert_tools_take_members_from_the_returned_query(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    _fake_cube(server, monkeypatch, {"query": {"measures": ["v.m"]}})
+    asyncio.run(server.convert_query(ctx, "SELECT-MARKER"))
+    _fake_cube(server, monkeypatch, {"jsonQuery": {"measures": ["v.m"]}})
+    asyncio.run(server.graphql_to_json(ctx, "{ gql_marker }"))
+    calls, texts = _logged(capsys)
+    for call in calls:
+        assert call["members_referenced"] == ["v.m"]
+        assert call["views_referenced"] == ["v"]
+    assert texts[0]["query_json"] == "SELECT-MARKER"
+    assert texts[1]["query_json"] == "{ gql_marker }"
+
+
+def test_convert_tools_log_no_query_on_failure_or_non_dict(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    _fake_cube(server, monkeypatch, {"query": ["not", "a", "dict"]})
+    asyncio.run(server.convert_query(ctx, "SELECT 1"))
+    _fake_cube(server, monkeypatch, {"jsonQuery": None})
+    with pytest.raises(server.ToolError):
+        asyncio.run(server.graphql_to_json(ctx, "{ nope"))
+    calls, _ = _logged(capsys)
+    assert [c["members_referenced"] for c in calls] == [None, None]
+    assert calls[1]["outcome"] == "error"
+
+
+def test_graphql_variables_are_not_logged(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"jsonQuery": {"measures": ["v.m"]}})
+    asyncio.run(
+        server.graphql_to_json(
+            MagicMock(), "{ x }", variables={"who": "VAR-MARKER"}, question="Q"
+        )
+    )
+    assert "VAR-MARKER" not in capsys.readouterr().err
+
+
+def test_cubesql_logs_rows_and_empty(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    _fake_cube(server, monkeypatch, CUBESQL_STREAM)
+    asyncio.run(server.cubesql(ctx, "SELECT 1"))
+    _fake_cube(server, monkeypatch, '{"schema":[]}\n{"data":[]}\n')
+    asyncio.run(server.cubesql(ctx, "SELECT 1"))
+    calls, _ = _logged(capsys)
+    assert calls[0]["row_count"] == 3
+    assert calls[0]["outcome"] == "ok"
+    assert calls[1]["row_count"] == 0
+    assert calls[1]["outcome"] == "empty"
+
+
+def test_meta_views_gate_skips_non_str_entries(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"cubes": []})
+    # The SDK's schema rejects these before the tool runs; called directly, the
+    # scope key's sort raises, and the record still writes both lines.
+    with contextlib.suppress(TypeError):
+        asyncio.run(
+            server.meta(MagicMock(), views=["ok_view", 5, None])  # pyright: ignore[reportArgumentType]
+        )
+    [call], [_text] = _logged(capsys)
+    assert call["views_referenced"] == ["ok_view"]
+
+
+def test_response_bytes_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _load_server(monkeypatch)
+    circular: dict[str, Any] = {}
+    circular["self"] = circular
+    assert server._response_bytes(circular) is None
+    assert server._response_bytes({"a": 1}) == len(b'{"a": 1}')
+
+
+def test_new_tool_parameters_default_to_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import inspect
+
+    server = _load_server(monkeypatch)
+    for name in ("dry_run", "cubesql", "convert_query", "graphql_to_json", "sql"):
+        parameters = inspect.signature(getattr(server, name)).parameters
+        for param in ("question", "session_id"):
+            assert parameters[param].default is None, (name, param)
+
+
+def test_recorded_tools_carry_the_recording_paragraph(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    descriptions = _tool_descriptions(server)
+    for name in ("sql", "dry_run", "cubesql", "convert_query", "graphql_to_json"):
+        assert "Every call is recorded for the data team" in descriptions[name], name
+    assert "This response carries a `session_id`" in descriptions["meta"]
