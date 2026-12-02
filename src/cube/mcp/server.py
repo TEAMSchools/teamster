@@ -73,11 +73,6 @@ DEFAULT_QUERY_TIMEZONE = "UTC"
 
 # Deploy sets SERVER_SHA to the commit; stdio dev runs log "local".
 SERVER_SHA = os.environ.get("SERVER_SHA", "").strip() or "local"
-# Off unless the deploy sets "true". `question` and `assumptions` are free text
-# staff type about students, and capturing them waits on People Operations
-# sign-off (Refs #5613). `query_json` and `error_message` always log: they
-# repeat values the warehouse already holds.
-LOG_FREE_TEXT = os.environ.get("CUBE_MCP_LOG_FREE_TEXT", "").strip().lower() == "true"
 
 TRANSPORT_STDIO = "stdio"
 TRANSPORT_HTTP = "http"
@@ -304,6 +299,8 @@ async def _request(
                         method, path, headers=headers, **kwargs
                     )
                     if response.status_code >= 400:
+                        if call is not None:
+                            call.http_status = response.status_code
                         raise ToolError(
                             f"Cube {method} {path} {response.status_code}: "
                             f"{response.text}"
@@ -340,8 +337,10 @@ def _with_default_timezone(query: dict[str, Any]) -> dict[str, Any]:
     return {**query, "timezone": DEFAULT_QUERY_TIMEZONE}
 
 
-# Call record: 1 JSON line per tool call, written to stderr for Cloud Logging.
-# Design and the sink that routes it to BigQuery: Refs #5613.
+# Call record: 2 JSON lines per tool call, written to stderr for Cloud Logging.
+# The call line holds no free text, so it is safe to keep long. The text line
+# holds what staff typed and what Cube echoed back, and is kept for 30 days.
+# Design and the sinks that route them to BigQuery: Refs #5613.
 CALL_RECORD_TEXT_LIMIT = 10_000
 
 
@@ -453,8 +452,9 @@ def _load_summary(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 CALL_RECORD_EVENT = "cube_mcp_call"
-# The only keys a record may carry, in order. A test pins the logged keys to
-# this tuple, so widening the payload is a deliberate edit here, matched in the
+CALL_TEXT_EVENT = "cube_mcp_call_text"
+# The only keys each line may carry, in order. A test pins the logged keys to
+# these tuples, so widening a payload is a deliberate edit here, matched in the
 # dbt staging model's contract.
 CALL_RECORD_FIELDS: tuple[str, ...] = (
     "cube_request_id",
@@ -464,21 +464,35 @@ CALL_RECORD_FIELDS: tuple[str, ...] = (
     "session_id_minted",
     "email",
     "client",
-    "question",
-    "question_provided",
-    "assumptions",
-    "query_json",
+    "has_question",
     "views_referenced",
     "members_referenced",
+    "query_shape",
     "outcome",
-    "error_message",
+    "error_type",
     "external",
     "used_pre_aggregations",
     "last_refresh_time",
     "row_count",
+    "response_bytes",
     "latency_ms",
     "server_sha",
 )
+CALL_TEXT_FIELDS: tuple[str, ...] = (
+    "cube_request_id",
+    "ts",
+    "tool",
+    "session_id",
+    "question",
+    "assumptions",
+    "query_json",
+    "error_message",
+)
+
+
+def _response_bytes(result: Any) -> int:
+    """Size of the payload the tool returns, as the client receives it."""
+    return len(json.dumps(result, default=str).encode("utf-8"))
 
 
 def _utc_now() -> str:
@@ -498,7 +512,7 @@ def _client_user_agent(ctx: Context) -> str | None:
 @dataclass
 class _CallRecord:
     """What 1 tool call did. Never holds response rows: `result` is read for
-    counts and pre-aggregation fields only, in `row()`."""
+    counts and pre-aggregation fields only, in `call_row()`."""
 
     tool: str
     session_id: str
@@ -506,6 +520,7 @@ class _CallRecord:
     question: str | None = None
     assumptions: str | None = None
     query: dict[str, Any] | None = None
+    query_text: str | None = None
     views: list[str] | None = None
     cube_request_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     ts: str = field(default_factory=_utc_now)
@@ -513,11 +528,14 @@ class _CallRecord:
     client: str | None = None
     result: dict[str, Any] | None = None
     error: str | None = None
+    error_type: str | None = None
+    http_status: int | None = None
+    response_bytes: int | None = None
     latency_ms: float = 0.0
 
-    def row(self) -> dict[str, Any]:
-        """The logged row. Empty arrays become null, because the BigQuery sink
-        cannot type a column from an empty array."""
+    def call_row(self) -> dict[str, Any]:
+        """The long-lived line: no free text. Empty arrays become null,
+        because the BigQuery sink cannot type a column from an empty array."""
         members = _members_referenced(self.query) if self.query is not None else []
         views = (
             _views_referenced(members)
@@ -548,36 +566,56 @@ class _CallRecord:
             "session_id_minted": self.session_id_minted,
             "email": self.email,
             "client": _clip(self.client),
-            "question": _clip(self.question) if LOG_FREE_TEXT else None,
-            "question_provided": bool(self.question and self.question.strip()),
-            "assumptions": _clip(self.assumptions) if LOG_FREE_TEXT else None,
-            "query_json": (
-                _clip(json.dumps(self.query, sort_keys=True, default=str))
-                if self.query is not None
-                else None
-            ),
+            "has_question": bool(self.question and self.question.strip()),
             "views_referenced": views or None,
             "members_referenced": members or None,
+            "query_shape": None,
             "outcome": outcome,
-            "error_message": _clip(self.error),
+            "error_type": self.error_type,
             "external": summary.get("external"),
             "used_pre_aggregations": summary.get("used_pre_aggregations") or None,
             "last_refresh_time": summary.get("last_refresh_time"),
             "row_count": summary.get("row_count"),
+            "response_bytes": self.response_bytes,
             "latency_ms": round(self.latency_ms),
             "server_sha": SERVER_SHA,
         }
         return {key: row[key] for key in CALL_RECORD_FIELDS}
 
+    def text_row(self) -> dict[str, Any]:
+        """The 30-day line: what staff typed and what Cube echoed back."""
+        if self.query_text is not None:
+            query_json = _clip(self.query_text)
+        elif self.query is not None:
+            query_json = _clip(json.dumps(self.query, sort_keys=True, default=str))
+        else:
+            query_json = None
+        row = {
+            "cube_request_id": self.cube_request_id,
+            "ts": self.ts,
+            "tool": self.tool,
+            "session_id": self.session_id,
+            "question": _clip(self.question),
+            "assumptions": _clip(self.assumptions),
+            "query_json": query_json,
+            "error_message": _clip(self.error),
+        }
+        return {key: row[key] for key in CALL_TEXT_FIELDS}
+
 
 def _emit_call_record(record: _CallRecord) -> None:
-    """Write 1 record to stderr as a JSON line. Cloud Run ships it to Cloud
-    Logging as `jsonPayload`; stdout is the MCP transport in stdio mode. Cloud
-    Run moves `severity` onto the log entry itself. A failure here never
-    reaches the tool's caller."""
-    with contextlib.suppress(Exception):
-        line = {"event": CALL_RECORD_EVENT, "severity": "INFO", **record.row()}
-        print(json.dumps(line, default=str), file=sys.stderr, flush=True)
+    """Write the call line, then the text line, to stderr as JSON lines. Cloud
+    Run ships them to Cloud Logging as `jsonPayload`; stdout is the MCP
+    transport in stdio mode. Cloud Run moves `severity` onto the log entry
+    itself. Each line fails on its own, and a failure never reaches the tool's
+    caller."""
+    for event, build in (
+        (CALL_RECORD_EVENT, record.call_row),
+        (CALL_TEXT_EVENT, record.text_row),
+    ):
+        with contextlib.suppress(Exception):
+            line = {"event": event, "severity": "INFO", **build()}
+            print(json.dumps(line, default=str), file=sys.stderr, flush=True)
 
 
 # The record of the tool call in progress, so `_request` can tag Cube requests
@@ -619,8 +657,12 @@ async def _recorded(
         # message that embeds a memory address; a fixed one keeps it countable.
         if isinstance(exc, asyncio.CancelledError):
             record.error = "cancelled"
+            record.error_type = "CancelledError"
         else:
             record.error = str(exc) or type(exc).__name__
+            record.error_type = type(exc).__name__
+            if record.http_status is not None:
+                record.error_type += f":{record.http_status}"
         raise
     finally:
         _current_call.reset(token)
@@ -888,8 +930,10 @@ async def meta(
     async with _recorded(ctx, "meta", session_id=session_id, views=views) as record:
         record.email = await _get_user_email(ctx)
         payload = await _meta_payload(record.email, views, force_refresh)
-    # A copy: the cached payload is shared by every caller for an hour.
-    return {**payload, "session_id": record.session_id}
+        # A copy: the cached payload is shared by every caller for an hour.
+        out = {**payload, "session_id": record.session_id}
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 @mcp.tool()
@@ -1035,8 +1079,13 @@ async def load(
             "POST", "/load", json={"query": sent}, email=record.email, poll=True
         )
         record.result = result
-    # The record reads the raw result; the note is for the model only.
-    return {**_with_empty_result_note(result, query), "session_id": record.session_id}
+        # The record reads the raw result; the note is for the model only.
+        out = {
+            **_with_empty_result_note(result, query),
+            "session_id": record.session_id,
+        }
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 def _trim_sql(body: dict[str, Any]) -> dict[str, Any]:
@@ -1108,17 +1157,23 @@ async def sql(
             # `{"sql": {"error"}}`.
             if body.get("sql", {}).get("error"):
                 raise ToolError(f"Cube GET /sql: {body['sql']['error']}")
+            record.response_bytes = _response_bytes(body)
             return body
         body = await _request(
             "GET", "/sql", params={"query": json.dumps(sent)}, email=email
         )
-    # No `session_id` here: a multi-query result is a list.
-    if full:
-        return body
-    # A multi-query (compareDateRange, blending) returns one entry per query.
-    if isinstance(body, list):
-        return [_trim_sql(b) for b in body]
-    return _trim_sql(body)
+        # No `session_id` here: a multi-query result is a list.
+        out: dict[str, Any] | list[dict[str, Any]]
+        if full:
+            out = body
+        elif isinstance(body, list):
+            # A multi-query (compareDateRange, blending) returns one entry per
+            # query.
+            out = [_trim_sql(b) for b in body]
+        else:
+            out = _trim_sql(body)
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 _SUMMARY_VALUE_MAX_CHARS = 1_000

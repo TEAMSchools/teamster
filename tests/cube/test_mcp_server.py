@@ -5,7 +5,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -1314,17 +1314,28 @@ def test_load_summary_combines_a_multi_query_response(
 CALL_RECORD_ENVELOPE = {"event", "severity"}
 
 
-def _call_records(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
-    """Parse every call-record line the server wrote to stderr."""
-    records = []
+def _logged(
+    capsys: pytest.CaptureFixture[str],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Parse the call lines and the text lines the server wrote to stderr."""
+    calls: list[dict[str, Any]] = []
+    texts: list[dict[str, Any]] = []
     for line in capsys.readouterr().err.splitlines():
         try:
             parsed = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if isinstance(parsed, dict) and parsed.get("event") == "cube_mcp_call":
-            records.append(parsed)
-    return records
+        if not isinstance(parsed, dict):
+            continue
+        if parsed.get("event") == "cube_mcp_call":
+            calls.append(parsed)
+        elif parsed.get("event") == "cube_mcp_call_text":
+            texts.append(parsed)
+    return calls, texts
+
+
+def _call_records(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
+    return _logged(capsys)[0]
 
 
 def _stdio_server(
@@ -1336,7 +1347,6 @@ def _stdio_server(
     for name in (
         "AUTHKIT_DOMAIN",
         "PUBLIC_URL",
-        "CUBE_MCP_LOG_FREE_TEXT",
         "SERVER_SHA",
     ):
         monkeypatch.delenv(name, raising=False)
@@ -1375,96 +1385,74 @@ def test_row_keys_equal_the_allowlist_on_every_path(
         {"tool": "sql", "result": {"sql": {"sql": ["select 1", []]}}},
     ]
     for overrides in variants:
-        row = _sample_record(server, **overrides).row()
-        assert tuple(row) == server.CALL_RECORD_FIELDS
+        record = _sample_record(server, **overrides)
+        assert tuple(record.call_row()) == server.CALL_RECORD_FIELDS
+        assert tuple(record.text_row()) == server.CALL_TEXT_FIELDS
 
 
 def test_row_outcome_and_load_fields(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     server = _stdio_server(monkeypatch, tmp_path)
-    ok = _sample_record(server).row()
-    assert ok["outcome"] == "ok"
-    assert ok["row_count"] == 1
-    assert ok["members_referenced"] == ["v.count_students"]
-    assert ok["views_referenced"] == ["v"]
-    assert json.loads(ok["query_json"]) == {
+    ok = _sample_record(server)
+    assert ok.call_row()["outcome"] == "ok"
+    assert ok.call_row()["row_count"] == 1
+    assert ok.call_row()["members_referenced"] == ["v.count_students"]
+    assert ok.call_row()["views_referenced"] == ["v"]
+    assert ok.call_row()["query_shape"] is None
+    assert json.loads(ok.text_row()["query_json"]) == {
         "measures": ["v.count_students"],
         "timezone": "UTC",
     }
 
-    assert _sample_record(server, result={"data": []}).row()["outcome"] == "empty"
+    empty = _sample_record(server, result={"data": []})
+    assert empty.call_row()["outcome"] == "empty"
 
-    error = _sample_record(server, result=None, error="Cube POST /load 400: bad").row()
-    assert error["outcome"] == "error"
-    assert error["error_message"] == "Cube POST /load 400: bad"
+    error = _sample_record(server, result=None, error="Cube POST /load 400: bad")
+    assert error.call_row()["outcome"] == "error"
+    assert error.text_row()["error_message"] == "Cube POST /load 400: bad"
 
 
 def test_row_leaves_load_fields_null_on_meta_and_sql(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     server = _stdio_server(monkeypatch, tmp_path)
-    meta_row = _sample_record(
+    meta = _sample_record(
         server, tool="meta", query=None, views=["b", "a"], result={"cubes": []}
-    ).row()
+    )
+    meta_row = meta.call_row()
     assert meta_row["views_referenced"] == ["a", "b"]
     assert meta_row["members_referenced"] is None
-    assert meta_row["query_json"] is None
+    assert meta.text_row()["query_json"] is None
     for key in ("external", "used_pre_aggregations", "last_refresh_time", "row_count"):
         assert meta_row[key] is None
-    assert _sample_record(server, tool="sql").row()["row_count"] is None
+    assert _sample_record(server, tool="sql").call_row()["row_count"] is None
 
 
 def test_row_never_emits_an_empty_list(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     server = _stdio_server(monkeypatch, tmp_path)
-    row = _sample_record(server, tool="meta", query=None, views=None).row()
+    row = _sample_record(server, tool="meta", query=None, views=None).call_row()
     assert row["views_referenced"] is None
     assert row["used_pre_aggregations"] is None
     assert not any(value == [] for value in row.values())
 
 
-def test_row_drops_free_text_when_the_switch_is_off(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    for env in (
-        {},
-        {"CUBE_MCP_LOG_FREE_TEXT": "false"},
-        {"CUBE_MCP_LOG_FREE_TEXT": "yes"},
-    ):
-        server = _stdio_server(monkeypatch, tmp_path, **env)
-        row = _sample_record(server, error="echoed filter value").row()
-        assert row["question"] is None
-        assert row["assumptions"] is None
-        assert row["question_provided"] is True
-        # Always logged, whatever the switch says.
-        assert row["query_json"] is not None
-        assert row["error_message"] == "echoed filter value"
-
-
-def test_row_keeps_free_text_when_the_switch_is_on(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    server = _stdio_server(monkeypatch, tmp_path, CUBE_MCP_LOG_FREE_TEXT=" TRUE ")
-    row = _sample_record(server).row()
-    assert row["question"] == "How many students are enrolled?"
-    assert row["assumptions"] == "Current academic year"
-
-
-def test_row_question_provided_ignores_blank_text(
+def test_blank_question_is_not_a_question(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     server = _stdio_server(monkeypatch, tmp_path)
     for question in (None, "", "   "):
-        assert (
-            _sample_record(server, question=question).row()["question_provided"]
-            is False
-        )
+        row = _sample_record(server, question=question).call_row()
+        assert row["has_question"] is False
+    assert _sample_record(server).call_row()["has_question"] is True
 
 
-def test_row_clips_long_text(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    server = _stdio_server(monkeypatch, tmp_path, CUBE_MCP_LOG_FREE_TEXT="true")
+def test_text_line_clips_long_text(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
     huge = {
         "filters": [
             {
@@ -1474,34 +1462,41 @@ def test_row_clips_long_text(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
             }
         ]
     }
-    row = _sample_record(
-        server, query=huge, question="q" * 50_000, error="e" * 50_000
-    ).row()
-    for key in ("query_json", "question", "error_message"):
-        assert len(row[key]) == server.CALL_RECORD_TEXT_LIMIT
-    assert len(json.dumps(row)) < 256_000
+    record = _sample_record(
+        server,
+        query=huge,
+        question="q" * 20_000,
+        assumptions="a" * 50_000,
+        error="e" * 50_000,
+    )
+    text = record.text_row()
+    assert len(text["question"]) == 10_000
+    for key in ("assumptions", "query_json", "error_message"):
+        assert len(text[key]) == server.CALL_RECORD_TEXT_LIMIT
+    assert len(json.dumps(text)) < 256_000
 
 
 def test_server_sha_defaults_to_local(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     server = _stdio_server(monkeypatch, tmp_path)
-    assert _sample_record(server).row()["server_sha"] == "local"
+    assert _sample_record(server).call_row()["server_sha"] == "local"
     server = _stdio_server(monkeypatch, tmp_path, SERVER_SHA="abc123")
-    assert _sample_record(server).row()["server_sha"] == "abc123"
+    assert _sample_record(server).call_row()["server_sha"] == "abc123"
 
 
-def test_emit_writes_one_json_line_with_the_envelope(
+def test_emit_writes_a_call_line_then_a_text_line(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     server = _stdio_server(monkeypatch, tmp_path)
     server._emit_call_record(_sample_record(server))
-    records = _call_records(capsys)
-    assert len(records) == 1
-    assert records[0]["severity"] == "INFO"
-    assert set(records[0]) - CALL_RECORD_ENVELOPE == set(server.CALL_RECORD_FIELDS)
+    calls, texts = _logged(capsys)
+    assert len(calls) == len(texts) == 1
+    assert calls[0]["severity"] == texts[0]["severity"] == "INFO"
+    assert set(calls[0]) - CALL_RECORD_ENVELOPE == set(server.CALL_RECORD_FIELDS)
+    assert set(texts[0]) - CALL_RECORD_ENVELOPE == set(server.CALL_TEXT_FIELDS)
 
 
 def test_emit_failure_does_not_break_the_call(
@@ -1513,7 +1508,8 @@ def test_emit_failure_does_not_break_the_call(
     def broken_row() -> dict[str, Any]:
         raise RuntimeError("serializer exploded")
 
-    monkeypatch.setattr(record, "row", broken_row)
+    monkeypatch.setattr(record, "call_row", broken_row)
+    monkeypatch.setattr(record, "text_row", broken_row)
     server._emit_call_record(record)  # must not raise
 
 
@@ -1532,9 +1528,11 @@ def test_recorded_marks_errors_and_reraises_the_same_exception(
     with pytest.raises(ValueError) as caught:
         asyncio.run(run())
     assert caught.value is boom
-    [record] = _call_records(capsys)
+    [record], [text] = _logged(capsys)
     assert record["outcome"] == "error"
-    assert record["error_message"] == "bad query"
+    assert record["error_type"] == "ValueError"
+    assert record["response_bytes"] is None
+    assert text["error_message"] == "bad query"
     assert record["session_id_minted"] is True
     assert server._current_call.get() is None
 
@@ -1600,8 +1598,6 @@ def test_request_sends_the_call_id_on_every_poll(
 
     # Replace the server module's `asyncio` name only, never the real
     # `asyncio.sleep` the test's own event loop uses.
-    from types import SimpleNamespace
-
     monkeypatch.setattr(
         server,
         "asyncio",
@@ -1652,7 +1648,7 @@ def _fake_cube(
     monkeypatch.setattr(server, "_request", fake_request)
 
 
-def test_each_tool_logs_one_allowlisted_record(
+def test_each_tool_logs_two_allowlisted_lines(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -1665,12 +1661,68 @@ def test_each_tool_logs_one_allowlisted_record(
     asyncio.run(server.meta(ctx))
     asyncio.run(server.load(ctx, {"measures": ["v.count"]}))
     asyncio.run(server.sql(ctx, {"measures": ["v.count"]}))
-    records = _call_records(capsys)
-    assert [r["tool"] for r in records] == ["meta", "load", "sql"]
-    for record in records:
-        assert set(record) - CALL_RECORD_ENVELOPE == set(server.CALL_RECORD_FIELDS)
-        assert record["outcome"] == "ok"
-        assert record["email"] == "engineer@apps.teamschools.org"
+    calls, texts = _logged(capsys)
+    assert [r["tool"] for r in calls] == ["meta", "load", "sql"]
+    for call, text in zip(calls, texts, strict=True):
+        assert set(call) - CALL_RECORD_ENVELOPE == set(server.CALL_RECORD_FIELDS)
+        assert set(text) - CALL_RECORD_ENVELOPE == set(server.CALL_TEXT_FIELDS)
+        for key in ("cube_request_id", "ts", "tool", "session_id"):
+            assert call[key] == text[key]
+        assert call["outcome"] == "ok"
+        assert call["email"] == "engineer@apps.teamschools.org"
+
+
+def test_free_text_reaches_only_the_text_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    asyncio.run(
+        server.load(
+            MagicMock(),
+            {"measures": ["v.count"]},
+            question="Q-MARKER-1",
+            assumptions="A-MARKER-1",
+        )
+    )
+    [call], [text] = _logged(capsys)
+    assert text["question"] == "Q-MARKER-1"
+    assert text["assumptions"] == "A-MARKER-1"
+    assert call["has_question"] is True
+    assert "MARKER" not in json.dumps(call)
+
+
+def test_response_bytes_matches_the_returned_payload(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    out = asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    [call], _ = _logged(capsys)
+    assert call["response_bytes"] == len(json.dumps(out, default=str).encode("utf-8"))
+
+
+def test_text_line_failure_still_writes_call_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+
+    def broken_text_row(_self: object) -> dict[str, Any]:
+        raise RuntimeError("text line exploded")
+
+    monkeypatch.setattr(server._CallRecord, "text_row", broken_text_row)
+    out = asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    assert out["data"] == [{"v.count": "1"}]
+    calls, texts = _logged(capsys)
+    assert len(calls) == 1
+    assert texts == []
 
 
 def test_load_logs_empty_and_the_query_sent(
@@ -1681,11 +1733,11 @@ def test_load_logs_empty_and_the_query_sent(
     server = _stdio_server(monkeypatch, tmp_path)
     _fake_cube(server, monkeypatch, {"data": []})
     asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
-    [record] = _call_records(capsys)
+    [record], [text] = _logged(capsys)
     assert record["outcome"] == "empty"
     assert record["row_count"] == 0
     # The logged query is the one sent, UTC default included.
-    assert json.loads(record["query_json"])["timezone"] == "UTC"
+    assert json.loads(text["query_json"])["timezone"] == "UTC"
 
 
 def test_ungrouped_all_null_row_logs_as_empty(
@@ -1757,7 +1809,7 @@ def test_load_never_logs_response_rows(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    server = _stdio_server(monkeypatch, tmp_path, CUBE_MCP_LOG_FREE_TEXT="true")
+    server = _stdio_server(monkeypatch, tmp_path)
     marker = "ROW-MARKER-7f3c"
     _fake_cube(
         server,
@@ -1767,10 +1819,11 @@ def test_load_never_logs_response_rows(
     asyncio.run(server.load(MagicMock(), {"dimensions": ["v.full_name"]}))
     err = capsys.readouterr().err
     assert marker not in err
-    [record] = [
-        json.loads(line) for line in err.splitlines() if "cube_mcp_call" in line
-    ]
-    assert record["row_count"] == 2
+    parsed = [json.loads(line) for line in err.splitlines() if "cube_mcp_call" in line]
+    [call] = [p for p in parsed if p["event"] == "cube_mcp_call"]
+    [text] = [p for p in parsed if p["event"] == "cube_mcp_call_text"]
+    assert call["row_count"] == 2
+    assert marker not in json.dumps(text)
 
 
 def test_tools_return_and_reuse_a_session_id(
@@ -1825,28 +1878,6 @@ def test_meta_cache_never_holds_a_session_id(
         )
 
 
-def test_question_and_assumptions_follow_the_switch(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    for switch, expect_text in (("false", False), ("true", True)):
-        server = _stdio_server(monkeypatch, tmp_path, CUBE_MCP_LOG_FREE_TEXT=switch)
-        _fake_cube(server, monkeypatch, {"data": []})
-        asyncio.run(
-            server.load(
-                MagicMock(),
-                {"measures": ["v.count"]},
-                question="How many?",
-                assumptions="This year",
-            )
-        )
-        [record] = _call_records(capsys)
-        assert record["question_provided"] is True
-        assert (record["question"] == "How many?") is expect_text
-        assert (record["assumptions"] == "This year") is expect_text
-
-
 def test_error_before_email_is_recorded_and_reraised(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -1865,7 +1896,7 @@ def test_error_before_email_is_recorded_and_reraised(
     [record] = _call_records(capsys)
     assert record["email"] is None
     assert record["outcome"] == "error"
-    assert record["error_message"] == "no email"
+    assert record["error_type"] == "MissingUserEmailError"
 
 
 def test_cube_error_is_recorded_and_reraised(
@@ -1882,9 +1913,34 @@ def test_cube_error_is_recorded_and_reraised(
     monkeypatch.setattr(server, "_request", failing_request)
     with pytest.raises(RuntimeError, match="Unknown member"):
         asyncio.run(server.load(MagicMock(), {"measures": ["v.nope"]}))
-    [record] = _call_records(capsys)
+    [record], _ = _logged(capsys)
     assert record["outcome"] == "error"
+    assert record["error_type"] == "RuntimeError"
     assert record["members_referenced"] == ["v.nope"]
+
+
+class _ErrorClient:
+    """An httpx client answering every request with HTTP 500."""
+
+    async def request(self, *args: object, **kwargs: object) -> Any:
+        del args, kwargs
+        return SimpleNamespace(status_code=500, text="boom STUDENT-MARKER")
+
+
+def test_cube_error_splits_type_and_message(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    monkeypatch.setattr(server, "client", _ErrorClient())
+    with pytest.raises(server.ToolError):
+        asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    [call], [text] = _logged(capsys)
+    assert call["outcome"] == "error"
+    assert call["error_type"] == "ToolError:500"
+    assert "STUDENT-MARKER" in text["error_message"]
+    assert "STUDENT-MARKER" not in json.dumps(call)
 
 
 def test_tool_returns_result_when_emit_raises(
@@ -1958,6 +2014,7 @@ def test_cancelled_call_logs_a_stable_message(
 
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(run())
-    [record] = _call_records(capsys)
+    [record], [text] = _logged(capsys)
     assert record["outcome"] == "error"
-    assert record["error_message"] == "cancelled"
+    assert record["error_type"] == "CancelledError"
+    assert text["error_message"] == "cancelled"
