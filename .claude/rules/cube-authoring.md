@@ -103,7 +103,11 @@ and diagnostics are in the `cube-ops` skill.
   (`--check` reports drift without writing) to write it. A view override serves
   it as `containsPii`. A `string`, `time`, or `boolean` measure, or an
   expression that reads no column, needs a hand `contains_pii` with a one-line
-  YAML comment saying why; the sync does not write it.
+  YAML comment saying why; the sync does not write it. An expression dimension
+  or `min`/`max` measure takes `true` from anything it reads that is `true`; a
+  hand `true` on one stands even when everything it reads is `false`, so set it
+  when a combination of non-PII columns identifies a person. A member defined on
+  an `extends:` cube takes its tag from the parent's mart.
 - **Hidden helper measures** prefix with `_` and set `public: false` (see
   `_count_tier_1_2` on `student_attendance_enrollment_periods`).
 - **`description:` says what a member is; `meta.ai_context:` says how to use

@@ -787,9 +787,9 @@ def test_expression_unresolved_qualified_keeps_hand_true(tmp_path) -> None:
     assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is True
 
 
-def test_expression_hand_true_overwritten_when_all_refs_false(tmp_path) -> None:
-    """dbt wins for expressions too: a resolvable all-``false`` expression
-    overwrites a hand ``true``."""
+def test_expression_hand_true_survives_all_false_refs(tmp_path) -> None:
+    """An expression can combine non-PII columns into something identifying,
+    so a hand ``true`` stands even when every reference is ``false``."""
     mod = _load_script()
     hand = "        meta:\n          contains_pii: true\n"
     cube = _expr_cube("x", _dim("e", "CONCAT(region, {CUBE}.grade)", hand))
@@ -797,7 +797,105 @@ def test_expression_hand_true_overwritten_when_all_refs_false(tmp_path) -> None:
         tmp_path, cube, _expr_dbt(region=False, grade=False)
     )
     mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
-    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is False
+    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is True
+
+
+def test_expression_hand_false_overwritten_by_derived_true(tmp_path) -> None:
+    mod = _load_script()
+    hand = "        meta:\n          contains_pii: false\n"
+    cube = _expr_cube("x", _dim("e", "CONCAT(first_name, region)", hand))
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, cube, _expr_dbt(first_name=True, region=False)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(path, "dimensions")["e"]["meta"]["contains_pii"] is True
+
+
+def _measure(name: str, kind: str, sql: str, meta: str = "") -> str:
+    return f'      - name: {name}\n        sql: "{sql}"\n        type: {kind}\n{meta}'
+
+
+def test_min_max_are_not_aggregate_types() -> None:
+    mod = _load_script()
+    assert not {"min", "max"} & mod.AGGREGATE_MEASURE_TYPES
+
+
+def test_min_max_measure_takes_tag_of_what_it_reads(tmp_path) -> None:
+    """``min``/``max`` of a string or date column returns a raw row value."""
+    mod = _load_script()
+    dims = (
+        _dim("goal", "region")
+        + "    measures:\n"
+        + _measure("first", "min", "first_name")
+        + _measure("last_region", "max", "{CUBE}.region")
+        + _measure("top_goal", "max", "{goal}")
+    )
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, _expr_cube("x", dims), _expr_dbt(first_name=True, region=False)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    out = _members(path, "measures")
+    assert out["first"]["meta"]["contains_pii"] is True
+    assert out["last_region"]["meta"]["contains_pii"] is False
+    assert out["top_goal"]["meta"]["contains_pii"] is False
+
+
+def test_min_max_measure_unresolved_raises(tmp_path) -> None:
+    mod = _load_script()
+    dims = (
+        _dim("goal", "region")
+        + "    measures:\n"
+        + _measure("m", "max", "{gone.member}")
+    )
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(
+        tmp_path, _expr_cube("x", dims), _expr_dbt(region=False)
+    )
+    with pytest.raises(mod.UnresolvedExpressionError, match="x.m"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+
+
+def test_min_max_measure_unresolved_keeps_hand_true(tmp_path) -> None:
+    mod = _load_script()
+    hand = "        meta:\n          contains_pii: true\n"
+    dims = (
+        _dim("goal", "region")
+        + "    measures:\n"
+        + _measure("m", "min", "{gone.member}", hand)
+    )
+    cube_dir, view_dir, dbt_dir, path = _pii_setup(
+        tmp_path, _expr_cube("x", dims), _expr_dbt(region=False)
+    )
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(path, "measures")["m"]["meta"]["contains_pii"] is True
+
+
+def _child_cube(dim_sql: str) -> str:
+    return (
+        "cubes:\n"
+        "  - name: child\n"
+        "    extends: x\n"
+        "    dimensions:\n"
+        "      - name: own\n"
+        f"        sql: {dim_sql}\n"
+        "        type: string\n"
+    )
+
+
+def test_extends_child_direct_dimension_takes_parent_mart_tag(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path)
+    child = cube_dir / "child.yml"
+    child.write_text(_child_cube("first_name"), encoding="utf-8")
+    mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
+    assert _members(child, "dimensions")["own"]["meta"]["contains_pii"] is True
+
+
+def test_extends_child_untagged_column_names_parent_mart(tmp_path) -> None:
+    mod = _load_script()
+    cube_dir, view_dir, dbt_dir, _ = _pii_setup(tmp_path)
+    (cube_dir / "child.yml").write_text(_child_cube("loose"), encoding="utf-8")
+    with pytest.raises(mod.UntaggedColumnError, match=r"child\.own.*loose.*dim_x"):
+        mod._patch_pii(cube_dir, view_dir, [dbt_dir], write=True)
 
 
 def test_pii_flow_style_member_raises(tmp_path) -> None:
@@ -929,3 +1027,72 @@ def test_description_writer_quotes_special_text(tmp_path) -> None:
     assert lines[4] == "      - name: a  # keep"
     dim = _yaml.safe_load("\n".join(lines))["cubes"][0]["dimensions"][0]
     assert dim["description"] == "Key: value # not a comment"
+
+
+_LONG = (
+    "Counts each enrolled student once per school day, including days with no "
+    "attendance recorded yet, so a rate divides by measured days instead"
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        _LONG.replace("student once", "student  once").replace("yet, so", "yet,  so"),
+        _LONG + "\n\n" + _LONG,
+        _LONG + "\n\n\n" + _LONG + "  " + _LONG,
+        _LONG + '\twith "quotes" and a \\ backslash',
+        _LONG + "\n  " + _LONG,
+    ],
+    ids=["double-spaced", "two-paragraph", "blank-lines", "tab-quote", "edges"],
+)
+def test_description_writer_respects_width_for_any_text(tmp_path, text) -> None:
+    mod = _load_script()
+    props = tmp_path / "props"
+    props.mkdir()
+    model = {"name": "fct_s", "columns": [{"name": "a", "description": text}]}
+    (props / "fct_s.yml").write_text(
+        _yaml.safe_dump({"models": [model]}), encoding="utf-8"
+    )
+    old = (
+        "cubes:\n"
+        "  - name: s\n"
+        "    sql_table: kipptaf_marts.fct_s\n"
+        "    dimensions:\n"
+        "      - name: a\n"
+        "        sql: a\n"
+        "        type: string\n"
+    )
+    cube_path = tmp_path / "cube.yml"
+    cube_path.write_text(old, encoding="utf-8")
+    assert (
+        mod._patch_cube_file(cube_path, search_dirs=[props], write=True)["updated"] == 1
+    )
+    new = cube_path.read_text(encoding="utf-8")
+    dbt_text = mod._load_dbt_descriptions("fct_s", [props])["a"]
+    dim = _yaml.safe_load(new)["cubes"][0]["dimensions"][0]
+    assert dim["description"] == dbt_text
+    old_lines = old.splitlines(keepends=True)
+    new_lines = new.splitlines(keepends=True)
+    matcher = difflib.SequenceMatcher(a=old_lines, b=new_lines, autojunk=False)
+    inserted = [
+        ln
+        for op, _, _, j1, j2 in matcher.get_opcodes()
+        if op != "equal"
+        for ln in new_lines[j1:j2]
+    ]
+    assert inserted and all(len(ln.rstrip("\n")) <= 80 for ln in inserted), inserted
+    assert (
+        mod._patch_cube_file(cube_path, search_dirs=[props], write=True)["updated"] == 0
+    )
+    assert cube_path.read_text(encoding="utf-8") == new
+
+
+def test_load_dbt_columns_returns_model_columns(tmp_path) -> None:
+    mod = _load_script()
+    (tmp_path / "dim_x.yml").write_text(
+        "models:\n  - name: other\n  - name: dim_x\n    columns:\n      - name: c\n",
+        encoding="utf-8",
+    )
+    assert mod._load_dbt_columns("dim_x", [tmp_path]) == [{"name": "c"}]
+    assert mod._load_dbt_columns("dim_y", [tmp_path]) is None

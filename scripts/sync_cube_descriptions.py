@@ -22,7 +22,6 @@ import argparse
 import io
 import re
 import sys
-import textwrap
 from pathlib import Path
 
 import yaml
@@ -42,8 +41,10 @@ _CUBE_MODEL_DIR = Path("src/cube/model/cubes")
 _CUBE_VIEW_DIR = Path("src/cube/model/views")
 
 # Measures of these types aggregate rows, so they carry no row-level PII.
-# ``string``, ``time``, and ``boolean`` measures can expose a value and need a
-# hand tag.
+# ``min`` and ``max`` are absent: over a string or date they return one row's
+# value, so they take the tag of what their ``sql:`` reads (see
+# ``VALUE_MEASURE_TYPES``). ``string``, ``time``, and ``boolean`` measures can
+# expose a value and need a hand tag.
 AGGREGATE_MEASURE_TYPES: frozenset[str] = frozenset(
     {
         "count",
@@ -51,11 +52,12 @@ AGGREGATE_MEASURE_TYPES: frozenset[str] = frozenset(
         "count_distinct_approx",
         "sum",
         "avg",
-        "min",
-        "max",
         "number",
     }
 )
+
+# Measures that return one row's value; tagged like an expression dimension.
+VALUE_MEASURE_TYPES: frozenset[str] = frozenset({"min", "max"})
 
 
 class UntaggedColumnError(ValueError):
@@ -87,58 +89,58 @@ class UnresolvedViewMemberError(ValueError):
     its ``join_path`` cube, so its tag cannot be synced."""
 
 
-def _load_dbt_descriptions(
+def _load_dbt_columns(
     table: str,
     search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
-) -> dict[str, str] | None:
-    """Find ``<table>.yml`` in any of ``search_dirs`` and return
-    ``{column_name: description}`` for non-empty descriptions.
-
-    Returns ``None`` if no matching YAML is found.
-    """
+) -> list[dict] | None:
+    """Return the ``columns:`` list of model ``table`` from the first
+    ``<table>.yml`` in ``search_dirs`` that defines it, else ``None``."""
     for d in search_dirs:
         path = Path(d) / f"{table}.yml"
         if not path.exists():
             continue
         doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         for model in doc.get("models", []) or []:
-            if model.get("name") != table:
-                continue
-            out: dict[str, str] = {}
-            for col in model.get("columns", []) or []:
-                desc = (col.get("description") or "").strip()
-                if desc:
-                    out[col["name"]] = desc
-            return out
+            if model.get("name") == table:
+                return model.get("columns", []) or []
     return None
+
+
+def _load_dbt_descriptions(
+    table: str,
+    search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
+) -> dict[str, str] | None:
+    """Return ``{column_name: description}`` for non-empty descriptions of
+    model ``table``, or ``None`` if no YAML defines it."""
+    columns = _load_dbt_columns(table, search_dirs)
+    if columns is None:
+        return None
+    out: dict[str, str] = {}
+    for col in columns:
+        desc = (col.get("description") or "").strip()
+        if desc:
+            out[col["name"]] = desc
+    return out
 
 
 def _load_dbt_pii_tags(
     table: str,
     search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
 ) -> dict[str, bool | None] | None:
-    """Find ``<table>.yml`` in any of ``search_dirs`` and return
-    ``{column_name: contains_pii}`` for every column.
+    """Return ``{column_name: contains_pii}`` for every column of model
+    ``table``, or ``None`` if no YAML defines it.
 
     The value is ``config.meta.contains_pii`` when it is a ``bool``, else
     ``None`` (untagged, string-typed, or set outside ``config.meta``).
-    Returns ``None`` if no YAML defines the model.
     """
-    for d in search_dirs:
-        path = Path(d) / f"{table}.yml"
-        if not path.exists():
-            continue
-        doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        for model in doc.get("models", []) or []:
-            if model.get("name") != table:
-                continue
-            out: dict[str, bool | None] = {}
-            for col in model.get("columns", []) or []:
-                meta = (col.get("config") or {}).get("meta") or {}
-                tag = meta.get("contains_pii")
-                out[col["name"]] = tag if isinstance(tag, bool) else None
-            return out
-    return None
+    columns = _load_dbt_columns(table, search_dirs)
+    if columns is None:
+        return None
+    out: dict[str, bool | None] = {}
+    for col in columns:
+        tag = ((col.get("config") or {}).get("meta") or {}).get("contains_pii")
+        out[col["name"]] = tag if isinstance(tag, bool) else None
+    return out
 
 
 def _resolve_table_from_sql_table(sql_table: str | None) -> str | None:
@@ -199,15 +201,59 @@ def _get_ryaml():
     return ry, FoldedScalarString
 
 
-def _make_description_scalar(text: str, FoldedScalarString):
-    """Pick a YAML scalar style for a description string.
+# A break point: one space between two non-space characters. Folding the line
+# break back to a single space then rebuilds the text exactly, double spaces
+# included.
+_WRAP_BREAK_RE = re.compile(r"(?<=\S) (?=\S)")
 
-    Folded (``>-``) for multi-line or long descriptions to match the style
-    already used in Cube and dbt YAMLs; plain string for short single-line.
-    """
-    if "\n" in text or len(text) > 80:
-        return FoldedScalarString(text)
-    return text
+
+def _wrap(text: str, first_width: int, width: int) -> list[str]:
+    """Greedy-wrap ``text`` at ``_WRAP_BREAK_RE`` break points. A word longer
+    than the width keeps its own line."""
+    lines: list[str] = []
+    limit = first_width
+    for word in _WRAP_BREAK_RE.split(text):
+        if lines and len(lines[-1]) + 1 + len(word) <= limit:
+            lines[-1] += " " + word
+        else:
+            if lines:
+                limit = width
+            lines.append(word)
+    return lines
+
+
+def _foldable(text: str) -> bool:
+    """Whether a ``>-`` block can hold ``text`` exactly: printable characters,
+    no paragraph with edge spaces (it would read as more-indented), and no
+    leading or trailing line break."""
+    paragraphs = text.split("\n")
+    return (
+        bool(paragraphs[0])
+        and bool(paragraphs[-1])
+        and all(ch == "\n" or ch.isprintable() for ch in text)
+        and all(p == p.strip(" ") for p in paragraphs)
+    )
+
+
+def _double_quote_escape(text: str) -> str:
+    """Escape ``text`` for a YAML double-quoted scalar."""
+    out: list[str] = []
+    for ch in text:
+        if ch in '\\"':
+            out.append("\\" + ch)
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch == "\t":
+            out.append("\\t")
+        elif ch.isprintable():
+            out.append(ch)
+        elif ord(ch) < 0x100:
+            out.append(f"\\x{ord(ch):02x}")
+        elif ord(ch) < 0x10000:
+            out.append(f"\\u{ord(ch):04x}")
+        else:
+            out.append(f"\\U{ord(ch):08x}")
+    return "".join(out)
 
 
 def _description_edit(
@@ -217,37 +263,39 @@ def _description_edit(
     ``description:`` right after the member's ``name:`` line.
 
     Edits text rather than re-dumping YAML, for the reason ``_tag_edit`` gives.
-    A folded description made of single-spaced paragraphs is wrapped here at
-    column 80, a blank line between paragraphs (ruamel overruns its width by a
-    word). Any other text is rendered by ruamel, which picks quoting and
-    escapes.
+    Short single-line text is rendered by ruamel, which picks the quoting.
+    Longer text is wrapped here to end by column 80 (ruamel overruns its width
+    by a word): a ``>-`` block, one blank line per line break, when
+    ``_foldable`` allows it, else an escaped double-quoted scalar.
     """
     _require_block(member)
     if "name" not in member:
         raise ValueError(f"member without name: {dict(member)}")
-    ry, FoldedScalarString = _get_ryaml()
     line, col = member.lc.key("name")
-    scalar = _make_description_scalar(text, FoldedScalarString)
-    paragraphs = text.split("\n")
-    if scalar is not text and all(p and " ".join(p.split()) == p for p in paragraphs):
+    width = max(80 - col - 2, 40)
+    if "\n" not in text and len(text) <= 80:
+        ry, _ = _get_ryaml()
+        ry.width = 1 << 20
+        buf = io.StringIO()
+        ry.dump({"description": text}, buf)
+        body = buf.getvalue().splitlines(keepends=True)
+    elif _foldable(text):
         body = ["description: >-\n"]
-        for i, paragraph in enumerate(paragraphs):
+        for i, paragraph in enumerate(text.split("\n")):
             if i:
                 body.append("\n")
-            body += [
-                f"  {ln}\n"
-                for ln in textwrap.wrap(
-                    paragraph,
-                    width=max(80 - col - 2, 40),
-                    break_long_words=False,
-                    break_on_hyphens=False,
-                )
-            ]
+            if paragraph:
+                body += [f"  {ln}\n" for ln in _wrap(paragraph, width, width)]
     else:
-        ry.width = max(80 - col, 40) if scalar is not text else 1 << 20
-        buf = io.StringIO()
-        ry.dump({"description": scalar}, buf)
-        body = buf.getvalue().splitlines(keepends=True)
+        opener = 'description: "'
+        # One column on every line is kept for the closing quote.
+        wrapped = _wrap(
+            _double_quote_escape(text),
+            max(80 - col - len(opener) - 1, 40),
+            width - 1,
+        )
+        wrapped[-1] += '"'
+        body = [opener + wrapped[0] + "\n"] + [f"  {ln}\n" for ln in wrapped[1:]]
     new = [ln if ln == "\n" else " " * col + ln for ln in body]
     if not lines[line].endswith("\n"):
         new[0] = "\n" + new[0]
@@ -367,6 +415,37 @@ def _member_owner(
     return None
 
 
+def _cube_table(cubes: dict[str, dict], cube_name: str) -> str | None:
+    """The mart a cube reads: its own ``sql_table:``, else the nearest
+    ``extends:`` ancestor's. A cube with its own ``sql:`` reads no mart."""
+    seen: set[str] = set()
+    current: str | None = cube_name
+    while current is not None and current not in seen and current in cubes:
+        seen.add(current)
+        cube = cubes[current]
+        if "sql_table" in cube or "sql" in cube:
+            return _resolve_table_from_sql_table(cube.get("sql_table"))
+        current = cube.get("extends")
+    return None
+
+
+def _column_tag(
+    cube_name: str,
+    member: dict,
+    col: str,
+    table: str | None,
+    dbt_tags: dict[str, bool | None] | None,
+) -> bool:
+    """The dbt tag of ``col``; raise ``UntaggedColumnError`` when it has none."""
+    tag = (dbt_tags or {}).get(col)
+    if tag is None:
+        raise UntaggedColumnError(
+            f"{cube_name}.{member['name']}: dbt column {col} on "
+            f"{table} has no contains_pii tag"
+        )
+    return tag
+
+
 def _resolve_tags(
     cubes: dict[str, dict],
     search_dirs: tuple[Path, ...] | list[Path] = _DBT_MART_DIRS,
@@ -374,62 +453,62 @@ def _resolve_tags(
     """Map cube name -> member name -> ``contains_pii`` for dimensions and
     measures.
 
-    A dimension that reads a dbt column directly takes that column's tag and
-    raises ``UntaggedColumnError`` when the column has none. An aggregate
-    measure is ``False``; any other measure keeps its hand tag, else ``None``.
-    An expression dimension is ``True`` if any column or member it reads is
-    ``True`` and ``False`` if every one resolves to ``False``. If a reference
-    cannot be resolved, the expression keeps a hand tag of ``True``; anything
-    else raises ``UnresolvedExpressionError``. An expression that reads nothing
-    keeps its hand tag, else ``None``. Member references follow ``extends:``.
-    A cube whose mart has no dbt YAML raises ``MissingMartYamlError``; a
-    reference cycle raises ``ValueError``.
+    A cube reads the mart of its own ``sql_table:``, else its ``extends:``
+    parent's. A dimension that reads a dbt column directly takes that column's
+    tag and raises ``UntaggedColumnError`` when the column has none. An
+    aggregate measure is ``False``. A ``min`` or ``max`` measure returns a row
+    value, so it is tagged like an expression dimension; any other measure
+    keeps its hand tag, else ``None``.
+
+    An expression is ``True`` if any column or member it reads is ``True`` or
+    its hand tag is ``True``, and ``False`` if every reference resolves to
+    ``False`` and it has no hand ``True``. A hand ``False`` is overwritten by a
+    derived ``True``. If a reference cannot be resolved, a hand ``True`` stands;
+    anything else raises ``UnresolvedExpressionError``. An expression that
+    reads nothing keeps its hand tag, else ``None``. Member references follow
+    ``extends:``. A cube whose mart has no dbt YAML raises
+    ``MissingMartYamlError``; a reference cycle raises ``ValueError``.
     """
     out: dict[str, dict[str, bool | None]] = {}
     pending: dict[tuple[str, str], tuple[dict, set[tuple[str, str]]]] = {}
     for cube_name, cube in cubes.items():
-        table = _resolve_table_from_sql_table(cube.get("sql_table"))
+        table = _cube_table(cubes, cube_name)
         dbt_tags = _load_dbt_pii_tags(table, search_dirs=search_dirs) if table else None
         if table and dbt_tags is None:
             raise MissingMartYamlError(
                 f"{cube_name}: no dbt YAML found for mart {table}"
             )
+
         tags: dict[str, bool | None] = {}
+        expressions: list[dict] = []
         for dim in cube.get("dimensions") or []:
             col = _resolve_dbt_column(dim.get("sql"))
             if col is not None and dbt_tags is not None:
-                tag = dbt_tags.get(col)
-                if tag is None:
-                    raise UntaggedColumnError(
-                        f"{cube_name}.{dim['name']}: dbt column {col} on "
-                        f"{table} has no contains_pii tag"
-                    )
-                tags[dim["name"]] = tag
-                continue
-            sql = dim.get("sql")
+                tags[dim["name"]] = _column_tag(cube_name, dim, col, table, dbt_tags)
+            else:
+                expressions.append(dim)
+        for measure in cube.get("measures") or []:
+            kind = measure.get("type")
+            if kind in AGGREGATE_MEASURE_TYPES:
+                tags[measure["name"]] = False
+            elif kind in VALUE_MEASURE_TYPES:
+                expressions.append(measure)
+            else:
+                tags[measure["name"]] = _hand_tag(measure)
+        for member in expressions:
+            sql = member.get("sql")
             cols, refs = _expression_refs(
                 sql if isinstance(sql, str) else "", cube_name, set(dbt_tags or {})
             )
-            col_tags: list[bool] = []
-            for c in sorted(cols):
-                tag = (dbt_tags or {}).get(c)
-                if tag is None:
-                    raise UntaggedColumnError(
-                        f"{cube_name}.{dim['name']}: dbt column {c} on "
-                        f"{table} has no contains_pii tag"
-                    )
-                col_tags.append(tag)
-            tags[dim["name"]] = _hand_tag(dim)
+            col_tags = [
+                _column_tag(cube_name, member, c, table, dbt_tags) for c in sorted(cols)
+            ]
+            tags[member["name"]] = _hand_tag(member)
             if col_tags or refs:
-                pending[(cube_name, dim["name"])] = (
-                    {"col_tags": col_tags, "hand": _hand_tag(dim)},
+                pending[(cube_name, member["name"])] = (
+                    {"col_tags": col_tags, "hand": _hand_tag(member)},
                     refs,
                 )
-        for measure in cube.get("measures") or []:
-            if measure.get("type") in AGGREGATE_MEASURE_TYPES:
-                tags[measure["name"]] = False
-            else:
-                tags[measure["name"]] = _hand_tag(measure)
         out[cube_name] = tags
 
     while pending:
@@ -462,7 +541,7 @@ def _resolve_tags(
                     )
                 result = True
             else:
-                result = False
+                result = info["hand"] is True
             out[key[0]][key[1]] = result
             del pending[key]
             progressed = True
