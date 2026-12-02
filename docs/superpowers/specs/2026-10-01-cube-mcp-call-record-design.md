@@ -71,8 +71,7 @@ section and a later one disagree, this section wins.
    window is the control on free text. `CUBE_MCP_LOG_FREE_TEXT` is removed, and
    so is everything below that depends on it: the deploy setting, unit test 7's
    switch case, and the sign-off and legal steps gated on turning it on.
-   `question_provided` goes too: the daily summary counts calls with a question
-   instead.
+   `question_provided` stays in the long-lived line, renamed `has_question`.
 4. **Every tool is recorded.** `main` has 7 tools: `meta`, `load`, `sql`,
    `dry_run`, `cubesql`, `convert_query` and `graphql_to_json`.
 5. **New field `response_bytes`**: the size of the payload each tool returns to
@@ -94,6 +93,7 @@ section and a later one disagree, this section wins.
 | `session_id_minted`     | yes                        | no                             |                                                                         |
 | `email`                 | yes                        | no                             | Staff identity; see _Calls to check_                                    |
 | `client`                | yes                        | no                             |                                                                         |
+| `has_question`          | yes                        | no                             | True when the call passed a non-empty `question`                        |
 | `views_referenced`      | yes                        | no                             |                                                                         |
 | `members_referenced`    | yes                        | no                             |                                                                         |
 | `query_shape`           | yes                        | no                             | JSON string, filter values masked                                       |
@@ -268,8 +268,7 @@ questions and the calls made on them.
 
 - An incremental dbt model appends 1 row per day, tool and view: call counts,
   pre-aggregation hit rate, median and 90th-percentile `latency_ms`, outcomes,
-  calls with a non-empty `question` (read from the text table while the day is
-  still inside its 30 days), and grade counts by `grader_version`. No `email`,
+  calls with `has_question`, and grade counts by `grader_version`. No `email`,
   no `session_id`.
 - `full_refresh: false`, as on `stg_people__employee_numbers`. Its source holds
   only 730 days, so a full refresh would delete every older summary row. Unlike
