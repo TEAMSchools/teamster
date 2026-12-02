@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -2107,12 +2108,11 @@ def test_query_shape_masks_everything_without_a_fresh_catalog(
     assert masked()  # nothing cached
 
     server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
-    path = server._meta_cache_path(SHAPE_EMAIL, "all")
     assert not masked()  # control: a fresh catalog keeps the value
 
-    # Expire the memory entry and the disk file, or the disk fallback revives it.
+    # The logging path reads memory only: an expired entry masks, and the fresh
+    # file on disk does not revive it.
     server._meta_memory_cache[(SHAPE_EMAIL, "all")] = (1, SHAPE_CATALOG)
-    path.write_text(json.dumps({"expires_at": 1, "payload": SHAPE_CATALOG}))
     assert masked()
 
     server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
@@ -2718,3 +2718,143 @@ def test_recorded_tools_carry_the_recording_paragraph(
     for name in ("sql", "dry_run", "cubesql", "convert_query", "graphql_to_json"):
         assert "Every call is recorded for the data team" in descriptions[name], name
     assert "This response carries a `session_id`" in descriptions["meta"]
+
+
+def test_query_shape_keeps_every_operator_the_load_docstring_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    doc = server.load.__doc__
+    section = doc.split("Any member:", 1)[1].split('`equals "null"`', 1)[0]
+    operators = re.findall(r"`(\w+)`", section)
+    assert {"in", "notIn", "onTheDate", "measureFilter"} <= set(operators)
+    for op in operators:
+        shape = json.loads(
+            server._query_shape(
+                {"filters": [{"member": "v.count", "operator": op}]}, frozenset()
+            )
+        )
+        assert shape["filters"][0]["operator"] == op, op
+
+
+def test_query_shape_keeps_cache_mode_enum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    for mode in (
+        "stale-if-slow",
+        "stale-while-revalidate",
+        "must-revalidate",
+        "no-cache",
+    ):
+        shape = json.loads(server._query_shape({"cacheMode": mode}, frozenset()))
+        assert shape == {"cacheMode": mode}
+    shape = json.loads(server._query_shape({"cacheMode": "S1"}, frozenset()))
+    assert shape == {"cacheMode": "[masked]"}
+
+
+def test_query_shape_collapses_a_long_values_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    keep = frozenset({"v.region"})
+
+    def values_of(member: str, n: int) -> Any:
+        query = {"filters": [{"member": member, "operator": "in", "values": ["x"] * n}]}
+        shape = json.loads(server._query_shape(query, keep))
+        return shape["filters"][0]["values"]
+
+    assert values_of("v.region", 100) == ["x"] * 100
+    assert values_of("v.region", 30000) == "[30000 values]"
+    assert values_of("v.other", 30000) == "[30000 values]"
+    assert values_of("v.other", 3) == ["[masked]"] * 3
+
+
+def test_log_lines_keep_non_ascii_text_unescaped(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    asyncio.run(
+        server.load(MagicMock(), {"measures": ["v.count"]}, question="¿Cuántos niños?")
+    )
+    err = capsys.readouterr().err
+    assert "¿Cuántos niños?" in err
+    assert "\\u" not in err
+
+
+def test_pii_free_members_reads_only_the_memory_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    assert "v.dates_academic_year" in server._pii_free_members(SHAPE_EMAIL)
+
+    def no_disk(*args: Any, **kwargs: Any) -> None:
+        raise AssertionError("logging path read the meta cache")
+
+    monkeypatch.setattr(server, "_read_meta_cache", no_disk)
+    assert "v.dates_academic_year" in server._pii_free_members(SHAPE_EMAIL)
+    server._meta_memory_cache[(SHAPE_EMAIL, "all")] = (1, SHAPE_CATALOG)
+    assert server._pii_free_members(SHAPE_EMAIL) == frozenset()
+
+
+def test_failed_call_row_still_writes_a_fallback_call_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+
+    def boom(self: Any) -> None:
+        raise ValueError("boom")
+
+    monkeypatch.setattr(server._CallRecord, "call_row", boom)
+    asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    calls, texts = _logged(capsys)
+    assert len(calls) == 1 and len(texts) == 1
+    assert calls[0] == {
+        "event": "cube_mcp_call",
+        "severity": "INFO",
+        "cube_request_id": texts[0]["cube_request_id"],
+        "tool": "load",
+        "outcome": "log_error",
+        "error_type": "ValueError",
+    }
+    assert set(calls[0]) - CALL_RECORD_ENVELOPE <= set(server.CALL_RECORD_FIELDS)
+
+
+def test_timeout_logs_cube_timeout_error_and_stays_a_tool_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import httpx
+
+    server = _stdio_server(monkeypatch, tmp_path)
+
+    class SlowClient:
+        async def request(self, *args: Any, **kwargs: Any) -> httpx.Response:
+            del args, kwargs
+            await asyncio.sleep(5)
+            raise AssertionError("deadline not enforced")
+
+    monkeypatch.setattr(server, "client", SlowClient())
+    monkeypatch.setattr(server, "TIMEOUT_SECONDS", 0.05)
+    with pytest.raises(server.ToolError, match="did not complete"):
+        asyncio.run(server.load(MagicMock(), {"measures": ["x.count"]}))
+    calls, _ = _logged(capsys)
+    assert calls[0]["error_type"] == "CubeTimeoutError"
+
+
+def test_row_count_is_null_without_recognizable_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    assert server._load_summary({"annotation": {}})["row_count"] is None
+    assert server._load_summary({"data": "nope"})["row_count"] is None
+    assert server._load_summary({"data": []})["row_count"] == 0
+    assert server._load_summary({"data": [{"a": 1}]})["row_count"] == 1

@@ -92,6 +92,11 @@ class UserEmailPrompt(BaseModel):
     )
 
 
+class CubeTimeoutError(ToolError):
+    """A Cube call passed the tool's deadline. Its own type so the call record
+    can tell a timeout from any other `ToolError`."""
+
+
 class MissingUserEmailError(ToolError):
     """Raised when no email is available and the client can't be prompted."""
 
@@ -320,7 +325,7 @@ async def _request(
                         continue
                     return body
         except TimeoutError:
-            raise ToolError(_deadline_message(method, path, poll)) from None
+            raise CubeTimeoutError(_deadline_message(method, path, poll)) from None
     finally:
         if call is not None:
             call.latency_ms += (time.monotonic() - started) * 1000
@@ -442,16 +447,16 @@ def _load_summary(payload: dict[str, Any]) -> dict[str, Any]:
     refresh_times = [
         p["lastRefreshTime"] for p in parts if isinstance(p.get("lastRefreshTime"), str)
     ]
+    row_sets = [
+        rows for p in parts if (rows := _result_rows(p.get("data"))) is not None
+    ]
     return {
         "external": all(externals) if externals else None,
         "used_pre_aggregations": sorted(used),
         "last_refresh_time": min(refresh_times) if refresh_times else None,
         # Every `responseFormat`: compact and columnar `data` is a dict.
-        "row_count": sum(
-            len(rows)
-            for p in parts
-            if (rows := _result_rows(p.get("data"))) is not None
-        ),
+        # None when no part carries recognizable data.
+        "row_count": (sum(len(rows) for rows in row_sets) if row_sets else None),
     }
 
 
@@ -523,13 +528,18 @@ MASKED_KEYS = "[masked_keys]"
 
 
 def _pii_free_members(email: str | None) -> frozenset[str]:
-    """Members the cached full catalog tags `contains_pii: false`. Never fetches
-    `/meta` and never raises: with no fresh catalog, nothing is trusted, so
-    every filter value is masked."""
+    """Members the in-memory full catalog tags `contains_pii: false`. Never
+    fetches `/meta` and never raises: with no fresh catalog, nothing is trusted,
+    so every filter value is masked."""
     try:
         if email is None:
             return frozenset()
-        catalog = _read_meta_cache(email, "all", False)
+        # Memory only: the logging path never reads the cache file, so an
+        # expired catalog costs no disk read per call.
+        hit = _meta_memory_cache.get((email, "all"))
+        if hit is None or hit[0] <= int(time.time()):
+            return frozenset()
+        catalog = hit[1]
         if not isinstance(catalog, dict):
             return frozenset()
         free: set[str] = set()
@@ -554,6 +564,8 @@ _FILTER_OPERATORS = frozenset(
     {
         "equals",
         "notEquals",
+        "in",
+        "notIn",
         "contains",
         "notContains",
         "startsWith",
@@ -568,6 +580,7 @@ _FILTER_OPERATORS = frozenset(
         "notSet",
         "inDateRange",
         "notInDateRange",
+        "onTheDate",
         "beforeDate",
         "beforeOrOnDate",
         "afterDate",
@@ -579,6 +592,12 @@ _GRANULARITIES = frozenset(
     {"second", "minute", "hour", "day", "week", "month", "quarter", "year"}
 )
 _RESPONSE_FORMATS = frozenset({"default", "compact", "columnar"})
+_CACHE_MODES = frozenset(
+    {"stale-if-slow", "stale-while-revalidate", "must-revalidate", "no-cache"}
+)
+# A longer `values` list is logged as a count, so a huge IN-list cannot push the
+# call line past Cloud Logging's entry limit.
+_MAX_LOGGED_VALUES = 100
 _TIMEZONES: frozenset[str] | None = None
 
 
@@ -720,7 +739,10 @@ def _mask_filter(node: Any, keep: frozenset[str]) -> Any:
         elif key == "operator":
             out[key] = _choice_or_masked(value, _FILTER_OPERATORS)
         elif key == "values":
-            out[key] = _cleared_values(value) if cleared else _mask_values(value)
+            if isinstance(value, list) and len(value) > _MAX_LOGGED_VALUES:
+                out[key] = f"[{len(value)} values]"
+            else:
+                out[key] = _cleared_values(value) if cleared else _mask_values(value)
         else:
             dropped += 1
     if dropped:
@@ -775,6 +797,8 @@ def _query_shape(query: dict[str, Any] | None, keep: frozenset[str]) -> str | No
                 shape[key] = _choice_or_masked(value, _timezones())
             elif key == "responseFormat":
                 shape[key] = _choice_or_masked(value, _RESPONSE_FORMATS)
+            elif key == "cacheMode":
+                shape[key] = _choice_or_masked(value, _CACHE_MODES)
             elif key == "filters":
                 shape[key] = (
                     [_mask_filter(f, keep) for f in value]
@@ -902,13 +926,30 @@ def _emit_call_record(record: _CallRecord) -> None:
     transport in stdio mode. Cloud Run moves `severity` onto the log entry
     itself. Each line fails on its own, and a failure never reaches the tool's
     caller."""
-    for event, build in (
-        (CALL_RECORD_EVENT, record.call_row),
-        (CALL_TEXT_EVENT, record.text_row),
-    ):
-        with contextlib.suppress(Exception):
-            line = {"event": event, "severity": "INFO", **build()}
-            print(json.dumps(line, default=str), file=sys.stderr, flush=True)
+
+    def write(event: str, row: dict[str, Any]) -> None:
+        line = {"event": event, "severity": "INFO", **row}
+        print(
+            json.dumps(line, default=str, ensure_ascii=False),
+            file=sys.stderr,
+            flush=True,
+        )
+
+    try:
+        call_row = record.call_row()
+    except Exception as exc:
+        # Keep a row for the join with the text line. Every key is in
+        # CALL_RECORD_FIELDS with the type the full line gives it.
+        call_row = {
+            "cube_request_id": record.cube_request_id,
+            "tool": record.tool,
+            "outcome": "log_error",
+            "error_type": type(exc).__name__,
+        }
+    with contextlib.suppress(Exception):
+        write(CALL_RECORD_EVENT, call_row)
+    with contextlib.suppress(Exception):
+        write(CALL_TEXT_EVENT, record.text_row())
 
 
 # The record of the tool call in progress, so `_request` can tag Cube requests
@@ -1645,7 +1686,9 @@ async def cubesql(
                         raise ToolError(f"Cube POST /cubesql: {error}")
                     break
         except TimeoutError:
-            raise ToolError(_deadline_message("POST", "/cubesql", True)) from None
+            raise CubeTimeoutError(
+                _deadline_message("POST", "/cubesql", True)
+            ) from None
         record.result = result
         out = {**result, "session_id": record.session_id}
         # Zero rows only: grouping is not visible in a SQL string, so the
