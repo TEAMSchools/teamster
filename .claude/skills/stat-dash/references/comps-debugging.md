@@ -55,7 +55,7 @@ check the `.twb` for it too (`tableau-workbook-xml` skill).
 
 ---
 
-## Procedure: A comparison reads false, or a comp is missing
+## Procedure: A comparison reads false or null, or a comp is missing
 
 Work in this order.
 
@@ -65,17 +65,17 @@ Work in this order.
    the distinct `comparison_demographic_subgroup` values in
    `rpt_tableau__state_assessments_dashboard_comps` for the region and year, and
    compare against the vocabulary in [comps-sheet.md](comps-sheet.md) Step 4. A
-   value outside it finds no Region partner and every comparison reads `false`.
-   A whole subgroup, region or year reading `false` on every test code is this
-   signature; a single test code reading `false` is more likely step 3.
+   value outside it finds no Region partner and every comparison reads null. A
+   whole subgroup, region or year reading null on every test code is this
+   signature; a single test code reading null is more likely step 3.
 3. **Does a Region partner row exist at all?** About a third of the non-Region
-   rows have no partner (2026-09-29), overwhelmingly subgroups KTAF has no
-   students in. **That is the expected state, not a bug**, and it does not
-   surface as a wrong number: Advanced Comps lays the entities out as columns,
-   so a missing Region is simply an empty cell. It bites only through the
-   `region_outperformed` quick filter, which cannot tell a real loss from an
-   absent comparison. Read doc _Comparisons with no Region partner read `false`_
-   before investigating.
+   rows have no partner, overwhelmingly subgroups KTAF has no students in.
+   **That is the expected state, not a bug**: Advanced Comps shows an empty
+   Region cell and the three booleans read null.
+
+   A subgroup with no `Region` rows for a year when earlier years had them is a
+   KTAF-side gap, not a sheet problem: check that demographic's fill rate in
+   `int_assessments__state_scores` (NJ and Florida) for the region and year.
 
    A whole test code with no partner is different: check `grade_range_band`.
    `int_tableau__state_assessments_demographic_comps` takes each KTAF row's
@@ -88,11 +88,11 @@ Work in this order.
    view once into memory and do it there: about 15,000 aggregate rows
    (2026-09-29), no PII.
 
-4. **Is the year in the sheet at all?** Official comparison data stops at
-   `academic_year = 2024`; later years hold only interim rows (as of the last
-   build, AY2025 is NJ `State`, `All Students`, no counts). NJ starts at 2018
-   with no 2019 or 2020 rows, Miami starts at 2020, and Paterson at 2023. Read
-   the live sheet, not the `stg_` table, before concluding a year is absent.
+4. **Is the year in the sheet at all?** NJ starts at 2018 with no 2019 or 2020
+   rows, Miami starts at 2020, and Paterson at 2023. The data model doc's _Comps
+   sheet_ section says which later years are official and which hold interim
+   rows. Read the live sheet, not the `stg_` table, before concluding a year is
+   absent.
 5. **Is it the wrong comps path?** If the number in question is on Overview,
    Landing Page, Demographics, Proficiency YoY or Teacher/Student Roster, it
    came from the `state_comps` CTE — Total / All Students only, pivoted wide —
