@@ -116,9 +116,15 @@ line's keys equal its tuple exactly.
 
 ### `query_shape`
 
-The Cube query with filter values replaced by `"?"`, unless Cube tags the member
-`contains_pii: false`. The detectors check shape, so most of them run on any
-past date; any detector that needs the exact value runs inside the 30 days.
+The Cube query with filter values replaced by the string `"[masked]"`, unless
+Cube tags the member `contains_pii: false`. The detectors check shape, so most
+of them run on any past date; any detector that needs the exact value runs
+inside the 30 days.
+
+```json
+{"member": "students.student_number", "operator": "equals", "values": ["[masked]", "[masked]"]}
+{"dimension": "students.birth_date", "dateRange": "[masked]"}
+```
 
 - **The rule reads Cube's PII tag.** A value is kept only when its member's
   `meta.contains_pii` is explicitly `false`. A `true` or missing tag masks it,
