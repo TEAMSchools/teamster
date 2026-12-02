@@ -7,6 +7,7 @@ anyone trusts it.
 
 - Explain a gap before reporting it
 - A whole region missing: read Amplify's file before tracing any join
+- Not Tested here, but Amplify shows a score: check the collision warn tests
 - In the extract but not on the dashboard: three causes outside the SQL
 - The dashboard's BANs against the extract: a QA baseline
 - SY2026-2027 header rename: null ids are a column move, not missing data
@@ -17,6 +18,7 @@ anyone trusts it.
 - The PM branches cannot match prod's row count, and should not
 - A student's two grade columns can disagree -- known, and not fixable
 - A stale dev relation will hide a filter you removed
+- Comparing two builds: one roster row can flip, and one query cannot hold both
 
 ## Explain a gap before reporting it
 
@@ -43,6 +45,18 @@ The checks worth reaching for first, in order: is the window open yet
 thing -- it filters `academic_year = current_academic_year`, so it is empty
 whenever the new year's PM calendar has not been entered. Empty is the expected
 state mid-rollover, not a defect.
+
+## Not Tested here, but Amplify shows a score: check the collision warn tests
+
+Before tracing any join, check the uniqueness warn tests on
+`stg_amplify__mclass__sftp__benchmark_student_summary` and
+`stg_amplify__mclass__sftp__pm_student_summary`. A collision there means Amplify
+filed 2 results under 1 student ID, or 2 benchmark sittings on 1 day, and the
+mCLASS intermediates dropped every row in it on purpose. Do not "restore" the
+rows in SQL or pick one of them. The fix is in mCLASS: Amplify or the school
+moves the result to the right student, and the next load brings it back. The
+rule is the data team's, awaiting T&L's confirmation. It covers same-day
+sittings at 2 grades too, which the data team treats as mistakes.
 
 ## A whole region missing: read Amplify's file before tracing any join
 
@@ -146,11 +160,26 @@ After any publish, render the dashboard with no `viewFilters` and read the
 filter bar. Desktop saves the filter state at publish time; a Region filter left
 on one region shipped as the default once on 2026-09-28.
 
+- **Rendering the Aimline pages at Measure or Round needs a filter too.**
+  Setting `Aimline Granularity Parameter` through the render API leaves the
+  `Granularity Options` filter on its Measure Standard value, so every tile
+  renders blank, and two blank renders compare equal. Pass
+  `vf("Granularity Options", ...)` as well: a measure code such as `NWF` at
+  Measure, `Select from Admin Window (Current)` at Round.
+- **Make a calc-only change in web authoring on the production workbook,** not a
+  REST API publish. An API publish drops embedded credentials (the
+  `tableau-workbook-xml` skill, `references/build-workflow.md`), and this
+  workbook's three BigQuery connections carry them, so its extract refresh would
+  fail. Verify a web-authoring change afterwards by downloading and rendering.
+
 ## The dashboard's BANs against the extract: a QA baseline
 
-The Aimline BAN tiles count `aimline_category`, whatever the Comparison Item is
-set to (see `aimline-method.md` -> The switcher grid). To QA them, run the same
-filters as the Region Overview - Aimline sheets and compare with a render:
+The Aimline BAN tiles follow the Granularity selector, whatever the Comparison
+Item is set to (see `aimline-method.md` -> The switcher grid). At the default,
+Measure Standard, they count `aimline_category`, except the ⏳ tile, which
+counts students still testing from `round_test_status` and
+`measure_test_status`. To QA them at that granularity, run the same filters as
+the Region Overview - Aimline sheets and compare with a render:
 
 ```sql
 select
@@ -159,7 +188,7 @@ select
     count(distinct if(aimline_category = 'Below Aimline', student_number, null)) as ban2_below,
     count(distinct if(missed_aimline_consecutive = 1, student_number, null)) as ban3_missed_twice,
     count(distinct if(aimline_category = 'Meeting Aimline, Not Yet at Benchmark', student_number, null)) as ban4_hidden_risk,
-    count(distinct if(aimline_category = 'Round Incomplete', student_number, null)) as ban5_incomplete,
+    count(distinct if(round_test_status = 'Round Incomplete' and measure_test_status = 'Tested', student_number, null)) as ban5_incomplete,
     count(distinct if(aimline_category = 'Not Tested', student_number, null)) as ban7_not_tested,
 from `teamster-332318`.kipptaf_tableau.rpt_tableau__dibels_dashboard
 where
@@ -174,8 +203,9 @@ where
 Measured 2026-09-28, all regions: 336 students; 86, 192, 152, 60, 36 and 22. The
 render matched every tile. These counts drift without any code change, because
 `enroll_status` is the student's current status. #5607 also moved Miami's AY2025
-students to their current status, so re-measure before comparing with this
-baseline.
+students to their current status, and the baseline predates scoring the measures
+of partial rounds, which moves students still testing into tiles 1, 2 and 4.
+Re-measure before comparing with this baseline.
 
 ## SY2026-2027 header rename: null ids are a column move, not missing data
 
@@ -191,10 +221,11 @@ year populates only its own column.
 Two failure shapes follow from it, and they look different:
 
 - **BM**: the Avro schema already carried both names, so the new column landed
-  in the warehouse with values and the old one went null. Symptom: the staging
-  `unique_combination_of_columns` test fails with exactly one duplicate key per
-  grade (all-null id). Fix shipped 2026-09-22: the staging model coalesces the
-  two columns.
+  in the warehouse with values and the old one went null. The staging model
+  coalesces the two columns. A repeat fails the staging `not_null` gate on the
+  id. That gate exists because the benchmark intermediate drops all-null-id rows
+  as collisions, which would otherwise show every student as Not Tested with no
+  failed build.
 - **PM**: the Avro schema (`PMStudentSummary` in
   `src/teamster/libraries/amplify/mclass/sftp/schema.py`) lacked the new names,
   so `fastavro` dropped the columns and SY2026-2027 PM rows had NO id column at
@@ -517,3 +548,22 @@ Watch for orphaned relations from renames too -- `__dibels__` (double
 underscore) renames left single-underscore copies of both by-levels models in
 the dev and PR schemas. They resolve, they hold stale data, and nothing points
 at them.
+
+## Comparing two builds: one roster row can flip, and one query cannot hold both
+
+Two things look like a regression in a dev-versus-prod comparison and are not.
+
+One roster row can differ between two reads of the same data. The roster keeps
+one row per round with a pick ordered by exit date only, and its join to
+`int_amplify__all_assessments` is at measure grain. When that model carries two
+different `actual_row_count` values inside one round, the surviving value is
+arbitrary. Before tracing a lone `actual_row_count` or `round_test_status`
+difference, run the query under _The roster's actual count is arbitrary_ in the
+reference document's _Known issues_. A student it returns is this case.
+
+A query that references `rpt_tableau__dibels_dashboard` twice fails with "query
+is too complex", so a full join or `except` between two builds will not run. Run
+one query per build and compare a row fingerprint by `model_type` and
+`academic_year`: `sum(cast(farm_fingerprint(to_json_string(t)) as bignumeric))`.
+Equal sums with equal row counts mean identical rows. To narrow a difference,
+repeat it with the suspect students filtered out of both builds.

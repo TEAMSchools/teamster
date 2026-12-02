@@ -25,6 +25,9 @@ models:
           value is NULL, or when any in-progress course's unweighted grade scale
           cannot be resolved — the max is then unknowable, so the flag reads
           unknown rather than a misstated false.
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - not_null:
               config:
@@ -48,24 +51,63 @@ models:
         data_type: string
       - name: earned_credits_cum
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: potential_credits_cum
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: earned_credits_cum_projected
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: earned_credits_cum_projected_s1
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa_unweighted
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa_projected
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa_projected_s1
         data_type: float64
+        description: >-
+          Weighted cumulative Y1 GPA as of semester 1 — every stored Y1 grade
+          plus this year's unstored Y1 grades as of Q2. A Q2 course with no Y1
+          letter grade yet adds no credits, so it does not pull the GPA down.
+        config:
+          meta:
+            contains_pii: true
       - name: cumulative_y1_gpa_projected_s1_unweighted
         data_type: float64
+        description: >-
+          Unweighted counterpart of `cumulative_y1_gpa_projected_s1`. Stored
+          grades count at their points on the course's unweighted grade scale,
+          the same basis as `cumulative_y1_gpa_unweighted`, so a student with
+          only stored grades gets that value.
+        config:
+          meta:
+            contains_pii: true
       - name: core_cumulative_y1_gpa
         data_type: float64
+        config:
+          meta:
+            contains_pii: true
       - name: potential_gpa_credits_cum_projected
         data_type: float64
         description: >-
@@ -73,6 +115,9 @@ models:
           in-progress current-year courses — the denominator behind
           `cumulative_y1_gpa_projected`, exposed so the projected ratio is
           auditable and joinable downstream.
+        config:
+          meta:
+            contains_pii: true
       - name: potential_gpa_credits_current_year
         data_type: float64
         description: >-
@@ -80,6 +125,9 @@ models:
           academic year (in-progress courses with a Y1 grade plus any
           already-stored current-year courses). NULL when the student has no
           current-year GPA credits.
+        config:
+          meta:
+            contains_pii: true
       - name: gpa_needed_for_cumulative_3_0
         data_type: float64
         description: >-
@@ -91,6 +139,9 @@ models:
           values mean 3.00 is already guaranteed; values above the student's
           unweighted scale maximum are not attainable this year. NULL when the
           student has no current-year GPA credits.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: unit_gpa_cumulative_needed_gpa
@@ -419,7 +470,13 @@ unit_tests:
               rn_year: 1,
             }
       - input: ref('stg_powerschool__students')
-        rows: []
+        rows:
+          - { id: 1 }
+          - { id: 2 }
+          - { id: 3 }
+          - { id: 4 }
+          - { id: 5 }
+          - { id: 6 }
       - input: ref('stg_powerschool__schools')
         rows: []
     expect:
@@ -459,4 +516,126 @@ unit_tests:
             potential_gpa_credits_current_year: 70.0,
             gpa_needed_for_cumulative_3_0: 3.0,
             is_cumulative_3_0_attainable: null,
+          }
+  - name: unit_gpa_cumulative_projected_s1
+    description: >-
+      Semester 1 projected cumulative GPA. Student 1 has one stored honors A (10
+      credits, 4.5 weighted, 4.0 unweighted) and two semester 1 courses of 10
+      credits each, a B and a course with no Y1 grade yet. The ungraded course
+      adds no credits, and the stored grade counts at its unweighted points in
+      the unweighted column, so the unweighted S1 value is (40 + 30) / 20 = 3.5
+      and matches the projected unweighted value. The weighted S1 value is (45 +
+      30) / 20 = 3.75. Student 2 has only stored grades, so both unweighted
+      columns equal the unweighted cumulative GPA, 4.0, not the weighted 4.5.
+    model: int_powerschool__gpa_cumulative
+    overrides:
+      vars:
+        current_academic_year: 2025
+    given:
+      - input: ref('stg_powerschool__storedgrades')
+        rows:
+          - {
+              studentid: 1,
+              schoolid: 101,
+              course_number: C1,
+              academic_year: 2024,
+              storecode: Y1,
+              excludefromgpa: 0,
+              excludefromgraduation: 0,
+              potentialcrhrs: 10.0,
+              earnedcrhrs: 10.0,
+              gpa_points: 4.5,
+              percent: 95,
+              gradescale_name_unweighted: UT Unweighted,
+            }
+          - {
+              studentid: 2,
+              schoolid: 101,
+              course_number: C1,
+              academic_year: 2024,
+              storecode: Y1,
+              excludefromgpa: 0,
+              excludefromgraduation: 0,
+              potentialcrhrs: 10.0,
+              earnedcrhrs: 10.0,
+              gpa_points: 4.5,
+              percent: 95,
+              gradescale_name_unweighted: UT Unweighted,
+            }
+      - input: ref('int_powerschool__gradescaleitem_lookup')
+        rows:
+          - {
+              gradescaleid: 20,
+              gradescale_name: UT Unweighted,
+              letter_grade: A,
+              grade_points: 4.0,
+              min_cutoffpercentage: 90,
+              max_cutoffpercentage: 100,
+            }
+          - {
+              gradescaleid: 20,
+              gradescale_name: UT Unweighted,
+              letter_grade: B,
+              grade_points: 3.0,
+              min_cutoffpercentage: 80,
+              max_cutoffpercentage: 89.9,
+            }
+      - input: ref('base_powerschool__final_grades')
+        rows:
+          - {
+              studentid: 1,
+              yearid: 35,
+              course_number: C2,
+              storecode: Q2,
+              exclude_from_gpa: 0,
+              termbin_start_date: 2000-01-01,
+              termbin_end_date: 9999-12-31,
+              potential_credit_hours: 10.0,
+              y1_letter_grade: B,
+              y1_grade_points: 3.0,
+              y1_grade_points_unweighted: 3.0,
+              courses_gradescaleid_unweighted: 20,
+            }
+          - {
+              studentid: 1,
+              yearid: 35,
+              course_number: C3,
+              storecode: Q2,
+              exclude_from_gpa: 0,
+              termbin_start_date: 2000-01-01,
+              termbin_end_date: 9999-12-31,
+              potential_credit_hours: 10.0,
+              y1_letter_grade: null,
+              y1_grade_points: null,
+              y1_grade_points_unweighted: null,
+              courses_gradescaleid_unweighted: 20,
+            }
+      - input: ref('base_powerschool__student_enrollments')
+        rows:
+          - {
+              studentid: 1,
+              yearid: 35,
+              academic_year: 2025,
+              schoolid: 101,
+              rn_year: 1,
+            }
+      - input: ref('stg_powerschool__students')
+        rows:
+          - { id: 1 }
+          - { id: 2 }
+      - input: ref('stg_powerschool__schools')
+        rows: []
+    expect:
+      rows:
+        - {
+            studentid: 1,
+            cumulative_y1_gpa_projected_s1: 3.75,
+            cumulative_y1_gpa_projected_s1_unweighted: 3.5,
+            cumulative_y1_gpa_projected_unweighted: 3.5,
+          }
+        - {
+            studentid: 2,
+            cumulative_y1_gpa_projected_s1: 4.5,
+            cumulative_y1_gpa_projected_s1_unweighted: 4.0,
+            cumulative_y1_gpa_projected_unweighted: 4.0,
           }

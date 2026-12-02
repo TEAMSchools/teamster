@@ -1,4 +1,14 @@
 with
+    deduplicate as (
+        {{
+            dbt_utils.deduplicate(
+                relation=source("cambium", "src_cambium__njsla"),
+                partition_by="student_test_uuid",
+                order_by="source_file_modified_timestamp desc, source_file_name desc",
+            )
+        }}
+    ),
+
     njsla as (
         select
             american_indian_or_alaska_native,
@@ -6,11 +16,13 @@ with
             assessment_grade,
             assessment_year,
             black_or_african_american,
+            economic_disadvantage_status,
             first_name,
             hispanic_or_latino_ethnicity,
             last_or_surname,
             multilingual_learner,
             native_hawaiian_or_other_pacific_islander,
+            nj_ml_status,
             `period`,
             student_test_uuid,
             student_with_disabilities,
@@ -23,6 +35,7 @@ with
             cast(grade_level_when_assessed as int) as grade_level_when_assessed,
             cast(local_student_identifier as int) as local_student_identifier,
             cast(state_student_identifier as int) as state_student_identifier,
+            cast(studentgrowthpercentile as int) as student_growth_percentile,
 
             cast(test_performance_level as numeric) as test_performance_level,
             cast(test_scale_score as numeric) as test_scale_score,
@@ -50,7 +63,7 @@ with
                 unit_4_online_test_start_date_time as timestamp
             ) as unit_4_start_timestamp,
 
-        from {{ source("cambium", "src_cambium__njsla") }}
+        from deduplicate
         where summative_flag = 'Y' and test_attemptedness_flag = 'Y'
     ),
 

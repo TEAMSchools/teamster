@@ -9,10 +9,14 @@ snapshots:
       unique_key:
         - student_number
         - academic_year
+      # pct_interventions_complete is left out: it is a FLOAT64 avg() that
+      # BigQuery can compute differently in its last bit on each evaluation.
+      # dbt's check strategy evaluates the source separately for inserts and
+      # updates, so a last-bit difference inserts a version without closing the
+      # old one. The 2 integer columns already catch every real change to it.
       check_cols:
         - successful_call_count
         - total_anticipated_calls
-        - pct_interventions_complete
       dbt_valid_to_current: "'9999-12-31'"
       meta:
         dagster:
@@ -20,17 +24,23 @@ snapshots:
           # Nightly instead of the default eager snapshot condition. A
           # snapshot inherits dbt_table_automation_condition() (materialized is
           # 'snapshot', not view/ephemeral), so it re-fires on ANY upstream data
-          # change, recursing through view chains — ~25 executions/day. Its only
-          # consumer, int_topline__attendance_interventions_weekly, is itself on
-          # `0 0 * * *`, so every other execution was invisible downstream.
-          #
-          # Zero history is lost: this snapshot last captured a change on 2026-07-17, ~675
-          # executions ago.
-          # Sharing the consumer's tick lets the deps-in-progress guard
-          # serialize the pass. Refs #4821
+          # change, recursing through view chains. Its only consumer,
+          # int_topline__attendance_interventions_weekly, is disabled; the
+          # snapshot keeps capturing nightly so its history has no gap if that
+          # chain returns. Refs #4821
           automation_condition:
             cron_schedule: 0 0 * * *
           asset_key:
             - kipptaf
             - students
             - snapshot_students__attendance_interventions_rollup
+    data_tests:
+      # A second open version of a key makes the next MERGE fail.
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - academic_year
+          config:
+            severity: error
+            where: dbt_valid_to = '9999-12-31'
