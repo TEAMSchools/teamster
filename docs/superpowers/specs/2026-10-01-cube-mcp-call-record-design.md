@@ -204,7 +204,15 @@ depends on this spec for exactly these things:
   `cube_request_id`. Rows arrive within minutes of the call and expire after the
   retention window.
 - **Output:** the grader writes labels keyed by `cube_request_id` to its own
-  table, with no free text. This spec does not define the labels.
+  table. This spec does not define the labels, but the table follows 3 rules so
+  grades can sit beside calls for long-term analysis:
+  - **Labels only, from fixed categories.** A grader's written rationale can
+    quote the question, so it is stored only in the 30-day dataset, or not at
+    all.
+  - **A `grader_version` column**, so a rubric change never mixes old and new
+    grades in 1 trend.
+  - **The same retention as `cube_mcp_logs`.** A dbt model joins grades to calls
+    on `cube_request_id`, so analysts query them as 1 table.
 - **Timing:** the grader must run inside the window. A daily run leaves 29 days
   of slack for failures.
 - **Before production:** the grader can be built and scored on eval harness runs
@@ -244,6 +252,34 @@ questions and the calls made on them.
   take members and `query_shape` from the query object they return. `cubesql`,
   and `sql` given a SQL string, log `members_referenced` and `views_referenced`
   as null. Coverage analysis counts the JSON paths only.
+
+### Open for People Operations
+
+1. **The text window.** 30 days by default. It must stay longer than the 14-day
+   review cycle.
+2. **The long-lived window.** 730 days by default. Masking removed student
+   values, but `email` still makes each row a record of 1 staff member's
+   activity, including use of `staff_pii`. The choices: keep 730 days, keep
+   forever, or keep 730 days of rows plus a summary kept forever (below).
+   Extending 730 days later is 1 setting, as long as it happens before December
+   2028, when the first rows expire.
+3. **Sign-off on `question` capture**, unchanged.
+
+### Added to the deferred analysis work
+
+**A daily summary kept forever**, so long-term trends outlive the 730-day rows.
+
+- An incremental dbt model appends 1 row per day, tool and view: call counts,
+  pre-aggregation hit rate, median and 90th-percentile `latency_ms`, outcomes,
+  and grade counts by `grader_version`. No `email`, no `session_id`.
+- `full_refresh: false`, as on `stg_people__employee_numbers`. Its source holds
+  only 730 days, so a full refresh would delete every older summary row. Unlike
+  the raw history in the rejected incremental approach, these rows hold no PII
+  and are never recomputed.
+- Groups stay coarse enough to avoid small cells (`ferpa-pii.md`): a group such
+  as "1 call to `staff_pii` on 1 day" can point to 1 person. Use weekly grain or
+  suppress counts under 5 where a view has few users.
+- It must ship before December 2028, when the first rows expire.
 
 ### Delivery
 
