@@ -87,7 +87,7 @@ models:
             foreign_key:
               to: ref('dim_staff')
               to_columns: [staff_key]
-            contains_pii: false
+            contains_pii: true
 
       - name: school_leader_staff_key
         data_type: string
@@ -101,7 +101,7 @@ models:
             foreign_key:
               to: ref('dim_staff')
               to_columns: [staff_key]
-            contains_pii: false
+            contains_pii: true
 
       - name: operations_director_staff_key
         data_type: string
@@ -116,7 +116,7 @@ models:
             foreign_key:
               to: ref('dim_staff')
               to_columns: [staff_key]
-            contains_pii: false
+            contains_pii: true
 
       - name: name
         quote: true

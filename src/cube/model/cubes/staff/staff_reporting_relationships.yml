@@ -20,7 +20,7 @@ cubes:
         type: string
         primary_key: true
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: staff_key
         description: FK to staff — the reportee.
@@ -28,7 +28,7 @@ cubes:
         type: string
         public: true
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: manager_staff_key
         description: FK to staff (via staff_manager alias) — the manager.
@@ -36,7 +36,7 @@ cubes:
         type: string
         public: true
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: effective_start_date
         description: Start of the contiguous reporting-relationship period.

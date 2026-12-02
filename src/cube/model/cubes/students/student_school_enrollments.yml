@@ -59,14 +59,14 @@ cubes:
         primary_key: true
         public: true
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: student_key
         description: Surrogate key derived from student_number. FK to students.
         sql: student_key
         type: string
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: location_key
         description: >-

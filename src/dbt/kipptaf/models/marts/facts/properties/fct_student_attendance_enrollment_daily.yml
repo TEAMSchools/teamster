@@ -126,7 +126,7 @@ models:
             warn_unenforced: false
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
         data_tests:
           - unique
 
@@ -162,7 +162,7 @@ models:
           student_number, _dbt_source_project, academic_year, and entrydate.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_enrollments')
               to_columns: [student_enrollment_key]

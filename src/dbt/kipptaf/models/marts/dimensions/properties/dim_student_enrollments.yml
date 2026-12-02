@@ -19,7 +19,7 @@ models:
             warn_unenforced: false
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
         data_tests:
           - unique
 
@@ -29,7 +29,7 @@ models:
           Surrogate key derived from student_number. FK to dim_students.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_students')
               to_columns: [student_key]

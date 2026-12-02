@@ -120,7 +120,7 @@ models:
           - unique
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
 
       - name: google_email
         data_type: string

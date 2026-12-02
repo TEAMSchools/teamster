@@ -25,7 +25,7 @@ models:
             warn_unsupported: false
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
         data_tests:
           - unique
 

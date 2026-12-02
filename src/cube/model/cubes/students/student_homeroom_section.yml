@@ -24,14 +24,14 @@ cubes:
         sql: student_enrollment_key
         type: string
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: lead_teacher_staff_key
         description: FK to staff — the homeroom section's teacher.
         sql: lead_teacher_staff_key
         type: string
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: is_current_homeroom
         description: >-

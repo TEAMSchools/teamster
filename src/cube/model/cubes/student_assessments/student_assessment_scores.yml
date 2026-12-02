@@ -57,7 +57,7 @@ cubes:
         type: string
         primary_key: true
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: date_taken
         description: >-

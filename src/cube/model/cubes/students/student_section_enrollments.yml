@@ -32,7 +32,7 @@ cubes:
         type: string
         primary_key: true
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: student_enrollment_key
         description:
@@ -41,7 +41,7 @@ cubes:
         type: string
         public: true
         meta:
-          contains_pii: false
+          contains_pii: true
 
       # FKs — descriptors come from the joined cubes.
       - name: course_section_key
@@ -112,7 +112,7 @@ cubes:
         sql: lead_teacher_staff_key
         type: string
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: is_homeroom
         description:

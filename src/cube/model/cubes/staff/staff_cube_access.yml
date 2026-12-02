@@ -23,7 +23,7 @@ cubes:
         primary_key: true
         public: false
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: job_function_level
         description: >-

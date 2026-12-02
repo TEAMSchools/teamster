@@ -18,7 +18,7 @@ models:
             warn_unenforced: false
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
         data_tests:
           - unique
 

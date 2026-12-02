@@ -13,7 +13,7 @@ cubes:
         primary_key: true
         public: true
         meta:
-          contains_pii: false
+          contains_pii: true
 
       # PII — visible to any viewer with student access (single student tier;
       # no separate PII gate)

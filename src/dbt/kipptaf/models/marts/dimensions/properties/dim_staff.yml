@@ -26,7 +26,7 @@ models:
           - unique
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
 
       - name: staff_unique_id
         data_type: int64

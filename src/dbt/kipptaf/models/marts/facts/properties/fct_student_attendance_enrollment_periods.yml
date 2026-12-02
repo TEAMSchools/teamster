@@ -120,7 +120,7 @@ models:
             warn_unenforced: false
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
         data_tests:
           - unique
 
@@ -204,7 +204,7 @@ models:
           than exposing it.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_enrollments')
               to_columns: [student_enrollment_key]

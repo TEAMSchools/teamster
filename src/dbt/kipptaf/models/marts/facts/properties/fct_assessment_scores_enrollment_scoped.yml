@@ -60,7 +60,7 @@ models:
             warn_unenforced: false
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
         data_tests:
           - unique
 
@@ -130,7 +130,7 @@ models:
           subject_section rows.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_section_enrollments')
               to_columns: [student_section_enrollment_key]

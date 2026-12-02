@@ -16,7 +16,7 @@ cubes:
         primary_key: true
         public: true
         meta:
-          contains_pii: false
+          contains_pii: true
 
       # Staff-directory identifier — visible to all staff-directory tier (internally public).
       - name: staff_unique_id

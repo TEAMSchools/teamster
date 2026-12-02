@@ -22,7 +22,7 @@ models:
             warn_unenforced: false
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
         data_tests:
           - unique:
               config:
@@ -37,7 +37,7 @@ models:
           record.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_staff')
               to_columns: [staff_key]
@@ -65,7 +65,7 @@ models:
           are recorded at the derivation site.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_enrollments')
               to_columns: [student_enrollment_key]

@@ -57,7 +57,7 @@ cubes:
         sql: head_of_school_staff_key
         type: string
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: school_leader_staff_key
         description: >-
@@ -68,7 +68,7 @@ cubes:
         sql: school_leader_staff_key
         type: string
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: operations_director_staff_key
         description: >-
@@ -80,7 +80,7 @@ cubes:
         sql: operations_director_staff_key
         type: string
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: school_id
         description: >-

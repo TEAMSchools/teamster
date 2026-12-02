@@ -27,14 +27,14 @@ models:
           - unique
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
       - name: work_assignment_key
         data_type: string
         description:
           Foreign key to `dim_staff_work_assignments.work_assignment_key`.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_staff_work_assignments')
               to_columns: [work_assignment_key]
@@ -45,7 +45,7 @@ models:
         description: Foreign key to `dim_staff.staff_key`.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_staff')
               to_columns: [staff_key]
@@ -58,7 +58,7 @@ models:
           period. Nullable for manager-less staff.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_staff')
               to_columns: [staff_key]

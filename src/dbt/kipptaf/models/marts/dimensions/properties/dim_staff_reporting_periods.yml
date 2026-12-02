@@ -22,13 +22,13 @@ models:
           - unique
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
       - name: staff_key
         data_type: string
         description: Foreign key to `dim_staff.staff_key` — the reportee.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_staff')
               to_columns: [staff_key]
@@ -58,7 +58,7 @@ models:
           Nullable: a primary reporting-relationship row may carry no manager.
         config:
           meta:
-            contains_pii: false
+            contains_pii: true
             foreign_key:
               to: ref('dim_staff')
               to_columns: [staff_key]

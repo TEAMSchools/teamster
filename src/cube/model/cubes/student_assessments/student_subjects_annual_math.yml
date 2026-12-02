@@ -16,7 +16,7 @@ cubes:
         primary_key: true
         public: false
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: student_key
         description: FK to dim_students.
@@ -24,7 +24,7 @@ cubes:
         type: string
         public: false
         meta:
-          contains_pii: false
+          contains_pii: true
 
       - name: academic_year
         description: >-
