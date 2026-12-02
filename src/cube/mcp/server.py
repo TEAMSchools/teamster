@@ -34,6 +34,7 @@ import asyncio
 import contextlib
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -402,7 +403,8 @@ def _members_referenced(query: dict[str, Any]) -> list[str]:
             for pair in order
             if isinstance(pair, (list, tuple)) and pair and isinstance(pair[0], str)
         )
-    return sorted(members)
+    # Names only: a free string in a member slot can embed a literal.
+    return sorted(m for m in members if _MEMBER_NAME.fullmatch(m))
 
 
 def _views_referenced(members: list[str]) -> list[str]:
@@ -541,6 +543,7 @@ def _pii_free_members(email: str | None) -> frozenset[str]:
         return frozenset()
 
 
+_VIEW_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _MEMBER_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+){1,2}$")
 _FILTER_OPERATORS = frozenset(
     {
@@ -593,7 +596,7 @@ def _mask_values(values: Any) -> Any:
 
 
 def _name_or_masked(value: Any) -> Any:
-    if isinstance(value, str) and _MEMBER_NAME.match(value):
+    if isinstance(value, str) and _MEMBER_NAME.fullmatch(value):
         return value
     return MASKED_VALUE
 
@@ -618,7 +621,7 @@ def _order_or_masked(value: Any) -> Any:
         out: dict[str, Any] = {}
         dropped = 0
         for key, item in value.items():
-            if isinstance(key, str) and _MEMBER_NAME.match(key):
+            if isinstance(key, str) and _MEMBER_NAME.fullmatch(key):
                 out[key] = item if item in directions else MASKED_VALUE
             else:
                 dropped += 1
@@ -631,7 +634,7 @@ def _order_or_masked(value: Any) -> Any:
             if isinstance(entry, list)
             and len(entry) == 2
             and isinstance(entry[0], str)
-            and _MEMBER_NAME.match(entry[0])
+            and _MEMBER_NAME.fullmatch(entry[0])
             and entry[1] in directions
             else MASKED_VALUE
             for entry in value
@@ -653,7 +656,7 @@ def _cleared(names: list[Any], keep: frozenset[str]) -> bool:
     """True when the node names at least one member and every one it names is a
     well-formed string the catalog tags `contains_pii: false`."""
     return bool(names) and all(
-        isinstance(name, str) and _MEMBER_NAME.match(name) and name in keep
+        isinstance(name, str) and _MEMBER_NAME.fullmatch(name) and name in keep
         for name in names
     )
 
@@ -661,10 +664,16 @@ def _cleared(names: list[Any], keep: frozenset[str]) -> bool:
 _SCALARS = (str, int, float, bool, type(None))
 
 
+def _is_scalar(value: Any) -> bool:
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    return isinstance(value, _SCALARS)
+
+
 def _cleared_values(values: Any) -> Any:
     if not isinstance(values, list):
         return MASKED_VALUE
-    return [v if isinstance(v, _SCALARS) else MASKED_VALUE for v in values]
+    return [v if _is_scalar(v) else MASKED_VALUE for v in values]
 
 
 def _date_range_or_masked(value: Any) -> Any:
@@ -777,7 +786,7 @@ def _query_shape(query: dict[str, Any] | None, keep: frozenset[str]) -> str | No
                 dropped += 1
         if dropped:
             shape[MASKED_KEYS] = dropped
-        return json.dumps(shape, sort_keys=True, default=str)
+        return json.dumps(shape, sort_keys=True, default=str, allow_nan=False)
     except Exception:
         return json.dumps({"query_shape": MASKED_VALUE})
 
@@ -813,7 +822,7 @@ class _CallRecord:
         views = (
             _views_referenced(members)
             if self.query is not None
-            else sorted(self.views or [])
+            else sorted(v for v in self.views or [] if _VIEW_NAME.fullmatch(v))
         )
         summary: dict[str, Any] = (
             _load_summary(self.result)

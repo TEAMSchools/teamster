@@ -2377,6 +2377,93 @@ def test_query_shape_keeps_allowed_names_and_enums(
     assert shape["timeDimensions"][0]["granularity"] == "month"
 
 
+def test_call_line_gates_referenced_member_names(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    asyncio.run(
+        server.load(
+            MagicMock(),
+            {
+                "measures": ["v.count"],
+                "dimensions": ["v.region", "x = 'S-LEAK-N'", "v.region\n"],
+                "filters": [
+                    {"member": "x = 'S-LEAK-N'", "operator": "set"},
+                    {"or": [{"dimension": "y = 'S-LEAK-N'", "operator": "set"}]},
+                ],
+                "order": {"x = 'S-LEAK-N'": "asc", "v.count": "desc"},
+            },
+        )
+    )
+    [call], _ = _logged(capsys)
+    assert "S-LEAK-N" not in json.dumps(call)
+    assert call["members_referenced"] == ["v.count", "v.region"]
+    assert call["views_referenced"] == ["v"]
+
+
+def test_call_line_drops_everything_when_no_name_is_valid(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    asyncio.run(server.load(MagicMock(), {"dimensions": ["x = 'S-LEAK-N'"]}))
+    [call], _ = _logged(capsys)
+    assert call["members_referenced"] is None
+    assert call["views_referenced"] is None
+
+
+def test_meta_call_line_gates_view_names(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"cubes": []})
+    asyncio.run(server.meta(MagicMock(), views=["ok_view", "bad view 'S-LEAK-V'"]))
+    [call], _ = _logged(capsys)
+    assert "S-LEAK-V" not in json.dumps(call)
+    assert call["views_referenced"] == ["ok_view"]
+
+
+def test_query_shape_trailing_newline_name_is_masked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    shape = json.loads(server._query_shape({"dimensions": ["v.region\n"]}, frozenset()))
+    assert shape["dimensions"] == ["[masked]"]
+
+
+def test_query_shape_is_valid_json_with_nan_values(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    keep = server._pii_free_members(SHAPE_EMAIL)
+    out = server._query_shape(
+        {
+            "filters": [
+                {
+                    "member": "v.region",
+                    "operator": "equals",
+                    "values": [float("nan"), float("inf"), 1.5],
+                }
+            ]
+        },
+        keep,
+    )
+
+    def reject(token: str) -> None:
+        raise ValueError(token)
+
+    shape = json.loads(out, parse_constant=reject)
+    assert shape["filters"][0]["values"] == ["[masked]", "[masked]", 1.5]
+
+
 def test_load_call_line_never_holds_an_untagged_value(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
