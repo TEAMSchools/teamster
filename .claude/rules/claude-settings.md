@@ -82,7 +82,9 @@ regression test suite (`expect_deny_exit0`) enforces both invariants.
 A hook command runs from the session's current directory, so a script that
 cannot be found exits 127, which is also a non-blocking error: every tool call
 then runs with no guard. Start each hook command path with
-`"$CLAUDE_PROJECT_DIR"/`, never a relative `.claude/hooks/...`.
+`"$CLAUDE_PROJECT_DIR"/`, never a relative `.claude/hooks/...`. Paths the script
+itself reads or writes need the same anchor: `cd` to
+`"${CLAUDE_PROJECT_DIR:-.}"` at the top, or the script silently finds nothing.
 
 Auto mode does not replace either hook: `permissions.deny` and PreToolUse hooks
 run before the classifier, and the classifier never sees tool results.
