@@ -7,7 +7,10 @@ on:
       - src/cube/model/**
       - src/cube/access.js
       - src/cube/compile-meta.js
+      - src/cube/package.json
       - src/cube/package-lock.json
+      - pyproject.toml
+      - uv.lock
       - src/dbt/kipptaf/models/marts/**/properties/*.yml
       - scripts/sync_cube_descriptions.py
       - tests/cube/**
