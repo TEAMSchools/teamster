@@ -850,6 +850,13 @@ them to Cloud Logging, and 2 log sinks route them into BigQuery:
   message. It goes to dataset `cube_mcp_text` and is kept 30 days. Fields:
   `CALL_TEXT_FIELDS`.
 
+On the long-lived line, a filter value is kept only when the member is tagged
+`contains_pii: false` in Cube (#6538) and that user's full catalog is in the
+serving Cloud Run instance's memory from a recent `meta` call. Otherwise it
+reads `"[masked]"`, which does not mean the model passed no value. `cubesql`
+calls, and `sql` calls given a SQL string, log no `views_referenced`,
+`members_referenced` or `query_shape`; their text is only in the 30-day line.
+
 The server code and both field allowlists are in `src/cube/mcp/server.py`.
 
 The sinks are set up once, by someone with admin on both `teamster-mcp` and

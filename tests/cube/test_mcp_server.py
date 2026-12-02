@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import importlib.util
 import json
 import re
@@ -2067,6 +2066,33 @@ def test_query_shape_masks_by_tag(
     assert json.dumps(query, sort_keys=True) == original
 
 
+def test_oversized_query_shape_falls_back_and_the_call_line_is_written(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    query = {
+        "measures": ["v.count"],
+        "filters": [
+            {
+                "member": "v.dates_academic_year",
+                "operator": "equals",
+                "values": [f"{i:04d}" + "x" * 996 for i in range(100)],
+            }
+        ],
+    }
+    keep = server._pii_free_members(SHAPE_EMAIL)
+    assert "v.dates_academic_year" in keep
+    assert json.loads(server._query_shape(query, keep)) == {"query_shape": "[masked]"}
+    monkeypatch.setattr(server, "_pii_free_members", lambda email: keep)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    asyncio.run(server.load(MagicMock(), query))
+    [call], _ = _logged(capsys)
+    assert json.loads(call["query_shape"]) == {"query_shape": "[masked]"}
+
+
 def test_query_shape_keeps_only_boolean_false(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -2875,9 +2901,12 @@ def test_failed_call_row_still_writes_a_fallback_call_line(
         "event": "cube_mcp_call",
         "severity": "INFO",
         "cube_request_id": texts[0]["cube_request_id"],
+        "ts": texts[0]["ts"],
         "tool": "load",
+        "session_id": texts[0]["session_id"],
         "outcome": "log_error",
         "error_type": "ValueError",
+        "server_sha": server.SERVER_SHA,
     }
     assert set(calls[0]) - CALL_RECORD_ENVELOPE <= set(server.CALL_RECORD_FIELDS)
 

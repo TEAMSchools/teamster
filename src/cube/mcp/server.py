@@ -32,6 +32,7 @@ Tools:
 
 import asyncio
 import contextlib
+import functools
 import hashlib
 import json
 import math
@@ -328,6 +329,8 @@ async def _request(
             raise CubeTimeoutError(_deadline_message(method, path, poll)) from None
     finally:
         if call is not None:
+            # Time in Cube requests only: a cached `meta` logs 0, and
+            # elicitation and polling sleeps outside `_request` do not count.
             call.latency_ms += (time.monotonic() - started) * 1000
 
 
@@ -598,14 +601,14 @@ _CACHE_MODES = frozenset(
 # A longer `values` list is logged as a count. This bounds how many values are
 # logged, not their bytes: a few very long strings still pass.
 _MAX_LOGGED_VALUES = 100
-_TIMEZONES: frozenset[str] | None = None
+# Cloud Logging drops an entry over 256 KB, and the loss is silent. A shape this
+# large is logged fully masked instead.
+_MAX_QUERY_SHAPE_CHARS = 50_000
 
 
+@functools.cache
 def _timezones() -> frozenset[str]:
-    global _TIMEZONES
-    if _TIMEZONES is None:
-        _TIMEZONES = frozenset(zoneinfo.available_timezones())
-    return _TIMEZONES
+    return frozenset(zoneinfo.available_timezones())
 
 
 # Every slot below keeps a value only when it has a fixed shape or vocabulary:
@@ -815,7 +818,10 @@ def _query_shape(query: dict[str, Any] | None, keep: frozenset[str]) -> str | No
                 dropped += 1
         if dropped:
             shape[MASKED_KEYS] = dropped
-        return json.dumps(shape, sort_keys=True, default=str, allow_nan=False)
+        shape_json = json.dumps(shape, sort_keys=True, default=str, allow_nan=False)
+        if len(shape_json) > _MAX_QUERY_SHAPE_CHARS:
+            return json.dumps({"query_shape": MASKED_VALUE})
+        return shape_json
     except Exception:
         return json.dumps({"query_shape": MASKED_VALUE})
 
@@ -944,9 +950,12 @@ def _emit_call_record(record: _CallRecord) -> None:
         # CALL_RECORD_FIELDS with the type the full line gives it.
         call_row = {
             "cube_request_id": record.cube_request_id,
+            "ts": record.ts,
             "tool": record.tool,
+            "session_id": record.session_id,
             "outcome": "log_error",
             "error_type": type(exc).__name__,
+            "server_sha": SERVER_SHA,
         }
     with contextlib.suppress(Exception):
         write(CALL_RECORD_EVENT, call_row)
@@ -1489,9 +1498,8 @@ async def sql(
         email = record.email = await _get_user_email(ctx)
         if isinstance(query, str):
             record.query_text = query
-        # GET, not POST: the gateway serves both, and GET is the method proven
-        # against Cube Cloud.
-        if isinstance(query, str):
+            # GET, not POST: the gateway serves both, and GET is the method
+            # proven against Cube Cloud.
             body = await _request(
                 "GET", "/sql", params={"query": query, "format": "sql"}, email=email
             )
@@ -1564,7 +1572,7 @@ async def dry_run(
     `leafMeasureAdditive`, `allFiltersWithinSelectedDimensions`, and similar
     flags. A rollup matches only when the query's dimensions, measures, and
     filters all fit inside it. By default the large `granularityHierarchies`
-    field is dropped; `full=True` returns Cube's raw objects.
+    field is dropped; `full=True` returns Cube's raw objects plus `session_id`.
 
     Queries default to timezone UTC; see `load`.
 
