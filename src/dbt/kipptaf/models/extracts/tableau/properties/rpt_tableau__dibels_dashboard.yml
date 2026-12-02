@@ -71,7 +71,7 @@ models:
             school owns a DIBELS row (the stint on the test date), not
             dup-masking; the enrollment spine keeps one row per stint by design.
     data_tests:
-      # TODO(#6022): a student tested at 2 grades in 1 window gets 2 rows
+      # TODO(#6022): flip to error once prod returns 0 rows
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns:

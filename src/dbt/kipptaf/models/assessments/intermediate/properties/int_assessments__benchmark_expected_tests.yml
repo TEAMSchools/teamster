@@ -5,9 +5,9 @@ models:
       sat it. One row per assessment, student, academic year, Benchmark
       administration, round and expected measure standard. score_source names
       the assessment; DIBELS is the only one today. Students in scope are
-      enrolled K-8 students (enroll_status 0, 2 or 3) who are not self-contained
-      and not out of district, in a stint that overlaps the administration's
-      window.
+      enrolled (enroll_status 0, 2 or 3), not self-contained and not out of
+      district, in a grade the expected assessments sheet lists, in a stint that
+      overlaps the administration's window.
 
       The row belongs to one enrollment stint -- the latest stint holding the
       test date, or the window's last day when the student did not test, else

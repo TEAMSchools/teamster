@@ -11,7 +11,7 @@ with
 
             row_number() over (
                 partition by academic_year, student_primary_id, benchmark_period
-                order by device_date desc, sync_date desc
+                order by device_date desc, sync_date desc, assessment_grade desc
             ) as rn_sitting,
         from {{ ref("int_amplify__mclass__benchmark_student_summary") }}
         where enrollment_grade = assessment_grade and assessment_grade is not null
