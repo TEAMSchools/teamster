@@ -841,15 +841,22 @@ Performed in the Cube Cloud UI by an admin:
 
 ## MCP call record
 
-The Cube MCP server writes 1 JSON line per tool call to stderr. Cloud Run ships
-it to Cloud Logging, and a log sink routes it into BigQuery. The server code and
-its field allowlist are in `src/cube/mcp/server.py` (`CALL_RECORD_FIELDS`).
+The Cube MCP server writes 2 JSON lines per tool call to stderr. Cloud Run ships
+them to Cloud Logging, and 2 log sinks route them into BigQuery:
 
-The sink is set up once, by someone with admin on both `teamster-mcp` and
-`teamster-332318`. Create it before the server change deploys: a sink routes
-only entries written after it exists.
+- `cube_mcp_call` holds no free text. It goes to dataset `cube_mcp_logs` and is
+  kept 730 days. Fields: `CALL_RECORD_FIELDS`.
+- `cube_mcp_call_text` holds the question, assumptions, query text and error
+  message. It goes to dataset `cube_mcp_text` and is kept 30 days. Fields:
+  `CALL_TEXT_FIELDS`.
 
-1. Create the dataset, with rows expiring after 730 days:
+The server code and both field allowlists are in `src/cube/mcp/server.py`.
+
+The sinks are set up once, by someone with admin on both `teamster-mcp` and
+`teamster-332318`. Create all of it before the server change deploys: a sink
+routes only entries written after it exists.
+
+1. Create the 2 datasets, with rows expiring after 730 and 30 days:
 
    ```bash
    bq query --project_id=teamster-332318 --use_legacy_sql=false '
@@ -859,9 +866,17 @@ only entries written after it exists.
        default_partition_expiration_days = 730,
        description = "Cube MCP call records routed from Cloud Logging"
    )'
+
+   bq query --project_id=teamster-332318 --use_legacy_sql=false '
+   create schema `teamster-332318.cube_mcp_text`
+   options (
+       location = "US",
+       default_partition_expiration_days = 30,
+       description = "Cube MCP call text routed from Cloud Logging"
+   )'
    ```
 
-2. Create the sink:
+2. Create the 2 sinks:
 
    ```bash
    gcloud logging sinks create cube-mcp-calls \
@@ -869,31 +884,53 @@ only entries written after it exists.
      --project=teamster-mcp \
      --use-partitioned-tables \
      --log-filter='resource.type="cloud_run_revision" AND resource.labels.service_name="cube-mcp" AND jsonPayload.event="cube_mcp_call"'
+
+   gcloud logging sinks create cube-mcp-call-text \
+     bigquery.googleapis.com/projects/teamster-332318/datasets/cube_mcp_text \
+     --project=teamster-mcp \
+     --use-partitioned-tables \
+     --log-filter='resource.type="cloud_run_revision" AND resource.labels.service_name="cube-mcp" AND jsonPayload.event="cube_mcp_call_text"'
    ```
 
-3. Read the sink's writer identity:
+3. Read each sink's writer identity:
 
    ```bash
    gcloud logging sinks describe cube-mcp-calls --project=teamster-mcp \
      --format='value(writerIdentity)'
+
+   gcloud logging sinks describe cube-mcp-call-text --project=teamster-mcp \
+     --format='value(writerIdentity)'
    ```
 
-4. Let it write to the dataset. Paste the whole identity from step 3; it already
-   starts with `serviceAccount:`. `bq add-iam-policy-binding` accepts only
-   tables and views, so the grant is SQL:
+4. Let each identity write to its own dataset. Paste the whole identity from
+   step 3; it already starts with `serviceAccount:`. `bq add-iam-policy-binding`
+   accepts only tables and views, so the grant is SQL:
 
    ```bash
    bq query --project_id=teamster-332318 --use_legacy_sql=false '
    grant `roles/bigquery.dataEditor`
    on schema `teamster-332318.cube_mcp_logs`
-   to "<writer identity>"'
+   to "<writer identity of cube-mcp-calls>"'
+
+   bq query --project_id=teamster-332318 --use_legacy_sql=false '
+   grant `roles/bigquery.dataEditor`
+   on schema `teamster-332318.cube_mcp_text`
+   to "<writer identity of cube-mcp-call-text>"'
    ```
 
-The first routed entry creates table `run_googleapis_com_stderr`, partitioned by
-day on `timestamp`. Each field lands under the `jsonPayload` record.
+5. Keep the text line out of the `_Default` log bucket:
 
-!!! warning "Free text is off"
+   ```bash
+   gcloud logging sinks update _Default --project=teamster-mcp \
+     --add-exclusion=name=cube-mcp-call-text,filter='jsonPayload.event="cube_mcp_call_text"'
+   ```
 
-    `CUBE_MCP_LOG_FREE_TEXT` is `false` in the deploy workflow, so `question`
-    and `assumptions` are logged empty. Turn it on only with People Operations
-    approval, in a PR that links it.
+The first routed entry creates table `run_googleapis_com_stderr` in each
+dataset, partitioned by day on `timestamp`. Each field lands under the
+`jsonPayload` record.
+
+!!! warning "The text line holds what staff type"
+
+    `cube_mcp_call_text` is kept 30 days and excluded from `_Default`, which
+    would otherwise hold it 30 days on its own. Readers of `cube_mcp_text` are
+    the same as `cube_mcp_logs`; the short window is the control.
