@@ -233,12 +233,21 @@ def _nj_file(folder: Path, code: str, rows: list[list[str]], preamble: int = 2):
     )
 
 
-def _nj_rows(nj, folder, code):
+def _nj_rows(nj, folder, code, academic_year=2024):
+    """(rows, problems, notes, suppressed) for one test file."""
     test = next(t for t in nj.TESTS if t.file_code == code)
-    rows, problems, suppressed = nj.rows_for_test(
-        test, nj.read_results(nj.find_file(folder, test)), 2024
+    return nj.rows_for_test(
+        test, nj.read_results(nj.find_file(folder, test)), academic_year
     )
-    return rows, problems, suppressed
+
+
+def _all_cities(rows_per_district):
+    """The same City rows for each host district."""
+    return [
+        _nj("City", *row, district=d)
+        for d in ("3570", "0680", "4010")
+        for row in rows_per_district
+    ]
 
 
 def test_nj_reads_xlsx_and_maps_subgroups(tmp_path):
@@ -260,7 +269,7 @@ def test_nj_reads_xlsx_and_maps_subgroups(tmp_path):
         ],
         preamble=3,  # NJGPA files put the header on row 4
     )
-    rows, _, _ = _nj_rows(nj, tmp_path, "ELA03")
+    rows, *_ = _nj_rows(nj, tmp_path, "ELA03")
     newark = {
         (r["comparison_entity"], r["comparison_demographic_subgroup"]): r
         for r in rows
@@ -288,7 +297,7 @@ def test_nj_science_uses_levels_three_and_four(tmp_path):
         "SC05",
         [_nj("State", "Total", "All Students", "100", l3="20", l4="7.9", l5="")],
     )
-    rows, _, _ = _nj_rows(nj, tmp_path, "SC05")
+    rows, *_ = _nj_rows(nj, tmp_path, "SC05")
     assert rows[0]["aligned_test_code"] == "SCI05"
     assert rows[0]["assessment_name"] == "NJSLA Science"
     assert rows[0]["percent_proficient"] == 0.279
@@ -304,7 +313,7 @@ def test_nj_suppression(tmp_path):
             _nj("City", "Gender", "Male", "8", "*", "*", district="0680"),
         ],
     )
-    rows, problems, suppressed = _nj_rows(nj, tmp_path, "ELA03")
+    rows, problems, _, suppressed = _nj_rows(nj, tmp_path, "ELA03")
     male = [r for r in rows if r["region"] == "Camden"]
     assert len(male) == 1 and male[0]["comparison_entity"] == "State"
     assert male[0]["percent_proficient"] == 0.4
@@ -328,7 +337,7 @@ def test_nj_alg01_splits_middle_and_high_school(tmp_path):
             _nj("State", "Grade", "Grade - 10", "70", "15", "0"),
         ],
     )
-    rows, _, _ = _nj_rows(nj, tmp_path, "ALG01")
+    rows, *_ = _nj_rows(nj, tmp_path, "ALG01")
     newark = {
         (
             r["school_level"],
@@ -359,7 +368,7 @@ def test_nj_alg01_middle_school_can_fold_grades(tmp_path, monkeypatch):
             _nj("State", "Grade", "Grade - 08", "300", "50", "10"),
         ],
     )
-    rows, _, _ = _nj_rows(nj, tmp_path, "ALG01")
+    rows, *_ = _nj_rows(nj, tmp_path, "ALG01")
     ms = [r for r in rows if r["region"] == "Newark" and r["school_level"] == "MS"]
     assert len(ms) == 1
     assert ms[0]["comparison_demographic_subgroup"] == "All Students"
@@ -369,14 +378,156 @@ def test_nj_alg01_middle_school_can_fold_grades(tmp_path, monkeypatch):
 def test_nj_file_url():
     nj = _load("build_nj_comps")
     by_code = {t.file_code: t for t in nj.TESTS}
+    base = "https://nj.gov/education/assessment/results/reports"
     assert nj.file_url(by_code["ELA03"], 2024) == (
-        "https://nj.gov/education/assessment/results/reports/2425/spring/"
-        "ELA03%20NJSLA%20DATA%202024-25.xlsx"
+        f"{base}/2425/spring/ELA03%20NJSLA%20DATA%202024-25.xlsx"
+    )
+    assert nj.file_url(by_code["MATGP"], 2024) == (
+        f"{base}/2425/njgpa/MATGP%20NJGPA%20DATA%202024-25.xlsx"
+    )
+    # From 2025-26 NJDOE uses underscores and an njsla folder
+    assert nj.file_url(by_code["ELA03"], 2025) == (
+        f"{base}/2526/njsla/ELA03_NJSLA_DATA_2025_26.xlsx"
+    )
+    assert nj.file_url(by_code["SC05"], 2025) == (
+        f"{base}/2526/njsla/SC05_NJSLA_DATA_2025_26.xlsx"
     )
     assert nj.file_url(by_code["MATGP"], 2025) == (
-        "https://nj.gov/education/assessment/results/reports/2526/njgpa/"
-        "MATGP%20NJGPA%20DATA%202025-26.xlsx"
+        f"{base}/2526/njgpa/MATGP_NJGPA_DATA_2025_26.xlsx"
     )
+
+
+def test_nj_maps_labels_renamed_in_2025(tmp_path):
+    nj = _load("build_nj_comps")
+    _nj_file(
+        tmp_path,
+        "ELA03",
+        [
+            _nj("State", "Total", "All Students", "1000", "30", "10"),
+            _nj("State", "Race/Ethnicity", "African American", "300", "20", "5"),
+            _nj("State", "Race/Ethnicity", "Pacific Islander", "10", "30", "0"),
+            _nj("State", "Race/Ethnicity", "Multi-Racial", "50", "40", "0"),
+            _nj("State", "Race/Ethnicity", "Declined-To-Report", "20", "40", "0"),
+            _nj("State", "Subgroup", "Current - Njml", "80", "10", "0"),
+            _nj("State", "Subgroup", "Former - Njml", "20", "50", "0"),
+            _nj("State", "Subgroup", "Multilingual Learners", "100", "18", "0"),
+            _nj("State", "Subgroup", "Multilingual Learner (Ml)- Yes", "85", "11", "0"),
+            _nj("State", "Subgroup", "Iep - Yes", "150", "10", "0"),
+            _nj("State", "Subgroup", "504", "30", "35", "0"),
+        ]
+        + _all_cities([("Total", "All Students", "90", "20", "5")]),
+    )
+    rows, problems, _, _ = _nj_rows(nj, tmp_path, "ELA03", 2025)
+    newark_state = {
+        r["comparison_demographic_subgroup"]: (
+            r["comparison_demographic_group"],
+            r["percent_proficient"],
+            r["total_students"],
+        )
+        for r in rows
+        if r["region"] == "Newark" and r["comparison_entity"] == "State"
+    }
+    assert newark_state == {
+        "All Students": ("Total", 0.4, 1000),
+        "African American": ("Aggregate Ethnicity", 0.25, 300),
+        "Native Hawaiian": ("Aggregate Ethnicity", 0.3, 10),
+        "Other": ("Aggregate Ethnicity", 0.4, 50),
+        # ML stays current MLs only, as in earlier years
+        "ML": ("Subgroup", 0.1, 80),
+    }
+    assert problems == []
+
+
+def test_nj_unknown_label_is_a_problem(tmp_path):
+    nj = _load("build_nj_comps")
+    _nj_file(
+        tmp_path,
+        "ELA03",
+        [
+            _nj("State", "Total", "All Students", "1000", "30", "10"),
+            _nj("State", "Race/Ethnicity", "Two Or More Races", "50", "40", "0"),
+        ]
+        + _all_cities([("Total", "All Students", "90", "20", "5")]),
+    )
+    _, problems, _, _ = _nj_rows(nj, tmp_path, "ELA03")
+    assert len(problems) == 1
+    assert "ELA03" in problems[0] and "Two Or More Races" in problems[0]
+
+
+def test_nj_end_of_course_test_without_district_rows_is_a_note(tmp_path):
+    nj = _load("build_nj_comps")
+    _nj_file(
+        tmp_path,
+        "ALG02",
+        [
+            _nj("State", "Total", "All Students", "1000", "30", "10"),
+            _nj("City", "Total", "All Students", "*", "*", "*", district="3570"),
+        ],
+    )
+    _, problems, notes, _ = _nj_rows(nj, tmp_path, "ALG02")
+    assert problems == []
+    assert sorted(notes) == [
+        "ALG02: no District Total rows for Camden",
+        "ALG02: no District Total rows for Paterson",
+    ]
+
+
+def _camden_with_bad_demographics():
+    """Camden's race and economic status mostly unrecorded; Newark's normal."""
+
+    def city(district, cat, value, n):
+        return _nj("City", cat, value, n, "20", "5", district=district)
+
+    return [
+        _nj("State", "Total", "All Students", "1000", "30", "10"),
+        _nj("State", "Race/Ethnicity", "African American", "300", "20", "5"),
+        city("0680", "Total", "All Students", "100"),
+        city("0680", "Gender", "Female", "50"),
+        city("0680", "Race/Ethnicity", "Hispanic", "*"),
+        city("0680", "Race/Ethnicity", "White", "12"),
+        city("0680", "Race/Ethnicity", "Declined-To-Report", "85"),
+        city("0680", "Subgroup", "Non-Econ. Disadvantaged", "99"),
+        city("3570", "Total", "All Students", "200"),
+        city("3570", "Race/Ethnicity", "African American", "60"),
+        city("3570", "Race/Ethnicity", "Declined-To-Report", "10"),
+        city("3570", "Subgroup", "Non-Econ. Disadvantaged", "30"),
+        city("4010", "Total", "All Students", "150"),
+    ]
+
+
+def test_nj_flags_implausible_city_demographics(tmp_path):
+    nj = _load("build_nj_comps")
+    _nj_file(tmp_path, "ELA03", _camden_with_bad_demographics())
+    _, problems, _, _ = _nj_rows(nj, tmp_path, "ELA03")
+    assert len(problems) == 2
+    assert all("ELA03" in p and "Camden" in p for p in problems)
+    assert any("race" in p for p in problems)
+    assert any("economic status" in p for p in problems)
+
+
+def test_nj_withheld_city_subgroups_are_left_out(tmp_path, monkeypatch):
+    nj = _load("build_nj_comps")
+    monkeypatch.setattr(nj, "WITHHELD", {(2024, "0680"): ("race", "economic status")})
+    _nj_file(tmp_path, "ELA03", _camden_with_bad_demographics())
+    result = nj.build(tmp_path, 2024)
+
+    def subgroups(rows, region, entity):
+        return {
+            r["comparison_demographic_subgroup"]
+            for r in rows
+            if r["region"] == region and r["comparison_entity"] == entity
+        }
+
+    assert subgroups(result.rows, "Camden", "City") == {"All Students", "Female"}
+    # Withholding touches only that district's City rows
+    assert "African American" in subgroups(result.rows, "Camden", "State")
+    assert "African American" in subgroups(result.rows, "Newark", "City")
+    assert result.problems == []
+    assert any("Camden" in n and "withheld" in n for n in result.notes)
+
+    # ...and only that year
+    other_year = nj.build(tmp_path, 2023)
+    assert "White" in subgroups(other_year.rows, "Camden", "City")
 
 
 def test_fl_wrong_school_year_is_a_problem(tmp_path):

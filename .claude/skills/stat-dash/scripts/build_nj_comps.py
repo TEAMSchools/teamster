@@ -69,7 +69,7 @@ class Test:
     school_level: str
     grade_range_band: str
     proficient_levels: tuple[str, ...]  # performance-level columns that count
-    folder: str = "spring"
+    folder: str = "spring"  # URL folder through 2024-25; see file_url
     title: str = "NJSLA"
 
 
@@ -97,9 +97,8 @@ TESTS = [
 
 # NJDOE (Subgroup, Subgroup Type) -> sheet (group, subgroup). NJDOE's two
 # column names are the other way round from what they hold: "Subgroup" carries
-# the category and "Subgroup Type" the value. Pairs not listed are dropped:
-# Non-Binary/Undesignated, Multilingual Learners (current + former) and
-# Former - Ml have no sheet subgroup.
+# the category and "Subgroup Type" the value. NJDOE renamed several values in
+# the 2025-26 files; both spellings are listed, and a file carries one of them.
 SUBGROUPS = {
     ("Total", "All Students"): ("Total", "All Students"),
     ("Race/Ethnicity", "White"): ("Aggregate Ethnicity", "White"),
@@ -107,18 +106,23 @@ SUBGROUPS = {
         "Aggregate Ethnicity",
         "African American",
     ),
+    ("Race/Ethnicity", "African American"): ("Aggregate Ethnicity", "African American"),
     ("Race/Ethnicity", "Asian"): ("Aggregate Ethnicity", "Asian"),
     ("Race/Ethnicity", "American Indian"): ("Aggregate Ethnicity", "American Indian"),
     ("Race/Ethnicity", "Hispanic"): ("Aggregate Ethnicity", "Hispanic"),
     ("Race/Ethnicity", "Native Hawaiian"): ("Aggregate Ethnicity", "Native Hawaiian"),
+    ("Race/Ethnicity", "Pacific Islander"): ("Aggregate Ethnicity", "Native Hawaiian"),
     ("Race/Ethnicity", "Other"): ("Aggregate Ethnicity", "Other"),
+    ("Race/Ethnicity", "Multi-Racial"): ("Aggregate Ethnicity", "Other"),
     ("Gender", "Male"): ("Gender", "Male"),
     ("Gender", "Female"): ("Gender", "Female"),
     ("Subgroup", "Students With Disabilities"): (
         "Subgroup",
         "Students With Disabilities",
     ),
+    # ML is current MLs only, as the sheet has always carried it
     ("Subgroup", "Current - Ml"): ("Subgroup", "ML"),
+    ("Subgroup", "Current - Njml"): ("Subgroup", "ML"),
     ("Subgroup", "Economically Disadvantaged"): (
         "Subgroup",
         "Economically Disadvantaged",
@@ -128,6 +132,59 @@ SUBGROUPS = {
         "Non Economically Disadvantaged",
     ),
     ("Subgroup", "SE Accommodation"): ("Subgroup", "SE Accommodation"),
+}
+
+# Values with no sheet subgroup. Any value in neither list is reported as a
+# problem, so a future NJDOE rename fails the run instead of dropping rows.
+IGNORED_SUBGROUPS = {
+    ("Gender", "Non-Binary/Undesignated"),
+    ("Race/Ethnicity", "Declined-To-Report"),
+    ("Subgroup", "Multilingual Learners"),  # current + former
+    ("Subgroup", "Former - Ml"),
+    ("Subgroup", "Former - Njml"),
+    ("Subgroup", "Multilingual Learner (Ml)- Yes"),
+    ("Subgroup", "Multilingual Learner (Ml)- No"),
+    ("Subgroup", "Iep - Yes"),
+    ("Subgroup", "Iep - No"),
+    ("Subgroup", "504"),
+}
+
+# A host district can have no takers for an end-of-course test, so a missing
+# District Total there is a note; for a grade-level test it is a problem.
+END_OF_COURSE_TESTS = ("ALG01", "GEO01", "ALG02")
+
+# Sheet subgroups that come from one NJDOE demographic field
+FAMILIES = {
+    "race": (
+        "White",
+        "African American",
+        "Asian",
+        "American Indian",
+        "Hispanic",
+        "Native Hawaiian",
+        "Other",
+    ),
+    "economic status": (
+        "Economically Disadvantaged",
+        "Non Economically Disadvantaged",
+    ),
+}
+
+# (academic_year, district code) -> families whose City rows are left blank
+# because NJDOE's file plainly fails to record them for that district. A blank
+# comp reads as "the state gave no usable figure"; a loaded one is wrong. The
+# demographics check in rows_for_test finds these; add an entry only once
+# NJDOE will not correct the file.
+WITHHELD: dict[tuple[int, str], tuple[str, ...]] = {
+    (2025, "0680"): ("race", "economic status"),
+}
+
+# family -> the NJDOE value that, holding most of a host district's testers,
+# shows the field went unrecorded. Every host district is majority
+# economically disadvantaged, so a majority "Non-Econ." is not real.
+TELLTALE = {
+    "race": ("Race/Ethnicity", "Declined-To-Report"),
+    "economic status": ("Subgroup", "Non-Econ. Disadvantaged"),
 }
 
 # Grade subgroups, carried for the end-of-course tests only. The sheet stores
@@ -222,6 +279,7 @@ def percent(value: str | None) -> float | None:
 class Result:
     rows: list[dict[str, object]]
     problems: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
     missing_files: list[str] = field(default_factory=list)
     suppressed: int = 0
 
@@ -247,9 +305,11 @@ def _row(year, test: Test, region, entity, level, band, group, sub, pct, n, remo
 
 def rows_for_test(
     test: Test, records: list[dict[str, str]], academic_year: int
-) -> tuple[list[dict[str, object]], list[str], int]:
-    """Comps rows for one test file, plus problems and the suppressed-cell count."""
+) -> tuple[list[dict[str, object]], list[str], list[str], int]:
+    """Comps rows for one test file, plus problems, notes and the suppressed count."""
     problems: list[str] = []
+    notes: list[str] = []
+    unmapped: list[tuple[str, str]] = []
     suppressed = 0
     # entity key -> {(category, value): (percent proficient, valid scores)}
     cells: dict[tuple[str, str], dict[tuple[str, str], tuple[float, int] | None]] = (
@@ -266,6 +326,14 @@ def rows_for_test(
         else:
             continue
         cat, value = rec.get("Subgroup", ""), rec.get("Subgroup Type", "")
+        pair = (cat, value)
+        if (
+            cat != "Grade"
+            and pair not in SUBGROUPS
+            and pair not in IGNORED_SUBGROUPS
+            and pair not in unmapped
+        ):
+            unmapped.append(pair)
         levels = [percent(rec.get(f"{lv} Percent")) for lv in test.proficient_levels]
         n_raw = (rec.get("Valid Scores") or "").replace(",", "")
         if any(p is None for p in levels):
@@ -277,11 +345,28 @@ def rows_for_test(
         n = None if n_raw in ("", "*") else int(float(n_raw))
         cells[entity_key][(cat, value)] = (pct, n)
 
+    for cat, value in unmapped:
+        problems.append(f"{test.file_code}: unmapped subgroup {cat} / {value}")
     if ("State", "") not in cells:
         problems.append(f"{test.file_code}: no State rows")
     for region, district in CITY_DISTRICTS.items():
-        if ("City", district) not in cells:
-            problems.append(f"{test.file_code}: no District Total rows for {region}")
+        got = cells.get(("City", district))
+        if got is None:
+            missing = f"{test.file_code}: no District Total rows for {region}"
+            (notes if test.code in END_OF_COURSE_TESTS else problems).append(missing)
+            continue
+        all_n = (got.get(("Total", "All Students")) or (0, 0))[1]
+        withheld = WITHHELD.get((academic_year, district), ())
+        for family, telltale in TELLTALE.items():
+            cell = got.get(telltale)
+            if family in withheld or not (all_n and cell and cell[1]):
+                continue
+            if cell[1] > all_n / 2:
+                problems.append(
+                    f"{test.file_code}: {region} City {family} looks wrong: most "
+                    f"testers are {telltale[1]}. Check the file; if NJDOE will "
+                    "not correct it, add it to WITHHELD"
+                )
 
     out: list[dict[str, object]] = []
     for region in REGION_ORDER:
@@ -291,8 +376,12 @@ def rows_for_test(
         ):
             got = cells.get(entity_key, {})
             remove_all = test.code == "ALG01"
+            blank: list[str] = []
+            if entity == "City":
+                for family in WITHHELD.get((academic_year, entity_key[1]), ()):
+                    blank.extend(FAMILIES[family])
             for pair, (group, sub) in SUBGROUPS.items():
-                if pair not in got:
+                if pair not in got or sub in blank:
                     continue
                 if got[pair] is None:
                     suppressed += 1
@@ -371,15 +460,20 @@ def rows_for_test(
                             True,
                         )
                     )
-    return out, problems, suppressed
+    return out, problems, notes, suppressed
 
 
 def file_url(test: Test, academic_year: int) -> str:
-    start, end = academic_year, academic_year + 1
-    folder = f"{start % 100:02d}{end % 100:02d}"
-    label = f"{start}-{end % 100:02d}"
-    name = f"{test.file_code}%20{test.title}%20DATA%20{label}.xlsx"
-    return f"{BASE_URL}/{folder}/{test.folder}/{name}"
+    start, end = academic_year, (academic_year + 1) % 100
+    year_folder = f"{start % 100:02d}{end:02d}"
+    if academic_year >= 2025:
+        # NJDOE's naming from the 2025-26 files on
+        folder = test.title.lower()
+        name = f"{test.file_code}_{test.title}_DATA_{start}_{end:02d}.xlsx"
+    else:
+        folder = test.folder
+        name = f"{test.file_code}%20{test.title}%20DATA%20{start}-{end:02d}.xlsx"
+    return f"{BASE_URL}/{year_folder}/{folder}/{name}"
 
 
 def download(academic_year: int, target: Path) -> list[str]:
@@ -411,12 +505,19 @@ def build(input_dir: Path, academic_year: int) -> Result:
         if path is None:
             result.missing_files.append(test.file_code)
             continue
-        rows, problems, suppressed = rows_for_test(
+        rows, problems, notes, suppressed = rows_for_test(
             test, read_results(path), academic_year
         )
         result.rows.extend(rows)
         result.problems.extend(problems)
+        result.notes.extend(notes)
         result.suppressed += suppressed
+    for (year, district), families in WITHHELD.items():
+        if year == academic_year:
+            region = next(r for r, d in CITY_DISTRICTS.items() if d == district)
+            result.notes.append(
+                f"{region} City {' and '.join(families)} withheld (WITHHELD)"
+            )
     return result
 
 
@@ -438,6 +539,8 @@ def summarize(result: Result) -> str:
     lines.append(f"suppressed cells skipped: {result.suppressed}")
     if result.missing_files:
         lines.append("missing files: " + ", ".join(result.missing_files))
+    for n in result.notes:
+        lines.append(f"note: {n}")
     for p in result.problems:
         lines.append(f"PROBLEM {p}")
     return "\n".join(lines)

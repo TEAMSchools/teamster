@@ -106,9 +106,15 @@ return 404 and the script says so).
 
 ```bash
 uv run python .claude/skills/stat-dash/scripts/build_nj_comps.py \
-  --academic-year 2024 --download-dir .claude/scratch/nj_2425 \
-  --output .claude/scratch/nj_comps_2024.tsv
+  --academic-year 2025 --download-dir .claude/scratch/nj_2526 \
+  --output .claude/scratch/nj_comps_2025.tsv
 ```
+
+A 404 does not always mean the year is unposted: NJDOE renamed every file for
+2025-26. Check the year's index page,
+`https://www.nj.gov/education/assessment/results/reports/<YYZZ>/index.shtml`. If
+it lists the files, download them into one folder, rerun with `--input-dir`, and
+update `file_url` to the new names.
 
 Then place the downloaded files in the NJ Drive folder for that year.
 
@@ -128,6 +134,20 @@ What the script does:
   staging rolls up into one weighted HS row. The all-grades rows go in as
   `MS_HS` with `remove_row = TRUE`. Grades 06 and 07 are left out, as the sheet
   always has.
+- ML is current MLs only (`Current - Ml`, `Current - Njml` from 2025-26), as the
+  sheet has always carried it. NJDOE's `Multilingual Learners` adds former MLs
+  and is not used.
+- NJDOE's 2025-26 renames map to the sheet's names: `Pacific Islander` to
+  `Native Hawaiian`, `Multi-Racial` to `Other`. `Declined-To-Report` is dropped.
+  A value in neither `SUBGROUPS` nor `IGNORED_SUBGROUPS` is a `PROBLEM`: map it
+  or list it as ignored, then rerun.
+- A host district with no `District Total` row for ALG01, GEO01 or ALG02 is a
+  note: it had no takers. For a grade-level test it is a `PROBLEM`.
+- When most of a host district's testers are race `Declined-To-Report`, or not
+  economically disadvantaged, the run reports a `PROBLEM`: NJDOE's file did not
+  record that field for the district. Ask whether NJDOE will post a corrected
+  file. If not, add the district and year to `WITHHELD`, which leaves its City
+  race or economic-status rows blank instead of loading wrong figures.
 
 Checked against the sheet's 2024 NJ rows using the 2024-25 files: all 1,375 rows
 reproduced; 1,369 identical in every column. The 6 that differ are Paterson
