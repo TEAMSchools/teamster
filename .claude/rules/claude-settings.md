@@ -79,6 +79,11 @@ Claude Code hooks communicate decisions via **stdout JSON + exit code 0**:
 anyway. Never use `exit 1` to deny. Never write deny JSON to stderr (`>&2`). The
 regression test suite (`expect_deny_exit0`) enforces both invariants.
 
+A hook command runs from the session's current directory, so a script that
+cannot be found exits 127, which is also a non-blocking error: every tool call
+then runs with no guard. Start each hook command path with
+`"$CLAUDE_PROJECT_DIR"/`, never a relative `.claude/hooks/...`.
+
 Auto mode does not replace either hook: `permissions.deny` and PreToolUse hooks
 run before the classifier, and the classifier never sees tool results.
 
@@ -92,8 +97,8 @@ Add or change guidance for a server by editing that file — no hook or settings
 change needed. A new non-MCP tool needs a new `case` arm in the script.
 
 - It fails **open** (unparseable payload → exit 0, call proceeds) because it
-  only adds context. The two guard hooks fail closed — do not copy this pattern
-  into them.
+  only adds context. The two guard hooks fail closed on a bad payload — do not
+  copy this pattern into them.
 - `additionalContext` is consumed by PreToolUse at runtime but is NOT in the
   harness's documented PreToolUse schema (only `permissionDecision`,
   `permissionDecisionReason`, `updatedInput` are). If injection silently stops
