@@ -133,9 +133,23 @@ past date; any detector that needs the exact value runs inside the 30 days.
   logging path never fetches the catalog; if none is cached, every value is
   masked. A model almost always calls `meta` first in a session, so the cache is
   usually warm.
-- **View members:** check during the build whether a view member's `/v1/meta`
-  entry carries its cube member's `meta`. If not, resolve the view member to its
-  cube member before reading the tag. #6538 has the same open question.
+- **View members carry their own tag.** A view member inherits its cube member's
+  `meta`, and a view override that sets its own `meta` gets its tag from the
+  sync, so the server reads each member's catalog entry directly with no
+  resolving to the cube. Cube camelCases `meta` keys on a view override, so read
+  both spellings: `meta.get("contains_pii", meta.get("containsPii"))`. Both
+  findings come from #6538's build
+  ([PR #6543](https://github.com/TEAMSchools/teamster/pull/6543)), verified by
+  compiling with `src/cube/compile-meta.js`.
+- **Measures are tagged too**, so a measure filter's values follow the same
+  rule.
+- **Student-level directory fields are tagged `true`.** #6543 tags
+  `academic_year`, `grade_level` and similar fields `true` on student marts,
+  until Compliance confirms KTAF's directory designation. The same fields on the
+  shared `dates`, `terms`, `regions` and `locations` cubes are `false`. So a
+  year filter through the calendar keeps its value in the long-lived line, and a
+  year filter on a student mart's own column is masked there and readable only
+  in the 30-day table.
 - **Masked:** the `values` of every entry in `filters`, walking nested `and` and
   `or`, and every `timeDimensions` `dateRange`, by the rule above. The list
   length is kept, so "1 value" and "40 values" stay distinguishable.
