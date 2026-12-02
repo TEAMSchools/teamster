@@ -509,6 +509,98 @@ def _client_user_agent(ctx: Context) -> str | None:
     return None
 
 
+MASKED_VALUE = "[masked]"
+
+
+def _pii_free_members(email: str | None) -> frozenset[str]:
+    """Members the cached full catalog tags `contains_pii: false`. Never fetches
+    `/meta` and never raises: with no fresh catalog, nothing is trusted, so
+    every filter value is masked."""
+    try:
+        if email is None:
+            return frozenset()
+        catalog = _read_meta_cache(email, "all", False)
+        if not isinstance(catalog, dict):
+            return frozenset()
+        free: set[str] = set()
+        for cube in catalog.get("cubes") or []:
+            for kind in ("measures", "dimensions", "segments"):
+                for member in cube.get(kind) or []:
+                    meta = member.get("meta")
+                    # Only a boolean False is a clearance: "false" or 0 stays masked.
+                    if (
+                        isinstance(meta, dict)
+                        and meta.get("contains_pii", meta.get("containsPii")) is False
+                    ):
+                        free.add(member["name"])
+        return frozenset(free)
+    except Exception:
+        return frozenset()
+
+
+def _mask_values(values: Any) -> Any:
+    if isinstance(values, list):
+        return [MASKED_VALUE] * len(values)
+    return MASKED_VALUE
+
+
+def _mask_filter(node: Any, keep: frozenset[str]) -> Any:
+    """Mask a filter tree's values unless its member is cleared. Anything that
+    is not a dict could hold a raw value, so it is replaced."""
+    if not isinstance(node, dict):
+        return MASKED_VALUE
+    out = dict(node)
+    for key in ("and", "or"):
+        if key in out:
+            children = out[key]
+            out[key] = (
+                [_mask_filter(child, keep) for child in children]
+                if isinstance(children, list)
+                else MASKED_VALUE
+            )
+    if "values" in out:
+        member = out.get("member", out.get("dimension"))
+        if not (isinstance(member, str) and member in keep):
+            out["values"] = _mask_values(out["values"])
+    return out
+
+
+def _query_shape(query: dict[str, Any] | None, keep: frozenset[str]) -> str | None:
+    """The query as JSON for the long-lived line: structure kept, filter values
+    and date ranges masked unless Cube's catalog clears the member. Works on a
+    copy and never raises, because this line outlives the 30-day text line."""
+    if query is None:
+        return None
+    try:
+        shape = dict(query)
+        if "filters" in shape:
+            filters = shape["filters"]
+            shape["filters"] = (
+                [_mask_filter(f, keep) for f in filters]
+                if isinstance(filters, list)
+                else MASKED_VALUE
+            )
+        if "timeDimensions" in shape:
+            time_dims = shape["timeDimensions"]
+            if isinstance(time_dims, list):
+                masked_dims: list[Any] = []
+                for entry in time_dims:
+                    if isinstance(entry, dict):
+                        entry = dict(entry)
+                        for key in ("dateRange", "compareDateRange"):
+                            if key in entry:
+                                entry[key] = MASKED_VALUE
+                    else:
+                        entry = MASKED_VALUE
+                    masked_dims.append(entry)
+                shape["timeDimensions"] = masked_dims
+            else:
+                shape["timeDimensions"] = MASKED_VALUE
+        return json.dumps(shape, sort_keys=True, default=str)
+    except Exception:
+        return json.dumps({"query_shape": MASKED_VALUE})
+
+
 @dataclass
 class _CallRecord:
     """What 1 tool call did. Never holds response rows: `result` is read for
@@ -569,7 +661,7 @@ class _CallRecord:
             "has_question": bool(self.question and self.question.strip()),
             "views_referenced": views or None,
             "members_referenced": members or None,
-            "query_shape": None,
+            "query_shape": _query_shape(self.query, _pii_free_members(self.email)),
             "outcome": outcome,
             "error_type": self.error_type,
             "external": summary.get("external"),

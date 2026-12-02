@@ -1399,7 +1399,7 @@ def test_row_outcome_and_load_fields(
     assert ok.call_row()["row_count"] == 1
     assert ok.call_row()["members_referenced"] == ["v.count_students"]
     assert ok.call_row()["views_referenced"] == ["v"]
-    assert ok.call_row()["query_shape"] is None
+    assert json.loads(ok.call_row()["query_shape"]) == ok.query
     assert json.loads(ok.text_row()["query_json"]) == {
         "measures": ["v.count_students"],
         "timezone": "UTC",
@@ -1974,7 +1974,7 @@ def test_tool_schemas_expose_the_new_optional_parameters(
             assert signature.parameters[param].default is None
 
 
-def test_malformed_query_still_writes_its_record(
+def test_malformed_query_still_writes_both_lines(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -1994,11 +1994,192 @@ def test_malformed_query_still_writes_its_record(
     ):
         with pytest.raises(RuntimeError):
             asyncio.run(server.load(MagicMock(), bad))
-        [record] = _call_records(capsys)
+        [record], [text] = _logged(capsys)
         assert record["outcome"] == "error"
+        assert text["cube_request_id"] == record["cube_request_id"]
         # A non-list member field is skipped, never iterated character by
         # character.
         assert record["members_referenced"] is None
+        assert isinstance(record["query_shape"], str)
+
+
+SHAPE_EMAIL = "engineer@apps.teamschools.org"
+SHAPE_CATALOG = {
+    "cubes": [
+        {
+            "name": "v",
+            "measures": [{"name": "v.count"}],
+            "dimensions": [
+                {"name": "v.student_number"},
+                {"name": "v.birth_date", "meta": {"contains_pii": True}},
+                {"name": "v.dates_academic_year", "meta": {"contains_pii": False}},
+                {"name": "v.region", "meta": {"containsPii": False}},
+                {"name": "v.flag_str", "meta": {"contains_pii": "false"}},
+                {"name": "v.flag_zero", "meta": {"contains_pii": 0}},
+            ],
+            "segments": [],
+        }
+    ]
+}
+
+
+def test_query_shape_masks_by_tag(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    query = {
+        "measures": ["v.count"],
+        "filters": [
+            {
+                "member": "v.student_number",
+                "operator": "equals",
+                "values": ["S1", "S2"],
+            },
+            {
+                "member": "v.dates_academic_year",
+                "operator": "equals",
+                "values": ["2025"],
+            },
+            {
+                "or": [
+                    {"member": "v.region", "operator": "equals", "values": ["Camden"]},
+                    {"member": "v.birth_date", "operator": "set"},
+                ]
+            },
+        ],
+        "timeDimensions": [
+            {"dimension": "v.birth_date", "dateRange": ["2010-01-01", "2010-01-01"]}
+        ],
+        "order": {"v.count": "desc"},
+        "limit": 10,
+    }
+    original = json.dumps(query, sort_keys=True)
+    shape = json.loads(
+        server._query_shape(query, server._pii_free_members(SHAPE_EMAIL))
+    )
+    assert shape["filters"][0]["values"] == ["[masked]", "[masked]"]
+    assert shape["filters"][1]["values"] == ["2025"]
+    assert shape["filters"][2]["or"][0]["values"] == ["Camden"]
+    assert shape["timeDimensions"][0]["dateRange"] == "[masked]"
+    assert shape["order"] == {"v.count": "desc"} and shape["limit"] == 10
+    assert json.dumps(query, sort_keys=True) == original
+
+
+def test_query_shape_keeps_only_boolean_false(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    query = {
+        "filters": [
+            {"member": "v.flag_str", "operator": "equals", "values": ["x"]},
+            {"member": "v.flag_zero", "operator": "equals", "values": ["y"]},
+        ]
+    }
+    shape = json.loads(
+        server._query_shape(query, server._pii_free_members(SHAPE_EMAIL))
+    )
+    assert shape["filters"][0]["values"] == ["[masked]"]
+    assert shape["filters"][1]["values"] == ["[masked]"]
+
+
+def test_query_shape_masks_everything_without_a_fresh_catalog(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    query = {
+        "filters": [
+            {
+                "member": "v.dates_academic_year",
+                "operator": "equals",
+                "values": ["2025"],
+            }
+        ]
+    }
+
+    def masked() -> bool:
+        shape = json.loads(
+            server._query_shape(query, server._pii_free_members(SHAPE_EMAIL))
+        )
+        return shape["filters"][0]["values"] == ["[masked]"]
+
+    assert masked()  # nothing cached
+
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    path = server._meta_cache_path(SHAPE_EMAIL, "all")
+    assert not masked()  # control: a fresh catalog keeps the value
+
+    # Expire the memory entry and the disk file, or the disk fallback revives it.
+    server._meta_memory_cache[(SHAPE_EMAIL, "all")] = (1, SHAPE_CATALOG)
+    path.write_text(json.dumps({"expires_at": 1, "payload": SHAPE_CATALOG}))
+    assert masked()
+
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    assert json.loads(server._query_shape(query, server._pii_free_members(None)))[
+        "filters"
+    ][0]["values"] == ["[masked]"]
+
+
+def test_query_shape_tolerates_malformed_queries(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    keep = server._pii_free_members(SHAPE_EMAIL)
+
+    def shape(query: dict[str, Any]) -> dict[str, Any]:
+        out = server._query_shape(query, keep)
+        assert isinstance(out, str)
+        return json.loads(out)
+
+    assert (
+        shape({"filters": {"member": "v.student_number", "values": ["S1"]}})["filters"]
+        == "[masked]"
+    )
+    assert shape({"filters": [1, "x"]})["filters"] == ["[masked]", "[masked]"]
+    assert (
+        shape({"filters": [{"member": "v.student_number", "values": "S1"}]})["filters"][
+            0
+        ]["values"]
+        == "[masked]"
+    )
+    assert (
+        shape({"timeDimensions": [{"dimension": "v.birth_date", "dateRange": 5}]})[
+            "timeDimensions"
+        ][0]["dateRange"]
+        == "[masked]"
+    )
+    assert shape({"timeDimensions": 1})["timeDimensions"] == "[masked]"
+    assert shape({"timeDimensions": ["2010-01-01"]})["timeDimensions"] == ["[masked]"]
+    assert server._query_shape(None, keep) is None
+
+
+def test_load_call_line_never_holds_an_untagged_value(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    asyncio.run(
+        server.load(
+            MagicMock(),
+            {
+                "measures": ["v.count"],
+                "filters": [
+                    {
+                        "member": "v.student_number",
+                        "operator": "equals",
+                        "values": ["S-MARKER-9"],
+                    }
+                ],
+            },
+        )
+    )
+    [call], [text] = _logged(capsys)
+    assert "S-MARKER-9" not in json.dumps(call)
+    assert "S-MARKER-9" in text["query_json"]
 
 
 def test_cancelled_call_logs_a_stable_message(
