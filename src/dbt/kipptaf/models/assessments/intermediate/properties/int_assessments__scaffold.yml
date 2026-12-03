@@ -35,6 +35,12 @@ models:
       materialized: table
       meta:
         contains_pii: true
+        standard_exempt:
+          A5:
+            rn: >-
+              Picks the 1 section an assessment counts under when a student's
+              course enrollments overlap on the test date. The match depends on
+              the assessment date, so no upstream model can hold it.
         dagster:
           # Cron instead of the default eager table condition, which
           # re-fires on ANY upstream data change, recursing through view
@@ -507,6 +513,94 @@ unit_tests:
             is_internal_assessment: true,
             is_replacement: false,
           }
+
+  - name: test_section_window_tolerates_last_day_exit
+    description: >-
+      The window includes exit_date, because PowerSchool records some section
+      ends as the last day attended. One high school student switches Math
+      sections on the test date and takes the new section, which ends later.
+      Another's only Math section ends that day, and the test still matches it.
+    model: int_assessments__scaffold
+    given:
+      - input: ref('int_assessments__assessments_members')
+        format: sql
+        rows: |
+          select
+              'illuminate' as source,
+              3001 as assessment_id,
+              'Algebra Unit 2' as title,
+              2027 as academic_year,
+              2026 as academic_year_clean,
+              date('2026-10-08') as administered_at,
+              'Mathematics' as subject_area,
+              7 as performance_band_set_id,
+              cast(null as string) as scope,
+              cast(null as string) as module_type,
+              cast(null as string) as module_code,
+              11 as tagged_grade_level_id,
+              11 as grade_level_id,
+              ['Newark'] as regions_assessed_array,
+              [struct('Newark' as region, 3001 as canonical_assessment_id)]
+              as region_groups,
+              true as is_internal_assessment
+      - input: ref('int_assessments__course_enrollments')
+        rows:
+          - {
+              student_number: 2001,
+              _dbt_source_project: kippnewark,
+              region: Newark,
+              subject_area: Mathematics,
+              discipline: Math,
+              cc_dcid: 7001,
+              powerschool_school_id: 73253,
+              grade_level_id: 11,
+              cc_dateenrolled: 2026-09-02,
+              exit_date: 2026-10-08,
+            }
+          - {
+              student_number: 2001,
+              _dbt_source_project: kippnewark,
+              region: Newark,
+              subject_area: Mathematics,
+              discipline: Math,
+              cc_dcid: 7002,
+              powerschool_school_id: 73253,
+              grade_level_id: 11,
+              cc_dateenrolled: 2026-10-08,
+              exit_date: 2027-06-18,
+            }
+          - {
+              student_number: 2002,
+              _dbt_source_project: kippnewark,
+              region: Newark,
+              subject_area: Mathematics,
+              discipline: Math,
+              cc_dcid: 7003,
+              powerschool_school_id: 73253,
+              grade_level_id: 11,
+              cc_dateenrolled: 2026-09-02,
+              exit_date: 2026-10-08,
+            }
+      - input: ref('stg_illuminate__public__students')
+        rows:
+          - { student_id: 21, local_student_id: 2001 }
+          - { student_id: 22, local_student_id: 2002 }
+      - input: ref('stg_illuminate__dna_assessments__assessment_grade_levels')
+        rows: []
+      - input: ref('stg_google_sheets__people__locations')
+        rows: []
+      - input: ref('int_illuminate__student_session_aff')
+        rows: []
+      - input: ref('stg_illuminate__dna_assessments__students_assessments')
+        rows: []
+      - input: ref('int_students__student_enrollments')
+        rows: []
+      - input: ref('int_focus__apex_results')
+        rows: []
+    expect:
+      rows:
+        - { illuminate_student_id: 21, student_number: 2001, cc_dcid: 7002 }
+        - { illuminate_student_id: 22, student_number: 2002, cc_dcid: 7003 }
 
   - name: test_replacement_regional_group
     description: >-

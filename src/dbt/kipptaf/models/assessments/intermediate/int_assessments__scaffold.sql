@@ -97,6 +97,8 @@ with
             on a.student_number = ce.student_number
             and a.region = ce.region
             and a.subject_area = ce.subject_area
+            -- TODO(#6576): closed, not half-open, while PowerSchool still records some
+            -- section ends as the last day attended instead of the first day out
             and a.administered_at between ce.cc_dateenrolled and ce.exit_date
             and not ce.is_advanced_math_student
 
@@ -135,6 +137,8 @@ with
             {{ ref("int_assessments__course_enrollments") }} as ce
             on a.subject_area = ce.subject_area
             and a.region = ce.region
+            -- TODO(#6576): closed, not half-open, while PowerSchool still records some
+            -- section ends as the last day attended instead of the first day out
             and a.administered_at between ce.cc_dateenrolled and ce.exit_date
         inner join
             {{ ref("stg_illuminate__public__students") }} as s
