@@ -47,8 +47,10 @@ models:
         description:
           Projected cumulative weighted GPA as of the end of Q2, on the
           cumulative row. It counts all stored Y1 grades plus each unstored
-          current-year course's Y1 grade as of Q2, so it stops changing when Q2
-          ends. Null on yearly rows.
+          current-year course's Y1 grade as of Q2, so Q3 and Q4 grades never
+          move it. It can still change until the school stores Q2 grades, and
+          again when year-end Y1 grades are stored and replace the Q2 values.
+          Null on yearly rows.
         config:
           meta:
             contains_pii: true

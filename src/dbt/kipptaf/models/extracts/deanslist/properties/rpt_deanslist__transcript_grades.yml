@@ -5,7 +5,13 @@ models:
       school, course number, and course name. Rows come from every stored Y1
       grade not excluded from transcripts, plus the current year's in-progress
       Y1 grade for each course of a student in grade 5 or up. When a course has
-      both, the stored grade wins. The DeansList annual extract sends this model
+      both, the stored grade wins. An in-progress row exists only while its
+      section has a current term, so a semester-1 course has no row from the
+      start of Q3 until the school stores its Y1 grade, which the high schools
+      do in the same store as Q2 grades. The projected mid-year GPA in
+      rpt_deanslist__transcript_gpas counts that course the whole time, so a
+      mid-year transcript lists every course it counts only after the Q2 store.
+      The DeansList annual extract sends this model
       (`extracts/config/deanslist-annual.yaml`).
     data_tests:
       - dbt_utils.unique_combination_of_columns:
@@ -67,10 +73,11 @@ models:
         data_type: float64
         description:
           Y1 percent grade as of the end of Q2, on in-progress rows. It reads
-          live grades until Q2 is stored and then the stored Q2 grade, so it
-          stops changing when Q2 ends. Null on stored rows, whose y1 columns
-          hold the grade that the projected mid-year GPA counts, and on courses
-          with no Q2 term.
+          live grades until the school stores Q2 grades and the stored Q2 grade
+          after, so teachers can still change it between the end of Q2 and the
+          Q2 store. Unlike y1_grade_percent, it does not count Q3 or Q4 grades.
+          Null on stored rows, whose y1 columns hold the grade that the
+          projected mid-year GPA counts, and on courses with no Q2 term.
         config:
           meta:
             contains_pii: true
