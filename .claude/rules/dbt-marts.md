@@ -24,9 +24,18 @@ time carries effective dates, like a type 2 dimension.
 
 ### Grain
 
-- A dimension holds attributes of its own entity, 1 value per row at its own
-  grain. A value that varies by subject, assessment, or period goes in a fact at
-  that grain, not on the dimension.
+- Natural grain. Every attribute lives on the model whose grain gives it exactly
+  1 true value, and only there; consumers reach it by joining, never by copying.
+  The test: at what grain does this value have 1 answer without choosing a row?
+  If that is not the model's grain, the column belongs elsewhere.
+  - Down: a parent's attribute is not copied onto a child (R9).
+  - Up: a child's attribute (an enrollment's grade or school, a section
+    enrollment's homeroom) is not copied onto the parent dimension through a
+    "latest", "current", or "primary" row pick. Flag that row on the child (A5),
+    as `dim_student_section_enrollments.is_current_homeroom` does, and let Cube
+    join the parent to the flagged child rows.
+  - Across: a value that varies by subject, assessment, or period goes in a fact
+    at that grain, not on the dimension.
 - Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
   (`_latest`). A "latest" or "as of" value per period belongs in a periodic
   snapshot fact: the period is the grain, and an upstream `is_latest_*` flag
@@ -56,10 +65,10 @@ Applied to every mart column a PR adds, renames, or changes.
   acronyms (`gpa`, `ada`, `fte`, etc.) stay verbatim; niche source-system
   acronyms (`dcid`, `oid`, `lep`) get spelled out or removed.
 - R8. Plumbing removed from mart SELECTs — see definition below.
-- R9. Remove dimension attributes reachable via FK. Includes natural keys that
-  duplicate a surrogate FK, and date columns that duplicate a date-key FK. When
-  another dimension owns the attribute but no FK to it exists yet, add the FK;
-  do not copy the attribute.
+- R9. Remove dimension attributes reachable via FK (natural grain, downward
+  case). Includes natural keys that duplicate a surrogate FK, and date columns
+  that duplicate a date-key FK. When another dimension owns the attribute but no
+  FK to it exists yet, add the FK; do not copy the attribute.
 - R10. Entity qualification. Qualify a descriptive column with the model's
   entity prefix only when removing it creates a real downstream-join ambiguity
   (e.g. `full_name` on every person dim — not `student_name`). Otherwise default
