@@ -230,10 +230,13 @@ owner the relevant skill names.
 Unless the user says they are the data model owner:
 
 - Keep building everything else. Move the owner-scoped part to a stacked PR, or
-  to a follow-up issue when no code exists yet, so the rest merges without
-  waiting on it.
+  to a follow-up issue when no code exists yet or the parent PR will stay open
+  for days, so the rest merges without waiting on it. A stacked PR gets no
+  `claude-review` or dbt Cloud CI until it targets `main`.
 - List each choice under an "Owner decisions" heading in that PR's Reviewer
-  Notes, as a proposal, and add the `needs-model-owner` label.
+  Notes, as a proposal, and add the `needs-model-owner` label. The label is how
+  the owner finds the PR: CODEOWNERS requests the owner's review only for
+  `models/marts/`.
 - A choice the PR cannot work without (the grain of a new domain `int_` it
   needs) stays in the PR. Follow the existing conventions and list it under
   "Owner decisions" the same way.

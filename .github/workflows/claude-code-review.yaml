@@ -99,9 +99,10 @@ jobs:
 
             If the PR makes a data model owner decision, as defined under "Data
             model owner decisions" in .claude/rules/dbt-architecture.md, add a
-            "Needs data model owner" note listing each choice. It is not a
-            finding: give it no severity, do not ask for a change, and do not
-            let it change the verdict.
+            "Needs data model owner" note listing each choice, in the top
+            summary after the verdict, not in the fold-out. It is not a finding:
+            give it no severity, do not ask for a change, and do not let it
+            change the verdict.
 
             For a model the PR adds, an rpt_ model it modifies, or a properties
             file whose tests it changes, also read .claude/rules/dbt-models.md
