@@ -6,12 +6,15 @@ models:
       year the score is reported against, so a 2025-26 PM3 score sits on the
       2026-27 row. Florida sublevels and the scale scores a student needs to
       grow a sublevel or reach proficiency come from the i-Ready crosswalk
-      sheet. fldoe_dynamic_percentile_rank ranks only the students who count for
-      the year, which depends on how much FTE survey data has loaded for that
-      year. Survey 3 data loaded means students with is_fldoe_fte_all. Only
-      survey 2 loaded means students with is_fldoe_fte_2. No survey data means
-      currently enrolled students (enroll_status 0). A year with no FTE survey
-      data keeps every student, so the rank shifts once the survey loads.
+      sheet. Every Miami student with a prior-year score gets a row, whatever
+      FTE survey data has loaded. fldoe_dynamic_percentile_rank ranks only the
+      students who count for the year, which depends on how much FTE survey data
+      has loaded for that year. Survey 3 data loaded means students with
+      is_fldoe_fte_all. Only survey 2 loaded means students with is_fldoe_fte_2.
+      No survey data means currently enrolled students (enroll_status 0), so
+      that year's dynamic rank moves as students enroll or withdraw, and shifts
+      again once survey data loads. fldoe_percentile_rank does not depend on FTE
+      data.
     config:
       meta:
         contains_pii: true
