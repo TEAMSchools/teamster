@@ -7,6 +7,9 @@ select
 
     bs.name as band_set_name,
 
+    -- Level 2, Low 2, High 2, Low Level 2, High Level 2
+    regexp_contains(bl.label, r' 2$') as is_level_2,
+
     coalesce(
         lead(bl.min_score) over (partition by bl.band_set_id order by bl.min_score),
         -- open top: above any score, so the top band has no upper limit

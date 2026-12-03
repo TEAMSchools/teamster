@@ -1313,6 +1313,7 @@ unit_tests:
             label_number: 1,
             upper_bound: 40,
             is_mastery: false,
+            is_level_2: false,
           }
         - {
             band_set_id: 9,
@@ -1321,6 +1322,7 @@ unit_tests:
             label_number: 2,
             upper_bound: 45,
             is_mastery: false,
+            is_level_2: true,
           }
         - {
             band_set_id: 9,
@@ -1329,6 +1331,7 @@ unit_tests:
             label_number: 3,
             upper_bound: 55,
             is_mastery: true,
+            is_level_2: false,
           }
         - {
             band_set_id: 9,
@@ -1337,6 +1340,7 @@ unit_tests:
             label_number: 4,
             upper_bound: 1000000,
             is_mastery: true,
+            is_level_2: false,
           }
         - {
             band_set_id: 8,
@@ -1345,6 +1349,7 @@ unit_tests:
             label_number: 1,
             upper_bound: 1000000,
             is_mastery: null,
+            is_level_2: false,
           }
 
   - name: test_int_focus__apex_results_session_pick
