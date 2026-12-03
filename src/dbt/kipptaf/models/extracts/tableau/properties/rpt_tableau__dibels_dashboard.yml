@@ -63,13 +63,6 @@ models:
       resulting gap to `Not Tested` -- a student who was expected to test and
       was not. So a null in an own-goal or benchmark column means a Benchmark
       row, and nothing else.
-    config:
-      meta:
-        standard_exempt:
-          A5: >-
-            The stint pick in picked_stints is the business rule for which
-            school owns a DIBELS row (the stint on the test date), not
-            dup-masking; the enrollment spine keeps one row per stint by design.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

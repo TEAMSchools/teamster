@@ -10,7 +10,8 @@ Edge rules (A1, A8, A12) run over the whole manifest against a per-project basel
 of known violations; a baseline line must name an open tracking issue
 (--check-issues looks each one up) and is removed once fixed. Changed-line rules
 (A3, A4, A5, A7, A9) need --diff. A model opts out of a rule with
-config.meta.standard_exempt: {<rule>: <reason>}.
+config.meta.standard_exempt: {<rule>: <reason>}; A5 names each pick it exempts,
+{A5: {<pick>: <reason>}}.
 """
 
 import argparse
@@ -524,8 +525,17 @@ def check_touched(
                 )
             found.extend(_a4(graph, node, layer, domain_folders, project))
         exempt = node["config"].get("meta", {}).get("standard_exempt") or {}
-        out.extend(v for v in found if v.rule not in exempt)
+        out.extend(v for v in found if not _is_exempt(exempt, v))
     return sorted(out, key=lambda v: (v.model, v.rule, v.detail))
+
+
+def _is_exempt(exempt: dict, v: Violation) -> bool:
+    """An A5 exemption names each pick it covers, so a pick added later still
+    fails; other rules exempt the whole model."""
+    if v.rule == "A5":
+        picks = exempt.get("A5")
+        return isinstance(picks, dict) and v.detail in picks
+    return v.rule in exempt
 
 
 Key = tuple[str, str, str]

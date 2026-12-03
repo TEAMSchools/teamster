@@ -42,9 +42,10 @@ models:
       meta:
         contains_pii: true
         standard_exempt:
-          A5: >-
-            The row_number pick is the resolution rule itself, one section per
-            score by tier, not a dedup of duplicate rows.
+          A5:
+            rn: >-
+              The resolution rule itself, one section per score by tier, not a
+              dedup of duplicate rows.
         dagster:
           # Cron instead of the default eager table condition, which
           # re-fires on ANY upstream data change, recursing through view
