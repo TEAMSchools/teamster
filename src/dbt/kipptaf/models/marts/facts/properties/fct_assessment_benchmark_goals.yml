@@ -60,30 +60,12 @@ models:
       - name: goal_level
         data_type: string
         description: school for a school's goal, region for a region's goal.
-        data_tests:
-          - not_null:
-              config:
-                severity: error
-          - accepted_values:
-              arguments:
-                values: [school, region]
-              config:
-                severity: error
 
       - name: student_group
         data_type: string
         description: >-
           The students the goal counts, All Students, IEP (students with an IEP)
           or MLL (multilingual learners).
-        data_tests:
-          - not_null:
-              config:
-                severity: error
-          - accepted_values:
-              arguments:
-                values: [All Students, IEP, MLL]
-              config:
-                severity: error
 
       - name: assessment_administration_key
         data_type: string

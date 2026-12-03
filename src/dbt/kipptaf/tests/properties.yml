@@ -315,6 +315,7 @@ data_tests:
           ref:
             name: stg_google_sheets__dibels_bm_goals
 
+  # TODO(#5558): runbook
   - name: stg_google_sheets__assessments__academic_goals__sheet_duplicates
     description: >-
       Lists keys that appear on more than one row of the academic goals Google

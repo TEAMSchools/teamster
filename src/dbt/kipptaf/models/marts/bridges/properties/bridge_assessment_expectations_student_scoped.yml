@@ -125,7 +125,17 @@ unit_tests:
       - input: ref('stg_google_sheets__reporting__terms')
         rows: []
       - input: ref('int_assessments__benchmark_expected_tests')
-        rows: []
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as student_number,
+            cast(null as int64) as academic_year,
+            cast(null as string) as _dbt_source_project,
+            cast(null as string) as expected_test,
+            cast(null as int64) as grade_level,
+            cast(null as int64) as rn_student_window
+          from unnest([1])
+          where false
       - input: ref('int_assessments__resolved_section_enrollments')
         format: sql
         rows: |
@@ -135,8 +145,8 @@ unit_tests:
             cast(null as string) as administration_period,
             cast(null as string) as _dbt_source_project,
             cast(null as string) as source_type,
-            cast(null as int64) as cc_dcid,
-            cast(null as string) as cc_source_project
+            cast(null as int64) as section_enrollment_id,
+            cast(null as string) as section_enrollment_source_project
           from unnest([1])
           where false
     expect:
@@ -170,11 +180,12 @@ unit_tests:
             2026 as academic_year,
             'kippnewark' as _dbt_source_project,
             'BOY' as expected_test,
-            3 as grade_level
+            3 as grade_level,
+            1 as rn_student_window
           union all
-          select 2001, 2026, 'kippnewark', 'BOY', 3
+          select 2001, 2026, 'kippnewark', 'BOY', 3, 2
           union all
-          select 2002, 2026, 'kippnewark', 'BOY', 4
+          select 2002, 2026, 'kippnewark', 'BOY', 4, 1
       - input: ref('int_assessments__resolved_section_enrollments')
         format: sql
         rows: |
@@ -184,8 +195,8 @@ unit_tests:
             'BOY' as administration_period,
             'kippnewark' as _dbt_source_project,
             'dibels' as source_type,
-            7001 as cc_dcid,
-            'kippnewark' as cc_source_project
+            7001 as section_enrollment_id,
+            'kippnewark' as section_enrollment_source_project
     expect:
       rows:
         - { grade_level: 3, term_key: null }

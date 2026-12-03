@@ -225,6 +225,22 @@ select
     'dibels' as score_source,
 
     c.students_student_number is not null as is_scheduled,
+
+    row_number() over (
+        partition by
+            t.student_number, t.academic_year, t._dbt_source_project, t.expected_test
+        order by t.expected_measure_standard
+    ) as rn_student_window,
+
+    row_number() over (
+        partition by
+            t.academic_year,
+            t._dbt_source_project,
+            t.expected_test,
+            t.grade_level,
+            t.expected_measure_standard
+        order by t.student_number
+    ) as rn_window_measure,
 from sittings as t
 left join
     {{ ref("int_students__course_enrollments") }} as c

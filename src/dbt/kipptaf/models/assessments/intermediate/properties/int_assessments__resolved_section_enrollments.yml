@@ -8,8 +8,8 @@ models:
       course-enrollment inventory from int_assessments__course_enrollments
       directly, on student number and `_dbt_source_project`, and only to rows
       with a non-null `cc_dcid`, so synthesized ES Writing rows never resolve.
-      Does not carry cc_dcid or score_grain_key as output columns. Resolution is
-      tiered: tier 1 matches a subject section whose half-open enrollment window
+      Does not carry score_grain_key as an output column. Resolution is tiered:
+      tier 1 matches a subject section whose half-open enrollment window
       contains the score's anchor date (earliest date_taken across the
       canonical's members, falling back to the canonical administered_date for
       internal; test_date for state rows; the completion or screening date for
@@ -135,19 +135,20 @@ models:
         config:
           meta:
             source_column: int_assessments__scaffold._dbt_source_project
-      - name: cc_dcid
+      - name: section_enrollment_id
         data_type: int64
         description: >-
-          Row id of the resolved course enrollment. Lets a consumer read the
-          section's teacher and course without re-deriving the section.
+          Row id of the resolved course enrollment, in whichever SIS the region
+          uses. Lets a consumer read the section's teacher and course without
+          re-deriving the section.
         config:
           meta:
             source_column: int_assessments__course_enrollments.cc_dcid
-      - name: cc_source_project
+      - name: section_enrollment_source_project
         data_type: string
         description: >-
           Region identifier of the matched course enrollment row. Combined with
-          cc_dcid in generate_surrogate_key to produce
+          section_enrollment_id in generate_surrogate_key to produce
           student_section_enrollment_key.
         config:
           meta:
@@ -155,8 +156,9 @@ models:
       - name: student_section_enrollment_key
         data_type: string
         description: >-
-          Surrogate key derived from (cc_dcid, cc_source_project) of the
-          resolved course enrollment, matching
+          Surrogate key derived from (section_enrollment_id,
+          section_enrollment_source_project) of the resolved course enrollment,
+          matching
           dim_student_section_enrollments.student_section_enrollment_key.
       - name: powerschool_school_id
         data_type: int64
@@ -249,8 +251,8 @@ unit_tests:
             student_number: 1,
             canonical_assessment_id: 100,
             resolution_type: subject_section,
-            cc_dcid: 111,
-            cc_source_project: kippnewark,
+            section_enrollment_id: 111,
+            section_enrollment_source_project: kippnewark,
           }
 
   - name: test_homeroom_fallback_when_no_subject_section

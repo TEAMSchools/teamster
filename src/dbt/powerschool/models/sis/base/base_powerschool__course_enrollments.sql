@@ -1,11 +1,4 @@
 with
-    stint_exits as (
-        -- grain projection, not dup-masking: one row per student, school, exit
-        select distinct studentid, schoolid, exitdate,
-        from {{ ref("int_powerschool__student_enrollment_union") }}
-        where exitdate is not null
-    ),
-
     flagged as (
         select
             {{
@@ -43,7 +36,7 @@ with
             and cc.yearid = cr.yearid
             and s.track = cr.track
         left join
-            stint_exits as se
+            {{ ref("int_powerschool__student_enrollment_union") }} as se
             on cc.studentid = se.studentid
             and cc.schoolid = se.schoolid
             and cc.dateleft = se.exitdate

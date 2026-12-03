@@ -1,8 +1,6 @@
 with
-    -- grain projection, not dup-masking: the intermediate holds one row per
-    -- student, and the measure's code and name are fixed per measure
     expected_measures as (
-        select distinct
+        select
             academic_year,
             _dbt_source_project,
             expected_test,
@@ -11,6 +9,7 @@ with
             expected_measure_name_code as measure_code,
             expected_measure_name as measure_name,
         from {{ ref("int_assessments__benchmark_expected_tests") }}
+        where rn_window_measure = 1
     )
 
 select

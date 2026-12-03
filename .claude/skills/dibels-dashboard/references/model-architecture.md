@@ -695,6 +695,15 @@ sections at withdrawal and year end included, and that package model decides
 which dropped sections still count. When many students with a DIBELS score land
 on the student-scoped bridge, check that rule before the resolver.
 
+The resolver names its section `section_enrollment_id` and
+`section_enrollment_source_project`, not `cc_dcid`, because Miami's sections
+come from Focus. Join them to `int_assessments__course_enrollments.cc_dcid`.
+
+The bridges read `int_assessments__benchmark_expected_tests` at 1 row per
+student and window through `rn_student_window = 1`, and
+`dim_assessment_expected_measures` reads 1 row per expected measure through
+`rn_window_measure = 1`. Do not swap either rank for a `distinct` (S12).
+
 ## A region goal is not a sum of school goals
 
 `fct_assessment_benchmark_goals` keeps the BM Goals sheet's region count as its
@@ -707,6 +716,11 @@ disagree, `int_assessments__benchmark_goal_counts_unpivot` drops that region
 goal on purpose, and the warn test
 `stg_google_sheets__dibels_bm_goals__region_counts_disagree` names the rows for
 T&L to fix. Do not pick one of the values instead.
+
+A goals-sheet school that matches no abbreviation on the locations sheet is
+dropped on purpose too, region count included, so a typo cannot open a region
+group with no `location_key`. The warn `relationships` test on
+`stg_google_sheets__dibels_bm_goals.school` names it.
 
 ## The roster and the Benchmark intermediate read enrollment live, the dashboard spine reads it nightly
 

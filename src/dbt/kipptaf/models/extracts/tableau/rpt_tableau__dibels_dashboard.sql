@@ -299,8 +299,8 @@ left join
     and t.score_source = rs.source_type
 left join
     {{ ref("int_students__course_enrollments") }} as c
-    on rs.cc_dcid = c.cc_dcid
-    and rs.cc_source_project = c._dbt_source_project
+    on rs.section_enrollment_id = c.cc_dcid
+    and rs.section_enrollment_source_project = c._dbt_source_project
 where t.score_source = 'dibels'
 
 union all

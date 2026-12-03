@@ -40,16 +40,15 @@ with
         where sc.is_internal_assessment and (sc.is_replacement or sc.cc_dcid is null)
     ),
 
-    -- grain projection, not dup-masking: the intermediate holds one row per
-    -- expected measure, and grade_level is fixed per student and window
     dibels_windows as (
-        select distinct
+        select
             student_number,
             academic_year,
             _dbt_source_project,
             expected_test,
             grade_level,
         from {{ ref("int_assessments__benchmark_expected_tests") }}
+        where rn_student_window = 1
     ),
 
     -- windows the resolver finds no section for; the enrollment-scoped bridge

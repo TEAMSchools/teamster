@@ -81,11 +81,12 @@ unit_tests:
             2026 as academic_year,
             'kippnewark' as _dbt_source_project,
             'BOY' as expected_test,
-            3 as grade_level
+            3 as grade_level,
+            1 as rn_student_window
           union all
-          select 2001, 2026, 'kippnewark', 'BOY', 3
+          select 2001, 2026, 'kippnewark', 'BOY', 3, 2
           union all
-          select 2002, 2026, 'kippnewark', 'BOY', 4
+          select 2002, 2026, 'kippnewark', 'BOY', 4, 1
       - input: ref('int_assessments__resolved_section_enrollments')
         format: sql
         rows: |
@@ -95,8 +96,8 @@ unit_tests:
             'BOY' as administration_period,
             'kippnewark' as _dbt_source_project,
             'dibels' as source_type,
-            7001 as cc_dcid,
-            'kippnewark' as cc_source_project
+            7001 as section_enrollment_id,
+            'kippnewark' as section_enrollment_source_project
     expect:
       rows:
         - { grade_level: 4 }

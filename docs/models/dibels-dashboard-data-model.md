@@ -751,7 +751,9 @@ picks, the same section the scores fact and the dashboard's teacher use.
 A region goal is the sheet's own value. It is not the sum of the region's school
 goals, so a region total never comes from adding school rows. A school row
 carries `location_key`; a region row carries `region_key`. A goal the sheet
-leaves blank has no row; the sheet holds no IEP or MLL goals yet.
+leaves blank has no row; the sheet holds no IEP or MLL goals yet. A school the
+locations sheet does not list has no row, and its region count is left out of
+the region goal, until the goals sheet names the school by its abbreviation.
 
 ### Counting Tested, Round Incomplete and Not Tested from the marts
 

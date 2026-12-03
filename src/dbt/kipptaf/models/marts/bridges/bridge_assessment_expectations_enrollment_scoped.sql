@@ -38,16 +38,15 @@ with
             and sc.cc_source_project is not null
     ),
 
-    -- grain projection, not dup-masking: the intermediate holds one row per
-    -- expected measure, and grade_level is fixed per student and window
     dibels_windows as (
-        select distinct
+        select
             student_number,
             academic_year,
             _dbt_source_project,
             expected_test,
             grade_level,
         from {{ ref("int_assessments__benchmark_expected_tests") }}
+        where rn_student_window = 1
     ),
 
     -- the section the scores fact resolves for the same student and window
@@ -59,8 +58,8 @@ with
             w.expected_test,
             w.grade_level,
 
-            rs.cc_dcid,
-            rs.cc_source_project,
+            rs.section_enrollment_id,
+            rs.section_enrollment_source_project,
         from dibels_windows as w
         inner join
             {{ ref("int_assessments__resolved_section_enrollments") }} as rs
@@ -118,8 +117,11 @@ select
         )
     }} as assessment_expectation_key,
 
-    {{ student_section_enrollment_key("cc_dcid", "cc_source_project") }}
-    as student_section_enrollment_key,
+    {{
+        student_section_enrollment_key(
+            "section_enrollment_id", "section_enrollment_source_project"
+        )
+    }} as student_section_enrollment_key,
 
     {{
         assessment_administration_key(

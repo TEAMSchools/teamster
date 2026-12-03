@@ -17,9 +17,9 @@ with
             l.business_unit_code,
             l.dagster_code_location as _dbt_source_project,
         from {{ ref("stg_google_sheets__dibels_bm_goals") }} as g
-        -- a left join keeps a school the locations sheet lacks, so its null
-        -- location_key fails the fact's not_null test instead of vanishing
-        left join
+        -- drops a school the locations sheet lacks on purpose; the goals
+        -- sheet's school relationships test names it
+        inner join
             {{ ref("stg_google_sheets__people__locations") }} as l
             on g.school = l.abbreviation
     ),

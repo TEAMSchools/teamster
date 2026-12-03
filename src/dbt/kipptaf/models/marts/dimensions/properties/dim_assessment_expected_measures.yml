@@ -75,7 +75,7 @@ unit_tests:
       The Composite maps to the scores facts' overall row with no code; any
       other measure maps to a group row coded with the measure. The intermediate
       holds one row per student, so 2 students expecting the same measure give 1
-      row.
+      row, the one its rank marks.
     model: dim_assessment_expected_measures
     given:
       - input: ref('int_assessments__benchmark_expected_tests')
@@ -88,13 +88,15 @@ unit_tests:
             2 as grade_level,
             'Composite' as expected_measure_standard,
             'Composite' as expected_measure_name_code,
-            'Composite' as expected_measure_name
+            'Composite' as expected_measure_name,
+            1 as rn_window_measure
           union all
-          select 2026, 'kippnewark', 'BOY', 2, 'Composite', 'Composite', 'Composite'
+          select
+            2026, 'kippnewark', 'BOY', 2, 'Composite', 'Composite', 'Composite', 2
           union all
           select
             2026, 'kippnewark', 'BOY', 2, 'Reading Fluency (ORF)', 'ORF',
-            'Oral Reading Fluency'
+            'Oral Reading Fluency', 1
     expect:
       rows:
         - {
