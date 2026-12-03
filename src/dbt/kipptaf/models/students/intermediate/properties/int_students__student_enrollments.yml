@@ -469,9 +469,10 @@ models:
         description: >-
           Row number of the enrollment stint within student and school level,
           ordered by latest academic year, then latest entry date, then latest
-          exit date; 1 marks the student's most recent stint at that level.
-          Filter school_level and rn_school_level = 1 for the school a student
-          last attended at a level, such as their middle school.
+          exit date, then school number so ties resolve the same way every
+          build; 1 marks the student's most recent stint at that level. Filter
+          school_level and rn_school_level = 1 for the school a student last
+          attended at a level, such as their middle school.
       - name: grade_level_prev
         data_type: int64
       - name: yearid_prev

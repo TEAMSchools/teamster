@@ -4,14 +4,21 @@ cubes:
     sql_table: kipptaf_marts.dim_students
 
     joins:
-      # A role-played copy of dim_locations: locations is already reached
-      # through student_school_enrollments, so a second join here to the same
-      # cube would make a diamond.
-      - name: student_middle_schools
+      # Role cubes over dim_student_enrollments, each filtered to the one stint
+      # its flag marks, so the student's current grade and middle school come
+      # from the stint that owns them instead of a copy on dim_students.
+      - name: student_latest_enrollments
         sql: >-
-          {student_middle_schools.location_key} =
-          {CUBE}.middle_school_location_key
-        relationship: many_to_one
+          {student_latest_enrollments.student_key} = {CUBE}.student_key AND
+          {student_latest_enrollments.is_latest_enrollment}
+        relationship: one_to_one
+
+      - name: student_latest_middle_school_enrollments
+        sql: >-
+          {student_latest_middle_school_enrollments.student_key} =
+          {CUBE}.student_key AND
+          {student_latest_middle_school_enrollments.is_latest_middle_school_enrollment}
+        relationship: one_to_one
 
     dimensions:
       - name: student_key
@@ -110,26 +117,3 @@ cubes:
         sql: is_gifted
         type: boolean
         public: true
-
-      - name: most_recent_grade_level
-        description: >-
-          The grade of the student's latest enrollment (0 = kindergarten, -1 =
-          pre-K). The graduate placeholder grade (99) is skipped, so a graduate
-          shows the grade they last attended. A student moved back a grade shows
-          the lower grade, not the highest one reached. Null for a student with
-          no enrollment.
-        sql: most_recent_grade_level
-        type: number
-        public: true
-        meta:
-          ai_context: >-
-            The student's grade now, not the grade on a given row's date. For
-            the grade a student was in when tested or enrolled, use grade_level.
-
-      - name: middle_school_location_key
-        description: >-
-          The middle school of the student's latest middle school enrollment.
-          Null for a student never enrolled at a middle school. Out-of-district
-          placements do not count. FK to dim_locations.
-        sql: middle_school_location_key
-        type: string

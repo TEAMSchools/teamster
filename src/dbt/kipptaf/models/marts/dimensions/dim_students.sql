@@ -19,10 +19,6 @@ select
 
     adb.id as salesforce_contact_id,
 
-    ug.grade_level as most_recent_grade_level,
-
-    sch.location_key as middle_school_location_key,
-
     concat(s.last_name, ', ', s.first_name) as full_name,
 
     s.dob as birth_date,
@@ -80,18 +76,3 @@ left join
     {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
     on s.dcid = njs.studentsdcid
     and s._dbt_source_project = njs._dbt_source_project
-left join
-    {{ ref("int_students__student_enrollments") }} as ug
-    on s.student_number = ug.student_number
-    and s._dbt_source_project = ug._dbt_source_project
-    and ug.rn_undergrad = 1
-left join
-    {{ ref("int_students__student_enrollments") }} as ms
-    on s.student_number = ms.student_number
-    and s._dbt_source_project = ms._dbt_source_project
-    and ms.school_level = 'MS'
-    and ms.rn_school_level = 1
-left join
-    {{ ref("int_students__schools") }} as sch
-    on ms.schoolid = sch.school_number
-    and ms._dbt_source_project = sch._dbt_source_project

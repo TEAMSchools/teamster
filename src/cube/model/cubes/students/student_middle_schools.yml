@@ -1,7 +1,8 @@
 cubes:
   # dim_locations in the role of the student's middle school, joined from
-  # students on middle_school_location_key. A separate cube, not extends of
-  # locations, so it carries none of locations' joins and forms no cycle. The
+  # student_latest_middle_school_enrollments on location_key. A separate cube,
+  # not extends of locations, so it carries none of locations' joins and forms
+  # no cycle. The
   # member descriptions name the role, so they are deliberately not twinned
   # with dim_locations.name and dim_locations.abbreviation.
   - name: student_middle_schools

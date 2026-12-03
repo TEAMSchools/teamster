@@ -504,7 +504,7 @@ with
 
             row_number() over (
                 partition by student_number, _dbt_source_project, school_level
-                order by academic_year desc, entrydate desc, exitdate desc
+                order by academic_year desc, entrydate desc, exitdate desc, schoolid asc
             ) as rn_school_level,
         from with_region
     )

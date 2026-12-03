@@ -635,14 +635,29 @@ TWINS.update(
                 "category",
             ]
         },
-        ("students", "most_recent_grade_level"): (
-            "dim_students",
-            "most_recent_grade_level",
-        ),
-        ("students", "middle_school_location_key"): (
-            "dim_students",
-            "middle_school_location_key",
-        ),
+        **{
+            (cube, c): ("dim_student_enrollments", c)
+            for cube, cols in [
+                (
+                    "student_latest_enrollments",
+                    [
+                        "student_enrollment_key",
+                        "student_key",
+                        "is_latest_enrollment",
+                    ],
+                ),
+                (
+                    "student_latest_middle_school_enrollments",
+                    [
+                        "student_enrollment_key",
+                        "student_key",
+                        "location_key",
+                        "is_latest_middle_school_enrollment",
+                    ],
+                ),
+            ]
+            for c in cols
+        },
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
             for c in ["ela_bucket", "math_bucket"]

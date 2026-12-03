@@ -191,10 +191,14 @@ views:
           - race
           - enrollment_status
           - is_gifted
+
+      - join_path: >-
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.students.student_latest_enrollments
+        includes:
           - most_recent_grade_level
 
       - join_path: >-
-          student_assessment_scores.student_section_enrollments.student_school_enrollments.students.student_middle_schools
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.students.student_latest_middle_school_enrollments.student_middle_schools
         includes:
           - middle_school_name
           - middle_school_abbreviation

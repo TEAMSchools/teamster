@@ -1,0 +1,46 @@
+cubes:
+  # dim_student_enrollments in the role of the student's latest middle school
+  # stint, joined from students on student_key and
+  # is_latest_middle_school_enrollment (one stint per student, test-enforced in
+  # dbt). Reaches the school through student_middle_schools, not locations,
+  # because locations is already joined through student_school_enrollments.
+  - name: student_latest_middle_school_enrollments
+    public: false
+    sql_table: kipptaf_marts.dim_student_enrollments
+
+    joins:
+      - name: student_middle_schools
+        sql: "{student_middle_schools.location_key} = {CUBE}.location_key"
+        relationship: many_to_one
+
+    dimensions:
+      - name: student_enrollment_key
+        description: >-
+          Surrogate key derived from student_number, _dbt_source_project,
+          academic_year, and entrydate. Primary key for this dimension — matches
+          the uniqueness grain on int_students__student_enrollment_union.
+        sql: student_enrollment_key
+        type: string
+        primary_key: true
+
+      - name: student_key
+        description: >-
+          Surrogate key derived from student_number. FK to dim_students.
+        sql: student_key
+        type: string
+
+      - name: location_key
+        description: >-
+          Surrogate key derived from location_clean_name. FK to dim_locations.
+          Null when schoolid does not match any location in the crosswalk (e.g.,
+          grade_level 99 placeholder schools).
+        sql: location_key
+        type: string
+
+      - name: is_latest_middle_school_enrollment
+        description: >-
+          TRUE on the student's latest middle school enrollment stint; FALSE on
+          every other stint. Out-of-district placements do not count as middle
+          school stints.
+        sql: is_latest_middle_school_enrollment
+        type: boolean

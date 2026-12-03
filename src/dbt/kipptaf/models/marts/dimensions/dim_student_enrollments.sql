@@ -23,8 +23,19 @@ select
     enr.is_retained_year,
     enr.year_in_network,
 
+    coalesce(ise.rn_undergrad = 1, false) as is_latest_enrollment,
+    coalesce(
+        ise.school_level = 'MS' and ise.rn_school_level = 1, false
+    ) as is_latest_middle_school_enrollment,
+
 from {{ ref("int_students__student_enrollment_union") }} as enr
 left join
     {{ ref("int_students__schools") }} as sch
     on enr.schoolid = sch.school_number
     and enr._dbt_source_project = sch._dbt_source_project
+left join
+    {{ ref("int_students__student_enrollments") }} as ise
+    on enr.student_number = ise.student_number
+    and enr._dbt_source_project = ise._dbt_source_project
+    and enr.academic_year = ise.academic_year
+    and enr.entrydate = ise.entrydate
