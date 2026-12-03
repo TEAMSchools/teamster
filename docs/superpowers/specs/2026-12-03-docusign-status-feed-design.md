@@ -182,10 +182,9 @@ Tests: `unique` on `envelope_id`, severity `error`. A unit test covers
 ### 4. Exposure
 
 Re-enable `federal_grants_timesheet_approval` in `models/exposures/tableau.yml`
-with its existing id and point it at the model, but remove its `cron_schedule`
-(Claude's call). A cron there becomes an hourly Dagster extract refresh, and the
-workbook has no extract until its owner swaps the data source; that refresh
-failing every hour is why the exposure was disabled.
+with its existing id and hourly `cron_schedule`, pointed at the model. The
+hourly extract refresh fails until the workbook owner swaps the data source;
+Cristina accepted that short gap rather than a follow-up PR.
 
 ## Before the build
 
@@ -198,21 +197,19 @@ Cloud.
 
 ## After merge (not code)
 
-1. The Zap owner maps `envelope_status` (column J) to the trigger's envelope
-   Status in the Zap's update step. Until then, voided and declined forms look
-   pending.
-2. The workbook owner swaps the workbook's data source to
+1. The workbook owner swaps the workbook's data source to
    `kipptaf_extracts.rpt_tableau__grants_timesheets` as an extract, repoints its
    fields, and applies the row-level security block per the remediation plan.
-3. A follow-up PR restores `cron_schedule` on the exposure once the workbook has
-   an extract.
+
+The Zap's update step already writes the envelope status to column J (mapped and
+published 2026-12-03).
 
 ## Validation
 
 - Staging row count equals the sheet's data rows.
-- After the Paterson rewrite, the forms whose staff email matches no
-  `dim_staff.work_email` are listed and checked by hand: expected to be staff no
-  longer in the roster, not a join defect.
+- After the Paterson rewrite, the forms whose staff email matches no roster
+  `mail` are listed and checked by hand: expected to be addresses the roster
+  never held, not a join defect.
 - `pending_with` counts match a hand count of the sheet's non-completed
   statuses.
 
@@ -221,5 +218,5 @@ Cloud.
 - SQL shape, CTE names, and timestamp parsing.
 - Whether `sent_timestamp` is per form or per signer, if the dashboard needs
   both.
-- Which staff are "current" for a form signed by someone since terminated: the
-  builder picks the most recent primary assignment and says so in the PR.
+- Whether the roster can hold 2 rows for 1 `mail` (rehires); if so, the builder
+  picks the roster's own current row and says so in the PR.
