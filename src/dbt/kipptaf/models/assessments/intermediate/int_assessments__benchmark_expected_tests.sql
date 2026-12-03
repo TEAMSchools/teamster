@@ -215,8 +215,6 @@ select
     t.foundation_measure_standard_level,
     t.measure_test_status,
 
-    c.cc_dcid as ela_section_cc_dcid,
-
     r.expected_row_count,
     r.actual_row_count,
     r.completed_test_round,

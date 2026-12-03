@@ -135,6 +135,14 @@ models:
         config:
           meta:
             source_column: int_assessments__scaffold._dbt_source_project
+      - name: cc_dcid
+        data_type: int64
+        description: >-
+          Row id of the resolved course enrollment. Lets a consumer read the
+          section's teacher and course without re-deriving the section.
+        config:
+          meta:
+            source_column: int_assessments__course_enrollments.cc_dcid
       - name: cc_source_project
         data_type: string
         description: >-
@@ -241,6 +249,7 @@ unit_tests:
             student_number: 1,
             canonical_assessment_id: 100,
             resolution_type: subject_section,
+            cc_dcid: 111,
             cc_source_project: kippnewark,
           }
 

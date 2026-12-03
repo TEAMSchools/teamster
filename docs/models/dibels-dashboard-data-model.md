@@ -338,16 +338,22 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   issues_.
 - Reads: the enrollment spine (`int_extracts__student_enrollments_subjects`,
   Reading only, enrolled statuses 0, 2 and 3, not self-contained, not out of
-  district), then one `UNION ALL` branch per method, below. All three branches
-  also left join `int_students__course_enrollments` for the ELA teacher, course
-  and section: each student's primary ELA section (`core_subject = 'ELA'`,
-  `rn_core_subject_year = 1`, section number not like `%SC%`), for both
-  PowerSchool and Focus (Miami). `course_name` is the course-subject crosswalk
-  sheet's standard label, and the Florida course codes live on that sheet, not
-  in SQL. Miami's schedule comes from Focus from AY2026 and from the frozen
-  PowerSchool archive before that. Do not swap the crosswalk join for a
-  course-title search: ACCESS course titles shorten Language Arts to `LA`, so
-  `LIKE '%LANG%'` misses them.
+  district), then one `UNION ALL` branch per method, below. Each branch left
+  joins `int_students__course_enrollments` for the ELA teacher, course and
+  section, for both PowerSchool and Focus (Miami). The 2 PM branches take each
+  student's primary ELA section (`core_subject = 'ELA'`,
+  `rn_core_subject_year = 1`, section number not like `%SC%`). The Benchmark
+  branch takes the section `int_assessments__resolved_section_enrollments`
+  resolves for the window, the same section the assessment marts use, so a
+  student reads under the same teacher on the dashboard and in Cube (Charlie's
+  call as data model owner, 2026-12-03). That section can be a later ELA section
+  or, as a last resort, homeroom; `scheduled` still means the student has a
+  primary ELA section. `course_name` is the course-subject crosswalk sheet's
+  standard label, and the Florida course codes live on that sheet, not in SQL.
+  Miami's schedule comes from Focus from AY2026 and from the frozen PowerSchool
+  archive before that. Do not swap the crosswalk join for a course-title search:
+  ACCESS course titles shorten Language Arts to `LA`, so `LIKE '%LANG%'` misses
+  them.
 - Worth knowing:
   - Filter every PM view on `model_type`. Both PM methods emit a row for the
     same student.
@@ -420,7 +426,7 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   score and completion (see _Benchmark rows come from one intermediate_); the
   enrollment spine for student attributes; `stg_google_sheets__dibels_bm_goals`
   by school, grade and season (left join, so goal columns are null until the BM
-  Goals paste lands); the ELA section for the teacher (left join).
+  Goals paste lands); the resolved section for the teacher (left join).
 - Worth knowing: PM columns are null here. The goal columns come only from the
   frozen BM Goals sheet; nothing on the dashboard reads the foundation goals
   sheet, which is why the BM goals process has two pastes.
@@ -675,8 +681,8 @@ off the gates, supply Not Tested.
 The dashboard's Benchmark rows read `int_assessments__benchmark_expected_tests`.
 It holds the enrollment filter, the gate join, the stint pick, the score and the
 roster join. The dashboard adds student attributes from the enrollment spine,
-the BM Goals sheet's columns, and the ELA teacher. A Benchmark fact can read the
-same model without reading an `rpt_`.
+the BM Goals sheet's columns, and the resolved section's teacher. A Benchmark
+fact can read the same model without reading an `rpt_`.
 
 A student holds one Benchmark sitting per window. When mCLASS holds sittings at
 two grades in one window, `int_amplify__benchmark_student_summary` keeps the

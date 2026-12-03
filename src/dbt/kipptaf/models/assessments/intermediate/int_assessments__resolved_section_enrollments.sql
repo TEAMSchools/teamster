@@ -254,6 +254,7 @@ select
     administration_period,
     subject_area,
     _dbt_source_project,
+    cc_dcid,
     cc_source_project,
     source_type,
     resolution_type,

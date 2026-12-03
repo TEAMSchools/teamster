@@ -440,16 +440,22 @@ slots), which proves the gate is innocent.
 
 ## The ELA schedule join: crosswalk, not title search; Miami's two sources
 
-All three dashboard branches take the teacher and section from
+The 2 PM branches take the teacher and section from
 `int_students__course_enrollments`, filtered to `core_subject = 'ELA'` and
-`rn_core_subject_year = 1`. `core_subject` comes from the course-subject
-crosswalk sheet, which also holds the Florida course codes. Do not replace it
-with a course-title search: ACCESS course titles shorten Language Arts to `LA`,
-so `LIKE '%LANG%'` misses them. Miami's schedule comes from Focus (Focus staff
-id) from AY2026 and from the frozen PowerSchool archive before that, so
-`teacherid` is not unique across regions. The `%SC%` section exclusion
-over-matches on that archive (a homeroom named after USC reads unscheduled),
-which is why Miami AY2024 has a lower `scheduled` rate.
+`rn_core_subject_year = 1`. The Benchmark branch takes the section from
+`int_assessments__resolved_section_enrollments` instead, joined on student,
+academic year, window, project and `source_type = 'dibels'`, so it matches the
+expectation bridges and the scores fact. Do not move it back to the primary ELA
+pick: Cube would then count a student under one teacher and the dashboard under
+another. The intermediate keeps the primary ELA join only for `is_scheduled`.
+`core_subject` comes from the course-subject crosswalk sheet, which also holds
+the Florida course codes. Do not replace it with a course-title search: ACCESS
+course titles shorten Language Arts to `LA`, so `LIKE '%LANG%'` misses them.
+Miami's schedule comes from Focus (Focus staff id) from AY2026 and from the
+frozen PowerSchool archive before that, so `teacherid` is not unique across
+regions. The `%SC%` section exclusion over-matches on that archive (a homeroom
+named after USC reads unscheduled), which is why Miami AY2024 has a lower
+`scheduled` rate.
 
 ## Slice on `expected_*`, never on a scores-side column
 
@@ -659,7 +665,7 @@ the aimline branch projects into it.
 The dashboard model's Benchmark rows read
 `int_assessments__benchmark_expected_tests`. Change Benchmark row logic there,
 not in the dashboard model, which only adds student attributes, the BM Goals
-columns and the ELA teacher.
+columns and the resolved section's teacher.
 
 Two things to keep when editing the intermediate:
 
