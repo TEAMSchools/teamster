@@ -20,6 +20,8 @@ with
             ce.enrollment_academic_year,
             ce.grade_level,
 
+            cast(null as date) as next_section_start,
+
             1 as tier,
 
             'subject_section' as resolution_type,
@@ -88,6 +90,8 @@ with
             ce.enrollment_academic_year,
             ce.grade_level,
 
+            cast(null as date) as next_section_start,
+
             2 as tier,
 
             'subject_section' as resolution_type,
@@ -124,6 +128,8 @@ with
             ce.enrollment_academic_year,
             ce.grade_level,
 
+            cast(null as date) as next_section_start,
+
             4 as tier,
 
             'homeroom' as resolution_type,
@@ -157,8 +163,9 @@ with
     ),
 
     -- tier 3: tested before the subject section started. Every same-subject
-    -- section starting after the anchor date in the score's year and region
-    next_sections as (
+    -- section starting after the anchor date in the score's year and region;
+    -- the ranking below takes the earliest
+    candidates_next_section as (
         select
             s.student_number,
             s.source,
@@ -173,12 +180,16 @@ with
 
             ce.cc_dcid,
             ce._dbt_source_project as cc_source_project,
-            ce.cc_dateenrolled,
             ce.cc_dateleft,
             ce.powerschool_school_id,
             ce.region,
             ce.enrollment_academic_year,
             ce.grade_level,
+            ce.cc_dateenrolled as next_section_start,
+
+            3 as tier,
+
+            'subject_section' as resolution_type,
         from scores_unresolved_dated as s
         inner join
             {{ ref("int_assessments__course_enrollments") }} as ce
@@ -188,43 +199,6 @@ with
             and s.score_academic_year = ce.enrollment_academic_year
             and s.anchor_date < ce.cc_dateenrolled
             and ce.cc_dcid is not null
-    ),
-
-    next_section_starts as (
-        select score_grain_key, min(cc_dateenrolled) as cc_dateenrolled,
-        from next_sections
-        group by score_grain_key
-    ),
-
-    -- the first of those sections; the ranking below breaks a same-day tie
-    candidates_next_section as (
-        select
-            n.student_number,
-            n.source,
-            n.canonical_assessment_id,
-            n.academic_year,
-            n.administration_period,
-            n.subject_area,
-            n._dbt_source_project,
-            n.source_type,
-            n.score_grain_key,
-            n.anchor_date,
-            n.cc_dcid,
-            n.cc_source_project,
-            n.cc_dateleft,
-            n.powerschool_school_id,
-            n.region,
-            n.enrollment_academic_year,
-            n.grade_level,
-
-            3 as tier,
-
-            'subject_section' as resolution_type,
-        from next_sections as n
-        inner join
-            next_section_starts as f
-            on n.score_grain_key = f.score_grain_key
-            and n.cc_dateenrolled = f.cc_dateenrolled
     ),
 
     all_candidates as (
@@ -248,16 +222,17 @@ with
     ),
 
     -- one section per score: prefer the subject section (tier 1), then the
-    -- same-discipline section (tier 2), then the next subject section (tier 3),
-    -- then homeroom as the last resort (tier 4), then the section that ends
-    -- latest among ties within a tier
+    -- same-discipline section (tier 2), then the next subject section (tier 3,
+    -- earliest start first), then homeroom as the last resort (tier 4), then
+    -- the section that ends latest among ties within a tier
     all_candidates_ranked as (
         select
             *,
 
             row_number() over (
                 partition by score_grain_key
-                order by tier asc, cc_dateleft desc, cc_dcid desc
+                order by
+                    tier asc, next_section_start asc, cc_dateleft desc, cc_dcid desc
             ) as rn,
         from all_candidates
     ),
