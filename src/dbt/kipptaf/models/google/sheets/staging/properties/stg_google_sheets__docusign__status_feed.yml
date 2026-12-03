@@ -35,6 +35,21 @@ models:
                   not the staff member, or a role name containing a comma. Check
                   the template's routing order in DocuSign; if the staff member
                   signs first, add the role here.
+      - name: sent_timestamp
+        data_type: timestamp
+        description: >-
+          Earliest timestamp the Zap recorded for the envelope, in UTC. The
+          sheet holds either 1 bare date-time or 1 ISO value per signer; both
+          are UTC.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+                description: >-
+                  The datetime column on the docusign_status_feed tab holds a
+                  value neither UTC format parses. Check the Zapier Zap's
+                  datetime field mapping; it must write YYYY-MM-DD HH:MM:SS or
+                  an ISO value ending in Z.
       - name: form_title
         data_type: string
         description: Envelope subject line, which names the form and period.
@@ -74,12 +89,6 @@ models:
       - name: approver_role
         data_type: string
         description: DocuSign role of signer 2. Null on single-signer forms.
-      - name: sent_timestamp
-        data_type: timestamp
-        description: >-
-          Earliest timestamp the Zap recorded for the envelope, in UTC. The
-          sheet holds either 1 bare date-time or 1 ISO value per signer; both
-          are UTC.
       - name: envelope_status
         data_type: string
         description: >-

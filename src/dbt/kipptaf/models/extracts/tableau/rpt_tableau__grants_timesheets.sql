@@ -1,4 +1,3 @@
--- trunk-ignore(sqlfluff/ST06): contract column order is mandated
 select
     envelope_id,
     form_title,
@@ -22,18 +21,7 @@ select
     location_clean_name,
     campus_name,
 
-    case
-        home_business_unit_name
-        when 'TEAM'
-        then 'TEAM Academy Charter School'
-        when 'KCNA'
-        then 'KIPP Cooper Norcross Academy'
-        when 'MIA'
-        then 'KIPP Miami'
-        when 'KNJ'
-        then 'KIPP TEAM and Family Schools Inc.'
-        else home_business_unit_name
-    end as home_business_unit_name,
+    home_business_unit_name,
     home_department_name,
     job_function,
     job_title,

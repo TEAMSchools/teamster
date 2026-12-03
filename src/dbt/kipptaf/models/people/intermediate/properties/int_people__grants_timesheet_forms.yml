@@ -54,7 +54,7 @@ models:
             contains_pii: true
       - name: home_business_unit_name
         data_type: string
-        description: Staff signer's home business unit code from the roster.
+        description: Staff signer's home legal entity name from the roster.
       - name: home_department_name
         data_type: string
         description: Staff signer's home department.
