@@ -585,6 +585,10 @@ any change in these numbers before reporting.
 - Students whose teacher changes when the dashboard moved to the resolver's
   section, AY2026: Camden 24, Miami 20, Newark 136, Paterson 16 (196). Across
   all years, 1,362 student-windows changed teacher.
+- Scored DIBELS student-windows with no section, after the dropped-section fix
+  in `base_powerschool__course_enrollments`: AY2023 14, AY2024 32, AY2025 23,
+  AY2026 0 (69). Before the fix, prod had 214. The rest are mid-year section
+  ends and Miami.
 
 The dashboard has no `_dbt_source_project` column. To reproduce a bridge
 `assessment_expectation_key` from it, use `concat('kipp', lower(region))` as the

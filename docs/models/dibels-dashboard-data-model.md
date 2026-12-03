@@ -907,9 +907,17 @@ A student expected for a Benchmark window with no section at any tier lands on
 have one, is in neither scores fact: `fct_assessment_scores_enrollment_scoped`
 needs a resolved section, and `fct_assessment_scores_student_scoped` holds no
 DIBELS rows. The dashboard counts these students Tested from the score; a count
-built on the marts counts them Not Tested. Each year has a few dozen to about a
-hundred such student-windows. Fixing it means routing sectionless DIBELS scores
-to the student-scoped scores fact.
+built on the marts counts them Not Tested.
+
+Most of these used to be students who withdrew or finished the year. PowerSchool
+marks every section a student leaves as dropped, including their last sections
+at withdrawal and at year end, so those students lost all their sections.
+`base_powerschool__course_enrollments` now keeps a dropped section that ends on
+the day the student leaves the school or after the calendar ends, unless the
+student has another enrollment in the same course that overlaps it. What remains
+is students whose sections end mid-year with nothing after them, and Miami,
+which this rule does not cover. Fixing those means routing sectionless DIBELS
+scores to the student-scoped scores fact.
 
 ```sql
 select count(*) as n_scored_sectionless,

@@ -689,12 +689,24 @@ A student the resolver gives no section goes on the student-scoped bridge. Its
 score is in no scores fact yet (_Known issues_ in the reference doc), so a mart
 count reads that student Not Tested.
 
+The resolver sees only sections that `base_powerschool__course_enrollments`
+keeps. PowerSchool marks every section a student leaves as dropped, final
+sections at withdrawal and year end included, and that package model decides
+which dropped sections still count. When many students with a DIBELS score land
+on the student-scoped bridge, check that rule before the resolver.
+
 ## A region goal is not a sum of school goals
 
 `fct_assessment_benchmark_goals` keeps the BM Goals sheet's region count as its
 own row. Never add school rows to get a region goal, and never "fix" a region
 row that differs from the sum of its schools: T&L sets the region goal on its
 own.
+
+The sheet repeats the region count on every school row. When those rows
+disagree, `int_assessments__benchmark_goal_counts_unpivot` drops that region
+goal on purpose, and the warn test
+`stg_google_sheets__dibels_bm_goals__region_counts_disagree` names the rows for
+T&L to fix. Do not pick one of the values instead.
 
 ## The roster and the Benchmark intermediate read enrollment live, the dashboard spine reads it nightly
 
