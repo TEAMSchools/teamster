@@ -19,7 +19,9 @@ models:
       Consumers read it two ways. The Benchmark branch of
       int_amplify__all_assessments takes the score rows whole. Both PM branches
       take one row per administration via rn_pm_eligibility, because eligibility
-      is a property of the student's composite and does not vary by measure.
+      is a property of the student's composite and does not vary by measure. The
+      participation roster takes one Composite row per student and year via
+      rn_measure_year.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           description: >-
@@ -46,6 +48,16 @@ models:
           = 'Composite' filter because a student can have measure rows and no
           composite, and a filter would drop them while a rank keeps them on
           their alphabetically first measure.
+      - name: rn_measure_year
+        data_type: int64
+        description: >
+          Ranks a student's rows for one measure across the year's benchmark
+          windows, latest sitting first -- by client_date, then by window (EOY
+          before MOY before BOY) when dates tie or are missing. Filter to 1 with
+          a measure_standard filter to take one row per student, year and
+          measure -- for example the year-level composite and probe-eligible
+          columns from the Composite row, which hold the same values on every
+          window's row.
       - name: overall_probe_eligible
         data_type: string
         description: >

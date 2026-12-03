@@ -107,6 +107,9 @@ adding a sibling.
 - Why: a dedup further down hides an upstream bug instead of fixing it.
 - Good: `dbt_utils.deduplicate` in a staging model over a source that resends
   rows.
+- Good: a source `int_` ranks its rows (`rn_measure_year`), and a domain `int_`
+  filters `rn_measure_year = 1`. A filter on an upstream `rn_` column is not a
+  pick.
 - Bad: `dbt_utils.deduplicate` on the PK at the end of a mart.
 - Enforced by: `dbt-layer-check` (lines the PR changes) errors on
   `dbt_utils.deduplicate`, `qualify row_number()`, or a `row_number()` alias the
@@ -167,6 +170,12 @@ exempt, because its star is the column superset and it rebuilds on its own.
 
 When 2 models both union regional datasets, add
 `a._dbt_source_project = b._dbt_source_project` to the join.
+
+A model unions regional datasets when it reads 2 or more district dbt projects,
+through a `sources-kipp*.yml` source or a district `union_relations`. A
+`_dbt_source_project` column alone does not make it one. The name is ambiguous:
+many models derive the column from a region name or a location crosswalk
+(amplify mClass), and the values match a real union's.
 
 - Why: ids repeat across regions; without it, rows match across regions.
 - Good:

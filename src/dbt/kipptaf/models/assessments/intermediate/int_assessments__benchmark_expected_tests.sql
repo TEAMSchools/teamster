@@ -8,12 +8,12 @@ with
             exitdate,
             region,
             schoolid,
-            school,
             grade_level,
-        from {{ ref("int_extracts__student_enrollments_subjects") }}
+
+            school_abbreviation as school,
+        from {{ ref("int_students__student_enrollments") }}
         where
-            iready_subject = 'Reading'
-            and is_self_contained is not true
+            is_self_contained is not true
             and not is_out_of_district
             and enroll_status in (0, 2, 3)
     ),

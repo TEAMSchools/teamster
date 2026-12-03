@@ -22,10 +22,8 @@ models:
       materialized: table
       meta:
         dagster:
-          # A nightly build after the enrollment spine's rebuild and ahead of
-          # the Literacy Dashboard's refresh. Those schedules live in
-          # int_extracts__student_enrollments_subjects.yml and
-          # models/exposures/tableau.yml. Not ahead of
+          # A nightly build ahead of the Literacy Dashboard's refresh, whose
+          # schedule lives in models/exposures/tableau.yml. Not ahead of
           # int_students__course_enrollments' own tick either, or is_scheduled
           # lags the dashboard by a build.
           automation_condition:
@@ -267,13 +265,12 @@ unit_tests:
       exit date, so the old stint wins.
     model: int_assessments__benchmark_expected_tests
     given:
-      - input: ref("int_extracts__student_enrollments_subjects")
+      - input: ref("int_students__student_enrollments")
         rows:
           - &stint_old
             academic_year: 2025
             region: Newark
             grade_level: 3
-            iready_subject: Reading
             is_self_contained: false
             is_out_of_district: false
             enroll_status: 0
