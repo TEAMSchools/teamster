@@ -308,14 +308,14 @@ The BM calculation fills the gap from EOY. `int_amplify__all_assessments` sets
 the NEXT one: a BOY row carries `MOY`, an MOY row carries `EOY`, an EOY row
 carries null. `rpt_gsheets__dibels_bm_goals_calculations` joins
 `a.benchmark_goal_season = f.period`, so a BOY row needs an MOY foundation goal.
-Its `foundation_goals_by_season` CTE adds an MOY copy of the EOY goal for every
-(year, region, grade, population, goal type) that has no MOY row of its own, so
-grades 6-8 at BOY are measured against their EOY goal. K-5 are untouched: they
-carry a real MOY goal.
+It reads `int_assessments__benchmark_goals`, which adds an MOY copy of the EOY
+goal for every (year, region, grade, population, goal type) that has no MOY row
+of its own, so grades 6-8 at BOY are measured against their EOY goal. K-5 are
+untouched: they carry a real MOY goal.
 
 Consequence for the rollover: a year's first BM Goals paste covers K-8. Before
-that CTE (commit `b9c2f814fc`, 2026-09-14) it covered K-5 only, so compare a
-region's paste date with that date. The AY2026 rows were replaced in full on
+that fallback (commit `b9c2f814fc`, 2026-09-14) it covered K-5 only, so compare
+a region's paste date with that date. The AY2026 rows were replaced in full on
 2026-09-15, after the change (`goal-setting.md` records why) (measured
 2026-09-14: 49 rows, BOY, grades 0-5, 16 schools), so a BOY paste taken before
 the change is missing 6-8 by design, not from a broken foundation paste.

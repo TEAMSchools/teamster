@@ -426,8 +426,9 @@ group check groups by the group key.
   ticketed test (#5558) is one of these, on the earliest model that can route
   its ticket; until its runbook meta lands, it carries `TODO(#5558): runbook`.
   Set `error` on a gate, on a proof test, and on every test of the model's own
-  logic. A new `error` test that fails in prod lands as `warn` with a `TODO(#N)`
-  and flips once its query returns 0 rows.
+  logic. A new `error` test that fails on the branch build (_Tests on marts and
+  `rpt_` models_) lands as `warn` with a `TODO(#N)` and flips once its query
+  returns 0 rows.
 - Intermediate tests may omit the override where a warning is acceptable. A
   warning is not acceptable on the uniqueness test `.claude/rules/dbt-models.md`
   requires: it is the model's grain backstop, so set `error`, with the
@@ -454,7 +455,10 @@ the build or moves somewhere it can be acted on.
 
 Until a folder has its own `+severity: error` block in `dbt_project.yml`, set
 `config: severity: error` on each new test there. An `error` test lands only
-after its query returns 0 rows in prod.
+after it returns 0 rows on this branch's build of the model over prod data: a
+`--defer --favor-state` dev build that selects the model. The prod relation
+still runs main's SQL, so a prod failure that this branch's SQL fixes is not a
+reason to land `warn`.
 
 Sort each test by what it guards:
 
