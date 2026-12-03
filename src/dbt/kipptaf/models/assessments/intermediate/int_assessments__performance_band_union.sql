@@ -16,6 +16,8 @@ with
 
             -- numeric in staging; retyping it there would touch every consumer
             cast(label_number as int64) as band_number,
+            -- Illuminate bands carry no level label
+            cast(null as bool) as is_level_2,
         from {{ ref("int_illuminate__performance_band_sets") }}
 
         union all
@@ -28,6 +30,7 @@ with
             'apex' as `source`,
 
             label_number as band_number,
+            is_level_2,
         from {{ ref("int_focus__apex_band_levels") }}
     ),
 
@@ -37,6 +40,7 @@ with
             b.performance_band_set_id,
             b.band_number,
             b.is_mastery,
+            b.is_level_2,
 
             min(if(b.is_mastery, b.band_number, null)) over w_set
             as mastery_band_number,
@@ -57,8 +61,12 @@ with
             coalesce(
                 is_mastery = (band_number >= mastery_band_number)
                 and band_number = cut_rank
-                -- 3+ so Approaching and Far Below never share a band
-                and mastery_band_number >= 3,
+                -- 3+ and no Level 2 band 1, so Approaching and Far Below never
+                -- share a band
+                and mastery_band_number >= 3
+                and (band_number > 1 or is_level_2 is not true)
+                -- a Focus set needs a Level 2 band directly below mastery
+                and (band_number != mastery_band_number - 1 or is_level_2 is not false),
                 false
             ) as is_band_valid,
         from set_attributes
@@ -89,7 +97,10 @@ select
         then null
         when band_number >= mastery_band_number
         then 'At/Above'
-        when band_number = mastery_band_number - 1
+        when is_level_2
+        then 'Approaching'
+        -- Illuminate: the band directly below mastery
+        when is_level_2 is null and band_number = mastery_band_number - 1
         then 'Approaching'
         else 'Below'
     end as mastery_level,

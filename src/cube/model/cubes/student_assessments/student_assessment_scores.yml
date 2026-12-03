@@ -161,10 +161,11 @@ cubes:
 
       - name: mastery_level
         description: >-
-          The band's level relative to its set's mastery band, the same on every
-          set. At/Above is the mastery band and every band above it; Approaching
-          is the band directly below the mastery band; Below is every band under
-          that. Illuminate and Focus Assessments only; null for every other
+          The band's level relative to its set's mastery band. At/Above is the
+          mastery band and every band above it; Approaching is every band below
+          it labeled Level 2 on a Focus Assessments set, or the band directly
+          below the mastery band on an Illuminate set; Below is every other
+          band. Illuminate and Focus Assessments only; null for every other
           source, for not-taken rows, and when the band set's setup breaks the
           rule's assumptions.
         sql: "{CUBE}.mastery_level"
