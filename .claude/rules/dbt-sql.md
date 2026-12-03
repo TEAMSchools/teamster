@@ -175,15 +175,19 @@ join's `on`, for an `inner join` as well as a `left join`. Exception: a
 
 #### S12. `distinct` only for grain projection, as a last resort
 
-To take 1 row per key, filter an upstream `rn_` column at that grain. When none
-exists and the upstream is a `stg_` or source `int_`, add the `rn_` column there
-(A5). Use `distinct` only when neither works: for a grouping with no aggregate,
-or when every column is fixed by the partition key. Annotate it
-`grain projection, not dup-masking`. Never use it to hide duplicates.
+To get 1 row per key, read a model that is already at that grain. When none
+exists, filter an upstream `rn_` column at that grain, or add one to the
+upstream `stg_` or source `int_` (A5). Use `distinct` only when none of these
+works: for a grouping with no aggregate, or when every column is fixed by the
+partition key. Annotate it `grain projection, not dup-masking`. Never use it to
+hide duplicates.
 
-- Why: a masking `distinct` hides which row was meant, and a projecting one
-  silently fans out when someone adds a column that varies within the key.
-- Good: `where rn_year = 1` on the enrollment model's own rank.
+- Why: a model at the grain states the grain; a rank or a `distinct` reshapes a
+  finer one and depends on rows the reader never sees. A masking `distinct`
+  hides which row was meant, and a projecting one silently fans out when someone
+  adds a column that varies within the key.
+- Good: join the model whose grain is the key; failing that, `where rn_year = 1`
+  on the enrollment model's own rank.
 - Bad: `select distinct *` after a join that fans out; `select distinct` over a
   source `int_` that could carry the rank.
 - Enforced by: review.
@@ -354,13 +358,14 @@ validation/profiling goes through BigQuery MCP, not `dbt show`.
   make it obvious. Never `distinct` when a projected column varies within the
   partition (`min()`, `first_value()`) — use `dbt_utils.deduplicate()` (see _Row
   picking, dedup & surrogate keys_) in `stg_`/source `int_` (A5); further down,
-  fix the grain upstream instead. Check the upstream's `rn_*` columns first
-  (`rn_year` on the enrollment models) and filter on one at the grain you want,
-  even if you select only key columns. When none fits, add one to the upstream
-  `stg_` or source `int_` before reaching for `distinct`, even though editing a
-  widely read upstream widens CI's `state:modified+`. Once a non-key column is
-  added, a `distinct` returns one row per stint again, and a later dedup on the
-  old key then picks among them unpredictably.
+  fix the grain upstream instead. First look for a model already at the grain
+  you want. Then check the upstream's `rn_*` columns (`rn_year` on the
+  enrollment models) and filter on one at that grain, even if you select only
+  key columns. When none fits, add one to the upstream `stg_` or source `int_`
+  before reaching for `distinct`, even though editing a widely read upstream
+  widens CI's `state:modified+`. Once a non-key column is added, a `distinct`
+  returns one row per stint again, and a later dedup on the old key then picks
+  among them unpredictably.
 - S12: the annotation is a claim to verify before you write it, not a label.
   Query the CTE's input and show that rows repeat on the named key and that
   every projected column is constant within it. Nothing repeats: the `distinct`
