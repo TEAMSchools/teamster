@@ -67,20 +67,6 @@ with
             measure_standard_level
     ),
 
-    -- grain projection, not dup-masking: the 4 columns are constant per student
-    -- and year on Composite rows
-    benchmark_composites as (
-        select distinct
-            student_number,
-            academic_year,
-            boy_composite,
-            moy_composite,
-            boy_probe_eligible,
-            moy_probe_eligible,
-        from {{ ref("int_amplify__benchmark_student_summary") }}
-        where measure_standard = 'Composite'
-    ),
-
     students as (
         select
             se.academic_year,
@@ -97,9 +83,11 @@ with
             coalesce(b.moy_composite, 'No Test') as dibels_moy_composite,
         from {{ ref("int_students__student_enrollments") }} as se
         left join
-            benchmark_composites as b
+            {{ ref("int_amplify__benchmark_student_summary") }} as b
             on se.student_number = b.student_number
             and se.academic_year = b.academic_year
+            and b.measure_standard = 'Composite'
+            and b.rn_measure_year = 1
         where se.enroll_status in (0, 2, 3) and se.grade_level <= 8
     ),
 

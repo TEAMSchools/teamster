@@ -240,4 +240,10 @@ select
         order by (measure_standard = 'Composite') desc, measure_standard
     ) as rn_pm_eligibility,
 
+    -- one row per student per measure per year: the latest sitting
+    row_number() over (
+        partition by academic_year, student_number, measure_standard
+        order by client_date desc, `period` desc
+    ) as rn_measure_year,
+
 from custom_composite_labels

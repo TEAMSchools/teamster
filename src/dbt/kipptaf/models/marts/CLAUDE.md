@@ -48,8 +48,9 @@ null hash inputs that surrogate-key into placeholder hashes, and no mart test
 catches the orphan.
 
 If the parent has more rows than the key needs (e.g. several stints per
-student), project it to the hash inputs with a grain-projection `distinct` in a
-CTE before the join (S12), rather than deduping the output (A5).
+student), filter it on its `rn_*` column at the key's grain before the join
+(S12), rather than deduping the output (A5). A grain-projection `distinct` in a
+CTE is the last resort.
 
 ## BigQuery reserved identifiers
 
