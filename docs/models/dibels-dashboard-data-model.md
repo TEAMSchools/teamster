@@ -736,16 +736,17 @@ Three marts carry the Benchmark expectations and goals for Cube. They read the
 same intermediate as the dashboard, so a student expected on the dashboard is
 expected in the marts.
 
-| Mart                                               | One row per                                                          | What it gives                                                          |
-| -------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `bridge_assessment_expectations_enrollment_scoped` | Student and Benchmark window, for a student with a resolved section  | The section enrollment the window is reported under, and `grade_level` |
-| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section | The student, and `grade_level`                                         |
-| `fct_assessment_goals`                             | Administration, school or region, grade, student group and goal type | Students needed At or Above Benchmark, from the BM Goals sheet         |
+| Mart                                               | One row per                                                          | What it gives                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `bridge_assessment_expectations_enrollment_scoped` | Student and Benchmark window, for a student with a resolved section  | The section enrollment the window is reported under            |
+| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section | The student                                                    |
+| `fct_assessment_goals`                             | Administration, school or region, grade, student group and goal type | Students needed At or Above Benchmark, from the BM Goals sheet |
 
-DIBELS rows on the bridges are the ones with a `grade_level`; internal
-assessment rows leave it null. A window lands on one bridge or the other, never
-both. The section is the one `int_assessments__resolved_section_enrollments`
-picks, the same section the scores fact and the dashboard's teacher use.
+DIBELS rows on the bridges are the ones whose administration's assessment has
+`type = 'dibels'` in `dim_assessments`. A window lands on one bridge or the
+other, never both. The section is the one
+`int_assessments__resolved_section_enrollments` picks, the same section the
+scores fact and the dashboard's teacher use.
 
 A region goal is the sheet's own value. It is not the sum of the region's school
 goals, so a region total never comes from adding school rows. A school row

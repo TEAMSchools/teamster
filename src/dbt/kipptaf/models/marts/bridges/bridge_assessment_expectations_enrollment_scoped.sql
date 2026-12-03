@@ -39,12 +39,7 @@ with
     ),
 
     dibels_windows as (
-        select
-            student_number,
-            academic_year,
-            _dbt_source_project,
-            expected_test,
-            grade_level,
+        select student_number, academic_year, _dbt_source_project, expected_test,
         from {{ ref("int_assessments__benchmark_expected_tests") }}
         where rn_student_window = 1
     ),
@@ -56,7 +51,6 @@ with
             w.academic_year,
             w._dbt_source_project,
             w.expected_test,
-            w.grade_level,
 
             rs.section_enrollment_id,
             rs.section_enrollment_source_project,
@@ -98,8 +92,6 @@ select
             "null",
         )
     }} as assessment_administration_key,
-
-    cast(null as int64) as grade_level,
 from expectations
 
 union all
@@ -135,6 +127,4 @@ select
             "null",
         )
     }} as assessment_administration_key,
-
-    grade_level,
 from dibels_expectations
