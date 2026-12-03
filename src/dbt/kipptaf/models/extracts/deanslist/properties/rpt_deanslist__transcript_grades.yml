@@ -1,25 +1,97 @@
 models:
   - name: rpt_deanslist__transcript_grades
+    description: >-
+      DeansList transcript course grades, one row per student, academic year,
+      school, course number, and course name. Rows come from every stored Y1
+      grade not excluded from transcripts, plus the current year's in-progress
+      Y1 grade for each course of a student in grade 5 or up. When a course has
+      both, the stored grade wins. The DeansList annual extract sends this model
+      (`extracts/config/deanslist-annual.yaml`).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - academic_year
+              - schoolname
+              - course_number
+              - course_name
     columns:
       - name: student_number
         data_type: int64
+        description: PowerSchool student number.
+        data_tests:
+          - not_null
+        config:
+          meta:
+            contains_pii: true
       - name: schoolid
         data_type: int64
+        description: PowerSchool school ID of the school that gave the grade.
       - name: academic_year
         data_type: int64
+        description:
+          Academic year of the grade, named for its fall year (2026 is 2026-27).
       - name: course_number
         data_type: string
+        description:
+          PowerSchool course number. Null on some stored grades, mostly from
+          schools outside the network.
       - name: course_name
         data_type: string
+        description: Course name.
       - name: credit_hours
         data_type: float64
+        description:
+          Earned credit hours on a stored grade. Potential credit hours on an
+          in-progress grade.
+        config:
+          meta:
+            contains_pii: true
       - name: y1_grade_percent
         data_type: float64
+        description:
+          Y1 percent grade. Final on a stored grade. On an in-progress grade,
+          the running Y1 through the current term, so it changes as each term
+          adds grades.
+        config:
+          meta:
+            contains_pii: true
       - name: y1_grade_letter
         data_type: string
+        description: Y1 letter grade, with the same timing as y1_grade_percent.
+        config:
+          meta:
+            contains_pii: true
+      - name: mid_year_grade_percent
+        data_type: float64
+        description:
+          Y1 percent grade as of the end of Q2, on in-progress rows. It reads
+          live grades until Q2 is stored and then the stored Q2 grade, so it
+          stops changing when Q2 ends. Null on stored rows, whose y1 columns
+          hold the grade that the projected mid-year GPA counts, and on courses
+          with no Q2 term.
+        config:
+          meta:
+            contains_pii: true
+      - name: mid_year_grade_letter
+        data_type: string
+        description:
+          Y1 letter grade as of the end of Q2, with the same timing as
+          mid_year_grade_percent.
+        config:
+          meta:
+            contains_pii: true
       - name: term
         data_type: string
+        description: Store code of the grade, always Y1.
       - name: schoolname
         data_type: string
+        description:
+          Name of the school that gave the grade. KIPP Newark Collegiate Academy
+          is shortened to Newark Collegiate Academy.
       - name: is_stored
         data_type: int64
+        description:
+          1 for a stored grade, 0 for an in-progress grade from the current
+          year.
