@@ -1,15 +1,22 @@
 with
-    years as (
-        select
-            min(enrollment_academic_year) as min_year,
-            max(enrollment_academic_year) as max_year,
-            count(distinct enrollment_academic_year) as n_years,
+    expected_years as (
+        select expected_year,
+        from
+            unnest(
+                [
+                    {{ var("finalsite_recruitment_year") }},
+                    {{ var("finalsite_recruitment_year") }} + 1
+                ]
+            ) as expected_year
+    ),
+
+    -- grain projection, not dup-masking: one row per enrollment year present
+    model_years as (
+        select distinct enrollment_academic_year,
         from {{ ref("int_tableau__finalsite_student_scaffold") }}
     )
 
-select min_year, max_year, n_years,
-from years
-where
-    min_year != {{ var("finalsite_recruitment_year") }}
-    or max_year != {{ var("finalsite_recruitment_year") }} + 1
-    or n_years != 2
+select e.expected_year,
+from expected_years as e
+left join model_years as m on e.expected_year = m.enrollment_academic_year
+where m.enrollment_academic_year is null

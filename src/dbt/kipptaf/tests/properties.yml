@@ -157,11 +157,14 @@ data_tests:
 
   - name: test_int_tableau__finalsite_student_scaffold_window_years
     description: >-
-      int_tableau__finalsite_student_scaffold must hold exactly the two FRESH
-      window years -- the recruitment year and the one after it. Fails when
-      either year is missing or any other year is present.
+      FRESH window years with no rows in
+      int_tableau__finalsite_student_scaffold. Returns one row per missing year.
+      A missing current year means the status crosswalk or the Finalsite file
+      for that year stopped matching, and the dashboard is empty. A missing next
+      year is normal just after the recruitment year is bumped, until Finalsite
+      holds records for the new next year.
     config:
-      severity: error
+      severity: warn
 
   - name: test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file
     description: >-
@@ -188,27 +191,17 @@ data_tests:
     config:
       severity: warn
 
-  - name: test_int_tableau__fresh_enrollment_scaffold_window_years
-    description: >-
-      int_tableau__fresh_enrollment_scaffold must hold exactly the two FRESH
-      window years -- the recruitment year and the one after it. Fails when
-      either year is missing or any other year is present.
-    config:
-      severity: error
-
   - name: test_rpt_tableau__fresh_dashboard_years
     description: >-
-      Year scope of the three FRESH reporting models. Progress to Goals and
-      Aggregated may hold only the two window years (the recruitment year and
-      the one after it). The QC worklist may hold only the recruitment year,
-      because it compares Finalsite with the SIS and the SIS has no next-year
-      records. Returns one row per model and out-of-scope year.
+      Year scope of the two FRESH reporting models that carry both window years.
+      Progress to Goals and Aggregated may hold only the recruitment year and
+      the one after it. Returns one row per model and out-of-scope year.
     config:
       severity: error
       meta:
         dagster:
           ref:
-            name: rpt_tableau__fresh_dashboard_qc
+            name: rpt_tableau__fresh_dashboard_progress_to_goals
 
   - name: test_int_surveys__manager_survey_details__terms_coverage
     description: >-

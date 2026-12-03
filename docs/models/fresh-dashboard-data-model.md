@@ -338,11 +338,11 @@ April, schools fill open seats for this year while they enroll students for next
 year, so SRE and school operations need both counts, kept apart by
 `enrollment_academic_year`. Nothing else defines the window, and every FRESH
 site that needs it reads the var. The window slides when the var is bumped, and
-the bump drops the oldest year from the dashboard. Three tests hold the window
-in place: `test_int_tableau__fresh_enrollment_scaffold_window_years`,
-`test_int_tableau__finalsite_student_scaffold_window_years` and
-`test_rpt_tableau__fresh_dashboard_years`, which also keeps the QC worklist on
-the recruitment year.
+the bump drops the oldest year from the dashboard. Two tests watch the window:
+`test_int_tableau__finalsite_student_scaffold_window_years` (warn) lists a
+window year with no students, and `test_rpt_tableau__fresh_dashboard_years`
+(error) fails if Progress to Goals or Aggregated holds a year outside it. The QC
+worklist filters to the recruitment year in its own SQL.
 
 The var is separate from `current_academic_year` because Finalsite can carry two
 academic years of live student data at once, and students and regions roll over

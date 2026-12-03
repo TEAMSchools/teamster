@@ -107,7 +107,8 @@ with
        grain projection: school and region are attributes of schoolid,
        school_level is a pure function of grade_level, and the rest are
        literals -- so every selected column is functionally determined by
-       (region, schoolid, grade_level); not a mask for upstream duplicates. */
+       (enrollment_academic_year, region, schoolid, grade_level); not a mask
+       for upstream duplicates. */
     finalsite_new as (
         select distinct
             u.enrollment_academic_year,

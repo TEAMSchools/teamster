@@ -53,7 +53,7 @@ with
             ) as school,
 
             first_value(r.detailed_status) over (
-                partition by r.finalsite_enrollment_id
+                partition by r.finalsite_enrollment_id, r.enrollment_academic_year
                 order by r.status_start_date desc, r.status_order desc
             ) as latest_status,
 
@@ -95,7 +95,7 @@ with
             latest_status,
 
             max(status_start_date) over (
-                partition by finalsite_id, status_group_value
+                partition by finalsite_id, enrollment_academic_year, status_group_value
             ) as grouped_status_start_date,
 
         from latest_status_calc
@@ -105,7 +105,7 @@ with
         {{
             dbt_utils.deduplicate(
                 relation="start_dates",
-                partition_by="finalsite_id, grouped_status",
+                partition_by="finalsite_id, enrollment_academic_year, grouped_status",
                 order_by="grouped_status_start_date desc",
             )
         }}
@@ -220,7 +220,7 @@ with
             grouped_status_start_date,
 
             lead(grouped_status_start_date, 1, current_date('America/New_York')) over (
-                partition by finalsite_id
+                partition by finalsite_id, enrollment_academic_year
                 order by grouped_status_start_date asc, grouped_status_order asc
             ) as grouped_status_end_date,
 

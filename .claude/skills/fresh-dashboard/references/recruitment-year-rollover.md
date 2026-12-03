@@ -105,11 +105,10 @@ the var plus one) unless noted:
   recruitment year only.
 - `test_int_finalsite__status_order_matches_crosswalk_ranking`:
   `crosswalk_ranking`, the recruitment year only.
-- `test_int_finalsite__status_report_unpivot_window_year_newer_file`,
-  `test_int_tableau__fresh_enrollment_scaffold_window_years`,
+- `test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file`,
+  `test_int_finalsite__status_report_unpivot_window_year_school_unmapped`,
   `test_int_tableau__finalsite_student_scaffold_window_years`, and
-  `test_rpt_tableau__fresh_dashboard_years` (whose QC branch is the recruitment
-  year only).
+  `test_rpt_tableau__fresh_dashboard_years`.
 
 Confirm none reverted to a literal:
 
@@ -125,7 +124,8 @@ The ad hoc queries in this skill cannot read the var; substitute the year.
 uv run dbt build \
   --select int_tableau__fresh_enrollment_scaffold+ int_tableau__finalsite_student_scaffold+ \
     test_int_finalsite__status_order_matches_crosswalk_ranking \
-    test_int_finalsite__status_report_unpivot_window_year_newer_file \
+    test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file \
+    test_int_finalsite__status_report_unpivot_window_year_school_unmapped \
   --project-dir src/dbt/kipptaf \
   --target dev \
   --defer \
