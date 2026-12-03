@@ -18,6 +18,7 @@ anyone trusts it.
 - The PM branches cannot match prod's row count, and should not
 - A student's two grade columns can disagree -- known, and not fixable
 - A stale dev relation will hide a filter you removed
+- Comparing two builds: one roster row can flip, and one query cannot hold both
 
 ## Explain a gap before reporting it
 
@@ -307,14 +308,14 @@ The BM calculation fills the gap from EOY. `int_amplify__all_assessments` sets
 the NEXT one: a BOY row carries `MOY`, an MOY row carries `EOY`, an EOY row
 carries null. `rpt_gsheets__dibels_bm_goals_calculations` joins
 `a.benchmark_goal_season = f.period`, so a BOY row needs an MOY foundation goal.
-Its `foundation_goals_by_season` CTE adds an MOY copy of the EOY goal for every
-(year, region, grade, population, goal type) that has no MOY row of its own, so
-grades 6-8 at BOY are measured against their EOY goal. K-5 are untouched: they
-carry a real MOY goal.
+It reads `int_assessments__benchmark_goals`, which adds an MOY copy of the EOY
+goal for every (year, region, grade, population, goal type) that has no MOY row
+of its own, so grades 6-8 at BOY are measured against their EOY goal. K-5 are
+untouched: they carry a real MOY goal.
 
 Consequence for the rollover: a year's first BM Goals paste covers K-8. Before
-that CTE (commit `b9c2f814fc`, 2026-09-14) it covered K-5 only, so compare a
-region's paste date with that date. The AY2026 rows were replaced in full on
+that fallback (commit `b9c2f814fc`, 2026-09-14) it covered K-5 only, so compare
+a region's paste date with that date. The AY2026 rows were replaced in full on
 2026-09-15, after the change (`goal-setting.md` records why) (measured
 2026-09-14: 49 rows, BOY, grades 0-5, 16 schools), so a BOY paste taken before
 the change is missing 6-8 by design, not from a broken foundation paste.
@@ -547,3 +548,22 @@ Watch for orphaned relations from renames too -- `__dibels__` (double
 underscore) renames left single-underscore copies of both by-levels models in
 the dev and PR schemas. They resolve, they hold stale data, and nothing points
 at them.
+
+## Comparing two builds: one roster row can flip, and one query cannot hold both
+
+Two things look like a regression in a dev-versus-prod comparison and are not.
+
+One roster row can differ between two reads of the same data. The roster keeps
+one row per round with a pick ordered by exit date only, and its join to
+`int_amplify__all_assessments` is at measure grain. When that model carries two
+different `actual_row_count` values inside one round, the surviving value is
+arbitrary. Before tracing a lone `actual_row_count` or `round_test_status`
+difference, run the query under _The roster's actual count is arbitrary_ in the
+reference document's _Known issues_. A student it returns is this case.
+
+A query that references `rpt_tableau__dibels_dashboard` twice fails with "query
+is too complex", so a full join or `except` between two builds will not run. Run
+one query per build and compare a row fingerprint by `model_type` and
+`academic_year`: `sum(cast(farm_fingerprint(to_json_string(t)) as bignumeric))`.
+Equal sums with equal row counts mean identical rows. To narrow a difference,
+repeat it with the suspect students filtered out of both builds.

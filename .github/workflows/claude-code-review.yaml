@@ -45,7 +45,7 @@ jobs:
 
       - name: Run Claude Code Review
         id: claude-review
-        uses: anthropics/claude-code-action@4fa93a88de49bbef68b10eb15aabedf28ca0e1ed # v1.0.271
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
@@ -96,6 +96,13 @@ jobs:
             adds; an edge the model already had is known backlog. Apply A11 only
             to a folder the PR adds, and A7 only to an entity that already has a
             key macro under src/dbt/kipptaf/macros/.
+
+            If the PR makes a data model owner decision, as defined under "Data
+            model owner decisions" in .claude/rules/dbt-architecture.md, add a
+            "Needs data model owner" note listing each choice, in the top
+            summary after the verdict, not in the fold-out. It is not a finding:
+            give it no severity, do not ask for a change, and do not let it
+            change the verdict.
 
             For a model the PR adds, an rpt_ model it modifies, or a properties
             file whose tests it changes, also read .claude/rules/dbt-models.md

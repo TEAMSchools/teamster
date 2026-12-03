@@ -57,13 +57,16 @@ models:
         description: >-
           Date the student entered the section; for ES Writing rows, the
           student's school entry date.
-      - name: cc_dateleft
+      - name: exit_date
         data_type: date
         description: >-
-          End of the section enrollment window. The course enrollment's
-          exit_date, which is cc_dateleft on PowerSchool rows and the departure
-          or scheduled term end on Focus rows, so it is never null on an open
-          Focus section. For ES Writing rows, the student's school exit date.
+          First day the student is no longer in the section, so a date is in the
+          window when `date >= cc_dateenrolled and date < exit_date`. The course
+          enrollment's SIS-neutral exit_date, never null on an open Focus
+          section. For ES Writing rows, the student's school exit date.
+        config:
+          meta:
+            source_column: int_students__course_enrollments.exit_date
       - name: subject_area
         data_type: string
         description: >-
@@ -209,7 +212,7 @@ unit_tests:
         - {
             student_number: 11,
             courses_credittype: null,
-            cc_dateleft: 2026-12-18,
+            exit_date: 2026-12-18,
             subject_area: Text Study,
             discipline: ELA,
             subject_or_course_key: Text Study,
@@ -218,7 +221,7 @@ unit_tests:
         - {
             student_number: 11,
             courses_credittype: HR,
-            cc_dateleft: 2026-12-18,
+            exit_date: 2026-12-18,
             subject_area: null,
             discipline: null,
             subject_or_course_key: HR6,
