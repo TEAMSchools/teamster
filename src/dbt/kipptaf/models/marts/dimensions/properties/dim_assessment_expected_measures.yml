@@ -1,0 +1,109 @@
+models:
+  - name: dim_assessment_expected_measures
+    description: >-
+      The measures a benchmark administration expects of a grade. One row per
+      administration, grade level and measure. A student met a round when they
+      have a score for every measure expected of their grade, or a Composite
+      score. response_type and response_type_code match the columns of the same
+      name on the assessment scores facts, so a score row joins the measure it
+      answers. Covers DIBELS.
+    config:
+      materialized: table
+      meta:
+        dagster:
+          # Cron table instead of an eager view — rationale and tick choice
+          # in fct_assessment_scores_enrollment_scoped. Refs #4821
+          automation_condition:
+            cron_schedule: 30 0,10,13,15,17 * * *
+    columns:
+      - name: assessment_expected_measure_key
+        data_type: string
+        description: Surrogate key. Primary key.
+        constraints:
+          - type: primary_key
+            warn_unsupported: false
+            warn_unenforced: false
+        data_tests:
+          - unique:
+              config:
+                severity: error
+
+      - name: assessment_administration_key
+        data_type: string
+        description: FK to dim_assessment_administrations.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_assessment_administrations')
+              to_columns: [assessment_administration_key]
+
+      - name: grade_level
+        data_type: int64
+        description: >-
+          Grade level (0 is kindergarten) the measure is expected of. Joins the
+          grade_level of the assessment expectation bridges.
+
+      - name: measure
+        data_type: string
+        description: >-
+          The expected measure, such as Composite, Reading Fluency (ORF) or
+          Letter Names (LNF).
+
+      - name: measure_code
+        data_type: string
+        description: Short code of the expected measure, such as ORF or NWF.
+
+      - name: measure_name
+        data_type: string
+        description: Name of the expected measure.
+
+      - name: response_type
+        data_type: string
+        description: >-
+          overall for the Composite, group for every other measure. Matches
+          response_type on the assessment scores facts.
+
+      - name: response_type_code
+        data_type: string
+        description: >-
+          The measure for a group row; null for the Composite. Matches
+          response_type_code on the assessment scores facts.
+
+unit_tests:
+  - name: test_dim_assessment_expected_measures_response_mapping
+    description:
+      The Composite maps to the scores facts' overall row with no code; any
+      other measure maps to a group row coded with the measure. The intermediate
+      holds one row per student, so 2 students expecting the same measure give 1
+      row.
+    model: dim_assessment_expected_measures
+    given:
+      - input: ref('int_assessments__benchmark_expected_tests')
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'kippnewark' as _dbt_source_project,
+            'BOY' as expected_test,
+            2 as grade_level,
+            'Composite' as expected_measure_standard,
+            'Composite' as expected_measure_name_code,
+            'Composite' as expected_measure_name
+          union all
+          select 2026, 'kippnewark', 'BOY', 2, 'Composite', 'Composite', 'Composite'
+          union all
+          select
+            2026, 'kippnewark', 'BOY', 2, 'Reading Fluency (ORF)', 'ORF',
+            'Oral Reading Fluency'
+    expect:
+      rows:
+        - {
+            measure: Composite,
+            response_type: overall,
+            response_type_code: null,
+          }
+        - {
+            measure: Reading Fluency (ORF),
+            response_type: group,
+            response_type_code: Reading Fluency (ORF),
+          }

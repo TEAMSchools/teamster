@@ -12,6 +12,7 @@ exposures:
       - ref("bridge_survey_questions")
       - ref("dim_assessment_administrations")
       - ref("dim_assessment_comparisons")
+      - ref("dim_assessment_expected_measures")
       - ref("dim_assessment_goals")
       - ref("dim_assessment_module_goal_rules")
       - ref("dim_assessments")
