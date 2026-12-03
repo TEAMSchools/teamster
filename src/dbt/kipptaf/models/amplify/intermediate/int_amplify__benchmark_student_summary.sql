@@ -243,7 +243,7 @@ select
     -- one row per student per measure per year: the latest sitting
     row_number() over (
         partition by academic_year, student_number, measure_standard
-        order by client_date desc, `period` desc
+        order by client_date desc, round_number desc
     ) as rn_measure_year,
 
 from custom_composite_labels
