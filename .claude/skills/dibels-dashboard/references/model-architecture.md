@@ -672,8 +672,10 @@ Models in the family read enrollment from different places:
 | `int_assessments__benchmark_expected_tests` | `int_students__student_enrollments`, read at its 04:00 build          |
 
 The spine is built from that same enrollment model through left joins only, with
-no filter on enrollment rows. So a stint that differs between them changed after
-the spine's last rebuild. Nothing else can make them differ.
+no filter on enrollment rows. It reads it through
+`int_extracts__student_enrollments`, a table rebuilt hourly. So a stint that
+differs between them changed after the hourly build that fed the spine's last
+rebuild, up to an hour before 01:00. Nothing else can make them differ.
 
 **Do not move the roster or the intermediate back onto the spine.** Both
 criteria models read the roster, and the DIBELS marts will read the criteria

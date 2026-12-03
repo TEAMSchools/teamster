@@ -691,10 +691,10 @@ than the enrolled grade keeps that score.
   student's DIBELS composites and eligibility.
 - `int_students__student_enrollments`: enrollment for the participation roster
   and `int_assessments__benchmark_expected_tests`, read live. The spine is built
-  from it, so they differ only by what changed since the spine's last rebuild.
-  Neither may read the spine: the DIBELS marts will read them, directly or
-  through the criteria models, and a mart may not reach an `int_extracts__`
-  model.
+  from it, through an hourly enrollment table, so they differ only by what
+  changed since the hourly build that fed the spine's last rebuild. Neither may
+  read the spine: the DIBELS marts will read them, directly or through the
+  criteria models, and a mart may not reach an `int_extracts__` model.
 - `stg_google_sheets__reporting__terms`: Benchmark and PM round windows, and
   sight words term names.
 - `int_students__calendar_day`: in-session days, from PowerSchool for NJ and
