@@ -18,7 +18,12 @@ models:
       Science, or Social Studies for Civics) active on the anchor date, which
       catches high school sections whose course-level subject area (English 100,
       Algebra II, Biology) never equals the state score's subject; tier 3 falls
-      back to the homeroom section active on the same anchor date. When several
+      back to the homeroom section active on the same anchor date; tier 4, for a
+      score taken before any of those sections started (most often a BOY
+      benchmark sat before schedules start), takes the student's first section
+      in the score's subject that starts after the anchor date, in the same
+      academic year and region. An internal score has no academic year of its
+      own, so tier 4 uses the school year its anchor date falls in. When several
       candidates match — including across a grain's multiple anchor dates — the
       lowest tier wins, then the latest `cc_dateleft`, then the highest
       `cc_dcid`. Scores with no matching section in any tier are dropped. The
@@ -57,12 +62,13 @@ models:
       - name: resolution_type
         data_type: string
         description: >-
-          Kind of section that resolved the row. subject_section means tier 1 or
-          tier 2 resolved it (a section for the score's subject, matched on
+          Kind of section that resolved the row. subject_section means tier 1,
+          2, or 4 resolved it — a section for the score's subject, matched on
           subject area or, for state scores, on discipline, whose enrollment
-          window contained the anchor date); homeroom means tier 3 resolved it
-          (no subject section matched; the homeroom section active on the anchor
-          date was used instead).
+          window contained the anchor date, or else the first such section to
+          start after it. homeroom means tier 3 resolved it — no subject section
+          was active on the anchor date, so the homeroom section active then was
+          used instead.
       - name: student_number
         data_type: int64
         description: >-
@@ -638,4 +644,116 @@ unit_tests:
             student_number: 8,
             resolution_type: homeroom,
             student_section_enrollment_key: 4273d009759f72c159d95d262f431287,
+          }
+
+  - name: test_tested_before_section_takes_next_section
+    description: >-
+      Tier 4. A DIBELS score sat before any ELA section started resolves to the
+      first ELA section that starts after it in the same year, not the later
+      one. An internal score with no academic year resolves the same way, its
+      year taken from its anchor date. A score whose only later section is in
+      the next academic year drops.
+    model: int_assessments__resolved_section_enrollments
+    given:
+      - input: ref('int_assessments__score_anchors')
+        format: sql
+        rows: |
+          select
+              10 as student_number,
+              cast(null as int64) as canonical_assessment_id,
+              2025 as academic_year,
+              'BOY' as administration_period,
+              'Text Study' as subject_area,
+              'kippnewark' as _dbt_source_project,
+              date('2025-08-21') as anchor_date,
+              'dibels' as source_type,
+              cast(null as string) as source,
+              'k10' as score_grain_key
+          union all
+          select
+              11 as student_number,
+              1100 as canonical_assessment_id,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              'Mathematics' as subject_area,
+              'kippcamden' as _dbt_source_project,
+              date('2025-08-25') as anchor_date,
+              'internal' as source_type,
+              'illuminate' as source,
+              'k11' as score_grain_key
+          union all
+          select
+              12 as student_number,
+              cast(null as int64) as canonical_assessment_id,
+              2025 as academic_year,
+              'EOY' as administration_period,
+              'Text Study' as subject_area,
+              'kippnewark' as _dbt_source_project,
+              date('2026-06-20') as anchor_date,
+              'dibels' as source_type,
+              cast(null as string) as source,
+              'k12' as score_grain_key
+      - input: ref('int_assessments__course_enrollments')
+        rows:
+          - {
+              student_number: 10,
+              _dbt_source_project: kippnewark,
+              subject_area: Text Study,
+              courses_credittype: ELA,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2026-01-05,
+              cc_dcid: 1001,
+              powerschool_school_id: 73252,
+              region: Newark,
+              enrollment_academic_year: 2025,
+            }
+          - {
+              student_number: 10,
+              _dbt_source_project: kippnewark,
+              subject_area: Text Study,
+              courses_credittype: ELA,
+              cc_dateenrolled: 2026-01-05,
+              cc_dateleft: 2026-06-19,
+              cc_dcid: 1002,
+              powerschool_school_id: 73252,
+              region: Newark,
+              enrollment_academic_year: 2025,
+            }
+          - {
+              student_number: 11,
+              _dbt_source_project: kippcamden,
+              subject_area: Mathematics,
+              courses_credittype: MATH,
+              cc_dateenrolled: 2025-09-03,
+              cc_dateleft: 2026-06-19,
+              cc_dcid: 1101,
+              powerschool_school_id: 179902,
+              region: Camden,
+              enrollment_academic_year: 2025,
+            }
+          - {
+              student_number: 12,
+              _dbt_source_project: kippnewark,
+              subject_area: Text Study,
+              courses_credittype: ELA,
+              cc_dateenrolled: 2026-09-02,
+              cc_dateleft: 2027-06-18,
+              cc_dcid: 1201,
+              powerschool_school_id: 73252,
+              region: Newark,
+              enrollment_academic_year: 2026,
+            }
+    expect:
+      rows:
+        - {
+            student_number: 10,
+            resolution_type: subject_section,
+            enrollment_academic_year: 2025,
+            student_section_enrollment_key: 2e327731c077ffe5967588d5b557cf23,
+          }
+        - {
+            student_number: 11,
+            resolution_type: subject_section,
+            enrollment_academic_year: 2025,
+            student_section_enrollment_key: 60c6ddddd8e7305cccb380d695e9291c,
           }

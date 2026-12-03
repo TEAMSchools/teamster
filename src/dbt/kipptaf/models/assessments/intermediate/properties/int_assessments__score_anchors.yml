@@ -14,14 +14,20 @@ models:
       non-replacement scaffold rows for internal assessments, collapsed to one
       row per student, canonical assessment, and region. State rows with no test
       date or no student are dropped. Benchmark rows with no test date are
-      dropped, iReady and STAR rows also need a scale score, STAR rows also need
-      a `_dbt_source_project` (iReady keeps null-project rows), and DIBELS keeps
-      only `overall` benchmark composites. Byte-identical duplicate rows from a
-      source (re-pulled iReady and STAR sittings) collapse; a score with two
-      different anchor dates keeps both rows, since each date is a separate
-      chance at an enrollment window. Read more than once by
-      int_assessments__resolved_section_enrollments; materializing it once here
-      is what keeps that model's BigQuery plan shallow.
+      dropped, iReady and STAR rows also need a scale score, and STAR rows also
+      need a `_dbt_source_project` (iReady keeps null-project rows). DIBELS
+      anchors come from int_assessments__benchmark_expected_tests instead, one
+      row per student and expected window — the latest test date of any measure,
+      so a partial round with no Composite still anchors, else the window's last
+      day for a student not tested. Every expected student then gets a section,
+      tested or not. A DIBELS score for a student outside that scaffold
+      (self-contained, out of district, not enrolled) anchors on its own test
+      dates from int_assessments__benchmark_scores, any measure. Byte-identical
+      duplicate rows from a source (re-pulled iReady and STAR sittings)
+      collapse; a score with two different anchor dates keeps both rows, since
+      each date is a separate chance at an enrollment window. Read more than
+      once by int_assessments__resolved_section_enrollments; materializing it
+      once here is what keeps that model's BigQuery plan shallow.
     config:
       materialized: table
       meta:
@@ -121,9 +127,10 @@ models:
         description: >-
           The date the resolver matches against enrollment windows. The
           canonical administered date for internal scores, the test date for
-          state scores, and the completion, screening, or client date for vendor
-          scores. Internal scores do not use Illuminate's `date_taken`, which
-          can carry corrupt sentinel dates.
+          state scores, and the completion or screening date for iReady and
+          STAR. For DIBELS, the latest test date of any measure in the window,
+          else the window's last day. Internal scores do not use Illuminate's
+          `date_taken`, which can carry corrupt sentinel dates.
         config:
           meta:
             source_column: int_assessments__assessments_canonical.administered_date
@@ -195,6 +202,10 @@ unit_tests:
         rows: []
       - input: ref('int_assessments__benchmark_scores')
         rows: []
+      - input: ref('int_assessments__benchmark_expected_tests')
+        rows: []
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        rows: []
     expect:
       rows:
         - {
@@ -258,6 +269,10 @@ unit_tests:
               date('2024-09-22') as test_date,
               cast(655 as numeric) as scale_score,
               'overall' as response_type
+      - input: ref('int_assessments__benchmark_expected_tests')
+        rows: []
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        rows: []
     expect:
       rows:
         - {
@@ -275,4 +290,106 @@ unit_tests:
             subject_area: Text Study,
             anchor_date: 2024-09-22,
             source_type: iready,
+          }
+
+  - name: test_dibels_anchors_on_expectation_scaffold
+    description: >-
+      Student 10 sat 1 of 2 expected measures and has no Composite, and still
+      anchors on that test date. Student 11 was expected but not tested and
+      anchors on the window's last day. Student 10's own score row is in scope
+      and adds no second anchor. Student 12 is outside the scaffold and anchors
+      on the date of a non-Composite measure. Every row takes the crosswalk's
+      subject.
+    model: int_assessments__score_anchors
+    given:
+      - input: ref('int_assessments__scaffold')
+        rows: []
+      - input: ref('int_assessments__assessments_canonical')
+        rows: []
+      - input: ref('int_assessments__state_scores')
+        rows: []
+      - input: ref('int_assessments__benchmark_expected_tests')
+        format: sql
+        rows: |
+          select
+              10 as student_number,
+              2025 as academic_year,
+              'BOY' as expected_test,
+              'kippnewark' as _dbt_source_project,
+              date('2025-09-05') as client_date,
+              date('2025-09-12') as expected_end_date
+          union all
+          select
+              10 as student_number,
+              2025 as academic_year,
+              'BOY' as expected_test,
+              'kippnewark' as _dbt_source_project,
+              cast(null as date) as client_date,
+              date('2025-09-12') as expected_end_date
+          union all
+          select
+              11 as student_number,
+              2025 as academic_year,
+              'BOY' as expected_test,
+              'kippnewark' as _dbt_source_project,
+              cast(null as date) as client_date,
+              date('2025-09-12') as expected_end_date
+      - input: ref('int_assessments__benchmark_scores')
+        format: sql
+        rows: |
+          select
+              'dibels' as score_source,
+              10 as student_number,
+              2025 as academic_year,
+              'BOY' as administration_period,
+              'DIBELS' as raw_subject,
+              'Text Study' as illuminate_subject_area,
+              'kippnewark' as _dbt_source_project,
+              date('2025-09-05') as test_date,
+              cast(400 as numeric) as scale_score,
+              'group' as response_type
+          union all
+          select
+              'dibels' as score_source,
+              12 as student_number,
+              2025 as academic_year,
+              'BOY' as administration_period,
+              'DIBELS' as raw_subject,
+              'Text Study' as illuminate_subject_area,
+              'kippnewark' as _dbt_source_project,
+              date('2025-09-10') as test_date,
+              cast(40 as numeric) as scale_score,
+              'group' as response_type
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        format: sql
+        rows: |
+          select
+              'amplify' as source_system,
+              'DIBELS' as raw_subject,
+              'Text Study' as illuminate_subject_area
+    expect:
+      rows:
+        - {
+            student_number: 10,
+            academic_year: 2025,
+            administration_period: BOY,
+            subject_area: Text Study,
+            anchor_date: 2025-09-05,
+            source_type: dibels,
+          }
+        - {
+            student_number: 11,
+            academic_year: 2025,
+            administration_period: BOY,
+            subject_area: Text Study,
+            anchor_date: 2025-09-12,
+            source_type: dibels,
+          }
+        - {
+            student_number: 12,
+            academic_year: 2025,
+            administration_period: BOY,
+            subject_area: Text Study,
+            anchor_date: 2025-09-10,
+            source_type: dibels,
           }

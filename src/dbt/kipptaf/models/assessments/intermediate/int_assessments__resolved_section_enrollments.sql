@@ -56,6 +56,12 @@ with
                 when 'Civics'
                 then 'Social Studies'
             end as discipline,
+
+            {{
+                date_to_fiscal_year(
+                    date_field="s.anchor_date", start_month=7, year_source="start"
+                )
+            }} as anchor_academic_year,
         from {{ ref("int_assessments__score_anchors") }} as s
         left join resolved_subject_keys as cs on s.score_grain_key = cs.score_grain_key
         where cs.score_grain_key is null
@@ -132,6 +138,95 @@ with
             and ce.cc_dcid is not null
     ),
 
+    -- internal scores carry no academic year; their anchor date supplies it
+    scores_unresolved_dated as (
+        select
+            student_number,
+            source,
+            canonical_assessment_id,
+            academic_year,
+            administration_period,
+            subject_area,
+            _dbt_source_project,
+            source_type,
+            score_grain_key,
+            anchor_date,
+
+            coalesce(academic_year, anchor_academic_year) as score_academic_year,
+        from scores_unresolved
+    ),
+
+    -- tier 4: tested before the subject section started. Every same-subject
+    -- section starting after the anchor date in the score's year and region
+    next_sections as (
+        select
+            s.student_number,
+            s.source,
+            s.canonical_assessment_id,
+            s.academic_year,
+            s.administration_period,
+            s.subject_area,
+            s._dbt_source_project,
+            s.source_type,
+            s.score_grain_key,
+            s.anchor_date,
+
+            ce.cc_dcid,
+            ce._dbt_source_project as cc_source_project,
+            ce.cc_dateenrolled,
+            ce.cc_dateleft,
+            ce.powerschool_school_id,
+            ce.region,
+            ce.enrollment_academic_year,
+            ce.grade_level,
+        from scores_unresolved_dated as s
+        inner join
+            {{ ref("int_assessments__course_enrollments") }} as ce
+            on s.student_number = ce.student_number
+            and s._dbt_source_project = ce._dbt_source_project
+            and s.subject_area = ce.subject_area
+            and s.score_academic_year = ce.enrollment_academic_year
+            and s.anchor_date < ce.cc_dateenrolled
+            and ce.cc_dcid is not null
+    ),
+
+    next_section_starts as (
+        select score_grain_key, min(cc_dateenrolled) as cc_dateenrolled,
+        from next_sections
+        group by score_grain_key
+    ),
+
+    -- the first of those sections; the ranking below breaks a same-day tie
+    candidates_next_section as (
+        select
+            n.student_number,
+            n.source,
+            n.canonical_assessment_id,
+            n.academic_year,
+            n.administration_period,
+            n.subject_area,
+            n._dbt_source_project,
+            n.source_type,
+            n.score_grain_key,
+            n.anchor_date,
+            n.cc_dcid,
+            n.cc_source_project,
+            n.cc_dateleft,
+            n.powerschool_school_id,
+            n.region,
+            n.enrollment_academic_year,
+            n.grade_level,
+
+            4 as tier,
+
+            'subject_section' as resolution_type,
+        from next_sections as n
+        inner join
+            next_section_starts as f
+            on n.score_grain_key = f.score_grain_key
+            and n.cc_dateenrolled = f.cc_dateenrolled
+    ),
+
     all_candidates as (
         select *,
         from candidates_subject
@@ -145,11 +240,17 @@ with
 
         select *,
         from candidates_homeroom
+
+        union all
+
+        select *,
+        from candidates_next_section
     ),
 
     -- one section per score: prefer the subject section (tier 1), then the
-    -- same-discipline section (tier 2), then homeroom (tier 3), then the
-    -- section that ends latest among ties within a tier
+    -- same-discipline section (tier 2), then homeroom (tier 3), then the next
+    -- subject section (tier 4), then the section that ends latest among ties
+    -- within a tier
     all_candidates_ranked as (
         select
             *,

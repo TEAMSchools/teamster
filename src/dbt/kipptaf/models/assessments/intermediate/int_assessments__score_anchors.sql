@@ -65,8 +65,8 @@ with
 
     -- STAR rows with no _dbt_source_project cannot join course enrollments and
     -- are dropped. iReady keeps its null-project rows on purpose, so do not add
-    -- the project predicate there. DIBELS keeps benchmark composites only; PM
-    -- probes and subskill measures are out of scope.
+    -- the project predicate there. DIBELS anchors come from dibels_expected and
+    -- dibels_out_of_scope below.
     benchmark_scores as (
         select
             student_number,
@@ -90,8 +90,75 @@ with
                     and scale_score is not null
                     and _dbt_source_project is not null
                 )
-                or (score_source = 'dibels' and response_type = 'overall')
             )
+    ),
+
+    -- one anchor per expected DIBELS window: the latest test date of any
+    -- measure, so a partial round with no Composite still anchors; untested
+    -- students anchor on the window's last day
+    dibels_expected as (
+        select
+            student_number,
+            academic_year,
+            expected_test as administration_period,
+            _dbt_source_project,
+
+            coalesce(max(client_date), max(expected_end_date)) as anchor_date,
+        from {{ ref("int_assessments__benchmark_expected_tests") }}
+        group by student_number, academic_year, expected_test, _dbt_source_project
+    ),
+
+    -- scores outside the expectation scaffold (self-contained, out of
+    -- district, not enrolled) keep their own test dates
+    dibels_out_of_scope as (
+        select
+            b.student_number,
+            b.academic_year,
+            b.administration_period,
+            b.illuminate_subject_area as subject_area,
+            b._dbt_source_project,
+
+            b.test_date as anchor_date,
+        from {{ ref("int_assessments__benchmark_scores") }} as b
+        left join
+            dibels_expected as e
+            on b.student_number = e.student_number
+            and b.academic_year = e.academic_year
+            and b.administration_period = e.administration_period
+            and b._dbt_source_project = e._dbt_source_project
+        where
+            b.score_source = 'dibels'
+            and b.test_date is not null
+            and e.student_number is null
+    ),
+
+    dibels_scores as (
+        select
+            e.student_number,
+            e.academic_year,
+            e.administration_period,
+            e._dbt_source_project,
+            e.anchor_date,
+
+            -- the same vendor-to-Illuminate subject int_assessments__benchmark_scores
+            -- gives DIBELS, so both branches share one score grain
+            coalesce(x.illuminate_subject_area, 'DIBELS') as subject_area,
+        from dibels_expected as e
+        left join
+            {{ ref("stg_google_sheets__assessments__vendor_subject_crosswalk") }} as x
+            on x.source_system = 'amplify'
+            and x.raw_subject = 'DIBELS'
+
+        union all
+
+        select
+            student_number,
+            academic_year,
+            administration_period,
+            _dbt_source_project,
+            anchor_date,
+            subject_area,
+        from dibels_out_of_scope
     ),
 
     scores as (
@@ -134,6 +201,23 @@ with
             anchor_date,
             source_type,
         from benchmark_scores
+
+        union all
+
+        select
+            student_number,
+
+            cast(null as string) as `source`,
+            cast(null as int64) as canonical_assessment_id,
+
+            academic_year,
+            administration_period,
+            subject_area,
+            _dbt_source_project,
+            anchor_date,
+
+            'dibels' as source_type,
+        from dibels_scores
     ),
 
     scores_keyed as (
