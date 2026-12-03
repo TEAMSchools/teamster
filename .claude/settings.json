@@ -255,5 +255,10 @@
     }
   },
   "promptSuggestionEnabled": false,
-  "autoMemoryEnabled": false
+  "autoMemoryEnabled": false,
+  "claudeMdExcludes": [
+    "**/.claude/worktrees/**/.claude/rules/**",
+    "**/.claude/worktrees/**/.claude/CLAUDE.md",
+    "**/.claude/worktrees/*/*/*/CLAUDE.md"
+  ]
 }
