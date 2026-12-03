@@ -1,5 +1,20 @@
 models:
   - name: int_assessments__fast_previous_year
+    description: >-
+      Each Miami student's spring FAST PM3 result from the year before, one row
+      per student, enrollment year, and subject. A row's academic_year is the
+      year the score is reported against, so a 2025-26 PM3 score sits on the
+      2026-27 row. Florida sublevels and the scale scores a student needs to
+      grow a sublevel or reach proficiency come from the i-Ready crosswalk
+      sheet. fldoe_dynamic_percentile_rank ranks only the students who count for
+      the year, which depends on how much FTE survey data has loaded for that
+      year. Survey 3 data loaded means students with is_fldoe_fte_all. Only
+      survey 2 loaded means students with is_fldoe_fte_2. No survey data means
+      currently enrolled students (enroll_status 0). A year with no FTE survey
+      data keeps every student, so the rank shifts once the survey loads.
+    config:
+      meta:
+        contains_pii: true
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -22,6 +37,9 @@ models:
             column_role: primary_key
       - name: academic_year
         data_type: int64
+        description:
+          Enrollment year the prior-year score is reported against, by fall year
+          (2026 is 2026-27). The PM3 score is from the year before.
       - name: grade_level
         data_type: int64
         description:
@@ -37,28 +55,57 @@ models:
         description: District code location derived from _dbt_source_relation.
       - name: student_id
         data_type: string
+        description:
+          Florida Education Identifier (FLEID) on the state score file, matched
+          to the student's fleid.
       - name: assessment_subject
         data_type: string
+        description:
+          FAST subject as the state score file names it, English Language Arts
+          or Mathematics.
+      - name: discipline
+        data_type: string
+        description: Subject discipline of the score, ELA or Math.
       - name: prev_pm3_scale
         data_type: int64
+        description: Scale score on the prior year's spring FAST PM3.
       - name: prev_pm3_achievement_level
         data_type: string
+        description: Achievement level label for that score, Level 1 to Level 5.
       - name: prev_pm3_level_int
         data_type: int64
+        description: Achievement level for that score as an integer, 1 to 5.
       - name: prev_pm3_sublevel_name
         data_type: string
+        description:
+          Florida sublevel name for prev_pm3_scale at the tested grade, from the
+          i-Ready crosswalk sheet.
       - name: prev_pm3_sublevel_number
         data_type: int64
+        description:
+          Florida sublevel number for prev_pm3_scale at the tested grade.
       - name: fldoe_percentile_rank
         data_type: float64
+        description:
+          Rank of prev_pm3_scale divided by the student count, within test year,
+          tested grade, and subject, over every Miami student with a score,
+          rounded to 4 places.
       - name: scale_for_growth
         data_type: int64
+        description:
+          Lowest scale score of the sublevel above prev_pm3_sublevel_number, at
+          the student's current grade.
       - name: sublevel_for_growth
         data_type: string
+        description: Name of the sublevel above prev_pm3_sublevel_number.
       - name: sublevel_number_for_growth
         data_type: int64
+        description: Number of the sublevel above prev_pm3_sublevel_number.
       - name: scale_for_proficiency
         data_type: int64
+        description:
+          Lowest scale score of sublevel 6, the first proficient sublevel, at
+          the student's current grade.
       - name: scale_points_to_growth_pm3
         data_type: int64
         description:
@@ -69,3 +116,91 @@ models:
         description: Conditional on prev_pm3_scale, scale_low.
       - name: fldoe_dynamic_percentile_rank
         data_type: float64
+        description:
+          Same rank as fldoe_percentile_rank, but over only the students who
+          count for the year, as the model description defines. Null for a
+          student who does not count.
+
+unit_tests:
+  - name: test_int_assessments__fast_previous_year_without_fte_survey_data
+    description: >-
+      A year with prior-year PM3 scores and no FTE survey rows keeps every
+      student, and the dynamic percentile rank falls back to currently enrolled
+      students.
+    model: int_assessments__fast_previous_year
+    given:
+      - input: ref('int_fldoe__fte_pivot')
+        rows:
+          - { academic_year: 2025, survey_2: 1, survey_3: 1 }
+      - input: ref('int_extracts__student_enrollments')
+        rows:
+          - {
+              academic_year: 2026,
+              student_number: 101,
+              grade_level: 4,
+              _dbt_source_project: kippmiami,
+              fleid: FL0000000101,
+              enroll_status: 0,
+              rn_year: 1,
+              region: Miami,
+            }
+          - {
+              academic_year: 2026,
+              student_number: 102,
+              grade_level: 4,
+              _dbt_source_project: kippmiami,
+              fleid: FL0000000102,
+              enroll_status: 2,
+              rn_year: 1,
+              region: Miami,
+            }
+      - input: ref('int_assessments__state_scores')
+        rows:
+          - {
+              state_student_id: FL0000000101,
+              academic_year: 2025,
+              benchmark_academic_year: 2026,
+              _dbt_source_project: kippmiami,
+              score_source: state_fl,
+              assessment_name: FAST,
+              administration_period: PM3,
+              test_grade: 3,
+              raw_subject: English Language Arts,
+              discipline: ELA,
+              performance_level: 3,
+              performance_level_label: Level 3,
+              scale_score: 300,
+            }
+          - {
+              state_student_id: FL0000000102,
+              academic_year: 2025,
+              benchmark_academic_year: 2026,
+              _dbt_source_project: kippmiami,
+              score_source: state_fl,
+              assessment_name: FAST,
+              administration_period: PM3,
+              test_grade: 3,
+              raw_subject: English Language Arts,
+              discipline: ELA,
+              performance_level: 2,
+              performance_level_label: Level 2,
+              scale_score: 280,
+            }
+      - input: ref('stg_google_sheets__iready__crosswalk')
+        rows: []
+    expect:
+      rows:
+        - {
+            student_number: 101,
+            academic_year: 2026,
+            prev_pm3_scale: 300,
+            fldoe_percentile_rank: 1.0,
+            fldoe_dynamic_percentile_rank: 1.0,
+          }
+        - {
+            student_number: 102,
+            academic_year: 2026,
+            prev_pm3_scale: 280,
+            fldoe_percentile_rank: 0.5,
+            fldoe_dynamic_percentile_rank: null,
+          }
