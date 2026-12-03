@@ -487,7 +487,11 @@ What the Illuminate branch contributes:
   assigned-but-not-taken rows (`response_type = 'not_taken'`) and drops any
   score `int_assessments__resolved_section_enrollments` cannot tie to a section
   (the resolver — subject section first, then a discipline match for state
-  scores, then homeroom — is the scope of record).
+  scores, then, for a score with no subject section active on its date, the
+  first subject section to start after it in the same year, and homeroom only as
+  the last resort — is the scope of record). DIBELS anchors on the benchmark
+  expectation scaffold, so every expected student gets an anchor, tested or not;
+  a student with no section that year still drops.
 - **Neither fact exposes a source column.** The only reliable way to isolate
   Illuminate rows is the join path
   `assessment_administration_key -> dim_assessment_administrations.assessment_key -> dim_assessments.type = 'illuminate'`.

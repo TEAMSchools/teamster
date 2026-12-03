@@ -549,16 +549,37 @@ def test_a5_ignores_unchanged_lines() -> None:
     assert touched(node, changed={"models/people/b.sql": {2, 3}}) == []
 
 
-def test_a5_dropped_by_standard_exempt() -> None:
+def test_a5_dropped_by_standard_exempt_naming_the_pick() -> None:
     node = coded(
         "int_people__y",
         "models/people/b.sql",
         PICK,
         meta={
-            "standard_exempt": {"A5": "latest test per student is the business rule"}
+            "standard_exempt": {
+                "A5": {"rn_a": "latest test per student is the business rule"}
+            }
         },
     )
     assert touched(node) == []
+
+
+@pytest.mark.parametrize(
+    "a5",
+    [
+        # a whole-model reason no longer exempts a pick
+        "latest test per student is the business rule",
+        # an exemption for one pick does not cover another
+        {"rn_b": "latest test per student is the business rule"},
+    ],
+)
+def test_a5_kept_when_exemption_does_not_name_the_pick(a5) -> None:
+    node = coded(
+        "int_people__y",
+        "models/people/b.sql",
+        PICK,
+        meta={"standard_exempt": {"A5": a5}},
+    )
+    assert touched(node) == [("kipptaf.int_people__y", "A5", "error")]
 
 
 @pytest.mark.parametrize(
