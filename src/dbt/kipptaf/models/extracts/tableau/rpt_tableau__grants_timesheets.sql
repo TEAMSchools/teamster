@@ -1,89 +1,60 @@
-with
-    sub as (
-        -- trunk-ignore(sqlfluff/ST06): contract column order is mandated
-        select
-            sr.survey_id,
-            sr.survey_title,
-            sr.response_id,
-            sr.response_string_value,
-            sr.question_id,
-
-            ri.respondent_employee_number,
-            ri.respondent_preferred_name_lastfirst,
-
-            lc.location_clean_name,
-            lc.campus_name,
-
-            case
-                sr2.home_business_unit_name
-                when 'TEAM'
-                then 'TEAM Academy Charter School'
-                when 'KCNA'
-                then 'KIPP Cooper Norcross Academy'
-                when 'MIA'
-                then 'KIPP Miami'
-                when 'KNJ'
-                then 'KIPP TEAM and Family Schools Inc.'
-                else sr2.home_business_unit_name
-            end as home_business_unit_name,
-            sr2.home_department_name,
-            sr2.job_function,
-            sr2.job_title,
-
-            sr2.mail,
-            sr2.user_principal_name,
-            sr2.sam_account_name,
-
-            sr2.reports_to_mail,
-            sr2.reports_to_sam_account_name,
-
-            concat(
-                sr.survey_link_default,
-                '?snc=',
-                sr.response_session_id,
-                '&sg_navigate=start'
-            ) as edit_link,
-        from {{ source("alchemer", "base_alchemer__survey_results") }} as sr
-        left join
-            {{ source("surveys", "int_surveys__response_identifiers") }} as ri
-            on sr.survey_id = ri.survey_id
-            and sr.response_id = ri.response_id
-        left join
-            {{ ref("int_people__staff_roster") }} as sr2
-            on ri.respondent_employee_number = sr2.employee_number
-        left join
-            {{ ref("int_people__location_crosswalk") }} as lc
-            on sr2.home_work_location_name = lc.location_name
-        where
-            sr.survey_title = 'Federally Funded Staff Semi-Annual Certification'
-            and sr.question_id in (20, 94, 72)
-    )
-
 select
-    survey_id,
-    survey_title,
-    response_id as survey_response_id,
-    edit_link,
-    respondent_employee_number as respondent_df_employee_number,
-    respondent_preferred_name_lastfirst as respondent_preferred_name,
+    sf.envelope_id,
+    sf.form_title,
+    sf.sent_timestamp,
+    sf.envelope_status,
+    sf.is_completed,
+    sf.is_voided_or_declined,
+    sf.staff_email,
+    sf.approver_email,
+    sf.staff_signer_status,
+    sf.approver_signer_status,
 
-    location_clean_name,
-    campus_name,
-    home_business_unit_name,
-    home_department_name,
-    job_function,
-    job_title,
-    mail,
-    user_principal_name,
-    sam_account_name,
-    reports_to_mail,
-    reports_to_sam_account_name,
+    sr.formatted_name as staff_full_name,
+    sr.home_department_name,
+    sr.job_function,
+    sr.job_title,
+    sr.mail,
+    sr.user_principal_name,
+    sr.sam_account_name,
+    sr.reports_to_mail,
+    sr.reports_to_sam_account_name,
 
-    approver_email,
-    parse_date('%m/%d/%Y', teammate_signature) as teammate_signature,
-    parse_date('%m/%d/%Y', approver_signature) as approver_signature,
-from
-    sub pivot (
-        max(response_string_value) for question_id
-        in (20 as teammate_signature, 94 as approver_signature, 72 as approver_email)
-    )
+    lc.location_clean_name,
+    lc.campus_name,
+
+    ar.formatted_name as approver_full_name,
+    ar.mail as approver_mail,
+    ar.sam_account_name as approver_sam_account_name,
+
+    coalesce(sr.formatted_name, sf.staff_email) as staff_display_name,
+    coalesce(ar.formatted_name, sf.approver_email) as approver_display_name,
+
+    sr.mail is not null as is_staff_matched,
+
+    case
+        sr.home_business_unit_name
+        when 'TEAM'
+        then 'TEAM Academy Charter School'
+        when 'KCNA'
+        then 'KIPP Cooper Norcross Academy'
+        when 'MIA'
+        then 'KIPP Miami'
+        when 'KNJ'
+        then 'KIPP TEAM and Family Schools Inc.'
+        else sr.home_business_unit_name
+    end as home_business_unit_name,
+
+    case
+        when sf.is_completed or sf.is_voided_or_declined
+        then null
+        when sf.staff_signer_status = 'completed'
+        then 'approver'
+        else 'staff'
+    end as pending_with,
+from {{ ref("stg_google_sheets__docusign__status_feed") }} as sf
+left join {{ ref("int_people__staff_roster") }} as sr on sf.staff_email = sr.mail
+left join
+    {{ ref("int_people__location_crosswalk") }} as lc
+    on sr.home_work_location_name = lc.location_name
+left join {{ ref("int_people__staff_roster") }} as ar on sf.approver_email = ar.mail

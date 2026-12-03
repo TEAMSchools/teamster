@@ -1,23 +1,30 @@
 models:
   - name: rpt_tableau__grants_timesheets
-    config:
-      enabled: false
+    description: >-
+      One row per federal grants timesheet form sent through DocuSign, for the
+      Federal Grants Timesheet Approval workbook. Each form carries its signing
+      status, who it is waiting on, and the staff member's roster columns that
+      drive the workbook's row-level security. Signers are matched to the staff
+      roster by email; a form whose staff signer matches no roster row keeps
+      null roster columns and shows the signer's email as the name.
     columns:
-      - name: location_clean_name
+      - name: envelope_id
         data_type: string
-        description: >-
-          Canonical location from int_people__location_crosswalk. Drives the
-          Tableau location gate; retired name aliases collapse onto their
-          canonical clean name here.
+        description: DocuSign envelope id. One row per value.
         data_tests:
-          - not_null
+          - unique:
+              config:
+                severity: error
+          - not_null:
+              config:
+                severity: error
       - name: home_business_unit_name
         data_type: string
         description: >-
-          Legal entity. Drives the Tableau entity gate. Never location_region,
-          which is a property of the location rather than the person.
+          Legal entity of the staff signer. Drives the Tableau entity gate.
+          Never location_region, which is a property of the location rather than
+          the person. Null when the staff signer matched no roster row.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values:
@@ -26,43 +33,250 @@ models:
                   - KIPP Miami
                   - KIPP Paterson
                   - KIPP TEAM and Family Schools Inc.
-      - name: survey_id
-        data_type: int64
-      - name: survey_title
+              config:
+                severity: error
+      - name: form_title
         data_type: string
-      - name: survey_response_id
-        data_type: int64
-      - name: edit_link
+        description: Envelope subject line, which names the form and period.
+      - name: sent_timestamp
+        data_type: timestamp
+        description: Earliest time the feed recorded for the form, in UTC.
+      - name: envelope_status
         data_type: string
-      - name: respondent_df_employee_number
-        data_type: int64
-      - name: respondent_preferred_name
+        description: >-
+          Lowercased DocuSign envelope status. Null on forms whose last update
+          came before the feed recorded it.
+      - name: is_completed
+        data_type: boolean
+        description: True when every signer has signed.
+      - name: is_voided_or_declined
+        data_type: boolean
+        description: True when the form was voided or a signer declined.
+      - name: staff_signer_status
         data_type: string
+        description: DocuSign recipient status of the staff signer.
+      - name: approver_signer_status
+        data_type: string
+        description: >-
+          DocuSign recipient status of the approver. Null on single-signer
+          forms.
+      - name: pending_with
+        data_type: string
+        description: >-
+          Who must sign next. Null when the form is complete, voided, or
+          declined; staff when the staff signer has not completed; otherwise
+          approver.
+      - name: is_staff_matched
+        data_type: boolean
+        description: True when the staff signer's email matched a roster row.
+      - name: staff_email
+        data_type: string
+        description: >-
+          Staff signer's email as cleaned in staging (lowercased, Paterson Prep
+          rewritten to kippnj.org).
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_email
+        data_type: string
+        description: Approver's email as cleaned in staging.
+        config:
+          meta:
+            contains_pii: true
+      - name: staff_full_name
+        data_type: string
+        description: Staff signer's formatted name from the roster.
+        config:
+          meta:
+            contains_pii: true
+      - name: staff_display_name
+        data_type: string
+        description: >-
+          Label for the staff signer — the roster name, or the email when the
+          email matched no roster row.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_full_name
+        data_type: string
+        description: Approver's formatted name from the roster.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_display_name
+        data_type: string
+        description: >-
+          Label for the approver — the roster name, or the email when the email
+          matched no roster row.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_mail
+        data_type: string
+        description: >-
+          Approver's roster email, so the workbook can show approvers the forms
+          waiting on them. The approver is not always the staff member's
+          reports-to manager.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_sam_account_name
+        data_type: string
+        description: Approver's Active Directory account name from the roster.
+        config:
+          meta:
+            contains_pii: true
+      - name: location_clean_name
+        data_type: string
+        description: >-
+          Canonical location of the staff signer from
+          int_people__location_crosswalk. Drives the Tableau location gate.
       - name: campus_name
         data_type: string
+        description: Campus of the staff signer's location.
       - name: home_department_name
         data_type: string
+        description: Staff signer's home department.
       - name: job_function
         data_type: string
         description: >-
-          Drives the Tableau role predicate. Null where the roster records no
-          job function for the person.
-      - name: mail
-        data_type: string
-        description: Post-cutover Tableau identity.
-      - name: user_principal_name
-        data_type: string
-      - name: reports_to_mail
-        data_type: string
-      - name: reports_to_sam_account_name
-        data_type: string
+          Staff signer's job function. Drives the Tableau role predicate. Null
+          where the roster records none.
       - name: job_title
         data_type: string
+        description: Staff signer's job title.
+      - name: mail
+        data_type: string
+        description: Staff signer's roster email. Post-cutover Tableau identity.
+        config:
+          meta:
+            contains_pii: true
+      - name: user_principal_name
+        data_type: string
+        description: Staff signer's user principal name.
+        config:
+          meta:
+            contains_pii: true
       - name: sam_account_name
         data_type: string
-      - name: approver_email
+        description: Staff signer's Active Directory account name.
+        config:
+          meta:
+            contains_pii: true
+      - name: reports_to_mail
         data_type: string
-      - name: teammate_signature
-        data_type: date
-      - name: approver_signature
-        data_type: date
+        description: Email of the staff signer's manager.
+        config:
+          meta:
+            contains_pii: true
+      - name: reports_to_sam_account_name
+        data_type: string
+        description:
+          Active Directory account name of the staff signer's manager.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: rpt_tableau__grants_timesheets__pending_with
+    description: >-
+      Derives who a form is waiting on in each signing state, and falls back to
+      the signer's email when it matches no roster row.
+    model: rpt_tableau__grants_timesheets
+    given:
+      - input: ref("stg_google_sheets__docusign__status_feed")
+        format: sql
+        rows: |
+          select
+              'p_done' as envelope_id,
+              'Form' as form_title,
+              'grants@example.org' as sender_email,
+              's1@kippnj.org' as staff_email,
+              'a1@kippnj.org' as approver_email,
+              'completed' as staff_signer_status,
+              'completed' as approver_signer_status,
+              'Staff Member' as staff_role,
+              'Timesheet Approver' as approver_role,
+              timestamp '2025-11-01 09:00:00' as sent_timestamp,
+              'completed' as envelope_status,
+              true as is_completed,
+              false as is_voided_or_declined,
+          union all
+          select 'p_void', 'Form', 'grants@example.org', 's1@kippnj.org', 'a1@kippnj.org', 'sent', 'created', 'Staff Member', 'Timesheet Approver', timestamp '2025-11-01 09:00:00', 'voided', false, true,
+          union all
+          select 'p_staff', 'Form', 'grants@example.org', 's1@kippnj.org', 'a1@kippnj.org', 'sent', 'created', 'Staff Member', 'Timesheet Approver', timestamp '2025-11-01 09:00:00', 'sent', false, false,
+          union all
+          select 'p_approver', 'Form', 'grants@example.org', 's1@kippnj.org', 'a1@kippnj.org', 'completed', 'sent', 'Staff Member', 'Timesheet Approver', timestamp '2025-11-01 09:00:00', 'sent', false, false,
+          union all
+          select 'p_single', 'Form', 'grants@example.org', 's1@kippnj.org', null, 'sent', null, 'Employee', null, timestamp '2025-11-01 09:00:00', 'sent', false, false,
+          union all
+          select 'p_blank', 'Form', 'grants@example.org', null, null, null, null, null, null, timestamp '2025-11-01 09:00:00', null, false, false,
+          union all
+          select 'p_unknown', 'Form', 'grants@example.org', 'unknown@kippnj.org', 'a1@kippnj.org', 'sent', 'created', 'Staff Member', 'Timesheet Approver', timestamp '2025-11-01 09:00:00', 'sent', false, false,
+          union all
+          select 'p_legacy', 'Form', 'grants@example.org', 's1@kippnj.org', 'a1@kippnj.org', 'completed', 'completed', 'Staff Member', 'Timesheet Approver', timestamp '2025-11-01 09:00:00', null, true, false,
+      - input: ref("int_people__staff_roster")
+        rows:
+          - mail: s1@kippnj.org
+            formatted_name: Staff One
+            home_work_location_name: Test Location
+            home_business_unit_name: TEAM
+          - mail: a1@kippnj.org
+            formatted_name: Approver One
+            home_work_location_name: Test Location
+            home_business_unit_name: TEAM
+      - input: ref("int_people__location_crosswalk")
+        rows:
+          - location_name: Test Location
+            location_clean_name: Test Clean Location
+            campus_name: Test Campus
+    expect:
+      rows:
+        - envelope_id: p_done
+          pending_with: null
+          is_staff_matched: true
+          staff_display_name: Staff One
+          approver_display_name: Approver One
+          location_clean_name: Test Clean Location
+        - envelope_id: p_void
+          pending_with: null
+          is_staff_matched: true
+          staff_display_name: Staff One
+          approver_display_name: Approver One
+          location_clean_name: Test Clean Location
+        - envelope_id: p_staff
+          pending_with: staff
+          is_staff_matched: true
+          staff_display_name: Staff One
+          approver_display_name: Approver One
+          location_clean_name: Test Clean Location
+        - envelope_id: p_approver
+          pending_with: approver
+          is_staff_matched: true
+          staff_display_name: Staff One
+          approver_display_name: Approver One
+          location_clean_name: Test Clean Location
+        - envelope_id: p_single
+          pending_with: staff
+          is_staff_matched: true
+          staff_display_name: Staff One
+          approver_display_name: null
+          location_clean_name: Test Clean Location
+        - envelope_id: p_blank
+          pending_with: staff
+          is_staff_matched: false
+          staff_display_name: null
+          approver_display_name: null
+          location_clean_name: null
+        - envelope_id: p_unknown
+          pending_with: staff
+          is_staff_matched: false
+          staff_display_name: unknown@kippnj.org
+          approver_display_name: Approver One
+          location_clean_name: null
+        - envelope_id: p_legacy
+          pending_with: null
+          is_staff_matched: true
+          staff_display_name: Staff One
+          approver_display_name: Approver One
+          location_clean_name: Test Clean Location
