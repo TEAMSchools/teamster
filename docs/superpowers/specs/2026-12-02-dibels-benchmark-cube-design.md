@@ -199,6 +199,28 @@ In `int_assessments__score_anchors` and
 - **Proof.** Cube's current-year counts per region, grade and window match the
   dashboard's distinct students. Every difference has a named cause.
 
+## Revision (2026-12-03): the Cube work is its own PR
+
+Cristina Baldor owns the Cube changes, so PR 3 splits in 2. PR 1 (#6564) is
+merged. PR 2 is unchanged.
+
+### PR 3: DIBELS marts (data team)
+
+Everything in PR 3 above except the **Cube** and **Proof** bullets: the section
+rule, the bridges, the expected-measures lookup and the goals fact. Add each new
+mart to `cube.yml`'s `cube_semantic_layer.depends_on`. The marts must carry what
+PR 4 needs to count Tested, Round Incomplete and Not Tested from the reference
+doc's definitions, so PR 4 adds no dbt model.
+
+Proof: each mart's grain test passes on a dev build, and the bridges' DIBELS
+rows per region, grade and window match the dashboard's expected students. Every
+difference has a named cause. Report the count of students who move teacher.
+
+### PR 4: DIBELS in Cube (Cristina, [#6567](https://github.com/TEAMSchools/teamster/issues/6567))
+
+The **Cube** and **Proof** bullets of PR 3 above. Start after PR 3 merges. The
+view choice under _Left to the builder_ is Cristina's.
+
 ## Settled questions
 
 These were open for the DIBELS owner (Anthony Walters). Each is now answered.
