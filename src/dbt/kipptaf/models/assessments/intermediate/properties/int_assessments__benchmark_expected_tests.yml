@@ -112,15 +112,15 @@ models:
         description: >-
           Current while the administration's window is open for the region and
           grade on the day the model builds, otherwise the administration name.
-      - name: ela_section_cc_dcid
-        description: >-
-          Record id of the student's primary ELA section enrollment at the
-          stint's school that year. Null when the student has none.
       - name: is_scheduled
         description: True when the student has a primary ELA section.
         config:
           meta:
             contains_pii: true
+      - name: rn_student_window
+        description: >-
+          1 on one row per student and Benchmark window, the first measure in
+          alphabetical order. Filter to 1 for one row per student and window.
       - name: assessment_grade
         description: Grade the measure was sat at. Null when not sat.
         config:

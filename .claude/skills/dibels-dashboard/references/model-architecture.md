@@ -22,6 +22,8 @@ grain hazards that have bitten.
 - The OR criteria is spelled NULL, and it is live on history
 - all_assessments changed grain -- every consumer must NAME its model_type
 - The Benchmark branch reads one intermediate
+- One section rule: the resolver's
+- A region goal is not a sum of school goals
 - The roster and the Benchmark intermediate read enrollment live, the dashboard
   spine reads it nightly
 - TODO -- shared active/current schools model needs more eyes
@@ -440,16 +442,22 @@ slots), which proves the gate is innocent.
 
 ## The ELA schedule join: crosswalk, not title search; Miami's two sources
 
-All three dashboard branches take the teacher and section from
+The 2 PM branches take the teacher and section from
 `int_students__course_enrollments`, filtered to `core_subject = 'ELA'` and
-`rn_core_subject_year = 1`. `core_subject` comes from the course-subject
-crosswalk sheet, which also holds the Florida course codes. Do not replace it
-with a course-title search: ACCESS course titles shorten Language Arts to `LA`,
-so `LIKE '%LANG%'` misses them. Miami's schedule comes from Focus (Focus staff
-id) from AY2026 and from the frozen PowerSchool archive before that, so
-`teacherid` is not unique across regions. The `%SC%` section exclusion
-over-matches on that archive (a homeroom named after USC reads unscheduled),
-which is why Miami AY2024 has a lower `scheduled` rate.
+`rn_core_subject_year = 1`. The Benchmark branch takes the section from
+`int_assessments__resolved_section_enrollments` instead, joined on student,
+academic year, window, project and `source_type = 'dibels'`, so it matches the
+expectation bridges and the scores fact. Do not move it back to the primary ELA
+pick: Cube would then count a student under one teacher and the dashboard under
+another. The intermediate keeps the primary ELA join only for `is_scheduled`.
+`core_subject` comes from the course-subject crosswalk sheet, which also holds
+the Florida course codes. Do not replace it with a course-title search: ACCESS
+course titles shorten Language Arts to `LA`, so `LIKE '%LANG%'` misses them.
+Miami's schedule comes from Focus (Focus staff id) from AY2026 and from the
+frozen PowerSchool archive before that, so `teacherid` is not unique across
+regions. The `%SC%` section exclusion over-matches on that archive (a homeroom
+named after USC reads unscheduled), which is why Miami AY2024 has a lower
+`scheduled` rate.
 
 ## Slice on `expected_*`, never on a scores-side column
 
@@ -659,7 +667,7 @@ the aimline branch projects into it.
 The dashboard model's Benchmark rows read
 `int_assessments__benchmark_expected_tests`. Change Benchmark row logic there,
 not in the dashboard model, which only adds student attributes, the BM Goals
-columns and the ELA teacher.
+columns and the resolved section's teacher.
 
 Two things to keep when editing the intermediate:
 
@@ -667,6 +675,50 @@ Two things to keep when editing the intermediate:
   roster does. Do not move either back onto the spine (next section).
 - Its score join has no grade predicate. A student who sat only at another grade
   keeps that score and reads Tested, as the dashboard shows.
+
+## One section rule: the resolver's
+
+The dashboard's teacher, both expectation bridges and the enrollment-scoped
+scores fact all take the section from
+`int_assessments__resolved_section_enrollments`. Do not give the dashboard its
+own section join back: a second rule makes the dashboard and Cube name different
+teachers for the same student. A change to which section a DIBELS window reports
+under goes in the resolver, and it moves all of them together.
+
+A student the resolver gives no section goes on the student-scoped bridge. Its
+score is in no scores fact yet (_Known issues_ in the reference doc), so a mart
+count reads that student Not Tested.
+
+The resolver sees only sections that `base_powerschool__course_enrollments`
+keeps. PowerSchool marks every section a student leaves as dropped, final
+sections at withdrawal and year end included, and that package model decides
+which dropped sections still count. When many students with a DIBELS score land
+on the student-scoped bridge, check that rule before the resolver.
+
+The resolver names its section `section_enrollment_id` and
+`section_enrollment_source_project`, not `cc_dcid`, because Miami's sections
+come from Focus. Join them to `int_assessments__course_enrollments.cc_dcid`.
+
+The bridges read `int_assessments__benchmark_expected_tests` at 1 row per
+student and window through `rn_student_window = 1`. Do not swap the rank for a
+`distinct` (S12).
+
+## A region goal is not a sum of school goals
+
+`fct_assessment_goals` keeps the BM Goals sheet's region count as its own row.
+Never add school rows to get a region goal, and never "fix" a region row that
+differs from the sum of its schools: T&L sets the region goal on its own.
+
+The sheet repeats the region count on every school row. When those rows
+disagree, `int_assessments__benchmark_goal_counts_unpivot` drops that region
+goal on purpose, and the warn test
+`stg_google_sheets__dibels_bm_goals__region_counts_disagree` names the rows for
+T&L to fix. Do not pick one of the values instead.
+
+A goals-sheet school that matches no abbreviation on the locations sheet is
+dropped on purpose too, region count included, so a typo cannot open a region
+group with no `location_key`. The warn `relationships` test on
+`stg_google_sheets__dibels_bm_goals.school` names it.
 
 ## The roster and the Benchmark intermediate read enrollment live, the dashboard spine reads it nightly
 
