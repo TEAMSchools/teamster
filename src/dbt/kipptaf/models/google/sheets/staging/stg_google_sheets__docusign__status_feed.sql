@@ -41,7 +41,6 @@ with
         from source_rows
     ),
 
-    -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
     cleaned as (
         select
             envelope_id,
