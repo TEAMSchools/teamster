@@ -178,13 +178,14 @@ unit_tests:
             'kippnewark' as _dbt_source_project,
             2022 as academic_year,
             date '2022-09-01' as entrydate,
+            100 as schoolid,
             'MS' as school_level,
             2 as rn_undergrad,
             1 as rn_school_level
-          union all select 1001, 'kippnewark', 2026, date '2026-09-01', 'HS', 1, 1
-          union all select 1001, 'kippnewark', 2027, date '2027-06-16', cast(null as string), null, 1
-          union all select 1002, 'kippnewark', 2025, date '2025-09-01', 'MS', 2, 1
-          union all select 1002, 'kippnewark', 2026, date '2026-09-01', 'ES', 1, 1
+          union all select 1001, 'kippnewark', 2026, date '2026-09-01', 300, 'HS', 1, 1
+          union all select 1001, 'kippnewark', 2027, date '2027-06-16', 999999, cast(null as string), null, 1
+          union all select 1002, 'kippnewark', 2025, date '2025-09-01', 100, 'MS', 2, 1
+          union all select 1002, 'kippnewark', 2026, date '2026-09-01', 400, 'ES', 1, 1
     expect:
       rows:
         - academic_year: 2022

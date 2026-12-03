@@ -39,3 +39,4 @@ left join
     and enr._dbt_source_project = ise._dbt_source_project
     and enr.academic_year = ise.academic_year
     and enr.entrydate = ise.entrydate
+    and enr.schoolid = ise.schoolid
