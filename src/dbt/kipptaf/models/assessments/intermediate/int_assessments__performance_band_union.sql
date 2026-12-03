@@ -64,7 +64,9 @@ with
                 -- 3+ and no Level 2 band 1, so Approaching and Far Below never
                 -- share a band
                 and mastery_band_number >= 3
-                and (band_number > 1 or is_level_2 is not true),
+                and (band_number > 1 or is_level_2 is not true)
+                -- a Focus set needs a Level 2 band directly below mastery
+                and (band_number != mastery_band_number - 1 or is_level_2 is not false),
                 false
             ) as is_band_valid,
         from set_attributes

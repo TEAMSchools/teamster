@@ -34,13 +34,15 @@ models:
       - name: is_level_rule_valid
         data_type: boolean
         description: >-
-          True when the band set meets the 3 assumptions the level rule needs:
+          True when the band set meets the 4 assumptions the level rule needs:
           every band from the set's mastery band up is a mastery band and no
-          band below it is; band numbers run 1 to N in cut-point order; and
-          mastery starts at band 3 or later and, on a Focus set, band 1 is not a
-          Level 2 band, so Approaching and Far Below never fall on 1 band. False
-          flags a band set to fix in Illuminate or Focus band-set setup, or a
-          rule to decide; until then its scores load with no level.
+          band below it is; band numbers run 1 to N in cut-point order; mastery
+          starts at band 3 or later and, on a Focus set, band 1 is not a Level 2
+          band, so Approaching and Far Below never fall on 1 band; and a Focus
+          set has a band labeled Level 2 directly below its mastery band, so a
+          set labeled some other way does not lose its Approaching band without
+          notice. False flags a band set to fix in Illuminate or Focus band-set
+          setup, or a rule to decide; until then its scores load with no level.
         data_tests:
           - not_null:
               config:
@@ -96,7 +98,8 @@ unit_tests:
       set 3 has the same layout as Focus set 1 but labels bands 4 and 5 Level 2,
       so both are Approaching; set 1 labels band 4 Low Level 1, so its band 4 is
       Below. Focus set 4 labels band 1 Level 2, so Approaching would land on Far
-      Below and the set fails the level rule.
+      Below and the set fails the level rule. Focus set 5 has no Level 2 band
+      directly below mastery, so it fails too.
     model: int_assessments__performance_band_union
     given:
       # sql format: the model reads only these 3 columns
@@ -111,6 +114,7 @@ unit_tests:
           union all select 'illuminate', 6, true
           union all select 'apex', 3, true
           union all select 'apex', 4, true
+          union all select 'apex', 5, true
           union all select 'illuminate', null, true
       - input: ref('int_illuminate__performance_band_sets')
         rows:
@@ -305,6 +309,9 @@ unit_tests:
           union all select 4, 'High 2', 40, 'Set H', 60, 2, false, 'x', 'kippmiami', true
           union all select 4, 'Level 3', 60, 'Set H', 80, 3, true, 'x', 'kippmiami', false
           union all select 4, 'Level 4', 80, 'Set H', 1000000, 4, true, 'x', 'kippmiami', false
+          union all select 5, 'Level 1', 0, 'Set I', 40, 1, false, 'x', 'kippmiami', false
+          union all select 5, 'High 1', 40, 'Set I', 60, 2, false, 'x', 'kippmiami', false
+          union all select 5, 'Level 3', 60, 'Set I', 1000000, 3, true, 'x', 'kippmiami', false
     expect:
       rows:
         - {
@@ -572,6 +579,33 @@ unit_tests:
             source: apex,
             performance_band_set_id: 4,
             band_number: 4,
+            mastery_band_number: 3,
+            mastery_level: null,
+            is_far_below: null,
+            is_level_rule_valid: false,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 5,
+            band_number: 1,
+            mastery_band_number: 3,
+            mastery_level: null,
+            is_far_below: null,
+            is_level_rule_valid: false,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 5,
+            band_number: 2,
+            mastery_band_number: 3,
+            mastery_level: null,
+            is_far_below: null,
+            is_level_rule_valid: false,
+          }
+        - {
+            source: apex,
+            performance_band_set_id: 5,
+            band_number: 3,
             mastery_band_number: 3,
             mastery_level: null,
             is_far_below: null,
