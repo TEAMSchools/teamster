@@ -379,9 +379,10 @@ data_tests:
       Lists DocuSign envelope ids that appear on more than one row of the
       docusign_status_feed Google Sheet tab. The Zapier Zap looks up each
       envelope and creates a row when none exists; 2 events for one envelope
-      close together can both create one. The staging model keeps the completed
-      row, then the latest send. To fix, delete the stale row for each listed
-      envelope id in the sheet.
+      close together can both create one. The staging model keeps the row
+      furthest along (completed, then voided or declined, then the most signers
+      done). To fix, delete the stale row for each listed envelope id in the
+      sheet.
     config:
       tags:
         - google_sheet
@@ -391,6 +392,7 @@ data_tests:
           ref:
             name: stg_google_sheets__docusign__status_feed
 
+  # TODO(#5558): runbook
   - name: stg_google_sheets__people__location_crosswalk__sheet_duplicates
     description: >-
       Lists location names that appear on more than one row of the location

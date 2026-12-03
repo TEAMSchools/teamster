@@ -63,7 +63,10 @@ with
             ) as approver_email,
 
             coalesce(
-                envelope_status in ('voided', 'declined'), false
+                envelope_status in ('voided', 'declined')
+                or staff_signer_status = 'declined'
+                or approver_signer_status = 'declined',
+                false
             ) as is_voided_or_declined,
 
             case
@@ -78,11 +81,13 @@ with
         from signers
     )
 
-    -- the Zap's lookup-or-create can race and write 2 rows for 1 envelope
+    -- the Zap's lookup-or-create can race and write 2 rows for 1 envelope; it
+    -- writes the timestamp only on create, so both rows share it and the row
+    -- the Zap kept updating is the one furthest along
     {{
         dbt_utils.deduplicate(
             relation="cleaned",
             partition_by="envelope_id",
-            order_by="is_completed desc, sent_timestamp desc",
+            order_by="is_completed desc, is_voided_or_declined desc, (staff_signer_status = 'completed') desc, (approver_signer_status = 'completed') desc, sent_timestamp desc",
         )
     }}
