@@ -209,7 +209,9 @@ Three things about it are load-bearing:
   measure.** The participation roster takes the year-level composite and
   probe-eligible columns from the Composite row with `rn_measure_year = 1`.
   `rn_pm_eligibility` is per period and still returns up to 3 rows a year. Do
-  not swap the rank for a `distinct` (S12).
+  not swap the rank for a `distinct` (S12). Two windows can share a
+  `client_date` or both lack one, so the tie-break is `round_number` (BOY 1, MOY
+  2, EOY 3). Never sort `period` as text: it puts MOY ahead of EOY.
 - **One Benchmark sitting per student and window.** Two sittings at different
   grades in one window are an mCLASS data error: a warn test on
   `int_amplify__mclass__benchmark_student_summary` lists them for deletion in
