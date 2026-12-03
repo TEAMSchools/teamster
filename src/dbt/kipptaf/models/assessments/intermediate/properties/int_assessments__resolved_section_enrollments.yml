@@ -12,8 +12,10 @@ models:
       tiered: tier 1 matches a subject section whose half-open enrollment window
       contains the score's anchor date (earliest date_taken across the
       canonical's members, falling back to the canonical administered_date for
-      internal; test_date for state rows; the vendor completion/screening/
-      client date for iReady, STAR, and DIBELS); tier 2, for NJ and FL state
+      internal; test_date for state rows; the completion or screening date for
+      iReady and STAR; for DIBELS, the latest test date of any measure in an
+      expected window, else the window's last day, or a test date of its own for
+      a score outside the expectation scaffold); tier 2, for NJ and FL state
       scores only, matches a section in the score's discipline (ELA, Math,
       Science, or Social Studies for Civics) active on the anchor date, which
       catches high school sections whose course-level subject area (English 100,
@@ -22,16 +24,19 @@ models:
       score taken before any of those sections started (most often a BOY
       benchmark sat before schedules start), takes the student's first section
       in the score's subject that starts after the anchor date, in the same
-      academic year and region. An internal score has no academic year of its
-      own, so tier 4 uses the school year its anchor date falls in. When several
-      candidates match — including across a grain's multiple anchor dates — the
-      lowest tier wins, then the latest `cc_dateleft`, then the highest
-      `cc_dcid`. Scores with no matching section in any tier are dropped. The
-      resolution_type column identifies whether a subject section or the
-      homeroom resolved the row. Also carries the resolved section's school and
-      region so consumers can resolve a score's reporting quarter by date. The
-      score rows themselves come from int_assessments__score_anchors, which
-      carries each score's anchor date and score_grain_key.
+      academic year and region, however long after the anchor date it starts,
+      since an internal score anchors on the scheduled date and a student who
+      enrolled mid-year sat it later. An internal score has no academic year of
+      its own, so tier 4 uses the school year its anchor date falls in. A
+      homeroom active on the anchor date (tier 3) still wins over tier 4. When
+      several candidates match — including across a grain's multiple anchor
+      dates — the lowest tier wins, then the latest `cc_dateleft`, then the
+      highest `cc_dcid`. Scores with no matching section in any tier are
+      dropped. The resolution_type column identifies whether a subject section
+      or the homeroom resolved the row. Also carries the resolved section's
+      school and region so consumers can resolve a score's reporting quarter by
+      date. The score rows themselves come from int_assessments__score_anchors,
+      which carries each score's anchor date and score_grain_key.
     config:
       materialized: table
       meta:
@@ -652,7 +657,8 @@ unit_tests:
       first ELA section that starts after it in the same year, not the later
       one. An internal score with no academic year resolves the same way, its
       year taken from its anchor date. A score whose only later section is in
-      the next academic year drops.
+      the next academic year drops. A score with a homeroom active on its anchor
+      date resolves to the homeroom (tier 3), not the later ELA section.
     model: int_assessments__resolved_section_enrollments
     given:
       - input: ref('int_assessments__score_anchors')
@@ -693,6 +699,18 @@ unit_tests:
               'dibels' as source_type,
               cast(null as string) as source,
               'k12' as score_grain_key
+          union all
+          select
+              13 as student_number,
+              cast(null as int64) as canonical_assessment_id,
+              2025 as academic_year,
+              'BOY' as administration_period,
+              'Text Study' as subject_area,
+              'kippnewark' as _dbt_source_project,
+              date('2025-08-21') as anchor_date,
+              'dibels' as source_type,
+              cast(null as string) as source,
+              'k13' as score_grain_key
       - input: ref('int_assessments__course_enrollments')
         rows:
           - {
@@ -743,6 +761,30 @@ unit_tests:
               region: Newark,
               enrollment_academic_year: 2026,
             }
+          - {
+              student_number: 13,
+              _dbt_source_project: kippnewark,
+              subject_area: Homeroom,
+              courses_credittype: HR,
+              cc_dateenrolled: 2025-08-15,
+              cc_dateleft: 2026-06-19,
+              cc_dcid: 1301,
+              powerschool_school_id: 73252,
+              region: Newark,
+              enrollment_academic_year: 2025,
+            }
+          - {
+              student_number: 13,
+              _dbt_source_project: kippnewark,
+              subject_area: Text Study,
+              courses_credittype: ELA,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2026-06-19,
+              cc_dcid: 1302,
+              powerschool_school_id: 73252,
+              region: Newark,
+              enrollment_academic_year: 2025,
+            }
     expect:
       rows:
         - {
@@ -756,4 +798,10 @@ unit_tests:
             resolution_type: subject_section,
             enrollment_academic_year: 2025,
             student_section_enrollment_key: 60c6ddddd8e7305cccb380d695e9291c,
+          }
+        - {
+            student_number: 13,
+            resolution_type: homeroom,
+            enrollment_academic_year: 2025,
+            student_section_enrollment_key: de268115c37a266c62c29e508b1d369f,
           }

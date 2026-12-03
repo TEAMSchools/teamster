@@ -44,6 +44,12 @@ with
         select
             s.*,
 
+            {{
+                date_to_fiscal_year(
+                    date_field="s.anchor_date", start_month=7, year_source="start"
+                )
+            }} as anchor_academic_year,
+
             -- TODO(#5715): source this from a public course-code crosswalk
             case
                 s.subject_area
@@ -56,12 +62,6 @@ with
                 when 'Civics'
                 then 'Social Studies'
             end as discipline,
-
-            {{
-                date_to_fiscal_year(
-                    date_field="s.anchor_date", start_month=7, year_source="start"
-                )
-            }} as anchor_academic_year,
         from {{ ref("int_assessments__score_anchors") }} as s
         left join resolved_subject_keys as cs on s.score_grain_key = cs.score_grain_key
         where cs.score_grain_key is null

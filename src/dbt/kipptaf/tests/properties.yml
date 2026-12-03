@@ -473,6 +473,7 @@ data_tests:
       academic_year/administration_period on internal rows do not collapse the
       distinct count.
     config:
+      severity: error
       meta:
         dagster:
           ref:
