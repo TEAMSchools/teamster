@@ -530,8 +530,8 @@ def check_touched(
 
 
 def _is_exempt(exempt: dict, v: Violation) -> bool:
-    """An A5 exemption names each pick it covers, so a pick added later still
-    fails; other rules exempt the whole model."""
+    """An A5 exemption covers the pick aliases it names, so a pick under any
+    other alias still fails; other rules exempt the whole model."""
     if v.rule == "A5":
         picks = exempt.get("A5")
         return isinstance(picks, dict) and v.detail in picks

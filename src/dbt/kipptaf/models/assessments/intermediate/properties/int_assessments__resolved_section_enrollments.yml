@@ -20,23 +20,24 @@ models:
       Science, or Social Studies for Civics) active on the anchor date, which
       catches high school sections whose course-level subject area (English 100,
       Algebra II, Biology) never equals the state score's subject; tier 3, for a
-      score taken before any of those sections started (most often a BOY
-      benchmark sat before schedules start), takes the student's first section
-      in the score's subject that starts after the anchor date, in the same
-      academic year and region, however long after the anchor date it starts,
-      since an internal score anchors on the scheduled date and a student who
-      enrolled mid-year sat it later. An internal score has no academic year of
-      its own, so tier 3 uses the school year its anchor date falls in. Tier 4
-      is the last resort, the homeroom section active on the anchor date, used
-      only when no subject section resolves. When several candidates match —
-      including across a grain's multiple anchor dates — the lowest tier wins,
-      then the latest `cc_dateleft`, then the highest `cc_dcid`. Scores with no
-      matching section in any tier are dropped. The resolution_type column
-      identifies whether a subject section or the homeroom resolved the row.
-      Also carries the resolved section's school and region so consumers can
-      resolve a score's reporting quarter by date. The score rows themselves
-      come from int_assessments__score_anchors, which carries each score's
-      anchor date and score_grain_key.
+      score with no subject section active on its anchor date (most often a BOY
+      benchmark sat before schedules start, also a gap between two sections
+      after a schedule change), takes the student's first section in the score's
+      subject that starts after the anchor date, in the same academic year and
+      region, however long after the anchor date it starts, since an internal
+      score anchors on the scheduled date and a student who enrolled mid-year
+      sat it later. An internal score has no academic year of its own, so tier 3
+      uses the school year its anchor date falls in. Tier 4 is the last resort,
+      the homeroom section active on the anchor date, used only when no subject
+      section resolves. When several candidates match — including across a
+      grain's multiple anchor dates — the lowest tier wins, then, in tier 3, the
+      earliest start, then the latest `cc_dateleft`, then the highest `cc_dcid`.
+      Scores with no matching section in any tier are dropped. The
+      resolution_type column identifies whether a subject section or the
+      homeroom resolved the row. Also carries the resolved section's school and
+      region so consumers can resolve a score's reporting quarter by date. The
+      score rows themselves come from int_assessments__score_anchors, which
+      carries each score's anchor date and score_grain_key.
     config:
       materialized: table
       meta:

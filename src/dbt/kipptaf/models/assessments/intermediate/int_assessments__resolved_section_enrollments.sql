@@ -146,25 +146,13 @@ with
 
     -- internal scores carry no academic year; their anchor date supplies it
     scores_unresolved_dated as (
-        select
-            student_number,
-            source,
-            canonical_assessment_id,
-            academic_year,
-            administration_period,
-            subject_area,
-            _dbt_source_project,
-            source_type,
-            score_grain_key,
-            anchor_date,
-
-            coalesce(academic_year, anchor_academic_year) as score_academic_year,
+        select *, coalesce(academic_year, anchor_academic_year) as score_academic_year,
         from scores_unresolved
     ),
 
-    -- tier 3: tested before the subject section started. Every same-subject
-    -- section starting after the anchor date in the score's year and region;
-    -- the ranking below takes the earliest
+    -- tier 3: no subject section active on the anchor date. Every same-subject
+    -- section starting after it in the score's year and region; the ranking
+    -- below takes the earliest
     candidates_next_section as (
         select
             s.student_number,
