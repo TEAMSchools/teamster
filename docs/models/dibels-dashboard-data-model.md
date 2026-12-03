@@ -930,7 +930,13 @@ inner join
     kipptaf_marts.fct_assessment_scores_student_scoped as s
     on e.student_key = s.student_key
     and e.assessment_administration_key = s.assessment_administration_key
-where e.grade_level is not null
+inner join
+    kipptaf_marts.dim_assessment_administrations as aa
+    on e.assessment_administration_key = aa.assessment_administration_key
+inner join
+    kipptaf_marts.dim_assessments as a
+    on aa.assessment_key = a.assessment_key
+    and a.`type` = 'dibels'
 ```
 
 That query returns 0 while the gap is open. The size of the gap comes from the
