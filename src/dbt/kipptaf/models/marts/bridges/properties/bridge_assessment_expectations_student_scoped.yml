@@ -63,10 +63,8 @@ models:
       - name: grade_level
         data_type: int64
         description: >-
-          Grade level (0 is kindergarten) the expectation was set for, which
-          selects the measures expected of it in
-          dim_assessment_expected_measures. Null on internal assessment rows,
-          whose expectations do not vary by grade.
+          Grade level (0 is kindergarten) the expectation was set for. Null on
+          internal assessment rows, whose expectations do not vary by grade.
 
 unit_tests:
   - name: test_bridge_assessment_expectations_student_scoped_scope

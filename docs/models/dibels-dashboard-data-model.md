@@ -655,25 +655,25 @@ pull directly from Amplify. It has its own reference page,
 
 ### Family models
 
-| Model                                                                                                                              | Role                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `stg_amplify__mclass__{api,sftp}__benchmark_student_summary`                                                                       | Amplify BM files, one union per feed                                                   |
-| `stg_amplify__mclass__{api,sftp}__pm_student_summary`, `..._sftp__pm_student_summary_aimline`                                      | Amplify PM and aimline files                                                           |
-| `int_amplify__mclass__benchmark_student_summary`, `..._unpivot`                                                                    | BM wide and one row per measure, with region from the crosswalk                        |
-| `int_amplify__benchmark_student_summary`                                                                                           | Benchmark scores through the internal gate, composites, eligibility, cohort            |
-| `int_amplify__mclass__pm_student_summary`, `..._aimline`                                                                           | PM probes for each method, with region and Miami's id mapping                          |
-| `int_amplify__all_assessments`                                                                                                     | The one place to read valid DIBELS scores: Benchmark plus both PM methods, scored rows |
-| `stg_google_sheets__dibels_expected_assessments`, `stg_google_sheets__dibels__expected_assessments_by_levels`                      | The two Expected Assessments ranges                                                    |
-| `int_google_sheets__dibels_expected_assessments`, `int_google_sheets__dibels__expected_assessments_by_levels`                      | The two gates, with round windows from `reporting__terms`                              |
-| `int_google_sheets__dibels_pm_expectations`                                                                                        | Internal PM rounds with school days and `benchmark_goal`                               |
-| `stg_google_sheets__dibels_goals_long`, `_foundation_goals`, `_bm_goals`, `_pm_goals`                                              | The goal sheets                                                                        |
-| `int_students__dibels_participation_roster`                                                                                        | Did each student sit what they owed, per round and method                              |
-| `int_amplify__pm_met_criteria`, `int_amplify__pm_met_criteria_aimline`                                                             | The verdicts and labels for each PM method                                             |
-| `int_assessments__benchmark_expected_tests`                                                                                        | Every Benchmark measure a student was expected to sit, tested or not                   |
-| `int_assessments__benchmark_goals`                                                                                                 | Foundation goals by administration, with grades 6-8's EOY goal at MOY                  |
-| `int_assessments__resolved_section_enrollments`                                                                                    | The one section each score and expectation is reported under; the dashboard's teacher  |
-| `int_assessments__benchmark_goal_counts_unpivot`                                                                                   | The BM Goals sheet as one row per school or region goal                                |
-| `bridge_assessment_expectations_{enrollment,student}_scoped`, `dim_assessment_expected_measures`, `fct_assessment_benchmark_goals` | The marts; see _The DIBELS marts_                                                      |
+| Model                                                                                                         | Role                                                                                   |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `stg_amplify__mclass__{api,sftp}__benchmark_student_summary`                                                  | Amplify BM files, one union per feed                                                   |
+| `stg_amplify__mclass__{api,sftp}__pm_student_summary`, `..._sftp__pm_student_summary_aimline`                 | Amplify PM and aimline files                                                           |
+| `int_amplify__mclass__benchmark_student_summary`, `..._unpivot`                                               | BM wide and one row per measure, with region from the crosswalk                        |
+| `int_amplify__benchmark_student_summary`                                                                      | Benchmark scores through the internal gate, composites, eligibility, cohort            |
+| `int_amplify__mclass__pm_student_summary`, `..._aimline`                                                      | PM probes for each method, with region and Miami's id mapping                          |
+| `int_amplify__all_assessments`                                                                                | The one place to read valid DIBELS scores: Benchmark plus both PM methods, scored rows |
+| `stg_google_sheets__dibels_expected_assessments`, `stg_google_sheets__dibels__expected_assessments_by_levels` | The two Expected Assessments ranges                                                    |
+| `int_google_sheets__dibels_expected_assessments`, `int_google_sheets__dibels__expected_assessments_by_levels` | The two gates, with round windows from `reporting__terms`                              |
+| `int_google_sheets__dibels_pm_expectations`                                                                   | Internal PM rounds with school days and `benchmark_goal`                               |
+| `stg_google_sheets__dibels_goals_long`, `_foundation_goals`, `_bm_goals`, `_pm_goals`                         | The goal sheets                                                                        |
+| `int_students__dibels_participation_roster`                                                                   | Did each student sit what they owed, per round and method                              |
+| `int_amplify__pm_met_criteria`, `int_amplify__pm_met_criteria_aimline`                                        | The verdicts and labels for each PM method                                             |
+| `int_assessments__benchmark_expected_tests`                                                                   | Every Benchmark measure a student was expected to sit, tested or not                   |
+| `int_assessments__benchmark_goals`                                                                            | Foundation goals by administration, with grades 6-8's EOY goal at MOY                  |
+| `int_assessments__resolved_section_enrollments`                                                               | The one section each score and expectation is reported under; the dashboard's teacher  |
+| `int_assessments__benchmark_goal_counts_unpivot`                                                              | The BM Goals sheet as one row per school or region goal                                |
+| `bridge_assessment_expectations_{enrollment,student}_scoped`, `fct_assessment_goals`                          | The marts; see _The DIBELS marts_                                                      |
 
 `int_amplify__all_assessments` carries scored rows only. An expected round with
 no score does not become a row there; the roster and the dashboard, which drive
@@ -736,12 +736,11 @@ Three marts carry the Benchmark expectations and goals for Cube. They read the
 same intermediate as the dashboard, so a student expected on the dashboard is
 expected in the marts.
 
-| Mart                                               | One row per                                                          | What it gives                                                                                    |
-| -------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `bridge_assessment_expectations_enrollment_scoped` | Student and Benchmark window, for a student with a resolved section  | The section enrollment the window is reported under, and `grade_level`                           |
-| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section | The student, and `grade_level`                                                                   |
-| `dim_assessment_expected_measures`                 | Administration, grade and expected measure                           | The measures a grade owes, with the `response_type` and `response_type_code` a score row carries |
-| `fct_assessment_benchmark_goals`                   | Administration, school or region, grade, student group and goal type | Students needed At or Above Benchmark, from the BM Goals sheet                                   |
+| Mart                                               | One row per                                                          | What it gives                                                          |
+| -------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `bridge_assessment_expectations_enrollment_scoped` | Student and Benchmark window, for a student with a resolved section  | The section enrollment the window is reported under, and `grade_level` |
+| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section | The student, and `grade_level`                                         |
+| `fct_assessment_goals`                             | Administration, school or region, grade, student group and goal type | Students needed At or Above Benchmark, from the BM Goals sheet         |
 
 DIBELS rows on the bridges are the ones with a `grade_level`; internal
 assessment rows leave it null. A window lands on one bridge or the other, never
@@ -759,14 +758,16 @@ the region goal, until the goals sheet names the school by its abbreviation.
 
 1. Take the DIBELS rows of both bridges. Each is one student owing one Benchmark
    window.
-2. Join `dim_assessment_expected_measures` on `assessment_administration_key`
-   and `grade_level` for the measures that window owes.
-3. For an enrollment-scoped row, take the student's score rows from
+2. For an enrollment-scoped row, take the student's score rows from
    `fct_assessment_scores_enrollment_scoped` on `assessment_administration_key`
-   and `student_section_enrollment_key`. Match each to an expected measure on
-   `response_type` and `response_type_code`.
-4. Fully Tested: an `overall` (Composite) score, or every expected measure
-   matched. Round Incomplete: some but not all matched. Not Tested: none.
+   and `student_section_enrollment_key`.
+3. Fully Tested: an `overall` (Composite) score. Round Incomplete: some score
+   rows but no Composite. Not Tested: no score rows.
+
+Every Benchmark window expects a Composite, and mCLASS gives one whenever a
+student sits every expected measure. So "has a Composite" and "sat every
+expected measure" pick out the same students, and the count needs no list of
+expected measures. A full round with no Composite would read Round Incomplete.
 
 A student-scoped row has no score in any scores fact today; see _Sectionless
 DIBELS scores are in no scores fact_ under _Known issues_.

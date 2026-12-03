@@ -40,7 +40,7 @@ select
                 "'At/Above'",
             ]
         )
-    }} as assessment_benchmark_goal_key,
+    }} as assessment_goal_key,
 
     {{
         assessment_administration_key(

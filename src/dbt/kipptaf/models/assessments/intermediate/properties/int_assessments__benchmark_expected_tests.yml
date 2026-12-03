@@ -121,10 +121,6 @@ models:
         description: >-
           1 on one row per student and Benchmark window, the first measure in
           alphabetical order. Filter to 1 for one row per student and window.
-      - name: rn_window_measure
-        description: >-
-          1 on one row per measure in a window, region and grade, the lowest
-          student number. Filter to 1 for one row per expected measure.
       - name: assessment_grade
         description: Grade the measure was sat at. Null when not sat.
         config:

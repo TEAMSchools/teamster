@@ -700,16 +700,14 @@ The resolver names its section `section_enrollment_id` and
 come from Focus. Join them to `int_assessments__course_enrollments.cc_dcid`.
 
 The bridges read `int_assessments__benchmark_expected_tests` at 1 row per
-student and window through `rn_student_window = 1`, and
-`dim_assessment_expected_measures` reads 1 row per expected measure through
-`rn_window_measure = 1`. Do not swap either rank for a `distinct` (S12).
+student and window through `rn_student_window = 1`. Do not swap the rank for a
+`distinct` (S12).
 
 ## A region goal is not a sum of school goals
 
-`fct_assessment_benchmark_goals` keeps the BM Goals sheet's region count as its
-own row. Never add school rows to get a region goal, and never "fix" a region
-row that differs from the sum of its schools: T&L sets the region goal on its
-own.
+`fct_assessment_goals` keeps the BM Goals sheet's region count as its own row.
+Never add school rows to get a region goal, and never "fix" a region row that
+differs from the sum of its schools: T&L sets the region goal on its own.
 
 The sheet repeats the region count on every school row. When those rows
 disagree, `int_assessments__benchmark_goal_counts_unpivot` drops that region

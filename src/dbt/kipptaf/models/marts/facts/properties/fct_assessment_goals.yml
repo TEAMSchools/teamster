@@ -1,5 +1,5 @@
 models:
-  - name: fct_assessment_benchmark_goals
+  - name: fct_assessment_goals
     description: >-
       Benchmark goals, as the number of students needed At or Above Benchmark.
       One row per administration, school or region, grade level, student group
@@ -15,7 +15,7 @@ models:
           automation_condition:
             cron_schedule: 30 0,10,13,15,17 * * *
     columns:
-      - name: assessment_benchmark_goal_key
+      - name: assessment_goal_key
         data_type: string
         description: Surrogate key. Primary key.
         constraints:
