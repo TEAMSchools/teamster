@@ -17,6 +17,7 @@ select
     {{
         dbt_utils.generate_surrogate_key(
             [
+                "'dibels'",
                 "academic_year",
                 "_dbt_source_project",
                 "expected_test",

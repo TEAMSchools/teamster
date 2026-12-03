@@ -58,6 +58,35 @@ with
                     region_mll
                 )
             )
+    ),
+
+    -- every school row of a region, grade and administration repeats the
+    -- region's count; school rows that disagree drop that region goal on
+    -- purpose, and the sheet's region_counts_disagree test names them
+    region_counts as (
+        select
+            academic_year,
+            region,
+            business_unit_code,
+            _dbt_source_project,
+            grade_level,
+            administration_period,
+            goal_level,
+            student_group,
+
+            any_value(students_needed_count) as students_needed_count,
+            count(distinct students_needed_count) as n_values,
+        from counts
+        where goal_level = 'region'
+        group by
+            academic_year,
+            region,
+            business_unit_code,
+            _dbt_source_project,
+            grade_level,
+            administration_period,
+            goal_level,
+            student_group
     )
 
 select
@@ -77,9 +106,7 @@ where goal_level = 'school'
 
 union all
 
--- grain projection, not dup-masking: every school row of a region, grade and
--- administration repeats the region's count
-select distinct
+select
     academic_year,
     region,
     cast(null as string) as school,
@@ -91,5 +118,5 @@ select distinct
     goal_level,
     student_group,
     students_needed_count,
-from counts
-where goal_level = 'region'
+from region_counts
+where n_values = 1
