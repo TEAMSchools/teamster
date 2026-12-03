@@ -22,6 +22,8 @@ grain hazards that have bitten.
 - The OR criteria is spelled NULL, and it is live on history
 - all_assessments changed grain -- every consumer must NAME its model_type
 - The Benchmark branch reads one intermediate
+- One section rule: the resolver's
+- A region goal is not a sum of school goals
 - The roster and the Benchmark intermediate read enrollment live, the dashboard
   spine reads it nightly
 - TODO -- shared active/current schools model needs more eyes
@@ -673,6 +675,26 @@ Two things to keep when editing the intermediate:
   roster does. Do not move either back onto the spine (next section).
 - Its score join has no grade predicate. A student who sat only at another grade
   keeps that score and reads Tested, as the dashboard shows.
+
+## One section rule: the resolver's
+
+The dashboard's teacher, both expectation bridges and the enrollment-scoped
+scores fact all take the section from
+`int_assessments__resolved_section_enrollments`. Do not give the dashboard its
+own section join back: a second rule makes the dashboard and Cube name different
+teachers for the same student. A change to which section a DIBELS window reports
+under goes in the resolver, and it moves all of them together.
+
+A student the resolver gives no section goes on the student-scoped bridge. Its
+score is in no scores fact yet (_Known issues_ in the reference doc), so a mart
+count reads that student Not Tested.
+
+## A region goal is not a sum of school goals
+
+`fct_assessment_benchmark_goals` keeps the BM Goals sheet's region count as its
+own row. Never add school rows to get a region goal, and never "fix" a region
+row that differs from the sum of its schools: T&L sets the region goal on its
+own.
 
 ## The roster and the Benchmark intermediate read enrollment live, the dashboard spine reads it nightly
 

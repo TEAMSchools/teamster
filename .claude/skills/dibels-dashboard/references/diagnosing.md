@@ -19,6 +19,7 @@ anyone trusts it.
 - A student's two grade columns can disagree -- known, and not fixable
 - A stale dev relation will hide a filter you removed
 - Comparing two builds: one roster row can flip, and one query cannot hold both
+- The expectation bridges against the dashboard: a QA baseline
 
 ## Explain a gap before reporting it
 
@@ -567,3 +568,25 @@ one query per build and compare a row fingerprint by `model_type` and
 `academic_year`: `sum(cast(farm_fingerprint(to_json_string(t)) as bignumeric))`.
 Equal sums with equal row counts mean identical rows. To narrow a difference,
 repeat it with the suspect students filtered out of both builds.
+
+## The expectation bridges against the dashboard: a QA baseline
+
+Measured on a dev build, 2026-12-03, all years and regions. Rerun it after any
+change to the bridges, the resolver or the Benchmark intermediate, and explain
+any change in these numbers before reporting.
+
+- Every dashboard Benchmark student-window matches exactly 1 DIBELS row on one
+  of the two bridges, at the same grade, with no duplicate keys.
+- Fewer than 10 student-windows are on the bridges only: AY2026 Miami MOY and
+  EOY, grades 6 and 8, at 1 school. Those students have no Reading row in
+  `int_extracts__student_enrollments_subjects`, so the dashboard's inner join
+  drops them, in prod as well. That is a difference for the domain owner, not a
+  bridge bug.
+- Students whose teacher changes when the dashboard moved to the resolver's
+  section, AY2026: Camden 24, Miami 20, Newark 136, Paterson 16 (196). Across
+  all years, 1,362 student-windows changed teacher.
+
+The dashboard has no `_dbt_source_project` column. To reproduce a bridge
+`assessment_expectation_key` from it, use `concat('kipp', lower(region))` as the
+project. Read the dashboard once in a CTE and aggregate: several scalar
+subqueries over the view run out of memory in the BigQuery MCP.
