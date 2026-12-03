@@ -19,24 +19,24 @@ models:
       scores only, matches a section in the score's discipline (ELA, Math,
       Science, or Social Studies for Civics) active on the anchor date, which
       catches high school sections whose course-level subject area (English 100,
-      Algebra II, Biology) never equals the state score's subject; tier 3 falls
-      back to the homeroom section active on the same anchor date; tier 4, for a
+      Algebra II, Biology) never equals the state score's subject; tier 3, for a
       score taken before any of those sections started (most often a BOY
       benchmark sat before schedules start), takes the student's first section
       in the score's subject that starts after the anchor date, in the same
       academic year and region, however long after the anchor date it starts,
       since an internal score anchors on the scheduled date and a student who
       enrolled mid-year sat it later. An internal score has no academic year of
-      its own, so tier 4 uses the school year its anchor date falls in. A
-      homeroom active on the anchor date (tier 3) still wins over tier 4. When
-      several candidates match — including across a grain's multiple anchor
-      dates — the lowest tier wins, then the latest `cc_dateleft`, then the
-      highest `cc_dcid`. Scores with no matching section in any tier are
-      dropped. The resolution_type column identifies whether a subject section
-      or the homeroom resolved the row. Also carries the resolved section's
-      school and region so consumers can resolve a score's reporting quarter by
-      date. The score rows themselves come from int_assessments__score_anchors,
-      which carries each score's anchor date and score_grain_key.
+      its own, so tier 3 uses the school year its anchor date falls in. Tier 4
+      is the last resort, the homeroom section active on the anchor date, used
+      only when no subject section resolves. When several candidates match —
+      including across a grain's multiple anchor dates — the lowest tier wins,
+      then the latest `cc_dateleft`, then the highest `cc_dcid`. Scores with no
+      matching section in any tier are dropped. The resolution_type column
+      identifies whether a subject section or the homeroom resolved the row.
+      Also carries the resolved section's school and region so consumers can
+      resolve a score's reporting quarter by date. The score rows themselves
+      come from int_assessments__score_anchors, which carries each score's
+      anchor date and score_grain_key.
     config:
       materialized: table
       meta:
@@ -68,12 +68,12 @@ models:
         data_type: string
         description: >-
           Kind of section that resolved the row. subject_section means tier 1,
-          2, or 4 resolved it — a section for the score's subject, matched on
+          2, or 3 resolved it — a section for the score's subject, matched on
           subject area or, for state scores, on discipline, whose enrollment
           window contained the anchor date, or else the first such section to
-          start after it. homeroom means tier 3 resolved it — no subject section
-          was active on the anchor date, so the homeroom section active then was
-          used instead.
+          start after it. homeroom means tier 4 resolved it — no subject section
+          was active on the anchor date or started after it that year, so the
+          homeroom section active on the anchor date was used instead.
       - name: student_number
         data_type: int64
         description: >-
@@ -653,12 +653,13 @@ unit_tests:
 
   - name: test_tested_before_section_takes_next_section
     description: >-
-      Tier 4. A DIBELS score sat before any ELA section started resolves to the
+      Tier 3. A DIBELS score sat before any ELA section started resolves to the
       first ELA section that starts after it in the same year, not the later
       one. An internal score with no academic year resolves the same way, its
       year taken from its anchor date. A score whose only later section is in
       the next academic year drops. A score with a homeroom active on its anchor
-      date resolves to the homeroom (tier 3), not the later ELA section.
+      date still resolves to the later ELA section, since homeroom (tier 4) is
+      the last resort.
     model: int_assessments__resolved_section_enrollments
     given:
       - input: ref('int_assessments__score_anchors')
@@ -801,7 +802,7 @@ unit_tests:
           }
         - {
             student_number: 13,
-            resolution_type: homeroom,
+            resolution_type: subject_section,
             enrollment_academic_year: 2025,
-            student_section_enrollment_key: de268115c37a266c62c29e508b1d369f,
+            student_section_enrollment_key: b8dc4b4d5c73408138f35a46f69a32cf,
           }

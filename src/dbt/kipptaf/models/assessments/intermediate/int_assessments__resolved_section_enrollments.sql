@@ -124,7 +124,7 @@ with
             ce.enrollment_academic_year,
             ce.grade_level,
 
-            3 as tier,
+            4 as tier,
 
             'homeroom' as resolution_type,
         from scores_unresolved as s
@@ -156,7 +156,7 @@ with
         from scores_unresolved
     ),
 
-    -- tier 4: tested before the subject section started. Every same-subject
+    -- tier 3: tested before the subject section started. Every same-subject
     -- section starting after the anchor date in the score's year and region
     next_sections as (
         select
@@ -217,7 +217,7 @@ with
             n.enrollment_academic_year,
             n.grade_level,
 
-            4 as tier,
+            3 as tier,
 
             'subject_section' as resolution_type,
         from next_sections as n
@@ -248,9 +248,9 @@ with
     ),
 
     -- one section per score: prefer the subject section (tier 1), then the
-    -- same-discipline section (tier 2), then homeroom (tier 3), then the next
-    -- subject section (tier 4), then the section that ends latest among ties
-    -- within a tier
+    -- same-discipline section (tier 2), then the next subject section (tier 3),
+    -- then homeroom as the last resort (tier 4), then the section that ends
+    -- latest among ties within a tier
     all_candidates_ranked as (
         select
             *,
