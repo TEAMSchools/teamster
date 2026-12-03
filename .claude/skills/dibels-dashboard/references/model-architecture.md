@@ -205,6 +205,11 @@ Three things about it are load-bearing:
   The model's own grain is one row per measure, so a PM round joined to it
   without this filter fans out by the measure count (measured 9x and 7.6x on the
   two methods before the fix). Both PM branches filter `rn_pm_eligibility = 1`.
+- **`rn_measure_year` is how a reader gets one row per student, year and
+  measure.** The participation roster takes the year-level composite and
+  probe-eligible columns from the Composite row with `rn_measure_year = 1`.
+  `rn_pm_eligibility` is per period and still returns up to 3 rows a year. Do
+  not swap the rank for a `distinct` (S12).
 - **One Benchmark sitting per student and window.** Two sittings at different
   grades in one window are an mCLASS data error: a warn test on
   `int_amplify__mclass__benchmark_student_summary` lists them for deletion in
