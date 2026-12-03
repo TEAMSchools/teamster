@@ -157,7 +157,10 @@ with
         where
             gp.goal_granularity = 'School'
             and gp.goal_type = 'Enrollment'
-            and gp.enrollment_academic_year = {{ var("finalsite_recruitment_year") }}
+            and gp.enrollment_academic_year
+            between {{ var("finalsite_recruitment_year") }}
+            and {{ var("finalsite_recruitment_year") }}
+            + 1
     ),
 
     data_stack_school_grade as (
@@ -271,7 +274,10 @@ with
         where
             gp.goal_granularity = 'School/Grade Level'
             and gp.goal_type = 'Enrollment'
-            and gp.enrollment_academic_year = {{ var("finalsite_recruitment_year") }}
+            and gp.enrollment_academic_year
+            between {{ var("finalsite_recruitment_year") }}
+            and {{ var("finalsite_recruitment_year") }}
+            + 1
     )
 
 select

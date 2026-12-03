@@ -25,24 +25,24 @@ Start here if you're on the school or enrollment team, not an engineer.
 2. **Adding a new grade or school?** Nothing is hand-entered into the school ×
    grade spine; it builds from PowerSchool and Focus once a student is enrolled
    in that grade. A grade being recruited for with nobody enrolled yet is
-   entered in **Finalsite** under the recruitment year. It reaches the dashboard
-   only while `finalsite_recruitment_year` is ahead of `current_academic_year`
-   (between SRE's rollover and the July 1 bump); while the two are equal it has
-   no row, and its goals drop out. Goals for it come through the goals
-   reconciliation ([goals-sheet.md](goals-sheet.md)), not hand-typed rows.
+   entered in **Finalsite** under the year it is recruiting for. It reaches the
+   dashboard for a year the SIS is not in yet, which is normally next year. For
+   the year the SIS is in, it has no row, and its goals drop out. Goals for it
+   come through the goals reconciliation ([goals-sheet.md](goals-sheet.md)), not
+   hand-typed rows.
 
 ## For an engineer: troubleshooting a count discrepancy
 
 Standard checks, roughly in order of likelihood:
 
 1. **Missing crosswalk mapping.** Pull
-   `distinct _dagster_partition_key, detailed_status, enrollment_type` from
-   `int_finalsite__status_report_unpivot` for the recruitment year and anti-join
-   against `stg_google_sheets__finalsite__status_crosswalk` on all three.
+   `distinct detailed_status, enrollment_type` from
+   `int_finalsite__status_report_unpivot` for the two window years and anti-join
+   against `stg_google_sheets__finalsite__status_crosswalk` on both.
    `latest_status_calc` in `int_tableau__finalsite_student_scaffold` inner-joins
-   the crosswalk on `_dagster_partition_key`, `enrollment_type` and
-   `detailed_status`, so an unmapped pair is dropped silently. Fix it in the
-   sheet ([sheet-upkeep.md](sheet-upkeep.md)).
+   the crosswalk on `enrollment_type` and `detailed_status`, so an unmapped pair
+   is dropped silently. Fix it in the sheet
+   ([sheet-upkeep.md](sheet-upkeep.md)).
 2. **Invalid or QA-flagged rows.** Mapped statuses with
    `valid_detailed_status = false` or `qa_flag = true` are excluded by the same
    join. `valid_detailed_status = false` means the status is not legitimate for
