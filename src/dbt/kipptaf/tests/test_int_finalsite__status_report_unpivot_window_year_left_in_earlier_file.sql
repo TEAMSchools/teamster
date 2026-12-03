@@ -1,4 +1,5 @@
 with
+    -- TODO(#6579): read the file pick from a Finalsite source model, not a copy.
     -- keep in sync with window_year_files in int_tableau__finalsite_student_scaffold
     window_year_files as (
         select

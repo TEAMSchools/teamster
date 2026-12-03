@@ -1,4 +1,5 @@
 with
+    -- TODO(#6579): move this file pick into a Finalsite source model.
     -- keep in sync with the copy in
     -- test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file
     window_year_files as (
