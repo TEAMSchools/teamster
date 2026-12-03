@@ -3,13 +3,15 @@ models:
     description: |
       Bridges internal assessment expectations that cannot be attributed to
       a student section enrollment to their student and assessment
-      administration. Covers three classes: replacement assessments (which
-      have no enrollment by definition), ES Writing in grades K-4
-      Newark/Camden (where no PowerSchool course-enrollment row exists for
-      the writing program), and Apex results whose student did not match
-      exactly 1 section. Apex rows cover only students who tested, so every
-      Apex expectation is met. Rows whose expectations can be attributed to a
-      section enrollment live in `bridge_assessment_expectations_enrollment_scoped`.
+      administration. Covers four classes — replacement assessments (which
+      have no enrollment by definition), ES Writing in grades K-4 Newark and
+      Camden (where no course enrollment exists for the writing program), Apex
+      results whose student did not match exactly 1 section, and DIBELS
+      Benchmark windows with no section at any tier. DIBELS rows carry a
+      grade_level and are one per student and Benchmark window. Apex rows
+      cover only students who tested, so every Apex expectation is met. Rows
+      whose expectations can be attributed to a section enrollment live in
+      `bridge_assessment_expectations_enrollment_scoped`.
     config:
       materialized: table
       meta:
