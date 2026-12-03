@@ -2240,6 +2240,44 @@ sources:
             data_type: string
           - name: goal_value
             data_type: numeric
+      - name: src_google_sheets__docusign__status_feed
+        external:
+          options:
+            format: GOOGLE_SHEETS
+            uris:
+              - https://docs.google.com/spreadsheets/d/1b69cLQRC36yrc_zwVSLzbB6gn0U3KOzkq5i043g0lhM
+            sheet_range: docusign_status_feed!A:J
+            skip_leading_rows: 1
+        config:
+          meta:
+            dagster:
+              asset_key:
+                - kipptaf
+                - google
+                - sheets
+                - docusign
+                - status_feed
+        columns:
+          - name: envelope_id
+            data_type: string
+          - name: datetime
+            data_type: string
+          - name: status
+            data_type: string
+          - name: recipient_name
+            data_type: string
+          - name: recipient_email
+            data_type: string
+          - name: role
+            data_type: string
+          - name: envelope_unique_id
+            data_type: string
+          - name: sender
+            data_type: string
+          - name: form_title
+            data_type: string
+          - name: envelope_status
+            data_type: string
       - name: src_google_sheets__finalsite__school_scaffold
         external:
           options:
