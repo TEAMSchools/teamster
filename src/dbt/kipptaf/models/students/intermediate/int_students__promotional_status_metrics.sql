@@ -37,6 +37,7 @@ with
         select
             fg._dbt_source_project,
             fg.studentid,
+            fg.schoolid,
             fg.academic_year,
             fg.storecode,
             fg.enrolled_credit_hours,
@@ -287,6 +288,7 @@ left join
 left join
     credits as c
     on co.studentid = c.studentid
+    and co.schoolid = c.schoolid
     and co.academic_year = c.academic_year
     and rt.name = c.storecode
     and co._dbt_source_project = c._dbt_source_project

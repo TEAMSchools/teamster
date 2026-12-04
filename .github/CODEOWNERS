@@ -29,7 +29,7 @@
 /src/dbt/kipptaf/models/exposures/ @TEAMSchools/admins @TEAMSchools/analytics-engineers @TEAMSchools/analysts
 /src/dbt/kipptaf/models/extracts/ @TEAMSchools/admins @TEAMSchools/analytics-engineers @TEAMSchools/analysts
 /src/dbt/kipptaf/models/finance/ @TEAMSchools/admins @TEAMSchools/analytics-engineers @TEAMSchools/analysts
-/src/dbt/kipptaf/models/marts/ @TEAMSchools/admins @TEAMSchools/analytics-engineers @TEAMSchools/analysts
+/src/dbt/kipptaf/models/marts/ @TEAMSchools/admins @TEAMSchools/analytics-engineers @TEAMSchools/analysts @TEAMSchools/data-model
 /src/dbt/kipptaf/models/reporting/ @TEAMSchools/admins @TEAMSchools/analytics-engineers @TEAMSchools/analysts
 /src/dbt/kipptaf/models/students/ @TEAMSchools/admins @TEAMSchools/analytics-engineers @TEAMSchools/analysts
 /src/dbt/kipptaf/models/surveys/ @TEAMSchools/admins @TEAMSchools/analytics-engineers @TEAMSchools/analysts

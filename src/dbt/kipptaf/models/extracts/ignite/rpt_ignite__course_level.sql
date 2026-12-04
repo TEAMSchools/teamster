@@ -1,6 +1,7 @@
 with
     enrollment_terms as (
         select
+            ce._dbt_source_project,
             ce.student_number,
             ce.studentid,
             ce.academic_year,
@@ -26,24 +27,26 @@ with
     ),
 
     /* A section spanning both semesters is a year-long course, for which
-     Mathematica's fall/spring semester field does not apply and is left null. */
+     Mathematica's fall/spring semester field does not apply and is left null.
+     Keyed on sectionid: PowerSchool can reuse a section_number for a
+     different section in the other semester. */
     section_span as (
         select
             student_number,
             academic_year,
-            course_number,
-            section_number,
+            sectionid,
             count(distinct semester) as semester_count,
             min(semester) as first_semester,
         from enrollment_terms
-        group by student_number, academic_year, course_number, section_number
+        group by student_number, academic_year, sectionid
     ),
 
     /* grain projection: the upstream is student-course-term grain and every
      column here is functionally determined by (student_number, academic_year,
-     course_number, section_number). Not a mask for upstream duplicates. */
+     sectionid). Not a mask for upstream duplicates. */
     enrollments as (
         select distinct
+            _dbt_source_project,
             student_number,
             studentid,
             academic_year,
@@ -59,16 +62,20 @@ with
         from enrollment_terms
     ),
 
-    /* grain projection, not dup-masking: one row per study year */
-    study_years as (
-        select distinct academic_year, from {{ ref("int_ignite__student_years") }}
-    ),
-
-    -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
     year_grades as (
-        select sg.studentid, sg.sectionid, sg.academic_year, sg.grade, sg.percent,
+        select
+            sg._dbt_source_project,
+            sg.studentid,
+            sg.sectionid,
+            sg.academic_year,
+            sg.grade,
         from {{ ref("stg_powerschool__storedgrades") }} as sg
-        inner join study_years as y on sg.academic_year = y.academic_year
+        inner join
+            enrollments as e
+            on sg.studentid = e.studentid
+            and sg.sectionid = e.sectionid
+            and sg.academic_year = e.academic_year
+            and sg._dbt_source_project = e._dbt_source_project
         where sg.storecode = 'Y1' and not sg.is_transfer_grade
     ),
 
@@ -77,19 +84,6 @@ with
         select powerschool_school_id, nces_school_id,
         from {{ ref("stg_google_sheets__people__locations") }}
         where nces_school_id is not null
-    ),
-
-    /* TODO: one student-section-year carries seven non-transfer Y1 grade rows
-     upstream. Deduplicate so the outbound file holds one row per student per
-     course; the highest percent wins. */
-    course_grades as (
-        {{
-            dbt_utils.deduplicate(
-                relation="year_grades",
-                partition_by="studentid, sectionid, academic_year",
-                order_by="percent desc",
-            )
-        }}
     ),
 
     assembled as (
@@ -129,13 +123,13 @@ with
             section_span as s
             on e.student_number = s.student_number
             and e.academic_year = s.academic_year
-            and e.course_number = s.course_number
-            and e.section_number = s.section_number
+            and e.sectionid = s.sectionid
         left join
-            course_grades as g
+            year_grades as g
             on e.studentid = g.studentid
             and e.sectionid = g.sectionid
             and e.academic_year = g.academic_year
+            and e._dbt_source_project = g._dbt_source_project
         left join
             {{ ref("int_ignite__treatment_assignment") }} as t
             on e.student_number = t.student_number

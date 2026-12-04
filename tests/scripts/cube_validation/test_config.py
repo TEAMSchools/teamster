@@ -386,6 +386,38 @@ def test_fact_dataset_moves_also_facts_with_the_fact(tmp_path):
     assert cfg.also_facts == ["zz_a_kipptaf_marts.fct_g"]
 
 
+def test_fact_dataset_leaves_a_kept_also_fact_where_the_file_reads_it(tmp_path):
+    text = EXAMPLE.replace(
+        "time_dimension: attendance_date\n",
+        "time_dimension: attendance_date\n"
+        "also_facts: [kipptaf_marts.fct_g, kipptaf_marts.fct_h]\n",
+    )
+
+    cfg = with_fact_dataset(
+        load_view_config(_write(tmp_path, text)),
+        "zz_a_kipptaf_marts",
+        keep=(t for t in ["fct_h"]),
+    )
+
+    assert cfg.fact == "zz_a_kipptaf_marts.fct_student_attendance_enrollment_daily"
+    assert cfg.also_facts == ["zz_a_kipptaf_marts.fct_g", "kipptaf_marts.fct_h"]
+
+
+@pytest.mark.parametrize(
+    "keep", ["fct_nope", "fct_student_attendance_enrollment_daily"]
+)
+def test_keeping_a_table_that_is_not_an_also_fact_is_refused(tmp_path, keep):
+    text = EXAMPLE.replace(
+        "time_dimension: attendance_date\n",
+        "time_dimension: attendance_date\nalso_facts: [kipptaf_marts.fct_g]\n",
+    )
+
+    with pytest.raises(ConfigError, match=f"{keep} is not one of also_facts"):
+        with_fact_dataset(
+            load_view_config(_write(tmp_path, text)), "zz_a_kipptaf_marts", keep=[keep]
+        )
+
+
 @pytest.mark.parametrize(
     ("old", "new"),
     [

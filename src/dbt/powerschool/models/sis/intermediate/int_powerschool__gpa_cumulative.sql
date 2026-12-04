@@ -30,7 +30,7 @@ with
             ) as earnedcrhrs_projected_s1,
             if(sg.excludefromgpa = 0, sg.gpa_points, null) as gpa_points_projected_s1,
             if(
-                sg.excludefromgpa = 0, sg.gpa_points, null
+                sg.excludefromgpa = 0, su.grade_points, null
             ) as gpa_points_projected_s1_unweighted,
             if(
                 sg.excludefromgpa = 0
@@ -134,8 +134,9 @@ with
             null as earnedcrhrs_projected,
             null as gpa_points_projected,
 
-            fg.potential_credit_hours as potentialcrhrs_projected_s1,
-
+            if(
+                fg.y1_letter_grade is null, null, fg.potential_credit_hours
+            ) as potentialcrhrs_projected_s1,
             if(
                 fg.y1_letter_grade not like 'F%', fg.potential_credit_hours, 0
             ) as earnedcrhrs_projected_s1,

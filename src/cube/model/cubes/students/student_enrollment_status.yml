@@ -112,6 +112,16 @@ cubes:
             of past tutoring here. Say so when a question asks about tutoring in
             a past year.
 
+      # Hidden: student_assessment_scores.is_in_reporting_scope reads it, and the
+      # assessment view filters those students' internal scores out.
+      - name: is_out_of_district
+        description: >-
+          TRUE when the student attends an out-of-district placement during this
+          enrollment stint instead of a KIPP school; FALSE otherwise.
+        sql: is_out_of_district
+        type: boolean
+        public: false
+
       - name: is_self_contained
         description: >-
           TRUE if the student has a self-contained special education program

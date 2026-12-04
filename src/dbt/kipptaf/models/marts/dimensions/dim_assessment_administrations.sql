@@ -118,14 +118,27 @@ with
 
     -- grain projection, not dup-masking
     -- DIBELS: one administration per (benchmark window, academic_year,
-    -- _dbt_source_project); module_code is the Composite measure.
+    -- _dbt_source_project), from scored Composites and from expected windows,
+    -- so a window with expectations but no score yet still has a row.
+    dibels_windows as (
+        select academic_year, `period` as administration_period, _dbt_source_project,
+        from {{ ref("int_amplify__all_assessments") }}
+        where assessment_type = 'Benchmark' and measure_standard = 'Composite'
+
+        union distinct
+
+        select
+            academic_year, expected_test as administration_period, _dbt_source_project,
+        from {{ ref("int_assessments__benchmark_expected_tests") }}
+    ),
+
     dibels_administrations as (
-        select distinct
-            measure_standard as module_code,
+        select
             academic_year,
-            `period` as administration_period,
+            administration_period,
             _dbt_source_project,
 
+            'Composite' as module_code,
             'Reading' as subject_area,
             'dibels' as assessment_type,
             'DIBELS' as title,
@@ -135,8 +148,7 @@ with
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
             cast(null as string) as test_type,
-        from {{ ref("int_amplify__all_assessments") }}
-        where assessment_type = 'Benchmark' and measure_standard = 'Composite'
+        from dibels_windows
     ),
 
     -- College Official: one administration per (score_type, test_date,

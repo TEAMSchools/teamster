@@ -8,45 +8,6 @@ with
             s.entrydate,
             s.exitdate,
 
-            a.admin_season,
-            a.round_number,
-            a.expected_measure_standard,
-
-            'BM' as model_type,
-
-            coalesce(b.client_date, a.end_date) as anchor_date,
-        from {{ ref("int_extracts__student_enrollments_subjects") }} as s
-        inner join
-            {{ ref("int_google_sheets__dibels_expected_assessments") }} as a
-            on s.academic_year = a.academic_year
-            and s.region = a.region
-            and s.grade_level = a.grade
-            and (
-                a.start_date between s.entrydate and s.exitdate
-                or a.end_date between s.entrydate and s.exitdate
-            )
-            and a.assessment_type = 'Benchmark'
-            and a.assessment_include is null
-        left join
-            {{ ref("int_amplify__all_assessments") }} as b
-            on a.academic_year = b.academic_year
-            and a.admin_season = b.period
-            and a.expected_measure_standard = b.measure_standard
-            and s.student_number = b.student_number
-        where
-            s.iready_subject = 'Reading'
-            and s.is_self_contained is not true
-            and not s.is_out_of_district
-            and s.enroll_status in (0, 2, 3)
-
-        union all
-
-        select
-            s.academic_year,
-            s.student_number,
-            s.entrydate,
-            s.exitdate,
-
             e.admin_season,
             e.round_number,
             e.expected_measure_standard,
@@ -204,14 +165,14 @@ select
     'Benchmark' as assessment_type,
     'BM' as model_type,
 
-    a.start_date as expected_start_date,
-    a.end_date as expected_end_date,
-    a.admin_season as expected_test,
-    a.month_round as expected_month_round,
-    a.grade as expected_grade_level_int,
-    a.expected_measure_name_code,
-    a.expected_measure_name,
-    a.expected_measure_standard,
+    t.expected_start_date,
+    t.expected_end_date,
+    t.expected_test,
+    t.expected_month_round,
+    t.grade_level as expected_grade_level_int,
+    t.expected_measure_name_code,
+    t.expected_measure_name,
+    t.expected_measure_standard,
 
     g.benchmark_goal_season as admin_goal_season,
     g.grade_goal as admin_goal,
@@ -227,8 +188,8 @@ select
     g.n_admin_season_region_gl_at_above_expected,
     g.n_admin_season_region_gl_at_above_gap,
 
-    a.grade as grade_level,
-    a.grade_level_text as expected_grade_level,
+    t.grade_level,
+    t.expected_grade_level,
 
     cast(null as int64) as average_starting_words,
     cast(null as int64) as pm_round_days,
@@ -250,33 +211,33 @@ select
     c.cc_course_number as course_number,
     c.cc_section_number as section_number,
 
-    b.student_number as mclass_student_number,
-    b.assessment_grade,
-    b.period,
-    b.client_date,
-    b.start_date,
-    b.end_date,
-    b.measure_name,
-    b.measure_name_code,
-    b.measure_standard,
-    b.measure_standard_score,
-    b.measure_standard_level,
-    b.measure_standard_level_int,
-    b.measure_percentile,
-    b.measure_semester_growth,
-    b.measure_year_growth,
-    b.boy_composite,
-    b.moy_composite,
-    b.eoy_composite,
-    b.aggregated_measure_standard_level,
-    b.foundation_measure_standard_level,
+    if(t.measure_standard is not null, t.student_number, null) as mclass_student_number,
+    t.assessment_grade,
+    if(t.measure_standard is not null, t.expected_test, null) as `period`,
+    t.client_date,
+    t.assessment_start_date as start_date,
+    t.assessment_end_date as end_date,
+    t.measure_name,
+    t.measure_name_code,
+    t.measure_standard,
+    t.measure_standard_score,
+    t.measure_standard_level,
+    t.measure_standard_level_int,
+    t.measure_percentile,
+    t.measure_semester_growth,
+    t.measure_year_growth,
+    t.boy_composite,
+    t.moy_composite,
+    t.eoy_composite,
+    t.aggregated_measure_standard_level,
+    t.foundation_measure_standard_level,
 
-    r.expected_row_count,
-    r.actual_row_count,
-    r.completed_test_round,
-    r.completed_test_round_int,
-    r.participation_group,
-    r.round_test_status,
+    t.expected_row_count,
+    t.actual_row_count,
+    t.completed_test_round,
+    t.completed_test_round_int,
+    t.participation_group,
+    t.round_test_status,
 
     cast(null as int64) as met_measure_standard_goal,
     cast(null as int64) as met_admin_benchmark_goal,
@@ -297,87 +258,50 @@ select
     cast(null as int64) as missed_aimline_consecutive,
     cast(null as string) as aimline_category,
 
-    cast(a.round_number as string) as expected_round_number,
+    cast(t.expected_round_number as string) as expected_round_number,
     cast(null as string) as expected_round_label,
 
-    if(
-        a.round_number = max(
-            if(
-                a.start_date <= current_date('{{ var("local_timezone") }}'),
-                a.round_number,
-                null
-            )
-        ) over (partition by s.academic_year, s.region, a.grade)
-        and a.end_date >= current_date('{{ var("local_timezone") }}'),
-        'Current',
-        a.admin_season
-    ) as expected_round_selection,
+    t.expected_round_selection,
     cast(null as string) as measure_standard_round_verdicts,
 
     right(c.standard_course_name, 1) as schedule_student_grade_level,
 
-    if(b.measure_standard is null, 'Not Tested', 'Tested') as measure_test_status,
+    t.measure_test_status,
 
-    if(c.students_student_number = s.student_number, 1, 0) as scheduled,
+    if(t.is_scheduled, 1, 0) as scheduled,
 
     cast(null as string) as aimline_trajectory_category,
     cast(null as string) as aimline_round_category,
 
-from {{ ref("int_extracts__student_enrollments_subjects") }} as s
+from {{ ref("int_assessments__benchmark_expected_tests") }} as t
 inner join
-    {{ ref("int_google_sheets__dibels_expected_assessments") }} as a
-    on s.academic_year = a.academic_year
-    and s.region = a.region
-    and s.grade_level = a.grade
-    and (
-        a.start_date between s.entrydate and s.exitdate
-        or a.end_date between s.entrydate and s.exitdate
-    )
-    and a.assessment_type = 'Benchmark'
-    and a.assessment_include is null
-inner join
-    picked_stints as p
-    on s.academic_year = p.academic_year
-    and s.student_number = p.student_number
-    and s.entrydate = p.entrydate
-    and a.admin_season = p.admin_season
-    and a.round_number = p.round_number
-    and a.expected_measure_standard = p.expected_measure_standard
-    and p.model_type = 'BM'
+    {{ ref("int_extracts__student_enrollments_subjects") }} as s
+    on t.academic_year = s.academic_year
+    and t.student_number = s.student_number
+    and t.entrydate = s.entrydate
+    and t._dbt_source_project = s._dbt_source_project
+    and s.iready_subject = 'Reading'
 left join
     {{ ref("stg_google_sheets__dibels_bm_goals") }} as g
-    on a.academic_year = g.academic_year
-    and a.region = g.region
-    and a.grade = g.assessment_grade_int
-    and a.admin_season = g.period
-    and s.school = g.school
+    on t.academic_year = g.academic_year
+    and t.region = g.region
+    and t.grade_level = g.assessment_grade_int
+    and t.expected_test = g.period
+    and t.school = g.school
+-- the section the scores fact and the expectation bridges use, so a student
+-- reads under one teacher everywhere
+left join
+    {{ ref("int_assessments__resolved_section_enrollments") }} as rs
+    on t.student_number = rs.student_number
+    and t.academic_year = rs.academic_year
+    and t.expected_test = rs.administration_period
+    and t._dbt_source_project = rs._dbt_source_project
+    and t.score_source = rs.source_type
 left join
     {{ ref("int_students__course_enrollments") }} as c
-    on s.academic_year = c.cc_academic_year
-    and s.schoolid = c.cc_schoolid
-    and s.student_number = c.students_student_number
-    and s._dbt_source_project = c._dbt_source_project
-    and c.core_subject = 'ELA'
-    and c.rn_core_subject_year = 1
-    and c.cc_section_number not like '%SC%'
-left join
-    {{ ref("int_amplify__all_assessments") }} as b
-    on a.academic_year = b.academic_year
-    and a.admin_season = b.period
-    and a.expected_measure_standard = b.measure_standard
-    and s.student_number = b.student_number
-left join
-    {{ ref("int_students__dibels_participation_roster") }} as r
-    on a.academic_year = r.academic_year
-    and a.grade = r.grade_level
-    and a.admin_season = r.admin_season
-    and a.round_number = r.round_number
-    and s.student_number = r.student_number
-where
-    s.iready_subject = 'Reading'
-    and s.is_self_contained is not true
-    and not s.is_out_of_district
-    and s.enroll_status in (0, 2, 3)
+    on rs.section_enrollment_id = c.cc_dcid
+    and rs.section_enrollment_source_project = c._dbt_source_project
+where t.score_source = 'dibels'
 
 union all
 

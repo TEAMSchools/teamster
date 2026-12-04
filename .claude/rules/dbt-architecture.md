@@ -107,12 +107,17 @@ adding a sibling.
 - Why: a dedup further down hides an upstream bug instead of fixing it.
 - Good: `dbt_utils.deduplicate` in a staging model over a source that resends
   rows.
+- Good: a source `int_` ranks its rows (`rn_measure_year`), and a domain `int_`
+  filters `rn_measure_year = 1`. A filter on an upstream `rn_` column is not a
+  pick.
 - Bad: `dbt_utils.deduplicate` on the PK at the end of a mart.
 - Enforced by: `dbt-layer-check` (lines the PR changes) errors on
   `dbt_utils.deduplicate`, `qualify row_number()`, or a `row_number()` alias the
   model filters to `= 1`. That includes an edit inside a pick an older model
   already has. A pick that is the business rule (latest test per student)
-  declares `standard_exempt: {A5: <reason>}`.
+  declares `standard_exempt: {A5: {<pick>: <reason>}}`, naming each pick's alias
+  (or `dbt_utils.deduplicate`). It covers every pick under that alias; a pick
+  added later under another alias still fails.
 
 #### A6. Long in the core, wide at the edge
 
@@ -168,6 +173,12 @@ exempt, because its star is the column superset and it rebuilds on its own.
 When 2 models both union regional datasets, add
 `a._dbt_source_project = b._dbt_source_project` to the join.
 
+A model unions regional datasets when it reads 2 or more district dbt projects,
+through a `sources-kipp*.yml` source or a district `union_relations`. A
+`_dbt_source_project` column alone does not make it one. The name is ambiguous:
+many models derive the column from a region name or a location crosswalk
+(amplify mClass), and the values match a real union's.
+
 - Why: ids repeat across regions; without it, rows match across regions.
 - Good:
   `on a.student_number = b.student_number and a._dbt_source_project = b._dbt_source_project`.
@@ -217,3 +228,28 @@ an extract holds, move that logic into the domain `int_` both read.
   `generate_surrogate_key`.
 - Mart column naming, strict-chain traversal, and PK/FK shapes:
   `.claude/rules/dbt-marts.md` (loads under kipptaf `models/marts/`).
+
+## Data model owner decisions
+
+The data model owner is the `@TEAMSchools/data-model` team on the
+`models/marts/` line of `.github/CODEOWNERS`. These choices are the owner's: a
+new or changed mart's grain, keys, columns, or FK edges; a new dim, fact, or
+bridge; and how a domain `int_` combines source systems (branch shape, shared
+columns, keys). Business rules and what a metric means belong to the domain
+owner the relevant skill names.
+
+Unless the user says they are the data model owner:
+
+- Keep building everything else. Move the owner-scoped part to a stacked PR, or
+  to a follow-up issue when no code exists yet or the parent PR will stay open
+  for days, so the rest merges without waiting on it. A stacked PR gets no
+  `claude-review` or dbt Cloud CI until it targets `main`.
+- List each choice under an "Owner decisions" heading in that PR's Reviewer
+  Notes, as a proposal, and add the `needs-model-owner` label. The label is how
+  the owner finds the PR: CODEOWNERS requests the owner's review only for
+  `models/marts/`.
+- A choice the PR cannot work without (the grain of a new domain `int_` it
+  needs) stays in the PR. Follow the existing conventions and list it under
+  "Owner decisions" the same way.
+- Before treating a choice as open, read the latest comments on its issue. A
+  decision recorded there settles it, even while the issue stays open.

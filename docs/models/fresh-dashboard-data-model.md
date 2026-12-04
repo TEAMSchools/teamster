@@ -4,9 +4,10 @@
 
 FRESH is the network's enrollment recruitment dashboard. It tracks progress
 against recruitment targets (seats, new students, and the inquiry, application,
-offer and enrollment funnel) by region, school and grade. The Student
-Recruitment and Enrollment team (SRE) and school operations teams use it to see
-where each school stands against its goals and which student records need
+offer and enrollment funnel) by region, school and grade, for two enrollment
+years at once: the current year and the next (see _The FRESH window_). The
+Student Recruitment and Enrollment team (SRE) and school operations teams use it
+to see where each school stands against its goals and which student records need
 cleanup.
 
 - Owner: the data team, with Anthony Walters as owner.
@@ -28,6 +29,11 @@ reporting models, all in the `fresh_dashboard` exposure:
 The exposure also reads `int_tableau__finalsite_student_scaffold` directly (see
 _Known issues, need to fix_). Which tab reads which data source, and who opens
 each tab, is an open question (see _Open questions_).
+
+The planned workbook design puts Progress to Goals, SRE Team and School Ops Team
+on one year selector, defaulting to the current year. The Landing Page stays on
+the current year, because its QC flags and its Finalsite vs SIS snapshot need a
+year the SIS has.
 
 ## Data model overview
 
@@ -85,7 +91,7 @@ come from a separate Finalsite pipeline and join in at the reporting layer.
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SRE                                | Student Recruitment and Enrollment, the team that owns recruitment targets and Finalsite data entry.                                                       |
 | Spine / scaffold                   | `int_tableau__fresh_enrollment_scaffold`: one row per school and grade being reported on, so the dashboard has a row even where no student or goal exists. |
-| Recruitment year                   | The `finalsite_recruitment_year` dbt var: the Finalsite cycle FRESH reports on. Start-year form (AY2026-2027 = `2026`).                                    |
+| Recruitment year                   | The `finalsite_recruitment_year` dbt var: the current year of the two-year window (next year is the var + 1). Start-year form (AY2026-2027 = `2026`).      |
 | `grade_level = -9`                 | A whole-school total row. A reporting convention, not a SIS grade.                                                                                         |
 | `grade_level = -1`                 | Pre-K (K is `0`, grades 1-12 are `1`-`12`).                                                                                                                |
 | `schoolid = 0`                     | A region rollup row (spine and goals) or a Finalsite record with no assigned school yet (actuals, `school = 'No School Assigned'`).                        |
@@ -145,10 +151,13 @@ Reads:
 - `int_tableau__finalsite_student_scaffold`: students whose `latest_status` is
   `Enrolled` or `Enrollment In Progress`.
 - `int_google_sheets__finalsite__goals_pivot`: Enrollment targets at `School`
-  and `School/Grade Level`, for the recruitment year.
+  and `School/Grade Level`, for both window years.
 
 Worth knowing:
 
+- Rows carry both window years in `academic_year`. Next-year target columns are
+  NULL until the goals sheet has next-year goals, and next-year `is_enrolled_*`
+  flags are NULL until each SIS rolls over.
 - Each student is unioned in twice, once on their real `enrollment_type` and
   once on `aligned_enrollment_type = 'All'`, so the `All` rows add New and
   Returning together. Goals follow the same split: `New Student Target` lands on
@@ -185,6 +194,9 @@ Reads:
 
 Worth knowing:
 
+- Rows carry both window years in `academic_year`. Every student join includes
+  the year, so a next-year student counts only toward a next-year goal. Next
+  year has rows only once the goals sheet holds next-year funnel goals.
 - `school_level` here comes from the goals sheet, not the scaffold, so it can
   differ from Progress to Goals for the same school and grade (see
   _`school_level` is banded per grade, and may disagree with the goals sheet_).
@@ -216,11 +228,16 @@ Finalsite and the SIS disagree. An empty result is the good outcome.
 Grain: One row per student per fired flag (`flag_name`, with `flag_value` always
 `true`).
 
+The worklist covers the recruitment year only. It compares Finalsite with the
+SIS, and neither SIS has next-year records, so a next-year student never raises
+a flag.
+
 Reads:
 
 - `int_tableau__finalsite_student_scaffold` at
-  `grouped_status_timeframe = 'Current'`: four flags, unpivoted into
-  `(flag_name, flag_value)`, keeping only the rows where a flag fired.
+  `grouped_status_timeframe = 'Current'` and the recruitment year: four flags,
+  unpivoted into `(flag_name, flag_value)`, keeping only the rows where a flag
+  fired.
 - `int_extracts__student_enrollments`, `int_finalsite__contact_id_attributes`
   and `stg_finalsite__status_report`: the fifth flag,
   `is_missing_finalsite_record`, unioned on.
@@ -245,7 +262,10 @@ and Finalsite; no hand-maintained sheet feeds it.
    to get the abbreviation and the PowerSchool-space `schoolid`. Focus's own
    school number is a Focus code, not a PowerSchool id, so this join is what
    puts Miami in the same id space. The join also requires `not is_pathways`:
-   Pathways locations are not schools FRESH recruits into.
+   Pathways locations are not schools FRESH recruits into. Each school is
+   repeated once per window year, so next year's spine reuses this year's
+   schools and, through step 3, this year's grades: the best guess before anyone
+   is enrolled. A school or grade that closes still shows empty next-year rows.
 1. **`current_grade_levels`**: which grades each school serves, from current
    enrollment. NJ: `stg_powerschool__students` at `enroll_status = 0` (that
    table is current-state only). Miami: `int_focus__student_enrollment_roster`
@@ -267,18 +287,23 @@ and Finalsite; no hand-maintained sheet feeds it.
   `(region, grade_level, school_level)`, with `school` set to the region name.
   This is safe only because `school_level` is a function of grade alone.
 - **Net-new schools/grades**: `finalsite_new`. School/grade pairs Finalsite has
-  records for in the recruitment year, with an assigned school
-  (`schoolid != 0`), that are not already in the SIS spine. The anti-join key is
-  `(region, schoolid, grade_level)`.
+  records for in a window year, with an assigned school (`schoolid != 0`), that
+  are not already in that year's SIS spine. The anti-join key is
+  `(enrollment_academic_year, region, schoolid, grade_level)`.
 
-  The CTE is gated by `finalsite_recruitment_year != current_academic_year`.
-  While the two vars are equal the gate is closed and `finalsite_new` returns no
-  rows. So a grade that is being recruited for, with nobody enrolled in the SIS
-  yet, gets no scaffold row: its goals drop out of
+  The CTE is gated per row by
+  `enrollment_academic_year != current_academic_year`. For the year the SIS is
+  in, the gate is closed: a grade that is being recruited for, with nobody
+  enrolled in the SIS yet, gets no scaffold row. Its goals drop out of
   `int_tableau__fresh_goals_scaffold`'s inner join, and its Finalsite students
-  have no row to land on in either reporting view. The gate opens only when the
-  recruitment year runs ahead of `current_academic_year`. Both vars are in
-  `src/dbt/kipptaf/dbt_project.yml`.
+  have no row to land on in either reporting view. For a window year the SIS is
+  not in yet, the gate is open and Finalsite's schools and grades come in. While
+  `finalsite_recruitment_year` equals `current_academic_year`, that is the next
+  year, all year round. Both vars are in `src/dbt/kipptaf/dbt_project.yml`.
+
+  A school opening next year needs a locations-sheet row with a PowerSchool id
+  first. Until then its Finalsite records resolve to `schoolid = 0`, so
+  `finalsite_new` skips them and its students have no row to land on.
 
 ### `school_level` is banded per grade, and may disagree with the goals sheet
 
@@ -305,19 +330,59 @@ Miami's schools and grade membership come from `int_focus__schools` and
 through `int_people__location_crosswalk`. No join in the chain keys on the
 school name.
 
-## The current academic year: a dedicated var, not `current_academic_year`
+## The FRESH window: two years from a dedicated var
 
-"The current Finalsite recruitment cycle" is the `finalsite_recruitment_year`
-dbt var, read at every FRESH site that needs it. It is separate from
-`current_academic_year` because Finalsite can carry two academic years of live
-student data at once during a transition, and students and regions roll over on
-their own timeline. There is no signal in the ingested data for "which year is
-current now", and SRE's cycle has no fixed date. Always confirm the new year
-with SRE before changing it; the fresh-dashboard skill has the file list.
+FRESH reports on two enrollment years: the `finalsite_recruitment_year` dbt var
+(the current year) and that value plus one (the next year). From January to
+April, schools fill open seats for this year while they enroll students for next
+year, so SRE and school operations need both counts, kept apart by
+`enrollment_academic_year`. Nothing else defines the window, and every FRESH
+site that needs it reads the var. The window slides when the var is bumped, and
+the bump drops the oldest year from the dashboard. Two tests watch the window:
+`test_int_tableau__finalsite_student_scaffold_window_years` (warn) lists a
+window year with no students, and `test_rpt_tableau__fresh_dashboard_years`
+(error) fails if Progress to Goals or Aggregated holds a year outside it. The QC
+worklist filters to the recruitment year in its own SQL.
+
+The var is separate from `current_academic_year` because Finalsite can carry two
+academic years of live student data at once, and students and regions roll over
+on their own timeline. There is no signal in the ingested data for "which year
+is current now", and SRE's cycle has no fixed date. Always confirm a bump with
+SRE first. _Rolling the dashboard over to a new cycle_ has the timing, and the
+fresh-dashboard skill has the file list.
+
+### Which Finalsite file each year is read from
+
+`int_finalsite__status_report_unpivot` holds one row per record per Finalsite
+export file (`_dagster_partition_key`, one file per school year; `file_year` is
+its start year), and a record can sit in more than one file.
+`int_tableau__finalsite_student_scaffold` reads each window year from exactly
+one file, chosen in its `window_year_files` CTE:
+
+- The year's home file, whose `file_year` equals the enrollment year, when that
+  file holds rows for the year.
+- Otherwise the recruitment year's file.
+
+The home file is the complete one for its year, so next year is read from the
+recruitment year's file until Finalsite starts next year's export, then from its
+own file. On the day that file first loads, next-year rows switch to it; if the
+first file is partial, next-year counts dip until it fills. A record that is
+still in the recruitment year's file and missing from the file its year is read
+from has dropped off the dashboard, and
+`test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file`
+(warn) lists it. Records that sit only in a file older than the recruitment year
+are skipped and not listed.
+
+A record whose assigned school has no PowerSchool id in the locations sheet
+resolves to "No School Assigned" and reaches no Progress to Goals row.
+`test_int_finalsite__status_report_unpivot_window_year_school_unmapped` (warn)
+lists those schools; a school opening next year is the usual cause.
 
 The status crosswalk holds config for exactly one academic year at a time,
 guarded by `test_stg_google_sheets__finalsite__status_crosswalk_single_year`
-(`count(distinct file_year) = 1`).
+(`count(distinct file_year) = 1`). It does not choose the file: the student
+scaffold joins it on `enrollment_type` and `detailed_status` only, so the one
+year's mapping applies to both window years.
 
 ## Goal definitions
 
@@ -481,8 +546,10 @@ The SIS side is `enrollment_lookup`, a `union all` of
 `int_extracts__student_enrollments` (rows with an `infosnap_id`, which excludes
 Miami's rows there) and `int_focus__student_enrollment_roster` bridged to
 Finalsite through `int_finalsite__contact_id_attributes` on the Focus student
-id. Both branches are scoped to the recruitment year, deduplicated per
-`(academic_year, infosnap_id)` preferring an active record.
+id. Both branches cover the two window years, deduplicated per
+`(academic_year, infosnap_id)` preferring an active record, and each student row
+matches the SIS record for its own year. Next-year SIS columns are NULL until
+each SIS rolls over (see _Known data model caveats_).
 
 | `latest_status`                                                                                                                       | expected | meaning                     |
 | ------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
@@ -523,9 +590,10 @@ a first-day date hardcoded in that model:
 | Camden           | August 24 |
 | Miami            | August 14 |
 
-The year comes from `var("finalsite_recruitment_year")`; month and day are
-hardcoded and exposed as `custom_fdos_date`. The dates came from SRE and move
-from year to year, so re-confirming them is a required rollover step.
+The year comes from each row's `enrollment_academic_year`; month and day are
+hardcoded and exposed as `custom_fdos_date`, so both window years share one
+month and day per region. The dates came from SRE and move from year to year, so
+re-confirming them is a required rollover step.
 
 The flag is `sis_entry_date <= custom_fdos_date`, where `sis_entry_date` is
 `entrydate` (PowerSchool) or `startdate` (Focus). It checks entry only: a
@@ -581,9 +649,9 @@ appears once per problem. Listed in SRE's triage order, most urgent first:
   `if(<cmp>, true, false)`, so they read `false`, not NULL, when the SIS side is
   missing. Do not use `is null` on them as a missing-SIS proxy. A student with
   no SIS record surfaces once, under `is_missing_sis_record`.
-- During the window after the recruitment year moves ahead of the SIS (see
-  _Known data model caveats_), the comparison flags fall silent network-wide and
-  `is_missing_sis_record` carries the volume.
+- If the recruitment year moves ahead of an SIS, by a bump before that SIS rolls
+  over (see _Known data model caveats_), the comparison flags fall silent for
+  that region and `is_missing_sis_record` carries the volume.
 
 ## Supporting models
 
@@ -643,8 +711,9 @@ links.
   build: compare the sheet's Drive modified time against the table's
   `last_modified_time` in `kipptaf_google_sheets.__TABLES__`.
 - **Finalsite status crosswalk sheet**: maps each Finalsite status and
-  `enrollment_type` to funnel goal groups, for one year at a time. Column
-  reference under _Rolling the dashboard over to a new cycle_.
+  `enrollment_type` to funnel goal groups, for one year at a time; that mapping
+  applies to both window years. Column reference under _Rolling the dashboard
+  over to a new cycle_.
 - **Finalsite exclude-ids sheet**: Finalsite test and fake records to drop. A
   test record created today counts until its id is added.
 - **SRE's goals workbook**: not read by dbt. It is the source the goals sheet is
@@ -658,9 +727,9 @@ links.
   maintains it when a school's band shifts. Enrollment is self-maintaining. The
   cost: a newly opening grade with no enrolled student has no row until
   `finalsite_new` supplies it.
-- **The net-new gate compares the two year vars.** Equal vars mean Finalsite and
-  the SIS are on the same cycle, so a Finalsite school/grade missing from the
-  SIS is treated as a data-entry error. Diverging vars mean Finalsite is
+- **The net-new gate compares each row's year with `current_academic_year`.**
+  For the year the SIS is in, a Finalsite school/grade missing from the SIS is
+  treated as a data-entry error. For a year the SIS is not in yet, Finalsite is
   recruiting ahead, which is when not-yet-enrolled grades should be trusted. The
   predicate is plain SQL, not a Jinja `if`, so the model compiles the same way
   every cycle.
@@ -684,7 +753,8 @@ gaps between raw Finalsite numbers and the dashboard.
 
 - **Concurrent academic years, non-standardized rollover.** Two years of live
   student data can coexist; students and regions roll over on their own
-  timeline.
+  timeline. FRESH shows both window years side by side, so any count must filter
+  or group by year: the two years never add together.
 - **Status dates are mutable and student-scoped, not year-scoped.** Editing a
   status in the Finalsite UI can overwrite its date. It is not an audit trail.
 - **`grouped_status_order` (the 8-stage funnel sequence) is a best-assumption
@@ -707,11 +777,12 @@ gaps between raw Finalsite numbers and the dashboard.
 - **Ingestion lag.** `stg_finalsite__status_report` loads on a file-drop sensor,
   not a fixed schedule, so a cleanup done late in someone's day may not show
   until the next day's file. Whether this applies to Miami is unconfirmed.
-- **SIS comparison columns go NULL for a while after the recruitment year moves
-  forward.** Both branches of `enrollment_lookup` are scoped to the recruitment
-  year, and neither SIS has rows for a year it has not rolled into. Until each
-  SIS catches up, `enroll_status`, `sis_entry_date` and the `is_enrolled_*`
-  flags are NULL for every student in that region. Expected; no action needed.
+- **SIS comparison columns are NULL for the next year until each SIS rolls
+  over.** Both branches of `enrollment_lookup` cover the two window years, and
+  neither SIS has rows for a year it has not rolled into. Until it does,
+  `enroll_status`, `sis_entry_date` and the `is_enrolled_*` flags are NULL on
+  that region's next-year rows. The same holds for the recruitment year if the
+  var is bumped before an SIS rolls over. Expected; no action needed.
 - **Fake or test Finalsite records inflate counts until someone adds their ids
   to the exclude-ids sheet.**
 
@@ -743,9 +814,12 @@ gaps between raw Finalsite numbers and the dashboard.
   rollover signal?** It is the school year a record is active under, and it is
   mixed at any moment. Comparing it to the recruitment year could replace the
   single network-wide anchor. An idea, not a design.
-- **Historical or multi-year scaffold reporting is not supported.** Both SIS
-  sources are scoped to the current cycle. Needs its own design if it becomes a
-  requirement.
+- **Two years are supported: the current enrollment year and the next.** History
+  beyond that is not; the oldest year drops off at each bump, and SRE pulls
+  year-over-year comparisons from Finalsite. Longer history needs its own design
+  if it becomes a requirement.
+- **Does SRE need the ending year after June?** The bump drops it. A question
+  for the stakeholder review.
 
 ### Known issues, need to fix
 
@@ -882,20 +956,29 @@ gaps between raw Finalsite numbers and the dashboard.
 
 ## Rolling the dashboard over to a new cycle
 
-There is no fixed date. The rollover starts when SRE says its cycle has
-advanced, not when `current_academic_year` bumps on July 1.
+Bump `finalsite_recruitment_year` when SRE confirms it no longer needs the
+ending year, and never before that school year ends. Expect that around 1 July,
+when each SIS rolls over and the Landing Page's SIS checks line up with the
+dashboard's current year again. SRE still decides: the var is not tied to
+`current_academic_year`. The bump slides the window one year forward: next year
+becomes the current year, the year after it enters as next year, and the ending
+year drops off the dashboard.
 
-Order matters. `finalsite_recruitment_year` repoints the whole pipeline, and
-several models inner-join sheets scoped to that year. Flipping the var before
-the sheets carry the new year's rows does not error; it silently returns zero
-rows.
+Do not bump in the spring so SRE can see next year's recruitment. The window
+already shows next year, and an early bump removes the current year's open-seat
+counts while schools are still filling seats.
+
+Order matters. Before the bump, the goals sheet should already carry the year
+that becomes current, pasted earlier as next-year goals. A window year with no
+goals in the sheet does not error: its target cells are blank and its funnel
+goal rows are absent.
 
 ### Steps, in order
 
 | #   | Step                                                              | Owner           |
 | --- | ----------------------------------------------------------------- | --------------- |
-| 1   | Enter any new schools/grades in Finalsite under the new FS year   | SRE             |
-| 2   | Agree which Finalsite enrollment year is now active               | SRE + data team |
+| 1   | Enter any new schools/grades in Finalsite under their FS year     | SRE             |
+| 2   | Confirm SRE no longer needs the ending year                       | SRE + data team |
 | 3   | Update `status_crosswalk`'s partition key and confirm its columns | Analyst + SRE   |
 | 4   | Supply the new goals workbook                                     | SRE             |
 | 5   | Reconcile the goals sheet against SRE's workbook                  | Data team + SRE |
@@ -907,22 +990,28 @@ rows.
 #### 1-2. New schools and grades come from Finalsite
 
 A school or grade being recruited for with nobody enrolled yet is entered in
-Finalsite by SRE under the new Finalsite year. Once the recruitment year is
-bumped ahead of `current_academic_year`, `finalsite_new` brings those rows in
-(see _The three row types the SIS can't produce directly_). Agreeing on the
-active year is the real gate on the rollover.
+Finalsite by SRE under its Finalsite year. `finalsite_new` brings those rows in
+for any window year the SIS is not in, which is the next year while the two vars
+are equal (see _The three row types the SIS can't produce directly_). After the
+bump, the old next year becomes the current year; once the SIS is in it, a grade
+with nobody enrolled in the SIS loses its row until a student enrolls. SRE's
+confirmation that it no longer needs the ending year is the real gate on the
+rollover.
 
 #### 3. `status_crosswalk`
 
-- Replace the `_dagster_partition_key` value (column A) with the new year. The
-  sheet holds one year at a time.
+- Replace the `_dagster_partition_key` value (column A) with the new recruitment
+  year. The sheet holds one year at a time, and that year's mapping applies to
+  both window years.
 - Confirm with SRE that columns D, H, and I-P still make sense for the new
   cycle. They encode judgment about the funnel; there is no way to derive them.
 
-This is the loudest failure mode: `latest_status_calc` inner-joins the crosswalk
-on `_dagster_partition_key`, and the `Current` roster branch joins it on
-`file_year`, so a key that doesn't match the Finalsite data drops every status
-and the dashboard goes empty.
+A key that does not match the recruitment year fails
+`test_int_finalsite__status_order_matches_crosswalk_ranking`, which reads only
+the crosswalk rows for that year, so change column A together with the var bump
+(step 8). The dashboard models are unaffected by the key: `latest_status_calc`
+and the `Current` roster branch join the crosswalk on `enrollment_type` and
+`detailed_status` only.
 
 #### 4-5. Goals
 
@@ -942,10 +1031,11 @@ not always flag mid-year changes. The fresh-dashboard skill has the procedure.
 #### 8. The var bump
 
 One line in one file. Every model and test reads
-`var("finalsite_recruitment_year")`.
+`var("finalsite_recruitment_year")`, so the whole window slides with it.
 
-After the bump, expect the SIS comparison columns to be NULL until each SIS
-rolls over (see _Known data model caveats_).
+After the bump, expect the SIS comparison columns to be NULL on the new next
+year's rows, and on the new current year's rows in any region whose SIS has not
+rolled over yet (see _Known data model caveats_).
 
 ### `status_crosswalk` column reference
 
