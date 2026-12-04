@@ -45,8 +45,8 @@ time carries effective dates, like a type 2 dimension.
 - Every column has a reader. A PR that adds a mart column names the consumer
   that reads it (a Cube member, an `rpt_` model, an exposure). Leave the column
   out when a consumer can derive it: through an FK (R9), or by a fixed mapping
-  from another column on the same row (a next-window label from the window).
-  Matching a dashboard label is not a reason on its own.
+  from another column on the same row (`next_window` when it is always the
+  window after `window`). Matching a dashboard label is not a reason on its own.
 - A column and the key input it stands for hold the same value. When an exposed
   column differs from the value the surrogate key hashes, change the key and
   migrate its consumers (`src/dbt/kipptaf/models/marts/CLAUDE.md`, _Hash-change
