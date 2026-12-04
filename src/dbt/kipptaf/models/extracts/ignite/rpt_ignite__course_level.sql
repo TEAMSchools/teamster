@@ -26,22 +26,23 @@ with
     ),
 
     /* A section spanning both semesters is a year-long course, for which
-     Mathematica's fall/spring semester field does not apply and is left null. */
+     Mathematica's fall/spring semester field does not apply and is left null.
+     Keyed on sectionid: PowerSchool can reuse a section_number for a
+     different section in the other semester. */
     section_span as (
         select
             student_number,
             academic_year,
-            course_number,
-            section_number,
+            sectionid,
             count(distinct semester) as semester_count,
             min(semester) as first_semester,
         from enrollment_terms
-        group by student_number, academic_year, course_number, section_number
+        group by student_number, academic_year, sectionid
     ),
 
     /* grain projection: the upstream is student-course-term grain and every
      column here is functionally determined by (student_number, academic_year,
-     course_number, section_number). Not a mask for upstream duplicates. */
+     sectionid). Not a mask for upstream duplicates. */
     enrollments as (
         select distinct
             student_number,
@@ -129,8 +130,7 @@ with
             section_span as s
             on e.student_number = s.student_number
             and e.academic_year = s.academic_year
-            and e.course_number = s.course_number
-            and e.section_number = s.section_number
+            and e.sectionid = s.sectionid
         left join
             course_grades as g
             on e.studentid = g.studentid
