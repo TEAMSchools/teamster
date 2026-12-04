@@ -353,8 +353,9 @@ models:
         data_type: string
         description: >-
           The student's race and ethnicity as the New Jersey state score file
-          reports it, in the state's letter code. Null on Florida state rows and
-          for every other source.
+          reports it, in the state's letter code. Null on New Jersey rows whose
+          file reports no race, on Florida state rows, and for every other
+          source.
         config:
           meta:
             contains_pii: true

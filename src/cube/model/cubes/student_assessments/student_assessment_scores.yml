@@ -699,7 +699,10 @@ cubes:
             Group by mastery_level for the number of students at each level. A
             student with scores at 2 levels in the slice counts at both, so the
             level rows can add up to more than the ungrouped total; filter to 1
-            assessment and response_type overall for 1 level per student.
+            assessment and response_type overall for 1 level per student. Filter
+            assessment_family to internal or state: with both in the slice, a
+            student counts if either an internal or a state score is at the
+            level.
 
       # Denominator of pct_students_at_level: count_students_banded with
       # mastery_level dropped from the query's grain.
@@ -735,7 +738,9 @@ cubes:
             assessments counts a student at every level they reached. Group by
             mastery_level rather than filtering on it: a filter can reach the
             denominator and read 100%. For the Below share alone, use
-            pct_students_below.
+            pct_students_below. Filter assessment_family to internal or state:
+            with both in the slice, a student counts if either an internal or a
+            state score is at the level.
 
       - name: _count_students_below
         description: >-
@@ -776,6 +781,9 @@ cubes:
             overall score. With response_type open, a student counts as Below
             when any standard or group score is Below; for standards, filter
             response_type to standard and group by response_type_description.
+            Filter assessment_family to internal or state: with both in the
+            slice, a student counts if either an internal or a state score is at
+            the level.
 
       - name: pct_students_far_below
         description: >-

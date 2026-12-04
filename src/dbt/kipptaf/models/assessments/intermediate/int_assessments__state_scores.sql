@@ -150,7 +150,11 @@ select
     ) as is_annual_state_test,
 
     u.iep_status = 'Has IEP' as is_iep,
-    u.performance_level = 1 and not u.is_proficient as is_far_below,
+    if(
+        u.performance_level is not null,
+        u.performance_level = 1 and u.is_proficient is not true,
+        null
+    ) as is_far_below,
 
     case
         when u.score_source = 'state_fl' and u.assessment_name = 'EOC'
@@ -167,12 +171,14 @@ select
     end as benchmark_academic_year,
 
     case
+        when u.performance_level is null
+        then null
         when u.is_proficient
         then 'At/Above'
-        when u.is_approaching_int = 1
+        -- level 1 is the lowest level, never Approaching
+        when u.is_approaching_int = 1 and u.performance_level > 1
         then 'Approaching'
-        when u.performance_level is not null
-        then 'Below'
+        else 'Below'
     end as mastery_level,
 
     case

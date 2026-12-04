@@ -23,6 +23,17 @@ models:
               - academic_year
               - administration_period
               - raw_subject
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: coalesce(grade_level_when_assessed, test_grade) <= 8
+          config:
+            severity: warn
+            where: test_grade_range = '3-8'
+          name: int_assessments__state_scores_3_8_rows_are_grade_8_or_below
+          description: >-
+            A 3-8 row whose state file grade is above 8 is most likely a high
+            school test code missing from the test_grade_range list in this
+            model's SQL. Add the code to that list.
     columns:
       - name: score_source
         data_type: string
@@ -217,15 +228,16 @@ models:
       - name: is_far_below
         data_type: boolean
         description: >-
-          True for a level 1 score that is not proficient. Null when the score
+          True for a level 1 score not marked proficient. Null when the score
           has no performance level.
       - name: mastery_level
         data_type: string
         description: >-
           The score's level against the state's proficiency cut. At/Above when
-          proficient; Approaching at the level directly below the cut (NJSLA ELA
-          and math level 3, NJSLA Science level 2, Florida level 2); Below at
-          every lower level. NJGPA has no Approaching level, so its level 1 is
+          proficient; Approaching at the level directly below the cut (NJSLA and
+          PARCC ELA and math level 3, NJSLA Science level 2, Florida level 2),
+          never at level 1; Below at every lower level and when the file marks
+          no proficiency. NJGPA has no Approaching level, so its level 1 is
           Below. Null when the score has no performance level.
       - name: test_grade_range
         data_type: string
@@ -337,8 +349,9 @@ unit_tests:
     description: >-
       A proficient score is At/Above, the level directly below the state's cut
       is Approaching, and every lower level is Below. NJGPA has no Approaching
-      level, so its level 1 is Below. A non-proficient level 1 is Far Below. A
-      score with no level gets neither.
+      level, so its level 1 is Below. A level 1 not marked proficient is Below
+      and Far Below, even when an upstream approaching flag is set. A score with
+      no level gets neither, even when marked proficient.
     model: int_assessments__state_scores
     given:
       - input: ref("int_assessments__state_nj_scores")
@@ -398,6 +411,21 @@ unit_tests:
             performance_level: null
             is_proficient: null
             is_approaching_int: null
+          - state_student_id: nj12
+            assessment_name: NJGPA
+            performance_level: 1
+            is_proficient: false
+            is_approaching_int: 1
+          - state_student_id: nj13
+            assessment_name: NJSLA
+            performance_level: 1
+            is_proficient: null
+            is_approaching_int: null
+          - state_student_id: nj14
+            assessment_name: NJSLA
+            performance_level: null
+            is_proficient: true
+            is_approaching_int: 0
       - input: ref("int_fldoe__all_assessments")
         rows:
           - student_id: fl1
@@ -450,6 +478,15 @@ unit_tests:
           mastery_level: Below
           is_far_below: true
         - state_student_id: nj11
+          mastery_level: null
+          is_far_below: null
+        - state_student_id: nj12
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj13
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj14
           mastery_level: null
           is_far_below: null
         - state_student_id: fl1
