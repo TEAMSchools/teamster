@@ -66,6 +66,7 @@ inner join
     and co.academic_year = sp.academic_year
     and co._dbt_source_project = sp._dbt_source_project
     and sp.is_current
+    and sp.rn_student_program_year_current = 1
     and sp.specprog_name in (
         'Counseling Services',
         'Home Instruction',
