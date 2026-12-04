@@ -31,6 +31,17 @@ models:
               - student_number
               - academic_year
     columns:
+      - name: _dbt_source_project
+        data_type: string
+        description: >-
+          District code location of the picked course enrollment. With cc_dcid,
+          it identifies the one section enrollment row this model picked.
+      - name: cc_dcid
+        data_type: int64
+        description: >-
+          Identifier of the picked course enrollment record, unique within a
+          district. Join on it with _dbt_source_project to reach the picked
+          section enrollment.
       - name: student_number
         data_type: int64
         description: >-

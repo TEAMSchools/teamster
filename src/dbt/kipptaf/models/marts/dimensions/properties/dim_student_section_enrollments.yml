@@ -117,6 +117,19 @@ models:
           resolve a student's single current homeroom section and its teacher,
           use is_current_homeroom.
 
+      - name: is_ccr_section
+        data_type: boolean
+        description: >-
+          TRUE on the one section enrollment per student per academic year that
+          stands in for the student's College and Career Readiness (CCR) class.
+          An active CCR course wins; failing that, the Advisory course; failing
+          that, homeroom. Dropped section enrollments are never picked. FALSE on
+          every other row. Read the course, section and teacher through
+          course_section_key and lead_teacher_staff_key.
+        config:
+          meta:
+            source_model: int_students__ccr_schedule
+
       - name: is_current_section_enrollment
         data_type: boolean
         description: >-

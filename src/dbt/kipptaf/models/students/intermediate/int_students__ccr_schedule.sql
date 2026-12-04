@@ -1,6 +1,8 @@
 with
     schedule_candidates as (
         select
+            _dbt_source_project,
+            cc_dcid,
             students_student_number as student_number,
             cc_academic_year as academic_year,
             cc_termid,
@@ -32,6 +34,8 @@ with
 
     ranked as (
         select
+            _dbt_source_project,
+            cc_dcid,
             student_number,
             academic_year,
             courses_course_name,
@@ -56,6 +60,8 @@ with
     )
 
 select
+    _dbt_source_project,
+    cc_dcid,
     student_number,
     academic_year,
     courses_course_name as ccr_course,

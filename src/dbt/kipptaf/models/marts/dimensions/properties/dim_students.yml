@@ -125,6 +125,38 @@ models:
               stg_powerschool__s_nj_stu_x, stg_powerschool__u_studentsuserfields
             source_column: gifted_and_talented
 
+      - name: is_graduation_iep_exempt_ela
+        data_type: boolean
+        description: >-
+          TRUE when the student's IEP exempts them from New Jersey's ELA
+          graduation assessment requirement; they meet it through the Dynamic
+          Learning Maps (DLM) alternate assessment instead. FALSE for every
+          other New Jersey student, graduates included. Null for Miami, where
+          New Jersey graduation pathways do not apply. A student is fully exempt
+          when both this and is_graduation_iep_exempt_math are TRUE.
+        config:
+          meta:
+            source_system: PowerSchool
+            source_model: stg_powerschool__s_nj_stu_x
+            source_column: graduation_pathway_ela (code M)
+            contains_pii: true
+
+      - name: is_graduation_iep_exempt_math
+        data_type: boolean
+        description: >-
+          TRUE when the student's IEP exempts them from New Jersey's math
+          graduation assessment requirement; they meet it through the Dynamic
+          Learning Maps (DLM) alternate assessment instead. FALSE for every
+          other New Jersey student, graduates included. Null for Miami, where
+          New Jersey graduation pathways do not apply. A student is fully exempt
+          when both this and is_graduation_iep_exempt_ela are TRUE.
+        config:
+          meta:
+            source_system: PowerSchool
+            source_model: stg_powerschool__s_nj_stu_x
+            source_column: graduation_pathway_math (code M)
+            contains_pii: true
+
       - name: race
         data_type: string
         description: >-
@@ -150,3 +182,46 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: enroll_status
+
+unit_tests:
+  - name: test_dim_students_graduation_iep_exempt
+    description:
+      An M code in a subject's graduation pathway field makes that subject's
+      flag TRUE; any other code, or no NJ extension row, makes it FALSE. A Miami
+      student gets null for both, since NJ pathways do not apply.
+    model: dim_students
+    given:
+      - input: ref('int_students__students')
+        rows:
+          - { student_number: 1001, dcid: 1, _dbt_source_project: kippnewark }
+          - { student_number: 1002, dcid: 2, _dbt_source_project: kippnewark }
+          - { student_number: 1003, dcid: 3, _dbt_source_project: kippcamden }
+          - { student_number: 1004, dcid: 4, _dbt_source_project: kippmiami }
+      - input: ref('stg_kippadb__contact')
+        rows: []
+      - input: ref('int_students__student_user_fields')
+        rows: []
+      - input: ref('stg_powerschool__s_nj_stu_x')
+        rows:
+          - studentsdcid: 1
+            _dbt_source_project: kippnewark
+            graduation_pathway_ela: M
+            graduation_pathway_math: M
+          - studentsdcid: 2
+            _dbt_source_project: kippnewark
+            graduation_pathway_ela: C
+            graduation_pathway_math: M
+    expect:
+      rows:
+        - lea_student_identifier: 1001
+          is_graduation_iep_exempt_ela: true
+          is_graduation_iep_exempt_math: true
+        - lea_student_identifier: 1002
+          is_graduation_iep_exempt_ela: false
+          is_graduation_iep_exempt_math: true
+        - lea_student_identifier: 1003
+          is_graduation_iep_exempt_ela: false
+          is_graduation_iep_exempt_math: false
+        - lea_student_identifier: 1004
+          is_graduation_iep_exempt_ela: null
+          is_graduation_iep_exempt_math: null

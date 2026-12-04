@@ -85,6 +85,7 @@ with
     section_enrollments as (
         select
             _dbt_source_project,
+            cc_dcid,
             cc_academic_year as academic_year,
             cc_dateenrolled as entry_date,
             exit_date,
@@ -140,6 +141,8 @@ with
                 cast(null as string)
             ) as lead_teacher_staff_key,
 
+            ccr.cc_dcid is not null as is_ccr_section,
+
             row_number() over (
                 partition by
                     se._dbt_source_project,
@@ -185,6 +188,10 @@ with
         left join
             {{ ref("int_people__staff_roster") }} as sr
             on se.teachernumber = sr.powerschool_teacher_number
+        left join
+            {{ ref("int_students__ccr_schedule") }} as ccr
+            on se.cc_dcid = ccr.cc_dcid
+            and se._dbt_source_project = ccr._dbt_source_project
     )
 
 select
@@ -198,6 +205,7 @@ select
     course_section_key,
     student_enrollment_key,
     lead_teacher_staff_key,
+    is_ccr_section,
 
     (course_enrollment_rank = 1) as is_current_section_enrollment,
     (is_homeroom and homeroom_rank = 1) as is_current_homeroom,
