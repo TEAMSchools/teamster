@@ -125,11 +125,11 @@ decisions:
       "Same rule the DDI Suite validation took (ddi-117): drop a row whose
       section enrollment is linked to no school enrollment. Cube already drops
       it; the Literacy Dashboard should too. <10 rows."
-    task: https://app.asana.com/0/0/1221179394581546
     fingerprints:
-      cube: 85f40c9da63f1ee7a124f0e8c0fe2625faf367d5d1403acd968345fbf9314f6e
-      dashboard: e91dc900b6017dbd56eaad1cd4e26217f44f0721f0f448c5546a510a1fd72ce5
+      cube: f59ccd0e3df67cdb53bba849e39118deee0672e6f201c3411742376a54c12868
+      dashboard: 1bdc8f8fe520df50392b3fe94a89c7eb6907d53e783cfa955981f9196d2048ea
       explanation: 063d64d0b5c9a58b35f3d2beb6d95930fce80e6628bf87df7884d81c2068f59d
+    task: https://app.asana.com/0/0/1221179394581546
   - id: lit-5
     comparison: pct_tested__lp_region
     cause:
@@ -145,6 +145,6 @@ decisions:
       quality flag on the student-scoped bridge, which stays out of Cube by
       design. <10 rows.
     fingerprints:
-      cube: 85f40c9da63f1ee7a124f0e8c0fe2625faf367d5d1403acd968345fbf9314f6e
-      dashboard: e91dc900b6017dbd56eaad1cd4e26217f44f0721f0f448c5546a510a1fd72ce5
+      cube: f59ccd0e3df67cdb53bba849e39118deee0672e6f201c3411742376a54c12868
+      dashboard: 1bdc8f8fe520df50392b3fe94a89c7eb6907d53e783cfa955981f9196d2048ea
       explanation: 063d64d0b5c9a58b35f3d2beb6d95930fce80e6628bf87df7884d81c2068f59d
