@@ -12,12 +12,11 @@ with
 
             source as assessment_type,
             canonical_assessment_id as source_assessment_id,
+            academic_year_clean as normalized_academic_year,
 
             cast(null as string) as administration_period,
             cast(null as string) as test_type,
 
-            -- Illuminate's academic_year is the year the school year ends.
-            academic_year - 1 as normalized_academic_year,
             concat('kipp', lower(region)) as _dbt_source_project,
         from {{ ref("int_assessments__assessments_canonical") }}
         cross join unnest(regions_array) as region
@@ -141,10 +140,9 @@ with
     dibels_administrations as (
         select
             academic_year,
+            academic_year as normalized_academic_year,
             administration_period,
             _dbt_source_project,
-
-            academic_year as normalized_academic_year,
 
             'Composite' as module_code,
             'Reading' as subject_area,
@@ -170,9 +168,8 @@ with
             score_type as module_code,
             test_date as administered_date,
             academic_year,
-            administration_round as administration_period,
-
             academic_year as normalized_academic_year,
+            administration_round as administration_period,
 
             'college' as assessment_type,
             scope as title,
@@ -195,9 +192,9 @@ with
             scope,
             subject_area,
             academic_year,
+            academic_year as normalized_academic_year,
             module_code,
 
-            academic_year as normalized_academic_year,
             scope as title,
             test_date as administered_date,
             administration_round as administration_period,
@@ -218,8 +215,8 @@ with
         select distinct
             title,
             academic_year,
-
             academic_year as normalized_academic_year,
+
             test_subject as subject_area,
             ps_ap_course_subject_code as module_code,
 

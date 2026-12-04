@@ -232,3 +232,44 @@ unit_tests:
             location_key: null,
             students_needed_count: 30,
           }
+
+  - name: test_int_assessments__benchmark_goal_counts_unpivot_region_season_disagree
+    description: >-
+      2 school rows of one group agree on the region count, 30, but give
+      different goal seasons. No season is right for the region goal, so the
+      group gives no region row, and the school rows stay.
+    model: int_assessments__benchmark_goal_counts_unpivot
+    given:
+      - input: ref("stg_google_sheets__dibels_bm_goals")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Newark' as region,
+            'Life' as school,
+            1 as assessment_grade_int,
+            'BOY' as period,
+            'MOY' as benchmark_goal_season,
+            10 as n_admin_season_school_gl_at_above_expected,
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
+            30 as n_admin_season_region_gl_at_above_expected,
+            cast(null as int64) as n_admin_season_region_gl_at_above_expected_iep,
+            cast(null as int64) as n_admin_season_region_gl_at_above_expected_mll
+          union all
+          select
+            2026, 'Newark', 'Rise', 1, 'BOY', 'EOY', 12, null, null, 30, null, null
+      - input: ref("stg_google_sheets__people__locations")
+        rows:
+          - location_key: L1
+            abbreviation: Life
+            business_unit_code: TEAM
+            dagster_code_location: kippnewark
+          - location_key: L2
+            abbreviation: Rise
+            business_unit_code: TEAM
+            dagster_code_location: kippnewark
+    expect:
+      rows:
+        - { goal_level: school, school: Life, students_needed_count: 10 }
+        - { goal_level: school, school: Rise, students_needed_count: 12 }

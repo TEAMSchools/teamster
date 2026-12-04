@@ -63,8 +63,9 @@ with
     ),
 
     -- every school row of a region, grade and administration repeats the
-    -- region's count; school rows that disagree drop that region goal on
-    -- purpose, and the sheet's region_counts_disagree test names them
+    -- region's count and target window; school rows that disagree on either
+    -- drop that region goal on purpose, and the sheet's region_counts_disagree
+    -- test names them
     region_counts as (
         select
             academic_year,
@@ -73,12 +74,16 @@ with
             _dbt_source_project,
             grade_level,
             administration_period,
-            target_administration_period,
             goal_level,
             student_group,
 
             any_value(students_needed_count) as students_needed_count,
+            any_value(target_administration_period) as target_administration_period,
             count(distinct students_needed_count) as n_values,
+            -- a blank on some rows is a disagreement too
+            count(
+                distinct coalesce(target_administration_period, '')
+            ) as n_target_values,
         from counts
         where goal_level = 'region'
         group by
@@ -88,7 +93,6 @@ with
             _dbt_source_project,
             grade_level,
             administration_period,
-            target_administration_period,
             goal_level,
             student_group
     )
@@ -125,4 +129,4 @@ select
     student_group,
     students_needed_count,
 from region_counts
-where n_values = 1
+where n_values = 1 and n_target_values = 1

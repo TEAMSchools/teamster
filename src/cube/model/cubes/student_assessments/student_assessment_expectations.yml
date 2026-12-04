@@ -68,6 +68,9 @@ cubes:
         sub_query: true
         public: false
 
+    # Only DIBELS Benchmark rows carry a grade_level on this bridge. Every
+    # count filters on it, so the DIBELS scope holds on any view or policy, not
+    # only through the view's assessment_type row filter.
     measures:
       - name: count_expected
         description: >-
@@ -76,6 +79,8 @@ cubes:
           test, one per student and Benchmark window.
         sql: assessment_expectation_key
         type: count_distinct
+        filters:
+          - sql: "{CUBE}.grade_level IS NOT NULL"
         public: true
 
       - name: count_tested
@@ -86,6 +91,7 @@ cubes:
         type: count_distinct
         filters:
           - sql: "COALESCE({_n_overall_scores}, 0) > 0"
+          - sql: "{CUBE}.grade_level IS NOT NULL"
         public: true
 
       - name: count_round_incomplete
@@ -98,6 +104,7 @@ cubes:
           - sql: >-
               COALESCE({_n_scores}, 0) > 0 AND COALESCE({_n_overall_scores}, 0)
               = 0
+          - sql: "{CUBE}.grade_level IS NOT NULL"
         public: true
 
       - name: count_not_tested
@@ -108,6 +115,7 @@ cubes:
         type: count_distinct
         filters:
           - sql: "COALESCE({_n_scores}, 0) = 0"
+          - sql: "{CUBE}.grade_level IS NOT NULL"
         public: true
 
       - name: pct_tested

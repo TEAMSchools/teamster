@@ -589,9 +589,13 @@ cubes:
       # classify each expected student and window as tested, round incomplete
       # or not tested.
       - name: _count_rows
-        description: Score rows, every response type.
+        description: >-
+          Score rows of every response type, leaving out not_taken placeholders
+          for assessments a student never sat.
         type: count
         public: false
+        filters:
+          - sql: "{CUBE}.response_type != 'not_taken'"
 
       - name: _count_overall_rows
         description: Overall score rows (the Composite on DIBELS).
