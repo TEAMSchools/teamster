@@ -62,7 +62,6 @@ with
         from enrollment_terms
     ),
 
-    -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
     year_grades as (
         select
             sg._dbt_source_project,
@@ -70,7 +69,6 @@ with
             sg.sectionid,
             sg.academic_year,
             sg.grade,
-            sg.percent,
         from {{ ref("stg_powerschool__storedgrades") }} as sg
         inner join
             enrollments as e
@@ -86,19 +84,6 @@ with
         select powerschool_school_id, nces_school_id,
         from {{ ref("stg_google_sheets__people__locations") }}
         where nces_school_id is not null
-    ),
-
-    /* TODO: one student-section-year carries seven non-transfer Y1 grade rows
-     upstream. Deduplicate so the outbound file holds one row per student per
-     course; the highest percent wins. */
-    course_grades as (
-        {{
-            dbt_utils.deduplicate(
-                relation="year_grades",
-                partition_by="_dbt_source_project, studentid, sectionid, academic_year",
-                order_by="percent desc",
-            )
-        }}
     ),
 
     assembled as (
@@ -140,7 +125,7 @@ with
             and e.academic_year = s.academic_year
             and e.sectionid = s.sectionid
         left join
-            course_grades as g
+            year_grades as g
             on e.studentid = g.studentid
             and e.sectionid = g.sectionid
             and e.academic_year = g.academic_year
