@@ -711,6 +711,12 @@ It reads enrollment from `int_students__student_enrollments`, as the roster and
 the Benchmark intermediate do. The Internal rows are still built inside the
 dashboard model.
 
+The stint is picked from every enrollment stint, and the dashboard then joins
+the picked stint to the spine's Reading row. A picked stint with no Reading row
+on the spine drops from the dashboard; it does not move to another stint. The
+round columns are worked out before that join. The Benchmark rows work the same
+way.
+
 ### Shared upstreams
 
 - `int_extracts__student_enrollments_subjects`: the enrollment spine for the

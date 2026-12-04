@@ -355,6 +355,10 @@ models:
           Reporting bucket for the row from its own two verdicts, ignoring
           whether the round is complete -- Not Tested, No Aimline Data, Below
           Aimline, On Track to Benchmark, or On Aimline, Below Benchmark.
+          Ignoring round completeness is academics' choice, because their legend
+          has no Round Incomplete slice. It reads the two met flags and not
+          aimline_category, whose benchmark-wins rule from Teaching and Learning
+          would report a below-aimline row as meeting the aimline.
         config:
           meta:
             contains_pii: true
