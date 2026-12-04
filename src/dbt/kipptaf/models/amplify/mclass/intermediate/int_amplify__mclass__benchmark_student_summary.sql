@@ -65,4 +65,5 @@ select
     }} as student_primary_id,
 
 from location_xref
-where n_grade_collisions = 1 and n_day_collisions = 1
+-- a sitting with no grade matches no expectation and must not win a sitting pick
+where n_grade_collisions = 1 and n_day_collisions = 1 and assessment_grade is not null

@@ -12,7 +12,9 @@ models:
       errors, usually 2 children on one account, and neither row can be trusted,
       so the student shows as Not Tested until the result is moved in mCLASS.
       The staging warn test lists them. A double across 2 files is not dropped
-      and fails the uniqueness tests here.
+      and fails the uniqueness tests here. Also drops a sitting with no assessed
+      grade, which matches no expectation; the staging not_null warn test lists
+      those.
     config:
       # table, not view: as a view, the DIBELS dashboard's plan re-expands this
       # union and its crosswalk join and passes BigQuery's query-planning limit
