@@ -18,11 +18,14 @@ views:
           - pct_tested
           - assessment_expectation_key
           - expected_grade_level
+          - round_status
 
       - join_path: student_assessment_expectations.student_assessment_administrations
         includes:
           - academic_year
           - administration_period
+          - window_start_date
+          - window_end_date
 
       - join_path: >-
           student_assessment_expectations.student_assessment_administrations.student_assessments
@@ -82,7 +85,10 @@ views:
             - assessment_type
             - academic_year
             - administration_period
+            - window_start_date
+            - window_end_date
             - expected_grade_level
+            - round_status
             - assessment_expectation_key
         - name: Location
           members:

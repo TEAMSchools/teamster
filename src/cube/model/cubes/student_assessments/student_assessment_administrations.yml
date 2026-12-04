@@ -36,6 +36,24 @@ cubes:
         type: number
         public: true
 
+      - name: window_start_date
+        description: >-
+          First day of the administration's testing window in its region. DIBELS
+          Benchmark only; null for every other source, and for a DIBELS window
+          that has scores but no expectations.
+        sql: CAST({CUBE}.window_start_date AS TIMESTAMP)
+        type: time
+        public: true
+
+      - name: window_end_date
+        description: >-
+          Last day of the administration's testing window in its region. DIBELS
+          Benchmark only; null for every other source, and for a DIBELS window
+          that has scores but no expectations.
+        sql: CAST({CUBE}.window_end_date AS TIMESTAMP)
+        type: time
+        public: true
+
       - name: administration_period
         description: >-
           Window within the academic year; the vocabulary is per source. i-Ready

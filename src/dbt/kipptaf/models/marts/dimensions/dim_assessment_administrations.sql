@@ -16,6 +16,8 @@ with
 
             cast(null as string) as administration_period,
             cast(null as string) as test_type,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
 
             concat('kipp', lower(region)) as _dbt_source_project,
         from {{ ref("int_assessments__assessments_canonical") }}
@@ -40,6 +42,8 @@ with
 
             cast(null as date) as administered_date,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as test_type,
         from {{ ref("int_assessments__state_nj_scores") }}
         where scale_score is not null
@@ -63,6 +67,8 @@ with
 
             cast(null as date) as administered_date,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as test_type,
         from {{ ref("int_fldoe__all_assessments") }}
         where scale_score is not null
@@ -86,6 +92,8 @@ with
             cast(null as date) as administered_date,
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as test_type,
 
             if(subject = 'Math', 'Math', 'ELA') as scope,
@@ -111,6 +119,8 @@ with
             cast(null as date) as administered_date,
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as test_type,
 
             if(star_subject = 'Math', 'Math', 'ELA') as scope,
@@ -137,12 +147,29 @@ with
         from {{ ref("int_assessments__benchmark_expected_tests") }}
     ),
 
+    -- grain projection, not dup-masking
+    -- one start and end date per (academic_year, window, _dbt_source_project):
+    -- every expected row of a window carries the same dates
+    dibels_window_dates as (
+        select distinct
+            academic_year,
+            _dbt_source_project,
+
+            expected_test as administration_period,
+            expected_start_date as window_start_date,
+            expected_end_date as window_end_date,
+        from {{ ref("int_assessments__benchmark_expected_tests") }}
+    ),
+
     dibels_administrations as (
         select
-            academic_year,
-            academic_year as normalized_academic_year,
-            administration_period,
-            _dbt_source_project,
+            w.academic_year,
+            w.academic_year as normalized_academic_year,
+            w.administration_period,
+            w._dbt_source_project,
+
+            d.window_start_date,
+            d.window_end_date,
 
             'Composite' as module_code,
             'Reading' as subject_area,
@@ -154,7 +181,13 @@ with
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
             cast(null as string) as test_type,
-        from dibels_windows
+        from dibels_windows as w
+        -- a window with scores but no expectations has no dates
+        left join
+            dibels_window_dates as d
+            on w.academic_year = d.academic_year
+            and w.administration_period = d.administration_period
+            and w._dbt_source_project = d._dbt_source_project
     ),
 
     -- College Official: one administration per (score_type, test_date,
@@ -177,6 +210,8 @@ with
             cast(null as int64) as grade_level,
             cast(null as string) as _dbt_source_project,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
 
             'Official' as test_type,
         from {{ ref("int_assessments__college_assessment") }}
@@ -205,6 +240,8 @@ with
             cast(null as string) as _dbt_source_project,
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
         from {{ ref("int_assessments__college_assessment_practice") }}
     ),
 
@@ -227,6 +264,8 @@ with
             cast(null as int64) as grade_level,
             cast(null as string) as _dbt_source_project,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as administration_period,
             cast(null as string) as test_type,
         from {{ ref("int_assessments__ap_assessments") }}
@@ -236,7 +275,7 @@ with
         assessment_type, title, subject_area, scope, module_code, grade_level,
         administered_date, academic_year, _dbt_source_project,
         source_assessment_id, administration_period, test_type,
-        normalized_academic_year
+        normalized_academic_year, window_start_date, window_end_date
     {%- endset %}
 
     all_administrations as (
@@ -302,4 +341,6 @@ select
     administration_period,
     source_assessment_id,
     test_type,
+    window_start_date,
+    window_end_date,
 from all_administrations

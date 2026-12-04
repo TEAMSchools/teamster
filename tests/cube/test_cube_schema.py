@@ -745,6 +745,10 @@ PHRASES.update(
         "student_assessment_expectations.expected_grade_level": [
             "A scores-side column drops the students who never tested",
         ],
+        "student_assessment_expectations.round_status": [
+            "The dashboard's Fully Tested instead needs every measure",
+            "Use it to list students",
+        ],
         "student_assessment_expectations.pct_tested": [
             "DIBELS % participation",
             "has not opened yet reads 0%",
