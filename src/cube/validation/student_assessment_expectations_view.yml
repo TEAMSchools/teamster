@@ -1,0 +1,91 @@
+view: student_assessment_expectations_view
+fact: kipptaf_marts.bridge_assessment_expectations_enrollment_scoped
+# The tested and not-tested counts classify each expected row from the scores fact.
+also_facts:
+  - kipptaf_marts.fct_assessment_scores_enrollment_scoped
+# The view has no date member. The validator casts a dim to DATE only when it is
+# the time dimension, so this names a member no comparison maps.
+time_dimension: assessment_expectation_key
+
+comparisons:
+  - id: pct_tested__lp_region
+    measure: pct_tested
+    confirmed: true
+    rebuild_check:
+      fingerprint: 257abe11c8e51c0c25b6aa083789f0bded59e13e634be0a50c3d771ee2a446b6
+      cells: 4
+      matched_at: "2026-12-04T02:36:33.771569+00:00"
+      workbook_updated_at: "2026-12-03T10:12:55+00:00"
+      sheet_query_fingerprint: fffad67bcb0634a37e1b1cafd97589956a94f4bf290feabf96ce1ff602548ddd
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - '{"Expected Round Selection": "BOY"}'
+      totals_skipped: 1
+      shelves:
+        clear_filters:
+          - Participation Group
+      missing_cuts: []
+      missing_filters:
+        - Enroll Status
+        - Grade Level
+        - Is SIPPS
+        - Participation Group
+      restricting_filters:
+        - Enroll Status
+      filter_notes: {}
+      missing_columns:
+        Participation Group: participation_group
+        Enroll Status: enroll_status
+        Is SIPPS: is_sipps
+        Grade Level: grade_level
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: LP - Participation Rates by Region
+    sheet_field: "% Participation"
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims:
+      - { dashboard: region, cube: region_name }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      # The landing page shows the Current round, now a PM round; Cube holds
+      # Benchmark only, so the copy is set to the BOY window.
+      Expected Round Selection:
+        { dashboard: expected_round_selection, cube: administration_period }
+    defaults:
+      Academic Year: 2026
+    # A cut, not a default: the export applies only cuts, and the sheet is
+    # saved on Current.
+    cuts:
+      - { Expected Round Selection: BOY }
+    # Participation Group (Combo or Not Combo) splits the 2 PM methods; every
+    # Benchmark row is Combo, so clearing it changes nothing once the round is
+    # a Benchmark window.
+    shelves:
+      clear_filters: [Participation Group]
+    # The sheet keeps currently enrolled students. The dashboard codes them 0,
+    # Cube as Currently Enrolled, so each side gets its own filter.
+    dashboard_filters:
+      - { dashboard: enroll_status, values: [0] }
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+    sheet_query:
+      COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) /
+      COUNT(DISTINCT schedule_student_number)
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_test, cube: administration_period }
+      values: []
+      # The dashboard holds a row per expected measure; the Composite row is the
+      # one per student and window that Cube's row matches.
+      dashboard_scope:
+        - { dashboard: expected_measure_standard, values: [Composite] }
+        - { dashboard: enroll_status, values: [0] }
+    definitions:
+      dashboard:
+        Scheduled students who completed the round (tested on every measure the
+        round expected), over scheduled students, per year and window.
+      cube:
+        Expected students with a Composite score, over expected students (those
+        with an ELA section), per student and window.
