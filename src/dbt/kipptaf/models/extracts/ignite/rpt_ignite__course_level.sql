@@ -60,16 +60,15 @@ with
         from enrollment_terms
     ),
 
-    /* grain projection, not dup-masking: one row per study year */
-    study_years as (
-        select distinct academic_year, from {{ ref("int_ignite__student_years") }}
-    ),
-
     -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
     year_grades as (
         select sg.studentid, sg.sectionid, sg.academic_year, sg.grade, sg.percent,
         from {{ ref("stg_powerschool__storedgrades") }} as sg
-        inner join study_years as y on sg.academic_year = y.academic_year
+        inner join
+            enrollments as e
+            on sg.studentid = e.studentid
+            and sg.sectionid = e.sectionid
+            and sg.academic_year = e.academic_year
         where sg.storecode = 'Y1' and not sg.is_transfer_grade
     ),
 

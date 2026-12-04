@@ -18,8 +18,6 @@ models:
             combination_of_columns:
               - stu_id
               - school_year
-              - course_number
-              - section_number
               - classid
           config:
             severity: error

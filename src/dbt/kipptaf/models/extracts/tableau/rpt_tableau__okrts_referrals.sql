@@ -160,55 +160,38 @@ with
         from referral_counts
     ),
 
-    student_weeks as (
-        -- grain projection: distinct student-week spine from the enrollment-weeks
-        -- model; every column is functionally determined by the partition key,
-        -- not a mask for upstream duplicates
-        select distinct
-            _dbt_source_project,
-            student_number,
-            academic_year,
-            week_number_academic_year,
-        from {{ ref("int_extracts__student_enrollments_weeks") }}
-    ),
-
     tardies_weekly as (
         select
             _dbt_source_project,
             student_number,
             academic_year,
-            week_number_academic_year,
+            week_start_monday,
 
             sum(is_tardy) as n_tardies_week,
         from {{ ref("int_students__attendance_daily") }}
-        group by
-            _dbt_source_project,
-            student_number,
-            academic_year,
-            week_number_academic_year
+        group by _dbt_source_project, student_number, academic_year, week_start_monday
     ),
 
     tardies_ytd as (
         select
             sw._dbt_source_project,
             sw.student_number,
-            sw.academic_year,
-            sw.week_number_academic_year,
+            sw.week_start_monday,
 
             sum(coalesce(tw.n_tardies_week, 0)) over (
                 partition by sw._dbt_source_project, sw.student_number, sw.academic_year
-                order by sw.week_number_academic_year
+                order by sw.week_start_monday
             ) as total_tardies_ytd,
 
             sum(coalesce(tw.n_tardies_week, 0)) over (
                 partition by sw._dbt_source_project, sw.student_number, sw.academic_year
             ) as total_tardies,
-        from student_weeks as sw
+        from {{ ref("int_extracts__student_enrollments_weeks") }} as sw
         left join
             tardies_weekly as tw
             on sw.student_number = tw.student_number
             and sw.academic_year = tw.academic_year
-            and sw.week_number_academic_year = tw.week_number_academic_year
+            and sw.week_start_monday = tw.week_start_monday
             and sw._dbt_source_project = tw._dbt_source_project
     )
 
@@ -452,7 +435,6 @@ left join
 left join
     tardies_ytd as tar
     on co.student_number = tar.student_number
-    and co.academic_year = tar.academic_year
-    and co.week_number_academic_year = tar.week_number_academic_year
+    and co.week_start_monday = tar.week_start_monday
     and co._dbt_source_project = tar._dbt_source_project
 where co.academic_year >= {{ var("current_academic_year") - 1 }}
