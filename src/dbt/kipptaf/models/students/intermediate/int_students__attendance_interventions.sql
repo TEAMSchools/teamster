@@ -83,8 +83,7 @@ select
     if(c.reason is not null, 1, 0) as intervention_status_required_int,
 
     if(
-        current_date('America/New_York')
-        between ae.enter_date and ae.last_enrolled_date,
+        current_date('America/New_York') between ae.enter_date and ae.exit_date,
         true,
         false
     ) as is_ca_exception,

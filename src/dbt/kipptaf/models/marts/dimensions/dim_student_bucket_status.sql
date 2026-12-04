@@ -25,7 +25,10 @@ with
             bucket,
             assignment_date,
 
-            coalesce(last_enrolled_date, cast('9999-12-31' as date)) as span_end,
+            -- exit_date is half-open, like the enrollment exit
+            coalesce(
+                date_sub(exit_date, interval 1 day), cast('9999-12-31' as date)
+            ) as span_end,
         from {{ ref("int_students__bucket_assignments") }}
     ),
 

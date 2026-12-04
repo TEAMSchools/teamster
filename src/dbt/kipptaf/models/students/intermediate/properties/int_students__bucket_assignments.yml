@@ -74,9 +74,10 @@ models:
         description: >-
           Program enter date (PowerSchool) or group-membership created date
           (Focus).
-      - name: last_enrolled_date
+      - name: exit_date
         description: >-
-          The student's last enrolled day in the assignment. Null when the
+          Program exit date (PowerSchool), the first day the assignment no
+          longer applies, or the group's end date (Focus). Null when the
           assignment has no end.
       - name: rn_assignment_year_desc
         description: >-
@@ -180,7 +181,7 @@ unit_tests:
           bucket: Bucket 2
           bucket_store: powerschool
           assignment_date: 2026-09-01
-          last_enrolled_date: 2026-09-30
+          exit_date: 2026-10-01
           n_active_assignments: 1
           rn_assignment_year_desc: 2
         - academic_year: 2026
@@ -190,7 +191,7 @@ unit_tests:
           bucket: Bucket 3
           bucket_store: powerschool
           assignment_date: 2026-10-02
-          last_enrolled_date: 2099-06-29
+          exit_date: 2099-06-30
           n_active_assignments: 1
           rn_assignment_year_desc: 1
         - academic_year: 2026
@@ -200,7 +201,7 @@ unit_tests:
           bucket: Bucket 1
           bucket_store: powerschool
           assignment_date: 2026-09-01
-          last_enrolled_date: 2099-06-29
+          exit_date: 2099-06-30
           n_active_assignments: 1
           rn_assignment_year_desc: 1
         - academic_year: 2025
@@ -210,7 +211,7 @@ unit_tests:
           bucket: Bucket 1
           bucket_store: powerschool
           assignment_date: 2024-09-10
-          last_enrolled_date: 2025-06-03
+          exit_date: 2025-06-04
           n_active_assignments: 0
           rn_assignment_year_desc: 1
         - academic_year: 2026
@@ -220,6 +221,6 @@ unit_tests:
           bucket: Bucket 2
           bucket_store: focus
           assignment_date: 2026-09-17
-          last_enrolled_date: null
+          exit_date: null
           n_active_assignments: 1
           rn_assignment_year_desc: 1

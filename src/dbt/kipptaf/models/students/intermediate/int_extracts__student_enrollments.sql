@@ -114,13 +114,9 @@ with
             _dbt_source_project,
             enter_date,
 
-            -- an end before the day before entry is a blank exit date (stored as
-            -- 1900-01-01) or a typo; treat it as still open
-            if(
-                last_enrolled_date < date_sub(enter_date, interval 1 day),
-                null,
-                last_enrolled_date
-            ) as last_enrolled_date_or_open,
+            -- exit before entry is a blank exit date (stored as 1900-01-01) or a
+            -- typo; treat it as still open
+            if(exit_date < enter_date, null, exit_date) as exit_date_or_open,
 
             least(
                 current_date('{{ var("local_timezone") }}'),
@@ -143,10 +139,7 @@ with
         from hs_honors_dated
         where
             enter_date <= as_of_date
-            and (
-                last_enrolled_date_or_open is null
-                or last_enrolled_date_or_open >= as_of_date
-            )
+            and (exit_date_or_open is null or exit_date_or_open >= as_of_date)
     )
 
 select
@@ -271,6 +264,7 @@ select
     mt.territory,
 
     hi.enter_date as home_instruction_enter_date,
+    hi.exit_date as home_instruction_exit_date,
     hi.sp_comment as home_instruction_sp_comment,
 
     hos.head_of_school_preferred_name_lastfirst as hos,
@@ -314,7 +308,6 @@ select
     || '-'
     || right(cast(e.academic_year + 1 as string), 2) as academic_year_display,
 
-    hi.last_enrolled_date as home_instruction_last_enrolled_date,
     if(ovg.fafsa_opt_out is not null, 'Yes', 'No') as overgrad_fafsa_opt_out,
 
     if(
@@ -351,14 +344,14 @@ select
 
     if(
         current_date('{{ var("local_timezone") }}')
-        between cs.enter_date and cs.last_enrolled_date,
+        between cs.enter_date and cs.exit_date,
         1,
         null
     ) as is_counseling_services,
 
     if(
         current_date('{{ var("local_timezone") }}')
-        between ath.enter_date and ath.last_enrolled_date,
+        between ath.enter_date and ath.exit_date,
         1,
         null
     ) as is_student_athlete,

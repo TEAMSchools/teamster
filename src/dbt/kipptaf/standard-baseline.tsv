@@ -188,7 +188,6 @@ kipptaf.rpt_coupa__users	A1	kipptaf.stg_google_sheets__coupa__user_exceptions	#5
 kipptaf.rpt_deanslist__college_admission_tests	A1	kipptaf.int_kippadb__standardized_test	#5810
 kipptaf.rpt_deanslist__designations	A1	kipptaf.int_powerschool__final_grades_rollup	#5810
 kipptaf.rpt_deanslist__designations	A1	kipptaf.int_powerschool__gpa_term	#5810
-kipptaf.rpt_deanslist__designations	A1	kipptaf.int_powerschool__spenrollments	#5810
 kipptaf.rpt_deanslist__designations	A1	kipptaf.stg_google_sheets__reporting__terms	#5810
 kipptaf.rpt_deanslist__family_contacts	A1	kipptaf.stg_powerschool__students	#5810
 kipptaf.rpt_deanslist__final_grades	A1	kipptaf.base_powerschool__course_enrollments	#5810
@@ -197,7 +196,6 @@ kipptaf.rpt_deanslist__final_grades	A1	kipptaf.int_powerschool__final_grades_piv
 kipptaf.rpt_deanslist__final_grades	A1	kipptaf.stg_google_sheets__reporting__terms	#5810
 kipptaf.rpt_deanslist__final_grades	A1	kipptaf.stg_powerschool__pgfinalgrades	#5810
 kipptaf.rpt_deanslist__final_grades	A1	kipptaf.stg_powerschool__storedgrades	#5810
-kipptaf.rpt_deanslist__hs_transcript_programs	A1	kipptaf.int_powerschool__spenrollments	#5810
 kipptaf.rpt_deanslist__hs_transcript_programs	A1	kipptaf.stg_powerschool__students	#5810
 kipptaf.rpt_deanslist__iready_lessons	A1	kipptaf.stg_deanslist__terms	#5810
 kipptaf.rpt_deanslist__iready_lessons	A1	kipptaf.stg_iready__personalized_instruction_summary	#5810
@@ -446,7 +444,6 @@ kipptaf.rpt_tableau__gradebook_gpa	A1	kipptaf.int_powerschool__gpa_term	#5812
 kipptaf.rpt_tableau__gradebook_gpa	A1	kipptaf.int_powerschool__student_course_grades_spine	#5812
 kipptaf.rpt_tableau__graduation_requirements	A1	kipptaf.base_powerschool__course_enrollments	#5812
 kipptaf.rpt_tableau__home_instruction	A1	kipptaf.int_deanslist__incidents	#5812
-kipptaf.rpt_tableau__home_instruction	A1	kipptaf.int_powerschool__spenrollments	#5812
 kipptaf.rpt_tableau__home_instruction	A1	kipptaf.stg_deanslist__users	#5812
 kipptaf.rpt_tableau__home_instruction_queue	A1	kipptaf.int_deanslist__incidents	#5812
 kipptaf.rpt_tableau__home_instruction_queue	A1	kipptaf.stg_google_sheets__reporting__terms	#5812

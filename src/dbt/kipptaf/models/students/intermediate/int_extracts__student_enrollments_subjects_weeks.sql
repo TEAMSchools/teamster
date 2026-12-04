@@ -270,7 +270,7 @@ select
     co.es_graduated,
     co.territory,
     co.home_instruction_enter_date,
-    co.home_instruction_last_enrolled_date,
+    co.home_instruction_exit_date,
     co.home_instruction_sp_comment,
     co.hos,
     co.school_leader,

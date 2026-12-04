@@ -1084,7 +1084,7 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: home_instruction_last_enrolled_date
+      - name: home_instruction_exit_date
         data_type: date
         config:
           meta:

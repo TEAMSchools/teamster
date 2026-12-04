@@ -7,8 +7,7 @@ with
             p.`subject`,
             p.bucket,
             p.assignment_date,
-            -- PowerSchool stores the day after the last enrolled day
-            date_sub(p.exit_date, interval 1 day) as last_enrolled_date,
+            p.exit_date,
             p.n_active_assignments,
 
             'powerschool' as bucket_store,
@@ -29,7 +28,7 @@ with
             `subject`,
             bucket,
             assignment_date,
-            exit_date as last_enrolled_date,
+            exit_date,
             n_active_assignments,
 
             'focus' as bucket_store,
@@ -44,7 +43,7 @@ select
     bucket,
     bucket_store,
     assignment_date,
-    last_enrolled_date,
+    exit_date,
     n_active_assignments,
 
     row_number() over (

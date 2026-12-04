@@ -3,8 +3,9 @@ models:
     description: >-
       One row per student special-program enrollment (counseling services,
       student athlete, tutoring, home instruction, buckets, and so on), across
-      the network's PowerSchool regions. The program's end is the student's last
-      enrolled day in the program, not the day after.
+      the network's PowerSchool regions. The domain model every kipptaf reader
+      uses for PowerSchool program enrollments. Dates are as entered in
+      PowerSchool.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -43,9 +44,12 @@ models:
       - name: enter_date
         data_type: date
         description: The date the student entered the program.
-      - name: last_enrolled_date
+      - name: exit_date
         data_type: date
-        description: The student's last enrolled day in the program.
+        description: >-
+          The program exit date as entered in PowerSchool. Staff enter either
+          the student's last day in the program or the day after, and the
+          convention varies by program.
       - name: exitcode
         data_type: string
         description: Code for how or why the student exited the program.
@@ -76,37 +80,3 @@ models:
         data_type: boolean
         description:
           Whether the program is a self-contained special education program.
-
-unit_tests:
-  - name: test_program_enrollments_literal_end
-    description: >-
-      PowerSchool stores the day after the last enrolled day, so the model
-      subtracts 1 day to get the last enrolled day.
-    model: int_students__program_enrollments
-    given:
-      - input: ref("int_powerschool__spenrollments")
-        format: sql
-        rows: |
-          select
-              'kippnewark_powerschool.int_powerschool__spenrollments' as _dbt_source_relation,
-              'kippnewark' as _dbt_source_project,
-              1 as dcid,
-              1 as id,
-              10 as studentid,
-              100 as programid,
-              5 as gradelevel,
-              cast(null as string) as sp_comment,
-              date '2025-09-01' as enter_date,
-              date '2026-01-16' as exit_date,
-              cast(null as string) as exitcode,
-              5001 as student_number,
-              2025 as academic_year,
-              1 as rn_student_program_year_desc,
-              'Tutoring' as specprog_name,
-              false as is_current,
-              false as is_out_of_district,
-              false as is_self_contained
-    expect:
-      rows:
-        - dcid: 1
-          last_enrolled_date: 2026-01-15

@@ -600,7 +600,7 @@ select
 
     if(
         current_date('{{ var("local_timezone") }}')
-        between tut.enter_date and tut.last_enrolled_date,
+        between tut.enter_date and tut.exit_date,
         true,
         false
     ) as is_tutoring,

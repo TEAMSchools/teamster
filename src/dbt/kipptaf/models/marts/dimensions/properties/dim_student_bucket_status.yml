@@ -118,8 +118,8 @@ unit_tests:
   - name: unit_dim_student_bucket_status
     description: >-
       Clips a span that crosses 2 stints into 1 row per stint, keeps an
-      assignment with no end date out of the next year's stints, drops an
-      assignment entered and ended before it began, gives a stint that exits on
+      assignment with no exit date out of the next year's stints, drops an
+      assignment entered and exited on the same day, gives a stint that exits on
       its entry date no span, flags the latest span per stint and subject, and
       breaks a tie on the clipped start date by the later assignment.
     model: dim_student_bucket_status
@@ -157,7 +157,7 @@ unit_tests:
               'Bucket 2' as bucket,
               'powerschool' as bucket_store,
               date '2026-09-10' as assignment_date,
-              cast(null as date) as last_enrolled_date,
+              cast(null as date) as exit_date,
               1 as n_active_assignments,
               1 as rn_assignment_year_desc
           union all
@@ -181,7 +181,7 @@ unit_tests:
               'Bucket 3',
               'powerschool',
               date '2026-10-01',
-              date '2026-09-30',
+              date '2026-10-01',
               0,
               1
           union all
@@ -193,7 +193,7 @@ unit_tests:
               'Bucket 1',
               'powerschool',
               date '2025-08-20',
-              date '2025-09-19',
+              date '2025-09-20',
               1,
               2
           union all
