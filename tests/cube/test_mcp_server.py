@@ -3,9 +3,10 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -249,7 +250,7 @@ def test_meta_cache_corruption_deletes_cache_file_and_refetches(
     ctx = MagicMock()
     result = asyncio.run(server.meta(ctx))
 
-    assert result == {"cubes": []}
+    assert result["cubes"] == []
     # Fresh cache was written (replacing the corrupt one).
     assert cache_path.exists()
     cached = json.loads(cache_path.read_text(encoding="utf-8"))
@@ -279,13 +280,13 @@ def test_meta_in_memory_cache_skips_disk_read_on_repeat_calls(
     ctx = MagicMock()
     first = asyncio.run(server.meta(ctx))
     second = asyncio.run(server.meta(ctx))
-    assert first == second == {"cubes": [{"name": "x"}]}
+    assert first["cubes"] == second["cubes"] == [{"name": "x"}]
     # Cold call hit /meta once; second call served from memory.
     assert call_count == 1
     # Delete disk cache to prove the second hit didn't read from disk.
     server._meta_cache_path("engineer@apps.teamschools.org", "all").unlink()
     third = asyncio.run(server.meta(ctx))
-    assert third == {"cubes": [{"name": "x"}]}
+    assert third["cubes"] == [{"name": "x"}]
     assert call_count == 1
 
 
@@ -844,9 +845,8 @@ def test_dry_run_posts_query_and_summarizes(monkeypatch: pytest.MonkeyPatch) -> 
     assert len(json.dumps(result)) < 5_000
     assert result["queryType"] == "regularQuery"
 
-    assert (
-        asyncio.run(server.dry_run(ctx, {"measures": ["x.count"]}, full=True)) == body
-    )
+    full = asyncio.run(server.dry_run(ctx, {"measures": ["x.count"]}, full=True))
+    assert {k: v for k, v in full.items() if k != "session_id"} == body
 
 
 def test_dry_run_summarizes_every_query_in_multi_query(
@@ -1148,3 +1148,1797 @@ def test_request_raises_tool_error_on_http_error(
     monkeypatch.setattr(server, "client", RejectingClient())
     with pytest.raises(server.ToolError, match="400.*member not found"):
         asyncio.run(server.load(MagicMock(), {"measures": ["x.count"]}))
+
+
+def test_clip_cuts_long_text_and_passes_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    assert server._clip(None) is None
+    assert server._clip("short") == "short"
+    assert len(server._clip("x" * 20_000)) == server.CALL_RECORD_TEXT_LIMIT
+
+
+def test_resolve_session_id_mints_when_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import uuid
+
+    server = _load_server(monkeypatch)
+    for raw in (None, "", "   "):
+        session_id, minted = server._resolve_session_id(raw)
+        assert minted is True
+        assert str(uuid.UUID(session_id)) == session_id
+
+
+def test_resolve_session_id_reuses_and_normalizes_a_valid_uuid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    canonical = "1b4e28ba-2fa1-11d2-883f-0016d3cca427"
+    for raw in (canonical, canonical.upper(), "{" + canonical + "}", f" {canonical} "):
+        assert server._resolve_session_id(raw) == (canonical, False)
+
+
+def test_resolve_session_id_replaces_a_non_uuid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    session_id, minted = server._resolve_session_id("Student A's session")
+    assert minted is True
+    assert "Student" not in session_id
+
+
+def test_members_referenced_walks_every_query_part(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    query = {
+        "measures": ["v.count_students"],
+        "dimensions": ["v.school_name"],
+        "segments": ["v.active"],
+        "timeDimensions": [{"dimension": "v.dates_date_day", "granularity": "month"}],
+        "filters": [
+            {"member": "v.region", "operator": "equals", "values": ["Newark"]},
+            {
+                "or": [
+                    {"member": "v.grade", "operator": "equals", "values": ["9"]},
+                    {"and": [{"dimension": "v.is_iep", "operator": "set"}]},
+                ]
+            },
+        ],
+        "order": {"v.count_students": "desc"},
+    }
+    assert server._members_referenced(query) == [
+        "v.active",
+        "v.count_students",
+        "v.dates_date_day",
+        "v.grade",
+        "v.is_iep",
+        "v.region",
+        "v.school_name",
+    ]
+    # Filter VALUES never appear: only member names.
+    assert "Newark" not in server._members_referenced(query)
+
+
+def test_members_referenced_accepts_list_form_order_and_skips_junk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    query = {
+        "measures": ["a.x", 7],
+        "order": [["b.y", "asc"], "not-a-pair", []],
+        "filters": ["not-a-dict"],
+        "timeDimensions": [{"granularity": "day"}],
+    }
+    assert server._members_referenced(query) == ["a.x", "b.y"]
+    assert server._members_referenced({}) == []
+
+
+def test_views_referenced_takes_the_text_before_the_first_dot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    assert server._views_referenced(["b.y", "a.x", "a.z", "bare"]) == ["a", "b", "bare"]
+
+
+def test_load_summary_reads_the_load_response_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    payload = {
+        "data": [{"v.count": "1"}, {"v.count": "2"}],
+        "external": True,
+        "usedPreAggregations": {
+            "prod_pre_aggregations.v_rollup_abc123": {
+                "preAggregationId": "v.rollup",
+                "targetTableName": "prod_pre_aggregations.v_rollup_abc123",
+            }
+        },
+        "lastRefreshTime": "2026-10-08T03:00:00.000Z",
+    }
+    assert server._load_summary(payload) == {
+        "external": True,
+        "used_pre_aggregations": ["v.rollup"],
+        "last_refresh_time": "2026-10-08T03:00:00.000Z",
+        "row_count": 2,
+    }
+
+
+def test_load_summary_tolerates_missing_and_odd_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    assert server._load_summary({"data": []}) == {
+        "external": None,
+        "used_pre_aggregations": [],
+        "last_refresh_time": None,
+        "row_count": 0,
+    }
+    # An entry without preAggregationId falls back to its key.
+    odd = {"data": [], "usedPreAggregations": {"some_table": "not-a-dict"}}
+    assert server._load_summary(odd)["used_pre_aggregations"] == ["some_table"]
+    assert (
+        server._load_summary({"usedPreAggregations": []})["used_pre_aggregations"] == []
+    )
+
+
+def test_load_summary_combines_a_multi_query_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    payload = {
+        "results": [
+            {
+                "data": [{"a": 1}],
+                "external": True,
+                "lastRefreshTime": "2026-10-08T03:00:00Z",
+            },
+            {
+                "data": [{"a": 2}, {"a": 3}],
+                "external": False,
+                "lastRefreshTime": "2026-10-07T03:00:00Z",
+            },
+            "not-a-dict",
+        ]
+    }
+    summary = server._load_summary(payload)
+    assert summary["row_count"] == 3
+    # Served by a pre-aggregation only if every part was.
+    assert summary["external"] is False
+    # The stalest refresh time: how old the oldest part of the answer is.
+    assert summary["last_refresh_time"] == "2026-10-07T03:00:00Z"
+
+
+CALL_RECORD_ENVELOPE = {"event", "severity"}
+
+
+def _logged(
+    capsys: pytest.CaptureFixture[str],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Parse the call lines and the text lines the server wrote to stderr."""
+    calls: list[dict[str, Any]] = []
+    texts: list[dict[str, Any]] = []
+    for line in capsys.readouterr().err.splitlines():
+        try:
+            parsed = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(parsed, dict):
+            continue
+        if parsed.get("event") == "cube_mcp_call":
+            calls.append(parsed)
+        elif parsed.get("event") == "cube_mcp_call_text":
+            texts.append(parsed)
+    return calls, texts
+
+
+def _call_records(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
+    return _logged(capsys)[0]
+
+
+def _stdio_server(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, **env: str
+) -> ModuleType:
+    """Load the server in stdio mode with an isolated meta cache and the
+    call-record settings unset unless passed in `env`."""
+    monkeypatch.setenv("CUBE_USER_EMAIL", "engineer@apps.teamschools.org")
+    for name in (
+        "AUTHKIT_DOMAIN",
+        "PUBLIC_URL",
+        "SERVER_SHA",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    server = _load_server(monkeypatch)
+    server._meta_memory_cache.clear()
+    monkeypatch.setattr(server, "META_CACHE_DIR", tmp_path)
+    return server
+
+
+def _sample_record(server: ModuleType, **overrides: Any) -> Any:
+    fields = {
+        "tool": "load",
+        "session_id": "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+        "session_id_minted": False,
+        "question": "How many students are enrolled?",
+        "assumptions": "Current academic year",
+        "query": {"measures": ["v.count_students"], "timezone": "UTC"},
+        "email": "engineer@apps.teamschools.org",
+        "result": {"data": [{"v.count_students": "5"}]},
+    }
+    fields.update(overrides)
+    return server._CallRecord(**fields)
+
+
+def test_row_keys_equal_the_allowlist_on_every_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    variants = [
+        {},
+        {"result": {"data": []}},
+        {"result": None, "error": "boom"},
+        {"tool": "meta", "query": None, "views": ["v"], "result": None},
+        {"tool": "sql", "result": {"sql": {"sql": ["select 1", []]}}},
+    ]
+    for overrides in variants:
+        record = _sample_record(server, **overrides)
+        assert tuple(record.call_row()) == server.CALL_RECORD_FIELDS
+        assert tuple(record.text_row()) == server.CALL_TEXT_FIELDS
+
+
+def test_row_outcome_and_load_fields(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ok = _sample_record(server)
+    assert ok.call_row()["outcome"] == "ok"
+    assert ok.call_row()["row_count"] == 1
+    assert ok.call_row()["members_referenced"] == ["v.count_students"]
+    assert ok.call_row()["views_referenced"] == ["v"]
+    assert json.loads(ok.call_row()["query_shape"]) == ok.query
+    assert json.loads(ok.text_row()["query_json"]) == {
+        "measures": ["v.count_students"],
+        "timezone": "UTC",
+    }
+
+    empty = _sample_record(server, result={"data": []})
+    assert empty.call_row()["outcome"] == "empty"
+
+    error = _sample_record(server, result=None, error="Cube POST /load 400: bad")
+    assert error.call_row()["outcome"] == "error"
+    assert error.text_row()["error_message"] == "Cube POST /load 400: bad"
+
+
+def test_row_leaves_load_fields_null_on_meta_and_sql(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    meta = _sample_record(
+        server, tool="meta", query=None, views=["b", "a"], result={"cubes": []}
+    )
+    meta_row = meta.call_row()
+    assert meta_row["views_referenced"] == ["a", "b"]
+    assert meta_row["members_referenced"] is None
+    assert meta.text_row()["query_json"] is None
+    for key in ("external", "used_pre_aggregations", "last_refresh_time", "row_count"):
+        assert meta_row[key] is None
+    assert _sample_record(server, tool="sql").call_row()["row_count"] is None
+
+
+def test_row_never_emits_an_empty_list(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    row = _sample_record(server, tool="meta", query=None, views=None).call_row()
+    assert row["views_referenced"] is None
+    assert row["used_pre_aggregations"] is None
+    assert not any(value == [] for value in row.values())
+
+
+def test_blank_question_is_not_a_question(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    for question in (None, "", "   "):
+        row = _sample_record(server, question=question).call_row()
+        assert row["has_question"] is False
+    assert _sample_record(server).call_row()["has_question"] is True
+
+
+def test_text_line_clips_long_text(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    huge = {
+        "filters": [
+            {
+                "member": "v.student_number",
+                "operator": "equals",
+                "values": ["1" * 50_000],
+            }
+        ]
+    }
+    record = _sample_record(
+        server,
+        query=huge,
+        question="q" * 20_000,
+        assumptions="a" * 50_000,
+        error="e" * 50_000,
+    )
+    text = record.text_row()
+    assert len(text["question"]) == 10_000
+    for key in ("assumptions", "query_json", "error_message"):
+        assert len(text[key]) == server.CALL_RECORD_TEXT_LIMIT
+    assert len(json.dumps(text)) < 256_000
+
+
+def test_server_sha_defaults_to_local(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    assert _sample_record(server).call_row()["server_sha"] == "local"
+    server = _stdio_server(monkeypatch, tmp_path, SERVER_SHA="abc123")
+    assert _sample_record(server).call_row()["server_sha"] == "abc123"
+
+
+def test_emit_writes_a_call_line_then_a_text_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._emit_call_record(_sample_record(server))
+    calls, texts = _logged(capsys)
+    assert len(calls) == len(texts) == 1
+    assert calls[0]["severity"] == texts[0]["severity"] == "INFO"
+    assert set(calls[0]) - CALL_RECORD_ENVELOPE == set(server.CALL_RECORD_FIELDS)
+    assert set(texts[0]) - CALL_RECORD_ENVELOPE == set(server.CALL_TEXT_FIELDS)
+
+
+def test_emit_failure_does_not_break_the_call(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    record = _sample_record(server)
+
+    def broken_row() -> dict[str, Any]:
+        raise RuntimeError("serializer exploded")
+
+    monkeypatch.setattr(record, "call_row", broken_row)
+    monkeypatch.setattr(record, "text_row", broken_row)
+    server._emit_call_record(record)  # must not raise
+
+
+def test_recorded_marks_errors_and_reraises_the_same_exception(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    boom = ValueError("bad query")
+
+    async def run() -> None:
+        async with server._recorded(MagicMock(), "load", session_id=None, query={}):
+            raise boom
+
+    with pytest.raises(ValueError) as caught:
+        asyncio.run(run())
+    assert caught.value is boom
+    [record], [text] = _logged(capsys)
+    assert record["outcome"] == "error"
+    assert record["error_type"] == "ValueError"
+    assert record["response_bytes"] is None
+    assert text["error_message"] == "bad query"
+    assert record["session_id_minted"] is True
+    assert server._current_call.get() is None
+
+
+def test_recorded_reads_the_client_user_agent(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    ctx.headers = {"user-agent": "claude-ai/1.0"}
+
+    async def run() -> None:
+        async with server._recorded(ctx, "meta", session_id=None):
+            pass
+
+    asyncio.run(run())
+    assert _call_records(capsys)[0]["client"] == "claude-ai/1.0"
+    # A MagicMock ctx (no real headers) or stdio's None gives null, not junk.
+    assert server._client_user_agent(MagicMock()) is None
+
+
+class _FakeResponse:
+    def __init__(self, body: dict[str, Any]) -> None:
+        self.status_code = 200
+        self.text = json.dumps(body)
+        self._body = body
+
+    def json(self) -> dict[str, Any]:
+        return self._body
+
+
+class _FakeClient:
+    """Stands in for the httpx client: returns `bodies` in order and keeps the
+    headers of every request."""
+
+    def __init__(self, bodies: list[dict[str, Any]]) -> None:
+        self.bodies = list(bodies)
+        self.sent_headers: list[dict[str, str]] = []
+
+    async def request(
+        self, method: str, path: str, *, headers: dict[str, str], **kwargs: Any
+    ) -> _FakeResponse:
+        del method, path, kwargs
+        self.sent_headers.append(dict(headers))
+        return _FakeResponse(self.bodies.pop(0))
+
+
+def test_request_sends_the_call_id_on_every_poll(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    fake = _FakeClient(
+        [{"error": "Continue wait"}, {"error": "Continue wait"}, {"data": []}]
+    )
+    monkeypatch.setattr(server, "client", fake)
+
+    async def no_sleep(_seconds: float) -> None:
+        return None
+
+    # Replace the server module's `asyncio` name only, never the real
+    # `asyncio.sleep` the test's own event loop uses.
+    monkeypatch.setattr(
+        server,
+        "asyncio",
+        SimpleNamespace(
+            sleep=no_sleep,
+            timeout=asyncio.timeout,
+            CancelledError=asyncio.CancelledError,
+        ),
+    )
+
+    async def run() -> None:
+        async with server._recorded(
+            MagicMock(), "load", session_id=None, query={}
+        ) as record:
+            record.result = await server._request(
+                "POST",
+                "/load",
+                email="engineer@apps.teamschools.org",
+                poll=True,
+                json={},
+            )
+
+    asyncio.run(run())
+    [logged] = _call_records(capsys)
+    ids = {h["x-request-id"] for h in fake.sent_headers}
+    assert len(fake.sent_headers) == 3
+    assert ids == {logged["cube_request_id"]}
+    assert isinstance(logged["latency_ms"], int)
+
+
+def test_request_without_a_recorded_call_sends_no_request_id(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    fake = _FakeClient([{"data": []}])
+    monkeypatch.setattr(server, "client", fake)
+    asyncio.run(server._request("GET", "/meta", email="engineer@apps.teamschools.org"))
+    assert "x-request-id" not in fake.sent_headers[0]
+
+
+def _fake_cube(
+    server: ModuleType, monkeypatch: pytest.MonkeyPatch, body: dict[str, Any]
+) -> None:
+    async def fake_request(*args: object, **kwargs: object) -> dict[str, Any]:
+        del args, kwargs
+        return body
+
+    monkeypatch.setattr(server, "_request", fake_request)
+
+
+def test_each_tool_logs_two_allowlisted_lines(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(
+        server, monkeypatch, {"data": [{"v.count": "1"}], "cubes": [], "sql": {}}
+    )
+    ctx = MagicMock()
+    asyncio.run(server.meta(ctx))
+    asyncio.run(server.load(ctx, {"measures": ["v.count"]}))
+    asyncio.run(server.sql(ctx, {"measures": ["v.count"]}))
+    calls, texts = _logged(capsys)
+    assert [r["tool"] for r in calls] == ["meta", "load", "sql"]
+    for call, text in zip(calls, texts, strict=True):
+        assert set(call) - CALL_RECORD_ENVELOPE == set(server.CALL_RECORD_FIELDS)
+        assert set(text) - CALL_RECORD_ENVELOPE == set(server.CALL_TEXT_FIELDS)
+        for key in ("cube_request_id", "ts", "tool", "session_id"):
+            assert call[key] == text[key]
+        assert call["outcome"] == "ok"
+        assert call["email"] == "engineer@apps.teamschools.org"
+
+
+def test_free_text_reaches_only_the_text_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    asyncio.run(
+        server.load(
+            MagicMock(),
+            {"measures": ["v.count"]},
+            question="Q-MARKER-1",
+            assumptions="A-MARKER-1",
+        )
+    )
+    [call], [text] = _logged(capsys)
+    assert text["question"] == "Q-MARKER-1"
+    assert text["assumptions"] == "A-MARKER-1"
+    assert call["has_question"] is True
+    assert "MARKER" not in json.dumps(call)
+
+
+def test_response_bytes_matches_the_returned_payload(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    out = asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    [call], _ = _logged(capsys)
+    assert call["response_bytes"] == len(json.dumps(out, default=str).encode("utf-8"))
+
+
+def test_text_line_failure_still_writes_call_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+
+    def broken_text_row(_self: object) -> dict[str, Any]:
+        raise RuntimeError("text line exploded")
+
+    monkeypatch.setattr(server._CallRecord, "text_row", broken_text_row)
+    out = asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    assert out["data"] == [{"v.count": "1"}]
+    calls, texts = _logged(capsys)
+    assert len(calls) == 1
+    assert texts == []
+
+
+def test_load_logs_empty_and_the_query_sent(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    [record], [text] = _logged(capsys)
+    assert record["outcome"] == "empty"
+    assert record["row_count"] == 0
+    # The logged query is the one sent, UTC default included.
+    assert json.loads(text["query_json"])["timezone"] == "UTC"
+
+
+def test_ungrouped_all_null_row_logs_as_empty(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": None}]})
+    result = asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    assert "note" in result
+    [record] = _call_records(capsys)
+    assert record["outcome"] == "empty"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"members": ["v.school"], "dataset": [["A"], ["B"]]},
+        {"members": ["v.school"], "columns": [["A", "B"]]},
+    ],
+    ids=["compact", "columnar"],
+)
+def test_compact_and_columnar_load_log_their_row_count(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    data: dict[str, Any],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": data})
+    asyncio.run(server.load(MagicMock(), {"dimensions": ["v.school"]}))
+    [record] = _call_records(capsys)
+    assert record["row_count"] == 2
+    assert record["outcome"] == "ok"
+
+
+@pytest.mark.parametrize(
+    ("second_part", "outcome"),
+    [([], "empty"), ([{"v.count": "3"}], "ok")],
+    ids=["all-empty", "one-part-with-rows"],
+)
+def test_multi_query_load_is_empty_only_when_every_part_is(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    second_part: list[dict[str, Any]],
+    outcome: str,
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(
+        server,
+        monkeypatch,
+        {
+            "queryType": "compareDateRangeQuery",
+            "results": [
+                {"data": []},
+                {"data": second_part},
+            ],
+        },
+    )
+    asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    [record] = _call_records(capsys)
+    assert record["outcome"] == outcome
+
+
+def test_load_never_logs_response_rows(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    marker = "ROW-MARKER-7f3c"
+    _fake_cube(
+        server,
+        monkeypatch,
+        {"data": [{"v.full_name": marker}, {"v.full_name": marker}]},
+    )
+    asyncio.run(server.load(MagicMock(), {"dimensions": ["v.full_name"]}))
+    err = capsys.readouterr().err
+    assert marker not in err
+    parsed = [json.loads(line) for line in err.splitlines() if "cube_mcp_call" in line]
+    [call] = [p for p in parsed if p["event"] == "cube_mcp_call"]
+    [text] = [p for p in parsed if p["event"] == "cube_mcp_call_text"]
+    assert call["row_count"] == 2
+    assert marker not in json.dumps(text)
+
+
+def test_tools_return_and_reuse_a_session_id(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [], "cubes": []})
+    ctx = MagicMock()
+    first = asyncio.run(server.meta(ctx))
+    second = asyncio.run(
+        server.load(ctx, {"measures": ["v.count"]}, session_id=first["session_id"])
+    )
+    assert second["session_id"] == first["session_id"]
+    records = _call_records(capsys)
+    assert [r["session_id_minted"] for r in records] == [True, False]
+    assert records[0]["session_id"] == records[1]["session_id"]
+
+
+def test_invalid_session_id_is_never_logged(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    junk = "Student A asked about attendance"
+    result = asyncio.run(
+        server.load(MagicMock(), {"measures": ["v.count"]}, session_id=junk)
+    )
+    assert result["session_id"] != junk
+    assert junk not in capsys.readouterr().err
+
+
+def test_meta_cache_never_holds_a_session_id(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"cubes": [{"name": "v"}]})
+    ctx = MagicMock()
+    first = asyncio.run(server.meta(ctx))
+    second = asyncio.run(server.meta(ctx, views=["v"]))
+    third = asyncio.run(server.meta(ctx))
+    assert len({first["session_id"], second["session_id"], third["session_id"]}) == 3
+    for (_email, _scope), (_expires, payload) in server._meta_memory_cache.items():
+        assert "session_id" not in payload
+    for cache_file in tmp_path.glob("cube-meta-*.json"):
+        assert (
+            "session_id"
+            not in json.loads(cache_file.read_text(encoding="utf-8"))["payload"]
+        )
+
+
+def test_error_before_email_is_recorded_and_reraised(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    missing = server.MissingUserEmailError("no email")
+
+    async def no_email(_ctx: object) -> str:
+        raise missing
+
+    monkeypatch.setattr(server, "_get_user_email", no_email)
+    with pytest.raises(server.MissingUserEmailError) as caught:
+        asyncio.run(server.sql(MagicMock(), {"measures": ["v.count"]}))
+    assert caught.value is missing
+    [record] = _call_records(capsys)
+    assert record["email"] is None
+    assert record["outcome"] == "error"
+    assert record["error_type"] == "MissingUserEmailError"
+
+
+def test_cube_error_is_recorded_and_reraised(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+
+    async def failing_request(*args: object, **kwargs: object) -> dict[str, Any]:
+        del args, kwargs
+        raise RuntimeError("Cube POST /load 400: Unknown member v.nope")
+
+    monkeypatch.setattr(server, "_request", failing_request)
+    with pytest.raises(RuntimeError, match="Unknown member"):
+        asyncio.run(server.load(MagicMock(), {"measures": ["v.nope"]}))
+    [record], _ = _logged(capsys)
+    assert record["outcome"] == "error"
+    assert record["error_type"] == "RuntimeError"
+    assert record["members_referenced"] == ["v.nope"]
+
+
+class _ErrorClient:
+    """An httpx client answering every request with HTTP 500."""
+
+    async def request(self, *args: object, **kwargs: object) -> Any:
+        del args, kwargs
+        return SimpleNamespace(status_code=500, text="boom STUDENT-MARKER")
+
+
+def test_cube_error_splits_type_and_message(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    monkeypatch.setattr(server, "client", _ErrorClient())
+    with pytest.raises(server.ToolError):
+        asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    [call], [text] = _logged(capsys)
+    assert call["outcome"] == "error"
+    assert call["error_type"] == "ToolError:500"
+    assert "STUDENT-MARKER" in text["error_message"]
+    assert "STUDENT-MARKER" not in json.dumps(call)
+
+
+def test_tool_returns_result_when_emit_raises(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "3"}]})
+
+    def broken_print(*args: object, **kwargs: object) -> None:
+        raise OSError("stderr closed")
+
+    monkeypatch.setattr("builtins.print", broken_print)
+    result = asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    assert result["data"] == [{"v.count": "3"}]
+
+
+def test_tool_schemas_expose_the_new_optional_parameters(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import inspect
+
+    server = _load_server(monkeypatch)
+    expected = {
+        "meta": {"session_id"},
+        "load": {"question", "session_id", "assumptions"},
+        "sql": {"question", "session_id"},
+    }
+    for name, params in expected.items():
+        signature = inspect.signature(getattr(server, name))
+        for param in params:
+            assert signature.parameters[param].default is None
+
+
+def test_malformed_query_still_writes_both_lines(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+
+    async def failing_request(*args: object, **kwargs: object) -> dict[str, Any]:
+        del args, kwargs
+        raise RuntimeError("Cube POST /load 400: bad query")
+
+    monkeypatch.setattr(server, "_request", failing_request)
+    for bad in (
+        {"measures": 5},
+        {"dimensions": True},
+        {"timeDimensions": 1},
+        {"measures": "v.x"},
+    ):
+        with pytest.raises(RuntimeError):
+            asyncio.run(server.load(MagicMock(), bad))
+        [record], [text] = _logged(capsys)
+        assert record["outcome"] == "error"
+        assert text["cube_request_id"] == record["cube_request_id"]
+        # A non-list member field is skipped, never iterated character by
+        # character.
+        assert record["members_referenced"] is None
+        assert isinstance(record["query_shape"], str)
+
+
+SHAPE_EMAIL = "engineer@apps.teamschools.org"
+SHAPE_CATALOG = {
+    "cubes": [
+        {
+            "name": "v",
+            "measures": [{"name": "v.count"}],
+            "dimensions": [
+                {"name": "v.student_number"},
+                {"name": "v.birth_date", "meta": {"contains_pii": True}},
+                {"name": "v.dates_academic_year", "meta": {"contains_pii": False}},
+                {"name": "v.region", "meta": {"containsPii": False}},
+                {"name": "v.flag_str", "meta": {"contains_pii": "false"}},
+                {"name": "v.flag_zero", "meta": {"contains_pii": 0}},
+            ],
+            "segments": [],
+        }
+    ]
+}
+
+
+def test_query_shape_masks_by_tag(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    query = {
+        "measures": ["v.count"],
+        "filters": [
+            {
+                "member": "v.student_number",
+                "operator": "equals",
+                "values": ["S1", "S2"],
+            },
+            {
+                "member": "v.dates_academic_year",
+                "operator": "equals",
+                "values": ["2025"],
+            },
+            {
+                "or": [
+                    {"member": "v.region", "operator": "equals", "values": ["Camden"]},
+                    {"member": "v.birth_date", "operator": "set"},
+                ]
+            },
+        ],
+        "timeDimensions": [
+            {"dimension": "v.birth_date", "dateRange": ["2010-01-01", "2010-01-01"]}
+        ],
+        "order": {"v.count": "desc"},
+        "limit": 10,
+    }
+    original = json.dumps(query, sort_keys=True)
+    shape = json.loads(
+        server._query_shape(query, server._pii_free_members(SHAPE_EMAIL))
+    )
+    assert shape["filters"][0]["values"] == ["[masked]", "[masked]"]
+    assert shape["filters"][1]["values"] == ["2025"]
+    assert shape["filters"][2]["or"][0]["values"] == ["Camden"]
+    assert shape["timeDimensions"][0]["dateRange"] == "[masked]"
+    assert shape["order"] == {"v.count": "desc"} and shape["limit"] == 10
+    assert json.dumps(query, sort_keys=True) == original
+
+
+def test_oversized_query_shape_falls_back_and_the_call_line_is_written(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    query = {
+        "measures": ["v.count"],
+        "filters": [
+            {
+                "member": "v.dates_academic_year",
+                "operator": "equals",
+                "values": [f"{i:04d}" + "x" * 996 for i in range(100)],
+            }
+        ],
+    }
+    keep = server._pii_free_members(SHAPE_EMAIL)
+    assert "v.dates_academic_year" in keep
+    assert json.loads(server._query_shape(query, keep)) == {"query_shape": "[masked]"}
+    monkeypatch.setattr(server, "_pii_free_members", lambda email: keep)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    asyncio.run(server.load(MagicMock(), query))
+    [call], _ = _logged(capsys)
+    assert json.loads(call["query_shape"]) == {"query_shape": "[masked]"}
+
+
+def test_query_shape_keeps_only_boolean_false(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    query = {
+        "filters": [
+            {"member": "v.flag_str", "operator": "equals", "values": ["x"]},
+            {"member": "v.flag_zero", "operator": "equals", "values": ["y"]},
+        ]
+    }
+    shape = json.loads(
+        server._query_shape(query, server._pii_free_members(SHAPE_EMAIL))
+    )
+    assert shape["filters"][0]["values"] == ["[masked]"]
+    assert shape["filters"][1]["values"] == ["[masked]"]
+
+
+def test_query_shape_masks_everything_without_a_fresh_catalog(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    query = {
+        "filters": [
+            {
+                "member": "v.dates_academic_year",
+                "operator": "equals",
+                "values": ["2025"],
+            }
+        ]
+    }
+
+    def masked() -> bool:
+        shape = json.loads(
+            server._query_shape(query, server._pii_free_members(SHAPE_EMAIL))
+        )
+        return shape["filters"][0]["values"] == ["[masked]"]
+
+    assert masked()  # nothing cached
+
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    assert not masked()  # control: a fresh catalog keeps the value
+
+    # The logging path reads memory only: an expired entry masks, and the fresh
+    # file on disk does not revive it.
+    server._meta_memory_cache[(SHAPE_EMAIL, "all")] = (1, SHAPE_CATALOG)
+    assert masked()
+
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    assert json.loads(server._query_shape(query, server._pii_free_members(None)))[
+        "filters"
+    ][0]["values"] == ["[masked]"]
+
+
+def test_query_shape_tolerates_malformed_queries(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    keep = server._pii_free_members(SHAPE_EMAIL)
+
+    def shape(query: dict[str, Any]) -> dict[str, Any]:
+        out = server._query_shape(query, keep)
+        assert isinstance(out, str)
+        return json.loads(out)
+
+    assert (
+        shape({"filters": {"member": "v.student_number", "values": ["S1"]}})["filters"]
+        == "[masked]"
+    )
+    assert shape({"filters": [1, "x"]})["filters"] == ["[masked]", "[masked]"]
+    assert (
+        shape({"filters": [{"member": "v.student_number", "values": "S1"}]})["filters"][
+            0
+        ]["values"]
+        == "[masked]"
+    )
+    assert (
+        shape({"timeDimensions": [{"dimension": "v.birth_date", "dateRange": 5}]})[
+            "timeDimensions"
+        ][0]["dateRange"]
+        == "[masked]"
+    )
+    assert shape({"timeDimensions": 1})["timeDimensions"] == "[masked]"
+    assert shape({"timeDimensions": ["2010-01-01"]})["timeDimensions"] == ["[masked]"]
+    assert server._query_shape(None, keep) is None
+
+
+LEAK_QUERIES = {
+    "S-LEAK-1": {
+        "filters": [
+            {"member": "v.student_number", "operator": "equals", "value": "S-LEAK-1"}
+        ]
+    },
+    "S-LEAK-2": {
+        "filters": [
+            {
+                "member": {"expression": "student_number = 'S-LEAK-2'"},
+                "operator": "set",
+            }
+        ],
+        "dimensions": [{"expression": "student_number = 'S-LEAK-2'"}],
+        "order": {"v.count": "S-LEAK-2"},
+    },
+    "S-LEAK-3": {
+        "timeDimensions": [{"dimension": "v.birth_date", "date_range": ["S-LEAK-3"]}]
+    },
+    "S-LEAK-4": {"subqueryJoins": [{"sql": "select 1 where id = 'S-LEAK-4'"}]},
+}
+
+
+@pytest.mark.parametrize("marker", sorted(LEAK_QUERIES))
+@pytest.mark.parametrize("seeded", [False, True])
+def test_query_shape_never_carries_an_unlisted_key_value(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, marker: str, seeded: bool
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    if seeded:
+        server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    shape = server._query_shape(
+        LEAK_QUERIES[marker], server._pii_free_members(SHAPE_EMAIL)
+    )
+    assert isinstance(shape, str)
+    assert marker not in shape
+
+
+def test_query_shape_masks_compare_range_nested_and_dimension_filters(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    keep = server._pii_free_members(SHAPE_EMAIL)
+    query = {
+        "filters": [
+            {
+                "and": [
+                    {"and": [{"member": "v.student_number", "values": ["S-NEST"]}]},
+                    {"dimension": "v.student_number", "values": ["S-DIM"]},
+                    {"dimension": "v.region", "values": ["Newark"]},
+                ]
+            }
+        ],
+        "timeDimensions": [
+            {
+                "dimension": "v.birth_date",
+                "compareDateRange": ["S-CMP", "S-CMP"],
+            }
+        ],
+    }
+    out = server._query_shape(query, keep)
+    assert "S-NEST" not in out and "S-DIM" not in out and "S-CMP" not in out
+    shape = json.loads(out)
+    inner = shape["filters"][0]["and"]
+    assert inner[2]["values"] == ["Newark"]
+    assert shape["timeDimensions"][0]["compareDateRange"] == "[masked]"
+
+
+def test_query_shape_keeps_allowlisted_values(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    keep = server._pii_free_members(SHAPE_EMAIL)
+    query = {
+        "measures": ["v.count"],
+        "dimensions": ["v.region"],
+        "order": {"v.count": "desc"},
+        "limit": 10,
+        "timezone": "America/New_York",
+        "timeDimensions": [
+            {
+                "dimension": "v.dates_academic_year",
+                "granularity": "month",
+                "dateRange": ["2025-01-01", "2025-12-31"],
+            }
+        ],
+        "filters": [{"member": "v.region", "operator": "equals", "values": ["Camden"]}],
+    }
+    shape = json.loads(server._query_shape(query, keep))
+    assert shape == query
+
+
+def test_query_shape_fallback_never_returns_raw_values(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(server, "_mask_filter", boom)
+    out = server._query_shape(
+        {"filters": [{"member": "v.student_number", "values": ["S-BOOM"]}]},
+        frozenset(),
+    )
+    assert isinstance(out, str) and "S-BOOM" not in out
+    assert isinstance(server._query_shape("S-BOOM", frozenset()), str)  # type: ignore[arg-type]
+    assert "S-BOOM" not in server._query_shape("S-BOOM", frozenset())  # type: ignore[arg-type]
+
+
+ROUND2_LEAKS = {
+    "S-LEAK-J": {
+        "filters": [
+            {
+                "member": "v.region",
+                "dimension": "v.student_number",
+                "operator": "equals",
+                "values": ["S-LEAK-J"],
+            }
+        ]
+    },
+    "S-LEAK-I": {
+        "filters": [
+            {
+                "member": "v.region",
+                "operator": "equals",
+                "values": [{"student_number": "S-LEAK-I"}],
+            }
+        ]
+    },
+    "S-LEAK-O": {
+        "timeDimensions": [
+            {
+                "dimension": "v.dates_academic_year",
+                "dateRange": {"x": "S-LEAK-O"},
+                "compareDateRange": [{"x": "S-LEAK-O"}],
+            }
+        ]
+    },
+    "S-LEAK-N": {
+        "measures": ["count where id = 'S-LEAK-N'"],
+        "dimensions": ["v.region", "x = 'S-LEAK-N'"],
+        "segments": ["S-LEAK-N"],
+        "order": {"x = 'S-LEAK-N'": "asc", "v.count": "desc"},
+        "filters": [
+            {"member": "x = 'S-LEAK-N'", "operator": "equals", "values": ["S-LEAK-N"]}
+        ],
+        "timeDimensions": [{"dimension": "S-LEAK-N", "dateRange": "S-LEAK-N"}],
+    },
+    "S-LEAK-P": {
+        "filters": [{"member": "v.region", "operator": "S-LEAK-P", "values": ["a"]}],
+        "timeDimensions": [{"dimension": "v.region", "granularity": "S-LEAK-P"}],
+        "timezone": "S-LEAK-P",
+        "responseFormat": "S-LEAK-P",
+    },
+    "S-LEAK-K": {
+        "S-LEAK-K": 1,
+        "filters": [{"S-LEAK-K": 1}],
+        "timeDimensions": [{"S-LEAK-K": 1}],
+    },
+}
+
+
+@pytest.mark.parametrize("marker", sorted(ROUND2_LEAKS))
+@pytest.mark.parametrize("seeded", [False, True])
+def test_query_shape_closes_the_remaining_literal_paths(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, marker: str, seeded: bool
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    if seeded:
+        server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    shape = server._query_shape(
+        ROUND2_LEAKS[marker], server._pii_free_members(SHAPE_EMAIL)
+    )
+    assert isinstance(shape, str)
+    assert marker not in shape
+
+
+def test_query_shape_counts_dropped_keys(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    shape = json.loads(
+        server._query_shape(
+            {
+                "measures": ["v.count"],
+                "a": 1,
+                "b": 2,
+                "filters": [{"member": "v.region", "x": 1}],
+                "timeDimensions": [{"dimension": "v.region", "y": 1}],
+            },
+            frozenset(),
+        )
+    )
+    assert shape["[masked_keys]"] == 2
+    assert shape["filters"][0]["[masked_keys]"] == 1
+    assert shape["timeDimensions"][0]["[masked_keys]"] == 1
+    assert "a" not in shape and "x" not in shape["filters"][0]
+
+
+def test_query_shape_keeps_allowed_names_and_enums(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    query = {
+        "measures": ["v.count"],
+        "timezone": "America/New_York",
+        "responseFormat": "compact",
+        "filters": [{"member": "v.region", "operator": "equals", "values": ["x"]}],
+        "timeDimensions": [{"dimension": "v.region", "granularity": "month"}],
+    }
+    shape = json.loads(server._query_shape(query, frozenset()))
+    assert shape["measures"] == ["v.count"]
+    assert shape["timezone"] == "America/New_York"
+    assert shape["responseFormat"] == "compact"
+    assert shape["filters"][0]["operator"] == "equals"
+    assert shape["filters"][0]["values"] == ["[masked]"]
+    assert shape["timeDimensions"][0]["granularity"] == "month"
+
+
+def test_call_line_gates_referenced_member_names(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    asyncio.run(
+        server.load(
+            MagicMock(),
+            {
+                "measures": ["v.count"],
+                "dimensions": ["v.region", "x = 'S-LEAK-N'", "v.region\n"],
+                "filters": [
+                    {"member": "x = 'S-LEAK-N'", "operator": "set"},
+                    {"or": [{"dimension": "y = 'S-LEAK-N'", "operator": "set"}]},
+                ],
+                "order": {"x = 'S-LEAK-N'": "asc", "v.count": "desc"},
+            },
+        )
+    )
+    [call], _ = _logged(capsys)
+    assert "S-LEAK-N" not in json.dumps(call)
+    assert call["members_referenced"] == ["v.count", "v.region"]
+    assert call["views_referenced"] == ["v"]
+
+
+def test_call_line_drops_everything_when_no_name_is_valid(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    asyncio.run(server.load(MagicMock(), {"dimensions": ["x = 'S-LEAK-N'"]}))
+    [call], _ = _logged(capsys)
+    assert call["members_referenced"] is None
+    assert call["views_referenced"] is None
+
+
+def test_meta_call_line_gates_view_names(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"cubes": []})
+    asyncio.run(server.meta(MagicMock(), views=["ok_view", "bad view 'S-LEAK-V'"]))
+    [call], _ = _logged(capsys)
+    assert "S-LEAK-V" not in json.dumps(call)
+    assert call["views_referenced"] == ["ok_view"]
+
+
+def test_query_shape_trailing_newline_name_is_masked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    shape = json.loads(server._query_shape({"dimensions": ["v.region\n"]}, frozenset()))
+    assert shape["dimensions"] == ["[masked]"]
+
+
+def test_query_shape_is_valid_json_with_nan_values(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    keep = server._pii_free_members(SHAPE_EMAIL)
+    out = server._query_shape(
+        {
+            "filters": [
+                {
+                    "member": "v.region",
+                    "operator": "equals",
+                    "values": [float("nan"), float("inf"), 1.5],
+                }
+            ]
+        },
+        keep,
+    )
+
+    def reject(token: str) -> None:
+        raise ValueError(token)
+
+    shape = json.loads(out, parse_constant=reject)
+    assert shape["filters"][0]["values"] == ["[masked]", "[masked]", 1.5]
+
+
+def test_load_call_line_never_holds_an_untagged_value(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    asyncio.run(
+        server.load(
+            MagicMock(),
+            {
+                "measures": ["v.count"],
+                "filters": [
+                    {
+                        "member": "v.student_number",
+                        "operator": "equals",
+                        "values": ["S-MARKER-9"],
+                    }
+                ],
+            },
+        )
+    )
+    [call], [text] = _logged(capsys)
+    assert "S-MARKER-9" not in json.dumps(call)
+    assert "S-MARKER-9" in text["query_json"]
+
+
+def test_cancelled_call_logs_a_stable_message(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+
+    async def run() -> None:
+        async with server._recorded(MagicMock(), "load", session_id=None, query={}):
+            raise asyncio.CancelledError("Cancelled by cancel scope 7f0011223344")
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(run())
+    [record], [text] = _logged(capsys)
+    assert record["outcome"] == "error"
+    assert record["error_type"] == "CancelledError"
+    assert text["error_message"] == "cancelled"
+
+
+def _call_each_tool(server: ModuleType, tool: str) -> Any:
+    ctx = MagicMock()
+    query = {"measures": ["v.count"]}
+    calls: dict[str, Any] = {
+        "meta": lambda: server.meta(ctx),
+        "load": lambda: server.load(ctx, query),
+        "sql": lambda: server.sql(ctx, query),
+        "dry_run": lambda: server.dry_run(ctx, query),
+        "cubesql": lambda: server.cubesql(ctx, "SELECT 1"),
+        "convert_query": lambda: server.convert_query(ctx, "SELECT 1"),
+        "graphql_to_json": lambda: server.graphql_to_json(ctx, "{ x }"),
+    }
+    return asyncio.run(calls[tool]())
+
+
+_TOOL_BODIES: dict[str, Any] = {
+    "meta": {"cubes": []},
+    "load": {"data": [{"v.count": "1"}]},
+    "sql": {"sql": {"sql": ["SELECT 1", []]}},
+    "dry_run": {"transformedQueries": []},
+    "cubesql": CUBESQL_STREAM,
+    "convert_query": {"query": {"measures": ["v.m"]}},
+    "graphql_to_json": {"jsonQuery": {"measures": ["v.m"]}},
+}
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        "meta",
+        "load",
+        "sql",
+        "dry_run",
+        "cubesql",
+        "convert_query",
+        "graphql_to_json",
+    ],
+)
+def test_every_tool_writes_both_lines(
+    tool: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, _TOOL_BODIES[tool])
+    _call_each_tool(server, tool)
+    [call], [text] = _logged(capsys)
+    assert call["tool"] == text["tool"] == tool
+    assert call["cube_request_id"] == text["cube_request_id"]
+    assert call["outcome"] == "ok"
+    assert call["email"] == "engineer@apps.teamschools.org"
+    assert call["response_bytes"] > 0
+
+
+def test_session_id_returned_only_where_the_model_reads_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    for tool in ("meta", "load", "dry_run", "cubesql"):
+        _fake_cube(server, monkeypatch, _TOOL_BODIES[tool])
+        assert "session_id" in _call_each_tool(server, tool), tool
+    for tool in ("sql", "convert_query", "graphql_to_json"):
+        _fake_cube(server, monkeypatch, _TOOL_BODIES[tool])
+        assert "session_id" not in _call_each_tool(server, tool), tool
+    _fake_cube(server, monkeypatch, {"sql": {"sql": "SELECT 1"}})
+    out = asyncio.run(server.sql(ctx, "SELECT 1"))
+    assert "session_id" not in out
+    out = asyncio.run(server.sql(ctx, {"measures": ["v.count"]}))
+    assert "session_id" not in out
+
+
+def test_text_input_tools_log_text_and_no_shape(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    _fake_cube(server, monkeypatch, CUBESQL_STREAM)
+    asyncio.run(server.cubesql(ctx, "SELECT 1"))
+    _fake_cube(server, monkeypatch, {"sql": {"sql": "SELECT 1"}})
+    asyncio.run(server.sql(ctx, "SELECT 1"))
+    calls, texts = _logged(capsys)
+    assert [c["tool"] for c in calls] == ["cubesql", "sql"]
+    for call, text in zip(calls, texts, strict=True):
+        assert text["query_json"] == "SELECT 1"
+        assert call["query_shape"] is None
+        assert call["members_referenced"] is None
+        assert call["views_referenced"] is None
+
+
+def test_convert_tools_take_members_from_the_returned_query(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    _fake_cube(server, monkeypatch, {"query": {"measures": ["v.m"]}})
+    asyncio.run(server.convert_query(ctx, "SELECT-MARKER"))
+    _fake_cube(server, monkeypatch, {"jsonQuery": {"measures": ["v.m"]}})
+    asyncio.run(server.graphql_to_json(ctx, "{ gql_marker }"))
+    calls, texts = _logged(capsys)
+    for call in calls:
+        assert call["members_referenced"] == ["v.m"]
+        assert call["views_referenced"] == ["v"]
+    assert texts[0]["query_json"] == "SELECT-MARKER"
+    assert texts[1]["query_json"] == "{ gql_marker }"
+
+
+def test_convert_tools_log_no_query_on_failure_or_non_dict(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    _fake_cube(server, monkeypatch, {"query": ["not", "a", "dict"]})
+    asyncio.run(server.convert_query(ctx, "SELECT 1"))
+    _fake_cube(server, monkeypatch, {"jsonQuery": None})
+    with pytest.raises(server.ToolError):
+        asyncio.run(server.graphql_to_json(ctx, "{ nope"))
+    calls, _ = _logged(capsys)
+    assert [c["members_referenced"] for c in calls] == [None, None]
+    assert calls[1]["outcome"] == "error"
+
+
+def test_graphql_variables_are_not_logged(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"jsonQuery": {"measures": ["v.m"]}})
+    asyncio.run(
+        server.graphql_to_json(
+            MagicMock(), "{ x }", variables={"who": "VAR-MARKER"}, question="Q"
+        )
+    )
+    assert "VAR-MARKER" not in capsys.readouterr().err
+
+
+def test_cubesql_logs_rows_and_empty(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    ctx = MagicMock()
+    _fake_cube(server, monkeypatch, CUBESQL_STREAM)
+    asyncio.run(server.cubesql(ctx, "SELECT 1"))
+    _fake_cube(server, monkeypatch, '{"schema":[]}\n{"data":[]}\n')
+    asyncio.run(server.cubesql(ctx, "SELECT 1"))
+    calls, _ = _logged(capsys)
+    assert calls[0]["row_count"] == 3
+    assert calls[0]["outcome"] == "ok"
+    assert calls[1]["row_count"] == 0
+    assert calls[1]["outcome"] == "empty"
+
+
+def test_meta_views_gate_skips_non_str_entries(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    row = server._CallRecord(
+        tool="meta",
+        session_id="1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+        session_id_minted=False,
+        views=["ok_view", 5, None],
+    ).call_row()
+    assert row["views_referenced"] == ["ok_view"]
+
+
+def test_cubesql_timeout_logs_cube_timeout_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, '{"error":"Continue wait"}')  # pyright: ignore[reportArgumentType]
+    monkeypatch.setattr(server, "TIMEOUT_SECONDS", 0)
+    with pytest.raises(server.ToolError, match="did not complete"):
+        asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+    [call], _ = _logged(capsys)
+    assert call["error_type"] == "CubeTimeoutError"
+    assert call["outcome"] == "error"
+
+
+def test_cubesql_cube_error_logs_error_outcome(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, '{"error":"Table not found"}\n')  # pyright: ignore[reportArgumentType]
+    with pytest.raises(server.ToolError, match="Table not found"):
+        asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+    [call], _ = _logged(capsys)
+    assert call["outcome"] == "error"
+
+
+def test_blank_question_through_load_is_not_a_question(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}, question="   "))
+    [call], _ = _logged(capsys)
+    assert call["has_question"] is False
+
+
+def test_text_line_keeps_non_ascii_query_text_unescaped(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": []})
+    query = {
+        "measures": ["v.count"],
+        "filters": [
+            {"member": "v.name", "operator": "equals", "values": ["Jos\u00e9"]}
+        ],
+    }
+    asyncio.run(server.load(MagicMock(), query, question="Q"))
+    _, [text] = _logged(capsys)
+    assert "Jos\u00e9" in text["query_json"]
+    assert "\\u00e9" not in text["query_json"]
+
+
+def test_response_bytes_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _load_server(monkeypatch)
+    circular: dict[str, Any] = {}
+    circular["self"] = circular
+    assert server._response_bytes(circular) is None
+    assert server._response_bytes({"a": 1}) == len(b'{"a": 1}')
+
+
+def test_new_tool_parameters_default_to_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import inspect
+
+    server = _load_server(monkeypatch)
+    for name in ("dry_run", "cubesql", "convert_query", "graphql_to_json", "sql"):
+        parameters = inspect.signature(getattr(server, name)).parameters
+        for param in ("question", "session_id"):
+            assert parameters[param].default is None, (name, param)
+
+
+def test_recorded_tools_carry_the_recording_paragraph(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    descriptions = _tool_descriptions(server)
+    for name in ("sql", "dry_run", "cubesql", "convert_query", "graphql_to_json"):
+        assert "Every call is recorded for the data team" in descriptions[name], name
+    assert "This response carries a `session_id`" in descriptions["meta"]
+
+
+def test_query_shape_keeps_every_operator_the_load_docstring_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    doc = server.load.__doc__
+    section = doc.split("Any member:", 1)[1].split('`equals "null"`', 1)[0]
+    operators = re.findall(r"`(\w+)`", section)
+    assert {"in", "notIn", "onTheDate", "measureFilter"} <= set(operators)
+    for op in operators:
+        shape = json.loads(
+            server._query_shape(
+                {"filters": [{"member": "v.count", "operator": op}]}, frozenset()
+            )
+        )
+        assert shape["filters"][0]["operator"] == op, op
+
+
+def test_query_shape_keeps_cache_mode_enum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    for mode in (
+        "stale-if-slow",
+        "stale-while-revalidate",
+        "must-revalidate",
+        "no-cache",
+    ):
+        shape = json.loads(server._query_shape({"cacheMode": mode}, frozenset()))
+        assert shape == {"cacheMode": mode}
+    shape = json.loads(server._query_shape({"cacheMode": "S1"}, frozenset()))
+    assert shape == {"cacheMode": "[masked]"}
+
+
+def test_query_shape_collapses_a_long_values_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    keep = frozenset({"v.region"})
+
+    def values_of(member: str, n: int) -> Any:
+        query = {"filters": [{"member": member, "operator": "in", "values": ["x"] * n}]}
+        shape = json.loads(server._query_shape(query, keep))
+        return shape["filters"][0]["values"]
+
+    assert values_of("v.region", 100) == ["x"] * 100
+    assert values_of("v.region", 30000) == "[30000 values]"
+    assert values_of("v.other", 30000) == "[30000 values]"
+    assert values_of("v.other", 3) == ["[masked]"] * 3
+
+
+def test_log_lines_keep_non_ascii_text_unescaped(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+    asyncio.run(
+        server.load(MagicMock(), {"measures": ["v.count"]}, question="¿Cuántos niños?")
+    )
+    err = capsys.readouterr().err
+    assert "¿Cuántos niños?" in err
+    assert "\\u" not in err
+
+
+def test_pii_free_members_reads_only_the_memory_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    server._write_meta_cache(SHAPE_EMAIL, "all", SHAPE_CATALOG)
+    assert "v.dates_academic_year" in server._pii_free_members(SHAPE_EMAIL)
+
+    def no_disk(*args: Any, **kwargs: Any) -> None:
+        raise AssertionError("logging path read the meta cache")
+
+    monkeypatch.setattr(server, "_read_meta_cache", no_disk)
+    assert "v.dates_academic_year" in server._pii_free_members(SHAPE_EMAIL)
+    server._meta_memory_cache[(SHAPE_EMAIL, "all")] = (1, SHAPE_CATALOG)
+    assert server._pii_free_members(SHAPE_EMAIL) == frozenset()
+
+
+def test_failed_call_row_still_writes_a_fallback_call_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = _stdio_server(monkeypatch, tmp_path)
+    _fake_cube(server, monkeypatch, {"data": [{"v.count": "1"}]})
+
+    def boom(self: Any) -> None:
+        raise ValueError("boom")
+
+    monkeypatch.setattr(server._CallRecord, "call_row", boom)
+    asyncio.run(server.load(MagicMock(), {"measures": ["v.count"]}))
+    calls, texts = _logged(capsys)
+    assert len(calls) == 1 and len(texts) == 1
+    assert calls[0] == {
+        "event": "cube_mcp_call",
+        "severity": "INFO",
+        "cube_request_id": texts[0]["cube_request_id"],
+        "ts": texts[0]["ts"],
+        "tool": "load",
+        "session_id": texts[0]["session_id"],
+        "outcome": "log_error",
+        "error_type": "ValueError",
+        "server_sha": server.SERVER_SHA,
+    }
+    assert set(calls[0]) - CALL_RECORD_ENVELOPE <= set(server.CALL_RECORD_FIELDS)
+
+
+def test_timeout_logs_cube_timeout_error_and_stays_a_tool_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import httpx
+
+    server = _stdio_server(monkeypatch, tmp_path)
+
+    class SlowClient:
+        async def request(self, *args: Any, **kwargs: Any) -> httpx.Response:
+            del args, kwargs
+            await asyncio.sleep(5)
+            raise AssertionError("deadline not enforced")
+
+    monkeypatch.setattr(server, "client", SlowClient())
+    monkeypatch.setattr(server, "TIMEOUT_SECONDS", 0.05)
+    with pytest.raises(server.ToolError, match="did not complete"):
+        asyncio.run(server.load(MagicMock(), {"measures": ["x.count"]}))
+    calls, _ = _logged(capsys)
+    assert calls[0]["error_type"] == "CubeTimeoutError"
+
+
+def test_row_count_is_null_without_recognizable_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = _load_server(monkeypatch)
+    assert server._load_summary({"annotation": {}})["row_count"] is None
+    assert server._load_summary({"data": "nope"})["row_count"] is None
+    assert server._load_summary({"data": []})["row_count"] == 0
+    assert server._load_summary({"data": [{"a": 1}]})["row_count"] == 1
