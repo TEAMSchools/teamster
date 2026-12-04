@@ -33,6 +33,8 @@ with
             was.reason_name as status_reason,
             wj.position_title,
             wj.job_code,
+            wj.job_function_description as job_function,
+            wj.job_function_code,
             wt.worker_type_name as worker_type,
             wo.department_name,
             wo.business_unit_name,
@@ -64,34 +66,34 @@ with
         inner join
             {{ ref("dim_work_assignment_jobs") }} as wj
             on swa.work_assignment_key = wj.work_assignment_key
-            and was.effective_start_date < wj.effective_end_date
-            and was.effective_end_date > wj.effective_start_date
+            and was.effective_start_date <= wj.effective_end_date
+            and was.effective_end_date >= wj.effective_start_date
         inner join
             {{ ref("dim_work_assignment_types") }} as wt
             on swa.work_assignment_key = wt.work_assignment_key
-            and was.effective_start_date < wt.effective_end_date
-            and was.effective_end_date > wt.effective_start_date
+            and was.effective_start_date <= wt.effective_end_date
+            and was.effective_end_date >= wt.effective_start_date
         inner join
             {{ ref("dim_work_assignment_organizational_units") }} as wo
             on swa.work_assignment_key = wo.work_assignment_key
             and wo.assignment_type = 'home'
-            and was.effective_start_date < wo.effective_end_date
-            and was.effective_end_date > wo.effective_start_date
+            and was.effective_start_date <= wo.effective_end_date
+            and was.effective_end_date >= wo.effective_start_date
         inner join
             {{ ref("dim_work_assignment_locations") }} as wl
             on swa.work_assignment_key = wl.work_assignment_key
-            and was.effective_start_date < wl.effective_end_date
-            and was.effective_end_date > wl.effective_start_date
+            and was.effective_start_date <= wl.effective_end_date
+            and was.effective_end_date >= wl.effective_start_date
         left join
             {{ ref("dim_work_assignment_primary") }} as wp
             on swa.work_assignment_key = wp.work_assignment_key
-            and was.effective_start_date < wp.effective_end_date
-            and was.effective_end_date > wp.effective_start_date
+            and was.effective_start_date <= wp.effective_end_date
+            and was.effective_end_date >= wp.effective_start_date
         left join
             {{ ref("dim_staff_reporting_periods") }} as mgr
             on swa.staff_key = mgr.staff_key
-            and was.effective_start_date < mgr.effective_end_date
-            and was.effective_end_date > mgr.effective_start_date
+            and was.effective_start_date <= mgr.effective_end_date
+            and was.effective_end_date >= mgr.effective_start_date
     )
 
 select
@@ -108,6 +110,8 @@ select
     status_reason,
     position_title,
     job_code,
+    job_function,
+    job_function_code,
     worker_type,
     department_name,
     business_unit_name,

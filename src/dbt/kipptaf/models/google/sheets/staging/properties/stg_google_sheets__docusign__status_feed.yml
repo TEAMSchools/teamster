@@ -1,0 +1,329 @@
+models:
+  - name: stg_google_sheets__docusign__status_feed
+    description: >-
+      One row per DocuSign form sent from the federal grants account, read from
+      the docusign_status_feed tab a Zapier Zap keeps up to date. The Zap writes
+      one row per envelope and overwrites it in place on every status change,
+      joining each signer's value with commas in routing order. This model
+      splits signer 1 (the staff member) from signer 2 (the approver), cleans
+      emails for the roster join, and keeps one row per envelope when the Zap
+      writes a duplicate (the completed row first, then the latest send).
+    columns:
+      - name: envelope_id
+        data_type: string
+        description: DocuSign envelope id. One row per value.
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: staff_role
+        data_type: string
+        description: >-
+          DocuSign role of signer 1, the staff member whose form it is. Null on
+          rows the Zap wrote with no recipients.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - Staff Member
+                  - Employee
+              config:
+                severity: warn
+                where: not is_voided_or_declined
+                description: >-
+                  A new value means a DocuSign template whose first signer is
+                  not the staff member, or a role name containing a comma. Check
+                  the template's routing order in DocuSign; if the staff member
+                  signs first, add the role here.
+      - name: sent_timestamp
+        data_type: timestamp
+        description: >-
+          Earliest timestamp the Zap recorded for the envelope, in UTC. The
+          sheet holds either 1 bare date-time or 1 ISO value per signer; both
+          are UTC.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+                description: >-
+                  The datetime column on the docusign_status_feed tab holds a
+                  value neither UTC format parses. Check the Zapier Zap's
+                  datetime field mapping; it must write YYYY-MM-DD HH:MM:SS or
+                  an ISO value ending in Z.
+      - name: form_title
+        data_type: string
+        description: >-
+          Envelope subject line, which names the form and period. Some subjects
+          include the staff member's name.
+        config:
+          meta:
+            contains_pii: true
+      - name: sender_email
+        data_type: string
+        description:
+          Lowercased email of the DocuSign account that sent the form.
+        config:
+          meta:
+            contains_pii: true
+      - name: staff_email
+        data_type: string
+        description: >-
+          Lowercased, trimmed email of signer 1. Paterson Prep addresses are
+          rewritten to the kippnj.org domain, which is the address the staff
+          roster holds.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_email
+        data_type: string
+        description: >-
+          Lowercased, trimmed email of signer 2, with the same Paterson Prep
+          rewrite. Null on single-signer forms.
+        config:
+          meta:
+            contains_pii: true
+      - name: staff_signer_status
+        data_type: string
+        description: >-
+          DocuSign recipient status of signer 1 (created, sent, delivered,
+          completed, declined).
+      - name: approver_signer_status
+        data_type: string
+        description: >-
+          DocuSign recipient status of signer 2. Null on single-signer forms.
+      - name: approver_role
+        data_type: string
+        description: DocuSign role of signer 2. Null on single-signer forms.
+      - name: envelope_status
+        data_type: string
+        description: >-
+          Lowercased DocuSign envelope status (sent, delivered, completed,
+          voided, declined). Null on rows written before the Zap mapped it.
+      - name: is_completed
+        data_type: boolean
+        description: >-
+          True when the envelope status is completed, or, when the envelope
+          status is blank, when every signer has completed.
+      - name: is_voided_or_declined
+        data_type: boolean
+        description: >-
+          True when the envelope status is voided or declined, or a signer's
+          status is declined (rows written before the envelope status was
+          recorded carry only signer statuses).
+
+unit_tests:
+  - name: stg_google_sheets__docusign__status_feed__parse
+    description: >-
+      Splits signers by position, cleans and rewrites emails, parses both
+      timestamp formats, derives completion and a signer-level decline, drops
+      blank grid rows, and keeps the most advanced row of a duplicated envelope,
+      including 2 duplicates with the same timestamp.
+    model: stg_google_sheets__docusign__status_feed
+    given:
+      - input:
+          source("google_sheets", "src_google_sheets__docusign__status_feed")
+        format: sql
+        rows: |
+          select
+              'e_bare' as envelope_id,
+              '2025-05-01 11:51:01' as `datetime`,
+              'completed,completed' as status,
+              cast(null as string) as recipient_name,
+              'a@kippnj.org,b@kippnj.org' as recipient_email,
+              'Staff Member,Timesheet Approver' as role,
+              cast(null as string) as envelope_unique_id,
+              'grants@example.org' as sender,
+              'Form A' as form_title,
+              'completed' as envelope_status,
+          union all
+          select
+              'e_iso',
+              '2025-11-03T15:20:11.4270000Z,2025-11-03T14:00:00Z',
+              'completed,sent',
+              null,
+              'c@kippnj.org,d@kippnj.org',
+              'Employee,Supervisor',
+              null,
+              'grants@example.org',
+              'Form B',
+              'sent',
+          union all
+          select
+              'e_paterson',
+              '2025-11-04 09:00:00',
+              'sent',
+              null,
+              ' E@PatersonPrep.org ',
+              'Employee',
+              null,
+              'grants@example.org',
+              'Form C',
+              'sent',
+          union all
+          select
+              'e_blank',
+              '2025-11-05 09:00:00',
+              null,
+              null,
+              null,
+              null,
+              null,
+              'grants@example.org',
+              'Form D',
+              null,
+          union all
+          select
+              'e_applicant',
+              '2025-11-06 09:00:00',
+              'completed,completed',
+              null,
+              'f@kippnj.org,g@kippnj.org',
+              'KIPP New Jersey, TEAM, or KCNA Applicant,HR Contact of Former/Current Employer',
+              null,
+              'grants@example.org',
+              'Form E',
+              null,
+          union all
+          select
+              'e_dup',
+              '2025-11-07 09:00:00',
+              'sent,created',
+              null,
+              'h@kippnj.org,i@kippnj.org',
+              'Staff Member,Timesheet Approver',
+              null,
+              'grants@example.org',
+              'Form F',
+              'sent',
+          union all
+          select
+              'e_dup',
+              '2025-11-07 09:00:00',
+              'completed,completed',
+              null,
+              'h@kippnj.org,i@kippnj.org',
+              'Staff Member,Timesheet Approver',
+              null,
+              'grants@example.org',
+              'Form F',
+              'completed',
+          union all
+          select
+              'e_race',
+              '2025-11-08 09:00:00',
+              'sent,created',
+              null,
+              'j@kippnj.org,k@kippnj.org',
+              'Staff Member,Timesheet Approver',
+              null,
+              'grants@example.org',
+              'Form G',
+              'sent',
+          union all
+          select
+              'e_race',
+              '2025-11-08 09:00:00',
+              'completed,sent',
+              null,
+              'j@kippnj.org,k@kippnj.org',
+              'Staff Member,Timesheet Approver',
+              null,
+              'grants@example.org',
+              'Form G',
+              'sent',
+          union all
+          select
+              'e_declined',
+              '2025-11-09 09:00:00',
+              'completed,declined',
+              null,
+              'l@kippnj.org,m@kippnj.org',
+              'Staff Member,Timesheet Approver',
+              null,
+              'grants@example.org',
+              'Form H',
+              null,
+          union all
+          select null, null, null, null, null, null, null, null, null, null,
+    expect:
+      rows:
+        - envelope_id: e_bare
+          staff_email: a@kippnj.org
+          approver_email: b@kippnj.org
+          staff_signer_status: completed
+          approver_signer_status: completed
+          staff_role: Staff Member
+          sent_timestamp: 2025-05-01 11:51:01
+          envelope_status: completed
+          is_completed: true
+          is_voided_or_declined: false
+        - envelope_id: e_iso
+          staff_email: c@kippnj.org
+          approver_email: d@kippnj.org
+          staff_signer_status: completed
+          approver_signer_status: sent
+          staff_role: Employee
+          sent_timestamp: 2025-11-03 14:00:00
+          envelope_status: sent
+          is_completed: false
+          is_voided_or_declined: false
+        - envelope_id: e_paterson
+          staff_email: e@kippnj.org
+          approver_email: null
+          staff_signer_status: sent
+          approver_signer_status: null
+          staff_role: Employee
+          sent_timestamp: 2025-11-04 09:00:00
+          envelope_status: sent
+          is_completed: false
+          is_voided_or_declined: false
+        - envelope_id: e_blank
+          staff_email: null
+          approver_email: null
+          staff_signer_status: null
+          approver_signer_status: null
+          staff_role: null
+          sent_timestamp: 2025-11-05 09:00:00
+          envelope_status: null
+          is_completed: false
+          is_voided_or_declined: false
+        - envelope_id: e_applicant
+          staff_email: f@kippnj.org
+          approver_email: g@kippnj.org
+          staff_signer_status: completed
+          approver_signer_status: completed
+          staff_role: KIPP New Jersey
+          sent_timestamp: 2025-11-06 09:00:00
+          envelope_status: null
+          is_completed: true
+          is_voided_or_declined: false
+        - envelope_id: e_dup
+          staff_email: h@kippnj.org
+          approver_email: i@kippnj.org
+          staff_signer_status: completed
+          approver_signer_status: completed
+          staff_role: Staff Member
+          sent_timestamp: 2025-11-07 09:00:00
+          envelope_status: completed
+          is_completed: true
+          is_voided_or_declined: false
+        - envelope_id: e_race
+          staff_email: j@kippnj.org
+          approver_email: k@kippnj.org
+          staff_signer_status: completed
+          approver_signer_status: sent
+          staff_role: Staff Member
+          sent_timestamp: 2025-11-08 09:00:00
+          envelope_status: sent
+          is_completed: false
+          is_voided_or_declined: false
+        - envelope_id: e_declined
+          staff_email: l@kippnj.org
+          approver_email: m@kippnj.org
+          staff_signer_status: completed
+          approver_signer_status: declined
+          staff_role: Staff Member
+          sent_timestamp: 2025-11-09 09:00:00
+          envelope_status: null
+          is_completed: false
+          is_voided_or_declined: true
