@@ -17,7 +17,6 @@ views:
           - count_not_tested
           - pct_tested
           - assessment_expectation_key
-          - expected_grade_level
           - round_status
 
       - join_path: student_assessment_expectations.student_assessment_administrations
@@ -43,6 +42,11 @@ views:
         prefix: true
         includes:
           - full_name
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments
+        includes:
+          - grade_level
 
       - join_path: >-
           student_assessment_expectations.student_section_enrollments.student_school_enrollments.student_enrollment_status
@@ -77,7 +81,9 @@ views:
         A window reads all not tested until it opens, so report only windows
         that have started. Students with no ELA section are left out, so counts
         can sit below the roster; treat a gap as a data quality flag, not a
-        participation result.
+        participation result. Slice by grade with grade_level, the student's
+        enrolled grade. A scores-side grade drops the students who never tested,
+        the population participation is about.
       folders:
         - name: Assessment
           members:
@@ -87,7 +93,6 @@ views:
             - administration_period
             - window_start_date
             - window_end_date
-            - expected_grade_level
             - round_status
             - assessment_expectation_key
         - name: Location
@@ -111,6 +116,7 @@ views:
         - name: Enrollment
           members:
             - student_section_enrollment_key
+            - grade_level
         - name: Teacher
           members:
             - lead_teacher_staff_key

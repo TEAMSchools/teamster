@@ -721,10 +721,6 @@ TWINS.update(
             "bridge_assessment_expectations_enrollment_scoped",
             "assessment_expectation_key",
         ),
-        ("student_assessment_expectations", "expected_grade_level"): (
-            "bridge_assessment_expectations_enrollment_scoped",
-            "grade_level",
-        ),
         **{
             ("student_assessment_goal_counts", c): ("fct_assessment_goals", c)
             for c in [
@@ -742,9 +738,6 @@ TWINS.update(
 PHRASES.update(
     {
         # DIBELS Benchmark participation and goals
-        "student_assessment_expectations.expected_grade_level": [
-            "A scores-side column drops the students who never tested",
-        ],
         "student_assessment_expectations.round_status": [
             "The dashboard's Fully Tested instead needs every measure",
             "Use it to list students",
@@ -756,6 +749,7 @@ PHRASES.update(
         "student_assessment_expectations_view": [
             "reads all not tested until it opens",
             "data quality flag",
+            "A scores-side grade drops the students who never tested",
         ],
         "student_assessment_goal_counts.sum_students_needed": [
             "not summed from its schools",

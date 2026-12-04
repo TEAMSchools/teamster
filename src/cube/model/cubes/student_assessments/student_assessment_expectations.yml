@@ -40,19 +40,6 @@ cubes:
         primary_key: true
         public: true
 
-      - name: expected_grade_level
-        description: >-
-          Grade level (0 is kindergarten) the expectation was set for. Null on
-          internal assessment rows, whose expectations do not vary by grade.
-        sql: grade_level
-        type: number
-        public: true
-        meta:
-          ai_context: >-
-            Slice participation by grade with this. A scores-side column drops
-            the students who never tested, the population participation is
-            about.
-
       - name: _n_overall_scores
         description: Overall (Composite) score rows for this student and window.
         sql: "{student_assessment_scores._count_overall_rows}"
@@ -88,9 +75,9 @@ cubes:
             rates use the count measures and pct_tested, which match it. A
             window reads Not Tested until it opens.
 
-    # Only DIBELS Benchmark rows carry a grade_level on this bridge. Every
-    # count filters on it, so the DIBELS scope holds on any view or policy, not
-    # only through the view's assessment_type row filter.
+    # The bridge also holds internal assessment expectations. Every count
+    # filters to DIBELS through the administration's assessment, so the scope
+    # holds on any view or policy, not only through the view's row filter.
     measures:
       - name: count_expected
         description: >-
@@ -100,7 +87,7 @@ cubes:
         sql: assessment_expectation_key
         type: count_distinct
         filters:
-          - sql: "{CUBE}.grade_level IS NOT NULL"
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
         public: true
 
       - name: count_tested
@@ -111,7 +98,7 @@ cubes:
         type: count_distinct
         filters:
           - sql: "COALESCE({_n_overall_scores}, 0) > 0"
-          - sql: "{CUBE}.grade_level IS NOT NULL"
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
         public: true
 
       - name: count_round_incomplete
@@ -124,7 +111,7 @@ cubes:
           - sql: >-
               COALESCE({_n_scores}, 0) > 0 AND COALESCE({_n_overall_scores}, 0)
               = 0
-          - sql: "{CUBE}.grade_level IS NOT NULL"
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
         public: true
 
       - name: count_not_tested
@@ -135,7 +122,7 @@ cubes:
         type: count_distinct
         filters:
           - sql: "COALESCE({_n_scores}, 0) = 0"
-          - sql: "{CUBE}.grade_level IS NOT NULL"
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
         public: true
 
       - name: pct_tested
