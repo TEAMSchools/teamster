@@ -260,28 +260,24 @@ with
 
 select
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "assessment_type",
-                "module_code",
-                "administered_date",
-                "academic_year",
-                "_dbt_source_project",
-                "administration_period",
-                "source_assessment_id",
-                "test_type",
-            ]
+        assessment_administration_key(
+            "assessment_type",
+            "module_code",
+            "administered_date",
+            "academic_year",
+            "_dbt_source_project",
+            "administration_period",
+            "source_assessment_id",
+            "test_type",
         )
     }} as assessment_administration_key,
 
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "assessment_type",
-                "module_code",
-                "source_assessment_id",
-                "test_type",
-            ]
+        assessment_key(
+            "assessment_type",
+            "module_code",
+            "source_assessment_id",
+            "test_type",
         )
     }} as assessment_key,
 
