@@ -1,4 +1,5 @@
 with
+    -- columns resolve at compile time from each region's relation
     union_relations as (
         {{
             dbt_utils.union_relations(

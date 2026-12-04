@@ -37,7 +37,6 @@ with
         select
             fg._dbt_source_project,
             fg.studentid,
-            fg.schoolid,
             fg.academic_year,
             fg.storecode,
             fg.enrolled_credit_hours,
@@ -53,6 +52,7 @@ with
             on fg.studentid = gc.studentid
             and fg.schoolid = gc.schoolid
             and fg._dbt_source_project = gc._dbt_source_project
+        where fg.rn_student_year_term = 1
     ),
 
     iready_dr as (
@@ -288,7 +288,6 @@ left join
 left join
     credits as c
     on co.studentid = c.studentid
-    and co.schoolid = c.schoolid
     and co.academic_year = c.academic_year
     and rt.name = c.storecode
     and co._dbt_source_project = c._dbt_source_project

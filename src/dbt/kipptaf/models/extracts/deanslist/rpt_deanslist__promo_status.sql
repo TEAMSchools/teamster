@@ -125,10 +125,10 @@ cross join unnest(['Q1', 'Q2', 'Q3', 'Q4']) as term
 left join
     {{ ref("int_powerschool__gpa_term") }} as gpa
     on co.studentid = gpa.studentid
-    and co.schoolid = gpa.schoolid
     and co.yearid = gpa.yearid
     and term = gpa.term_name
     and co._dbt_source_project = gpa._dbt_source_project
+    and gpa.rn_student_year_term = 1
 left join
     {{ ref("int_students__promotional_status") }} as p
     on co.student_number = p.student_number

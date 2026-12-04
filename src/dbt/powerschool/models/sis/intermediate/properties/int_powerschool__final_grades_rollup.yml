@@ -61,3 +61,11 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: rn_student_year_term
+        data_type: int64
+        description:
+          1 marks the row to use when a student has final-grade rows at more
+          than one school for the same academic year and store code. The school
+          with the latest exit date that year ranks first; schoolid breaks a
+          tie. Filter on 1 for one row per student, academic year, and store
+          code.

@@ -94,10 +94,10 @@ with
         left join
             {{ ref("int_powerschool__gpa_term") }} as gpa
             on co.studentid = gpa.studentid
-            and co.schoolid = gpa.schoolid
             and co.yearid = gpa.yearid
             and co._dbt_source_project = gpa._dbt_source_project
             and gpa.is_current
+            and gpa.rn_student_year_term = 1
         left join
             {{ ref("stg_powerschool__schools") }} as sch
             on co.schoolid = sch.school_number

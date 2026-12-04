@@ -132,6 +132,12 @@ with
                 safe_divide(weighted_gpa_points_y1_unweighted, total_credit_hours_y1), 2
             ) as gpa_y1_unweighted,
         from grade_rollup
+    ),
+
+    school_exits as (
+        select studentid, yearid, schoolid, max(exitdate) as school_exitdate,
+        from {{ ref("base_powerschool__student_enrollments") }}
+        group by studentid, yearid, schoolid
     )
 
 select
@@ -199,7 +205,18 @@ select
         ),
         2
     ) as gpa_semester,
+
+    /* a student with term grades at 2 schools: the school they left last wins */
+    row_number() over (
+        partition by gc.studentid, gc.yearid, gc.storecode
+        order by se.school_exitdate desc, gc.schoolid desc
+    ) as rn_student_year_term,
 from gpa_calcs as gc
 inner join {{ ref("stg_powerschool__students") }} as s on gc.studentid = s.id
 left join
     {{ ref("stg_powerschool__schools") }} as sch on gc.schoolid = sch.school_number
+left join
+    school_exits as se
+    on gc.studentid = se.studentid
+    and gc.yearid = se.yearid
+    and gc.schoolid = se.schoolid

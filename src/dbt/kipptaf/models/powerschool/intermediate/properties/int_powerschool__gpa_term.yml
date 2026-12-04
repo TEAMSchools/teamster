@@ -80,3 +80,11 @@ models:
         data_type: float64
       - name: gpa_semester
         data_type: float64
+      - name: rn_student_year_term
+        data_type: int64
+        description:
+          1 marks the row to use when a student has GPA rows at more than one
+          school for the same year and term. The school with the latest exit
+          date that year ranks first; schoolid breaks a tie. Null for the frozen
+          Miami archive, which never needed it. Filter on 1 for one row per
+          student, year, and term.
