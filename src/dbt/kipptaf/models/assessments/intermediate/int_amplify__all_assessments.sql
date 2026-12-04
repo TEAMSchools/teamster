@@ -65,14 +65,14 @@ with
             and e.expected_measure_standard = p.measure
             and e.admin_season = p.pm_period
             and r.student_number = p.student_primary_id
+            -- probes count at the grade of the Benchmark sitting kept by SIS grade
+            and r.assessment_grade = p.assessment_grade
             and p.device_date between e.start_date and e.end_date
         -- EOY opens no PM season
         where
             r.period != 'EOY'
             and r.overall_probe_eligible = 'Yes'
             and r.rn_pm_eligibility = 1
-            and p.enrollment_grade = p.assessment_grade
-            and p.assessment_grade is not null
 
         union all
 
@@ -146,12 +146,10 @@ with
             and e.expected_measure_standard = p.measure
             and e.admin_season = p.pm_period
             and r.student_number = p.student_primary_id
+            -- probes count at the grade of the Benchmark sitting kept by SIS grade
+            and r.assessment_grade = p.assessment_grade
             and p.device_date between e.start_date and e.end_date
-        where
-            r.period != 'EOY'
-            and r.rn_pm_eligibility = 1
-            and p.enrollment_grade = p.assessment_grade
-            and p.assessment_grade is not null
+        where r.period != 'EOY' and r.rn_pm_eligibility = 1
     ),
 
     max_score as (

@@ -8,16 +8,16 @@ models:
       Two jobs. The first is to clean the Benchmark scores -- union the mCLASS
       and the frozen SY24 grade 7/8 DDS sources, keep only measures the
       Benchmark expectation gate lists for the region, grade and season (and
-      does not switch off with assessment_include), drop mCLASS rows where the
-      assessed grade disagrees with mCLASS's enrolled grade, and, when a student
-      sat one window at two grades, keep the sitting at their SIS grade (latest
-      stint in the year), else the later one. The SIS-grade sitting wins even
-      when it holds fewer scores than the other, so the student reads Not Tested
-      on measures only the other sitting covered; this is the academics rule,
-      not a bug. Two sittings in one window are an Amplify data error; the warn
-      test on int_amplify__mclass__benchmark_student_summary lists them. The
-      second is to decide PM eligibility from the composite, which the PM chain
-      needs before it can match a student to an expectation row.
+      does not switch off with assessment_include), and, when a student sat one
+      window at two grades, keep the sitting at their SIS grade (latest stint in
+      the year), else the later one. mCLASS's own enrollment grade can be wrong,
+      so no rule reads it. The SIS-grade sitting wins even when it holds fewer
+      scores than the other, so the student reads Not Tested on measures only
+      the other sitting covered; this is the academics rule, not a bug. Two
+      sittings in one window are an Amplify data error; the warn test on
+      int_amplify__mclass__benchmark_student_summary lists them. The second is
+      to decide PM eligibility from the composite, which the PM chain needs
+      before it can match a student to an expectation row.
 
       Consumers read it two ways. The Benchmark branch of
       int_amplify__all_assessments takes the score rows whole. Both PM branches
@@ -26,6 +26,9 @@ models:
       participation roster takes one Composite row per student and year via
       rn_measure_year.
     config:
+      # a table: the SIS join is a view, and every path to this model in the PM
+      # chain re-expands it past BigQuery's query-planning limit
+      materialized: table
       meta:
         standard_exempt:
           A5:
@@ -313,7 +316,9 @@ unit_tests:
       undated, unscored grade 6 one. 9001's SIS grade is 6, so the grade 6
       sitting wins even though the grade 7 one is dated later. 9002 has no SIS
       stint, so the dated grade 7 sitting wins, as before. 9001's earlier grade
-      7 stint and a grade 7 stint in another region must not count.
+      7 stint and a grade 7 stint in another region must not count. 9003 is 9001
+      with mCLASS recording grade 7 on the grade 6 sitting; mCLASS's grade is
+      not trusted, so the SIS grade still wins.
     model: int_amplify__benchmark_student_summary
     given:
       - input: ref("int_amplify__mclass__benchmark_student_summary")
@@ -341,6 +346,11 @@ unit_tests:
             student_primary_id: 9002
           - <<: *sis_grade_sitting
             student_primary_id: 9002
+          - <<: *sitting
+            student_primary_id: 9003
+          - <<: *sis_grade_sitting
+            student_primary_id: 9003
+            enrollment_grade: "7"
       - input: ref("int_amplify__mclass__benchmark_student_summary_unpivot")
         rows:
           - &score
@@ -362,6 +372,10 @@ unit_tests:
             student_primary_id: 9002
           - <<: *no_score
             student_primary_id: 9002
+          - <<: *score
+            student_primary_id: 9003
+          - <<: *no_score
+            student_primary_id: 9003
       - input: ref("int_google_sheets__dibels_expected_assessments")
         rows:
           - &expected
@@ -389,6 +403,8 @@ unit_tests:
           - <<: *stint
             _dbt_source_project: kippcamden
             grade_level: 7
+          - <<: *stint
+            student_number: 9003
       - input: source("amplify", "int_amplify__dds__data_farming_unpivot")
         format: sql
         rows: |
@@ -412,6 +428,9 @@ unit_tests:
     expect:
       rows:
         - student_number: 9001
+          period: BOY
+          assessment_grade_int: 6
+        - student_number: 9003
           period: BOY
           assessment_grade_int: 6
         - student_number: 9002

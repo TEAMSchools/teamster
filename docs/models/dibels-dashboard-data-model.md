@@ -693,7 +693,9 @@ at the student's SIS grade (their latest enrollment stint in the year), and
 otherwise the later one. A warn test on
 `int_amplify__mclass__benchmark_student_summary` lists the pair for deletion in
 mCLASS. A student who sat only at a grade other than the enrolled grade keeps
-that score.
+that score. mCLASS's own enrollment grade can be wrong, so no rule reads it: the
+SIS grade is the source of truth, and PM probes count at the grade of the
+Benchmark sitting kept.
 
 This rule is academics' (December 2026, approved under #6508, built in #6606),
 not ours: do not "correct" it. The SIS-grade sitting wins even when it holds

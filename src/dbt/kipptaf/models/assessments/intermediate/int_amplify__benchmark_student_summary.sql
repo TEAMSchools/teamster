@@ -26,9 +26,7 @@ with
             and bss.academic_year = enr.academic_year
             and bss._dbt_source_project = enr._dbt_source_project
             and enr.rn_year = 1
-        where
-            bss.enrollment_grade = bss.assessment_grade
-            and bss.assessment_grade is not null
+        where bss.assessment_grade is not null
     ),
 
     assessments_scores as (

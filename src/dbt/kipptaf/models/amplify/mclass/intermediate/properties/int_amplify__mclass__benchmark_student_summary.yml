@@ -49,11 +49,11 @@ models:
             where: device_date is not null
       - dbt_utils.unique_combination_of_columns:
           description: >-
-            One enrolled-grade Benchmark sitting per student and window. A
-            student holding sittings at two grades in one window is an Amplify
-            mCLASS data error; delete the sitting that should not count in
-            mCLASS. Until then, int_amplify__benchmark_student_summary keeps the
-            sitting at the student's SIS grade, else the later one.
+            One Benchmark sitting per student and window. A student holding
+            sittings at two grades in one window is an Amplify mCLASS data
+            error; delete the sitting that should not count in mCLASS. Until
+            then, int_amplify__benchmark_student_summary keeps the sitting at
+            the student's SIS grade, else the later one.
           arguments:
             combination_of_columns:
               - student_primary_id
@@ -61,7 +61,6 @@ models:
               - benchmark_period
           config:
             severity: warn
-            where: enrollment_grade = assessment_grade
     columns:
       - name: _dbt_source_relation
         data_type: string
