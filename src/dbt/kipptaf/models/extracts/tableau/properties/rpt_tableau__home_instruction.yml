@@ -71,7 +71,7 @@ models:
         data_type: string
       - name: enter_date
         data_type: date
-      - name: exit_date
+      - name: last_enrolled_date
         data_type: date
       - name: is_logged_powerschool
         data_type: boolean

@@ -36,8 +36,7 @@ select
     dl.update_lastfirst as reviewing_staff_name,
 
     sp.enter_date,
-    -- the dashboard expects the day after the last enrolled day
-    date_add(sp.last_enrolled_date, interval 1 day) as exit_date,
+    sp.last_enrolled_date,
 
     u.lastfirst as approver_name,
 
@@ -46,8 +45,7 @@ select
         dl.approver_name is not null and dl.final_approval = 'Y', true, false
     ) as is_approved,
     if(
-        dl.hi_start_date = sp.enter_date
-        and dl.hi_end_date = date_add(sp.last_enrolled_date, interval 1 day),
+        dl.hi_start_date = sp.enter_date and dl.hi_end_date = sp.last_enrolled_date,
         true,
         false
     ) as is_date_aligned,
@@ -108,7 +106,7 @@ select
     ) as ps_url,
     concat('https://kippnj.deanslistsoftware.com/incidents/', dl.incident_id) as dl_url,
     date_diff(dl.hi_end_date, dl.hi_start_date, day) as n_days_dl,
-    date_diff(sp.last_enrolled_date, sp.enter_date, day) + 1 as n_days_ps,
+    date_diff(sp.last_enrolled_date, sp.enter_date, day) as n_days_ps,
     if(
         current_date('{{ var("local_timezone") }}')
         between sp.enter_date and sp.last_enrolled_date,

@@ -10,11 +10,12 @@ select
     grade_level,
     region,
     home_instruction_enter_date as enter_date,
-    home_instruction_exit_date as exit_date,
+    home_instruction_last_enrolled_date as last_enrolled_date,
     home_instruction_sp_comment as sp_comment,
 
     if(
-        home_instruction_exit_date < current_date('{{ var("local_timezone") }}'),
+        home_instruction_last_enrolled_date
+        < current_date('{{ var("local_timezone") }}'),
         'Expired',
         'Current'
     ) as hi_status,

@@ -103,7 +103,7 @@ unit_tests:
               'Math' as `subject`,
               'Bucket 2' as bucket,
               date '2026-09-01' as assignment_date,
-              date '2026-10-01' as last_enrolled_date,
+              date '2026-10-01' as exit_date,
               1 as n_active_assignments
           union all
           select
@@ -180,7 +180,7 @@ unit_tests:
           bucket: Bucket 2
           bucket_store: powerschool
           assignment_date: 2026-09-01
-          last_enrolled_date: 2026-10-01
+          last_enrolled_date: 2026-09-30
           n_active_assignments: 1
           rn_assignment_year_desc: 2
         - academic_year: 2026
@@ -190,7 +190,7 @@ unit_tests:
           bucket: Bucket 3
           bucket_store: powerschool
           assignment_date: 2026-10-02
-          last_enrolled_date: 2099-06-30
+          last_enrolled_date: 2099-06-29
           n_active_assignments: 1
           rn_assignment_year_desc: 1
         - academic_year: 2026
@@ -200,7 +200,7 @@ unit_tests:
           bucket: Bucket 1
           bucket_store: powerschool
           assignment_date: 2026-09-01
-          last_enrolled_date: 2099-06-30
+          last_enrolled_date: 2099-06-29
           n_active_assignments: 1
           rn_assignment_year_desc: 1
         - academic_year: 2025
@@ -210,7 +210,7 @@ unit_tests:
           bucket: Bucket 1
           bucket_store: powerschool
           assignment_date: 2024-09-10
-          last_enrolled_date: 2025-06-04
+          last_enrolled_date: 2025-06-03
           n_active_assignments: 0
           rn_assignment_year_desc: 1
         - academic_year: 2026

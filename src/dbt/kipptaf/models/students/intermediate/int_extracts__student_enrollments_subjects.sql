@@ -139,6 +139,21 @@ with
         where measure_standard = 'Composite'
     ),
 
+    mtss_programs as (
+        select
+            _dbt_source_relation,
+            _dbt_source_project,
+            studentid,
+            academic_year,
+            enter_date,
+            specprog_name,
+
+            -- MTSS exit dates are stored as the term's last day
+            date_add(last_enrolled_date, interval 1 day) as term_last_day,
+        from {{ ref("int_students__program_enrollments") }}
+        where specprog_name like 'MTSS%'
+    ),
+
     -- trunk-ignore(sqlfluff/ST03)
     mtss as (
         select
@@ -151,16 +166,14 @@ with
             right(sp.specprog_name, length(sp.specprog_name) - 5) as discipline,
 
             if(t.abbreviation like 'S%', t.name, 'Year') as mtss_enrollment,
-        from {{ ref("int_students__program_enrollments") }} as sp
+        from mtss_programs as sp
         inner join
             {{ ref("int_students__terms") }} as t
             on sp.enter_date = t.firstday
-            -- the program ends on the term's last day as PowerSchool stores it
-            and date_add(sp.last_enrolled_date, interval 1 day) = t.lastday
+            and sp.term_last_day = t.lastday
             and sp.academic_year = t.academic_year
             and sp._dbt_source_project = t._dbt_source_project
             and t.schoolid = 0
-        where sp.specprog_name like 'MTSS%'
     ),
 
     mtss_dedupe as (

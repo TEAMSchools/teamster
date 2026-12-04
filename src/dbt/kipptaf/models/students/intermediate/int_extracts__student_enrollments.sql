@@ -314,8 +314,7 @@ select
     || '-'
     || right(cast(e.academic_year + 1 as string), 2) as academic_year_display,
 
-    -- the home instruction extracts expect the day after the last enrolled day
-    date_add(hi.last_enrolled_date, interval 1 day) as home_instruction_exit_date,
+    hi.last_enrolled_date as home_instruction_last_enrolled_date,
     if(ovg.fafsa_opt_out is not null, 'Yes', 'No') as overgrad_fafsa_opt_out,
 
     if(

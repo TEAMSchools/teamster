@@ -821,14 +821,9 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__spenrollments
             source_column: enter_date
-      - name: home_instruction_exit_date
+      - name: home_instruction_last_enrolled_date
         data_type: date
-        description: The date the student left the program
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__spenrollments
-            source_column: exit_date
+        description: The student's last enrolled day in home instruction.
       - name: home_instruction_sp_comment
         data_type: string
         description:
