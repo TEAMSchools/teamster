@@ -284,3 +284,20 @@ macro.
 - The order of the sweep, and how to batch commits.
 - Test placement within the rules in `.claude/rules/dbt-yaml.md`.
 - Wording of descriptions, within `.claude/rules/comments.md`.
+
+## Revision 2026-12-04: program end dates stay as entered
+
+The design assumed PowerSchool program (`spenrollments`) exit dates follow the
+day-after convention, like school stints and sections. Prod data shows no single
+convention. Home Instruction and Americorps exit dates fall mostly on Fridays,
+the student's last day. MTSS dates fall on Mondays and Student Athlete dates
+mostly on Sundays, the day after. DeansList Home Instruction end dates match the
+PowerSchool date on 194 of 226 rows, so a blanket subtraction would end Home
+Instruction 1 day early.
+
+Program end dates therefore leave this change's scope.
+`int_students__program_enrollments` still exists and every kipptaf reader of
+`int_powerschool__spenrollments` reads it, except the source model
+`int_powerschool__bucket_programs`. It passes `exit_date` through unconverted
+and unrenamed, described as entered. No consumer's logic or values change. Ops
+standardizing how program exit dates are entered is tracked separately.
