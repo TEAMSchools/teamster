@@ -710,8 +710,8 @@ Never add school rows to get a region goal, and never "fix" a region row that
 differs from the sum of its schools: T&L sets the region goal on its own.
 
 The sheet repeats the region count on every school row. When those rows
-disagree, `int_assessments__benchmark_goal_counts_unpivot` drops that region
-goal on purpose, and the warn test
+disagree, `int_google_sheets__dibels_bm_goals_region_rollup` nulls that count on
+purpose, so the region goal drops out, and the warn test
 `stg_google_sheets__dibels_bm_goals__region_counts_disagree` names the rows for
 T&L to fix. Do not pick one of the values instead.
 
