@@ -19,7 +19,7 @@ inner join
     and cc.sections_schoolid = enr.schoolid
     and cc.cc_academic_year = enr.academic_year
     and cc._dbt_source_project = enr._dbt_source_project
-    and coalesce(cc.cc_dateleft, cast('9999-12-31' as date)) > enr.entrydate
+    and cc.last_enrolled_date >= enr.entrydate
     and cc.cc_dateenrolled <= enr.last_enrolled_date
 where not coalesce(cc.is_dropped_section, false)
 group by cc.cc_dcid, cc._dbt_source_project

@@ -5,7 +5,7 @@ with
             cc_academic_year as academic_year,
             cc_termid,
             cc_dateenrolled,
-            cc_dateleft,
+            last_enrolled_date,
             cc_sectionid,
             courses_course_name,
             teacher_lastfirst,
@@ -47,7 +47,7 @@ with
                     end,
                     cc_termid desc,
                     cc_dateenrolled desc,
-                    cc_dateleft desc,
+                    last_enrolled_date desc,
                     cc_sectionid asc
             ) as rn_schedule,
 

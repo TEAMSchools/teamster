@@ -17,7 +17,8 @@ select
     cc_course_number as `09 Course ID`,
     teachernumber as `10 User ID`,
     cc_dateenrolled as `11 Entry Date`,
-    cc_dateleft as `12 Leave Date`,
+    -- Illuminate expects the day after the last enrolled day
+    date_add(last_enrolled_date, interval 1 day) as `12 Leave Date`,
 
     case
         when students_grade_level in (-2, -1)

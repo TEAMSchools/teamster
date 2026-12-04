@@ -6,7 +6,7 @@ with
             cc_academic_year,
             ap_course_subject,
             cc_dateenrolled,
-            cc_dateleft,
+            last_enrolled_date,
             sections_external_expression,
             teacher_lastfirst,
             courses_course_name,
@@ -93,7 +93,7 @@ select
     sub.subject_code,
 
     s.cc_dateenrolled as ap_date_enrolled,
-    s.cc_dateleft as ap_date_left,
+    s.last_enrolled_date as ap_last_enrolled_date,
     s.sections_external_expression as ap_course_section,
     s.teacher_lastfirst as ap_teacher_name,
     s.ap_course_subject,

@@ -14,7 +14,7 @@ with
 
             ce.cc_dcid,
             ce._dbt_source_project as cc_source_project,
-            ce.cc_dateleft,
+            ce.last_enrolled_date,
             ce.powerschool_school_id,
             ce.region,
             ce.enrollment_academic_year,
@@ -30,7 +30,7 @@ with
             and s._dbt_source_project = ce._dbt_source_project
             and s.subject_area = ce.subject_area
             and s.anchor_date >= ce.cc_dateenrolled
-            and s.anchor_date < ce.cc_dateleft
+            and s.anchor_date <= ce.last_enrolled_date
             -- only sections with a real course-enrollment row resolve to a
             -- dim_student_section_enrollments FK; synthetic ES-Writing (RHET)
             -- inventory rows carry cc_dcid = null and have no dim row
@@ -76,7 +76,7 @@ with
 
             ce.cc_dcid,
             ce._dbt_source_project as cc_source_project,
-            ce.cc_dateleft,
+            ce.last_enrolled_date,
             ce.powerschool_school_id,
             ce.region,
             ce.enrollment_academic_year,
@@ -92,7 +92,7 @@ with
             and s._dbt_source_project = ce._dbt_source_project
             and s.discipline = ce.discipline
             and s.anchor_date >= ce.cc_dateenrolled
-            and s.anchor_date < ce.cc_dateleft
+            and s.anchor_date <= ce.last_enrolled_date
             and ce.cc_dcid is not null
         where s.source_type in ('state_nj', 'state_fl')
     ),
@@ -112,7 +112,7 @@ with
 
             ce.cc_dcid,
             ce._dbt_source_project as cc_source_project,
-            ce.cc_dateleft,
+            ce.last_enrolled_date,
             ce.powerschool_school_id,
             ce.region,
             ce.enrollment_academic_year,
@@ -128,7 +128,7 @@ with
             and s._dbt_source_project = ce._dbt_source_project
             and ce.courses_credittype = 'HR'
             and s.anchor_date >= ce.cc_dateenrolled
-            and s.anchor_date < ce.cc_dateleft
+            and s.anchor_date <= ce.last_enrolled_date
             and ce.cc_dcid is not null
     ),
 
@@ -156,7 +156,7 @@ with
 
             row_number() over (
                 partition by score_grain_key
-                order by tier asc, cc_dateleft desc, cc_dcid desc
+                order by tier asc, last_enrolled_date desc, cc_dcid desc
             ) as rn,
         from all_candidates
     ),

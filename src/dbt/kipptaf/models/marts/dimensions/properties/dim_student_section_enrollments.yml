@@ -88,12 +88,13 @@ models:
         description: >-
           Date the student enrolled in this section.
 
-      - name: exit_date
+      - name: last_enrolled_date
         data_type: date
         description: >-
-          Date this section enrollment ends. The date the student left the
-          section, or the section's scheduled end while the student is still
-          enrolled. Never null.
+          The last day the student is enrolled in this section: the last day
+          before the student left it, or the section's scheduled last day while
+          the student is still enrolled. A section dropped the day it starts
+          ends the day before entry_date. Never null.
 
       - name: is_dropped_section
         data_type: boolean

@@ -139,7 +139,7 @@ with
             cc.cc_academic_year,
             cc.cc_course_number,
             cc.cc_dateenrolled,
-            cc.cc_dateleft,
+            cc.last_enrolled_date,
             cc.sections_section_number,
             cc.students_student_number,
         from {{ ref("base_powerschool__course_enrollments") }} as cc
@@ -308,7 +308,7 @@ select distinct
         ' - ',
         ceo.cc_dateenrolled,
         '-',
-        ceo.cc_dateleft
+        ceo.last_enrolled_date
     ) as detail,
 
     1 as flag,

@@ -18,7 +18,7 @@ with
             cc.sections_dcid,
             cc.cc_academic_year,
             cc.cc_dateenrolled,
-            cc.exit_date,
+            cc.last_enrolled_date,
             cc.is_dropped_section,
             cc.is_dropped_course,
             cc.cc_course_number,
@@ -68,7 +68,7 @@ with
             and cc.sections_schoolid = enr.schoolid
             and cc.cc_academic_year = enr.academic_year
             and cc._dbt_source_project = enr._dbt_source_project
-            and cc.exit_date > enr.entrydate
+            and cc.last_enrolled_date >= enr.entrydate
             and cc.cc_dateenrolled <= enr.last_enrolled_date
     ),
 
@@ -87,7 +87,7 @@ with
             _dbt_source_project,
             cc_academic_year as academic_year,
             cc_dateenrolled as entry_date,
-            exit_date,
+            last_enrolled_date,
             is_dropped_section,
             is_dropped_course,
             is_homeroom,
@@ -126,7 +126,7 @@ with
         select
             se.academic_year,
             se.entry_date,
-            se.exit_date,
+            se.last_enrolled_date,
             se.is_dropped_section,
             se.is_dropped_course,
             se.is_homeroom,
@@ -149,7 +149,7 @@ with
                     se.cc_course_number
                 order by
                     (se.is_dropped_section or se.is_dropped_course) asc,
-                    se.exit_date desc,
+                    se.last_enrolled_date desc,
                     se.entry_date desc,
                     se.student_section_enrollment_key asc
             ) as course_enrollment_rank,
@@ -177,7 +177,7 @@ with
                     se._dbt_source_project, se.student_enrollment_key, se.is_homeroom
                 order by
                     (se.is_dropped_section or se.is_dropped_course) asc,
-                    coalesce(se.exit_date, cast('9999-12-31' as date)) desc,
+                    coalesce(se.last_enrolled_date, cast('9999-12-31' as date)) desc,
                     se.entry_date desc,
                     se.student_section_enrollment_key asc
             ) as homeroom_rank,
@@ -190,7 +190,7 @@ with
 select
     academic_year,
     entry_date,
-    exit_date,
+    last_enrolled_date,
     is_dropped_section,
     is_dropped_course,
     is_homeroom,

@@ -9,19 +9,19 @@ models:
       directly, on student number and `_dbt_source_project`, and only to rows
       with a non-null `cc_dcid`, so synthesized ES Writing rows never resolve.
       Does not carry cc_dcid or score_grain_key as output columns. Resolution is
-      tiered: tier 1 matches a subject section whose half-open enrollment window
-      contains the score's anchor date (earliest date_taken across the
-      canonical's members, falling back to the canonical administered_date for
-      internal; test_date for state rows; the vendor completion/screening/
-      client date for iReady, STAR, and DIBELS); tier 2, for NJ and FL state
-      scores only, matches a section in the score's discipline (ELA, Math,
-      Science, or Social Studies for Civics) active on the anchor date, which
-      catches high school sections whose course-level subject area (English 100,
-      Algebra II, Biology) never equals the state score's subject; tier 3 falls
-      back to the homeroom section active on the same anchor date. When several
-      candidates match — including across a grain's multiple anchor dates — the
-      lowest tier wins, then the latest `cc_dateleft`, then the highest
-      `cc_dcid`. Scores with no matching section in any tier are dropped. The
+      tiered: tier 1 matches a subject section whose enrollment window contains
+      the score's anchor date (earliest date_taken across the canonical's
+      members, falling back to the canonical administered_date for internal;
+      test_date for state rows; the vendor completion/screening/ client date for
+      iReady, STAR, and DIBELS); tier 2, for NJ and FL state scores only,
+      matches a section in the score's discipline (ELA, Math, Science, or Social
+      Studies for Civics) active on the anchor date, which catches high school
+      sections whose course-level subject area (English 100, Algebra II,
+      Biology) never equals the state score's subject; tier 3 falls back to the
+      homeroom section active on the same anchor date. When several candidates
+      match — including across a grain's multiple anchor dates — the lowest tier
+      wins, then the latest `last_enrolled_date`, then the highest `cc_dcid`.
+      Scores with no matching section in any tier are dropped. The
       resolution_type column identifies whether a subject section or the
       homeroom resolved the row. Also carries the resolved section's school and
       region so consumers can resolve a score's reporting quarter by date. The
@@ -177,7 +177,7 @@ unit_tests:
       Subject section whose enrollment window contains the anchor date resolves
       at tier 1 (resolution_type=subject_section). The second section for the
       same student starts after the anchor date and is filtered out by the
-      half-open window join.
+      window join.
     model: int_assessments__resolved_section_enrollments
     given:
       - input: ref('int_assessments__score_anchors')
@@ -195,29 +195,45 @@ unit_tests:
               cast(null as string) as source,
               'k1' as score_grain_key
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 1,
-              _dbt_source_project: kippnewark,
-              subject_area: Mathematics,
-              courses_credittype: MATH,
-              cc_dateenrolled: 2024-01-01,
-              cc_dateleft: 2025-06-15,
-              cc_dcid: 111,
-              powerschool_school_id: 73252,
-              region: Newark,
-            }
-          - {
-              student_number: 1,
-              _dbt_source_project: kippnewark,
-              subject_area: Mathematics,
-              courses_credittype: MATH,
-              cc_dateenrolled: 2025-09-01,
-              cc_dateleft: 2026-06-15,
-              cc_dcid: 222,
-              powerschool_school_id: 73252,
-              region: Newark,
-            }
+        format: sql
+        rows: |
+          select
+              1 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Mathematics' as subject_area,
+              'MATH' as courses_credittype,
+              date('2024-01-01') as cc_dateenrolled,
+              date('2025-06-14') as last_enrolled_date,
+              111 as cc_dcid,
+              73252 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as discipline,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              1 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Mathematics' as subject_area,
+              'MATH' as courses_credittype,
+              date('2025-09-01') as cc_dateenrolled,
+              date('2026-06-14') as last_enrolled_date,
+              222 as cc_dcid,
+              73252 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as discipline,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
     expect:
       rows:
         - {
@@ -249,18 +265,26 @@ unit_tests:
               cast(null as string) as source,
               'k2' as score_grain_key
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 2,
-              _dbt_source_project: kippcamden,
-              subject_area: HR,
-              courses_credittype: HR,
-              cc_dateenrolled: 2024-09-01,
-              cc_dateleft: 2025-06-15,
-              cc_dcid: 333,
-              powerschool_school_id: 179902,
-              region: Camden,
-            }
+        format: sql
+        rows: |
+          select
+              2 as student_number,
+              'kippcamden' as _dbt_source_project,
+              'HR' as subject_area,
+              'HR' as courses_credittype,
+              date('2024-09-01') as cc_dateenrolled,
+              date('2025-06-14') as last_enrolled_date,
+              333 as cc_dcid,
+              179902 as powerschool_school_id,
+              'Camden' as region,
+              cast(null as string) as discipline,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
     expect:
       rows:
         - {
@@ -315,18 +339,26 @@ unit_tests:
               cast(null as string) as source,
               'k4' as score_grain_key
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 4,
-              _dbt_source_project: kippnewark,
-              subject_area: Mathematics,
-              courses_credittype: MATH,
-              cc_dateenrolled: 2024-09-01,
-              cc_dateleft: 2025-06-15,
-              cc_dcid: 444,
-              powerschool_school_id: 73252,
-              region: Newark,
-            }
+        format: sql
+        rows: |
+          select
+              4 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Mathematics' as subject_area,
+              'MATH' as courses_credittype,
+              date('2024-09-01') as cc_dateenrolled,
+              date('2025-06-14') as last_enrolled_date,
+              444 as cc_dcid,
+              73252 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as discipline,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
     expect:
       rows:
         - {
@@ -375,18 +407,26 @@ unit_tests:
               cast(null as string) as source,
               'k5-dibels' as score_grain_key
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 5,
-              _dbt_source_project: kippnewark,
-              subject_area: Text Study,
-              courses_credittype: ELA,
-              cc_dateenrolled: 2024-09-01,
-              cc_dateleft: 2025-06-15,
-              cc_dcid: 555,
-              powerschool_school_id: 73252,
-              region: Newark,
-            }
+        format: sql
+        rows: |
+          select
+              5 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Text Study' as subject_area,
+              'ELA' as courses_credittype,
+              date('2024-09-01') as cc_dateenrolled,
+              date('2025-06-14') as last_enrolled_date,
+              555 as cc_dcid,
+              73252 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as discipline,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
     expect:
       rows:
         - {
@@ -435,31 +475,45 @@ unit_tests:
               cast(null as string) as source,
               'k9' as score_grain_key
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 7,
-              _dbt_source_project: kippnewark,
-              subject_area: English 100,
-              discipline: ELA,
-              courses_credittype: ENG,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              cc_dcid: 701,
-              powerschool_school_id: 73253,
-              region: Newark,
-            }
-          - {
-              student_number: 9,
-              _dbt_source_project: kippmiami,
-              subject_area: US History,
-              discipline: Social Studies,
-              courses_credittype: SOC,
-              cc_dateenrolled: 2025-08-11,
-              cc_dateleft: 2026-06-04,
-              cc_dcid: 901,
-              powerschool_school_id: 30200804,
-              region: Miami,
-            }
+        format: sql
+        rows: |
+          select
+              7 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'English 100' as subject_area,
+              'ELA' as discipline,
+              'ENG' as courses_credittype,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              701 as cc_dcid,
+              73253 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              9 as student_number,
+              'kippmiami' as _dbt_source_project,
+              'US History' as subject_area,
+              'Social Studies' as discipline,
+              'SOC' as courses_credittype,
+              date('2025-08-11') as cc_dateenrolled,
+              date('2026-06-03') as last_enrolled_date,
+              901 as cc_dcid,
+              30200804 as powerschool_school_id,
+              'Miami' as region,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
     expect:
       rows:
         - {
@@ -497,31 +551,45 @@ unit_tests:
               cast(null as string) as source,
               'k8' as score_grain_key
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 8,
-              _dbt_source_project: kippnewark,
-              subject_area: Algebra I,
-              discipline: Math,
-              courses_credittype: MATH,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              cc_dcid: 701,
-              powerschool_school_id: 73253,
-              region: Newark,
-            }
-          - {
-              student_number: 8,
-              _dbt_source_project: kippnewark,
-              subject_area: null,
-              discipline: null,
-              courses_credittype: HR,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              cc_dcid: 702,
-              powerschool_school_id: 73253,
-              region: Newark,
-            }
+        format: sql
+        rows: |
+          select
+              8 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Algebra I' as subject_area,
+              'Math' as discipline,
+              'MATH' as courses_credittype,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              701 as cc_dcid,
+              73253 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              8 as student_number,
+              'kippnewark' as _dbt_source_project,
+              cast(null as string) as subject_area,
+              cast(null as string) as discipline,
+              'HR' as courses_credittype,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              702 as cc_dcid,
+              73253 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
     expect:
       rows:
         - {
@@ -552,31 +620,45 @@ unit_tests:
               cast(null as string) as source,
               'k8-unmapped' as score_grain_key
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 8,
-              _dbt_source_project: kippnewark,
-              subject_area: Algebra I,
-              discipline: Math,
-              courses_credittype: MATH,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              cc_dcid: 701,
-              powerschool_school_id: 73253,
-              region: Newark,
-            }
-          - {
-              student_number: 8,
-              _dbt_source_project: kippnewark,
-              subject_area: null,
-              discipline: null,
-              courses_credittype: HR,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              cc_dcid: 702,
-              powerschool_school_id: 73253,
-              region: Newark,
-            }
+        format: sql
+        rows: |
+          select
+              8 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Algebra I' as subject_area,
+              'Math' as discipline,
+              'MATH' as courses_credittype,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              701 as cc_dcid,
+              73253 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              8 as student_number,
+              'kippnewark' as _dbt_source_project,
+              cast(null as string) as subject_area,
+              cast(null as string) as discipline,
+              'HR' as courses_credittype,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              702 as cc_dcid,
+              73253 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
     expect:
       rows:
         - {
@@ -607,31 +689,45 @@ unit_tests:
               cast(null as string) as source,
               'k8-iready' as score_grain_key
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 8,
-              _dbt_source_project: kippnewark,
-              subject_area: Algebra I,
-              discipline: Math,
-              courses_credittype: MATH,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              cc_dcid: 701,
-              powerschool_school_id: 73253,
-              region: Newark,
-            }
-          - {
-              student_number: 8,
-              _dbt_source_project: kippnewark,
-              subject_area: null,
-              discipline: null,
-              courses_credittype: HR,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              cc_dcid: 702,
-              powerschool_school_id: 73253,
-              region: Newark,
-            }
+        format: sql
+        rows: |
+          select
+              8 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Algebra I' as subject_area,
+              'Math' as discipline,
+              'MATH' as courses_credittype,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              701 as cc_dcid,
+              73253 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              8 as student_number,
+              'kippnewark' as _dbt_source_project,
+              cast(null as string) as subject_area,
+              cast(null as string) as discipline,
+              'HR' as courses_credittype,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              702 as cc_dcid,
+              73253 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
     expect:
       rows:
         - {

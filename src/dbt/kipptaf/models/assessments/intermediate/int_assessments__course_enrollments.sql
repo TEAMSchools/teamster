@@ -9,10 +9,7 @@ with
             cc_academic_year,
             is_foundations,
             _dbt_source_project,
-
-            -- Focus leaves cc_dateleft null on open sections; exit_date is the
-            -- term end there and equals cc_dateleft on PowerSchool rows
-            exit_date as cc_dateleft,
+            last_enrolled_date,
 
             coalesce(discipline, core_subject) as discipline,
 
@@ -49,7 +46,7 @@ with
             ce.courses_credittype,
             ce.cc_schoolid as powerschool_school_id,
             ce.cc_dateenrolled,
-            ce.cc_dateleft,
+            ce.last_enrolled_date,
             ce.subject_area,
             ce.discipline,
             ce.is_foundations,
@@ -110,7 +107,7 @@ with
 
             co.schoolid as powerschool_school_id,
             co.entrydate as cc_dateenrolled,
-            co.exitdate as cc_dateleft,
+            co.last_enrolled_date,
 
             'Writing' as subject_area,
             'ELA' as discipline,
@@ -137,6 +134,6 @@ with
         dbt_utils.deduplicate(
             relation="enrollments_union",
             partition_by="_dbt_source_project, student_number, academic_year, subject_or_course_key, cc_dateenrolled",
-            order_by="cc_dateleft desc, cc_dcid desc",
+            order_by="last_enrolled_date desc, cc_dcid desc",
         )
     }}

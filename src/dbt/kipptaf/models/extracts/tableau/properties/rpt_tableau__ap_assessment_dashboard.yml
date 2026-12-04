@@ -104,9 +104,11 @@ models:
       - name: ap_date_enrolled
         data_type: date
         description: Date the student enrolled in the AP course section.
-      - name: ap_date_left
+      - name: ap_last_enrolled_date
         data_type: date
-        description: Date the student left the AP course section.
+        description: >-
+          The last day the student is enrolled in the AP course section: the
+          last day before they left it, or its scheduled last day.
       - name: ap_course_section
         data_type: string
         description: External expression (period/section) of the AP course.

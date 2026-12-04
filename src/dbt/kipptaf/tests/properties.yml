@@ -618,11 +618,10 @@ data_tests:
       cc_dcid; for Focus that is the stint int_focus__schedule kept for the
       student and course period, so a wrong pick there surfaces here. Blank
       placeholder rows (no letter or percent grade) are skipped, since
-      PowerSchool writes them for terms the student never reached. exit_date is
-      the first day not enrolled in both SIS, so an enrollment that exits on the
-      term's first day misses it. Any returned row is a failure. Check the
-      student's schedule in the SIS; a re-add in the wrong course period or a
-      backdated drop is the usual cause.
+      PowerSchool writes them for terms the student never reached. An enrollment
+      whose last enrolled day is before the term's first day misses it. Any
+      returned row is a failure. Check the student's schedule in the SIS; a
+      re-add in the wrong course period or a backdated drop is the usual cause.
     config:
       meta:
         dagster:

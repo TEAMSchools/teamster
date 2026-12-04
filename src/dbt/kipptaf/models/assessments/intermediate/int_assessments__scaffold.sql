@@ -86,7 +86,7 @@ with
             ce.student_number,
             ce.powerschool_school_id,
             ce.cc_dateenrolled,
-            ce.cc_dateleft,
+            ce.last_enrolled_date,
             ce.discipline,
             ce.cc_dcid,
 
@@ -97,7 +97,7 @@ with
             on a.student_number = ce.student_number
             and a.region = ce.region
             and a.subject_area = ce.subject_area
-            and a.administered_at between ce.cc_dateenrolled and ce.cc_dateleft
+            and a.administered_at between ce.cc_dateenrolled and ce.last_enrolled_date
             and not ce.is_advanced_math_student
 
         union all
@@ -125,7 +125,7 @@ with
             ce.student_number,
             ce.powerschool_school_id,
             ce.cc_dateenrolled,
-            ce.cc_dateleft,
+            ce.last_enrolled_date,
             ce.discipline,
             ce.cc_dcid,
 
@@ -135,7 +135,7 @@ with
             {{ ref("int_assessments__course_enrollments") }} as ce
             on a.subject_area = ce.subject_area
             and a.region = ce.region
-            and a.administered_at between ce.cc_dateenrolled and ce.cc_dateleft
+            and a.administered_at between ce.cc_dateenrolled and ce.last_enrolled_date
         inner join
             {{ ref("stg_illuminate__public__students") }} as s
             on ce.student_number = s.local_student_id
@@ -151,7 +151,7 @@ with
 
             row_number() over (
                 partition by source, assessment_id, illuminate_student_id
-                order by cc_dateleft desc, cc_dateenrolled desc
+                order by last_enrolled_date desc, cc_dateenrolled desc
             ) as rn,
         from internal_assessments
     ),
@@ -176,7 +176,7 @@ with
             student_number,
             powerschool_school_id,
             cc_dateenrolled,
-            cc_dateleft,
+            last_enrolled_date,
             discipline,
             cc_dcid,
             cc_source_project,
@@ -243,8 +243,8 @@ with
                 count(distinct ce.cc_dcid) = 1, min(ce.cc_dateenrolled), null
             ) as cc_dateenrolled,
             if(
-                count(distinct ce.cc_dcid) = 1, max(ce.cc_dateleft), null
-            ) as cc_dateleft,
+                count(distinct ce.cc_dcid) = 1, max(ce.last_enrolled_date), null
+            ) as last_enrolled_date,
         from apex_tested as t
         inner join
             {{ ref("int_assessments__course_enrollments") }} as ce
@@ -252,7 +252,7 @@ with
             and t.subject_area = ce.subject_area
             and t._dbt_source_project = ce._dbt_source_project
             and t.date_taken >= ce.cc_dateenrolled
-            and t.date_taken < ce.cc_dateleft
+            and t.date_taken <= ce.last_enrolled_date
         where ce.cc_dcid is not null
         group by t.student_number, t.assessment_id
     ),
@@ -295,7 +295,7 @@ select
     ia.cc_dcid,
     ia.cc_source_project,
     ia.cc_dateenrolled,
-    ia.cc_dateleft,
+    ia.last_enrolled_date,
 
     ia._dbt_source_project,
     ia.canonical_assessment_id,
@@ -347,7 +347,7 @@ select
     cast(null as int64) as cc_dcid,
     cast(null as string) as cc_source_project,
     cast(null as date) as cc_dateenrolled,
-    cast(null as date) as cc_dateleft,
+    cast(null as date) as last_enrolled_date,
 
     str.dagster_code_location as _dbt_source_project,
 
@@ -416,7 +416,7 @@ select
     cast(null as int64) as cc_dcid,
     cast(null as string) as cc_source_project,
     cast(null as date) as cc_dateenrolled,
-    cast(null as date) as cc_dateleft,
+    cast(null as date) as last_enrolled_date,
 
     str.dagster_code_location as _dbt_source_project,
 
@@ -472,7 +472,7 @@ select
     sc.cc_dcid,
     sc.cc_source_project,
     sc.cc_dateenrolled,
-    sc.cc_dateleft,
+    sc.last_enrolled_date,
 
     t._dbt_source_project,
 
