@@ -3,9 +3,9 @@ revision = 5
 requires-python = ">=3.13, <3.15"
 resolution-markers = [
     "python_full_version >= '3.14' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten'",
+    "(python_full_version >= '3.14' and platform_python_implementation == 'PyPy') or (python_full_version >= '3.14' and sys_platform == 'emscripten')",
     "python_full_version < '3.14' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten'",
-    "python_full_version >= '3.14' and (platform_python_implementation == 'PyPy' or sys_platform == 'emscripten')",
-    "python_full_version < '3.14' and (platform_python_implementation == 'PyPy' or sys_platform == 'emscripten')",
+    "(python_full_version < '3.14' and platform_python_implementation == 'PyPy') or (python_full_version < '3.14' and sys_platform == 'emscripten')",
 ]
 
 [[package]]
@@ -566,15 +566,15 @@ wheels = [
 
 [[package]]
 name = "cron-descriptor"
-version = "2.3.7"
+version = "2.3.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "babel" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2e/2e/05a005fb500fe5780c9a47a9979a8789ca0d24a96d6284c13b0229c0c6eb/cron_descriptor-2.3.7.tar.gz", hash = "sha256:ac24f6ece87d442cb4e23e1f41f4067f698b1a2e57c9adbceb292ae3eeaab767", size = 63198, upload-time = "2026-11-28T14:59:17.094Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/20/99/97fe88d1b64955621cf359e4bab578b37b54be218cb57cf3f5334d3555c0/cron_descriptor-2.3.8.tar.gz", hash = "sha256:e217525b69e0b2731a47a6a1c0a01b31b4944300ddd6bb8396e1d78097433aeb", size = 66253, upload-time = "2026-12-01T15:48:20.145Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ff/4d/56053e53ffdd1ae331ae18702093af754a5773f56880ca7eeae88410c1f1/cron_descriptor-2.3.7-py3-none-any.whl", hash = "sha256:2fce66253d62228b357434fa827b1cb32a16ee35b9dd9883398a51be0beb7f95", size = 80052, upload-time = "2026-11-28T14:59:16.118Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/0c/491b022a91edf289582cd9266f795f12d528a323e4a47fb2004eef8d2d44/cron_descriptor-2.3.8-py3-none-any.whl", hash = "sha256:0d426a59845894b49d9993ffb60137b8b7ffc8e9bfe418d05afebcccefb1046b", size = 81382, upload-time = "2026-12-01T15:48:19.067Z" },
 ]
 
 [[package]]
