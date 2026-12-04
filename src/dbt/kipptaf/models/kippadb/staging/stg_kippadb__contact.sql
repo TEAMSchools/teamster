@@ -3,7 +3,18 @@ with
         select
             *,
 
-            safe_cast(school_specific_id__c as int) as school_specific_id_int,
+            /* KIPP ADB holds every KIPP region's contacts, and their ids reuse
+               our student numbers; only our regions' ids are ours. */
+            if(
+                kipp_region_name__c in (
+                    'KIPP New Jersey - Newark',
+                    'KIPP New Jersey - Camden',
+                    'KIPP New Jersey - Paterson',
+                    'KIPP Miami'
+                ),
+                safe_cast(school_specific_id__c as int),
+                null
+            ) as school_specific_id_int,
 
             if(kipp_region_name__c = 'KIPP Miami', 'kippmiami', null) as region_project,
         from {{ source("kippadb", "contact") }}
