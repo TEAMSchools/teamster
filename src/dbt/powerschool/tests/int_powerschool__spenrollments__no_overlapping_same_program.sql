@@ -30,4 +30,5 @@ inner join
     and (
         a.enter_date < b.enter_date or (a.enter_date = b.enter_date and a.dcid < b.dcid)
     )
-    and a.exit_date > b.enter_date
+    -- a shared enter date counts even when 1 record exits on or before it enters
+    and (a.enter_date = b.enter_date or a.exit_date > b.enter_date)
