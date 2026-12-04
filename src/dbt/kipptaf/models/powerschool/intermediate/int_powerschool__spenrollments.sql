@@ -1,3 +1,4 @@
+-- columns resolve at compile time from each region's relation
 with
     union_relations as (
         {{
