@@ -111,7 +111,13 @@ adding a sibling.
   filters `rn_measure_year = 1`. A filter on an upstream `rn_` column is not a
   pick.
 - Bad: `dbt_utils.deduplicate` on the PK at the end of a mart.
-- Enforced by: `dbt-layer-check` (lines the PR changes) errors on
+- Bad: a domain `int_` or a mart that collapses rows differing only in a value
+  their source repeats on every row (`group by` keeping 1 agreed value,
+  `count(distinct) = 1`). That is a dedup too; put it in `stg_` or a source
+  `int_`. A `group by` that aggregates a measure (`sum`, `count`) is not a
+  collapse.
+- Enforced by: review for a collapse with no rank or dedup macro, which the
+  check below cannot see. `dbt-layer-check` (lines the PR changes) errors on
   `dbt_utils.deduplicate`, `qualify row_number()`, or a `row_number()` alias the
   model filters to `= 1`. That includes an edit inside a pick an older model
   already has. A pick that is the business rule (latest test per student)
@@ -253,3 +259,7 @@ Unless the user says they are the data model owner:
   "Owner decisions" the same way.
 - Before treating a choice as open, read the latest comments on its issue. A
   decision recorded there settles it, even while the issue stays open.
+
+The label decides who approves a choice, not whether it is checked. Author and
+reviewer still test each owner-scoped choice against the A, S, and R rules and
+_Grain_ in `.claude/rules/dbt-marts.md`, and report a violation as a finding.
