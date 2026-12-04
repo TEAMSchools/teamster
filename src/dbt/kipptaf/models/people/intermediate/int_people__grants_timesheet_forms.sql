@@ -10,6 +10,7 @@ select
     sf.staff_signer_status,
     sf.approver_signer_status,
 
+    sr.employee_number as staff_employee_number,
     sr.formatted_name as staff_full_name,
     sr.home_business_unit_name,
     sr.home_department_name,
@@ -24,9 +25,12 @@ select
     lc.location_clean_name,
     lc.campus_name,
 
+    ar.employee_number as approver_employee_number,
     ar.formatted_name as approver_full_name,
     ar.mail as approver_mail,
     ar.sam_account_name as approver_sam_account_name,
+
+    date(sf.sent_timestamp, '{{ var("local_timezone") }}') as sent_date,
 
     coalesce(sr.formatted_name, sf.staff_email) as staff_display_name,
     coalesce(ar.formatted_name, sf.approver_email) as approver_display_name,

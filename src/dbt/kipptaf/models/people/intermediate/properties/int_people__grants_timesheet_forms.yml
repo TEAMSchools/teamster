@@ -46,6 +46,23 @@ models:
       - name: approver_signer_status
         data_type: string
         description: DocuSign recipient status of the approver.
+      - name: staff_employee_number
+        data_type: int64
+        description: >-
+          Staff signer's employee number, when their email matches a roster row.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_employee_number
+        data_type: int64
+        description: >-
+          Approver's employee number, when their email matches a roster row.
+        config:
+          meta:
+            contains_pii: true
+      - name: sent_date
+        data_type: date
+        description: Local calendar date the form was sent.
       - name: staff_full_name
         data_type: string
         description: Staff signer's formatted name from the roster.
@@ -169,7 +186,7 @@ unit_tests:
           union all
           select 'p_void', 'Form', 'grants@example.org', 's1@kippnj.org', 'a1@kippnj.org', 'sent', 'created', 'Staff Member', 'Timesheet Approver', timestamp '2025-11-01 09:00:00', 'voided', false, true,
           union all
-          select 'p_staff', 'Form', 'grants@example.org', 's1@kippnj.org', 'a1@kippnj.org', 'sent', 'created', 'Staff Member', 'Timesheet Approver', timestamp '2025-11-01 09:00:00', 'sent', false, false,
+          select 'p_staff', 'Form', 'grants@example.org', 's1@kippnj.org', 'a1@kippnj.org', 'sent', 'created', 'Staff Member', 'Timesheet Approver', timestamp '2025-11-01 03:00:00', 'sent', false, false,
           union all
           select 'p_approver', 'Form', 'grants@example.org', 's1@kippnj.org', 'a1@kippnj.org', 'completed', 'sent', 'Staff Member', 'Timesheet Approver', timestamp '2025-11-01 09:00:00', 'sent', false, false,
           union all
@@ -183,10 +200,12 @@ unit_tests:
       - input: ref("int_people__staff_roster")
         rows:
           - mail: s1@kippnj.org
+            employee_number: 101
             formatted_name: Staff One
             home_work_location_name: Test Location
             home_business_unit_name: TEAM
           - mail: a1@kippnj.org
+            employee_number: 201
             formatted_name: Approver One
             home_work_location_name: Test Location
             home_business_unit_name: TEAM
@@ -198,48 +217,72 @@ unit_tests:
     expect:
       rows:
         - envelope_id: p_done
+          staff_employee_number: 101
+          approver_employee_number: 201
+          sent_date: 2025-11-01
           pending_with: null
           is_staff_matched: true
           staff_display_name: Staff One
           approver_display_name: Approver One
           location_clean_name: Test Clean Location
         - envelope_id: p_void
+          staff_employee_number: 101
+          approver_employee_number: 201
+          sent_date: 2025-11-01
           pending_with: null
           is_staff_matched: true
           staff_display_name: Staff One
           approver_display_name: Approver One
           location_clean_name: Test Clean Location
         - envelope_id: p_staff
+          staff_employee_number: 101
+          approver_employee_number: 201
+          sent_date: 2025-10-31
           pending_with: staff
           is_staff_matched: true
           staff_display_name: Staff One
           approver_display_name: Approver One
           location_clean_name: Test Clean Location
         - envelope_id: p_approver
+          staff_employee_number: 101
+          approver_employee_number: 201
+          sent_date: 2025-11-01
           pending_with: approver
           is_staff_matched: true
           staff_display_name: Staff One
           approver_display_name: Approver One
           location_clean_name: Test Clean Location
         - envelope_id: p_single
+          staff_employee_number: 101
+          approver_employee_number: null
+          sent_date: 2025-11-01
           pending_with: staff
           is_staff_matched: true
           staff_display_name: Staff One
           approver_display_name: null
           location_clean_name: Test Clean Location
         - envelope_id: p_blank
+          staff_employee_number: null
+          approver_employee_number: null
+          sent_date: 2025-11-01
           pending_with: staff
           is_staff_matched: false
           staff_display_name: null
           approver_display_name: null
           location_clean_name: null
         - envelope_id: p_unknown
+          staff_employee_number: null
+          approver_employee_number: 201
+          sent_date: 2025-11-01
           pending_with: staff
           is_staff_matched: false
           staff_display_name: unknown@kippnj.org
           approver_display_name: Approver One
           location_clean_name: null
         - envelope_id: p_legacy
+          staff_employee_number: 101
+          approver_employee_number: 201
+          sent_date: 2025-11-01
           pending_with: null
           is_staff_matched: true
           staff_display_name: Staff One
