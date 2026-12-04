@@ -4,7 +4,6 @@ with
             subject_area,
             scope,
             module_code,
-            academic_year,
             administered_date,
             grade_level,
 
@@ -12,7 +11,7 @@ with
 
             source as assessment_type,
             canonical_assessment_id as source_assessment_id,
-            academic_year_clean as normalized_academic_year,
+            academic_year_clean as academic_year,
 
             cast(null as string) as administration_period,
             cast(null as string) as test_type,
@@ -36,7 +35,6 @@ with
             module_code,
             test_grade as grade_level,
             academic_year,
-            academic_year as normalized_academic_year,
             administration_period,
             _dbt_source_project,
 
@@ -60,7 +58,6 @@ with
             discipline as scope,
             test_code as module_code,
             academic_year,
-            academic_year as normalized_academic_year,
             administration_window as administration_period,
             _dbt_source_project,
             grade_level,
@@ -82,7 +79,6 @@ with
             subject as subject_area,
             subject as module_code,
             academic_year_int as academic_year,
-            academic_year_int as normalized_academic_year,
             test_round as administration_period,
             _dbt_source_project,
 
@@ -109,7 +105,6 @@ with
             star_subject as subject_area,
             star_subject as module_code,
             academic_year,
-            academic_year as normalized_academic_year,
             screening_period_window_name as administration_period,
             _dbt_source_project,
 
@@ -165,7 +160,6 @@ with
     dibels_administrations as (
         select
             w.academic_year,
-            w.academic_year as normalized_academic_year,
             w.administration_period,
             w._dbt_source_project,
 
@@ -202,7 +196,6 @@ with
             score_type as module_code,
             test_date as administered_date,
             academic_year,
-            academic_year as normalized_academic_year,
             administration_round as administration_period,
 
             'college' as assessment_type,
@@ -228,7 +221,6 @@ with
             scope,
             subject_area,
             academic_year,
-            academic_year as normalized_academic_year,
             module_code,
 
             scope as title,
@@ -253,7 +245,6 @@ with
         select distinct
             title,
             academic_year,
-            academic_year as normalized_academic_year,
 
             test_subject as subject_area,
             ps_ap_course_subject_code as module_code,
@@ -276,7 +267,7 @@ with
         assessment_type, title, subject_area, scope, module_code, grade_level,
         administered_date, academic_year, _dbt_source_project,
         source_assessment_id, administration_period, test_type,
-        normalized_academic_year, window_start_date, window_end_date
+        window_start_date, window_end_date
     {%- endset %}
 
     all_administrations as (
@@ -337,7 +328,7 @@ select
 
     administered_date as administered_date_key,
 
-    normalized_academic_year as academic_year,
+    academic_year,
     _dbt_source_project,
     administration_period,
     source_assessment_id,

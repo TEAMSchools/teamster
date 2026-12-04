@@ -75,9 +75,6 @@ models:
               to: ref('dim_dates')
               to_columns: [date_key]
 
-      # The surrogate key hashes each source's own year, not this column.
-      # Illuminate and Focus Assessments store the year the school year ends,
-      # so their hash input is this value + 1.
       - name: academic_year
         data_type: int64
         description: >-
