@@ -1,6 +1,7 @@
 with
     enrollment_terms as (
         select
+            ce._dbt_source_project,
             ce.student_number,
             ce.studentid,
             ce.academic_year,
@@ -45,6 +46,7 @@ with
      sectionid). Not a mask for upstream duplicates. */
     enrollments as (
         select distinct
+            _dbt_source_project,
             student_number,
             studentid,
             academic_year,
@@ -62,13 +64,20 @@ with
 
     -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
     year_grades as (
-        select sg.studentid, sg.sectionid, sg.academic_year, sg.grade, sg.percent,
+        select
+            sg._dbt_source_project,
+            sg.studentid,
+            sg.sectionid,
+            sg.academic_year,
+            sg.grade,
+            sg.percent,
         from {{ ref("stg_powerschool__storedgrades") }} as sg
         inner join
             enrollments as e
             on sg.studentid = e.studentid
             and sg.sectionid = e.sectionid
             and sg.academic_year = e.academic_year
+            and sg._dbt_source_project = e._dbt_source_project
         where sg.storecode = 'Y1' and not sg.is_transfer_grade
     ),
 
@@ -86,7 +95,7 @@ with
         {{
             dbt_utils.deduplicate(
                 relation="year_grades",
-                partition_by="studentid, sectionid, academic_year",
+                partition_by="_dbt_source_project, studentid, sectionid, academic_year",
                 order_by="percent desc",
             )
         }}
@@ -135,6 +144,7 @@ with
             on e.studentid = g.studentid
             and e.sectionid = g.sectionid
             and e.academic_year = g.academic_year
+            and e._dbt_source_project = g._dbt_source_project
         left join
             {{ ref("int_ignite__treatment_assignment") }} as t
             on e.student_number = t.student_number
