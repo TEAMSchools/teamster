@@ -277,6 +277,7 @@ unit_tests:
               'kippnewark' as _dbt_source_project,
               cast(null as float64) as gpa_term,
               cast(null as float64) as gpa_y1,
+              1 as rn_student_year_term,
           from unnest([1])
           where false
       - input: ref('int_students__promotional_status')
