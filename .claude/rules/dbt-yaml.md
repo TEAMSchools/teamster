@@ -306,8 +306,10 @@ steps:
 1. Warn: a `warn` test on the earliest model that sees the defect. Its
    description names the source system, what is wrong, and what to change there.
 2. Defend: a downstream model handles the bad rows on purpose, by a dedup (A5),
-   a filter, or a business rule, and its SQL or a comment says so. An inner join
-   or a roster-driven left join that happens to drop the rows is not a defense.
+   a filter, or a business rule, and its SQL or a comment says so. A dedup or a
+   collapse to 1 agreed value sits in `stg_` or a source `int_` (A5), not in the
+   domain model that consumes it. An inner join or a roster-driven left join
+   that happens to drop the rows is not a defense.
 3. Error: an `error` test on the defended model proves the defense held. When
    the defense makes that data test unfailable (_Choosing a test_), a unit test
    on the defended model is the proof instead.
