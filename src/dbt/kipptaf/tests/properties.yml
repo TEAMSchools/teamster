@@ -973,7 +973,10 @@ data_tests:
       terms Google Sheet but falls outside every window for its title, so it has
       no academic year or term code. Fix by adding or extending that survey's
       window on the reporting terms sheet, or accept the submission as late. A
-      title with no SURVEY window at all is not checked.
+      title with no SURVEY window at all is not checked. The Support, KTAF
+      Support, Manager, and Intent to Return surveys are not checked either:
+      their windows are the official survey period, so a response outside them
+      is meant to have no term and does not count toward completion.
     config:
       meta:
         dagster:
