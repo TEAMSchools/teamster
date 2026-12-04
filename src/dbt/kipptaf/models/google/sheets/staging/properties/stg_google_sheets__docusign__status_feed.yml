@@ -52,7 +52,12 @@ models:
                   an ISO value ending in Z.
       - name: form_title
         data_type: string
-        description: Envelope subject line, which names the form and period.
+        description: >-
+          Envelope subject line, which names the form and period. Some subjects
+          include the staff member's name.
+        config:
+          meta:
+            contains_pii: true
       - name: sender_email
         data_type: string
         description:

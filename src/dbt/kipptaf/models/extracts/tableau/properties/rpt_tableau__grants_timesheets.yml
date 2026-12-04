@@ -13,12 +13,8 @@ models:
         data_type: string
         description: Identifier of the DocuSign form. One row per value.
         data_tests:
-          - unique:
-              config:
-                severity: error
-          - not_null:
-              config:
-                severity: error
+          - unique
+          - not_null
       - name: home_business_unit_name
         data_type: string
         description: >-
@@ -35,11 +31,14 @@ models:
                   - KIPP Miami
                   - KIPP Paterson
                   - KIPP TEAM and Family Schools Inc.
-              config:
-                severity: error
       - name: form_title
         data_type: string
-        description: Envelope subject line, which names the form and period.
+        description: >-
+          Envelope subject line, which names the form and period. Some subjects
+          include the staff member's name.
+        config:
+          meta:
+            contains_pii: true
       - name: sent_timestamp
         data_type: timestamp
         description: Time the form was sent, in UTC.
@@ -50,7 +49,9 @@ models:
           came before the feed recorded it.
       - name: is_completed
         data_type: boolean
-        description: True when every signer has signed.
+        description: >-
+          True when the envelope status is completed, or, when no envelope
+          status was recorded, every signer has completed.
       - name: is_voided_or_declined
         data_type: boolean
         description: True when the form was voided or a signer declined.
