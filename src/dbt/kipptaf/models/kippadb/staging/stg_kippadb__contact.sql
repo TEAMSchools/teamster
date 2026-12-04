@@ -3,8 +3,7 @@ with
         select
             *,
 
-            /* KIPP ADB holds every KIPP region's contacts, and their ids reuse
-               our student numbers; only our regions' ids are ours. */
+            -- KTAF regions; other regions reuse our student numbers
             if(
                 kipp_region_name__c in (
                     'KIPP New Jersey - Newark',

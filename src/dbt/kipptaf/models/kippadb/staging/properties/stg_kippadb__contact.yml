@@ -145,3 +145,40 @@ models:
         data_type: boolean
       - name: cte_military_interest
         data_type: string
+
+unit_tests:
+  - name: test_stg_kippadb__contact_ktaf_region_ids
+    description:
+      A contact in a KTAF region keeps its school-specific id. A contact in
+      another KIPP region or with no region gets a null id. A bare KIPP Miami id
+      gets the 8400 Focus prefix.
+    model: stg_kippadb__contact
+    given:
+      - input: source('kippadb', 'contact')
+        rows:
+          - id: c1
+            isdeleted: false
+            kipp_region_name__c: KIPP New Jersey - Newark
+            school_specific_id__c: "1001"
+          - id: c2
+            isdeleted: false
+            kipp_region_name__c: KIPP Indy
+            school_specific_id__c: "1001"
+          - id: c3
+            isdeleted: false
+            kipp_region_name__c: null
+            school_specific_id__c: "1003"
+          - id: c4
+            isdeleted: false
+            kipp_region_name__c: KIPP Miami
+            school_specific_id__c: "123"
+    expect:
+      rows:
+        - id: c1
+          school_specific_id: 1001
+        - id: c2
+          school_specific_id: null
+        - id: c3
+          school_specific_id: null
+        - id: c4
+          school_specific_id: 8400000123
