@@ -23,9 +23,9 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             # assessment_grade_int is IN the key here, unlike on the criteria
-            # models where it is deliberately left out. Benchmark rows hold one
-            # sitting per window, but a PM round can hold sittings at two grades,
-            # each its own administration.
+            # models where it is deliberately left out. Each grade is its own
+            # administration; the PM join limits a round to the grade of the
+            # kept Benchmark sitting.
             combination_of_columns:
               - academic_year
               - student_number

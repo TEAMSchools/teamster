@@ -65,7 +65,7 @@ with
             and e.expected_measure_standard = p.measure
             and e.admin_season = p.pm_period
             and r.student_number = p.student_primary_id
-            -- probes count at the grade of the Benchmark sitting kept by SIS grade
+            -- probes count at the grade of the Benchmark sitting kept
             and r.assessment_grade = p.assessment_grade
             and p.device_date between e.start_date and e.end_date
         -- EOY opens no PM season
@@ -146,7 +146,7 @@ with
             and e.expected_measure_standard = p.measure
             and e.admin_season = p.pm_period
             and r.student_number = p.student_primary_id
-            -- probes count at the grade of the Benchmark sitting kept by SIS grade
+            -- probes count at the grade of the Benchmark sitting kept
             and r.assessment_grade = p.assessment_grade
             and p.device_date between e.start_date and e.end_date
         where r.period != 'EOY' and r.rn_pm_eligibility = 1
@@ -163,10 +163,9 @@ with
             -- restart every year, so without it a student's AY2026 round 1
             -- competes with their AY2025 round 1 for the same measure and one
             -- real score is dropped. model_type keeps the two methods from
-            -- ranking against each other. assessment_grade_int and period are
-            -- here because a PM round can hold sittings at two grades, each its
-            -- own administration; without them the lower score is dropped,
-            -- silently.
+            -- ranking against each other. assessment_grade_int and period match
+            -- the grain key; the PM join already limits a round to the grade of
+            -- the kept Benchmark sitting.
             row_number() over (
                 partition by
                     academic_year,
