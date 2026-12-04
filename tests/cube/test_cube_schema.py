@@ -632,7 +632,31 @@ TWINS.update(
                 "academic_subject",
                 "grade_level_tested",
                 "bucket_subject",
+                "category",
             ]
+        },
+        **{
+            (cube, c): ("dim_student_enrollments", c)
+            for cube, cols in [
+                (
+                    "student_latest_enrollments",
+                    [
+                        "student_enrollment_key",
+                        "student_key",
+                        "is_latest_enrollment",
+                    ],
+                ),
+                (
+                    "student_latest_middle_school_enrollments",
+                    [
+                        "student_enrollment_key",
+                        "student_key",
+                        "location_key",
+                        "is_latest_middle_school_enrollment",
+                    ],
+                ),
+            ]
+            for c in cols
         },
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
