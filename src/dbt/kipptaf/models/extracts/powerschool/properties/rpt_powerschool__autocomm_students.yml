@@ -142,6 +142,33 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: street
+        data_type: string
+        description:
+          Student street address. Comes from the Finalsite address of record
+          when that address is complete (street, city, state, and ZIP), with the
+          unit line appended after a comma. Otherwise it is PowerSchool's
+          current value sent back, because a blank AutoComm cell clears the
+          field.
+        config:
+          meta:
+            contains_pii: true
+      - name: city
+        data_type: string
+        description:
+          Student city, from the same source as street — Finalsite when its
+          address is complete, otherwise PowerSchool's current value.
+        config:
+          meta:
+            contains_pii: true
+      - name: zip
+        data_type: string
+        description:
+          Student ZIP code, from the same source as street — Finalsite when its
+          address is complete, otherwise PowerSchool's current value.
+        config:
+          meta:
+            contains_pii: true
       - name: track
         data_type: string
         description: Track letter A through E, derived from grade level.
@@ -318,6 +345,18 @@ unit_tests:
         rows: []
       - input: ref('stg_powerschool__s_stu_x')
         rows: []
+      - input: ref('int_finalsite__student_address_of_record')
+        rows: []
+      - input: ref('int_finalsite__contact_id_attributes')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as finalsite_enrollment_id,
+            cast(null as string) as _dbt_source_project,
+            cast(null as string) as powerschool_student_number,
+            cast(null as boolean) as is_latest_powerschool_student_number
+          from unnest([1])
+          where false
     expect:
       rows:
         - {
@@ -443,6 +482,18 @@ unit_tests:
         rows: []
       - input: ref('stg_powerschool__s_stu_x')
         rows: []
+      - input: ref('int_finalsite__student_address_of_record')
+        rows: []
+      - input: ref('int_finalsite__contact_id_attributes')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as finalsite_enrollment_id,
+            cast(null as string) as _dbt_source_project,
+            cast(null as string) as powerschool_student_number,
+            cast(null as boolean) as is_latest_powerschool_student_number
+          from unnest([1])
+          where false
     expect:
       rows:
         - {
@@ -464,4 +515,224 @@ unit_tests:
             student_number: 3001,
             code_location: kippcamden,
             s_nj_stu_x__pid_504_tf: null,
+          }
+
+  - name: test_address_prefers_complete_finalsite_address
+    description:
+      Street, city, and ZIP come from the Finalsite address of record when it is
+      complete, with the unit line appended after a comma when present. An
+      incomplete Finalsite address, a missing one, or one on a Finalsite record
+      that is not the latest for the student number falls back to PowerSchool's
+      current address. A Finalsite record in another region never matches.
+    model: rpt_powerschool__autocomm_students
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref('int_extracts__student_enrollments')
+        rows:
+          - {
+              student_number: 4001,
+              studentid: 104001,
+              students_dcid: 104001,
+              _dbt_source_project: kippnewark,
+              academic_year: 2026,
+              rn_year: 1,
+              grade_level: 5,
+              enroll_status: 0,
+              entrydate: 2026-09-01,
+            }
+          - {
+              student_number: 4002,
+              studentid: 104002,
+              students_dcid: 104002,
+              _dbt_source_project: kippnewark,
+              academic_year: 2026,
+              rn_year: 1,
+              grade_level: 5,
+              enroll_status: 0,
+              entrydate: 2026-09-01,
+            }
+          - {
+              student_number: 4003,
+              studentid: 104003,
+              students_dcid: 104003,
+              _dbt_source_project: kippnewark,
+              academic_year: 2026,
+              rn_year: 1,
+              grade_level: 5,
+              enroll_status: 0,
+              entrydate: 2026-09-01,
+            }
+          - {
+              student_number: 4004,
+              studentid: 104004,
+              students_dcid: 104004,
+              _dbt_source_project: kippnewark,
+              academic_year: 2026,
+              rn_year: 1,
+              grade_level: 5,
+              enroll_status: 0,
+              entrydate: 2026-09-01,
+            }
+          - {
+              student_number: 4005,
+              studentid: 104005,
+              students_dcid: 104005,
+              _dbt_source_project: kippnewark,
+              academic_year: 2026,
+              rn_year: 1,
+              grade_level: 5,
+              enroll_status: 0,
+              entrydate: 2026-09-01,
+            }
+      - input: ref('stg_powerschool__students')
+        rows:
+          - {
+              student_number: 4001,
+              _dbt_source_project: kippnewark,
+              street: 1 PS St,
+              city: PS City,
+              zip: "07101",
+            }
+          - {
+              student_number: 4002,
+              _dbt_source_project: kippnewark,
+              street: 2 PS St,
+              city: PS City,
+              zip: "07101",
+            }
+          - {
+              student_number: 4003,
+              _dbt_source_project: kippnewark,
+              street: 3 PS St,
+              city: PS City,
+              zip: "07101",
+            }
+          - {
+              student_number: 4004,
+              _dbt_source_project: kippnewark,
+              street: 4 PS St,
+              city: PS City,
+              zip: "07101",
+            }
+          - {
+              student_number: 4005,
+              _dbt_source_project: kippnewark,
+              street: 5 PS St,
+              city: PS City,
+              zip: "07101",
+            }
+      - input: ref('int_finalsite__contact_id_attributes')
+        format: sql
+        rows: |
+          select
+            'fs-4001' as finalsite_enrollment_id,
+            'kippnewark' as _dbt_source_project,
+            '4001' as powerschool_student_number,
+            true as is_latest_powerschool_student_number
+          union all select 'fs-4002', 'kippnewark', '4002', true
+          union all select 'fs-4003', 'kippnewark', '4003', true
+          union all select 'fs-4004-camden', 'kippcamden', '4004', true
+          union all select 'fs-4005-old', 'kippnewark', '4005', false
+      - input: ref('int_finalsite__student_address_of_record')
+        rows:
+          - {
+              finalsite_enrollment_id: fs-4001,
+              _dbt_source_project: kippnewark,
+              address_1: 1 FS St,
+              address_2: Apt 2,
+              city: FS City,
+              zip: "07102",
+              is_complete_address: true,
+            }
+          - {
+              finalsite_enrollment_id: fs-4002,
+              _dbt_source_project: kippnewark,
+              address_1: 2 FS St,
+              address_2: null,
+              city: FS City,
+              zip: "07102",
+              is_complete_address: true,
+            }
+          - {
+              finalsite_enrollment_id: fs-4003,
+              _dbt_source_project: kippnewark,
+              address_1: 3 FS St,
+              address_2: null,
+              city: null,
+              zip: "07102",
+              is_complete_address: false,
+            }
+          - {
+              finalsite_enrollment_id: fs-4004-camden,
+              _dbt_source_project: kippcamden,
+              address_1: 4 FS St,
+              address_2: null,
+              city: FS City,
+              zip: "07104",
+              is_complete_address: true,
+            }
+          - {
+              finalsite_enrollment_id: fs-4005-old,
+              _dbt_source_project: kippnewark,
+              address_1: 5 FS St,
+              address_2: null,
+              city: FS City,
+              zip: "07102",
+              is_complete_address: true,
+            }
+      - input: ref('dim_student_504_status')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as student_enrollment_key,
+            cast(null as string) as _dbt_source_project,
+            cast(null as boolean) as is_current_plan,
+            cast(null as date) as effective_date_start_key,
+            cast(null as date) as effective_date_end_key
+          from unnest([1])
+          where false
+      - input: ref('int_powerschool__district_entry_date')
+        rows: []
+      - input: ref('int_students__graduation_path_codes')
+        rows: []
+      - input: ref('stg_powerschool__s_stu_x')
+        rows: []
+    expect:
+      rows:
+        - {
+            student_number: 4001,
+            code_location: kippnewark,
+            street: "1 FS St, Apt 2",
+            city: FS City,
+            zip: "07102",
+          }
+        - {
+            student_number: 4002,
+            code_location: kippnewark,
+            street: 2 FS St,
+            city: FS City,
+            zip: "07102",
+          }
+        - {
+            student_number: 4003,
+            code_location: kippnewark,
+            street: 3 PS St,
+            city: PS City,
+            zip: "07101",
+          }
+        - {
+            student_number: 4004,
+            code_location: kippnewark,
+            street: 4 PS St,
+            city: PS City,
+            zip: "07101",
+          }
+        - {
+            student_number: 4005,
+            code_location: kippnewark,
+            street: 5 PS St,
+            city: PS City,
+            zip: "07101",
           }

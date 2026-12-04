@@ -51,6 +51,26 @@ with
 
     edplan_504_regions as (
         select _dbt_source_project, from active_504_plans group by _dbt_source_project
+    ),
+
+    finalsite_address as (
+        select
+            xw._dbt_source_project,
+            aor.city,
+            aor.zip,
+
+            safe_cast(xw.powerschool_student_number as int64) as student_number,
+
+            concat(
+                aor.address_1, if(aor.address_2 != '', ', ' || aor.address_2, '')
+            ) as street,
+        from {{ ref("int_finalsite__student_address_of_record") }} as aor
+        inner join
+            {{ ref("int_finalsite__contact_id_attributes") }} as xw
+            on aor.finalsite_enrollment_id = xw.finalsite_enrollment_id
+            and aor._dbt_source_project = xw._dbt_source_project
+            and xw.is_latest_powerschool_student_number
+        where aor.is_complete_address
     )
 
 select
@@ -83,6 +103,10 @@ select
     if(
         s.student_web_password is not null, null, se.student_web_password
     ) as web_password,
+
+    if(fa.student_number is not null, fa.street, s.street) as street,
+    if(fa.student_number is not null, fa.city, s.city) as city,
+    if(fa.student_number is not null, fa.zip, s.zip) as zip,
 
     case
         when se.grade_level in (0, 5, 9)
@@ -140,3 +164,7 @@ left join
 left join
     active_504_plans as ap on se.student_enrollment_key = ap.student_enrollment_key
 left join edplan_504_regions as er on se._dbt_source_project = er._dbt_source_project
+left join
+    finalsite_address as fa
+    on se.student_number = fa.student_number
+    and se._dbt_source_project = fa._dbt_source_project
