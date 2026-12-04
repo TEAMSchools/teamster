@@ -6,6 +6,7 @@ with
             academic_year,
             entrydate,
             exitdate,
+            exitdate_clipped,
             _dbt_source_relation,
             _dbt_source_project,
         from {{ ref("int_students__student_enrollment_union") }}
@@ -14,8 +15,8 @@ with
     -- Stints sharing an entrydate hash to one student_enrollment_key, so the
     -- dedupe keeps the longest. The source test
     -- int_powerschool__ps_enrollment_all__unique_student_entrydate flags them.
-    -- Focus stints cannot overlap here: int_focus__student_enrollment_roster
-    -- trims each stint to the day before the next one starts.
+    -- Stints with different entrydates can still overlap, so the join below
+    -- ends each at exitdate_clipped, the next stint's entrydate.
     enrollments as (
         {{
             dbt_utils.deduplicate(
@@ -54,5 +55,5 @@ inner join
     on st.student_number = enr.student_number
     and st.academic_year = enr.academic_year
     and st.streak_start_date >= enr.entrydate
-    and st.streak_start_date < enr.exitdate
+    and st.streak_start_date < enr.exitdate_clipped
     and st._dbt_source_project = enr._dbt_source_project
