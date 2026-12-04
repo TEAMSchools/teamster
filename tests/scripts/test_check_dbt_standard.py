@@ -695,6 +695,47 @@ def test_load_baseline_and_compare(tmp_path) -> None:
     ]
 
 
+def test_compare_keeps_a2_line_while_read_exists(tmp_path) -> None:
+    f = tmp_path / "b.tsv"
+    f.write_text(
+        "model\trule\tdetail\tissue\n"
+        "kipptaf.rpt_x\tA2\tkipptaf.int_y\t#5812\n"
+        "kipptaf.rpt_gone\tA2\tkipptaf.int_y\t#5812\n"
+    )
+    baseline = mod.load_baseline(f)
+    edges = {("kipptaf.rpt_x", "kipptaf.int_y")}
+    new, stale, missing = mod.compare([], baseline, edges)
+    assert new == []
+    assert stale == [("kipptaf.rpt_gone", "A2", "kipptaf.int_y")]
+    assert missing == []
+
+
+def test_write_baseline_keeps_a2_lines(tmp_path) -> None:
+    f = tmp_path / "b.tsv"
+    old = {
+        ("kipptaf.rpt_x", "A2", "kipptaf.int_y"): "#5812",
+        ("kipptaf.rpt_gone", "A2", "kipptaf.int_y"): "#5812",
+    }
+    v = [mod.Violation("kipptaf.a", "A1", "kipptaf.p", "error", "")]
+    mod._write_baseline(f, v, old, {("kipptaf.rpt_x", "kipptaf.int_y")})
+    assert mod.load_baseline(f) == {
+        ("kipptaf.a", "A1", "kipptaf.p"): "",
+        ("kipptaf.rpt_x", "A2", "kipptaf.int_y"): "#5812",
+    }
+
+
+def test_model_edges_lists_each_read() -> None:
+    m = manifest(
+        SRC, STG_PS, model("disabled_x", "a.sql", [uid(STG_PS)], enabled=False)
+    )
+    assert mod.model_edges(m) == {
+        (
+            "kipptaf.stg_powerschool__students",
+            "source.kippnewark_powerschool.src_powerschool__students",
+        )
+    }
+
+
 def test_load_baseline_skips_blank_lines(tmp_path) -> None:
     f = tmp_path / "b.tsv"
     f.write_text("model\trule\tdetail\tissue\nkipptaf.a\tA1\tkipptaf.p\t#1\n\n")
