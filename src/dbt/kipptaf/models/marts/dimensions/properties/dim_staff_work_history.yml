@@ -114,3 +114,72 @@ models:
       - name: effective_end_date
         data_type: date
         description: End (inclusive) of the contiguous period.
+
+unit_tests:
+  - name: dim_staff_work_history__boundary_day
+    description: >-
+      Child periods include their end date, so a job change on the last day of a
+      status period still yields a 1-day period for that day, with no gap.
+    model: dim_staff_work_history
+    given:
+      - input: ref("dim_staff_work_assignments")
+        rows:
+          - work_assignment_key: wa1
+            staff_key: s1
+      - input: ref("dim_work_assignment_status")
+        rows:
+          - work_assignment_key: wa1
+            status_name: Active
+            effective_start_date: 2025-01-01
+            effective_end_date: 2025-03-31
+          - work_assignment_key: wa1
+            status_name: Active
+            effective_start_date: 2025-04-01
+            effective_end_date: 9999-12-31
+      - input: ref("dim_work_assignment_jobs")
+        rows:
+          - work_assignment_key: wa1
+            job_code: J1
+            effective_start_date: 2025-01-01
+            effective_end_date: 2025-03-30
+          - work_assignment_key: wa1
+            job_code: J2
+            effective_start_date: 2025-03-31
+            effective_end_date: 9999-12-31
+      - input: ref("dim_work_assignment_types")
+        rows:
+          - work_assignment_key: wa1
+            worker_type_name: Regular
+            effective_start_date: 2025-01-01
+            effective_end_date: 9999-12-31
+      - input: ref("dim_work_assignment_organizational_units")
+        rows:
+          - work_assignment_key: wa1
+            assignment_type: home
+            effective_start_date: 2025-01-01
+            effective_end_date: 9999-12-31
+      - input: ref("dim_work_assignment_locations")
+        rows:
+          - work_assignment_key: wa1
+            location_key: l1
+            effective_start_date: 2025-01-01
+            effective_end_date: 9999-12-31
+      - input: ref("dim_work_assignment_primary")
+        rows:
+          - work_assignment_key: wa1
+            is_primary_position: true
+            effective_start_date: 2025-01-01
+            effective_end_date: 9999-12-31
+      - input: ref("dim_staff_reporting_periods")
+        rows: []
+    expect:
+      rows:
+        - job_code: J1
+          effective_start_date: 2025-01-01
+          effective_end_date: 2025-03-30
+        - job_code: J2
+          effective_start_date: 2025-03-31
+          effective_end_date: 2025-03-31
+        - job_code: J2
+          effective_start_date: 2025-04-01
+          effective_end_date: 9999-12-31
