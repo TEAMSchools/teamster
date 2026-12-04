@@ -4,8 +4,7 @@ models:
       Bridges assessment expectations that resolve to a section enrollment to
       that student section enrollment and the assessment administration.
       Internal assessment rows resolve through a course enrollment in the
-      assessed subject. DIBELS Benchmark rows, the ones with a grade_level,
-      are one per student and Benchmark window, under the section the
+      assessed subject. DIBELS Benchmark rows are one per student and Benchmark window, under the section the
       assessment section rule picks, the same section the enrollment-scoped
       scores fact uses. Expectations with no section — replacement
       assessments, ES Writing in grades K-4 Newark and Camden, and DIBELS
@@ -51,12 +50,6 @@ models:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
 
-      - name: grade_level
-        data_type: int64
-        description: >-
-          Grade level (0 is kindergarten) the expectation was set for. Null on
-          internal assessment rows, whose expectations do not vary by grade.
-
 unit_tests:
   - name: test_bridge_assessment_expectations_enrollment_scoped_dibels
     description:
@@ -79,12 +72,11 @@ unit_tests:
             2026 as academic_year,
             'kippnewark' as _dbt_source_project,
             'BOY' as expected_test,
-            3 as grade_level,
             1 as rn_student_window
           union all
-          select 2001, 2026, 'kippnewark', 'BOY', 3, 2
+          select 2001, 2026, 'kippnewark', 'BOY', 2
           union all
-          select 2002, 2026, 'kippnewark', 'BOY', 4, 1
+          select 2002, 2026, 'kippnewark', 'BOY', 1
       - input: ref('int_assessments__resolved_section_enrollments')
         format: sql
         rows: |
@@ -98,4 +90,5 @@ unit_tests:
             'kippnewark' as section_enrollment_source_project
     expect:
       rows:
-        - { grade_level: 4 }
+        # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+        - { student_section_enrollment_key: 20c35108b913bb9578bd329195f6d9cf }
