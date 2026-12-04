@@ -44,10 +44,15 @@ the extension version has changed.
    folder under `~/.claude/projects/`. A worktree session opens only in a VS
    Code window on that folder.
 
-2. **Stop the server.** The user presses Ctrl+C in the `claude rc` terminal. It
+2. **Ask which to restore.** Show the list and ask the user which sessions to
+   restore. Edit only those. A restored session can no longer be reached from
+   claude.ai through Remote Control, so a session the user still drives from
+   their phone stays as it is.
+
+3. **Stop the server.** The user presses Ctrl+C in the `claude rc` terminal. It
    may still write to these files, and a session open in two places clashes.
 
-3. **Rewrite the marker**, one session at a time, keeping a backup:
+4. **Rewrite the marker** for each chosen session, keeping a backup:
 
    ```bash
    cd ~/.claude/projects/-workspaces-teamster
@@ -57,16 +62,16 @@ the extension version has changed.
    jq -c . <id>.jsonl > /dev/null                # still valid JSON lines
    ```
 
-4. **Open it in the panel** with the extension's link (its `/open` URI handler),
+5. **Open it in the panel** with the extension's link (its `/open` URI handler),
    written as a markdown link the user can click:
    `vscode://anthropic.claude-code/open?session=<id>`. If clicking does nothing,
    the user pastes it into their laptop browser's address bar.
 
-5. **Rename.** The panel gives the session a new title when it opens. The user
+6. **Rename.** The panel gives the session a new title when it opens. The user
    restores the `claude rc` name with **Rename Session Tab**. Do not write a
    title into the file while the session is open in the panel.
 
-6. When the session opens, the user can delete the `.bak` files. After the edit,
+7. When the session opens, the user can delete the `.bak` files. After the edit,
    claude.ai no longer reaches the session through Remote Control. It is an
    ordinary session in this codespace. Sessions that `claude rc` starts later
    need the same edit.
