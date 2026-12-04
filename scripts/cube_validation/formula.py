@@ -24,7 +24,13 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from . import coverage, cube_client, explain, pipeline, reconcile, trace
-from .bq import CostCapError, ViewHistoryError, Warehouse, job_failure
+from .bq import (
+    CostCapError,
+    ViewHistoryError,
+    Warehouse,
+    job_failure,
+    permanent_failure,
+)
 from .config import Comparison, ViewConfig
 from .cube_client import Cube, CubeError, CubeRefusal
 from .moment import Build
@@ -61,7 +67,10 @@ CHECK_VERSION = 4
 
 def bigquery_refused(exc: GoogleAPIError) -> str:
     """The reason for a BigQuery error: its job and reason code only, since its
-    message can quote a value."""
+    message can quote a value. An error a retry cannot fix says what it means
+    instead of to sort again."""
+    if why := permanent_failure(exc):
+        return f"BigQuery refused it ({job_failure(exc)}): {why}; sorting again will not help"
     return f"BigQuery refused it ({job_failure(exc)}); sort again"
 
 

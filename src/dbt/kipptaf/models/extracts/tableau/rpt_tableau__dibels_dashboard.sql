@@ -288,10 +288,19 @@ left join
     and t.grade_level = g.assessment_grade_int
     and t.expected_test = g.period
     and t.school = g.school
+-- the section the scores fact and the expectation bridges use, so a student
+-- reads under one teacher everywhere
+left join
+    {{ ref("int_assessments__resolved_section_enrollments") }} as rs
+    on t.student_number = rs.student_number
+    and t.academic_year = rs.academic_year
+    and t.expected_test = rs.administration_period
+    and t._dbt_source_project = rs._dbt_source_project
+    and t.score_source = rs.source_type
 left join
     {{ ref("int_students__course_enrollments") }} as c
-    on t.ela_section_cc_dcid = c.cc_dcid
-    and t._dbt_source_project = c._dbt_source_project
+    on rs.section_enrollment_id = c.cc_dcid
+    and rs.section_enrollment_source_project = c._dbt_source_project
 where t.score_source = 'dibels'
 
 union all

@@ -215,8 +215,6 @@ select
     t.foundation_measure_standard_level,
     t.measure_test_status,
 
-    c.cc_dcid as ela_section_cc_dcid,
-
     r.expected_row_count,
     r.actual_row_count,
     r.completed_test_round,
@@ -227,6 +225,12 @@ select
     'dibels' as score_source,
 
     c.students_student_number is not null as is_scheduled,
+
+    row_number() over (
+        partition by
+            t.student_number, t.academic_year, t._dbt_source_project, t.expected_test
+        order by t.expected_measure_standard
+    ) as rn_student_window,
 from sittings as t
 left join
     {{ ref("int_students__course_enrollments") }} as c

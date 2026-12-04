@@ -254,7 +254,8 @@ select
     administration_period,
     subject_area,
     _dbt_source_project,
-    cc_source_project,
+    cc_dcid as section_enrollment_id,
+    cc_source_project as section_enrollment_source_project,
     source_type,
     resolution_type,
 
