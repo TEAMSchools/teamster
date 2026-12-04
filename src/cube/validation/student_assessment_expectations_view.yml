@@ -7,6 +7,9 @@ also_facts:
 # the time dimension, so this names a member no comparison maps.
 time_dimension: assessment_expectation_key
 
+tasks:
+  dashboard_fix: https://app.asana.com/0/0/1221179394581546
+
 comparisons:
   - id: pct_tested__lp_region
     measure: pct_tested
@@ -14,8 +17,8 @@ comparisons:
     rebuild_check:
       fingerprint: 257abe11c8e51c0c25b6aa083789f0bded59e13e634be0a50c3d771ee2a446b6
       cells: 4
-      matched_at: "2026-12-04T02:36:33.771569+00:00"
-      workbook_updated_at: "2026-12-03T10:12:55+00:00"
+      matched_at: "2026-12-04T19:04:29.339083+00:00"
+      workbook_updated_at: "2026-12-04T10:11:18+00:00"
       sheet_query_fingerprint: fffad67bcb0634a37e1b1cafd97589956a94f4bf290feabf96ce1ff602548ddd
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
       published: true
@@ -28,7 +31,6 @@ comparisons:
       missing_cuts: []
       missing_filters:
         - Enroll Status
-        - Grade Level
         - Is SIPPS
         - Participation Group
       restricting_filters:
@@ -38,7 +40,6 @@ comparisons:
         Participation Group: participation_group
         Enroll Status: enroll_status
         Is SIPPS: is_sipps
-        Grade Level: grade_level
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: LP - Participation Rates by Region
     sheet_field: "% Participation"
@@ -52,6 +53,7 @@ comparisons:
       # Benchmark only, so the copy is set to the BOY window.
       Expected Round Selection:
         { dashboard: expected_round_selection, cube: administration_period }
+      Grade Level: { dashboard: grade_level, cube: grade_level }
     defaults:
       Academic Year: 2026
     # A cut, not a default: the export applies only cuts, and the sheet is
@@ -89,3 +91,60 @@ comparisons:
       cube:
         Expected students with a Composite score, over expected students (those
         with an ELA section), per student and window.
+decisions:
+  - id: lit-1
+    missing_filter: Is SIPPS
+    call: deliberate
+    reason:
+      Keeps every member on LP - Participation Rates by Region, so it filters
+      nothing on this sheet; Cube needs no member for it here.
+  - id: lit-2
+    missing_filter: Participation Group
+    call: deliberate
+    reason:
+      Keeps every member on LP - Participation Rates by Region. It splits the 2
+      PM methods; every Benchmark row is Combo, and Cube holds Benchmark only.
+  - id: lit-3
+    missing_filter: Enroll Status
+    call: deliberate
+    reason:
+      The sheet keeps currently enrolled students (enroll_status 0). Cube does
+      the same with enrollment_status = Currently Enrolled, coded differently,
+      so the comparison scopes each side with its own filter.
+  - id: lit-4
+    comparison: pct_tested__lp_region
+    cause:
+      side: cube
+      label:
+        the student's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the row
+    call: fix_dashboard
+    reason:
+      "Same rule the DDI Suite validation took (ddi-117): drop a row whose
+      section enrollment is linked to no school enrollment. Cube already drops
+      it; the Literacy Dashboard should too. <10 rows."
+    task: https://app.asana.com/0/0/1221179394581546
+    fingerprints:
+      cube: 85f40c9da63f1ee7a124f0e8c0fe2625faf367d5d1403acd968345fbf9314f6e
+      dashboard: e91dc900b6017dbd56eaad1cd4e26217f44f0721f0f448c5546a510a1fd72ce5
+      explanation: 063d64d0b5c9a58b35f3d2beb6d95930fce80e6628bf87df7884d81c2068f59d
+  - id: lit-5
+    comparison: pct_tested__lp_region
+    cause:
+      side: cube
+      label:
+        Cube keeps an expectation only when it resolves to a section enrollment
+        (inner join to int_assessments__resolved_section_enrollments); the
+        dashboard keeps every expected student
+    call: deliberate
+    reason:
+      Cube's expectations need an ELA section enrollment, so a student with none
+      is not expected in Cube. Those students are the no-ELA-section data
+      quality flag on the student-scoped bridge, which stays out of Cube by
+      design. <10 rows.
+    fingerprints:
+      cube: 85f40c9da63f1ee7a124f0e8c0fe2625faf367d5d1403acd968345fbf9314f6e
+      dashboard: e91dc900b6017dbd56eaad1cd4e26217f44f0721f0f448c5546a510a1fd72ce5
+      explanation: 063d64d0b5c9a58b35f3d2beb6d95930fce80e6628bf87df7884d81c2068f59d
