@@ -14,18 +14,18 @@ with
                 partition by
                     bss.academic_year, bss.student_primary_id, bss.benchmark_period
                 order by
-                    (bss.assessment_grade_int = e.grade_level) desc,
+                    (bss.assessment_grade_int = enr.grade_level) desc,
                     bss.device_date desc,
                     bss.sync_date desc,
                     bss.assessment_grade desc
             ) as rn_sitting,
         from {{ ref("int_amplify__mclass__benchmark_student_summary") }} as bss
         left join
-            {{ ref("int_students__student_enrollments") }} as e
-            on bss.student_primary_id = e.student_number
-            and bss.academic_year = e.academic_year
-            and bss._dbt_source_project = e._dbt_source_project
-            and e.rn_year = 1
+            {{ ref("int_students__student_enrollments") }} as enr
+            on bss.student_primary_id = enr.student_number
+            and bss.academic_year = enr.academic_year
+            and bss._dbt_source_project = enr._dbt_source_project
+            and enr.rn_year = 1
         where
             bss.enrollment_grade = bss.assessment_grade
             and bss.assessment_grade is not null
