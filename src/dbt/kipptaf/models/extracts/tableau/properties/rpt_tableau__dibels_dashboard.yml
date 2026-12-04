@@ -3,11 +3,13 @@ models:
     description: >-
       Amplify DIBELS benchmark and progress-monitoring results, one UNION ALL
       branch per data method -- BM (Benchmark administrations), Internal (the
-      in-house PM goal method) and Aimline (Amplify's per-student aimline). Each
-      branch drives off the enrollment spine crossed with that method's
+      in-house PM goal method) and Aimline (Amplify's per-student aimline). The
+      BM and Aimline branches each read one intermediate that holds the method's
+      rows, tested or not, and add student attributes from the enrollment spine.
+      The Internal branch drives off the enrollment spine crossed with its
       expectation gate, so untested students keep a row, then LEFT JOINs the
-      scores, the participation roster and the method's criteria model. The PM
-      joins name model_type so each method reads only its own rows.
+      scores, the participation roster and the criteria model. Its joins name
+      model_type so it reads only its own rows.
 
       Each row takes one enrollment stint. A tested student takes the stint they
       were enrolled in on the test date. An untested student takes the stint

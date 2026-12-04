@@ -18,6 +18,7 @@ grain hazards that have bitten.
 - Slice on `expected_*`, never on a scores-side column
 - The ELA schedule join: crosswalk, not title search; Miami's two sources
 - A code's standards are sat together, and a warn test guards the rollup
+- The Aimline branch reads one intermediate
 - Filtering PM rows: `assessment_type` and `model_type` say the same thing
 - The OR criteria is spelled NULL, and it is live on history
 - all_assessments changed grain -- every consumer must NAME its model_type
@@ -540,6 +541,27 @@ verdict unknown. That fix is also the point at which `Incomplete Measure` stops
 being dead and becomes the right status value to add, because the aimline null
 would then mean either No Aimline Data or a participation gap.
 
+## The Aimline branch reads one intermediate
+
+The dashboard model's Aimline rows read
+`int_assessments__dibels_aimline_expected_tests`. Change Aimline row logic
+there, not in the dashboard model, which only adds student attributes and the
+section's teacher. The Internal branch still builds its rows inline.
+
+Things to keep when editing the intermediate:
+
+- It reads enrollment live from `int_students__student_enrollments`, as the
+  roster and the Benchmark intermediate do. Do not move it onto the spine.
+- It has no row pick. One PM score per student, round and measure reaches it,
+  because `int_amplify__benchmark_student_summary` keeps one Benchmark sitting
+  per window. If its uniqueness test fails, find the upstream fan-out; do not
+  add a rank here.
+- Its section is the student's primary ELA section at the stint's school, not
+  the resolver's. The Benchmark branch moved to the resolver; whether the PM
+  branches follow is the data model owner's call.
+- After a change, prove the dashboard did not move: build it in dev and compare
+  the row fingerprint with prod, one query per build (last section's method).
+
 ## Filtering PM rows: `assessment_type` and `model_type` say the same thing
 
 On `rpt_tableau__dibels_dashboard`, `assessment_type = 'PM'` is exactly
@@ -724,11 +746,12 @@ group with no `location_key`. The warn `relationships` test on
 
 Models in the family read enrollment from different places:
 
-| Model                                       | Enrollment source                                                     |
-| ------------------------------------------- | --------------------------------------------------------------------- |
-| `rpt_tableau__dibels_dashboard`             | `int_extracts__student_enrollments_subjects`, a table rebuilt nightly |
-| `int_students__dibels_participation_roster` | `int_students__student_enrollments`, a view, read live                |
-| `int_assessments__benchmark_expected_tests` | `int_students__student_enrollments`, read at its 04:00 build          |
+| Model                                            | Enrollment source                                                     |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| `rpt_tableau__dibels_dashboard`                  | `int_extracts__student_enrollments_subjects`, a table rebuilt nightly |
+| `int_students__dibels_participation_roster`      | `int_students__student_enrollments`, a view, read live                |
+| `int_assessments__benchmark_expected_tests`      | `int_students__student_enrollments`, read at its 04:00 build          |
+| `int_assessments__dibels_aimline_expected_tests` | `int_students__student_enrollments`, read at its 04:00 build          |
 
 The spine is built from that same enrollment model through left joins only, with
 no filter on enrollment rows. It reads it through
@@ -746,8 +769,8 @@ What the gap does on the dashboard, until the spine's next rebuild:
 - A student whose stint changed can have rows without a round status and without
   PM verdicts, because both criteria models inner join the roster.
 - A student whose stint start date changed, or who newly enrolled, loses their
-  Benchmark rows: the dashboard joins the intermediate's rows to the spine on
-  `entrydate`.
+  Benchmark and Aimline rows: the dashboard joins each intermediate's rows to
+  the spine on `entrydate`.
 
 When the roster or the intermediate and the dashboard disagree for a handful of
 students, treat it as refresh timing until shown otherwise, and check that
