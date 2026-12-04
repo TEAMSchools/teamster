@@ -74,10 +74,9 @@ models:
         description: >-
           Program enter date (PowerSchool) or group-membership created date
           (Focus).
-      - name: exit_date
+      - name: last_enrolled_date
         description: >-
-          Program exit date (PowerSchool), the first day the assignment no
-          longer applies, or the group's end date (Focus). Null when the
+          The student's last enrolled day in the assignment. Null when the
           assignment has no end.
       - name: rn_assignment_year_desc
         description: >-
@@ -104,7 +103,7 @@ unit_tests:
               'Math' as `subject`,
               'Bucket 2' as bucket,
               date '2026-09-01' as assignment_date,
-              date '2026-10-01' as exit_date,
+              date '2026-10-01' as last_enrolled_date,
               1 as n_active_assignments
           union all
           select
@@ -181,7 +180,7 @@ unit_tests:
           bucket: Bucket 2
           bucket_store: powerschool
           assignment_date: 2026-09-01
-          exit_date: 2026-10-01
+          last_enrolled_date: 2026-10-01
           n_active_assignments: 1
           rn_assignment_year_desc: 2
         - academic_year: 2026
@@ -191,7 +190,7 @@ unit_tests:
           bucket: Bucket 3
           bucket_store: powerschool
           assignment_date: 2026-10-02
-          exit_date: 2099-06-30
+          last_enrolled_date: 2099-06-30
           n_active_assignments: 1
           rn_assignment_year_desc: 1
         - academic_year: 2026
@@ -201,7 +200,7 @@ unit_tests:
           bucket: Bucket 1
           bucket_store: powerschool
           assignment_date: 2026-09-01
-          exit_date: 2099-06-30
+          last_enrolled_date: 2099-06-30
           n_active_assignments: 1
           rn_assignment_year_desc: 1
         - academic_year: 2025
@@ -211,7 +210,7 @@ unit_tests:
           bucket: Bucket 1
           bucket_store: powerschool
           assignment_date: 2024-09-10
-          exit_date: 2025-06-04
+          last_enrolled_date: 2025-06-04
           n_active_assignments: 0
           rn_assignment_year_desc: 1
         - academic_year: 2026
@@ -221,6 +220,6 @@ unit_tests:
           bucket: Bucket 2
           bucket_store: focus
           assignment_date: 2026-09-17
-          exit_date: null
+          last_enrolled_date: null
           n_active_assignments: 1
           rn_assignment_year_desc: 1

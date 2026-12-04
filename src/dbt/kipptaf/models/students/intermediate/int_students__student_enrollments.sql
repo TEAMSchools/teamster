@@ -600,7 +600,7 @@ select
 
     if(
         current_date('{{ var("local_timezone") }}')
-        between tut.enter_date and tut.exit_date,
+        between tut.enter_date and tut.last_enrolled_date,
         true,
         false
     ) as is_tutoring,
@@ -789,7 +789,7 @@ left join
     {{ ref("stg_illuminate__public__students") }} as ill
     on ar.student_number = ill.local_student_id
 left join
-    {{ ref("int_powerschool__spenrollments") }} as tut
+    {{ ref("int_students__program_enrollments") }} as tut
     on ar.studentid = tut.studentid
     and ar.academic_year = tut.academic_year
     and ar._dbt_source_project = tut._dbt_source_project

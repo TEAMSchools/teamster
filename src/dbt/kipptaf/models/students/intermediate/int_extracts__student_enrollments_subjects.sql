@@ -43,7 +43,7 @@ with
 
             if(specprog_name = 'Bucket 2 - ELA', 'Reading', 'Math') as iready_subject,
 
-        from {{ ref("int_powerschool__spenrollments") }}
+        from {{ ref("int_students__program_enrollments") }}
         where
             specprog_name in ('Bucket 2 - ELA', 'Bucket 2 - Math')
             and rn_student_program_year_desc = 1
@@ -151,11 +151,12 @@ with
             right(sp.specprog_name, length(sp.specprog_name) - 5) as discipline,
 
             if(t.abbreviation like 'S%', t.name, 'Year') as mtss_enrollment,
-        from {{ ref("int_powerschool__spenrollments") }} as sp
+        from {{ ref("int_students__program_enrollments") }} as sp
         inner join
             {{ ref("int_students__terms") }} as t
             on sp.enter_date = t.firstday
-            and sp.exit_date = t.lastday
+            -- the program ends on the term's last day as PowerSchool stores it
+            and date_add(sp.last_enrolled_date, interval 1 day) = t.lastday
             and sp.academic_year = t.academic_year
             and sp._dbt_source_project = t._dbt_source_project
             and t.schoolid = 0

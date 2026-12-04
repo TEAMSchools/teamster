@@ -114,15 +114,19 @@ with
             _dbt_source_project,
             enter_date,
 
-            -- exit before entry is a blank exit date (stored as 1900-01-01) or a
-            -- typo; treat it as still open
-            if(exit_date < enter_date, null, exit_date) as exit_date_or_open,
+            -- an end before the day before entry is a blank exit date (stored as
+            -- 1900-01-01) or a typo; treat it as still open
+            if(
+                last_enrolled_date < date_sub(enter_date, interval 1 day),
+                null,
+                last_enrolled_date
+            ) as last_enrolled_date_or_open,
 
             least(
                 current_date('{{ var("local_timezone") }}'),
                 date(academic_year + 1, 6, 30)
             ) as as_of_date,
-        from {{ ref("int_powerschool__spenrollments") }}
+        from {{ ref("int_students__program_enrollments") }}
         where specprog_name = 'High School Honors Program'
     ),
 
@@ -139,7 +143,10 @@ with
         from hs_honors_dated
         where
             enter_date <= as_of_date
-            and (exit_date_or_open is null or exit_date_or_open >= as_of_date)
+            and (
+                last_enrolled_date_or_open is null
+                or last_enrolled_date_or_open >= as_of_date
+            )
     )
 
 select
@@ -264,7 +271,6 @@ select
     mt.territory,
 
     hi.enter_date as home_instruction_enter_date,
-    hi.exit_date as home_instruction_exit_date,
     hi.sp_comment as home_instruction_sp_comment,
 
     hos.head_of_school_preferred_name_lastfirst as hos,
@@ -308,6 +314,8 @@ select
     || '-'
     || right(cast(e.academic_year + 1 as string), 2) as academic_year_display,
 
+    -- the home instruction extracts expect the day after the last enrolled day
+    date_add(hi.last_enrolled_date, interval 1 day) as home_instruction_exit_date,
     if(ovg.fafsa_opt_out is not null, 'Yes', 'No') as overgrad_fafsa_opt_out,
 
     if(
@@ -344,14 +352,14 @@ select
 
     if(
         current_date('{{ var("local_timezone") }}')
-        between cs.enter_date and cs.exit_date,
+        between cs.enter_date and cs.last_enrolled_date,
         1,
         null
     ) as is_counseling_services,
 
     if(
         current_date('{{ var("local_timezone") }}')
-        between ath.enter_date and ath.exit_date,
+        between ath.enter_date and ath.last_enrolled_date,
         1,
         null
     ) as is_student_athlete,
@@ -513,21 +521,21 @@ left join
     and e._dbt_source_project = mt._dbt_source_project
     and mt.rn_territory = 1
 left join
-    {{ ref("int_powerschool__spenrollments") }} as cs
+    {{ ref("int_students__program_enrollments") }} as cs
     on e.studentid = cs.studentid
     and e.academic_year = cs.academic_year
     and e._dbt_source_project = cs._dbt_source_project
     and cs.specprog_name = 'Counseling Services'
     and cs.rn_student_program_year_desc = 1
 left join
-    {{ ref("int_powerschool__spenrollments") }} as ath
+    {{ ref("int_students__program_enrollments") }} as ath
     on e.studentid = ath.studentid
     and e.academic_year = ath.academic_year
     and e._dbt_source_project = ath._dbt_source_project
     and ath.specprog_name = 'Student Athlete'
     and ath.rn_student_program_year_desc = 1
 left join
-    {{ ref("int_powerschool__spenrollments") }} as hi
+    {{ ref("int_students__program_enrollments") }} as hi
     on e.studentid = hi.studentid
     and e.academic_year = hi.academic_year
     and e._dbt_source_project = hi._dbt_source_project

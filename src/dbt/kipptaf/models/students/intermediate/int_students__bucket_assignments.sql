@@ -7,7 +7,7 @@ with
             p.`subject`,
             p.bucket,
             p.assignment_date,
-            p.exit_date,
+            p.last_enrolled_date,
             p.n_active_assignments,
 
             'powerschool' as bucket_store,
@@ -28,7 +28,8 @@ with
             `subject`,
             bucket,
             assignment_date,
-            exit_date,
+            -- treats the Focus end as the day after, as the bucket dimension did
+            date_sub(exit_date, interval 1 day) as last_enrolled_date,
             n_active_assignments,
 
             'focus' as bucket_store,
@@ -43,7 +44,7 @@ select
     bucket,
     bucket_store,
     assignment_date,
-    exit_date,
+    last_enrolled_date,
     n_active_assignments,
 
     row_number() over (
