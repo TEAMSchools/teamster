@@ -86,6 +86,11 @@ models:
       - name: job_function
         data_type: string
         description: Job function of the work assignment during this period.
+      - name: job_function_code
+        data_type: string
+        description: >-
+          Stable code for the job function (for example TEACH), unchanged when
+          the display name is renamed.
       - name: worker_type
         data_type: string
         description: ADP worker type display name (e.g. Regular, Temporary).

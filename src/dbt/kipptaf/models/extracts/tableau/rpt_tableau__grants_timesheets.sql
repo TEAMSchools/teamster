@@ -36,6 +36,7 @@ select
     -- ADP job versions before 2025 carry no job function; the assignment's
     -- current job stands in for the missing value
     coalesce(h.job_function, j.job_function_description) as job_function,
+    coalesce(h.job_function_code, j.job_function_code) as job_function_code,
 
     f.staff_work_history_key is not null as is_staff_matched,
 from {{ ref("fct_grants_timesheet_forms") }} as f
