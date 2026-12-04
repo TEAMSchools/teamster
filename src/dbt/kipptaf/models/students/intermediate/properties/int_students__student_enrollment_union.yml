@@ -56,10 +56,12 @@ models:
           Last day of the enrollment stint, or null while the stint is open.
       - name: exitdate_clipped
         description: >-
-          Exitdate cut back to the next stint's entrydate when a student's two
-          stints overlap, so a date falls in at most one stint. Use it as the
-          exclusive end of a date-range join. For Miami it equals exitdate,
-          because Focus already ends each stint before the next one starts.
+          Exitdate cut back to the next stint's entrydate when the next stint
+          starts before this one ends, so a date falls in at most one stint. A
+          stint nested inside a longer one also ends the longer one early, so
+          days after the nested stint fall in no stint. Use it as the exclusive
+          end of a date-range join. For Miami it equals exitdate, because Focus
+          already ends each stint before the next one starts.
       - name: schoolid
         description: >-
           Network school number. For Miami, resolved from Focus's internal

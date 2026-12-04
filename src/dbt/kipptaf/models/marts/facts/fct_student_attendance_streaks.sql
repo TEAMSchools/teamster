@@ -1,32 +1,3 @@
-with
-    -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
-    enrollments_raw as (
-        select
-            student_number,
-            academic_year,
-            entrydate,
-            exitdate,
-            exitdate_clipped,
-            _dbt_source_relation,
-            _dbt_source_project,
-        from {{ ref("int_students__student_enrollment_union") }}
-    ),
-
-    -- Stints sharing an entrydate hash to one student_enrollment_key, so the
-    -- dedupe keeps the longest. The source test
-    -- int_powerschool__ps_enrollment_all__unique_student_entrydate flags them.
-    -- Stints with different entrydates can still overlap, so the join below
-    -- ends each at exitdate_clipped, the next stint's entrydate.
-    enrollments as (
-        {{
-            dbt_utils.deduplicate(
-                relation="enrollments_raw",
-                partition_by="student_number, academic_year, entrydate, _dbt_source_project",
-                order_by="exitdate desc",
-            )
-        }}
-    )
-
 select
     {{ dbt_utils.generate_surrogate_key(["st.streak_id", "st._dbt_source_project"]) }}
     as student_attendance_streak_key,
@@ -51,7 +22,7 @@ select
     st.streak_length_calendar,
 from {{ ref("int_students__attendance_streak") }} as st
 inner join
-    enrollments as enr
+    {{ ref("int_students__student_enrollment_union") }} as enr
     on st.student_number = enr.student_number
     and st.academic_year = enr.academic_year
     and st.streak_start_date >= enr.entrydate
