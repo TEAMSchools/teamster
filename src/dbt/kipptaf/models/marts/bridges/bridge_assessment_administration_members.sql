@@ -4,7 +4,7 @@ with
             a.source,
             a.assessment_id as member_assessment_id,
             a.module_code,
-            a.academic_year,
+            a.academic_year_clean as academic_year,
 
             rg.region,
             rg.canonical_assessment_id,

@@ -11,7 +11,7 @@ with
             sc.canonical_assessment_id,
 
             a.module_code,
-            a.academic_year,
+            a.academic_year_clean as academic_year,
 
             c.administered_date as canonical_administered_at,
 
