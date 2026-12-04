@@ -6,8 +6,8 @@ with
             schoolid,
             academic_year,
             entrydate,
-            exitdate,
-        from {{ ref("int_students__student_enrollment_union") }}
+            last_enrolled_date,
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
@@ -32,7 +32,7 @@ with
 
             (
                 cc.cc_dateenrolled >= enr.entrydate
-                and cc.cc_dateenrolled < enr.exitdate
+                and cc.cc_dateenrolled <= enr.last_enrolled_date
             ) as is_covering,
         from {{ ref("int_students__course_enrollments") }} as cc
         -- alumni placeholder rows (enroll_status=3) have NULL entrydate/exitdate
@@ -69,7 +69,7 @@ with
             and cc.cc_academic_year = enr.academic_year
             and cc._dbt_source_project = enr._dbt_source_project
             and cc.exit_date > enr.entrydate
-            and cc.cc_dateenrolled < enr.exitdate
+            and cc.cc_dateenrolled <= enr.last_enrolled_date
     ),
 
     enrollment_resolved as (

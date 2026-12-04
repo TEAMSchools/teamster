@@ -21,8 +21,8 @@ with
             academic_year,
             student_number,
             entrydate,
-            exitdate,
-        from {{ ref("int_students__student_enrollment_union") }}
+            last_enrolled_date,
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     reporting_terms as (
@@ -117,7 +117,7 @@ inner join
     -- has no Focus equivalent, and the swap is 1:1 for all 3 NJ regions.
     and ce.cc_academic_year = enr.academic_year
     and asg.duedate >= enr.entrydate
-    and asg.duedate < enr.exitdate
+    and asg.duedate <= enr.last_enrolled_date
     and ce._dbt_source_project = enr._dbt_source_project
 left join
     reporting_terms as rt

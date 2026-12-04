@@ -5,10 +5,10 @@ with
             student_number,
             academic_year,
             entrydate,
-            exitdate,
+            last_enrolled_date,
             _dbt_source_relation,
             _dbt_source_project,
-        from {{ ref("int_students__student_enrollment_union") }}
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     -- Stints sharing an entrydate hash to one student_enrollment_key, so the
@@ -21,7 +21,7 @@ with
             dbt_utils.deduplicate(
                 relation="enrollments_raw",
                 partition_by="student_number, academic_year, entrydate, _dbt_source_project",
-                order_by="exitdate desc",
+                order_by="last_enrolled_date desc",
             )
         }}
     )
@@ -54,5 +54,5 @@ inner join
     on st.student_number = enr.student_number
     and st.academic_year = enr.academic_year
     and st.streak_start_date >= enr.entrydate
-    and st.streak_start_date < enr.exitdate
+    and st.streak_start_date <= enr.last_enrolled_date
     and st._dbt_source_project = enr._dbt_source_project

@@ -6,11 +6,8 @@ with
             academic_year,
             entrydate,
 
-            -- exitdate is the first day after the stint
-            coalesce(
-                date_sub(exitdate, interval 1 day), cast('9999-12-31' as date)
-            ) as enrollment_end,
-        from {{ ref("int_students__student_enrollment_union") }}
+            coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
+        from {{ ref("int_students__student_enrollments") }}
         -- graduate placeholder rows have no entry date
         where entrydate is not null
     ),

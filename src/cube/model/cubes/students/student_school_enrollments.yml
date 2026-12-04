@@ -110,7 +110,7 @@ cubes:
         public: true
 
       - name: exit_date
-        sql: CAST(exit_date_key AS TIMESTAMP)
+        sql: CAST(last_enrolled_date_key AS TIMESTAMP)
         type: time
         public: true
 

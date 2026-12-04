@@ -3,16 +3,16 @@ models:
     description: >-
       Student enrollment dimension. One row per student x school x academic year
       enrollment record. Each re-enrollment within a year is a distinct record
-      identified by entrydate. Entry and exit dates bound each enrollment
-      period. FK to dim_students, dim_locations, and dim_dates (role-playing via
-      entry_date_key and exit_date_key).
+      identified by entrydate. The entry date and the last enrolled day bound
+      each enrollment period. FK to dim_students, dim_locations, and dim_dates
+      (role-playing via entry_date_key and last_enrolled_date_key).
     columns:
       - name: student_enrollment_key
         data_type: string
         description: >-
           Surrogate key derived from student_number, _dbt_source_project,
           academic_year, and entrydate. Primary key for this dimension — matches
-          the uniqueness grain on int_students__student_enrollment_union.
+          the uniqueness grain on int_students__student_enrollments.
         constraints:
           - type: primary_key
             warn_unsupported: false
@@ -68,19 +68,14 @@ models:
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
-      - name: exit_date_key
+      - name: last_enrolled_date_key
         data_type: date
         description: >-
-          The date the student exited for the current/last enrollment. This is
-          the day after a student-attended class. For example, if the last day
-          the student is in school is a Wednesday, Thursdayis the exit day.
-          Indexed.
-
+          The student's last enrolled day in this enrollment.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: exitdate
+            source_model: int_students__student_enrollments
+            source_column: last_enrolled_date
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -145,31 +140,11 @@ unit_tests:
     description:
       The latest-enrollment flag skips a graduate placeholder stint and marks
       the lower grade for a student moved back a grade. The middle school flag
-      marks the latest middle school stint only, and a stint missing from the
-      ranked enrollments gets FALSE for both.
+      marks the latest middle school stint only, and a stint with no rank gets
+      FALSE for both. The last enrolled date passes through, null on a graduate
+      placeholder and June 30 on a Focus stint still open.
     model: dim_student_enrollments
     given:
-      - input: ref('int_students__student_enrollment_union')
-        format: sql
-        rows: |
-          select
-            1001 as student_number,
-            'kippnewark' as _dbt_source_project,
-            2022 as academic_year,
-            date '2022-09-01' as entrydate,
-            date '2023-06-30' as exitdate,
-            100 as schoolid,
-            8 as grade_level,
-            cast(null as int64) as cohort_primary,
-            cast(null as bool) as is_retained_year,
-            cast(null as int64) as year_in_network
-          union all select 1001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-15', 300, 12, null, null, null
-          union all select 1001, 'kippnewark', 2027, date '2027-06-16', date '2027-06-16', 999999, 99, null, null, null
-          union all select 1002, 'kippnewark', 2025, date '2025-09-01', date '2026-06-30', 100, 6, null, null, null
-          union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-30', 400, 5, null, null, null
-          union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-30', 200, 7, null, null, null
-      - input: ref('int_students__schools')
-        rows: []
       - input: ref('int_students__student_enrollments')
         format: sql
         rows: |
@@ -178,37 +153,57 @@ unit_tests:
             'kippnewark' as _dbt_source_project,
             2022 as academic_year,
             date '2022-09-01' as entrydate,
+            date '2023-06-29' as last_enrolled_date,
             100 as schoolid,
+            8 as grade_level,
+            cast(null as int64) as cohort_primary,
+            cast(null as bool) as is_retained_year,
+            cast(null as int64) as year_in_network,
             'MS' as school_level,
             2 as rn_undergrad,
             1 as rn_school_level
-          union all select 1001, 'kippnewark', 2026, date '2026-09-01', 300, 'HS', 1, 1
-          union all select 1001, 'kippnewark', 2027, date '2027-06-16', 999999, cast(null as string), null, 1
-          union all select 1002, 'kippnewark', 2025, date '2025-09-01', 100, 'MS', 2, 1
-          union all select 1002, 'kippnewark', 2026, date '2026-09-01', 400, 'ES', 1, 1
+          union all select 1001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-14', 300, 12, null, null, null, 'HS', 1, 1
+          union all select 1001, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, 1
+          union all select 1002, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 100, 6, null, null, null, 'MS', 2, 1
+          union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-29', 400, 5, null, null, null, 'ES', 1, 1
+          union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 200, 7, null, null, null, cast(null as string), null, null
+          union all select 8400001, 'kippmiami', 2025, date '2025-08-11', date '2026-06-30', 500, 3, null, null, null, 'ES', 1, null
+      - input: ref('int_students__schools')
+        rows: []
     expect:
       rows:
         - academic_year: 2022
           grade_level: 8
+          last_enrolled_date_key: 2023-06-29
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: true
         - academic_year: 2026
           grade_level: 12
+          last_enrolled_date_key: 2027-06-14
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
         - academic_year: 2027
           grade_level: 99
+          last_enrolled_date_key: null
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: false
         - academic_year: 2025
           grade_level: 6
+          last_enrolled_date_key: 2026-06-29
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: true
         - academic_year: 2026
           grade_level: 5
+          last_enrolled_date_key: 2027-06-29
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
         - academic_year: 2025
           grade_level: 7
+          last_enrolled_date_key: 2026-06-29
           is_latest_enrollment: false
+          is_latest_middle_school_enrollment: false
+        - academic_year: 2025
+          grade_level: 3
+          last_enrolled_date_key: 2026-06-30
+          is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
