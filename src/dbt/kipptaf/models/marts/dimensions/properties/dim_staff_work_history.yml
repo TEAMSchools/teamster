@@ -83,6 +83,9 @@ models:
       - name: job_code
         data_type: string
         description: Job code for the work assignment during this period.
+      - name: job_function
+        data_type: string
+        description: Job function of the work assignment during this period.
       - name: worker_type
         data_type: string
         description: ADP worker type display name (e.g. Regular, Temporary).
