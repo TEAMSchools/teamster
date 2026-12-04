@@ -1,10 +1,10 @@
 models:
   - name: int_people__grants_timesheet_forms
     description: >-
-      One row per federal grants timesheet form sent through DocuSign, joined to
-      the staff roster for both signers. Derives who each form is waiting on. A
-      signer whose email matches no roster row keeps null roster columns, and
-      the signer's email stands in for the name.
+      One row per federal grants timesheet form sent through DocuSign. Resolves
+      each signer's email to an employee number through the staff roster,
+      records the local send date, and derives who each form is waiting on. A
+      signer whose email matches no roster row has a null employee number.
     columns:
       - name: envelope_id
         data_type: string
@@ -63,95 +63,6 @@ models:
       - name: sent_date
         data_type: date
         description: Local calendar date the form was sent.
-      - name: staff_full_name
-        data_type: string
-        description: Staff signer's formatted name from the roster.
-        config:
-          meta:
-            contains_pii: true
-      - name: home_business_unit_name
-        data_type: string
-        description: Staff signer's home legal entity name from the roster.
-      - name: home_department_name
-        data_type: string
-        description: Staff signer's home department.
-      - name: job_function
-        data_type: string
-        description: Staff signer's job function.
-      - name: job_title
-        data_type: string
-        description: Staff signer's job title.
-      - name: mail
-        data_type: string
-        description: Staff signer's roster email.
-        config:
-          meta:
-            contains_pii: true
-      - name: user_principal_name
-        data_type: string
-        description: Staff signer's user principal name.
-        config:
-          meta:
-            contains_pii: true
-      - name: sam_account_name
-        data_type: string
-        description: Staff signer's Active Directory account name.
-        config:
-          meta:
-            contains_pii: true
-      - name: reports_to_mail
-        data_type: string
-        description: Email of the staff signer's manager.
-        config:
-          meta:
-            contains_pii: true
-      - name: reports_to_sam_account_name
-        data_type: string
-        description:
-          Active Directory account name of the staff signer's manager.
-        config:
-          meta:
-            contains_pii: true
-      - name: location_clean_name
-        data_type: string
-        description:
-          Staff signer's canonical location from the location crosswalk.
-      - name: campus_name
-        data_type: string
-        description: Campus of the staff signer's location.
-      - name: approver_full_name
-        data_type: string
-        description: Approver's formatted name from the roster.
-        config:
-          meta:
-            contains_pii: true
-      - name: approver_mail
-        data_type: string
-        description: Approver's roster email.
-        config:
-          meta:
-            contains_pii: true
-      - name: approver_sam_account_name
-        data_type: string
-        description: Approver's Active Directory account name.
-        config:
-          meta:
-            contains_pii: true
-      - name: staff_display_name
-        data_type: string
-        description: Staff signer's roster name, or the email when unmatched.
-        config:
-          meta:
-            contains_pii: true
-      - name: approver_display_name
-        data_type: string
-        description: Approver's roster name, or the email when unmatched.
-        config:
-          meta:
-            contains_pii: true
-      - name: is_staff_matched
-        data_type: boolean
-        description: True when the staff signer's email matched a roster row.
       - name: pending_with
         data_type: string
         description: >-
@@ -162,8 +73,8 @@ models:
 unit_tests:
   - name: int_people__grants_timesheet_forms__pending_with
     description: >-
-      Derives who a form is waiting on in each signing state, and falls back to
-      the signer's email when it matches no roster row.
+      Derives who a form is waiting on in each signing state, resolves each
+      signer to an employee number or null, and dates the send in local time.
     model: int_people__grants_timesheet_forms
     given:
       - input: ref("stg_google_sheets__docusign__status_feed")
@@ -201,19 +112,8 @@ unit_tests:
         rows:
           - mail: s1@kippnj.org
             employee_number: 101
-            formatted_name: Staff One
-            home_work_location_name: Test Location
-            home_business_unit_name: TEAM
           - mail: a1@kippnj.org
             employee_number: 201
-            formatted_name: Approver One
-            home_work_location_name: Test Location
-            home_business_unit_name: TEAM
-      - input: ref("int_people__location_crosswalk")
-        rows:
-          - location_name: Test Location
-            location_clean_name: Test Clean Location
-            campus_name: Test Campus
     expect:
       rows:
         - envelope_id: p_done
@@ -221,70 +121,38 @@ unit_tests:
           approver_employee_number: 201
           sent_date: 2025-11-01
           pending_with: null
-          is_staff_matched: true
-          staff_display_name: Staff One
-          approver_display_name: Approver One
-          location_clean_name: Test Clean Location
         - envelope_id: p_void
           staff_employee_number: 101
           approver_employee_number: 201
           sent_date: 2025-11-01
           pending_with: null
-          is_staff_matched: true
-          staff_display_name: Staff One
-          approver_display_name: Approver One
-          location_clean_name: Test Clean Location
         - envelope_id: p_staff
           staff_employee_number: 101
           approver_employee_number: 201
           sent_date: 2025-10-31
           pending_with: staff
-          is_staff_matched: true
-          staff_display_name: Staff One
-          approver_display_name: Approver One
-          location_clean_name: Test Clean Location
         - envelope_id: p_approver
           staff_employee_number: 101
           approver_employee_number: 201
           sent_date: 2025-11-01
           pending_with: approver
-          is_staff_matched: true
-          staff_display_name: Staff One
-          approver_display_name: Approver One
-          location_clean_name: Test Clean Location
         - envelope_id: p_single
           staff_employee_number: 101
           approver_employee_number: null
           sent_date: 2025-11-01
           pending_with: staff
-          is_staff_matched: true
-          staff_display_name: Staff One
-          approver_display_name: null
-          location_clean_name: Test Clean Location
         - envelope_id: p_blank
           staff_employee_number: null
           approver_employee_number: null
           sent_date: 2025-11-01
           pending_with: staff
-          is_staff_matched: false
-          staff_display_name: null
-          approver_display_name: null
-          location_clean_name: null
         - envelope_id: p_unknown
           staff_employee_number: null
           approver_employee_number: 201
           sent_date: 2025-11-01
           pending_with: staff
-          is_staff_matched: false
-          staff_display_name: unknown@kippnj.org
-          approver_display_name: Approver One
-          location_clean_name: null
         - envelope_id: p_legacy
           staff_employee_number: 101
           approver_employee_number: 201
           sent_date: 2025-11-01
           pending_with: null
-          is_staff_matched: true
-          staff_display_name: Staff One
-          approver_display_name: Approver One
-          location_clean_name: Test Clean Location
