@@ -26,6 +26,24 @@ select
 
     coalesce(njs.gifted_and_talented, suf.gifted_and_talented, 'N') != 'N' as is_gifted,
 
+    -- pathway code M: the IEP exempts the student; they meet the requirement
+    -- through the DLM alternate assessment
+    case
+        when s.region = 'Miami'
+        then cast(null as boolean)
+        when njs.graduation_pathway_ela = 'M'
+        then true
+        else false
+    end as is_graduation_iep_exempt_ela,
+
+    case
+        when s.region = 'Miami'
+        then cast(null as boolean)
+        when njs.graduation_pathway_math = 'M'
+        then true
+        else false
+    end as is_graduation_iep_exempt_math,
+
     case
         when s.ethnicity = 'B'
         then 'Black/African American'
