@@ -2,12 +2,12 @@ models:
   - name: rpt_ignite__course_level
     description:
       Table 2 of the IGNITE R2I evaluation submission to Mathematica. One row
-      per student per course, restricted to English, Math, Science and History
-      as the data request specifies, for grades 9-12 across the two academic
-      years in scope. Column names deliberately mirror Mathematica's template
-      rather than this project's conventions, because the file is pasted
-      straight into their workbook. Carries no student or state identifier —
-      students appear only under the masked `stu_id` from
+      per student per PowerSchool section (`classid`), restricted to English,
+      Math, Science and History as the data request specifies, for grades 9-12
+      across the two academic years in scope. Column names deliberately mirror
+      Mathematica's template rather than this project's conventions, because the
+      file is pasted straight into their workbook. Carries no student or state
+      identifier — students appear only under the masked `stu_id` from
       `int_ignite__student_id_crosswalk`.
     config:
       meta:
@@ -18,8 +18,7 @@ models:
             combination_of_columns:
               - stu_id
               - school_year
-              - course_number
-              - section_number
+              - classid
           config:
             severity: error
     columns:
