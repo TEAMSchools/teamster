@@ -1,0 +1,160 @@
+view: student_assessment_goals_view
+fact: kipptaf_marts.fct_assessment_goals
+
+shared:
+  mobility: &mobility
+    confirmed: true
+    rebuild_check: null
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 0
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      # The plain fields the copy's rows show; named here so the rows map.
+      School Name: { dashboard: school, cube: abbreviation }
+      Expected Test: { dashboard: expected_test, cube: administration_period }
+      Grade Level: { dashboard: grade_level, cube: grade_level }
+    defaults:
+      Academic Year: 2026
+    cuts: []
+    # The sheet's hidden Assessment Type and Model Type filters keep Benchmark
+    # rows; the rebuild check confirms these values.
+    dashboard_filters:
+      - { dashboard: assessment_type, values: [Benchmark] }
+      - { dashboard: model_type, values: [BM] }
+
+comparisons:
+  - id: sum_students_needed__mobility_school
+    <<: *mobility
+    measure: sum_students_needed
+    sheet: Region Overview BM - Admin Benchmark Student Mobility Report - School
+    sheet_field: N Admin Season School GL At Above Expected
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: expected_test, cube: administration_period }
+      - { dashboard: grade_level, cube: grade_level }
+    # The rows hold copies of school and grade, and a "BOY to MOY" label calc;
+    # the copy shows the plain fields instead. The saved Region filter and the
+    # School/Region selector are cleared so every goal is checked.
+    shelves:
+      drop: ["School  ", Benchmark Season, "Grade Level "]
+      add: { rows: [School Name, Expected Test, Grade Level] }
+      clear_filters:
+        [
+          Region,
+          Benchmark Season,
+          Admin Benchmark Tracker Selector,
+          Measure Names,
+        ]
+    scope:
+      - { cube: goal_level, values: [school] }
+      - { cube: student_group, values: [All Students] }
+    sheet_query: AVG(n_admin_season_school_gl_at_above_expected)
+    rebuild_check:
+      fingerprint: 43a192bac69b070f376f86f8f31732dba183938b4f37ced7c49105ab3e885ce1
+      cells: 270
+      matched_at: "2026-12-04T02:33:12.388441+00:00"
+      workbook_updated_at: "2026-12-03T10:12:55+00:00"
+      sheet_query_fingerprint: 35d17f97b52a9d1e48245283d8a1a0aff4d6af311165e25c37b61202df3db7a1
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - "School  "
+          - Benchmark Season
+          - "Grade Level "
+        clear_filters:
+          - Region
+          - Benchmark Season
+          - Admin Benchmark Tracker Selector
+          - Measure Names
+        add:
+          rows:
+            - School Name
+            - Expected Test
+            - Grade Level
+      missing_cuts: []
+      missing_filters:
+        - Admin Benchmark Tracker Selector
+        - Assessment Type
+        - Benchmark Season
+        - Model Type
+        - Region
+        - "School  "
+      restricting_filters:
+        - Assessment Type
+        - Model Type
+      filter_notes:
+        Admin Benchmark Tracker Selector:
+          display switch on Admin Benchmark Tracker Selector Parameter
+        "School  ": copy of School Name
+      missing_columns:
+        Model Type: model_type
+        Region: region
+        Assessment Type: assessment_type
+
+  - id: sum_students_needed__mobility_region
+    <<: *mobility
+    measure: sum_students_needed
+    sheet: Region Overview BM - Admin Benchmark Student Mobility Report - Region
+    sheet_field: N Admin Season Region GL At Above Expected
+    dims:
+      - { dashboard: region, cube: region_name }
+      - { dashboard: expected_test, cube: administration_period }
+      - { dashboard: grade_level, cube: grade_level }
+    shelves:
+      drop: [Benchmark Season, "Grade Level "]
+      add: { rows: [Expected Test, Grade Level] }
+      clear_filters:
+        [
+          Region,
+          Benchmark Season,
+          Admin Benchmark Tracker Selector,
+          Measure Names,
+        ]
+    scope:
+      - { cube: goal_level, values: [region] }
+      - { cube: student_group, values: [All Students] }
+    sheet_query: AVG(n_admin_season_region_gl_at_above_expected)
+    rebuild_check:
+      fingerprint: c351326fb4b79948c8225f944130afb5c68cbc8507b74f6a35f7d2c6a19156b8
+      cells: 108
+      matched_at: "2026-12-04T02:34:25.417313+00:00"
+      workbook_updated_at: "2026-12-03T10:12:55+00:00"
+      sheet_query_fingerprint: 46e61792883c7706a54a1249b183b3ff3d4cb92a85b500c03536d08594c466ad
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Benchmark Season
+          - "Grade Level "
+        clear_filters:
+          - Region
+          - Benchmark Season
+          - Admin Benchmark Tracker Selector
+          - Measure Names
+        add:
+          rows:
+            - Expected Test
+            - Grade Level
+      missing_cuts: []
+      missing_filters:
+        - Admin Benchmark Tracker Selector
+        - Assessment Type
+        - Benchmark Season
+        - Model Type
+      restricting_filters:
+        - Assessment Type
+        - Model Type
+      filter_notes:
+        Admin Benchmark Tracker Selector:
+          display switch on Admin Benchmark Tracker Selector Parameter
+      missing_columns:
+        Model Type: model_type
+        Assessment Type: assessment_type
