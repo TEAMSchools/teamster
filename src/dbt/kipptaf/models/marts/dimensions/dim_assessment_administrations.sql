@@ -147,18 +147,19 @@ with
         from {{ ref("int_assessments__benchmark_expected_tests") }}
     ),
 
-    -- grain projection, not dup-masking
-    -- one start and end date per (academic_year, window, _dbt_source_project):
-    -- every expected row of a window carries the same dates
+    -- one row per (academic_year, window, _dbt_source_project), whatever the
+    -- sheets hold: the earliest start and latest end, so a measure row with
+    -- other or missing dates cannot split the window
     dibels_window_dates as (
-        select distinct
+        select
             academic_year,
             _dbt_source_project,
-
             expected_test as administration_period,
-            expected_start_date as window_start_date,
-            expected_end_date as window_end_date,
+
+            min(expected_start_date) as window_start_date,
+            max(expected_end_date) as window_end_date,
         from {{ ref("int_assessments__benchmark_expected_tests") }}
+        group by academic_year, _dbt_source_project, expected_test
     ),
 
     dibels_administrations as (
