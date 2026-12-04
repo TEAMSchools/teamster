@@ -16,28 +16,13 @@ models:
       on every row. The score and goal columns are null when the measure was not
       sat, and the status columns read Not Tested.
 
-      One PM score can sit in the scores model under two grades. The row keeps
-      the one at the enrolled grade. A row that repeats for any other reason is
-      kept, so the uniqueness test fails on it. The round and season columns are
-      worked out before that pick, so measure_standard_round_verdicts counts
-      such a score twice.
-
-      This model carries the same logic as the Aimline branch of
-      rpt_tableau__dibels_dashboard, and a test compares the two. A change to
-      either side's Aimline logic must be made to both.
+      The Aimline rows of rpt_tableau__dibels_dashboard read this model.
     config:
       materialized: table
       meta:
-        standard_exempt:
-          A5: >-
-            Owner's rule for a PM score held under 2 grades -- the row at the
-            enrolled grade wins
         dagster:
-          # A nightly build after the enrollment spine's rebuild and ahead of
-          # the Literacy Dashboard's refresh, so the comparison test runs on
-          # every build. Those schedules live in
-          # int_extracts__student_enrollments_subjects.yml and
-          # models/exposures/tableau.yml. Not ahead of
+          # A nightly build ahead of the Literacy Dashboard's refresh, whose
+          # schedule lives in models/exposures/tableau.yml. Not ahead of
           # int_students__course_enrollments' own tick either, or is_scheduled
           # lags the dashboard by a build.
           automation_condition:
@@ -90,6 +75,8 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: expected_grade_level_int
+        description: Expected grade as a number, K as 0.
       - name: expected_test
         description: >-
           The PM season the measure was expected in, such as BOY->MOY. Part of
@@ -154,6 +141,49 @@ models:
             contains_pii: true
       - name: measure_standard_score
         description: Score on the measure standard. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level
+        description: >-
+          Benchmark level of the score. PM carries none, so NA when sat and null
+          when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level_int
+        description: Benchmark level as a number. PM carries none, so null.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_percentile
+        description: National percentile. PM carries none, so null.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_semester_growth
+        description: >-
+          Semester growth label. PM carries none, so NA when sat and null when
+          not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_year_growth
+        description: >-
+          Year growth label. PM carries none, so NA when sat and null when not
+          sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_start_date
+        description: >-
+          First day of the round's window on the score row. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_end_date
+        description: >-
+          Last day of the round's window on the score row. Null when not sat.
         config:
           meta:
             contains_pii: true
@@ -368,6 +398,11 @@ models:
             contains_pii: true
       - name: completed_test_round
         description: True when the student sat every expected measure.
+        config:
+          meta:
+            contains_pii: true
+      - name: completed_test_round_int
+        description: 1 when the student sat every expected measure, otherwise 0.
         config:
           meta:
             contains_pii: true

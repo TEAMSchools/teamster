@@ -8,12 +8,12 @@ with
             exitdate,
             region,
             schoolid,
-            school,
             grade_level,
-        from {{ ref("int_extracts__student_enrollments_subjects") }}
+
+            school_abbreviation as school,
+        from {{ ref("int_students__student_enrollments") }}
         where
-            iready_subject = 'Reading'
-            and is_self_contained is not true
+            is_self_contained is not true
             and not is_out_of_district
             and enroll_status in (0, 2, 3)
     ),
@@ -99,8 +99,6 @@ with
             expected_measure_standard
     ),
 
-    -- the windows run before the pick, so a repeated score row counts in them
-    -- as it does on the dashboard model
     sittings as (
         select
             s.academic_year,
@@ -135,6 +133,13 @@ with
             a.measure_name_code,
             a.measure_standard,
             a.measure_standard_score,
+            a.measure_standard_level,
+            a.measure_standard_level_int,
+            a.measure_percentile,
+            a.measure_semester_growth,
+            a.measure_year_growth,
+            a.start_date as assessment_start_date,
+            a.end_date as assessment_end_date,
 
             pm.aimline_value_by_date as goal,
             pm.aimline_season_student_goal,
@@ -257,22 +262,6 @@ with
                 order by e.round_number
                 rows between unbounded preceding and unbounded following
             ) as measure_standard_round_verdicts,
-
-            -- one PM score can sit under two grades; the row at the enrolled
-            -- grade wins. rank, not row_number: rows that repeat for any other
-            -- reason tie at 1 and reach the grain test
-            rank() over (
-                partition by
-                    s.academic_year,
-                    s.student_number,
-                    e.admin_season,
-                    e.round_number,
-                    e.expected_measure_standard
-                order by
-                    if(a.assessment_grade_int = s.grade_level, 1, 0) desc,
-                    a.client_date desc,
-                    a.assessment_grade_int desc
-            ) as rn_sitting,
         from enrollments as s
         inner join
             {{ ref("int_amplify__benchmark_student_summary") }} as r
@@ -328,6 +317,7 @@ select
     t.schoolid,
     t.school,
     t.grade_level,
+    t.expected_grade_level_int,
     t.expected_test,
     t.expected_round_number,
     t.expected_measure_standard,
@@ -346,6 +336,13 @@ select
     t.measure_name_code,
     t.measure_standard,
     t.measure_standard_score,
+    t.measure_standard_level,
+    t.measure_standard_level_int,
+    t.measure_percentile,
+    t.measure_semester_growth,
+    t.measure_year_growth,
+    t.assessment_start_date,
+    t.assessment_end_date,
     t.boy_composite,
     t.moy_composite,
     t.eoy_composite,
@@ -379,6 +376,7 @@ select
     rs.expected_row_count,
     rs.actual_row_count,
     rs.completed_test_round,
+    rs.completed_test_round_int,
     rs.participation_group,
     rs.round_test_status,
 
@@ -411,4 +409,3 @@ left join
     and t.expected_round_number = rs.round_number
     and t.student_number = rs.student_number
     and rs.model_type = 'Aimline'
-where t.rn_sitting = 1
