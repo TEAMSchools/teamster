@@ -742,7 +742,7 @@ PHRASES.update(
             "1 row per subject",
         ],
         "student_assessment_scores.performance_band_label_number": [
-            "Illuminate and Focus Assessments only; null for every other source",
+            "Illuminate and Focus Assessments and state tests only; null for every other source",
             "Not comparable across assessments",
             "across response types",
             "compare mastery_level instead",

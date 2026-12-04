@@ -304,33 +304,89 @@ models:
         data_type: numeric
         description: >-
           Position of the score's band within the performance band set it was
-          scored against. Illuminate and Focus Assessments only; null for every
-          other source. Band sets differ in cut points, in band count, and in
-          which band starts mastery, so band 5 is not always the top. Not
-          comparable across assessments, or across response types within one
-          assessment: standard and group rows can carry different band labels
-          than the assessment's overall rows.
+          scored against. Illuminate and Focus Assessments and state tests only;
+          null for every other source. On a state test, the state's performance
+          level. Band sets differ in cut points, in band count, and in which
+          band starts mastery, so band 5 is not always the top. Not comparable
+          across assessments, or across response types within one assessment:
+          standard and group rows can carry different band labels than the
+          assessment's overall rows.
 
-      # Read from int_assessments__performance_band_union on source, band set
-      # id and band number.
+      # Internal rows read int_assessments__performance_band_union on source,
+      # band set id and band number; state rows read int_assessments__state_scores.
       - name: mastery_level
         data_type: string
         description: >-
           The band's level relative to its set's mastery band. At/Above is the
           mastery band and every band above it; Approaching is every band below
-          it labeled Level 2 on a Focus Assessments set, or the band directly
-          below the mastery band on an Illuminate set; Below is every other
-          band. Illuminate and Focus Assessments only; null for every other
-          source, for not-taken rows, and when the band set's setup breaks the
-          rule's assumptions.
+          it labeled Level 2 on a Focus Assessments set, the band directly below
+          the mastery band on an Illuminate set, or the level directly below the
+          state's proficiency cut on a state test (NJGPA has none); Below is
+          every other band. Illuminate and Focus Assessments and state tests
+          only; null for every other source, for not-taken rows, for a state
+          score with no level, and when an Illuminate or Focus Assessments band
+          set's setup breaks the rule's assumptions.
 
       - name: is_far_below
         data_type: boolean
         description: >-
-          True for the lowest band of a set when it is not a mastery band.
-          Illuminate and Focus Assessments only; null for every other source,
-          for not-taken rows, and when the band set's setup breaks the level
+          True for the lowest band of a set when it is not a mastery band; on a
+          state test, level 1 when not proficient. Illuminate and Focus
+          Assessments and state tests only; null for every other source, for
+          not-taken rows, for a state score with no level, and when an
+          Illuminate or Focus Assessments band set's setup breaks the level
           rule's assumptions.
+
+      - name: test_grade_range
+        data_type: string
+        description: >-
+          Whether a state test is a high school test (HS) or a grades 3-8 test
+          (3-8). HS for ALG02, GEO01, MATGP, ELA09, ELA10, ELA11, ELAGP and
+          SCI11, and for ALG01 taken in grade 9 or higher; 3-8 for every other
+          state test. The grade is the one on the state score file. Null for
+          every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: state_race_ethnicity
+        data_type: string
+        description: >-
+          The student's race and ethnicity as the New Jersey state score file
+          reports it, in the state's letter code. Null on Florida state rows and
+          for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_state_current_multilingual_learner
+        data_type: boolean
+        description: >-
+          True when the New Jersey state score file marks the student a current
+          multilingual learner. Current learners only; NJDOE's reporting group
+          also counts former learners exited within 4 years. Null on Florida
+          state rows and for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_state_iep
+        data_type: boolean
+        description: >-
+          True when the New Jersey state score file reports an IEP. Null on
+          Florida state rows and for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_state_504
+        data_type: boolean
+        description: >-
+          True when the New Jersey state score file reports a 504 plan. Null on
+          Florida state rows and for every other source.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: test_fct_assessment_scores_enrollment_scoped_module_goal_rule
@@ -540,7 +596,31 @@ unit_tests:
       - input: ref("int_assessments__performance_band_union")
         rows: []
       - input: ref("int_assessments__state_scores")
-        rows: []
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as subject_area,
+              cast(null as string) as module_code,
+              cast(null as string) as administration_period,
+              cast(null as string) as assessment_type,
+              cast(null as string) as score_source,
+              cast(null as string) as _dbt_source_project,
+              cast(null as string) as performance_level_label,
+              cast(null as string) as illuminate_subject_area,
+              cast(null as string) as race_ethnicity,
+              cast(null as string) as mastery_level,
+              cast(null as string) as test_grade_range,
+              cast(null as numeric) as scale_score,
+              cast(null as bool) as is_proficient,
+              cast(null as bool) as lep_status,
+              cast(null as bool) as is_504,
+              cast(null as bool) as is_iep,
+              cast(null as bool) as is_far_below,
+              cast(null as date) as test_date,
+              cast(null as int64) as performance_level,
+          limit 0
       - input: ref("int_assessments__benchmark_scores")
         rows: []
       - input: ref("int_assessments__iready_domain_unpivot")
