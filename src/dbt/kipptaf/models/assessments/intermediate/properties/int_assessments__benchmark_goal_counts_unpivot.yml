@@ -62,6 +62,11 @@ models:
         description: Grade level (0 is kindergarten) the goal is for.
       - name: administration_period
         description: The Benchmark administration, BOY, MOY or EOY.
+      - name: target_administration_period
+        description: >-
+          The Benchmark administration the goal is for, the one after the
+          administration it was set from. MOY for a goal set at BOY, EOY for a
+          goal set at MOY.
       - name: goal_level
         description: school for a school's goal, region for a region's goal.
       - name: students_needed_count
@@ -85,6 +90,7 @@ unit_tests:
             'Life' as school,
             1 as assessment_grade_int,
             'BOY' as period,
+            'MOY' as benchmark_goal_season,
             10 as n_admin_season_school_gl_at_above_expected,
             2 as n_admin_season_school_gl_at_above_expected_iep,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
@@ -93,7 +99,7 @@ unit_tests:
             cast(null as int64) as n_admin_season_region_gl_at_above_expected_mll
           union all
           select
-            2026, 'Newark', 'Rise', 1, 'BOY', 12, null, null, 30, null, null
+            2026, 'Newark', 'Rise', 1, 'BOY', 'MOY', 12, null, null, 30, null, null
       - input: ref("stg_google_sheets__people__locations")
         rows:
           - location_key: L1
@@ -111,6 +117,7 @@ unit_tests:
             school: Life,
             location_key: L1,
             student_group: All Students,
+            target_administration_period: MOY,
             students_needed_count: 10,
           }
         - {
@@ -118,6 +125,7 @@ unit_tests:
             school: Life,
             location_key: L1,
             student_group: IEP,
+            target_administration_period: MOY,
             students_needed_count: 2,
           }
         - {
@@ -125,6 +133,7 @@ unit_tests:
             school: Rise,
             location_key: L2,
             student_group: All Students,
+            target_administration_period: MOY,
             students_needed_count: 12,
           }
         - {
@@ -132,6 +141,7 @@ unit_tests:
             school: null,
             location_key: null,
             student_group: All Students,
+            target_administration_period: MOY,
             students_needed_count: 30,
           }
 
@@ -151,6 +161,7 @@ unit_tests:
             'Life' as school,
             1 as assessment_grade_int,
             'BOY' as period,
+            'MOY' as benchmark_goal_season,
             10 as n_admin_season_school_gl_at_above_expected,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
@@ -159,7 +170,7 @@ unit_tests:
             cast(null as int64) as n_admin_season_region_gl_at_above_expected_mll
           union all
           select
-            2026, 'Newark', 'Rise', 1, 'BOY', 12, null, null, 31, null, null
+            2026, 'Newark', 'Rise', 1, 'BOY', 'MOY', 12, null, null, 31, null, null
       - input: ref("stg_google_sheets__people__locations")
         rows:
           - location_key: L1
@@ -191,6 +202,7 @@ unit_tests:
             'Life' as school,
             1 as assessment_grade_int,
             'BOY' as period,
+            'MOY' as benchmark_goal_season,
             10 as n_admin_season_school_gl_at_above_expected,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
             cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
@@ -199,7 +211,7 @@ unit_tests:
             cast(null as int64) as n_admin_season_region_gl_at_above_expected_mll
           union all
           select
-            2026, 'Newark', 'Ghost', 1, 'BOY', 12, null, null, 31, null, null
+            2026, 'Newark', 'Ghost', 1, 'BOY', 'MOY', 12, null, null, 31, null, null
       - input: ref("stg_google_sheets__people__locations")
         rows:
           - location_key: L1

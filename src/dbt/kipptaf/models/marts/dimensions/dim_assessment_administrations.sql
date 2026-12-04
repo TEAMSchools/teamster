@@ -16,6 +16,8 @@ with
             cast(null as string) as administration_period,
             cast(null as string) as test_type,
 
+            -- Illuminate's academic_year is the year the school year ends.
+            academic_year - 1 as normalized_academic_year,
             concat('kipp', lower(region)) as _dbt_source_project,
         from {{ ref("int_assessments__assessments_canonical") }}
         cross join unnest(regions_array) as region
@@ -33,6 +35,7 @@ with
             module_code,
             test_grade as grade_level,
             academic_year,
+            academic_year as normalized_academic_year,
             administration_period,
             _dbt_source_project,
 
@@ -54,6 +57,7 @@ with
             discipline as scope,
             test_code as module_code,
             academic_year,
+            academic_year as normalized_academic_year,
             administration_window as administration_period,
             _dbt_source_project,
             grade_level,
@@ -73,6 +77,7 @@ with
             subject as subject_area,
             subject as module_code,
             academic_year_int as academic_year,
+            academic_year_int as normalized_academic_year,
             test_round as administration_period,
             _dbt_source_project,
 
@@ -97,6 +102,7 @@ with
             star_subject as subject_area,
             star_subject as module_code,
             academic_year,
+            academic_year as normalized_academic_year,
             screening_period_window_name as administration_period,
             _dbt_source_project,
 
@@ -138,6 +144,8 @@ with
             administration_period,
             _dbt_source_project,
 
+            academic_year as normalized_academic_year,
+
             'Composite' as module_code,
             'Reading' as subject_area,
             'dibels' as assessment_type,
@@ -164,6 +172,8 @@ with
             academic_year,
             administration_round as administration_period,
 
+            academic_year as normalized_academic_year,
+
             'college' as assessment_type,
             scope as title,
 
@@ -187,6 +197,7 @@ with
             academic_year,
             module_code,
 
+            academic_year as normalized_academic_year,
             scope as title,
             test_date as administered_date,
             administration_round as administration_period,
@@ -208,6 +219,7 @@ with
             title,
             academic_year,
 
+            academic_year as normalized_academic_year,
             test_subject as subject_area,
             ps_ap_course_subject_code as module_code,
 
@@ -226,7 +238,8 @@ with
     {%- set union_cols -%}
         assessment_type, title, subject_area, scope, module_code, grade_level,
         administered_date, academic_year, _dbt_source_project,
-        source_assessment_id, administration_period, test_type
+        source_assessment_id, administration_period, test_type,
+        normalized_academic_year
     {%- endset %}
 
     all_administrations as (
@@ -285,16 +298,9 @@ select
         )
     }} as assessment_key,
 
-    -- `academic_year` is intentionally not exposed in the final SELECT —
-    -- it's a hash input only. The canonical-grain dim represents an
-    -- administration scoped by `_dbt_source_project` + `administered_date_key`
-    -- + `administration_period`. Academic year is resolved downstream on
-    -- `fct_assessment_scores_enrollment_scoped.assessment_date_key` via
-    -- `dim_dates`, NOT on `administered_date_key` — which is null for state and
-    -- vendor administrations, so deriving academic year from it there yields
-    -- null (#4546).
     administered_date as administered_date_key,
 
+    normalized_academic_year as academic_year,
     _dbt_source_project,
     administration_period,
     source_assessment_id,

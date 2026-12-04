@@ -713,11 +713,58 @@ TWINS.update(
             "fct_student_attendance_enrollment_daily",
             "n_absent_days_rolling_90",
         ),
+        ("student_assessment_administrations", "academic_year"): (
+            "dim_assessment_administrations",
+            "academic_year",
+        ),
+        ("student_assessment_expectations", "assessment_expectation_key"): (
+            "bridge_assessment_expectations_enrollment_scoped",
+            "assessment_expectation_key",
+        ),
+        ("student_assessment_expectations", "expected_grade_level"): (
+            "bridge_assessment_expectations_enrollment_scoped",
+            "grade_level",
+        ),
+        **{
+            ("student_assessment_goal_counts", c): ("fct_assessment_goals", c)
+            for c in [
+                "assessment_goal_key",
+                "goal_level",
+                "student_group",
+                "grade_level",
+                "target_administration_period",
+                "goal_type",
+            ]
+        },
     }
 )
 
 PHRASES.update(
     {
+        # DIBELS Benchmark participation and goals
+        "student_assessment_expectations.expected_grade_level": [
+            "A scores-side column drops the students who never tested",
+        ],
+        "student_assessment_expectations.pct_tested": [
+            "DIBELS % participation",
+            "has not opened yet reads 0%",
+        ],
+        "student_assessment_expectations_view": [
+            "reads all not tested until it opens",
+            "data quality flag",
+        ],
+        "student_assessment_goal_counts.sum_students_needed": [
+            "not summed from its schools",
+        ],
+        "student_assessment_goals_view": [
+            "region_name is set on region goals only",
+            "The gap pairs the goal with results from its administration_period",
+            "never add up school goals",
+            "a school-scoped viewer cannot get a region's gap",
+        ],
+        "student_assessment_goal_counts.target_administration_period": [
+            "For the gap, use administration_period instead",
+        ],
         # Scores cube dimensions
         "student_assessment_scores.response_type": [
             "not_taken",

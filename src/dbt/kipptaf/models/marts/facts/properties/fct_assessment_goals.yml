@@ -80,6 +80,13 @@ models:
         data_type: int64
         description: Grade level (0 is kindergarten) the goal is for.
 
+      - name: target_administration_period
+        data_type: string
+        description: >-
+          The Benchmark administration the goal is for, the one after the
+          administration it was set from. MOY for a goal set at BOY, EOY for a
+          goal set at MOY.
+
       - name: goal_type
         data_type: string
         description: >-

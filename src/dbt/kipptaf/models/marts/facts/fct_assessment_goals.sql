@@ -8,6 +8,7 @@ with
             _dbt_source_project,
             grade_level,
             administration_period,
+            target_administration_period,
             goal_level,
             student_group,
             students_needed_count,
@@ -22,6 +23,7 @@ select
     goal_level,
     grade_level,
     student_group,
+    target_administration_period,
     students_needed_count,
 
     'At/Above' as goal_type,

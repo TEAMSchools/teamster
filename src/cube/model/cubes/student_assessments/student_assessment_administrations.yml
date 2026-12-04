@@ -28,6 +28,14 @@ cubes:
         sql: assessment_key
         type: string
 
+      - name: academic_year
+        description: >-
+          Academic year of the administration, as the calendar year it starts
+          (2025 for 2025-26), for every source.
+        sql: academic_year
+        type: number
+        public: true
+
       - name: administration_period
         description: >-
           Window within the academic year; the vocabulary is per source. i-Ready

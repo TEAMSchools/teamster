@@ -1,0 +1,124 @@
+cubes:
+  - name: student_assessment_expectations
+    public: false
+    sql_table: kipptaf_marts.bridge_assessment_expectations_enrollment_scoped
+
+    joins:
+      - name: student_section_enrollments
+        sql: >
+          {student_section_enrollments.student_section_enrollment_key} =
+          {CUBE}.student_section_enrollment_key
+        relationship: many_to_one
+
+      - name: student_assessment_administrations
+        sql: >
+          {student_assessment_administrations.assessment_administration_key} =
+          {CUBE}.assessment_administration_key
+        relationship: many_to_one
+
+      # The scores for the expected student and window, read only by the
+      # sub_query dimensions below. Scores also joins
+      # student_section_enrollments and student_assessment_administrations, a
+      # diamond: the view routes those members through this cube's own joins,
+      # never through scores. A measure that read scores directly would fan
+      # out over this one-to-many join, and Cube refuses number measures
+      # built on fanned-out ones, so each expected row is classified first in
+      # a subquery.
+      - name: student_assessment_scores
+        sql: >
+          {student_assessment_scores}.student_section_enrollment_key =
+          {CUBE}.student_section_enrollment_key AND
+          {student_assessment_scores}.assessment_administration_key =
+          {CUBE}.assessment_administration_key
+        relationship: one_to_many
+
+    dimensions:
+      - name: assessment_expectation_key
+        description: Surrogate key. Primary key.
+        sql: assessment_expectation_key
+        type: string
+        primary_key: true
+        public: true
+
+      - name: expected_grade_level
+        description: >-
+          Grade level (0 is kindergarten) the expectation was set for. Null on
+          internal assessment rows, whose expectations do not vary by grade.
+        sql: grade_level
+        type: number
+        public: true
+        meta:
+          ai_context: >-
+            Slice participation by grade with this. A scores-side column drops
+            the students who never tested, the population participation is
+            about.
+
+      - name: _n_overall_scores
+        description: Overall (Composite) score rows for this student and window.
+        sql: "{student_assessment_scores._count_overall_rows}"
+        type: number
+        sub_query: true
+        public: false
+
+      - name: _n_scores
+        description:
+          Score rows of any response type for this student and window.
+        sql: "{student_assessment_scores._count_rows}"
+        type: number
+        sub_query: true
+        public: false
+
+    measures:
+      - name: count_expected
+        description: >-
+          Grain: DIBELS Benchmark only; internal assessment expectations use
+          count_assigned on student_assessment_scores_view. Students expected to
+          test, one per student and Benchmark window.
+        sql: assessment_expectation_key
+        type: count_distinct
+        public: true
+
+      - name: count_tested
+        description: >-
+          Grain: DIBELS Benchmark only. Expected students and windows with a
+          Composite score.
+        sql: assessment_expectation_key
+        type: count_distinct
+        filters:
+          - sql: "COALESCE({_n_overall_scores}, 0) > 0"
+        public: true
+
+      - name: count_round_incomplete
+        description: >-
+          Grain: DIBELS Benchmark only. Expected students and windows with at
+          least one measure score but no Composite.
+        sql: assessment_expectation_key
+        type: count_distinct
+        filters:
+          - sql: >-
+              COALESCE({_n_scores}, 0) > 0 AND COALESCE({_n_overall_scores}, 0)
+              = 0
+        public: true
+
+      - name: count_not_tested
+        description: >-
+          Grain: DIBELS Benchmark only. Expected students and windows with no
+          score.
+        sql: assessment_expectation_key
+        type: count_distinct
+        filters:
+          - sql: "COALESCE({_n_scores}, 0) = 0"
+        public: true
+
+      - name: pct_tested
+        description: >-
+          Grain: DIBELS Benchmark only. Participation rate: count_tested /
+          count_expected.
+        sql: "1.0 * {count_tested} / NULLIF({count_expected}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          ai_context: >-
+            This is DIBELS % participation. A window that has not opened yet
+            reads 0%; say so rather than reporting low participation.

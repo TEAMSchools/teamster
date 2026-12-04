@@ -6,6 +6,7 @@ with
             g.school,
             g.assessment_grade_int as grade_level,
             g.period as administration_period,
+            g.benchmark_goal_season as target_administration_period,
             g.n_admin_season_school_gl_at_above_expected as school_all,
             g.n_admin_season_school_gl_at_above_expected_iep as school_iep,
             g.n_admin_season_school_gl_at_above_expected_mll as school_mll,
@@ -35,6 +36,7 @@ with
             _dbt_source_project,
             grade_level,
             administration_period,
+            target_administration_period,
             students_needed_count,
 
             if(starts_with(count_column, 'school'), 'school', 'region') as goal_level,
@@ -71,6 +73,7 @@ with
             _dbt_source_project,
             grade_level,
             administration_period,
+            target_administration_period,
             goal_level,
             student_group,
 
@@ -85,6 +88,7 @@ with
             _dbt_source_project,
             grade_level,
             administration_period,
+            target_administration_period,
             goal_level,
             student_group
     )
@@ -98,6 +102,7 @@ select
     _dbt_source_project,
     grade_level,
     administration_period,
+    target_administration_period,
     goal_level,
     student_group,
     students_needed_count,
@@ -115,6 +120,7 @@ select
     _dbt_source_project,
     grade_level,
     administration_period,
+    target_administration_period,
     goal_level,
     student_group,
     students_needed_count,
