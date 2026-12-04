@@ -52,8 +52,8 @@ models:
             One enrolled-grade Benchmark sitting per student and window. A
             student holding sittings at two grades in one window is an Amplify
             mCLASS data error; delete the sitting that should not count in
-            mCLASS. int_amplify__benchmark_student_summary keeps the later one
-            until then.
+            mCLASS. Until then, int_amplify__benchmark_student_summary keeps the
+            sitting at the student's SIS grade, else the later one.
           arguments:
             combination_of_columns:
               - student_primary_id

@@ -9,12 +9,15 @@ models:
       and the frozen SY24 grade 7/8 DDS sources, keep only measures the
       Benchmark expectation gate lists for the region, grade and season (and
       does not switch off with assessment_include), drop mCLASS rows where the
-      assessed grade disagrees with the enrolled grade, and keep the later
-      sitting when a student sat one window at two grades. Two sittings in one
-      window are an Amplify data error; the warn test on
-      int_amplify__mclass__benchmark_student_summary lists them. The second is
-      to decide PM eligibility from the composite, which the PM chain needs
-      before it can match a student to an expectation row.
+      assessed grade disagrees with mCLASS's enrolled grade, and, when a student
+      sat one window at two grades, keep the sitting at their SIS grade (latest
+      stint in the year), else the later one. The SIS-grade sitting wins even
+      when it holds fewer scores than the other, so the student reads Not Tested
+      on measures only the other sitting covered; this is the academics rule,
+      not a bug. Two sittings in one window are an Amplify data error; the warn
+      test on int_amplify__mclass__benchmark_student_summary lists them. The
+      second is to decide PM eligibility from the composite, which the PM chain
+      needs before it can match a student to an expectation row.
 
       Consumers read it two ways. The Benchmark branch of
       int_amplify__all_assessments takes the score rows whole. Both PM branches
@@ -33,8 +36,8 @@ models:
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           description: >-
-            One score per student, measure and window. Proves the latest-sitting
-            pick held.
+            One score per student, measure and window. Proves the sitting pick
+            held.
           arguments:
             combination_of_columns:
               - academic_year
@@ -121,9 +124,10 @@ models:
       - name: assessment_grade
         data_type: string
         description: >
-          Grade the student was assessed at, as text. Equal to their enrolled
-          grade for that sitting -- rows where the two disagree are dropped
-          upstream.
+          Grade the student was assessed at, as text. Equal to mCLASS's enrolled
+          grade for that sitting -- rows where the two disagree are dropped. Can
+          differ from the SIS grade when mCLASS holds no sitting at the SIS
+          grade.
       - name: assessment_grade_int
         data_type: int64
         description: >
@@ -302,3 +306,106 @@ models:
           round. Counted over every measure row, so it is unaffected by
           rn_pm_eligibility -- the participation roster reads it downstream and
           needs the full count, not the single eligibility row.
+unit_tests:
+  - name: int_amplify__benchmark_student_summary__current_grade_sitting_wins
+    description: >-
+      Two students each hold a scored grade 7 BOY sitting and a later-synced but
+      undated, unscored grade 6 one. 9001's SIS grade is 6, so the grade 6
+      sitting wins even though the grade 7 one is dated later. 9002 has no SIS
+      stint, so the dated grade 7 sitting wins, as before.
+    model: int_amplify__benchmark_student_summary
+    given:
+      - input: ref("int_amplify__mclass__benchmark_student_summary")
+        rows:
+          - &sitting
+            academic_year: 2026
+            school_year: 2026-2027
+            region: Newark
+            _dbt_source_project: kippnewark
+            student_primary_id: 9001
+            benchmark_period: BOY
+            assessment_grade: "7"
+            assessment_grade_int: 7
+            enrollment_grade: "7"
+            device_date: 2026-09-01
+            sync_date: 2026-09-01
+          - &empty_sitting
+            <<: *sitting
+            assessment_grade: "6"
+            assessment_grade_int: 6
+            enrollment_grade: "6"
+            device_date: null
+            sync_date: null
+          - <<: *sitting
+            student_primary_id: 9002
+          - <<: *empty_sitting
+            student_primary_id: 9002
+      - input: ref("int_amplify__mclass__benchmark_student_summary_unpivot")
+        rows:
+          - &score
+            student_primary_id: 9001
+            school_year: 2026-2027
+            benchmark_period: BOY
+            assessment_grade: "7"
+            measure_standard: Composite
+            measure_standard_score: 287
+            measure_standard_level: Well Below Benchmark
+            measure_standard_level_int: 1
+          - &no_score
+            <<: *score
+            assessment_grade: "6"
+            measure_standard_score: null
+            measure_standard_level: null
+            measure_standard_level_int: null
+          - <<: *score
+            student_primary_id: 9002
+          - <<: *no_score
+            student_primary_id: 9002
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        rows:
+          - &expected
+            academic_year: 2026
+            region: Newark
+            grade: 7
+            admin_season: BOY
+            expected_measure_standard: Composite
+            assessment_type: Benchmark
+            assessment_include: null
+            round_number: 1
+          - <<: *expected
+            grade: 6
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - student_number: 9001
+            academic_year: 2026
+            _dbt_source_project: kippnewark
+            grade_level: 6
+            rn_year: 1
+      - input: source("amplify", "int_amplify__dds__data_farming_unpivot")
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as academic_year,
+              cast(null as string) as region,
+              cast(null as int64) as student_id,
+              cast(null as string) as assessment_grade,
+              cast(null as int64) as assessment_grade_int,
+              cast(null as string) as period,
+              cast(null as date) as date,
+              cast(null as string) as measure_name,
+              cast(null as string) as measure_name_code,
+              cast(null as string) as measure_standard,
+              cast(null as numeric) as measure_standard_score,
+              cast(null as string) as measure_standard_level,
+              cast(null as int64) as measure_standard_level_int,
+              cast(null as numeric) as measure_percentile,
+          from unnest([1])
+          where false
+    expect:
+      rows:
+        - student_number: 9001
+          period: BOY
+          assessment_grade_int: 6
+        - student_number: 9002
+          period: BOY
+          assessment_grade_int: 7
