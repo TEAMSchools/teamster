@@ -8,7 +8,7 @@ reported at, and where our wording departs from T&L's.
 - The aimline sibling, and the three traps in it
 - "% meeting aimline, overall and by measure" is three grains, and all three
   already exist
-- The met/not-met flags have labelled twins, and the workbook needs a change
+- The met/not-met flags, their labelled twins, and the workbook's selector
 - Measure grain and measure-standard grain differ by 15 points on ORF
 - Where the model's wording departs from T&L's doc, on purpose
 - Regions are not on the same round, and round numbers are not unique
@@ -144,7 +144,7 @@ Two decisions belong to academics: whether grain 3 uses the participation gate
 (12,695 of 44,865 at measure grain, so the choice moves each rate by 10 to 20
 points).
 
-## The met/not-met flags have labelled twins, and the workbook needs a change
+## The met/not-met flags, their labelled twins, and the workbook's selector
 
 `int_amplify__pm_met_criteria` emits three `*_status` strings beside its flags:
 `pm_round_status` (`Met` / `Not Met` / `Round Incomplete`),
@@ -209,40 +209,42 @@ differently, on purpose:
   not key the round check on a count of measure-grain `Round Incomplete` values:
   there are none to count, so the round would silently score.
 
-**The workbook is the other half of this and is not done.** The Literacy
-Dashboard's `PM - Met Goal Selector` is a CASE returning one of the three
-numeric flags, coloured null / 0 / 1 as No Data / Not Met / Met. To surface the
-new state, point each branch at the matching `*_status` column so the calc
-returns strings and carries no logic:
+The workbook's `PM - Met Goal Selector` (`[Calculation_370702545799553044]`, on
+the Region Overview - PM tab) reads the numeric flags, not these strings, on
+purpose: it kept its integer type so its No Data / Not Met / Met aliases and
+colours carried over unchanged. It follows the grain of the columns on screen.
+When any `Region Overview PM - Hierarchy Column #N Parameter` (1 to 6) equals
+`Measure Standard`, every option reads its standard-grain flag. Otherwise
+`Met Standard Goal` reads `met_measure_name_code_goal`, and `Met Benchmark Goal`
+maps `measure_name_code_benchmark_status` to 1 / 0 / null, because the extract
+has no numeric benchmark flag at measure grain. Do not offer "met either
+standard" as a fix for bars over 100%: academics decided that meeting ORF at the
+Measure grouping means meeting both (the reference doc's _Labels and
+reporting_).
 
-```text
-CASE [PM - Met Goal Parameter]
-WHEN 'Met Overall Goal'   THEN [PM Round Status]
-WHEN 'Met Standard Goal'  THEN [Measure Standard Goal Status]
-WHEN 'Met Benchmark Goal' THEN [Admin Benchmark Goal Status]
-END
-```
+Before editing the selector:
 
-The Measure option should read the measure-grain twins,
-`measure_name_code_benchmark_status` and `measure_name_code_goal_status`, which
-already count ORF as met only when both standards are; academics' decision is in
-the reference doc's _Outside the warehouse: the workbook_. Do not offer "met
-either standard" as a fix for bars over 100%.
+- Its formula is stored three times: on the datasource, and inside the
+  `Region Overview PM - Met Goal` and `Region Overview PM - Student Roster`
+  sheets. Change all three, and declare any column it newly reads in both
+  sheets' dependency blocks.
+- Two limits are known and accepted. The roster shows the measure's verdict on
+  each standard's row unless a column shows Measure Standard. A column layout
+  with no measure in it still pools measures, so a student can land in two
+  segments. Neither is a regression to fix in passing.
+- The MCP cannot read calculated fields on this embedded datasource (VizQL
+  returns 500). Read them from the downloaded `.twb` with
+  `tableau-workbook-xml`, or in Desktop.
 
-**Also outstanding, and more urgent: every PM view must now filter
-`model_type`.** The dashboard has a third branch for the aimline method, so both
-methods emit rows for the same student and any unfiltered PM view double-counts.
-Every PM sheet in the published workbook that reads this extract now filters it;
-a new or copied PM sheet must too.
+Every PM view must filter `model_type`. Both methods emit rows for the same
+student, so an unfiltered PM view double-counts. Every PM sheet in the published
+workbook filters it; a new or copied PM sheet must too.
 
-Two things to watch on the selector itself. The existing No Data alias is on the
-NULL member, and PM rows are no longer null -- repoint it to `Not Tested`. And
-check whether any sheet aggregates the selector as a measure (an `AVG()`
-met-rate); converting it to a string breaks that sheet, so if one exists, add
-the string version as a second calc for Colour and leave the numeric one for
-measures. The workbook's datasource is embedded, and Tableau's VizQL Data
-Service returns 500 on embedded sources, so the MCP cannot read the calculated
-fields -- this has to be checked in Desktop.
+The Aimline tabs' default measure is the saved member of `Granularity Options`
+(`[Calculation_357754742616543233]`), Reading Accuracy (ORF-Accu). It is saved
+separately on all 16 Aimline sheets, in the Region and School filter groups, so
+a change to the default must reach every one of them or the tabs open on mixed
+measures.
 
 ## Measure grain and measure-standard grain differ by 15 points on ORF
 

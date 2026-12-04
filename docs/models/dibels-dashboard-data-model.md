@@ -403,6 +403,13 @@ The Tableau workbook is the `literacy_dashboard` exposure in
     for every student who never finished it. At Round the tiles do not overlap,
     because an unfinished round reads `Round Incomplete` in
     `aimline_round_category`.
+  - The Aimline tabs open with Reading Accuracy (ORF-Accu) selected in the
+    Granularity Options filter. It covers far more progress-monitored students
+    than Decoding (NWF-WRC), the default before 2026-11-30.
+  - More Filters on both Aimline tabs has an Advisory filter, on `advisory`.
+    Miami middle schools have no homeroom in Focus
+    ([#4868](https://github.com/TEAMSchools/teamster/issues/4868)), so most of
+    their students have no advisory to filter on.
   - The Category Status Over Time line shows every round of one season, chosen
     by its own Trend Window control, not by the Admin Window filter.
   - The workbook filters `enroll_status = 0`, the student's status today, so a
@@ -874,6 +881,10 @@ edits; adding a new year's rows can be an append.
   student sat still shows its verdict at Measure Standard and Measure
   (academics, 2026-11-24). The internal method still settles a round when the
   missing measures could not change the answer.
+- Meeting ORF or NWF at the Measure grouping means meeting both of its standards
+  (academics, 2026-11-24). The measure-grain columns compute exactly that; see
+  _Outside the warehouse: the workbook_ for how the PM tab reads them. Meeting
+  either standard is not an option.
 - The status column names are inconsistent (`<grain>_<lens>_status` on the newer
   five). Aligning all nine was deferred because three are shared with the
   internal tabs.
@@ -1195,17 +1206,29 @@ group by grade_level_int
 
 ### Outside the warehouse: the workbook
 
-Tracked in the skill's `references/aimline-method.md`. Every PM view in the
-Literacy Dashboard must filter `model_type`, and the `PM - Met Goal Selector`
-calc should return the `*_status` strings, with its No Data alias moved from
-null to `Not Tested`. Until it does, the Region Overview - PM tab counts a
-student who met one ORF standard and missed the other in both segments at the
-Measure grouping, so its bars add to more than 100%. Academics decided on
-2026-11-24 that meeting ORF at the Measure grouping means meeting both
-standards, which is what the measure-grain status columns already compute. The
-Trajectory item left the workbook on 2026-09-28; its three columns are still in
-the extract. The workbook's datasource is embedded, so these checks need Tableau
-Desktop.
+The Literacy Dashboard's datasource is embedded, so its filters and calculated
+fields live in the workbook, not in dbt. What they do with this model:
+
+- Every PM view filters `model_type`. A new or copied PM sheet must too, or it
+  counts each student once per method.
+- The Region Overview - PM tab colours its bars with `PM - Met Goal Selector`,
+  which returns a numeric flag shown as No Data, Not Met or Met. It follows the
+  grain of the columns on screen. When a column shows Measure Standard, it reads
+  the standard-grain flags. Otherwise Met Standard Goal reads
+  `met_measure_name_code_goal`, and Met Benchmark Goal reads
+  `measure_name_code_benchmark_status` as Met or Not Met. So at the Measure
+  grouping a student meets ORF only by meeting both standards, and each bar adds
+  to 100%. Until 2026-11-30 the tab paired a standard-grain flag with Measure
+  columns, which put a student who met one ORF standard and missed the other in
+  both segments.
+- Two limits remain. The PM Student Roster shows the measure's verdict on each
+  standard's row unless a column shows Measure Standard. A column layout with no
+  measure in it pools measures, so a student who met one and missed another
+  still lands in two segments.
+
+The Trajectory item left the workbook on 2026-09-28; its three columns are still
+in the extract. How to edit these calcs safely is in the skill's
+`references/aimline-method.md`.
 
 ## Yearly upkeep
 
