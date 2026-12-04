@@ -22,28 +22,24 @@ with
 
 select
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "source",
-                "module_code",
-                "canonical_administered_date",
-                "academic_year",
-                "_dbt_source_project",
-                "null",
-                "canonical_assessment_id",
-                "null",
-            ]
+        assessment_administration_key(
+            "source",
+            "module_code",
+            "canonical_administered_date",
+            "academic_year",
+            "_dbt_source_project",
+            "null",
+            "canonical_assessment_id",
+            "null",
         )
     }} as assessment_administration_key,
 
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "source",
-                "module_code",
-                "member_assessment_id",
-                "null",
-            ]
+        assessment_key(
+            "source",
+            "module_code",
+            "member_assessment_id",
+            "null",
         )
     }} as assessment_key,
 from members_unnested
