@@ -15,7 +15,7 @@ from typing import Any
 from google.api_core.exceptions import GoogleAPIError
 
 from . import checkpoints, coverage, latest, reconcile, report, saved, tableau
-from .bq import TOO_LARGE, CostCapError, Warehouse, failure_reason, job_failure
+from .bq import CostCapError, Warehouse, job_failure, permanent_failure
 from .config import Comparison, ViewConfig
 from .cube_client import Cube, network_schools
 from .moment import (
@@ -633,14 +633,13 @@ def _early_skips(
 
 def _bigquery_skip(comparison: str, what: str, exc: GoogleAPIError) -> Skip:
     """A skip for a BigQuery error: fixed words with the job and reason code,
-    never BigQuery's message, which can quote values. A query too long for
-    BigQuery says so, since running it again cannot help."""
-    if failure_reason(exc) == TOO_LARGE:
+    never BigQuery's message, which can quote values. An error a retry cannot
+    fix (`bq.permanent_failure`) says what it means instead of to retry."""
+    if why := permanent_failure(exc):
         return Skip(
             comparison,
-            f"{what} failed in BigQuery ({job_failure(exc)}): the SQL passes "
-            "BigQuery's 1024K-character query limit; comparing it again will not "
-            "help",
+            f"{what} failed in BigQuery ({job_failure(exc)}): {why}; comparing it "
+            "again will not help",
         )
     return Skip(
         comparison,

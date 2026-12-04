@@ -394,7 +394,9 @@ def test_fact_dataset_leaves_a_kept_also_fact_where_the_file_reads_it(tmp_path):
     )
 
     cfg = with_fact_dataset(
-        load_view_config(_write(tmp_path, text)), "zz_a_kipptaf_marts", keep=["fct_h"]
+        load_view_config(_write(tmp_path, text)),
+        "zz_a_kipptaf_marts",
+        keep=(t for t in ["fct_h"]),
     )
 
     assert cfg.fact == "zz_a_kipptaf_marts.fct_student_attendance_enrollment_daily"

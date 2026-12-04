@@ -350,8 +350,9 @@ def with_fact_dataset(
             f"got {dataset!r}"
         )
 
+    keep = set(keep)
     tables = [f.split(".", 1)[1] for f in cfg.also_facts]
-    for name in keep:
+    for name in sorted(keep):
         if name not in tables:
             raise ConfigError(
                 f"{name} is not one of also_facts ({', '.join(tables) or 'none'}); "

@@ -437,6 +437,22 @@ def failure_reason(exc: GoogleAPIError) -> str:
     return errors[0].get("reason") or type(exc).__name__
 
 
+# Reason codes a retry cannot fix, each with what it means, in words that hold
+# no value from BigQuery's message.
+_PERMANENT = {
+    TOO_LARGE: f"the SQL passes BigQuery's {MAX_QUERY_CHARS // 1024}K-character "
+    "query limit",
+    "resourcesExceeded": "the query needs more than BigQuery gives one query, "
+    "such as a model read too many times",
+}
+
+
+def permanent_failure(exc: GoogleAPIError) -> str | None:
+    """What a BigQuery error means when running the query again cannot help,
+    else None."""
+    return _PERMANENT.get(failure_reason(exc))
+
+
 def job_failure(exc: GoogleAPIError) -> str:
     """A BigQuery error as its job and reason: its message can quote values."""
     return f"job {getattr(exc, JOB_ID, '') or '?'}, {failure_reason(exc)}"

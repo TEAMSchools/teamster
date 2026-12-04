@@ -1689,3 +1689,21 @@ def test_a_query_too_long_for_bigquery_names_the_limit_and_no_retry():
         "its dry run failed in BigQuery (job ?, queryTooLarge): the SQL passes "
         "BigQuery's 1024K-character query limit; comparing it again will not help"
     )
+
+
+def test_a_query_too_complex_for_bigquery_says_retrying_will_not_help():
+    from google.api_core.exceptions import BadRequest
+
+    exc = BadRequest(
+        "Resources exceeded during query execution: Not enough resources for "
+        "query planning - query is too complex.",
+        errors=[{"reason": "resourcesExceeded"}],
+    )
+
+    skip = compare._bigquery_skip("c2", "its dry run", exc)
+
+    assert report._posted_why(skip.why) == (
+        "its dry run failed in BigQuery (job ?, resourcesExceeded): the query needs "
+        "more than BigQuery gives one query, such as a model read too many times; "
+        "comparing it again will not help"
+    )
