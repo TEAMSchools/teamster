@@ -132,7 +132,7 @@ with
     -- so a window with expectations but no score yet still has a row.
     dibels_windows as (
         select academic_year, `period` as administration_period, _dbt_source_project,
-        from {{ ref("int_amplify__all_assessments") }}
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark' and measure_standard = 'Composite'
 
         union distinct

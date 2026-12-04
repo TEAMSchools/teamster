@@ -71,7 +71,9 @@ the missing mart in the PR.
 - Good: `rpt_gsheets__<roster>` reads `dim_staff`.
 - Bad: `rpt_gsheets__<roster>` reads `int_people__staff_roster` when `dim_staff`
   has the columns.
-- Enforced by: review.
+- Enforced by: review. The baseline can record a known A2 gap with rule `A2` and
+  its mart issue; `dbt-layer-check` keeps the line while the read exists and
+  fails it once the read is gone.
 
 #### A3. An intermediate either builds or reshapes
 
@@ -224,8 +226,9 @@ an extract holds, move that logic into the domain `int_` both read.
 
 - Apply the A, S, and R rules only to lines you add or change. Never propose a
   sweep of untouched models. An existing A1, A2, A8, or A12 edge is not a
-  finding. A1, A8, and A12 edges are tracked in `standard-baseline.tsv`; nothing
-  records A2 edges, so never call one tracked.
+  finding. A1, A8, and A12 edges are tracked in `standard-baseline.tsv`. An A2
+  edge is tracked only when someone added an `A2` line for it there; the check
+  never adds one, so call any other A2 edge untracked.
 - A refactor that moves an existing domain `int_` read from one model to
   another, adding no new consumer of that data, is not a new A2 edge and needs
   no mart-gap issue. A new A2 edge's issue is a deferral: ask the user before

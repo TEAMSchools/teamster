@@ -33,14 +33,14 @@ flowchart LR
         ill["Illuminate\nSight Words Quiz"]
     end
 
-    bss["int_amplify__benchmark_student_summary"]
-    all["int_amplify__all_assessments"]
+    bss["int_assessments__dibels_benchmark_student_summary"]
+    all["int_assessments__dibels_all_assessments"]
     gate_i["internal gate\nint_google_sheets__dibels_expected_assessments"]
     gate_a["aimline gate\nint_google_sheets__dibels__expected_assessments_by_levels"]
     pmexp["int_google_sheets__dibels_pm_expectations"]
     roster["int_students__dibels_participation_roster"]
-    crit_i["int_amplify__pm_met_criteria"]
-    crit_a["int_amplify__pm_met_criteria_aimline"]
+    crit_i["int_assessments__dibels_pm_met_criteria"]
+    crit_a["int_assessments__dibels_pm_met_criteria_aimline"]
 
     rpt["rpt_tableau__dibels_dashboard"]
     sw["rpt_tableau__sight_words_dashboard"]
@@ -273,27 +273,28 @@ and results from both sit side by side in the dashboard.
 - Pads: `+3` words on the internal PM target; `+5` students on the expected
   At/Above count at BOY only; `x1.5` on the BM goal gap every season.
 - `matching_season`: points the other way depending on the model. On
-  `int_amplify__benchmark_student_summary` it is the PM season a benchmark opens
-  (BOY gives `BOY->MOY`). On a PM row of `int_amplify__all_assessments` it is
-  the benchmark season the round aims at (`BOY->MOY` gives `MOY`).
+  `int_assessments__dibels_benchmark_student_summary` it is the PM season a
+  benchmark opens (BOY gives `BOY->MOY`). On a PM row of
+  `int_assessments__dibels_all_assessments` it is the benchmark season the round
+  aims at (`BOY->MOY` gives `MOY`).
 
 ## Where the data comes from
 
-| Source                                          | Owner                                         | Reaches                                                                                                                                                   |
-| ----------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Amplify mCLASS BM file, SFTP (Newark account)   | Amplify; landed by Dagster                    | `int_amplify__mclass__benchmark_student_summary` → `int_amplify__benchmark_student_summary` → `int_amplify__all_assessments` → every view below           |
-| Amplify mCLASS BM and PM, archived API tables   | Data Team (frozen history)                    | Same chains as the SFTP files for earlier years, except PM: the aimline model reads only the SFTP PM file, so archived PM reaches the internal chain only |
-| Amplify DDS, SY24 grades 7-8 benchmark          | Data Team (frozen history)                    | `int_amplify__benchmark_student_summary` only                                                                                                             |
-| Amplify mCLASS PM file, SFTP                    | Amplify; landed by Dagster                    | `int_amplify__mclass__pm_student_summary` (internal) and `int_amplify__mclass__pm_student_summary_aimline` → `int_amplify__all_assessments`               |
-| Amplify aimline file, SFTP                      | Amplify; landed by Dagster                    | `int_amplify__mclass__pm_student_summary_aimline` → Aimline rows                                                                                          |
-| Expected Assessments V1 and by-levels           | Data Team enters; T&L decides the content     | The two gates → all three dashboard branches, the roster, goal setting                                                                                    |
-| `reporting__terms`                              | Data Team enters; T&L sets PM dates           | Both gates (round windows) and `int_google_sheets__dibels_pm_expectations` (school days); the sight words term names                                      |
-| `goals_long`                                    | Data Team (copy of UO's published goals)      | `benchmark_goal` on both methods                                                                                                                          |
-| Foundation goals                                | T&L provides; Data Team enters                | `rpt_gsheets__dibels_bm_goals_calculations` only                                                                                                          |
-| BM Goals (frozen)                               | Data Team pastes                              | Dashboard BM branch goal columns                                                                                                                          |
-| PM goals (frozen)                               | Data Team pastes; T&L edits values            | `int_amplify__pm_met_criteria` and the dashboard Internal branch; the workbook also reads it directly                                                     |
-| Illuminate Sight Words Quiz repositories        | Schools enter in Illuminate                   | `rpt_tableau__sight_words_dashboard` only                                                                                                                 |
-| Enrollment, school calendar, location crosswalk | SIS (PowerSchool, Focus for Miami); Ops sheet | See _Supporting models_                                                                                                                                   |
+| Source                                          | Owner                                         | Reaches                                                                                                                                                               |
+| ----------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Amplify mCLASS BM file, SFTP (Newark account)   | Amplify; landed by Dagster                    | `int_amplify__mclass__benchmark_student_summary` → `int_assessments__dibels_benchmark_student_summary` → `int_assessments__dibels_all_assessments` → every view below |
+| Amplify mCLASS BM and PM, archived API tables   | Data Team (frozen history)                    | Same chains as the SFTP files for earlier years, except PM: the aimline model reads only the SFTP PM file, so archived PM reaches the internal chain only             |
+| Amplify DDS, SY24 grades 7-8 benchmark          | Data Team (frozen history)                    | `int_assessments__dibels_benchmark_student_summary` only                                                                                                              |
+| Amplify mCLASS PM file, SFTP                    | Amplify; landed by Dagster                    | `int_amplify__mclass__pm_student_summary` (internal) and `int_amplify__mclass__pm_student_summary_aimline` → `int_assessments__dibels_all_assessments`                |
+| Amplify aimline file, SFTP                      | Amplify; landed by Dagster                    | `int_amplify__mclass__pm_student_summary_aimline` → Aimline rows                                                                                                      |
+| Expected Assessments V1 and by-levels           | Data Team enters; T&L decides the content     | The two gates → all three dashboard branches, the roster, goal setting                                                                                                |
+| `reporting__terms`                              | Data Team enters; T&L sets PM dates           | Both gates (round windows) and `int_google_sheets__dibels_pm_expectations` (school days); the sight words term names                                                  |
+| `goals_long`                                    | Data Team (copy of UO's published goals)      | `benchmark_goal` on both methods                                                                                                                                      |
+| Foundation goals                                | T&L provides; Data Team enters                | `rpt_gsheets__dibels_bm_goals_calculations` only                                                                                                                      |
+| BM Goals (frozen)                               | Data Team pastes                              | Dashboard BM branch goal columns                                                                                                                                      |
+| PM goals (frozen)                               | Data Team pastes; T&L edits values            | `int_assessments__dibels_pm_met_criteria` and the dashboard Internal branch; the workbook also reads it directly                                                      |
+| Illuminate Sight Words Quiz repositories        | Schools enter in Illuminate                   | `rpt_tableau__sight_words_dashboard` only                                                                                                                             |
+| Enrollment, school calendar, location crosswalk | SIS (PowerSchool, Focus for Miami); Ops sheet | See _Supporting models_                                                                                                                                               |
 
 Amplify exports one network account, and its files land in the Newark district's
 bucket (the SFTP models also union Paterson's copy). Region comes from matching
@@ -435,14 +436,15 @@ The Tableau workbook is the `literacy_dashboard` exposure in
 
 - What it shows: each measure a probe-eligible student was expected to sit in
   each internal PM round, the score, the round's target (`goal`), and the
-  verdicts from `int_amplify__pm_met_criteria`.
+  verdicts from `int_assessments__dibels_pm_met_criteria`.
 - Grain: student, expected measure standard, PM season, round.
 - Reads: `int_google_sheets__dibels_pm_expectations` (tested rounds only);
   `stg_google_sheets__dibels_pm_goals` (inner join, so a region and season with
   no pasted goals has no Internal rows); the student's composite row in
-  `int_amplify__all_assessments` with `overall_probe_eligible = 'Yes'` (inner
-  join); then left joins to the Internal scores, the roster's Internal rows and
-  `int_amplify__pm_met_criteria`.
+  `int_assessments__dibels_all_assessments` with
+  `overall_probe_eligible = 'Yes'` (inner join); then left joins to the Internal
+  scores, the roster's Internal rows and
+  `int_assessments__dibels_pm_met_criteria`.
 - Worth knowing: `goal` is `cumulative_growth_words`. `benchmark_goal_gap` is
   the score minus the unpadded standard, so its sign follows
   `met_admin_benchmark_goal_unpadded`, not the padded `met_admin_benchmark_goal`
@@ -453,14 +455,14 @@ The Tableau workbook is the `literacy_dashboard` exposure in
 
 - What it shows: each measure an eligible student's cohort was expected to sit
   in each aimline PM round, the score, the aimline target, and the verdicts and
-  categories from `int_amplify__pm_met_criteria_aimline`.
+  categories from `int_assessments__dibels_pm_met_criteria_aimline`.
 - Grain: student, expected measure standard, PM season, round.
-- Reads: `int_amplify__benchmark_student_summary` (one row per measure, filtered
-  to `rn_pm_eligibility = 1` for one row per student per benchmark
-  administration) for eligibility and cohort;
+- Reads: `int_assessments__dibels_benchmark_student_summary` (one row per
+  measure, filtered to `rn_pm_eligibility = 1` for one row per student per
+  benchmark administration) for eligibility and cohort;
   `int_google_sheets__dibels__expected_assessments_by_levels` matched on the
   student's own cohort (inner join); then left joins to the Aimline scores, the
-  roster's Aimline rows and `int_amplify__pm_met_criteria_aimline`.
+  roster's Aimline rows and `int_assessments__dibels_pm_met_criteria_aimline`.
 - Worth knowing: `goal` is `aimline_value_by_date`. The season goal and its gap
   (`aimline_season_student_goal`, `aimline_season_student_goal_gap`) stay in the
   extract but academics asked that they not be shown anywhere; the roster view
@@ -516,8 +518,8 @@ the view returns nothing.
 ### Inputs
 
 - Benchmark scores for the current academic year from
-  `int_amplify__all_assessments`: Benchmark rows only, measures only (not the
-  composite), probe-eligible students only.
+  `int_assessments__dibels_all_assessments`: Benchmark rows only, measures only
+  (not the composite), probe-eligible students only.
 - `int_google_sheets__dibels_pm_expectations`: each round's measures, school
   days (`pm_round_days`, counted from `LIT` and `PLIT` windows on the
   SIS-neutral school calendar), the season's total days (`pm_days`), and
@@ -559,9 +561,10 @@ days, which is why round 3, the first round it was tested, already sits at 14.
 
 ### Outputs
 
-`stg_google_sheets__dibels_pm_goals`, read by `int_amplify__pm_met_criteria`
-(which compares each score to `cumulative_growth_words`), by the dashboard's
-Internal branch, and by the workbook directly.
+`stg_google_sheets__dibels_pm_goals`, read by
+`int_assessments__dibels_pm_met_criteria` (which compares each score to
+`cumulative_growth_words`), by the dashboard's Internal branch, and by the
+workbook directly.
 
 ### Who runs it and when
 
@@ -599,8 +602,8 @@ and MOY Benchmark windows closing (the second paste, per region).
 - Foundation goals: T&L's goal sheet gives each goal as a range. The At/Above
   goal takes the low end and the Well Below goal the high end. A generator
   script in the skill turns T&L's sheet into rows.
-- Composite scores for the current year from `int_amplify__all_assessments`, BOY
-  and MOY only.
+- Composite scores for the current year from
+  `int_assessments__dibels_all_assessments`, BOY and MOY only.
 - `int_extracts__student_enrollments` for school, IEP status and MLL status.
 
 ### Steps
@@ -660,24 +663,24 @@ pull directly from Amplify. It has its own reference page,
 | `stg_amplify__mclass__{api,sftp}__benchmark_student_summary`                                                  | Amplify BM files, one union per feed                                                   |
 | `stg_amplify__mclass__{api,sftp}__pm_student_summary`, `..._sftp__pm_student_summary_aimline`                 | Amplify PM and aimline files                                                           |
 | `int_amplify__mclass__benchmark_student_summary`, `..._unpivot`                                               | BM wide and one row per measure, with region from the crosswalk                        |
-| `int_amplify__benchmark_student_summary`                                                                      | Benchmark scores through the internal gate, composites, eligibility, cohort            |
+| `int_assessments__dibels_benchmark_student_summary`                                                           | Benchmark scores through the internal gate, composites, eligibility, cohort            |
 | `int_amplify__mclass__pm_student_summary`, `..._aimline`                                                      | PM probes for each method, with region and Miami's id mapping                          |
-| `int_amplify__all_assessments`                                                                                | The one place to read valid DIBELS scores: Benchmark plus both PM methods, scored rows |
+| `int_assessments__dibels_all_assessments`                                                                     | The one place to read valid DIBELS scores: Benchmark plus both PM methods, scored rows |
 | `stg_google_sheets__dibels_expected_assessments`, `stg_google_sheets__dibels__expected_assessments_by_levels` | The two Expected Assessments ranges                                                    |
 | `int_google_sheets__dibels_expected_assessments`, `int_google_sheets__dibels__expected_assessments_by_levels` | The two gates, with round windows from `reporting__terms`                              |
 | `int_google_sheets__dibels_pm_expectations`                                                                   | Internal PM rounds with school days and `benchmark_goal`                               |
 | `stg_google_sheets__dibels_goals_long`, `_foundation_goals`, `_bm_goals`, `_pm_goals`                         | The goal sheets                                                                        |
 | `int_students__dibels_participation_roster`                                                                   | Did each student sit what they owed, per round and method                              |
-| `int_amplify__pm_met_criteria`, `int_amplify__pm_met_criteria_aimline`                                        | The verdicts and labels for each PM method                                             |
+| `int_assessments__dibels_pm_met_criteria`, `int_assessments__dibels_pm_met_criteria_aimline`                  | The verdicts and labels for each PM method                                             |
 | `int_assessments__benchmark_expected_tests`                                                                   | Every Benchmark measure a student was expected to sit, tested or not                   |
 | `int_assessments__benchmark_goals`                                                                            | Foundation goals by administration, with grades 6-8's EOY goal at MOY                  |
 | `int_assessments__resolved_section_enrollments`                                                               | The one section each score and expectation is reported under; the dashboard's teacher  |
 | `int_assessments__benchmark_goal_counts_unpivot`                                                              | The BM Goals sheet as one row per school or region goal                                |
 | `bridge_assessment_expectations_{enrollment,student}_scoped`, `fct_assessment_goals`                          | The marts; see _The DIBELS marts_                                                      |
 
-`int_amplify__all_assessments` carries scored rows only. An expected round with
-no score does not become a row there; the roster and the dashboard, which drive
-off the gates, supply Not Tested.
+`int_assessments__dibels_all_assessments` carries scored rows only. An expected
+round with no score does not become a row there; the roster and the dashboard,
+which drive off the gates, supply Not Tested.
 
 ### Benchmark rows come from one intermediate
 
@@ -688,10 +691,27 @@ the BM Goals sheet's columns, and the resolved section's teacher. A Benchmark
 fact can read the same model without reading an `rpt_`.
 
 A student holds one Benchmark sitting per window. When mCLASS holds sittings at
-two grades in one window, `int_amplify__benchmark_student_summary` keeps the
-later one, and a warn test on `int_amplify__mclass__benchmark_student_summary`
-lists the pair for deletion in mCLASS. A student who sat only at a grade other
-than the enrolled grade keeps that score.
+two grades in one window, `int_assessments__dibels_benchmark_student_summary`
+keeps the one at the student's SIS grade (their latest enrollment stint in the
+year), and otherwise the later one. A warn test on
+`int_amplify__mclass__benchmark_student_summary` lists the pair for deletion in
+mCLASS. A student who sat only at a grade other than the enrolled grade keeps
+that score. mCLASS's own enrollment grade can be wrong, so no rule reads it: the
+SIS grade is the source of truth, and PM probes count at the grade of the
+Benchmark sitting kept.
+
+This rule is academics' (December 2026, approved under #6508, built in #6606),
+not ours: do not "correct" it. The SIS-grade sitting wins even when it holds
+fewer scores than the other sitting. The student then reads Not Tested on the
+measures only the other sitting covered, and drops out of progress monitoring
+for that season if the SIS-grade sitting has no composite. The fix for such a
+student is in mCLASS.
+
+Because the pick needs the SIS grade,
+`int_assessments__dibels_benchmark_student_summary`,
+`int_assessments__dibels_all_assessments` and the 2
+`int_assessments__dibels_pm_met_criteria*` models are domain models in
+`models/assessments/intermediate/` (dataset `kipptaf_assessments`).
 
 ### Shared upstreams
 
@@ -715,7 +735,7 @@ than the enrolled grade keeps that score.
 
 ### Also read by
 
-- `int_amplify__all_assessments` is also read by
+- `int_assessments__dibels_all_assessments` is also read by
   `dim_assessment_administrations`, `dim_assessments`,
   `fct_assessment_scores_enrollment_scoped`, `rpt_tableau__mtss_rti`,
   `rpt_gsheets__mtss_rti`, `rpt_gsheets__kippmiami_payout_roster`,
@@ -725,7 +745,7 @@ than the enrolled grade keeps that score.
   `int_assessments__score_anchors`. Most are safe from the one-row-per-method
   change only because they filter Benchmark or the composite; when touching one,
   state its `model_type` scope.
-- `int_amplify__benchmark_student_summary` is also read by
+- `int_assessments__dibels_benchmark_student_summary` is also read by
   `int_extracts__student_enrollments_subjects`.
 - `int_amplify__mclass__benchmark_student_summary` is also read by
   `rpt_gsheets__njdoe_universal_screener_data`.
@@ -815,8 +835,9 @@ edits; adding a new year's rows can be an append.
   twice. Splitting at the source removed the hazard.
 - Benchmark lives on the internal chain only. It has no cohorts, and emitting it
   from both ranges doubled every Benchmark row.
-- `int_amplify__all_assessments` carries scored rows only. Not Tested is the
-  roster's and the dashboard's job, because they already drive off the gates.
+- `int_assessments__dibels_all_assessments` carries scored rows only. Not Tested
+  is the roster's and the dashboard's job, because they already drive off the
+  gates.
 - The dashboard drives off the expectation gate so untested students keep their
   row. That is the owner's design, so a view that binds a score-side dimension
   is a mistake to correct.
@@ -1028,9 +1049,9 @@ natural key agreed first.
 
 ### Internal `pm_round_status` varies within a round
 
-In `int_amplify__pm_met_criteria` a few dozen AY2025 student-rounds carry both
-`Met` and `Not Met`. The dashboard hides it by taking one value per round. The
-cause is not yet found; start from the `met_pm_round_criteria` window
+In `int_assessments__dibels_pm_met_criteria` a few dozen AY2025 student-rounds
+carry both `Met` and `Not Met`. The dashboard hides it by taking one value per
+round. The cause is not yet found; start from the `met_pm_round_criteria` window
 partitions, which omit region and grade.
 
 ```sql
@@ -1042,7 +1063,7 @@ with
             admin_season,
             round_number,
             count(distinct pm_round_status) as n,
-        from `teamster-332318`.kipptaf_amplify.int_amplify__pm_met_criteria
+        from `teamster-332318`.kipptaf_assessments.int_assessments__dibels_pm_met_criteria
         group by academic_year, student_number, admin_season, round_number
     )
 
@@ -1060,7 +1081,7 @@ reported verdict moves.
 
 ```sql
 select academic_year, model_type, count(*) as mismatched_rows,
-from `teamster-332318`.kipptaf_amplify.int_amplify__all_assessments
+from `teamster-332318`.kipptaf_assessments.int_assessments__dibels_all_assessments
 where
     assessment_type = 'PM'
     and safe_cast(assessment_grade as int64) != assessment_grade_int
@@ -1069,13 +1090,13 @@ group by academic_year, model_type
 
 ### The roster's actual count is arbitrary when a round's scores disagree
 
-`int_amplify__all_assessments` repeats `actual_row_count` on every scored row of
-a round. The roster keeps one row per round with a pick ordered by enrollment
-exit date only. When a round's rows carry two different values, which value
-survives can change from one read to the next, and `round_test_status` can
+`int_assessments__dibels_all_assessments` repeats `actual_row_count` on every
+scored row of a round. The roster keeps one row per round with a pick ordered by
+enrollment exit date only. When a round's rows carry two different values, which
+value survives can change from one read to the next, and `round_test_status` can
 change with it. The query below lists the rounds affected, and returns no rows
 when none is. For a round it returns, start from how `actual_row_count` is
-counted in `int_amplify__all_assessments`.
+counted in `int_assessments__dibels_all_assessments`.
 
 ```sql
 with
@@ -1089,7 +1110,7 @@ with
             `period`,
             round_number,
             count(distinct coalesce(actual_row_count, -1)) as n_counts,
-        from `teamster-332318`.kipptaf_amplify.int_amplify__all_assessments
+        from `teamster-332318`.kipptaf_assessments.int_assessments__dibels_all_assessments
         group by
             academic_year,
             region,

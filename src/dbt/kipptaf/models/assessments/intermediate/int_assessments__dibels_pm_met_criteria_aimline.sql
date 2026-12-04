@@ -47,7 +47,7 @@ with
             p.completed_test_round,
             p.completed_test_round_int,
 
-        from {{ ref("int_amplify__all_assessments") }} as a
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
         inner join
             expected_rounds as e
             on a.academic_year = e.academic_year

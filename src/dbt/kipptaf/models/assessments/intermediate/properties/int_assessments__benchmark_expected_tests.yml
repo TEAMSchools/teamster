@@ -300,7 +300,7 @@ unit_tests:
             expected_measure_standard: Composite
             start_date: 2025-09-01
             end_date: 2025-09-30
-      - input: ref("int_amplify__all_assessments")
+      - input: ref("int_assessments__dibels_all_assessments")
         rows:
           - &test
             academic_year: 2025
