@@ -78,10 +78,16 @@ Applied to every mart column a PR adds, renames, or changes.
 
 ### Degenerate-dim rule
 
-Text columns (e.g. `incident_type`, `consequence_type`) drop `_code` / `_name`
-suffixes. Exception: when a code AND a human name coexist in the same table
-(e.g. `term_code` + `term_name`, `status_code` + `status_name`), both suffixes
-stay. Under R10, both halves also keep their entity prefix so the pair stays
+A degenerate attribute is any column on a fact or dimension that has no
+dimension of its own, whatever its data type (`incident_type`, `academic_year`,
+`window_start_date`). It follows _Grain_ like every other attribute: it sits on
+the 1 model whose grain gives it 1 value, and R9 applies where an FK already
+reaches the same value.
+
+Text degenerate attributes drop `_code` / `_name` suffixes (`consequence_type`).
+Exception: when a code AND a human name coexist in the same table (e.g.
+`term_code` + `term_name`, `status_code` + `status_name`), both suffixes stay.
+Under R10, both halves also keep their entity prefix so the pair stays
 consistent.
 
 ### Plumbing definition
