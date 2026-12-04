@@ -46,7 +46,7 @@ with
             -- the benchmark season this round aims at, matching prod
             if(r.matching_season = 'BOY->MOY', 'MOY', 'EOY') as matching_season,
 
-        from {{ ref("int_amplify__benchmark_student_summary") }} as r
+        from {{ ref("int_assessments__dibels_benchmark_student_summary") }} as r
         inner join
             {{ ref("int_google_sheets__dibels_expected_assessments") }} as e
             on r.academic_year = e.academic_year
@@ -127,7 +127,7 @@ with
 
             if(r.matching_season = 'BOY->MOY', 'MOY', 'EOY') as matching_season,
 
-        from {{ ref("int_amplify__benchmark_student_summary") }} as r
+        from {{ ref("int_assessments__dibels_benchmark_student_summary") }} as r
         inner join
             {{ ref("int_google_sheets__dibels__expected_assessments_by_levels") }} as e
             on r.academic_year = e.academic_year
@@ -194,7 +194,7 @@ with
                 order by client_date desc, measure_standard_score desc
             )
             = 1 as is_latest_in_year,
-        from {{ ref("int_amplify__benchmark_student_summary") }}
+        from {{ ref("int_assessments__dibels_benchmark_student_summary") }}
     )
 
 select

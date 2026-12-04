@@ -45,7 +45,7 @@ with
             and a.assessment_type = 'Benchmark'
             and a.assessment_include is null
         left join
-            {{ ref("int_amplify__all_assessments") }} as b
+            {{ ref("int_assessments__dibels_all_assessments") }} as b
             on a.academic_year = b.academic_year
             and a.admin_season = b.period
             and a.expected_measure_standard = b.measure_standard
@@ -168,7 +168,7 @@ with
             and a.round_number = p.round_number
             and a.expected_measure_standard = p.expected_measure_standard
         left join
-            {{ ref("int_amplify__all_assessments") }} as b
+            {{ ref("int_assessments__dibels_all_assessments") }} as b
             on a.academic_year = b.academic_year
             and a.admin_season = b.period
             and a.expected_measure_standard = b.measure_standard

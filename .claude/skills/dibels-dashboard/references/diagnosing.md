@@ -314,10 +314,11 @@ AY2026: grades K-5 carry both MOY and EOY foundation goals, grades 6-8 carry EOY
 alone. This is academics' intent, not a truncated paste -- confirm the shape
 before reporting a gap.
 
-The BM calculation fills the gap from EOY. `int_amplify__all_assessments` sets
-`benchmark_goal_season` to the goal season a row is measured AGAINST, which is
-the NEXT one: a BOY row carries `MOY`, an MOY row carries `EOY`, an EOY row
-carries null. `rpt_gsheets__dibels_bm_goals_calculations` joins
+The BM calculation fills the gap from EOY.
+`int_assessments__dibels_all_assessments` sets `benchmark_goal_season` to the
+goal season a row is measured AGAINST, which is the NEXT one: a BOY row carries
+`MOY`, an MOY row carries `EOY`, an EOY row carries null.
+`rpt_gsheets__dibels_bm_goals_calculations` joins
 `a.benchmark_goal_season = f.period`, so a BOY row needs an MOY foundation goal.
 It reads `int_assessments__benchmark_goals`, which adds an MOY copy of the EOY
 goal for every (year, region, grade, population, goal type) that has no MOY row
@@ -566,11 +567,12 @@ Two things look like a regression in a dev-versus-prod comparison and are not.
 
 One roster row can differ between two reads of the same data. The roster keeps
 one row per round with a pick ordered by exit date only, and its join to
-`int_amplify__all_assessments` is at measure grain. When that model carries two
-different `actual_row_count` values inside one round, the surviving value is
-arbitrary. Before tracing a lone `actual_row_count` or `round_test_status`
-difference, run the query under _The roster's actual count is arbitrary_ in the
-reference document's _Known issues_. A student it returns is this case.
+`int_assessments__dibels_all_assessments` is at measure grain. When that model
+carries two different `actual_row_count` values inside one round, the surviving
+value is arbitrary. Before tracing a lone `actual_row_count` or
+`round_test_status` difference, run the query under _The roster's actual count
+is arbitrary_ in the reference document's _Known issues_. A student it returns
+is this case.
 
 A query that references `rpt_tableau__dibels_dashboard` twice fails with "query
 is too complex", so a full join or `except` between two builds will not run. Run

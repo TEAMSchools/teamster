@@ -14,7 +14,7 @@ with
             end_date,
 
             -- 'BM' rather than 'Benchmark', so this joins
-            -- int_amplify__all_assessments model_type directly
+            -- int_assessments__dibels_all_assessments model_type directly
             if(assessment_type = 'PM', 'Internal', 'BM') as model_type,
 
             -- see student_expectations below. Benchmark is not eligibility-gated,
@@ -83,7 +83,7 @@ with
             coalesce(b.moy_composite, 'No Test') as dibels_moy_composite,
         from {{ ref("int_students__student_enrollments") }} as se
         left join
-            {{ ref("int_amplify__benchmark_student_summary") }} as b
+            {{ ref("int_assessments__dibels_benchmark_student_summary") }} as b
             on se.student_number = b.student_number
             and se.academic_year = b.academic_year
             and b.measure_standard = 'Composite'
@@ -205,7 +205,7 @@ with
                 or e.end_date between s.entrydate and s.exitdate
             )
         left join
-            {{ ref("int_amplify__all_assessments") }} as a
+            {{ ref("int_assessments__dibels_all_assessments") }} as a
             on e.admin_season = a.period
             and e.round_number = a.round_number
             and e.model_type = a.model_type

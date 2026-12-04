@@ -193,7 +193,7 @@ def emit(
         rows.append(list(base))
         return
     # full benchmark-level names, matching the live sheet and
-    # int_amplify__benchmark_student_summary.overall_aimline_composite_level --
+    # int_assessments__dibels_benchmark_student_summary.overall_aimline_composite_level --
     # the short forms will not join
     levels = (
         ["Below Benchmark", "Well Below Benchmark"]
