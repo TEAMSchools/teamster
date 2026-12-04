@@ -695,12 +695,12 @@ otherwise the later one. A warn test on
 mCLASS. A student who sat only at a grade other than the enrolled grade keeps
 that score.
 
-This rule is academics' (December 2026, through the #6508 approval), not ours:
-do not "correct" it. The SIS-grade sitting wins even when it holds fewer scores
-than the other sitting. The student then reads Not Tested on the measures only
-the other sitting covered, and drops out of progress monitoring for that season
-if the SIS-grade sitting has no composite. The fix for such a student is in
-mCLASS.
+This rule is academics' (December 2026, approved under #6508, built in #6606),
+not ours: do not "correct" it. The SIS-grade sitting wins even when it holds
+fewer scores than the other sitting. The student then reads Not Tested on the
+measures only the other sitting covered, and drops out of progress monitoring
+for that season if the SIS-grade sitting has no composite. The fix for such a
+student is in mCLASS.
 
 Because the pick needs the SIS grade, `int_amplify__benchmark_student_summary`,
 `int_amplify__all_assessments` and the 2 `int_amplify__pm_met_criteria*` models

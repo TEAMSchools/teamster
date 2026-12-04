@@ -312,7 +312,8 @@ unit_tests:
       Two students each hold a scored grade 7 BOY sitting and a later-synced but
       undated, unscored grade 6 one. 9001's SIS grade is 6, so the grade 6
       sitting wins even though the grade 7 one is dated later. 9002 has no SIS
-      stint, so the dated grade 7 sitting wins, as before.
+      stint, so the dated grade 7 sitting wins, as before. 9001's earlier grade
+      7 stint and a grade 7 stint in another region must not count.
     model: int_amplify__benchmark_student_summary
     given:
       - input: ref("int_amplify__mclass__benchmark_student_summary")
@@ -376,11 +377,18 @@ unit_tests:
             grade: 6
       - input: ref("int_students__student_enrollments")
         rows:
-          - student_number: 9001
+          - &stint
+            student_number: 9001
             academic_year: 2026
             _dbt_source_project: kippnewark
             grade_level: 6
             rn_year: 1
+          - <<: *stint
+            grade_level: 7
+            rn_year: 2
+          - <<: *stint
+            _dbt_source_project: kippcamden
+            grade_level: 7
       - input: source("amplify", "int_amplify__dds__data_farming_unpivot")
         format: sql
         rows: |

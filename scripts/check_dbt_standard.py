@@ -664,7 +664,7 @@ def _write_baseline(
     violations: list[Violation],
     old: dict[Key, str],
     edges: Set[tuple[str, str]] = frozenset(),
-) -> None:
+) -> int:
     keys = {(v.model, v.rule, v.detail) for v in violations}
     keys |= {k for k in old if _a2_current(k, edges)}
     with open(path, "w", newline="") as f:
@@ -672,6 +672,7 @@ def _write_baseline(
         w.writerow(["model", "rule", "detail", "issue"])
         for k in sorted(keys):
             w.writerow([*k, old.get(k, "")])
+    return len(keys)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -710,8 +711,8 @@ def main(argv: list[str] | None = None) -> int:
     baseline = load_baseline(baseline_path) if baseline_path.exists() else {}
     reads = model_edges(manifest)
     if args.write_baseline:
-        _write_baseline(baseline_path, edges, baseline, reads)
-        print(f"wrote {len(edges)} lines to {baseline_path}")
+        n = _write_baseline(baseline_path, edges, baseline, reads)
+        print(f"wrote {n} lines to {baseline_path}")
         return 0
 
     new, stale, missing = compare(edges, baseline, reads)

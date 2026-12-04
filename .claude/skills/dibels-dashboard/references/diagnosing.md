@@ -64,11 +64,12 @@ sittings at 2 grades too, which the data team treats as mistakes.
 
 When a student has 2 sittings in one Benchmark window, the models keep the one
 at the student's SIS grade, even if the other has more scores. Only when neither
-matches does the later one win. This is academics' rule (#6606), not a bug: do
-not switch `rn_sitting` back to "latest". Measured 2026-12-04: 8 windows across
-AY2025-AY2026 had 2 enrolled-grade sittings, and 1 picked differently under this
-rule. In that case the SIS-grade sitting held only a Maze score, so the student
-shows no composite for that window.
+matches does the later one win. This is academics' rule (approved under #6508,
+built in #6606), not a bug: do not switch `rn_sitting` back to "latest".
+Measured 2026-12-04: 8 windows across AY2025-AY2026 had 2 enrolled-grade
+sittings, and 1 picked differently under this rule. In that case the SIS-grade
+sitting held only a Maze score, so the student shows no composite for that
+window.
 
 ## A whole region missing: read Amplify's file before tracing any join
 

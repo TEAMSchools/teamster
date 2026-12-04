@@ -701,12 +701,17 @@ def test_compare_keeps_a2_line_while_read_exists(tmp_path) -> None:
         "model\trule\tdetail\tissue\n"
         "kipptaf.rpt_x\tA2\tkipptaf.int_y\t#5812\n"
         "kipptaf.rpt_gone\tA2\tkipptaf.int_y\t#5812\n"
+        "kipptaf.rpt_a1\tA1\tkipptaf.int_y\t#5812\n"
     )
     baseline = mod.load_baseline(f)
-    edges = {("kipptaf.rpt_x", "kipptaf.int_y")}
+    edges = {("kipptaf.rpt_x", "kipptaf.int_y"), ("kipptaf.rpt_a1", "kipptaf.int_y")}
     new, stale, missing = mod.compare([], baseline, edges)
     assert new == []
-    assert stale == [("kipptaf.rpt_gone", "A2", "kipptaf.int_y")]
+    # only A2 lines survive on a live read; an A1 line with no violation is stale
+    assert stale == [
+        ("kipptaf.rpt_a1", "A1", "kipptaf.int_y"),
+        ("kipptaf.rpt_gone", "A2", "kipptaf.int_y"),
+    ]
     assert missing == []
 
 
@@ -717,7 +722,8 @@ def test_write_baseline_keeps_a2_lines(tmp_path) -> None:
         ("kipptaf.rpt_gone", "A2", "kipptaf.int_y"): "#5812",
     }
     v = [mod.Violation("kipptaf.a", "A1", "kipptaf.p", "error", "")]
-    mod._write_baseline(f, v, old, {("kipptaf.rpt_x", "kipptaf.int_y")})
+    n = mod._write_baseline(f, v, old, {("kipptaf.rpt_x", "kipptaf.int_y")})
+    assert n == 2
     assert mod.load_baseline(f) == {
         ("kipptaf.a", "A1", "kipptaf.p"): "",
         ("kipptaf.rpt_x", "A2", "kipptaf.int_y"): "#5812",
