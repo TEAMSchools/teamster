@@ -198,10 +198,10 @@ decade.
 
 **Miami is the exception, deliberately.** Focus is Miami's sole enrollment
 source and has no placeholder equivalent, so the Focus cutover removed Miami's
-placeholder rows from the spine and from
-`base_powerschool__student_enrollments`. The retain-graduate-placeholder rule
-below still binds the three NJ regions. Do not "restore" Miami placeholders by
-reviving the frozen archive branch; that was decided against.
+placeholder rows from the spine and from `int_students__student_enrollments`.
+The retain-graduate-placeholder rule below still binds the three NJ regions. Do
+not "restore" Miami placeholders by reviving the frozen archive branch; that was
+decided against.
 
 **Point-in-time enrollment headcount uses entry/exit dates, not
 `enroll_status`.** `count_students` on the `student_attendance_enrollment_daily`

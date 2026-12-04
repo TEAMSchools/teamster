@@ -1,11 +1,9 @@
 models:
   - name: base_powerschool__student_enrollments
     description: >-
-      Compatibility passthrough over int_students__student_enrollments, which
-      holds the enrollment logic and the column documentation. Scheduled for
-      removal once its remaining consumers migrate, tracked in #3999. Carries no
-      tests of its own — they run on the model underneath, and repeating them
-      here would rescan every column for no additional coverage.
+      Retired compatibility passthrough over int_students__student_enrollments.
+      Consumers read that model instead.
     config:
+      enabled: false
       meta:
         contains_pii: true

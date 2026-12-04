@@ -26,7 +26,7 @@ with
                 school_abbreviation,
                 null
             ) as es_grad_school_abbreviation,
-        from {{ ref("base_powerschool__student_enrollments") }}
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     windowed as (

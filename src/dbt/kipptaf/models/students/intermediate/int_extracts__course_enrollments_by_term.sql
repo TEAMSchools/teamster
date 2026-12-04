@@ -47,7 +47,7 @@ with
                 e.last_enrolled_date
             ) as section_last_enrolled_date_alt,
 
-        from {{ ref("base_powerschool__course_enrollments") }} as e
+        from {{ ref("int_students__course_enrollments") }} as e
         inner join
             {{ ref("int_students__terms") }} as q
             on e.cc_academic_year = q.academic_year

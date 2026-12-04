@@ -15,7 +15,7 @@ with
                     false
                 )
             ) as is_es_grad,
-        from {{ ref("base_powerschool__student_enrollments") }} as co
+        from {{ ref("int_students__student_enrollments") }} as co
         inner join
             {{ ref("int_students__schools") }} as s
             on co.entry_schoolid = s.school_number

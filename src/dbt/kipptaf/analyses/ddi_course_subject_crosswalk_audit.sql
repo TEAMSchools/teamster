@@ -16,7 +16,7 @@ select
     any_value(enr.courses_course_name) as course_name,
     any_value(enr.courses_credittype) as credittype,
     count(distinct enr.students_student_number) as n_students,
-from {{ ref("base_powerschool__course_enrollments") }} as enr
+from {{ ref("int_students__course_enrollments") }} as enr
 left join
     {{ ref("stg_google_sheets__assessments__course_subject_crosswalk") }} as cw
     on enr.courses_course_number = cw.powerschool_course_number

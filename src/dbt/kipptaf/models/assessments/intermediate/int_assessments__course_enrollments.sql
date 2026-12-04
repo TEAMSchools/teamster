@@ -91,7 +91,7 @@ with
         -- Newark -2,271, Camden -389, Paterson -63, measured against prod. The
         -- student-key swap on its own is exactly NJ-neutral.
         inner join
-            {{ ref("base_powerschool__student_enrollments") }} as co
+            {{ ref("int_students__student_enrollments") }} as co
             on ce.students_student_number = co.student_number
             and ce.cc_academic_year = co.academic_year
             and ce._dbt_source_project = co._dbt_source_project
@@ -126,7 +126,7 @@ with
             'Writing' as subject_or_course_key,
 
             false as is_advanced_math_student,
-        from {{ ref("base_powerschool__student_enrollments") }} as co
+        from {{ ref("int_students__student_enrollments") }} as co
         where co.region in ('Newark', 'Camden') and co.grade_level <= 4
     )
 

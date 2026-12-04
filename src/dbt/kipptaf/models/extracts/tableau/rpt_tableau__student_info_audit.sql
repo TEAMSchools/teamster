@@ -17,7 +17,7 @@ with
             cc_academic_year,
 
             count(cc_sectionid) as sectionid_count,
-        from {{ ref("base_powerschool__course_enrollments") }}
+        from {{ ref("int_students__course_enrollments") }}
         where not is_dropped_section
         group by
             _dbt_source_relation,
@@ -142,7 +142,7 @@ with
             cc.last_enrolled_date,
             cc.sections_section_number,
             cc.students_student_number,
-        from {{ ref("base_powerschool__course_enrollments") }} as cc
+        from {{ ref("int_students__course_enrollments") }} as cc
         inner join
             cc_lag as cco
             on cc.cc_studyear = cco.studyear

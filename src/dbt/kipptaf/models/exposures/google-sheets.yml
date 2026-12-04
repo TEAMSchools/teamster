@@ -117,7 +117,7 @@ exposures:
       name: Data Team
     url: https://docs.google.com/spreadsheets/d/1c2ThnWMSnJZSFF7k-qzj-GAZbuY04H7H89paCmK08wg
     depends_on:
-      - ref("base_powerschool__student_enrollments")
+      - ref("int_students__student_enrollments")
     config:
       meta:
         dagster:
@@ -262,7 +262,7 @@ exposures:
     url: https://docs.google.com/spreadsheets/d/1Jr5CwyQJV84J3vhYfKDcRpOgaokUUsl3a62xe_yw0Y4
     depends_on:
       - ref("int_powerschool__ps_adaadm_daily_ctod")
-      - ref("base_powerschool__student_enrollments")
+      - ref("int_students__student_enrollments")
     config:
       meta:
         dagster:

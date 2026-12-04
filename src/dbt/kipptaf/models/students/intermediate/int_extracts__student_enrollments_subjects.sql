@@ -77,7 +77,7 @@ with
                 then 'Reading'
             end as iready_subject,
 
-        from {{ ref("base_powerschool__course_enrollments") }}
+        from {{ ref("int_students__course_enrollments") }}
         where
             courses_course_number = 'LOG300'
             and rn_course_number_year = 1

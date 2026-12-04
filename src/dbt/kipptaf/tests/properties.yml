@@ -243,7 +243,7 @@ data_tests:
       meta:
         dagster:
           ref:
-            name: base_powerschool__course_enrollments
+            name: int_students__course_enrollments
 
   - name: test_dim_regions_business_unit_code_coverage
     description: >-

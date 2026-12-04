@@ -32,7 +32,7 @@ with
                 sec.sections_section_number || ' - ',
                 '{{ var("current_academic_year") }}-{{ var("current_fiscal_year") }}'
             ) as class_name,
-        from {{ ref("base_powerschool__course_enrollments") }} as sec
+        from {{ ref("int_students__course_enrollments") }} as sec
         inner join
             {{ ref("stg_people__student_logins") }} as sas
             on sec.students_student_number = sas.student_number

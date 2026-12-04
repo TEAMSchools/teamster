@@ -796,7 +796,7 @@ left join
     and tut.specprog_name = 'Tutoring'
     and tut.rn_student_program_year_desc = 1
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as sip
+    {{ ref("int_students__course_enrollments") }} as sip
     on ar.student_number = sip.students_student_number
     and ar.academic_year = sip.cc_academic_year
     and ar._dbt_source_project = sip._dbt_source_project

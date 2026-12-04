@@ -186,7 +186,7 @@ unit_tests:
               cast(null as bool) as is_foundations,
               cast(null as bool) as is_advanced_math,
               false as is_dropped_course
-      - input: ref('base_powerschool__student_enrollments')
+      - input: ref('int_students__student_enrollments')
         rows:
           - {
               student_number: 11,
@@ -358,7 +358,7 @@ unit_tests:
               false as is_foundations,
               false as is_advanced_math,
               false as is_dropped_course
-      - input: ref('base_powerschool__student_enrollments')
+      - input: ref('int_students__student_enrollments')
         rows:
           - {
               student_number: 12,

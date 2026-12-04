@@ -811,7 +811,7 @@ models:
         config:
           meta:
             contains_pii: true
-            source_column: base_powerschool__course_enrollments.courses_course_number
+            source_column: int_students__course_enrollments.courses_course_number
       - name: is_fldoe_fte_2
         data_type: boolean
         description: Conditional on region, survey_2.

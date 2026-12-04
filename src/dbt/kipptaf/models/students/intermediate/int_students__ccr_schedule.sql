@@ -26,7 +26,7 @@ with
                 then 'Homeroom'
             end as schedule_source,
 
-        from {{ ref("base_powerschool__course_enrollments") }}
+        from {{ ref("int_students__course_enrollments") }}
         where not is_dropped_section
     ),
 
