@@ -4,6 +4,19 @@ with
         from {{ source("amplify", "int_amplify__dds__data_farming_unpivot") }}
     ),
 
+    -- the latest sitting wins when a student sat one window at two grades
+    sittings as (
+        select
+            *,
+
+            row_number() over (
+                partition by academic_year, student_primary_id, benchmark_period
+                order by device_date desc, sync_date desc, assessment_grade desc
+            ) as rn_sitting,
+        from {{ ref("int_amplify__mclass__benchmark_student_summary") }}
+        where enrollment_grade = assessment_grade and assessment_grade is not null
+    ),
+
     assessments_scores as (
         select
             bss.academic_year,
@@ -33,7 +46,7 @@ with
             e.end_date,
             e.matching_pm_season as matching_season,
 
-        from {{ ref("int_amplify__mclass__benchmark_student_summary") }} as bss
+        from sittings as bss
         inner join
             {{ ref("int_amplify__mclass__benchmark_student_summary_unpivot") }} as u
             on bss.student_primary_id = u.student_primary_id
@@ -49,9 +62,7 @@ with
             and u.measure_standard = e.expected_measure_standard
             and e.assessment_type = 'Benchmark'
             and e.assessment_include is null
-        where
-            bss.enrollment_grade = bss.assessment_grade
-            and bss.assessment_grade is not null
+        where bss.rn_sitting = 1
 
         union all
 
@@ -186,14 +197,53 @@ with
     )
 
 select
-    *,
+    academic_year,
+    region,
+    student_number,
+    assessment_grade,
+    assessment_grade_int,
+    `period`,
+    client_date,
+    sync_date,
+    _dbt_source_project,
+    measure_name,
+    measure_name_code,
+    measure_standard,
+    measure_standard_score,
+    measure_standard_level,
+    measure_standard_level_int,
+    measure_percentile,
+    measure_semester_growth,
+    measure_year_growth,
+    assessment_type,
+    round_number,
+    month_round,
+    start_date,
+    end_date,
+    matching_season,
+    boy_composite,
+    moy_composite,
+    eoy_composite,
+    boy_probe_eligible,
+    moy_probe_eligible,
+    model_type,
+    benchmark_goal_season,
+    aggregated_measure_standard_level,
+    foundation_measure_standard_level,
+    overall_probe_eligible,
+    overall_aimline_composite_level,
+    actual_row_count,
 
-    -- one row per student per benchmark administration. The grade is in the
-    -- partition because a student can be assessed at two grades within one
-    -- benchmark window, and each sitting is its own administration.
+    -- one row per student per benchmark administration
     row_number() over (
-        partition by academic_year, student_number, `period`, assessment_grade_int
+        partition by academic_year, student_number, `period`
         order by (measure_standard = 'Composite') desc, measure_standard
     ) as rn_pm_eligibility,
+
+    -- one row per student per measure per year: the latest sitting
+    row_number() over (
+        partition by academic_year, student_number, measure_standard
+        order by client_date desc, round_number desc
+    ) as rn_measure_year,
 
 from custom_composite_labels

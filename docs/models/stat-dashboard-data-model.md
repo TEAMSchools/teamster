@@ -81,7 +81,8 @@ extract refreshes.
 - Region partner: for a comps row, the `Region` row with the same year, school
   level, grade band, assessment, discipline, test code, region, demographic
   group and subgroup. The booleans `region_matched`, `region_outperformed` and
-  `region_matched_or_outperformed` compare a row with its partner.
+  `region_matched_or_outperformed` compare a row with its partner, and are null
+  when it has none.
 - Comps sheet: the Google Sheet of hand-entered comps, read through
   `stg_google_sheets__state_test_comparison_demographics`.
 - Crosswalk sheet: the Google Sheet mapping a test's vendor UUID to the correct
@@ -248,8 +249,9 @@ comparison booleans are quick filters on the 3-column sheet, not drawn as marks.
 
 Worth knowing: this is the only view on the comps model, so a change confined to
 `rpt_tableau__state_assessments_dashboard_comps` moves no number on the other
-views. A comps row with no Region partner renders as an empty Region cell, but
-its booleans read `false` (see [Known issues](#known-issues-need-to-fix)).
+views. A comps row with no Region partner renders as an empty Region cell, and
+its booleans are null, so a `False` quick-filter selection holds only real
+losses.
 
 ### Sarba's Report (hidden)
 
@@ -463,6 +465,18 @@ Fourteen columns, one row per academic year, test code, school level, region,
 comparison entity and demographic subgroup (a uniqueness test on seven of them
 fails the build on a duplicate).
 
+The sheet has official rows through academic year 2025 for all four regions,
+except the Camden City AY2025 subgroups under
+[Known issues](#camden-city-has-no-ay2025-race-economic-status-ml-or-disability-comps).
+NJ has no 2019 or 2020 rows (COVID) and Paterson starts at 2023.
+
+Paterson City's AY2025 ML comps are loaded as published, but read them against
+AY2024 with care. NJDOE's 2025-26 files count far more current MLs in Paterson
+City than the 2024-25 files did (586 against 396 in grade 3 ELA) and no former
+MLs at all. The files' own ML-Yes field agrees with the new count, so the rows
+stand, but the jump may come from how the field was recorded rather than from
+the students.
+
 #### Interim comps from media, before the official files
 
 Official comparison files do not arrive in usable form until roughly November.
@@ -536,8 +550,8 @@ Guarded by an `accepted_values` test at `severity: error`. Extend it
 deliberately when a genuinely new subgroup appears, never to make a build pass.
 The staging model rewrites two older sheet spellings
 (`Black Or African American`, `Non-Econ. Disadvantaged`) because the Region
-self-join matches on the exact string; a new variant would silently turn every
-comparison for that subgroup `false`.
+self-join matches on the exact string; a new variant would silently leave every
+row for that subgroup without a Region partner, its comparisons null.
 
 Test codes carried by the sheet: `ELA03`-`ELA10`, `ELAGP`, `MAT03`-`MAT08`,
 `MATGP`, `ALG01`, `ALG02`, `GEO01`, `SCI05`, `SCI08`, `SCI11`, `SOC08`.
@@ -566,9 +580,10 @@ demographic rows include every student who took the test.
   "preliminary" flag to the sheet. `total_students is null` already identifies
   those rows, and a second hand-kept flag could disagree with no test to catch
   it.
-- The comparison booleans keep `if(x, true, false)`, which turns "no partner"
-  into `false`. Changing it would move rows out of saved `False` filter
-  selections; that is the workbook owner's call.
+- The comparison booleans are null when a row has no Region partner or either
+  rate is missing, not `false`. About a third of the non-Region rows have no
+  partner, nearly all subgroups KTAF had no students in, and as `false` they
+  were indistinguishable from real losses in the quick filters.
 - The exposure carries the Tableau LSID and no `url`. The LSID identifies the
   workbook; a made-up `url` is worse than none.
 - The preliminary branch gates itself on official scores landing, so nobody
@@ -581,64 +596,33 @@ demographic rows include every student who took the test.
 
 Run these read-only in BigQuery. Report counts only.
 
-### Comparisons with no Region partner read `false`
+### Camden City has no AY2025 race, economic-status, ML or disability comps
 
-About a third of the non-Region rows in the comps model have no Region partner,
-nearly all subgroups where KTAF had no students (for example `Asian`, `White`).
-On Advanced Comps they render as an empty Region cell, which is right. But the
-three booleans read `false`, not null, so picking `False` in the quick filter
-mixes real losses with rows that had nothing to compare.
+NJDOE's 2025-26 files did not record four fields for Camden City testers, so
+those breakouts describe how the fields were recorded, not the students:
 
-```sql
-with
-    c as (
-        select *,
-        from kipptaf_tableau.rpt_tableau__state_assessments_dashboard_comps
-    ),
+- Race: most testers are Declined-To-Report.
+- Economic status: most testers are not economically disadvantaged.
+- ML: the current-ML count is a fraction of the files' own ML-Yes count (18
+  against 70 in grade 3 ELA).
+- Disability: the count is suppressed in nearly every test, including tests
+  where IEP-Yes counts 50 to 82 students, and falls well short of IEP-Yes in
+  grade 11 science and NJGPA ELA.
 
-    r as (select *, from c where comparison_entity = 'Region')
-
-select
-    countif(c.comparison_entity != 'Region') as non_region_rows,
-    countif(
-        c.comparison_entity != 'Region' and r.region is null
-    ) as no_region_partner,
-from c
-left join
-    r
-    on c.academic_year = r.academic_year
-    and c.school_level = r.school_level
-    and c.grade_range_band = r.grade_range_band
-    and c.assessment_name = r.assessment_name
-    and c.discipline = r.discipline
-    and c.test_code = r.test_code
-    and c.region = r.region
-    and c.comparison_demographic_group = r.comparison_demographic_group
-    and c.comparison_demographic_subgroup = r.comparison_demographic_subgroup
-```
-
-The fix is to drop the three `if(..., true, false)` wrappers so the filter gets
-a null. Owner's decision, see [Decisions](#decisions).
-
-### Official comparison data stops at AY2024
-
-The sheet has official rows through academic year 2024. AY2025 holds only
-interim NJ statewide `Total` / `All Students` rows with no counts; no City,
-Miami or subgroup rows. NJ has no 2019 or 2020 rows (COVID) and Paterson starts
-at 2023.
+The comps build leaves these Camden City rows out for AY2025 (`WITHHELD` in the
+`stat-dash` skill's `build_nj_comps.py`), so Camden has no City comparison for
+those subgroups. Its City total, gender and SE Accommodation rows are loaded. If
+NJDOE republishes corrected files, rebuild Camden, remove the `WITHHELD` entry
+and replace the year.
 
 ```sql
 select
-    academic_year,
-    region,
-    comparison_entity,
+    comparison_demographic_group,
     count(*) as sheet_rows,
-    countif(total_students is null) as no_denominator,
-    countif(comparison_demographic_subgroup != 'All Students') as subgroup_rows,
 from kipptaf_google_sheets.stg_google_sheets__state_test_comparison_demographics
-where academic_year >= 2024
-group by academic_year, region, comparison_entity
-order by academic_year, region, comparison_entity
+where academic_year = 2025 and region = 'Camden' and comparison_entity = 'City'
+group by comparison_demographic_group
+order by comparison_demographic_group
 ```
 
 This reads the prod staging table, which lags the sheet; confirm against the

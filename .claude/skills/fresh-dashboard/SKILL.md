@@ -30,12 +30,16 @@ repeat the doc.
 
 - The year column is `enrollment_academic_year`, start-year form (AY2026-2027 =
   `2026`); the `rpt_tableau__fresh_dashboard_*` views alias it to
-  `academic_year`. FRESH reads `var("finalsite_recruitment_year")`, not
-  `current_academic_year`. Both vars are in `src/dbt/kipptaf/dbt_project.yml`.
+  `academic_year`. FRESH holds two years: `var("finalsite_recruitment_year")`
+  (current) and that value plus one (next). The QC worklist holds the current
+  year only. Filter or group every count by year; the two years never add
+  together. The window comes from the var, not `current_academic_year`; only the
+  net-new gate compares against `current_academic_year`. Both vars are in
+  `src/dbt/kipptaf/dbt_project.yml`.
 - The scaffold is derived from the SIS and Finalsite. Nothing is hand-entered
   into it: a school or grade appears once a student is enrolled in it, or
-  through `finalsite_new`, which is gated (the doc's _The three row types the
-  SIS can't produce directly_).
+  through `finalsite_new`, which opens only for a window year the SIS is not in
+  (the doc's _The three row types the SIS can't produce directly_).
 - Miami comes from Focus (`int_focus__schools`,
   `int_focus__student_enrollment_roster`). The kipptaf PowerSchool unions carry
   no Miami rows; don't add Miami to them.
@@ -76,16 +80,17 @@ repeat the doc.
 
 ## Why did this number change
 
-| symptom                                                 | usual cause                                                                                 | where                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------- |
-| A whole status category is missing for a school or year | a `(detailed_status, enrollment_type)` pair missing from `status_crosswalk` for that key    | troubleshooting, check 1        |
-| Everything went empty after a rollover                  | `status_crosswalk` column A still holds the old `_dagster_partition_key`                    | rollover, step 0d               |
-| One student shows the wrong latest status               | two statuses set the same day in Finalsite                                                  | troubleshooting, Reset Protocol |
-| Counts are inflated                                     | a test record not yet in `exclude_ids`                                                      | sheet-upkeep                    |
-| A goal doesn't match what was just typed into the sheet | the goals tables are frozen until rebuilt                                                   | rules above                     |
-| A grade being recruited for has no row and no goals     | `finalsite_new` is closed while `finalsite_recruitment_year` equals `current_academic_year` | doc, _The three row types..._   |
-| SIS columns and comparison flags went NULL network-wide | the recruitment year is ahead of the SIS year                                               | doc, _Known data model caveats_ |
-| PowerSchool says N, the dashboard says fewer            | students with no Finalsite record (`is_missing_finalsite_record`)                           | qc-worklist                     |
+| symptom                                                 | usual cause                                                                              | where                           |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------- |
+| A whole status category is missing for a school or year | a `(detailed_status, enrollment_type)` pair missing from `status_crosswalk` for that key | troubleshooting, check 1        |
+| The crosswalk ranking test fails after a rollover       | `status_crosswalk` column A still holds the old `_dagster_partition_key`                 | rollover, step 0d               |
+| Next-year counts dipped all at once                     | next year's own Finalsite file started loading, partial at first                         | doc, _Which Finalsite file..._  |
+| One student shows the wrong latest status               | two statuses set the same day in Finalsite                                               | troubleshooting, Reset Protocol |
+| Counts are inflated                                     | a test record not yet in `exclude_ids`                                                   | sheet-upkeep                    |
+| A goal doesn't match what was just typed into the sheet | the goals tables are frozen until rebuilt                                                | rules above                     |
+| A grade being recruited for has no row and no goals     | it is in the year the SIS is in, where `finalsite_new` is closed                         | doc, _The three row types..._   |
+| SIS columns NULL, or QC comparison flags silent         | the SIS has not rolled into that year yet (always so for next year)                      | doc, _Known data model caveats_ |
+| PowerSchool says N, the dashboard says fewer            | students with no Finalsite record (`is_missing_finalsite_record`)                        | qc-worklist                     |
 
 ## Sheet handoff contract
 

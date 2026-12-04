@@ -161,10 +161,11 @@ cubes:
 
       - name: mastery_level
         description: >-
-          The band's level relative to its set's mastery band, the same on every
-          set. At/Above is the mastery band and every band above it; Approaching
-          is the band directly below the mastery band; Below is every band under
-          that. Illuminate and Focus Assessments only; null for every other
+          The band's level relative to its set's mastery band. At/Above is the
+          mastery band and every band above it; Approaching is every band below
+          it labeled Level 2 on a Focus Assessments set, or the band directly
+          below the mastery band on an Illuminate set; Below is every other
+          band. Illuminate and Focus Assessments only; null for every other
           source, for not-taken rows, and when the band set's setup breaks the
           rule's assumptions.
         sql: "{CUBE}.mastery_level"
@@ -343,6 +344,30 @@ cubes:
             bucket and read pct_proficient. To leave out scores with no bucket,
             filter bucket set. Every score before 2025-26 reads null, because
             the bucket model starts that year.
+
+      # The DDI Suite owner's scope for internal assessments (Refs #6415). The
+      # view's access_policy filters every query on it, so no caller can skip
+      # it; proficiency_rollup carries it so filtered queries still hit the
+      # rollup. NULLs keep the row: a score with no assessment or no enrollment
+      # stint is not known to be out of scope.
+      - name: is_in_reporting_scope
+        description: >-
+          FALSE for an internal-assessment score on an untagged assessment (no
+          module type) or from a student in an out-of-district placement during
+          the score's enrollment stint; TRUE for every other score, including
+          every state test and vendor diagnostic.
+        sql: >-
+          NOT COALESCE(
+            {student_assessments.is_internal_assessment}
+            AND (
+              {student_assessments.module_type} IS NULL
+              OR {student_enrollment_status.is_out_of_district}
+            ),
+            FALSE
+          )
+        type: boolean
+        public: true
+
       # The DDI Suite's differentiated goals, computed as rpt_tableau__ddi_dashboard
       # does from the Module Goal Rules sheet (student_assessment_module_goal_rules,
       # matched to each score in dbt). The 3 members differ only in the base
@@ -906,87 +931,166 @@ cubes:
 
       # Goal measures follow the DDI Suite workbook: the highest goal in the
       # slice against the slice's proficiency rate. None of them is in
-      # proficiency_rollup, so a query using them reads the fact.
+      # proficiency_rollup, so a query using them reads the fact. Goal and rate
+      # both come from scored internal rows only: every helper below carries
+      # count_scored's filters plus the internal-assessment filter. So an
+      # assessment with no scores yet cannot set the goal (Refs #6417), and a
+      # state test or vendor diagnostic in the slice moves neither the goal nor
+      # the rate (Refs #6415). A schema test keeps the filter sets equal.
+      - name: _sum_proficient_internal
+        description: >-
+          Additive proficient-score count over internal assessments only.
+          Building block for the goal measures' proficiency rate.
+        sql: "IF({CUBE}.is_mastery, 1, 0)"
+        type: sum
+        public: false
+        filters:
+          - sql: "{CUBE}.is_mastery IS NOT NULL"
+          - sql: "{student_assessments.assessment_key} IS NOT NULL"
+          - sql: "{regions.region_key} IS NOT NULL"
+          - sql: "{student_assessments.is_internal_assessment} IS TRUE"
+
+      - name: _count_scored_internal
+        description: >-
+          Internal-assessment scores carrying a proficiency verdict. Building
+          block for the goal measures' proficiency rate.
+        type: count
+        public: false
+        filters:
+          - sql: "{CUBE}.is_mastery IS NOT NULL"
+          - sql: "{student_assessments.assessment_key} IS NOT NULL"
+          - sql: "{regions.region_key} IS NOT NULL"
+          - sql: "{student_assessments.is_internal_assessment} IS TRUE"
+
+      - name: _pct_proficient_internal
+        description: >-
+          Proficiency rate over the slice's scored internal-assessment rows. The
+          rate every goal measure compares against its goal.
+        sql:
+          "1.0 * {_sum_proficient_internal} / NULLIF({_count_scored_internal},
+          0)"
+        type: number
+        public: false
+
       - name: _max_grade_goal_differentiated
         description: >-
-          Highest grade_goal_differentiated in the slice. Building block for
-          grade_goal_distance and grade_goal_status.
+          Highest grade_goal_differentiated among the slice's scored
+          internal-assessment rows. Building block for grade_goal_distance and
+          grade_goal_status.
         sql: "{grade_goal_differentiated}"
         type: max
         public: false
+        filters:
+          - sql: "{CUBE}.is_mastery IS NOT NULL"
+          - sql: "{student_assessments.assessment_key} IS NOT NULL"
+          - sql: "{regions.region_key} IS NOT NULL"
+          - sql: "{student_assessments.is_internal_assessment} IS TRUE"
 
       - name: _max_school_goal_differentiated
         description: >-
-          Highest school_goal_differentiated in the slice. Building block for
-          school_goal_distance.
+          Highest school_goal_differentiated among the slice's scored
+          internal-assessment rows. Building block for school_goal_distance.
         sql: "{school_goal_differentiated}"
         type: max
         public: false
+        filters:
+          - sql: "{CUBE}.is_mastery IS NOT NULL"
+          - sql: "{student_assessments.assessment_key} IS NOT NULL"
+          - sql: "{regions.region_key} IS NOT NULL"
+          - sql: "{student_assessments.is_internal_assessment} IS TRUE"
 
       - name: _max_region_goal_differentiated
         description: >-
-          Highest region_goal_differentiated in the slice. Building block for
-          region_goal_distance.
+          Highest region_goal_differentiated among the slice's scored
+          internal-assessment rows. Building block for region_goal_distance.
         sql: "{region_goal_differentiated}"
         type: max
         public: false
+        filters:
+          - sql: "{CUBE}.is_mastery IS NOT NULL"
+          - sql: "{student_assessments.assessment_key} IS NOT NULL"
+          - sql: "{regions.region_key} IS NOT NULL"
+          - sql: "{student_assessments.is_internal_assessment} IS TRUE"
 
       - name: grade_goal_distance
         description: >-
           Grain: meaningful only within one grade, subject and module, where the
-          goal is a single value; across grades it compares the highest goal in
-          the slice with a pooled rate, a silent-failure trap. How far the
-          proficiency rate falls short of the differentiated grade goal: the
-          goal minus pct_proficient. Positive means below goal; negative means
-          above it.
-        sql: "{_max_grade_goal_differentiated} - {pct_proficient}"
+          goal is a single value; across grades it compares the highest goal
+          with a pooled rate, a silent-failure trap. How far the proficiency
+          rate falls short of the differentiated grade goal, both taken from the
+          slice's scored internal-assessment rows only; state tests and vendor
+          diagnostics in the slice are ignored. Positive means below goal;
+          negative means above it. Null where no scored internal row carries a
+          goal.
+        sql: "{_max_grade_goal_differentiated} - {_pct_proficient_internal}"
         type: number
         format: percent
         public: true
+        meta:
+          ai_context: >-
+            Filter assessment_family = internal when you show pct_proficient
+            beside it, so the rate matches the one this distance uses.
 
       - name: school_goal_distance
         description: >-
           Grain: meaningful only within one school, subject and module, where
           the goal is a single value; across schools or grades it compares the
-          highest goal in the slice with a pooled rate, a silent-failure trap.
-          How far the proficiency rate falls short of the differentiated school
-          goal: the goal minus pct_proficient. Positive means below goal;
-          negative means above it.
-        sql: "{_max_school_goal_differentiated} - {pct_proficient}"
+          highest goal with a pooled rate, a silent-failure trap. How far the
+          proficiency rate falls short of the differentiated school goal, both
+          taken from the slice's scored internal-assessment rows only; state
+          tests and vendor diagnostics in the slice are ignored. Positive means
+          below goal; negative means above it. Null where no scored internal row
+          carries a goal.
+        sql: "{_max_school_goal_differentiated} - {_pct_proficient_internal}"
         type: number
         format: percent
         public: true
+        meta:
+          ai_context: >-
+            Filter assessment_family = internal when you show pct_proficient
+            beside it, so the rate matches the one this distance uses.
 
       - name: region_goal_distance
         description: >-
           Grain: meaningful only within one region, subject and module, where
           the goal is a single value; across regions it compares the highest
-          goal in the slice with a pooled rate, a silent-failure trap. How far
-          the proficiency rate falls short of the differentiated region goal:
-          the goal minus pct_proficient. Positive means below goal; negative
-          means above it.
-        sql: "{_max_region_goal_differentiated} - {pct_proficient}"
+          goal with a pooled rate, a silent-failure trap. How far the
+          proficiency rate falls short of the differentiated region goal, both
+          taken from the slice's scored internal-assessment rows only; state
+          tests and vendor diagnostics in the slice are ignored. Positive means
+          below goal; negative means above it. Null where no scored internal row
+          carries a goal.
+        sql: "{_max_region_goal_differentiated} - {_pct_proficient_internal}"
         type: number
         format: percent
         public: true
+        meta:
+          ai_context: >-
+            Filter assessment_family = internal when you show pct_proficient
+            beside it, so the rate matches the one this distance uses.
 
       - name: grade_goal_status
         description: >-
           Grain: meaningful only within one grade, subject and module, like
-          grade_goal_distance. Whether pct_proficient beat the differentiated
-          grade goal: exceeded (above the goal), met (equal to it) or not met
-          (below it). Null where the slice has no goal or no proficiency rate.
+          grade_goal_distance. Whether the proficiency rate of the slice's
+          scored internal-assessment rows beat the differentiated grade goal:
+          exceeded (above the goal), met (equal to it) or not met (below it).
+          Null where the slice has no goal or no internal proficiency rate.
         sql: >
           CASE
-            WHEN {_max_grade_goal_differentiated} < {pct_proficient}
+            WHEN {_max_grade_goal_differentiated} < {_pct_proficient_internal}
             THEN 'exceeded'
-            WHEN {_max_grade_goal_differentiated} = {pct_proficient}
+            WHEN {_max_grade_goal_differentiated} = {_pct_proficient_internal}
             THEN 'met'
-            WHEN {_max_grade_goal_differentiated} > {pct_proficient}
+            WHEN {_max_grade_goal_differentiated} > {_pct_proficient_internal}
             THEN 'not met'
           END
         type: string
         public: true
+        meta:
+          ai_context: >-
+            Filter assessment_family = internal when you show pct_proficient
+            beside it, so the rate matches the one this status uses.
 
     pre_aggregations:
       # Rollup on the additive proficiency primitives. A rollup serves a query
@@ -1045,6 +1149,11 @@ cubes:
           # is_iep is the one independent addition (binary, so at most 2x rows);
           # it serves the IEP-vs-gen-ed disparity cut.
           - student_enrollment_status.is_iep
+          # is_in_reporting_scope is the view's row-level filter, so every query
+          # carries it and the rollup must too. It follows from the module and
+          # assessment type already here, plus a rare out-of-district flag, so
+          # it adds width and few rows.
+          - student_assessment_scores.is_in_reporting_scope
           # bucket serves the DDI bucket-count and bucket-mastery cuts. It adds
           # rows only from 2025-26, where buckets start. Like is_iep, its values
           # follow the fact's rebuilds (refresh_key below), not the status
