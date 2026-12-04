@@ -149,6 +149,9 @@ select
         false
     ) as is_annual_state_test,
 
+    u.iep_status = 'Has IEP' as is_iep,
+    u.performance_level = 1 and not u.is_proficient as is_far_below,
+
     case
         when u.score_source = 'state_fl' and u.assessment_name = 'EOC'
         then u.academic_year + 1
@@ -162,6 +165,28 @@ select
             and u.administration_period = 'PM1'
         then u.academic_year
     end as benchmark_academic_year,
+
+    case
+        when u.is_proficient
+        then 'At/Above'
+        when u.is_approaching_int = 1
+        then 'Approaching'
+        when u.performance_level is not null
+        then 'Below'
+    end as mastery_level,
+
+    case
+        -- high school state test codes
+        when
+            u.module_code
+            in ('ALG02', 'GEO01', 'MATGP', 'ELA09', 'ELA10', 'ELA11', 'ELAGP', 'SCI11')
+        then 'HS'
+        when
+            u.module_code = 'ALG01'
+            and coalesce(u.grade_level_when_assessed, u.test_grade) >= 9
+        then 'HS'
+        else '3-8'
+    end as test_grade_range,
 from unioned as u
 left join
     {{ ref("stg_google_sheets__assessments__vendor_subject_crosswalk") }} as x

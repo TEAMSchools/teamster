@@ -209,6 +209,31 @@ models:
           New Jersey, the only Pearson assessment carrying a proficiency (NJGPA
           rows carry none). FAST PM3 with a scale score in Florida. False for
           every other row, including EOC and science.
+      - name: is_iep
+        data_type: boolean
+        description: >-
+          True when the state file's IEP status is Has IEP. Null on Florida
+          rows, whose file carries no IEP status.
+      - name: is_far_below
+        data_type: boolean
+        description: >-
+          True for a level 1 score that is not proficient. Null when the score
+          has no performance level.
+      - name: mastery_level
+        data_type: string
+        description: >-
+          The score's level against the state's proficiency cut. At/Above when
+          proficient; Approaching at the level directly below the cut (NJSLA ELA
+          and math level 3, NJSLA Science level 2, Florida level 2); Below at
+          every lower level. NJGPA has no Approaching level, so its level 1 is
+          Below. Null when the score has no performance level.
+      - name: test_grade_range
+        data_type: string
+        description: >-
+          Whether a state test is a high school test (HS) or a grades 3-8 test
+          (3-8). HS for ALG02, GEO01, MATGP, ELA09, ELA10, ELA11, ELAGP and
+          SCI11, and for ALG01 taken in grade 9 or higher; 3-8 for every other
+          state test. The grade is the one on the state score file.
 unit_tests:
   - name: int_assessments__state_scores__benchmark_academic_year
     description: >-
@@ -308,3 +333,216 @@ unit_tests:
           is_annual_state_test: false
         - state_student_id: fl4
           is_annual_state_test: false
+  - name: int_assessments__state_scores__mastery_level
+    description: >-
+      A proficient score is At/Above, the level directly below the state's cut
+      is Approaching, and every lower level is Below. NJGPA has no Approaching
+      level, so its level 1 is Below. A non-proficient level 1 is Far Below. A
+      score with no level gets neither.
+    model: int_assessments__state_scores
+    given:
+      - input: ref("int_assessments__state_nj_scores")
+        rows:
+          - state_student_id: nj1
+            assessment_name: NJSLA
+            performance_level: 5
+            is_proficient: true
+            is_approaching_int: 0
+          - state_student_id: nj2
+            assessment_name: NJSLA
+            performance_level: 4
+            is_proficient: true
+            is_approaching_int: 0
+          - state_student_id: nj3
+            assessment_name: NJSLA
+            performance_level: 3
+            is_proficient: false
+            is_approaching_int: 1
+          - state_student_id: nj4
+            assessment_name: NJSLA
+            performance_level: 2
+            is_proficient: false
+            is_approaching_int: 0
+          - state_student_id: nj5
+            assessment_name: NJSLA
+            performance_level: 1
+            is_proficient: false
+            is_approaching_int: 0
+          - state_student_id: nj6
+            assessment_name: NJSLA Science
+            performance_level: 3
+            is_proficient: true
+            is_approaching_int: 0
+          - state_student_id: nj7
+            assessment_name: NJSLA Science
+            performance_level: 2
+            is_proficient: false
+            is_approaching_int: 1
+          - state_student_id: nj8
+            assessment_name: NJSLA Science
+            performance_level: 1
+            is_proficient: false
+            is_approaching_int: 0
+          - state_student_id: nj9
+            assessment_name: NJGPA
+            performance_level: 2
+            is_proficient: true
+            is_approaching_int: 0
+          - state_student_id: nj10
+            assessment_name: NJGPA
+            performance_level: 1
+            is_proficient: false
+            is_approaching_int: 0
+          - state_student_id: nj11
+            assessment_name: NJSLA
+            performance_level: null
+            is_proficient: null
+            is_approaching_int: null
+      - input: ref("int_fldoe__all_assessments")
+        rows:
+          - student_id: fl1
+            assessment_name: FAST
+            performance_level: 3
+            is_proficient: true
+            is_approaching_int: 0
+          - student_id: fl2
+            assessment_name: FAST
+            performance_level: 2
+            is_proficient: false
+            is_approaching_int: 1
+          - student_id: fl3
+            assessment_name: FAST
+            performance_level: 1
+            is_proficient: false
+            is_approaching_int: 0
+      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
+        rows: []
+    expect:
+      rows:
+        - state_student_id: nj1
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: nj2
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: nj3
+          mastery_level: Approaching
+          is_far_below: false
+        - state_student_id: nj4
+          mastery_level: Below
+          is_far_below: false
+        - state_student_id: nj5
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj6
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: nj7
+          mastery_level: Approaching
+          is_far_below: false
+        - state_student_id: nj8
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj9
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: nj10
+          mastery_level: Below
+          is_far_below: true
+        - state_student_id: nj11
+          mastery_level: null
+          is_far_below: null
+        - state_student_id: fl1
+          mastery_level: At/Above
+          is_far_below: false
+        - state_student_id: fl2
+          mastery_level: Approaching
+          is_far_below: false
+        - state_student_id: fl3
+          mastery_level: Below
+          is_far_below: true
+  - name: int_assessments__state_scores__test_grade_range
+    description: >-
+      The high school test codes are HS at any grade. Algebra I is HS only when
+      the state file's grade is 9 or higher, and 3-8 when that grade is missing.
+      Every other code is 3-8.
+    model: int_assessments__state_scores
+    given:
+      - input: ref("int_assessments__state_nj_scores")
+        rows:
+          - state_student_id: nj1
+            module_code: ALG01
+            grade_level_when_assessed: 8
+          - state_student_id: nj2
+            module_code: ALG01
+            grade_level_when_assessed: 9
+          - state_student_id: nj3
+            module_code: GEO01
+            grade_level_when_assessed: 9
+          - state_student_id: nj4
+            module_code: ELA08
+            grade_level_when_assessed: 8
+          - state_student_id: nj5
+            module_code: MATGP
+            grade_level_when_assessed: null
+          - state_student_id: nj6
+            module_code: ALG01
+            grade_level_when_assessed: null
+      - input: ref("int_fldoe__all_assessments")
+        rows:
+          - student_id: fl1
+            test_code: ALG01
+            grade_level: 8
+          - student_id: fl2
+            test_code: ALG01
+            grade_level: 9
+          - student_id: fl3
+            test_code: SOC08
+            grade_level: 7
+      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
+        rows: []
+    expect:
+      rows:
+        - state_student_id: nj1
+          test_grade_range: 3-8
+        - state_student_id: nj2
+          test_grade_range: HS
+        - state_student_id: nj3
+          test_grade_range: HS
+        - state_student_id: nj4
+          test_grade_range: 3-8
+        - state_student_id: nj5
+          test_grade_range: HS
+        - state_student_id: nj6
+          test_grade_range: 3-8
+        - state_student_id: fl1
+          test_grade_range: 3-8
+        - state_student_id: fl2
+          test_grade_range: HS
+        - state_student_id: fl3
+          test_grade_range: 3-8
+  - name: int_assessments__state_scores__is_iep
+    description: >-
+      Has IEP is true and any other New Jersey status is false. Florida rows,
+      whose file has no IEP status, are null.
+    model: int_assessments__state_scores
+    given:
+      - input: ref("int_assessments__state_nj_scores")
+        rows:
+          - state_student_id: nj1
+            iep_status: Has IEP
+          - state_student_id: nj2
+            iep_status: No IEP
+      - input: ref("int_fldoe__all_assessments")
+        rows:
+          - student_id: fl1
+      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
+        rows: []
+    expect:
+      rows:
+        - state_student_id: nj1
+          is_iep: true
+        - state_student_id: nj2
+          is_iep: false
+        - state_student_id: fl1
+          is_iep: null
