@@ -1442,3 +1442,18 @@ data_tests:
       tags:
         - google_sheet
       severity: error
+
+  # TODO(#5558): runbook
+  - name: stg_kippadb__contact__id_without_region
+    description: >-
+      Lists KIPP ADB contacts that have a School Specific ID but no KIPP Region
+      Name. stg_kippadb__contact keeps an id only for contacts in a KTAF region,
+      so these contacts lose their match to our students. To fix, the KIPP
+      Forward team sets the region on each listed contact in KIPP ADB, or the
+      Data Team runs a full refresh of the KIPP ADB sync if a sync cleared it.
+    config:
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_kippadb__contact
