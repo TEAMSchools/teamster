@@ -22,6 +22,14 @@ models:
       is a property of the student's composite and does not vary by measure. The
       participation roster takes one Composite row per student and year via
       rn_measure_year.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn_sitting: >-
+              Picks the sitting a student holds when mCLASS has 2 in 1 window at
+              different grades, an academics rule. It needs the student's SIS
+              grade, so no mCLASS-only model can hold it.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           description: >-

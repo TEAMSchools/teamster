@@ -11,6 +11,14 @@ models:
       score per measure per round, with the later probe winning a tie. Scored
       rows only; an expected but untested measure is the participation roster's
       job. Consumers must filter model_type, or PM rows count once per method.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn_highest: >-
+              Keeps a student's best score per measure per PM round, the T&L
+              scoring rule. Rounds come from the expectation sheet joined here,
+              so the mCLASS PM models cannot hold it.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
