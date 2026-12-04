@@ -4,14 +4,12 @@ models:
       The DIBELS Benchmark goals sheet as one row per goal. A goal is the number
       of students a school, or a whole region, needs scoring At or Above
       Benchmark in a grade and administration, for all students, students with
-      an IEP or multilingual learners. The sheet repeats a region's count on
-      every school row of the region, so each region count becomes 1 region row.
-      A region count is the sheet's own value, not a sum of its schools. When
-      the school rows give different region counts, no value is right, so that
-      region goal produces no row until the sheet is fixed. A school the
-      locations sheet does not list produces no row, and its region count is
-      left out of the region goal. A count the sheet leaves blank produces no
-      row.
+      an IEP or multilingual learners. School goals come from each school row.
+      Region goals come from int_google_sheets__dibels_bm_goals_region_rollup,
+      which keeps 1 copy of the count the sheet repeats on every school row and
+      leaves out a count the school rows disagree on. A school the locations
+      sheet does not list produces no row. A count the sheet leaves blank
+      produces no row.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -62,11 +60,6 @@ models:
         description: Grade level (0 is kindergarten) the goal is for.
       - name: administration_period
         description: The Benchmark administration, BOY, MOY or EOY.
-      - name: target_administration_period
-        description: >-
-          The Benchmark administration the goal is for, the one after the
-          administration it was set from. MOY for a goal set at BOY, EOY for a
-          goal set at MOY.
       - name: goal_level
         description: school for a school's goal, region for a region's goal.
       - name: students_needed_count
@@ -76,9 +69,9 @@ models:
 unit_tests:
   - name: test_int_assessments__benchmark_goal_counts_unpivot_region_and_nulls
     description: >-
-      2 schools in one group share a region count of 30, which is not the sum of
-      their school counts. The group gives 1 region row with 30 and 1 row per
-      school count. Blank IEP and MLL counts give no row.
+      2 schools share a region count of 30, which is not the sum of their school
+      counts. The region gives 1 region row with 30 and 1 row per school count.
+      Blank IEP and MLL counts give no row.
     model: int_assessments__benchmark_goal_counts_unpivot
     given:
       - input: ref("stg_google_sheets__dibels_bm_goals")
@@ -90,16 +83,11 @@ unit_tests:
             'Life' as school,
             1 as assessment_grade_int,
             'BOY' as period,
-            'MOY' as benchmark_goal_season,
             10 as n_admin_season_school_gl_at_above_expected,
             2 as n_admin_season_school_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
-            30 as n_admin_season_region_gl_at_above_expected,
-            cast(null as int64) as n_admin_season_region_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_region_gl_at_above_expected_mll
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll
           union all
-          select
-            2026, 'Newark', 'Rise', 1, 'BOY', 'MOY', 12, null, null, 30, null, null
+          select 2026, 'Newark', 'Rise', 1, 'BOY', 12, null, null
       - input: ref("stg_google_sheets__people__locations")
         rows:
           - location_key: L1
@@ -110,6 +98,19 @@ unit_tests:
             abbreviation: Rise
             business_unit_code: TEAM
             dagster_code_location: kippnewark
+      - input: ref("int_google_sheets__dibels_bm_goals_region_rollup")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Newark' as region,
+            'TEAM' as business_unit_code,
+            'kippnewark' as _dbt_source_project,
+            1 as grade_level,
+            'BOY' as administration_period,
+            30 as region_all,
+            cast(null as int64) as region_iep,
+            cast(null as int64) as region_mll
     expect:
       rows:
         - {
@@ -117,7 +118,6 @@ unit_tests:
             school: Life,
             location_key: L1,
             student_group: All Students,
-            target_administration_period: MOY,
             students_needed_count: 10,
           }
         - {
@@ -125,7 +125,6 @@ unit_tests:
             school: Life,
             location_key: L1,
             student_group: IEP,
-            target_administration_period: MOY,
             students_needed_count: 2,
           }
         - {
@@ -133,7 +132,6 @@ unit_tests:
             school: Rise,
             location_key: L2,
             student_group: All Students,
-            target_administration_period: MOY,
             students_needed_count: 12,
           }
         - {
@@ -141,135 +139,5 @@ unit_tests:
             school: null,
             location_key: null,
             student_group: All Students,
-            target_administration_period: MOY,
             students_needed_count: 30,
           }
-
-  - name: test_int_assessments__benchmark_goal_counts_unpivot_region_disagree
-    description: >-
-      2 school rows of one group give different region counts, 30 and 31. No
-      value is right, so the group gives no region row, and the school rows
-      stay.
-    model: int_assessments__benchmark_goal_counts_unpivot
-    given:
-      - input: ref("stg_google_sheets__dibels_bm_goals")
-        format: sql
-        rows: |
-          select
-            2026 as academic_year,
-            'Newark' as region,
-            'Life' as school,
-            1 as assessment_grade_int,
-            'BOY' as period,
-            'MOY' as benchmark_goal_season,
-            10 as n_admin_season_school_gl_at_above_expected,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
-            30 as n_admin_season_region_gl_at_above_expected,
-            cast(null as int64) as n_admin_season_region_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_region_gl_at_above_expected_mll
-          union all
-          select
-            2026, 'Newark', 'Rise', 1, 'BOY', 'MOY', 12, null, null, 31, null, null
-      - input: ref("stg_google_sheets__people__locations")
-        rows:
-          - location_key: L1
-            abbreviation: Life
-            business_unit_code: TEAM
-            dagster_code_location: kippnewark
-          - location_key: L2
-            abbreviation: Rise
-            business_unit_code: TEAM
-            dagster_code_location: kippnewark
-    expect:
-      rows:
-        - { goal_level: school, school: Life, students_needed_count: 10 }
-        - { goal_level: school, school: Rise, students_needed_count: 12 }
-
-  - name: test_int_assessments__benchmark_goal_counts_unpivot_unmatched_school
-    description: >-
-      A school row whose name matches no location gives no row, and its region
-      count does not reach the region goal. The region row comes from the
-      matched school alone.
-    model: int_assessments__benchmark_goal_counts_unpivot
-    given:
-      - input: ref("stg_google_sheets__dibels_bm_goals")
-        format: sql
-        rows: |
-          select
-            2026 as academic_year,
-            'Newark' as region,
-            'Life' as school,
-            1 as assessment_grade_int,
-            'BOY' as period,
-            'MOY' as benchmark_goal_season,
-            10 as n_admin_season_school_gl_at_above_expected,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
-            30 as n_admin_season_region_gl_at_above_expected,
-            cast(null as int64) as n_admin_season_region_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_region_gl_at_above_expected_mll
-          union all
-          select
-            2026, 'Newark', 'Ghost', 1, 'BOY', 'MOY', 12, null, null, 31, null, null
-      - input: ref("stg_google_sheets__people__locations")
-        rows:
-          - location_key: L1
-            abbreviation: Life
-            business_unit_code: TEAM
-            dagster_code_location: kippnewark
-    expect:
-      rows:
-        - {
-            goal_level: school,
-            school: Life,
-            location_key: L1,
-            students_needed_count: 10,
-          }
-        - {
-            goal_level: region,
-            school: null,
-            location_key: null,
-            students_needed_count: 30,
-          }
-
-  - name: test_int_assessments__benchmark_goal_counts_unpivot_region_season_disagree
-    description: >-
-      2 school rows of one group agree on the region count, 30, but give
-      different goal seasons. No season is right for the region goal, so the
-      group gives no region row, and the school rows stay.
-    model: int_assessments__benchmark_goal_counts_unpivot
-    given:
-      - input: ref("stg_google_sheets__dibels_bm_goals")
-        format: sql
-        rows: |
-          select
-            2026 as academic_year,
-            'Newark' as region,
-            'Life' as school,
-            1 as assessment_grade_int,
-            'BOY' as period,
-            'MOY' as benchmark_goal_season,
-            10 as n_admin_season_school_gl_at_above_expected,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll,
-            30 as n_admin_season_region_gl_at_above_expected,
-            cast(null as int64) as n_admin_season_region_gl_at_above_expected_iep,
-            cast(null as int64) as n_admin_season_region_gl_at_above_expected_mll
-          union all
-          select
-            2026, 'Newark', 'Rise', 1, 'BOY', 'EOY', 12, null, null, 30, null, null
-      - input: ref("stg_google_sheets__people__locations")
-        rows:
-          - location_key: L1
-            abbreviation: Life
-            business_unit_code: TEAM
-            dagster_code_location: kippnewark
-          - location_key: L2
-            abbreviation: Rise
-            business_unit_code: TEAM
-            dagster_code_location: kippnewark
-    expect:
-      rows:
-        - { goal_level: school, school: Life, students_needed_count: 10 }
-        - { goal_level: school, school: Rise, students_needed_count: 12 }

@@ -349,12 +349,11 @@ data_tests:
       Lists region, grade and Benchmark administration groups on the DIBELS
       Benchmark goals Google Sheet whose school rows give different region
       counts (the n_admin_season_region_gl_at_above_expected columns, for all
-      students, IEP or MLL) or different goal seasons (benchmark_goal_season).
-      The sheet repeats one region count and season on every school row of the
-      region, so 2 values mean one row was edited without the others. Until it
-      is fixed, the region goal is left out of the goals fact. To fix, the sheet
-      owner (Teaching and Learning) sets the region count and the season to the
-      same value on every school row of the listed group.
+      students, IEP or MLL). The sheet repeats one region count on every school
+      row of the region, so 2 values mean one row was edited without the others.
+      Until it is fixed, the region goal for that count is left out of the goals
+      fact. To fix, the sheet owner (Teaching and Learning) sets the region
+      count to the same value on every school row of the listed group.
     config:
       tags:
         - google_sheet

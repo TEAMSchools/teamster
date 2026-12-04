@@ -50,20 +50,6 @@ cubes:
         type: number
         public: true
 
-      - name: target_administration_period
-        description: >-
-          The Benchmark administration the goal is for, the one after the
-          administration it was set from. MOY for a goal set at BOY, EOY for a
-          goal set at MOY.
-        sql: target_administration_period
-        type: string
-        public: true
-        meta:
-          ai_context: >-
-            To ask whether a goal was met, compare it to results from this
-            administration. For the gap, use administration_period instead,
-            which is when the goal was set.
-
       - name: goal_type
         description: >-
           The level the goal counts students at. At/Above for At or Above

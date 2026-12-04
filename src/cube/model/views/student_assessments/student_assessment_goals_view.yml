@@ -13,7 +13,6 @@ views:
           - goal_level
           - student_group
           - grade_level
-          - target_administration_period
           - goal_type
 
       - join_path: student_assessment_goal_counts.student_assessment_administrations
@@ -46,19 +45,18 @@ views:
         Match on academic_year, abbreviation and grade_level. The gap pairs the
         goal with results from its administration_period, when it was set:
         (sum_students_needed - count_proficient) x 1.5, the 1.5 being Teaching
-        and Learning's planning pad. Whether a goal was met pairs it with
-        results from its target_administration_period. For a region goal, group
-        results by region_name; never add up school goals. Every viewer sees
-        every region goal, but results only for the schools they can access, so
-        a school-scoped viewer cannot get a region's gap; say so rather than
-        computing it from their own schools.
+        and Learning's planning pad. A goal set in one window is met when the
+        next window's results reach it: BOY goals are for MOY, MOY goals for
+        EOY. For a region goal, group results by region_name; never add up
+        school goals. Every viewer sees every region goal, but results only for
+        the schools they can access, so a school-scoped viewer cannot get a
+        region's gap; say so rather than computing it from their own schools.
       folders:
         - name: Goal
           members:
             - goal_level
             - student_group
             - grade_level
-            - target_administration_period
             - goal_type
         - name: Assessment
           members:

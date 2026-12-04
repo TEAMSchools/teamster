@@ -8,11 +8,9 @@ select
     count(distinct n_admin_season_region_gl_at_above_expected) as n_all_values,
     count(distinct n_admin_season_region_gl_at_above_expected_iep) as n_iep_values,
     count(distinct n_admin_season_region_gl_at_above_expected_mll) as n_mll_values,
-    count(distinct benchmark_goal_season) as n_goal_season_values,
 from {{ ref("stg_google_sheets__dibels_bm_goals") }}
 group by academic_year, region, assessment_grade_int, `period`
 having
     count(distinct n_admin_season_region_gl_at_above_expected) > 1
     or count(distinct n_admin_season_region_gl_at_above_expected_iep) > 1
     or count(distinct n_admin_season_region_gl_at_above_expected_mll) > 1
-    or count(distinct benchmark_goal_season) > 1

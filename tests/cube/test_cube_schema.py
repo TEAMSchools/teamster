@@ -728,7 +728,6 @@ TWINS.update(
                 "goal_level",
                 "student_group",
                 "grade_level",
-                "target_administration_period",
                 "goal_type",
             ]
         },
@@ -758,10 +757,8 @@ PHRASES.update(
             "region_name is set on region goals only",
             "The gap pairs the goal with results from its administration_period",
             "never add up school goals",
+            "BOY goals are for MOY",
             "a school-scoped viewer cannot get a region's gap",
-        ],
-        "student_assessment_goal_counts.target_administration_period": [
-            "For the gap, use administration_period instead",
         ],
         # Scores cube dimensions
         "student_assessment_scores.response_type": [
