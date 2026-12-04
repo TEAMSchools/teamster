@@ -123,4 +123,5 @@ models:
         data_type: string
         description: >-
           The New Jersey district of residence for this stint. Unknown when the
-          SIS has no code, and always Unknown for Miami.
+          SIS has no code, and always Unknown for Miami and for New Jersey
+          graduate placeholder rows (grade 99).

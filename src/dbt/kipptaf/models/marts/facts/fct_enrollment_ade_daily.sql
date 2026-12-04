@@ -25,7 +25,7 @@ with
             {{ ref("dim_dates") }} as dd
             on sc.date_key = dd.date_key
             -- 5-year trend window: the current academic year and the 4 before it
-            and dd.academic_year >= {{ var("current_academic_year") - 4 }}
+            and dd.academic_year >= {{ var("current_academic_year") }} - 4
         where sc.is_in_session
     ),
 
@@ -76,7 +76,16 @@ with
         where
             se.grade_level != 99
             -- 5-year trend window: the current academic year and the 4 before it
-            and se.academic_year >= {{ var("current_academic_year") - 4 }}
+            and se.academic_year >= {{ var("current_academic_year") }} - 4
+    ),
+
+    -- every calendar day a student holds a stint in a region, break days included,
+    -- so a stint at a school out of session on a date still counts
+    student_region_days as (
+        select st.student_key, st.region_key, sae.date_key,
+        from {{ ref("fct_student_attendance_enrollment_daily") }} as sae
+        inner join
+            stints as st on sae.student_enrollment_key = st.student_enrollment_key
     ),
 
     stint_days as (
@@ -100,6 +109,8 @@ with
             sd.n_school_days_in_year,
             sd.next_school_date,
 
+            -- numeric, not float64, so round() below is exact and rounds a half
+            -- away from zero
             cast(sae.membership_value as numeric) as membership_value,
 
             sae.student_enrollment_key is not null as is_enrolled,
@@ -109,9 +120,7 @@ with
 
             -- the full-year credit belongs to the student, so another stint in
             -- the same region pauses it
-            logical_or(sae.student_enrollment_key is not null) over (
-                partition by st.student_key, st.region_key, sd.date_key
-            ) as is_student_enrolled_in_region,
+            srd.date_key is not null as is_student_enrolled_in_region,
         from stints as st
         inner join
             school_days as sd
@@ -123,6 +132,11 @@ with
             {{ ref("fct_student_attendance_enrollment_daily") }} as sae
             on st.student_enrollment_key = sae.student_enrollment_key
             and sd.date_key = sae.date_key
+        left join
+            student_region_days as srd
+            on st.student_key = srd.student_key
+            and st.region_key = srd.region_key
+            and sd.date_key = srd.date_key
     ),
 
     stint_days_credited as (

@@ -19,10 +19,19 @@ models:
     config:
       meta:
         standard_exempt:
-          A5: >-
-            The rn_* picks are the business rule, not a dedup — one status
-            combination per student per level, from their latest stint in that
-            level's scope.
+          A5:
+            rn_school_grade: >-
+              A business rule, not a dedup — one status combination per student
+              per year, school, and grade, from their latest stint there.
+            rn_school: >-
+              A business rule, not a dedup — one status combination per student
+              per year and school, from their latest stint there.
+            rn_region: >-
+              A business rule, not a dedup — one status combination per student
+              per year and region, from their latest stint there.
+            rn_network: >-
+              A business rule, not a dedup — one status combination per student
+              per year network-wide, from their latest stint.
     columns:
       - name: enrollment_all_year_key
         data_type: string

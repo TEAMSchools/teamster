@@ -788,6 +788,14 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: districtcoderesident_stint
+        data_type: string
+        description: >-
+          The New Jersey district of residence recorded for this stint, from the
+          past-enrollment record for an earlier stint and from the student
+          record for the current one. `districtcoderesident` is the student
+          record's value alone. Null for Miami, and for a New Jersey stint whose
+          record has no code.
       - name: is_tutoring
         data_type: boolean
         description: >-

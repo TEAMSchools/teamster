@@ -77,7 +77,8 @@ models:
         data_type: string
         description: >-
           The region's rounding rule for the academic year, none or
-          nearest_tenth. Null means the region has no rules row for the year.
+          nearest_tenth. Every region needs a rules row for each year in the
+          window, and the not_null test fails the build when one is missing.
         data_tests:
           - not_null
 
@@ -158,8 +159,7 @@ models:
           Self-contained flag to match enrollment targets on. Equals
           is_self_contained, with null read as false, where the region's rules
           break self-contained students out with their own targets. False where
-          they count against the school's regular targets, or where the region
-          has no rules row.
+          they count against the school's regular targets.
 
       - name: next_school_date
         data_type: date
@@ -1054,3 +1054,142 @@ unit_tests:
           daily_membership: 1
           membership_days_to_date: 5
           projected_ade: 0.625
+
+  - name: unit_fct_enrollment_ade_daily_credit_pauses_on_other_school_break_day
+    description: >-
+      Two Camden schools on different calendars. School A has 4 school days, and
+      school B is out of session on day 4. Student S's credited stint at A
+      covers day 1 and exits on day 2, so its credit starts on day 2. S enrolls
+      at B on day 3. The credit pauses on day 3 and stays paused on day 4,
+      because S is still enrolled at B on B's break day.
+    model: fct_enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            'loc-a' as location_key,
+            true as is_in_session
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11'
+          ]) as d
+          union all
+          select d, 'loc-b', true
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10'
+          ]) as d
+          union all
+          select date '2026-09-11', 'loc-b', false
+
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            2026 as academic_year
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11'
+          ]) as d
+
+      - input: ref('dim_student_enrollments')
+        format: sql
+        rows: |
+          select
+            'stint-s-a' as student_enrollment_key,
+            'student-s' as student_key,
+            'loc-a' as location_key,
+            date '2026-09-08' as entry_date_key,
+            date '2026-09-09' as exit_date_key,
+            2026 as academic_year,
+            5 as grade_level,
+            false as is_out_of_district,
+            'D1' as resident_district_code
+          union all
+          select
+            'stint-s-b', 'student-s', 'loc-b', date '2026-09-10',
+            cast(null as date), 2026, 5, false, 'D1'
+
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select
+            'loc-a' as location_key,
+            'reg-cmd' as region_key
+          union all
+          select 'loc-b', 'reg-cmd'
+
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select
+            'reg-cmd' as region_key,
+            'Camden' as `name`
+
+      - input: ref('dim_student_enrollment_status')
+        format: sql
+        rows: |
+          select
+            s as student_enrollment_key,
+            false as is_self_contained,
+            '00' as special_education_code,
+            false as is_ell,
+            false as is_504,
+            'P' as meal_eligibility
+          from unnest(['stint-s-a', 'stint-s-b']) as s
+
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+            'Camden' as region,
+            2026 as academic_year,
+            'none' as rounding_rule,
+            'broken_out' as self_contained_handling,
+            date '2026-09-08' as full_year_credit_date
+
+      # the daily fact carries a row for every calendar day inside a stint,
+      # so stint-s-b has a row on B's break day
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+            'stint-s-a' as student_enrollment_key,
+            date '2026-09-08' as date_key,
+            1.0 as membership_value
+          union all
+          select 'stint-s-b', date '2026-09-10', 1.0
+          union all
+          select 'stint-s-b', date '2026-09-11', 0.0
+    expect:
+      rows:
+        - location_key: loc-a
+          date_key: 2026-09-08
+          n_students_enrolled: 1
+          daily_membership: 1
+          membership_days_to_date: 1
+        - location_key: loc-a
+          date_key: 2026-09-09
+          n_students_enrolled: 0
+          daily_membership: 1
+          membership_days_to_date: 2
+        - location_key: loc-a
+          date_key: 2026-09-10
+          n_students_enrolled: 0
+          daily_membership: 0
+          membership_days_to_date: 2
+        - location_key: loc-a
+          date_key: 2026-09-11
+          n_students_enrolled: 0
+          daily_membership: 0
+          membership_days_to_date: 2
+        - location_key: loc-b
+          date_key: 2026-09-10
+          n_students_enrolled: 1
+          daily_membership: 1
+          membership_days_to_date: 1

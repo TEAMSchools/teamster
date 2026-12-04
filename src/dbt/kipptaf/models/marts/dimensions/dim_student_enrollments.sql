@@ -24,7 +24,7 @@ select
     enr.year_in_network,
 
     coalesce(se.is_out_of_district, false) as is_out_of_district,
-    coalesce(enr.districtcoderesident_stint, 'Unknown') as resident_district_code,
+    coalesce(se.districtcoderesident_stint, 'Unknown') as resident_district_code,
 
 from {{ ref("int_students__student_enrollment_union") }} as enr
 left join
