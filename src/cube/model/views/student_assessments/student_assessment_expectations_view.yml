@@ -55,6 +55,7 @@ views:
           - full_name
           - lea_student_identifier
           - state_student_identifier
+          - enrollment_status
 
       - join_path: >-
           student_assessment_expectations.student_section_enrollments.student_school_enrollments.locations
@@ -95,6 +96,7 @@ views:
             - full_name
             - lea_student_identifier
             - state_student_identifier
+            - enrollment_status
         - name: Status
           members:
             - is_ell
