@@ -21,6 +21,11 @@ from .checkpoints import write_json
 from .timetravel import PROJECT, TableInfo, closing_paren, utc_literal
 
 USD_PER_TIB = 6.25
+# BigQuery's longest query, in characters (its "1024.00K").
+MAX_QUERY_CHARS = 1024 * 1024
+# The reason code a query past `MAX_QUERY_CHARS` reads as, from either side.
+TOO_LARGE = "queryTooLarge"
+_TOO_LARGE_MESSAGE = re.compile(r"\bThe query is too large\b")
 _TIB = 2**40
 JOBS_RETENTION_DAYS = 180
 VIEW_HISTORY_DAYS = (3, 30, JOBS_RETENTION_DAYS)
@@ -38,6 +43,27 @@ _LEADING_COMMENTS = re.compile(r"\A\s*(?:/\*.*?\*/\s*)+", re.DOTALL)
 class CostCapError(RuntimeError):
     """Summed prices passed the run's cap (`Warehouse.budget`) or the day's cap
     (`Warehouse.configure_local`)."""
+
+
+class QueryTooLarge(GoogleAPIError):
+    """A query longer than BigQuery takes, refused before it is sent.
+
+    A `GoogleAPIError`, so every caller that skips on a BigQuery error skips on
+    this too; its message holds lengths only.
+    """
+
+    def __init__(self, length: int) -> None:
+        super().__init__(
+            f"the query is {length:,} characters, past BigQuery's limit of "
+            f"{MAX_QUERY_CHARS:,}"
+        )
+        self.errors = [{"reason": TOO_LARGE}]
+
+
+def refuse_too_large(sql: str) -> None:
+    """Raise `QueryTooLarge` when BigQuery would refuse `sql` for its length."""
+    if len(sql) > MAX_QUERY_CHARS:
+        raise QueryTooLarge(len(sql))
 
 
 class ViewHistoryError(RuntimeError):
@@ -208,6 +234,7 @@ class Warehouse:
         reproduce queries, which the owner pastes into BigQuery. `price`
         instead counts the dry run's cost as spent.
         """
+        refuse_too_large(sql)
         config = bigquery.QueryJobConfig(dry_run=True, use_query_cache=False)
         job = self._client.query(sql, job_config=config)
         return (job.total_bytes_processed or 0) / _TIB * USD_PER_TIB
@@ -319,7 +346,9 @@ class Warehouse:
         Raises:
             CostCapError: Nothing is left under a cap, or BigQuery refused the
                 query as billing more than what is left.
+            QueryTooLarge: `sql` is longer than BigQuery takes; nothing is sent.
         """
+        refuse_too_large(sql)
         left = self._left()
         settings: dict = {}
         if timeout_s is not None:
@@ -400,8 +429,11 @@ JOB_ID = "job_id"
 
 def failure_reason(exc: GoogleAPIError) -> str:
     """A BigQuery error's reason code, such as `invalidQuery`: its message can
-    quote values."""
+    quote values. A query refused for its length reads `queryTooLarge`, though
+    BigQuery files it under `invalid`: that message holds lengths only."""
     errors = getattr(exc, "errors", None) or [{}]
+    if isinstance(exc, QueryTooLarge) or _TOO_LARGE_MESSAGE.search(str(exc)):
+        return TOO_LARGE
     return errors[0].get("reason") or type(exc).__name__
 
 

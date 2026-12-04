@@ -96,7 +96,10 @@ and `explain`) that dbt dev build's, otherwise the validation file's `fact:`
 (production). A dev build's results are kept apart from production's, so give
 every command of one check the same flag. `decide`, `reapply`, `ask-owner` and
 `record-answers` take no `--fact-dataset`, so they read production's. A command
-refuses when the view's only run read another fact.
+refuses when the view's only run read another fact. `--fact-dataset` moves every
+`also_facts` table too: when the dev build holds only the main fact and Cube
+also reads a production fact, add `--keep-also-fact <table>` (repeatable, on
+every command of the check) for each `also_facts` table read in production.
 
 ## Runbook
 
@@ -277,11 +280,15 @@ refuses when the view's only run read another fact.
      is one row; the terminal names the cell, the skip reason does not). A
      BigQuery reason names the job id and reason code, never BigQuery's message:
      look the job up for the message. A failed dry run has no job (`job ?`): run
-     that dry run again by hand to see the message. A skipped comparison keeps
-     its previous result. Fix what each reason names (most say to run
-     `rebuild-sheet` again). Of BigQuery errors in a comparison's own dry run or
-     queries, only a cap stops the run; `compare` refuses when every comparison
-     is skipped.
+     that dry run again by hand to see the message. `queryTooLarge` means the
+     SQL passes BigQuery's 1024K-character limit even with each view read once
+     from a `WITH` clause, which the rewrite switches to on a long view chain; a
+     dry run's `resourcesExceeded` there is usually BigQuery's planner calling
+     the query too complex. Comparing either again does not help: read the model
+     fewer times in one query. A skipped comparison keeps its previous result.
+     Fix what each reason names (most say to run `rebuild-sheet` again). Of
+     BigQuery errors in a comparison's own dry run or queries, only a cap stops
+     the run; `compare` refuses when every comparison is skipped.
    - It names each comparison it will compare and why: `never compared`,
      `its entry or rebuild check changed`, `Cube's SQL changed` or
      `the dashboard SQL changed` (the sheet query or the dbt views it reads). A

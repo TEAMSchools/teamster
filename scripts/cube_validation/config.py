@@ -12,6 +12,7 @@ import os
 import re
 import tempfile
 import textwrap
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -325,12 +326,22 @@ def _identifier(reader: _Reader, key: str, *, required=False) -> str | None:
     return value
 
 
-def with_fact_dataset(cfg: ViewConfig, dataset: str) -> ViewConfig:
+def with_fact_dataset(
+    cfg: ViewConfig, dataset: str, keep: Iterable[str] = ()
+) -> ViewConfig:
     """Point `cfg.fact` and each of `cfg.also_facts` at `dataset`, keeping its table.
+
+    Args:
+        cfg: The view's config.
+        dataset: `kipptaf_marts`, or a dev build's `zz_<user>_kipptaf_marts`.
+        keep: Table names of `also_facts` to leave in the file's dataset: a
+            dev build of 1 fact that Cube joins to another fact read in
+            production.
 
     Raises:
         ConfigError: `dataset` is neither `kipptaf_marts` nor a dev build's
             `zz_<user>_kipptaf_marts`. It reaches SQL, so nothing else passes.
+            Or a name in `keep` is not the table of an `also_facts` entry.
     """
     if not _FACT_DATASET.fullmatch(dataset):
         raise ConfigError(
@@ -339,10 +350,21 @@ def with_fact_dataset(cfg: ViewConfig, dataset: str) -> ViewConfig:
             f"got {dataset!r}"
         )
 
+    tables = [f.split(".", 1)[1] for f in cfg.also_facts]
+    for name in keep:
+        if name not in tables:
+            raise ConfigError(
+                f"{name} is not one of also_facts ({', '.join(tables) or 'none'}); "
+                "--keep-also-fact takes the table name of one"
+            )
+
     return replace(
         cfg,
         fact=f"{dataset}.{cfg.fact.split('.', 1)[1]}",
-        also_facts=[f"{dataset}.{f.split('.', 1)[1]}" for f in cfg.also_facts],
+        also_facts=[
+            f if t in keep else f"{dataset}.{t}"
+            for f, t in zip(cfg.also_facts, tables, strict=True)
+        ],
     )
 
 

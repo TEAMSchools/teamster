@@ -12,6 +12,9 @@ from cube_validation import compare, pipeline, report
 from cube_validation.answers import questions_json
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.bq import QueryTooLarge
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import ColumnPair, Comparison, Decision, ViewConfig
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
@@ -1676,4 +1679,13 @@ def test_a_bigquery_skip_posts_its_fixed_words_and_no_message():
 
     assert report._posted_why(skip.why) == (
         "a query failed in BigQuery (job job_x, invalidQuery); compare it again later"
+    )
+
+
+def test_a_query_too_long_for_bigquery_names_the_limit_and_no_retry():
+    skip = compare._bigquery_skip("c2", "its dry run", QueryTooLarge(1_655_529))
+
+    assert report._posted_why(skip.why) == (
+        "its dry run failed in BigQuery (job ?, queryTooLarge): the SQL passes "
+        "BigQuery's 1024K-character query limit; comparing it again will not help"
     )
