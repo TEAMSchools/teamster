@@ -18,6 +18,7 @@ select
     s.full_name as staff_full_name,
     s.work_email as mail,
     s.active_directory_username as sam_account_name,
+    s.user_principal_name,
 
     l.name as location_clean_name,
     l.campus as campus_name,

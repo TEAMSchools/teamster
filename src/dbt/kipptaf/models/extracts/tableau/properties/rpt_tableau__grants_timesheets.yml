@@ -158,6 +158,14 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: user_principal_name
+        data_type: string
+        description: >-
+          Staff signer's sign-in name. Matched alongside mail in the Tableau
+          identity gate.
+        config:
+          meta:
+            contains_pii: true
       - name: sam_account_name
         data_type: string
         description: Staff signer's Active Directory account name.
@@ -232,27 +240,22 @@ unit_tests:
           union all
           select 'hX', 'sS3', 'waX', 'sM', 'lMissing', 'KIPP Miami', 'Instruction', 'Teacher', 'Teacher',
       - input: ref("dim_staff")
-        rows:
-          - staff_key: sS
-            full_name: Staff One
-            work_email: s1@kippnj.org
-            active_directory_username: s1
-          - staff_key: sS2
-            full_name: Staff Two
-            work_email: s2@kippnj.org
-            active_directory_username: s2
-          - staff_key: sS3
-            full_name: Staff Three
-            work_email: s3@kippnj.org
-            active_directory_username: s3
-          - staff_key: sM
-            full_name: Manager One
-            work_email: m1@kippnj.org
-            active_directory_username: m1
-          - staff_key: sA
-            full_name: Approver One
-            work_email: a1@kippnj.org
-            active_directory_username: a1
+        format: sql
+        rows: |
+          select
+              'sS' as staff_key,
+              'Staff One' as full_name,
+              's1@kippnj.org' as work_email,
+              's1' as active_directory_username,
+              's1.upn@kippnj.org' as user_principal_name,
+          union all
+          select 'sS2', 'Staff Two', 's2@kippnj.org', 's2', 's2.upn@kippnj.org',
+          union all
+          select 'sS3', 'Staff Three', 's3@kippnj.org', 's3', 's3.upn@kippnj.org',
+          union all
+          select 'sM', 'Manager One', 'm1@kippnj.org', 'm1', 'm1.upn@kippnj.org',
+          union all
+          select 'sA', 'Approver One', 'a1@kippnj.org', 'a1', 'a1.upn@kippnj.org',
       - input: ref("dim_locations")
         rows:
           - location_key: lL1
@@ -269,6 +272,7 @@ unit_tests:
     expect:
       rows:
         - form_title: Matched
+          user_principal_name: s1.upn@kippnj.org
           is_staff_matched: true
           staff_display_name: Staff One
           mail: s1@kippnj.org
@@ -280,6 +284,7 @@ unit_tests:
           approver_display_name: Approver One
           approver_mail: a1@kippnj.org
         - form_title: NoManager
+          user_principal_name: s2.upn@kippnj.org
           is_staff_matched: true
           staff_display_name: Staff Two
           mail: s2@kippnj.org
@@ -291,6 +296,7 @@ unit_tests:
           approver_display_name: Approver One
           approver_mail: a1@kippnj.org
         - form_title: ExcludedLocation
+          user_principal_name: s3.upn@kippnj.org
           is_staff_matched: true
           staff_display_name: Staff Three
           mail: s3@kippnj.org
@@ -302,6 +308,7 @@ unit_tests:
           approver_display_name: null
           approver_mail: null
         - form_title: StaffUnmatched
+          user_principal_name: null
           is_staff_matched: false
           staff_display_name: x@kippnj.org
           mail: null
