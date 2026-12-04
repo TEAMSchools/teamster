@@ -416,6 +416,7 @@ left join
 left join
     {{ ref("int_powerschool__gpa_term") }} as gpa
     on co.studentid = gpa.studentid
+    and co.schoolid = gpa.schoolid
     and co.yearid = gpa.yearid
     and gpa.is_current
     and co._dbt_source_project = gpa._dbt_source_project
