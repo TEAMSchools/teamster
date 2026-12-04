@@ -575,7 +575,7 @@ time.
 
    ```sql
    select region, count(distinct student_number) as students, max(client_date) as last_score,
-   from `teamster-332318`.kipptaf_amplify.int_amplify__all_assessments
+   from `teamster-332318`.kipptaf_assessments.int_amplify__all_assessments
    where academic_year = 2026 and period = 'BOY' and model_type = 'BM'
    group by region
    ```

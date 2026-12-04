@@ -688,10 +688,24 @@ the BM Goals sheet's columns, and the resolved section's teacher. A Benchmark
 fact can read the same model without reading an `rpt_`.
 
 A student holds one Benchmark sitting per window. When mCLASS holds sittings at
-two grades in one window, `int_amplify__benchmark_student_summary` keeps the
-later one, and a warn test on `int_amplify__mclass__benchmark_student_summary`
-lists the pair for deletion in mCLASS. A student who sat only at a grade other
-than the enrolled grade keeps that score.
+two grades in one window, `int_amplify__benchmark_student_summary` keeps the one
+at the student's SIS grade (their latest enrollment stint in the year), and
+otherwise the later one. A warn test on
+`int_amplify__mclass__benchmark_student_summary` lists the pair for deletion in
+mCLASS. A student who sat only at a grade other than the enrolled grade keeps
+that score.
+
+This rule is academics' (December 2026, through the #6508 approval), not ours:
+do not "correct" it. The SIS-grade sitting wins even when it holds fewer scores
+than the other sitting. The student then reads Not Tested on the measures only
+the other sitting covered, and drops out of progress monitoring for that season
+if the SIS-grade sitting has no composite. The fix for such a student is in
+mCLASS.
+
+Because the pick needs the SIS grade, `int_amplify__benchmark_student_summary`,
+`int_amplify__all_assessments` and the 2 `int_amplify__pm_met_criteria*` models
+live in `models/assessments/intermediate/` (dataset `kipptaf_assessments`) since
+#6606, under their old names.
 
 ### Shared upstreams
 
@@ -1042,7 +1056,7 @@ with
             admin_season,
             round_number,
             count(distinct pm_round_status) as n,
-        from `teamster-332318`.kipptaf_amplify.int_amplify__pm_met_criteria
+        from `teamster-332318`.kipptaf_assessments.int_amplify__pm_met_criteria
         group by academic_year, student_number, admin_season, round_number
     )
 
@@ -1060,7 +1074,7 @@ reported verdict moves.
 
 ```sql
 select academic_year, model_type, count(*) as mismatched_rows,
-from `teamster-332318`.kipptaf_amplify.int_amplify__all_assessments
+from `teamster-332318`.kipptaf_assessments.int_amplify__all_assessments
 where
     assessment_type = 'PM'
     and safe_cast(assessment_grade as int64) != assessment_grade_int
@@ -1089,7 +1103,7 @@ with
             `period`,
             round_number,
             count(distinct coalesce(actual_row_count, -1)) as n_counts,
-        from `teamster-332318`.kipptaf_amplify.int_amplify__all_assessments
+        from `teamster-332318`.kipptaf_assessments.int_amplify__all_assessments
         group by
             academic_year,
             region,

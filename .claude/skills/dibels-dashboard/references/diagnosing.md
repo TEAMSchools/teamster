@@ -8,6 +8,7 @@ anyone trusts it.
 - Explain a gap before reporting it
 - A whole region missing: read Amplify's file before tracing any join
 - Not Tested here, but Amplify shows a score: check the collision warn tests
+- Two Benchmark sittings in one window: the SIS-grade one wins
 - In the extract but not on the dashboard: three causes outside the SQL
 - The dashboard's BANs against the extract: a QA baseline
 - SY2026-2027 header rename: null ids are a column move, not missing data
@@ -58,6 +59,16 @@ rows in SQL or pick one of them. The fix is in mCLASS: Amplify or the school
 moves the result to the right student, and the next load brings it back. The
 rule is the data team's, awaiting T&L's confirmation. It covers same-day
 sittings at 2 grades too, which the data team treats as mistakes.
+
+## Two Benchmark sittings in one window: the SIS-grade one wins
+
+When a student has 2 sittings in one Benchmark window, the models keep the one
+at the student's SIS grade, even if the other has more scores. Only when neither
+matches does the later one win. This is academics' rule (#6606), not a bug: do
+not switch `rn_sitting` back to "latest". Measured 2026-12-04: 8 windows across
+AY2025-AY2026 had 2 enrolled-grade sittings, and 1 picked differently under this
+rule. In that case the SIS-grade sitting held only a Maze score, so the student
+shows no composite for that window.
 
 ## A whole region missing: read Amplify's file before tracing any join
 

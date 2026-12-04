@@ -217,8 +217,16 @@ Three things about it are load-bearing:
 - **One Benchmark sitting per student and window.** Two sittings at different
   grades in one window are an mCLASS data error: a warn test on
   `int_amplify__mclass__benchmark_student_summary` lists them for deletion in
-  mCLASS, and this model keeps the later one. Its grain test, without
-  `assessment_grade_int`, proves the pick held.
+  mCLASS. Until then `rn_sitting` keeps the sitting at the student's SIS grade
+  (`int_students__student_enrollments`, `rn_year = 1`), else the later one. That
+  is academics' rule (#6606): the SIS-grade sitting wins even with fewer scores,
+  so the student can read Not Tested and lose PM rows. Do not change it back to
+  "latest". The SIS join is why this model and its readers
+  (`int_amplify__all_assessments`, both `int_amplify__pm_met_criteria*`) live in
+  `models/assessments/intermediate/`, dataset `kipptaf_assessments`, with
+  `rn_sitting` and `rn_highest` declared A5 business-rule picks. Its grain test,
+  without `assessment_grade_int`, proves the pick held; the unit test
+  `__current_grade_sitting_wins` proves which sitting wins.
 - **`overall_aimline_composite_level` uses the literal `'No data'`, never
   null.** It inner-joins to `measure_standard_level` on the by-levels gate, and
   null joins to nothing -- which would look identical to "not eligible" but for
