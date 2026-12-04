@@ -71,13 +71,15 @@ with
 
     pre_pivot as (
         select
-            contact_id,
-            academic_year,
-            contact_date,
+            n.contact_id,
+            n.academic_year,
+            n.contact_date,
 
-            contact_subject || contact_term as input_column,
-        from note_union
-        where contact_subject is not null
+            n.contact_subject || n.contact_term as input_column,
+        from note_union as n
+        inner join
+            {{ ref("base_kippadb__contact") }} as c on n.contact_id = c.contact_id
+        where n.contact_subject is not null
     )
 
 select

@@ -229,6 +229,14 @@ def _parser() -> argparse.ArgumentParser:
             "file's: kipptaf_marts, or zz_<user>_kipptaf_marts for your dbt dev "
             "build",
         )
+        p.add_argument(
+            "--keep-also-fact",
+            action="append",
+            default=[],
+            metavar="TABLE",
+            help="with --fact-dataset, leave this also_facts table where the "
+            "validation file reads it, for a dev build of 1 fact; repeatable",
+        )
 
     p = sub.add_parser(
         "read-sheet", help="list what each sheet needs before rebuild-sheet, offline"
@@ -481,7 +489,7 @@ def _dispatch(args: argparse.Namespace) -> int:
     cfg = _load(args.view)
     # Without the flag the file's `fact:` is used exactly as written.
     if getattr(args, "fact_dataset", None) is not None:
-        cfg = with_fact_dataset(cfg, args.fact_dataset)
+        cfg = with_fact_dataset(cfg, args.fact_dataset, args.keep_also_fact)
 
     if args.command == "compare":
         cube = _cube(args)
@@ -991,6 +999,9 @@ def main(argv: list[str]) -> int:
         args = _parser().parse_args(argv)
     except SystemExit as exc:
         return 2 if exc.code else 0
+    if getattr(args, "keep_also_fact", None) and args.fact_dataset is None:
+        print("--keep-also-fact needs --fact-dataset", file=sys.stderr)
+        return 2
 
     try:
         return _dispatch(args)
