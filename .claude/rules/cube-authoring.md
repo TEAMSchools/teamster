@@ -97,6 +97,17 @@ and diagnostics are in the `cube-ops` skill.
   around the partitioning column does NOT block pruning. Keep the `dates_*`
   members for grouping and for academic-year / month / week-of questions, where
   they are the only path.
+- **Every dimension and measure carries `meta.contains_pii`.** After adding a
+  dimension or a mart column, run
+  `uv run --with ruamel.yaml scripts/sync_cube_descriptions.py [--check]`
+  (`--check` reports drift without writing) to write it. A view override serves
+  it as `containsPii`. A `string`, `time`, or `boolean` measure, or an
+  expression that reads no column, needs a hand `contains_pii` with a one-line
+  YAML comment saying why; the sync does not write it. An expression dimension
+  or `min`/`max` measure takes `true` from anything it reads that is `true`; a
+  hand `true` on one stands even when everything it reads is `false`, so set it
+  when a combination of non-PII columns identifies a person. A member defined on
+  an `extends:` cube takes its tag from the parent's mart.
 - **Hidden helper measures** prefix with `_` and set `public: false` (see
   `_count_tier_1_2` on `student_attendance_enrollment_periods`).
 - **`description:` says what a member is; `meta.ai_context:` says how to use
@@ -115,9 +126,9 @@ and diagnostics are in the `cube-ops` skill.
   difference. Many older members are not twinned yet; leave them until you edit
   them. Edit both sides together, run `npm ci` in `src/cube` once, then run
   `uv run pytest tests/cube/` and check that nothing skipped: without
-  `node_modules` the compile test skips silently. CI does not run these tests,
-  so a drifted twin merges unless you do. dbt-only engineering notes (lineage,
-  hash roles) go in YAML comments beside the dbt column.
+  `node_modules` the compile test skips silently. The `cube-model-check`
+  workflow runs `test_cube_schema.py` on PRs. dbt-only engineering notes
+  (lineage, hash roles) go in YAML comments beside the dbt column.
 - **Where a new fact goes.** Work down the list and stop at the first match: (1)
   a point-in-time number: delete it or say it qualitatively; (2) process or
   unratified policy: the project-knowledge markdown, and Cube may say only that

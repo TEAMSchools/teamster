@@ -17,6 +17,9 @@ models:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique
 
@@ -26,6 +29,7 @@ models:
           Surrogate key derived from student_number. FK to dim_students.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_students')
               to_columns: [student_key]
@@ -38,6 +42,7 @@ models:
 
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_locations')
               to_columns: [location_key]
@@ -49,6 +54,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: entrydate
@@ -65,6 +71,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: exitdate
@@ -77,6 +84,9 @@ models:
           KIPP academic year (July start) in which this enrollment falls. The
           calendar year in which the academic year begins (e.g., 2025 for the
           2025-26 school year).
+        config:
+          meta:
+            contains_pii: true
 
       - name: grade_level
         data_type: int64
@@ -86,6 +96,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: grade_level
@@ -96,6 +107,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__studentcorefields
             source_column: graduation_year
@@ -104,6 +116,9 @@ models:
         description: >-
           TRUE if the student repeated this grade level in the same school
           compared to the prior academic year.
+        config:
+          meta:
+            contains_pii: true
 
       - name: year_in_network
         data_type: int64
@@ -111,3 +126,6 @@ models:
           Count of years the student has been enrolled in the network. Populated
           on the student's primary enrollment stint per academic year; null on
           additional same-year stints (multi-stint students).
+        config:
+          meta:
+            contains_pii: true

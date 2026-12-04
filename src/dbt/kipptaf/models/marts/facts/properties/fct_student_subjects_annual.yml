@@ -23,6 +23,9 @@ models:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique:
               config:
@@ -32,6 +35,7 @@ models:
         description: FK to dim_students.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_students')
               to_columns: [student_key]
@@ -39,9 +43,15 @@ models:
         data_type: int64
         description: >-
           Starting calendar year of the school year. Part of the grain.
+        config:
+          meta:
+            contains_pii: true
       - name: discipline
         data_type: string
         description: The subject of the row, ELA or Math. Part of the grain.
+        config:
+          meta:
+            contains_pii: false
       - name: latest_dibels_composite_level
         data_type: string
         description: >-
