@@ -1,0 +1,118 @@
+models:
+  - name: stg_google_sheets__finance__ade_rules
+    description: >-
+      Rules for counting average daily enrollment, one row per region and
+      academic year, kept by the data team on the finance Google Sheet after
+      finance decides. Every test is an error gate, because the data team would
+      rather pause the refresh than drop a region's rules.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - region
+              - academic_year
+          config:
+            severity: error
+    columns:
+      - name: region
+        data_type: string
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values:
+                  - Newark
+                  - Camden
+                  - Paterson
+                  - Miami
+              config:
+                severity: error
+        description: >-
+          Region the rule applies to, matching `dim_regions.name`.
+      - name: academic_year
+        data_type: int64
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+        description: >-
+          Academic year the rule applies to, stored as the starting year, so the
+          2026-2027 school year is 2026.
+      - name: rounding_rule
+        data_type: string
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values:
+                  - none
+                  - nearest_tenth
+              config:
+                severity: error
+        description: >-
+          How the average daily enrollment is rounded for the region and year.
+          `none` leaves it unrounded and `nearest_tenth` rounds to one decimal.
+      - name: rounding_status
+        data_type: string
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values:
+                  - confirmed
+                  - pending
+              config:
+                severity: error
+        description: >-
+          Whether finance has confirmed the rounding rule. `pending` means the
+          rule is a placeholder until finance decides.
+      - name: status_as_of_rule
+        data_type: string
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values:
+                  - latest
+              config:
+                severity: error
+        description: >-
+          Which enrollment status a student's day is counted under. `latest`
+          uses the student's most recent status.
+      - name: self_contained_handling
+        data_type: string
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values:
+                  - broken_out
+                  - rolled_in
+              config:
+                severity: error
+        description: >-
+          How self-contained students are counted. `broken_out` gives them their
+          own rows and targets. `rolled_in` counts them against the school's
+          regular targets. Neither value drops students. See the rules sheet for
+          each region's value.
+      - name: full_year_credit_date
+        data_type: date
+        description: >-
+          Date on which an enrolled student starts counting as enrolled through
+          the school's last school day. Blank when the region has no such rule.
+          See the rules sheet for each region's date.
+      - name: notes
+        data_type: string
+        description: >-
+          Free text shown in the dashboard's definitions. Blank when the region
+          has nothing to add.
