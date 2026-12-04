@@ -161,3 +161,35 @@ comparisons:
       missing_columns:
         Model Type: model_type
         Assessment Type: assessment_type
+decisions:
+  - id: lit-6
+    missing_filter: Admin Benchmark Tracker Selector
+    call: deliberate
+    reason:
+      "Workbook-only field: no datasource column behind it. A display switch on
+      the Admin Benchmark Tracker Selector parameter."
+  - id: lit-7
+    missing_filter: Benchmark Season
+    call: deliberate
+    reason:
+      "Workbook-only field: no datasource column behind it. Keeps every member
+      on both mobility sheets."
+  - id: lit-8
+    missing_filter: Region
+    call: deliberate
+    reason:
+      Keeps every member on the school mobility sheet, so it filters nothing
+      there.
+  - id: lit-10
+    missing_filter: Assessment Type
+    call: deliberate
+    reason:
+      The sheets keep DIBELS Benchmark rows; Cube's goals view holds DIBELS
+      Benchmark only (assessment_type and goal_type code it differently), so no
+      mapping is needed.
+  - id: lit-11
+    missing_filter: Model Type
+    call: deliberate
+    reason:
+      Model Type splits the PM methods; Benchmark goals carry none, and Cube's
+      goals view holds Benchmark only.
