@@ -78,10 +78,18 @@ with
             test_date,
             score_source,
             _dbt_source_project,
+            mastery_level,
+            is_far_below,
+            test_grade_range,
 
             performance_level_label as performance_band,
             illuminate_subject_area as illuminate_subject,
+            race_ethnicity as state_race_ethnicity,
+            lep_status as is_state_current_multilingual_learner,
+            is_iep as is_state_iep,
+            is_504 as is_state_504,
 
+            cast(performance_level as numeric) as performance_band_label_number,
             cast(null as numeric) as percent_correct,
         from {{ ref("int_assessments__state_scores") }}
         where
@@ -448,6 +456,12 @@ select
     ia.mastery_level,
     ia.is_far_below,
 
+    cast(null as string) as test_grade_range,
+    cast(null as string) as state_race_ethnicity,
+    cast(null as bool) as is_state_current_multilingual_learner,
+    cast(null as bool) as is_state_iep,
+    cast(null as bool) as is_state_504,
+
     sr.resolution_type as enrollment_resolution,
 from internal_assessments as ia
 -- ia.assessment_id is canonical-grain: int_assessments__response_rollup aliases
@@ -567,9 +581,15 @@ select
     cast(null as string) as response_type_description,
     cast(null as string) as response_type_root_description,
     cast(null as bool) as is_replacement,
-    cast(null as numeric) as performance_band_label_number,
-    cast(null as string) as mastery_level,
-    cast(null as bool) as is_far_below,
+
+    su.performance_band_label_number,
+    su.mastery_level,
+    su.is_far_below,
+    su.test_grade_range,
+    su.state_race_ethnicity,
+    su.is_state_current_multilingual_learner,
+    su.is_state_iep,
+    su.is_state_504,
 
     sr.resolution_type as enrollment_resolution,
 from state_union as su
@@ -674,6 +694,11 @@ select
     cast(null as numeric) as performance_band_label_number,
     cast(null as string) as mastery_level,
     cast(null as bool) as is_far_below,
+    cast(null as string) as test_grade_range,
+    cast(null as string) as state_race_ethnicity,
+    cast(null as bool) as is_state_current_multilingual_learner,
+    cast(null as bool) as is_state_iep,
+    cast(null as bool) as is_state_504,
 
     sr.resolution_type as enrollment_resolution,
 from vendor_all as va

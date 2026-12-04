@@ -142,12 +142,13 @@ cubes:
       - name: performance_band_label_number
         description: >-
           Position of the score's band within the performance band set it was
-          scored against. Illuminate and Focus Assessments only; null for every
-          other source. Band sets differ in cut points, in band count, and in
-          which band starts mastery, so band 5 is not always the top. Not
-          comparable across assessments, or across response types within one
-          assessment: standard and group rows can carry different band labels
-          than the assessment's overall rows.
+          scored against. Illuminate and Focus Assessments and state tests only;
+          null for every other source. On a state test, the state's performance
+          level. Band sets differ in cut points, in band count, and in which
+          band starts mastery, so band 5 is not always the top. Not comparable
+          across assessments, or across response types within one assessment:
+          standard and group rows can carry different band labels than the
+          assessment's overall rows.
         sql: performance_band_label_number
         type: number
         public: true
@@ -163,11 +164,13 @@ cubes:
         description: >-
           The band's level relative to its set's mastery band. At/Above is the
           mastery band and every band above it; Approaching is every band below
-          it labeled Level 2 on a Focus Assessments set, or the band directly
-          below the mastery band on an Illuminate set; Below is every other
-          band. Illuminate and Focus Assessments only; null for every other
-          source, for not-taken rows, and when the band set's setup breaks the
-          rule's assumptions.
+          it labeled Level 2 on a Focus Assessments set, the band directly below
+          the mastery band on an Illuminate set, or the level directly below the
+          state's proficiency cut on a state test (NJGPA has none); Below is
+          every other band. Illuminate and Focus Assessments and state tests
+          only; null for every other source, for not-taken rows, for a state
+          score with no level, and when an Illuminate or Focus Assessments band
+          set's setup breaks the rule's assumptions.
         sql: "{CUBE}.mastery_level"
         type: string
         public: true
@@ -179,9 +182,11 @@ cubes:
 
       - name: is_far_below
         description: >-
-          True for the lowest band of a set when it is not a mastery band.
-          Illuminate and Focus Assessments only; null for every other source,
-          for not-taken rows, and when the band set's setup breaks the level
+          True for the lowest band of a set when it is not a mastery band; on a
+          state test, level 1 when not proficient. Illuminate and Focus
+          Assessments and state tests only; null for every other source, for
+          not-taken rows, for a state score with no level, and when an
+          Illuminate or Focus Assessments band set's setup breaks the level
           rule's assumptions.
         sql: "{CUBE}.is_far_below"
         type: boolean
@@ -682,8 +687,8 @@ cubes:
         description: >-
           Distinct students (per student-year) with a score that fell in a
           performance band with a mastery level. Illuminate and Focus
-          Assessments only. Denominator of pct_students_below and
-          pct_students_far_below, and numerator of pct_students_at_level.
+          Assessments and state tests only. Denominator of pct_students_below
+          and pct_students_far_below, and numerator of pct_students_at_level.
         sql: "{student_section_enrollments.student_enrollment_key}"
         type: count_distinct
         public: true
@@ -694,7 +699,10 @@ cubes:
             Group by mastery_level for the number of students at each level. A
             student with scores at 2 levels in the slice counts at both, so the
             level rows can add up to more than the ungrouped total; filter to 1
-            assessment and response_type overall for 1 level per student.
+            assessment and response_type overall for 1 level per student. Filter
+            assessment_family to internal or state: with both in the slice, a
+            student counts if either an internal or a state score is at the
+            level.
 
       # Denominator of pct_students_at_level: count_students_banded with
       # mastery_level dropped from the query's grain.
@@ -712,8 +720,8 @@ cubes:
       - name: pct_students_at_level
         description: >-
           Of the students with a banded score in a slice, the percent at each
-          mastery_level. Illuminate and Focus Assessments only. Read it grouped
-          by mastery_level.
+          mastery_level. Illuminate and Focus Assessments and state tests only.
+          Read it grouped by mastery_level.
         multi_stage: true
         sql:
           "1.0 * {count_students_banded} /
@@ -730,7 +738,9 @@ cubes:
             assessments counts a student at every level they reached. Group by
             mastery_level rather than filtering on it: a filter can reach the
             denominator and read 100%. For the Below share alone, use
-            pct_students_below.
+            pct_students_below. Filter assessment_family to internal or state:
+            with both in the slice, a student counts if either an internal or a
+            state score is at the level.
 
       - name: _count_students_below
         description: >-
@@ -756,10 +766,10 @@ cubes:
         description: >-
           The percent of students with a score at the Below level (Far Below
           included), out of students with a banded score in the slice.
-          Illuminate and Focus Assessments only. A level is relative to the
-          mastery band of the band set that scored the row, so it means the same
-          on every set. A student counts once if any of their scores in the
-          slice is Below.
+          Illuminate and Focus Assessments and state tests only. A level is
+          relative to the mastery band of the band set that scored the row, so
+          it means the same on every set. A student counts once if any of their
+          scores in the slice is Below.
         sql:
           "1.0 * {_count_students_below} / NULLIF({count_students_banded}, 0)"
         type: number
@@ -771,13 +781,17 @@ cubes:
             overall score. With response_type open, a student counts as Below
             when any standard or group score is Below; for standards, filter
             response_type to standard and group by response_type_description.
+            Filter assessment_family to internal or state: with both in the
+            slice, a student counts if either an internal or a state score is at
+            the level.
 
       - name: pct_students_far_below
         description: >-
           The percent of students with a score in the lowest band of its set,
           when that band is not a mastery band, out of students with a banded
-          score in the slice. Illuminate and Focus Assessments only. A student
-          counts once if any of their scores in the slice is Far Below.
+          score in the slice. Illuminate and Focus Assessments and state tests
+          only. A student counts once if any of their scores in the slice is Far
+          Below.
         sql:
           "1.0 * {_count_students_far_below} / NULLIF({count_students_banded},
           0)"
