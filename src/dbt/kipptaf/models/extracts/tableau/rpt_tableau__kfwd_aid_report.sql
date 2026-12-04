@@ -91,5 +91,7 @@ select
 
     r.contact_most_recent_iep_date is not null as is_iep,
 from {{ ref("stg_kippadb__kipp_aid") }} as a
+-- keeps KTAF-region students only
+inner join {{ ref("base_kippadb__contact") }} as c on a.student = c.contact_id
 left join {{ ref("int_kippadb__roster") }} as r on a.student = r.contact_id
 left join {{ ref("int_kippadb__enrollment_pivot") }} as e on a.student = e.student

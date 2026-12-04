@@ -3,21 +3,30 @@ with
         select
             *,
 
+            if(kipp_region_name__c = 'KIPP Miami', 'kippmiami', null) as region_project,
+
             -- KTAF regions; other regions reuse our student numbers
-            if(
+            coalesce(
                 kipp_region_name__c in (
                     'KIPP New Jersey - Newark',
                     'KIPP New Jersey - Camden',
                     'KIPP New Jersey - Paterson',
                     'KIPP Miami'
                 ),
-                safe_cast(school_specific_id__c as int),
-                null
-            ) as school_specific_id_int,
-
-            if(kipp_region_name__c = 'KIPP Miami', 'kippmiami', null) as region_project,
+                false
+            ) as is_ktaf_region,
         from {{ source("kippadb", "contact") }}
         where not isdeleted
+    ),
+
+    ktaf_ids as (
+        select
+            *,
+
+            if(
+                is_ktaf_region, safe_cast(school_specific_id__c as int), null
+            ) as school_specific_id_int,
+        from source
     )
 
 select
@@ -76,6 +85,7 @@ select
     postsec_advisor__c as postsec_advisor,
     intent_to_enlist__c as intent_to_enlist,
     middle_skilling_trade_military_interest__c as cte_military_interest,
+    is_ktaf_region,
 
     safe_cast(kipp_hs_class__c as int) as kipp_hs_class,
 
@@ -107,4 +117,4 @@ select
 
     {{ focus_student_number("school_specific_id_int", none, "region_project") }}
     as school_specific_id,
-from source
+from ktaf_ids

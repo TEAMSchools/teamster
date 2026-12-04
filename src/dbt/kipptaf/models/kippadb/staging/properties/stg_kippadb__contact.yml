@@ -145,6 +145,13 @@ models:
         data_type: boolean
       - name: cte_military_interest
         data_type: string
+      - name: is_ktaf_region
+        data_type: boolean
+        description: >-
+          True when the contact's KIPP region is Newark, Camden, Paterson, or
+          Miami. KIPP ADB is shared by every KIPP region; downstream KIPP
+          Forward models keep only these contacts. False for other regions and
+          for contacts with no region (parents, staff).
 
 unit_tests:
   - name: test_stg_kippadb__contact_ktaf_region_ids
@@ -176,9 +183,13 @@ unit_tests:
       rows:
         - id: c1
           school_specific_id: 1001
+          is_ktaf_region: true
         - id: c2
           school_specific_id: null
+          is_ktaf_region: false
         - id: c3
           school_specific_id: null
+          is_ktaf_region: false
         - id: c4
           school_specific_id: 8400000123
+          is_ktaf_region: true
