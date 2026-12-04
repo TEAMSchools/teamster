@@ -24,7 +24,7 @@ with
                 then 'CCR'
                 when cc_course_number = 'SEM22106G1'
                 then 'Advisory'
-                when courses_credittype = 'HR'
+                when courses_credittype = 'HR' or is_homeroom
                 then 'Homeroom'
             end as schedule_source,
 

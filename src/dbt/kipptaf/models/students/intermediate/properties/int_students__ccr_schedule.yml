@@ -17,6 +17,12 @@ models:
       area code is null on every row.
 
 
+      Homeroom matches on `courses_credittype = 'HR'` or `is_homeroom`. Focus
+      rows carry no credit type, so `is_homeroom` is the only way a Miami row
+      from the Focus years can resolve to homeroom. A Miami student with no
+      homeroom course in Focus is absent.
+
+
       The pick is partitioned on `student_number`, which is canonical across
       districts. `cc_studyear` is district-scoped and collides across Camden and
       Newark in this union, so it must not be used here. `cc_sectionid` ends the

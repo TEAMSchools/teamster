@@ -122,10 +122,11 @@ models:
         description: >-
           TRUE on the one section enrollment per student per academic year that
           stands in for the student's College and Career Readiness (CCR) class.
-          An active CCR course wins; failing that, the Advisory course; failing
-          that, homeroom. Dropped section enrollments are never picked. FALSE on
-          every other row. Read the course, section and teacher through
-          course_section_key and lead_teacher_staff_key.
+          A non-dropped CCR section wins; failing that, the Advisory course;
+          failing that, homeroom. Dropped section enrollments are never picked.
+          FALSE on every other row. A student with none of the 3 has no TRUE
+          row. Read the course, section and teacher through course_section_key
+          and lead_teacher_staff_key.
         config:
           meta:
             source_model: int_students__ccr_schedule
