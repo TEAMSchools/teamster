@@ -77,7 +77,11 @@ models:
                 severity: error
       - name: staff_observations_scope
         data_type: string
-        description: Staff observation field visibility (same vocabulary).
+        description: >-
+          Staff observation field visibility (same vocabulary). Setting a
+          department to teaching_staff also makes everyone in it a Grow School
+          Assistant Admin at the next sync, except teachers and School Leaders;
+          the rule is on rpt_schoolmint_grow__users.
         data_tests:
           - accepted_values:
               arguments:
