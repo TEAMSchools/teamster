@@ -102,8 +102,9 @@ data_tests:
       same-day-tie tie-breaking in int_tableau__finalsite_student_scaffold's
       latest_status_calc with no error. This test fails loudly on any
       fs_status_field whose ranking differs between the two, or that's present
-      in one but missing from the other, scoped to the current Finalsite
-      academic year.
+      in one but missing from the other. It reads only the crosswalk rows whose
+      file_year equals the finalsite_recruitment_year variable, so it also fails
+      when the crosswalk's partition key names any other year.
     config:
       tags:
         - google_sheet
@@ -139,13 +140,12 @@ data_tests:
   - name: test_stg_google_sheets__finalsite__status_crosswalk_single_year
     description: >-
       status_crosswalk must hold config for exactly one academic year at a time
-      (a documented convention, not an enforced constraint). Several FRESH
-      dashboard models/tests hardcode "the current Finalsite cycle" as a literal
-      year (see the fresh-dashboard skill's year-toggle procedure) that must
-      match whichever year the sheet is actually configured for -- if two years'
-      config ever accumulates, joins scoped to that literal would silently miss
-      or double-count rows with no error. This test fails loudly on that
-      condition instead.
+      (a documented convention, not an enforced constraint).
+      int_tableau__finalsite_student_scaffold joins the crosswalk on
+      enrollment_type and detailed_status only, applying the one year's mapping
+      to both FRESH window years -- if two years' config ever accumulates, that
+      join fans out and double-counts students with no error. This test fails
+      loudly on that condition instead.
     config:
       tags:
         - google_sheet
@@ -154,6 +154,54 @@ data_tests:
         dagster:
           ref:
             name: stg_google_sheets__finalsite__status_crosswalk
+
+  - name: test_int_tableau__finalsite_student_scaffold_window_years
+    description: >-
+      FRESH window years with no rows in
+      int_tableau__finalsite_student_scaffold. Returns one row per missing year.
+      A missing current year means the status crosswalk or the Finalsite file
+      for that year stopped matching, and the dashboard is empty. A missing next
+      year is normal just after the recruitment year is bumped, until Finalsite
+      holds records for the new next year.
+    config:
+      severity: warn
+
+  - name: test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file
+    description: >-
+      Finalsite enrollment records in a FRESH window year that FRESH is not
+      reading. FRESH reads a year from its own export file once that file has
+      rows, and from the recruitment year's file until then. A record listed
+      here sits in an earlier file of the window and is missing from the file
+      its year is read from, so it has dropped off the dashboard. It fires when
+      Finalsite starts the next year's export with only part of that year's
+      records -- compare the two status_report files and ask SRE whether the
+      missing records should carry over. Files older than the recruitment year
+      are ignored.
+    config:
+      severity: warn
+
+  - name: test_int_finalsite__status_report_unpivot_window_year_school_unmapped
+    description: >-
+      Finalsite records in a FRESH window year whose assigned school has no
+      PowerSchool school id in the locations sheet. Those records resolve to "No
+      School Assigned" and have no row to land on in Progress to Goals, so their
+      students are missing from the school's counts. Returns one row per year,
+      region and Finalsite school name. Fix it in the locations sheet -- add the
+      school's PowerSchool id. A school opening next year is the usual cause.
+    config:
+      severity: warn
+
+  - name: test_rpt_tableau__fresh_dashboard_years
+    description: >-
+      Year scope of the two FRESH reporting models that carry both window years.
+      Progress to Goals and Aggregated may hold only the recruitment year and
+      the one after it. Returns one row per model and out-of-scope year.
+    config:
+      severity: error
+      meta:
+        dagster:
+          ref:
+            name: rpt_tableau__fresh_dashboard_progress_to_goals
 
   - name: test_int_surveys__manager_survey_details__terms_coverage
     description: >-
@@ -294,6 +342,26 @@ data_tests:
         dagster:
           ref:
             name: stg_google_sheets__people__locations
+
+  # TODO(#5558): runbook
+  - name: stg_google_sheets__dibels_bm_goals__region_counts_disagree
+    description: >-
+      Lists region, grade and Benchmark administration groups on the DIBELS
+      Benchmark goals Google Sheet whose school rows give different region
+      counts (the n_admin_season_region_gl_at_above_expected columns, for all
+      students, IEP or MLL). The sheet repeats one region count on every school
+      row of the region, so 2 values mean one row was edited without the others.
+      Until it is fixed, the region goal for that count is left out of the goals
+      fact. To fix, the sheet owner (Teaching and Learning) sets the region
+      count to the same value on every school row of the listed group.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__dibels_bm_goals
 
   # TODO(#5558): runbook
   - name: stg_google_sheets__assessments__academic_goals__sheet_duplicates
@@ -473,6 +541,7 @@ data_tests:
       academic_year/administration_period on internal rows do not collapse the
       distinct count.
     config:
+      severity: error
       meta:
         dagster:
           ref:
@@ -1374,23 +1443,17 @@ data_tests:
         - google_sheet
       severity: error
 
-  # TODO(#6473): flip to error once this returns 0 rows in prod
-  - name: int_assessments__dibels_aimline_expected_tests__matches_dashboard
+  # TODO(#5558): runbook
+  - name: stg_kippadb__contact__id_without_region
     description: >-
-      The aimline expected-tests intermediate and the Aimline rows of the
-      Literacy Dashboard model carry the same logic in two places. This test
-      compares them key by key -- a key only one side holds, a key both hold
-      whose school, grade, scores, goals, verdicts or round fields differ, or a
-      key the dashboard model holds in two versions. It does not compare the
-      stint's entry date, expected_round_selection, the district code location
-      or the ELA section record id, which the dashboard model does not carry in
-      a form that lines up. Rows are counts by academic year, PM season and
-      measure, never a student. A failure means one side's Aimline logic changed
-      without the other. Make the same change on the other side; do not loosen
-      the test. The test retires when the dashboard model reads the aimline
-      fact.
+      Lists KIPP ADB contacts that have a School Specific ID but no KIPP Region
+      Name. stg_kippadb__contact keeps an id only for contacts in a KTAF region,
+      so these contacts lose their match to our students. To fix, the KIPP
+      Forward team sets the region on each listed contact in KIPP ADB, or the
+      Data Team runs a full refresh of the KIPP ADB sync if a sync cleared it.
     config:
+      severity: warn
       meta:
         dagster:
           ref:
-            name: int_assessments__dibels_aimline_expected_tests
+            name: stg_kippadb__contact

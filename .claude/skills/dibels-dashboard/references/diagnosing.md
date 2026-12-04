@@ -19,6 +19,7 @@ anyone trusts it.
 - A student's two grade columns can disagree -- known, and not fixable
 - A stale dev relation will hide a filter you removed
 - Comparing two builds: one roster row can flip, and one query cannot hold both
+- The expectation bridges against the dashboard: a QA baseline
 
 ## Explain a gap before reporting it
 
@@ -308,14 +309,14 @@ The BM calculation fills the gap from EOY. `int_amplify__all_assessments` sets
 the NEXT one: a BOY row carries `MOY`, an MOY row carries `EOY`, an EOY row
 carries null. `rpt_gsheets__dibels_bm_goals_calculations` joins
 `a.benchmark_goal_season = f.period`, so a BOY row needs an MOY foundation goal.
-Its `foundation_goals_by_season` CTE adds an MOY copy of the EOY goal for every
-(year, region, grade, population, goal type) that has no MOY row of its own, so
-grades 6-8 at BOY are measured against their EOY goal. K-5 are untouched: they
-carry a real MOY goal.
+It reads `int_assessments__benchmark_goals`, which adds an MOY copy of the EOY
+goal for every (year, region, grade, population, goal type) that has no MOY row
+of its own, so grades 6-8 at BOY are measured against their EOY goal. K-5 are
+untouched: they carry a real MOY goal.
 
 Consequence for the rollover: a year's first BM Goals paste covers K-8. Before
-that CTE (commit `b9c2f814fc`, 2026-09-14) it covered K-5 only, so compare a
-region's paste date with that date. The AY2026 rows were replaced in full on
+that fallback (commit `b9c2f814fc`, 2026-09-14) it covered K-5 only, so compare
+a region's paste date with that date. The AY2026 rows were replaced in full on
 2026-09-15, after the change (`goal-setting.md` records why) (measured
 2026-09-14: 49 rows, BOY, grades 0-5, 16 schools), so a BOY paste taken before
 the change is missing 6-8 by design, not from a broken foundation paste.
@@ -567,3 +568,29 @@ one query per build and compare a row fingerprint by `model_type` and
 `academic_year`: `sum(cast(farm_fingerprint(to_json_string(t)) as bignumeric))`.
 Equal sums with equal row counts mean identical rows. To narrow a difference,
 repeat it with the suspect students filtered out of both builds.
+
+## The expectation bridges against the dashboard: a QA baseline
+
+Measured on a dev build, 2026-12-03, all years and regions. Rerun it after any
+change to the bridges, the resolver or the Benchmark intermediate, and explain
+any change in these numbers before reporting.
+
+- Every dashboard Benchmark student-window matches exactly 1 DIBELS row on one
+  of the two bridges, at the same grade, with no duplicate keys.
+- Fewer than 10 student-windows are on the bridges only: AY2026 Miami MOY and
+  EOY, grades 6 and 8, at 1 school. Those students have no Reading row in
+  `int_extracts__student_enrollments_subjects`, so the dashboard's inner join
+  drops them, in prod as well. That is a difference for the domain owner, not a
+  bridge bug.
+- Students whose teacher changes when the dashboard moved to the resolver's
+  section, AY2026: Camden 24, Miami 20, Newark 136, Paterson 16 (196). Across
+  all years, 1,362 student-windows changed teacher.
+- Scored DIBELS student-windows with no section, after the dropped-section fix
+  in `base_powerschool__course_enrollments`: AY2023 14, AY2024 32, AY2025 23,
+  AY2026 0 (69). Before the fix, prod had 214. The rest are mid-year section
+  ends and Miami.
+
+The dashboard has no `_dbt_source_project` column. To reproduce a bridge
+`assessment_expectation_key` from it, use `concat('kipp', lower(region))` as the
+project. Read the dashboard once in a CTE and aggregate: several scalar
+subqueries over the view run out of memory in the BigQuery MCP.

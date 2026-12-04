@@ -69,20 +69,26 @@ with
 
     students as (
         select
-            academic_year,
-            region,
-            student_number,
-            enroll_status,
-            grade_level,
-            entrydate,
-            exitdate,
-            boy_probe_eligible,
-            moy_probe_eligible,
-            dibels_boy_composite,
-            dibels_moy_composite,
+            se.academic_year,
+            se.region,
+            se.student_number,
+            se.enroll_status,
+            se.grade_level,
+            se.entrydate,
+            se.exitdate,
 
-        from {{ ref("int_extracts__student_enrollments_subjects") }}
-        where discipline = 'ELA' and enroll_status in (0, 2, 3) and grade_level <= 8
+            coalesce(b.boy_probe_eligible, 'No Test') as boy_probe_eligible,
+            coalesce(b.moy_probe_eligible, 'No Test') as moy_probe_eligible,
+            coalesce(b.boy_composite, 'No Test') as dibels_boy_composite,
+            coalesce(b.moy_composite, 'No Test') as dibels_moy_composite,
+        from {{ ref("int_students__student_enrollments") }} as se
+        left join
+            {{ ref("int_amplify__benchmark_student_summary") }} as b
+            on se.student_number = b.student_number
+            and se.academic_year = b.academic_year
+            and b.measure_standard = 'Composite'
+            and b.rn_measure_year = 1
+        where se.enroll_status in (0, 2, 3) and se.grade_level <= 8
     ),
 
     -- the seven (season, method) combinations a student could owe testing for

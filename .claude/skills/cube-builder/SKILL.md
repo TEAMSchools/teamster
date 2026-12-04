@@ -167,7 +167,8 @@ runner's `PKG` is the `scripts/cube_validation` of that branch's checkout.
    `sql_table` to `zz_<user>_kipptaf_marts` (never the working tree) and pass
    `--fact-dataset zz_<user>_kipptaf_marts` to `rebuild-sheet`, `compare`,
    `sort` and `explain`: each reads that build's run, kept apart from
-   production's.
+   production's. Add `--keep-also-fact <table>` for each `also_facts` table the
+   dev build lacks.
 4. Before relying on the local Cube, copy
    `~/.cache/cube-validation/members.json` aside, then run `members` against it:
    the new members must be listed before any query bills. For a new measure, a

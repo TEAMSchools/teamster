@@ -1466,6 +1466,33 @@ def test_a_failed_dry_run_skips_only_its_comparison(fakes, tmp_path, capsys):
     assert [s["comparison"] for s in saved["skipped"]] == ["c2"]
 
 
+def test_a_dry_run_too_long_for_bigquery_says_so(fakes, tmp_path, capsys):
+    path = _two(tmp_path, _reads_membership)
+    assert cli.main(["compare", str(path)]) == 0
+    fakes.bq.build = LATER
+    capsys.readouterr()
+    query = fakes.bq.query
+
+    def refusing(sql, job_config=None):
+        if "`v__membership_value`" in sql and job_config and job_config.dry_run:
+            raise BadRequest(
+                "The query is too large (1616.97K characters, 607201 characters "
+                "over the limit).",
+                errors=[{"reason": "invalid"}],
+            )
+        return query(sql, job_config)
+
+    fakes.bq.query = refusing
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+
+    assert (
+        "Skipping c2: its dry run failed in BigQuery (job ?, queryTooLarge): the "
+        "SQL passes BigQuery's 1024K-character query limit; comparing it again "
+        "will not help."
+    ) in capsys.readouterr().out
+
+
 def _says_nothing_of_c2(out, tmp_path):
     """No uncoverable-cells line for skipped `c2`, but its totals line stays,
     printed and in run.json: the latest result it keeps has the same gap."""
@@ -2390,6 +2417,37 @@ def test_fact_dataset_outside_allowed_names_is_refused(
     assert fakes.bq.ran == []
     assert fakes.cube.compiled_queries == []
     assert fakes.signed_in == 0
+
+
+@pytest.mark.parametrize(
+    ("command", "extra"),
+    [
+        ("compare", []),
+        ("rebuild-sheet", ["--comparison", "ada-region"]),
+        ("sort", []),
+        ("explain", ["--comparison", "ada-region", "--bucket", "cube_only"]),
+    ],
+)
+def test_keep_also_fact_without_fact_dataset_is_a_usage_error(
+    fakes, tmp_path, capsys, command, extra
+):
+    argv = [command, str(_file(tmp_path)), *extra]
+
+    code = cli.main([*argv, "--keep-also-fact", "fct_g"])
+
+    assert code == 2
+    assert "--keep-also-fact needs --fact-dataset" in capsys.readouterr().err
+    assert fakes.bq.ran == []
+
+
+def test_keep_also_fact_naming_no_also_fact_is_refused(fakes, tmp_path, capsys):
+    argv = ["compare", str(_file(tmp_path)), "--fact-dataset", "zz_a_kipptaf_marts"]
+
+    code = cli.main([*argv, "--keep-also-fact", "fct_g"])
+
+    assert code == 1
+    assert "fct_g is not one of also_facts" in capsys.readouterr().err
+    assert fakes.bq.ran == []
 
 
 def test_compare_without_the_flag_uses_the_files_fact_as_written(

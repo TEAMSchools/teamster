@@ -46,7 +46,7 @@ with
                 4
             ) as fldoe_percentile_rank,
         from {{ ref("int_extracts__student_enrollments") }} as co
-        inner join fte_survey_availability as fa on co.academic_year = fa.academic_year
+        left join fte_survey_availability as fa on co.academic_year = fa.academic_year
         inner join
             {{ ref("int_assessments__state_scores") }} as pp
             on co.fleid = pp.state_student_id

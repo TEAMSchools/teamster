@@ -36,6 +36,38 @@ with
             and not sc.is_replacement
             and sc.cc_dcid is not null
             and sc.cc_source_project is not null
+    ),
+
+    dibels_windows as (
+        select
+            student_number,
+            academic_year,
+            _dbt_source_project,
+            expected_test,
+            grade_level,
+        from {{ ref("int_assessments__benchmark_expected_tests") }}
+        where rn_student_window = 1
+    ),
+
+    -- the section the scores fact resolves for the same student and window
+    dibels_expectations as (
+        select
+            w.student_number,
+            w.academic_year,
+            w._dbt_source_project,
+            w.expected_test,
+            w.grade_level,
+
+            rs.section_enrollment_id,
+            rs.section_enrollment_source_project,
+        from dibels_windows as w
+        inner join
+            {{ ref("int_assessments__resolved_section_enrollments") }} as rs
+            on w.student_number = rs.student_number
+            and w.academic_year = rs.academic_year
+            and w.expected_test = rs.administration_period
+            and w._dbt_source_project = rs._dbt_source_project
+            and rs.source_type = 'dibels'
     )
 
 select
@@ -66,4 +98,43 @@ select
             "null",
         )
     }} as assessment_administration_key,
+
+    cast(null as int64) as grade_level,
 from expectations
+
+union all
+
+select
+    {{
+        dbt_utils.generate_surrogate_key(
+            [
+                "'dibels'",
+                "student_number",
+                "academic_year",
+                "_dbt_source_project",
+                "expected_test",
+            ]
+        )
+    }} as assessment_expectation_key,
+
+    {{
+        student_section_enrollment_key(
+            "section_enrollment_id", "section_enrollment_source_project"
+        )
+    }} as student_section_enrollment_key,
+
+    {{
+        assessment_administration_key(
+            "'dibels'",
+            "'Composite'",
+            "null",
+            "academic_year",
+            "_dbt_source_project",
+            "expected_test",
+            "null",
+            "null",
+        )
+    }} as assessment_administration_key,
+
+    grade_level,
+from dibels_expectations
