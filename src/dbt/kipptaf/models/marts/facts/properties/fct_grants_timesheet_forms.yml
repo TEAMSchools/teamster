@@ -139,20 +139,26 @@ unit_tests:
           union all
           select 'h4', to_hex(md5('102')), true, date '2024-01-01', date '2024-12-31',
     expect:
-      rows:
-        - form_title: End
-          staff_work_history_key: h1
-          approver_staff_key: 757b505cfd34c64c85ca5b5690ee5293
-          sent_date_key: 2025-08-31
-        - form_title: Start
-          staff_work_history_key: h2
-          approver_staff_key: 757b505cfd34c64c85ca5b5690ee5293
-          sent_date_key: 2025-09-01
-        - form_title: Nonprimary
-          staff_work_history_key: null
-          approver_staff_key: 757b505cfd34c64c85ca5b5690ee5293
-          sent_date_key: 2025-10-15
-        - form_title: Unmatched
-          staff_work_history_key: null
-          approver_staff_key: null
-          sent_date_key: 2025-10-15
+      format: sql
+      rows: |
+        select
+            to_hex(md5('e_end')) as grants_timesheet_form_key,
+            'h1' as staff_work_history_key,
+            to_hex(md5('201')) as approver_staff_key,
+            date '2025-08-31' as sent_date_key,
+            timestamp '2025-08-31 13:00:00' as sent_timestamp,
+            'End' as form_title,
+            'sent' as envelope_status,
+            'sent' as staff_signer_status,
+            'created' as approver_signer_status,
+            false as is_completed,
+            false as is_voided_or_declined,
+            'staff' as pending_with,
+            's1@kippnj.org' as staff_signer_email,
+            'a1@kippnj.org' as approver_signer_email,
+        union all
+        select to_hex(md5('e_start')), 'h2', to_hex(md5('201')), date '2025-09-01', timestamp '2025-09-01 13:00:00', 'Start', 'sent', 'sent', 'created', false, false, 'staff', 's1@kippnj.org', 'a1@kippnj.org',
+        union all
+        select to_hex(md5('e_nonprimary')), null, to_hex(md5('201')), date '2025-10-15', timestamp '2025-10-15 13:00:00', 'Nonprimary', 'sent', 'sent', 'created', false, false, 'staff', 's2@kippnj.org', 'a1@kippnj.org',
+        union all
+        select to_hex(md5('e_unmatched')), null, null, date '2025-10-15', timestamp '2025-10-15 13:00:00', 'Unmatched', 'sent', 'sent', null, false, false, 'staff', 'x@kippnj.org', null,
