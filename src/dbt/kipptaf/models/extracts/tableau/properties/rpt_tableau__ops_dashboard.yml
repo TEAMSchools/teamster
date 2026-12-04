@@ -30,8 +30,10 @@ models:
           rows carry their status today, not as of that year.
       - name: entrydate
         data_type: date
-      - name: exitdate
+      - name: last_enrolled_date
         data_type: date
+        description: >-
+          Last day the student was enrolled in the stint, inclusive.
       - name: exitcode
         data_type: string
       - name: exitcomment
@@ -136,8 +138,10 @@ models:
         data_type: float64
       - name: next_schoolid
         data_type: int64
-      - name: next_exitdate
+      - name: next_last_enrolled_date
         data_type: date
+        description: >-
+          Last day the student was enrolled in the next year's stint, inclusive.
       - name: next_exitcode
         data_type: string
       - name: next_exit_code_kf

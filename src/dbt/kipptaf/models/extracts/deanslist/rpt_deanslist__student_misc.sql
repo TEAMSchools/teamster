@@ -13,7 +13,15 @@ with
             _dbt_source_project,
 
             min(entrydate) as school_entrydate,
-            max(exitdate) as school_exitdate,
+            -- DeansList expects the day after the last enrolled day; Miami's
+            -- Focus dates have always gone out as the last enrolled day itself
+            max(
+                if(
+                    region = 'Miami',
+                    last_enrolled_date,
+                    date_add(last_enrolled_date, interval 1 day)
+                )
+            ) as school_exitdate,
         from {{ ref("int_extracts__student_enrollments") }}
         group by studentid, schoolid, _dbt_source_relation, _dbt_source_project
     ),

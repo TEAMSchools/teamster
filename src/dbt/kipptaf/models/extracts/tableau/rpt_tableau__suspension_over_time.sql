@@ -34,7 +34,7 @@ select
     co.grade_level,
     co.advisory_name as team,
     co.entrydate,
-    co.exitdate,
+    co.last_enrolled_date,
     co.special_education_code,
     co.is_504,
     co.lep_status,

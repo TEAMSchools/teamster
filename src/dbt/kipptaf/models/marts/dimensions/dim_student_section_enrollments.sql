@@ -35,7 +35,8 @@ with
                 and cc.cc_dateenrolled <= enr.last_enrolled_date
             ) as is_covering,
         from {{ ref("int_students__course_enrollments") }} as cc
-        -- alumni placeholder rows (enroll_status=3) have NULL entrydate/exitdate
+        -- alumni placeholder rows (enroll_status=3) have NULL entrydate and
+        -- last_enrolled_date
         -- and match no stint here, producing a NULL student_enrollment_key
         --
         -- Miami rows still unmatched are an accepted residual within the NJ
@@ -44,7 +45,7 @@ with
         --
         -- Orphans holding a stint at the same school fail the overlap three
         -- ways:
-        -- * the STINT window is degenerate, with an exitdate on or before its
+        -- * the STINT window is degenerate, with a last_enrolled_date before its
         -- entrydate, so nothing can overlap it (#5024).
         -- * the schedule row was closed on or before the stint's entrydate,
         -- so the student never attended the section.

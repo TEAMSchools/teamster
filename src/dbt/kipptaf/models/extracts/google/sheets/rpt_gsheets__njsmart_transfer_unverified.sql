@@ -6,7 +6,8 @@ select
     co.region as last_kipp_region,
     co.school as last_kipp_school,
     co.advisor_lastfirst as last_kipp_advisor,
-    co.exitdate as exit_date,
+    -- NJSMART expects the day after the last enrolled day
+    date_add(co.last_enrolled_date, interval 1 day) as exit_date,
     co.exitcode as nj_exit_code,
     co.exit_code_ts as kipp_exit_code,
     co.exitcomment,

@@ -440,7 +440,7 @@ unit_tests:
               schoolid: 30200803,
               grade_level: 6,
               entrydate: 2026-08-10,
-              exitdate: 2027-06-05,
+              last_enrolled_date: 2027-06-04,
             }
           - {
               student_number: 102,
@@ -448,7 +448,7 @@ unit_tests:
               schoolid: 30200804,
               grade_level: 6,
               entrydate: 2026-08-10,
-              exitdate: 2027-06-05,
+              last_enrolled_date: 2027-06-04,
             }
           - {
               student_number: 103,
@@ -456,7 +456,7 @@ unit_tests:
               schoolid: 30200804,
               grade_level: 7,
               entrydate: 2026-08-10,
-              exitdate: 2027-06-05,
+              last_enrolled_date: 2027-06-04,
             }
           - {
               student_number: 105,
@@ -464,7 +464,7 @@ unit_tests:
               schoolid: 30200805,
               grade_level: 6,
               entrydate: 2026-08-10,
-              exitdate: 2027-06-05,
+              last_enrolled_date: 2027-06-04,
             }
       - input: ref('stg_illuminate__dna_assessments__assessment_grade_levels')
         rows: []

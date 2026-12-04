@@ -15,14 +15,17 @@ with
             if(
                 school_level = 'ES', school_abbreviation, null
             ) as es_school_abbreviation,
+            -- + 1: the last enrolled day counts
             if(
-                grade_level != 99, date_diff(exitdate, entrydate, day), null
+                grade_level != 99,
+                date_diff(last_enrolled_date, entrydate, day) + 1,
+                null
             ) as days_enrolled,
 
             if(
                 grade_level = 4
-                and extract(month from exitdate) = 6
-                and exitdate < current_date('{{ var("local_timezone") }}'),
+                and extract(month from last_enrolled_date) = 6
+                and last_enrolled_date < current_date('{{ var("local_timezone") }}'),
                 school_abbreviation,
                 null
             ) as es_grad_school_abbreviation,
@@ -377,7 +380,9 @@ select
         false
     ) as is_ada_above_or_at_80_cum_gpa_less_2,
 
-    if(e.exitdate < cal.first_day_school_year, true, false) as is_pre_year_withdrawal,
+    if(
+        e.last_enrolled_date < cal.first_day_school_year, true, false
+    ) as is_pre_year_withdrawal,
 
     e.academic_year = {{ var("current_academic_year") }} as is_current_academic_year,
 

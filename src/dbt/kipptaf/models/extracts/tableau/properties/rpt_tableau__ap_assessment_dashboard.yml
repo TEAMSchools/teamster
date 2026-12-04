@@ -59,11 +59,10 @@ models:
         description: >
           The date the student enrolled in school for the current enrollment.
           Indexed.
-      - name: exitdate
+      - name: last_enrolled_date
         data_type: date
-        description: >
-          The date the student exited for the current/last enrollment. This is
-          the day after a student-attended class. Indexed.
+        description: >-
+          Last day the student was enrolled in the stint, inclusive.
       - name: cohort
         data_type: int64
         description: Student cohort (expected graduation year).

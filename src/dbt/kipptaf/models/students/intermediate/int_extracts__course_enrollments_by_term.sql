@@ -145,7 +145,7 @@ with
 
             -- known limitation: when PS has 2 overlapping section records for
             -- the same student/course/quarter (stale end date on the old
-            -- section after a reassignment -- see #3900), exitdate/section end
+            -- section after a reassignment -- see #3900), stint/section end
             -- are frequently identical on both candidates, leaving this pick
             -- arbitrary; see reference doc before assuming it's deterministic
             row_number() over (
@@ -155,7 +155,7 @@ with
                     s.student_number,
                     s.course_number,
                     s.`quarter`
-                order by e.exitdate desc, s.section_last_enrolled_date desc
+                order by e.last_enrolled_date desc, s.section_last_enrolled_date desc
             ) as rn,
 
         from {{ ref("int_extracts__student_enrollments") }} as e
@@ -166,7 +166,7 @@ with
             and e.student_number = s.student_number
             and e._dbt_source_project = s._dbt_source_project
             and e.entrydate <= s.section_last_enrolled_date_alt
-            and e.exitdate >= s.dateenrolled_alt
+            and e.last_enrolled_date >= s.dateenrolled_alt
         left join
             days_course_enrolled as d
             on s.cc_academic_year = d.cc_academic_year

@@ -37,6 +37,13 @@ models:
       Not Tested lives here rather than in int_amplify__all_assessments, which
       carries scored rows only. This model manufactures the absence by counting
       the gate's rows for a round against the scores that exist.
+    config:
+      meta:
+        standard_exempt:
+          A5: >-
+            The rn pick is the business rule for which stint owns a round when a
+            student holds 2 stints inside one round window (the later stint's
+            enroll_status wins), not dup-masking.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

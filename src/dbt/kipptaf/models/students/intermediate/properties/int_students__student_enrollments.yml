@@ -200,25 +200,13 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: entrydate
-      - name: exitdate
-        data_type: date
-        description:
-          The date the student exited for the current/last enrollment. This is
-          the day after a student-attended class. For example, if the last day
-          the student is in school is a Wednesday, Thursdayis the exit day.
-          Indexed.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: exitdate
       - name: last_enrolled_date
         data_type: date
         description:
           The student's last enrolled day in the stint, clipped to the day
           before any next stint starts. Null for graduate placeholder rows,
-          which carry no exit date. Use this column, not exitdate, for any
-          "enrolled on date X" test.
+          which carry no exit date. A date-range test is inclusive on both ends
+          — `d between entrydate and last_enrolled_date`.
       - name: entrycode
         data_type: string
         description:

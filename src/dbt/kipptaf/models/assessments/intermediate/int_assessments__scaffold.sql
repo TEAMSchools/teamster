@@ -272,7 +272,7 @@ with
             on t.student_number = se.student_number
             and t._dbt_source_project = se._dbt_source_project
             and t.date_taken >= se.entrydate
-            and t.date_taken < se.exitdate
+            and t.date_taken <= se.last_enrolled_date
     )
 
 select

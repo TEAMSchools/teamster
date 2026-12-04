@@ -511,6 +511,8 @@ with
 
 select
     ar.* except (
+        -- PowerSchool day-after date; consumers read last_enrolled_date
+        exitdate,
         lep_status,
         lunchstatus,
         spedlep,
@@ -671,7 +673,7 @@ select
         then false
         when njs.lependdate < ar.entrydate
         then false
-        when njs.lepbegindate <= ar.exitdate
+        when njs.lepbegindate <= ar.last_enrolled_date
         then true
         else false
     end as lep_status,

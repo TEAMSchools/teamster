@@ -536,7 +536,7 @@ data_tests:
       Focus leaves a course period's end_date null while the schedule is open
       (coalesced to an open-ended sentinel for the stint join), so a residual of
       unmatched rows is expected, not a defect. Re-measured 2026-08-27, the
-      largest cause is degenerate stint windows whose exitdate lands on or
+      largest cause is degenerate stint windows whose last enrolled date lands
       before their entrydate (1,332 of 1,886 same-school orphans, tracked on
       #5024), not the null end_date. Shipped at 10.5% (2,025 of 19,295 AY2026
       rows); NJ's own completed-year norm runs higher (18.16% AY2024, 19.75%

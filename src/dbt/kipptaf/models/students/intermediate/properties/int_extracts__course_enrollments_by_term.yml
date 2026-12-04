@@ -34,6 +34,11 @@ models:
           # Refs #4821
           automation_condition:
             cron_schedule: 0 2 * * *
+        standard_exempt:
+          A5: >-
+            The rn pick is the business rule for which stint owns a course in a
+            quarter when a student holds 2 stints that overlap the section (the
+            later stint wins), not dup-masking.
     data_tests:
       # grain keyed on student_number, not studentid: studentid is null on
       # every Focus row, so Miami's rows would all collide on a null key.
@@ -107,17 +112,18 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: entrydate
-      - name: exitdate
+      - name: last_enrolled_date
         data_type: date
-        description: >
-          The date the student exited for the current/last enrollment. This is
-          the day after the student's last attended class.
-        config:
-          meta:
-            contains_pii: true
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: exitdate
+        description:
+          Inclusive last day the student was enrolled in this stint. PowerSchool
+          records exitdate as the first day the student is no longer enrolled,
+          so PowerSchool stints use the day before exitdate, after cutting an
+          earlier stint back to the next stint's entry date when the two overlap
+          (exitdate_clipped in the PowerSchool package); Focus trims each stint
+          to the day before the next one starts, so Focus stints use exitdate
+          unchanged. Null for graduate placeholder rows, which carry no exit
+          date. A date-range test is inclusive on both ends — `d between
+          entrydate and last_enrolled_date`.
       - name: entrycode
         data_type: string
         config:
@@ -1619,7 +1625,7 @@ models:
         data_type: int64
         description: >
           Row number within (project, academic_year, student_number,
-          course_number, quarter), ordered by school exitdate desc then
-          section_last_enrolled_date desc. Always 1 in this model's output —
-          filtered by a WHERE clause after computing the window, not QUALIFY.
+          course_number, quarter), ordered by school last_enrolled_date desc
+          then section_last_enrolled_date desc. Always 1 in this model's output
+          — filtered by a WHERE clause after computing the window, not QUALIFY.
           Retained for downstream reference.

@@ -11,7 +11,8 @@ select
     dob as `06 Birth Date`,
     schoolid as `07 Site ID`,
     entrydate as `08 Entry Date`,
-    exitdate as `09 Leave Date`,
+    -- Illuminate expects the day after the last enrolled day
+    date_add(last_enrolled_date, interval 1 day) as `09 Leave Date`,
 
     case
         when grade_level in (-2, -1)

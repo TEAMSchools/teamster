@@ -197,7 +197,7 @@ unit_tests:
               grade_level: 6,
               schoolid: 30200804,
               entrydate: 2026-08-12,
-              exitdate: 2027-06-04,
+              last_enrolled_date: 2027-06-03,
             }
     expect:
       rows:
@@ -369,7 +369,7 @@ unit_tests:
               grade_level: 8,
               schoolid: 73253,
               entrydate: 2025-09-02,
-              exitdate: 2026-06-19,
+              last_enrolled_date: 2026-06-18,
             }
     expect:
       rows:

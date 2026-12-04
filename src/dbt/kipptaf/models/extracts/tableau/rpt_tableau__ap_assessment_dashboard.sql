@@ -78,7 +78,7 @@ select
     e.grade_level,
     e.enroll_status,
     e.entrydate,
-    e.exitdate,
+    e.last_enrolled_date,
     e.cohort,
     e.advisory,
     e.is_enrolled_recent,
@@ -152,4 +152,4 @@ left join
 where
     e.rn_year = 1
     and e.school_level = 'HS'
-    and date(e.academic_year + 1, 05, 01) between e.entrydate and e.exitdate
+    and date(e.academic_year + 1, 05, 01) between e.entrydate and e.last_enrolled_date
