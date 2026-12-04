@@ -1,0 +1,2702 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Enrollment and ADE data model (Ops Dashboard enrollment rebuild) - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#enrollment-and-ade-data-model-ops-dashboard-enrollment-rebuild" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Enrollment and ADE data model (Ops Dashboard enrollment rebuild)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-11-30-attrition-method-and-camdens-april-30-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-11-30: attrition method and Camden's April 30 rule
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-11-03-follow-up-review-on-6011" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-11-03: follow-up review on #6011
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-10-22-review-on-6011" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-10-22: review on #6011
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#intent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Intent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anti-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anti-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/specs/2026-10-19-enrollment-ade-data-model-design.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="enrollment-and-ade-data-model-ops-dashboard-enrollment-rebuild">Enrollment and ADE data model (Ops Dashboard enrollment rebuild)</h1>
+<p>Refs #6003.</p>
+<h2 id="revision-2026-11-30-attrition-method-and-camdens-april-30-rule">Revision 2026-11-30: attrition method and Camden's April 30 rule</h2>
+<p>Finance answered three questions after the 11/3 attrition memo ("Projected ADE
+after attrition: proposed calculation"):</p>
+<ul>
+<li>Attrition method: Susie Chu signed off on 11/20, on the condition that the
+  current numbers stay visible so finance can run its own calculations. Section
+  2c is new.</li>
+<li>Camden: a student enrolled on April 30 counts as enrolled for the rest of the
+  year, every year, as the Camden City School District counts it. Otherwise
+  Camden's ADE uses the same math as Newark and Paterson, and neither of them
+  has a date like this. The rules sheet gets a column for it (section 3).</li>
+<li>Trend view: show both actual results and the projection as it looked on each
+  past date (section 2c). Finance answered this on 11/4.</li>
+</ul>
+<p>Still open for finance: <em>Open questions</em> items 1, 2, 3, 5 and 11.</p>
+<h2 id="revision-2026-11-03-follow-up-review-on-6011">Revision 2026-11-03: follow-up review on #6011</h2>
+<p>Charlie's follow-up on #6011 (items 1, 2 and 11) changed the design again:</p>
+<ul>
+<li>The FRESH reconciliation is out of this spec for now. The FRESH dashboard's QC
+  model already matches SIS and Finalsite ids, and the 10/19 data team thread
+  put the reconciliation there. The two dashboards serve different audiences, so
+  section 7 records what to revisit.</li>
+<li>The ADE math moves out of the <code>rpt_</code> into a new mart,
+  <code>fct_enrollment_ade_daily</code> (sections 1 and 2). An <code>rpt_</code> is thin shaping for 1
+  tool, and the next BI tool needs the same rules. The daily fact gains no
+  column.</li>
+<li>The rules sheet gets a domain <code>int_</code>, <code>int_finance__ade_rules</code> (section 3),
+  because neither a mart nor an <code>rpt_</code> may read a <code>stg_</code> model (A1).</li>
+<li>Every <code>rpt_</code> model is a view. Tableau reads them through extracts (see
+  <code>src/dbt/kipptaf/CLAUDE.md</code>), and no threshold test remains that would need a
+  table.</li>
+<li>Not adopted from the review: the all-year counts (section 2b) do not read the
+  new mart. A distinct count over a year cannot be rebuilt from date-level
+  totals, so they keep reading the student-grain marts.</li>
+</ul>
+<h2 id="revision-2026-10-22-review-on-6011">Revision 2026-10-22: review on #6011</h2>
+<p>Charlie's review on #6011, and the reply to it, changed the design:</p>
+<ul>
+<li>Cube is out for this work. The 10/21 data team meeting decided it, and the
+  reply on #6011 is the only written record. Tableau reads the dbt <code>rpt_</code>
+  models.</li>
+<li>The self-contained, out-of-district and residence columns go on
+  <code>dim_student_enrollments</code>, not on <code>dim_student_enrollment_status</code> (section 1).</li>
+<li>Self-contained and out-of-district are year-level flags in v1 (section 1).</li>
+<li>The residence code is per stint: the re-enrollment record for an earlier
+  stint, and the student record for the current stint (section 1).</li>
+<li>Miami surveys come from an extended kippmiami <code>int_fldoe__fte_pivot</code>, not from
+  a new kipptaf source (section 6).</li>
+<li><code>rpt_</code> models are views unless a table is needed (section 9).</li>
+<li>Tests follow the marts and <code>rpt_</code> rule (section 11). Comparisons between 2
+  models become one-time acceptance checks.</li>
+<li>The monthly snapshot captures the stint-level inputs and the rules sheet, not
+  the totals (section 8).</li>
+</ul>
+<p>Kept after review: the running membership-day count on the fact (section 1),
+because Cube is not there to compute it. The FRESH reconciliation (section 7)
+stays until the review gives a reason to remove it.</p>
+<h2 id="intent">Intent</h2>
+<p>Finance does not trust the enrollment and average daily enrollment (ADE) numbers
+on the Ops Dashboard, and they make budget decisions with them. Enrollment
+drives school funding, so even a small miscount affects budgets. A regional
+leader's first data request is "ADE in my hand."</p>
+<p>The current numbers are untrustworthy for structural reasons, not one bug:</p>
+<ul>
+<li>All ADE math lives in Tableau calculated fields that branch on hard-coded
+  region names. Paterson has no branch, so its ADE is blank. Miami's branch
+  averages two fields that <code>rpt_tableau__ops_dashboard</code> hard-codes to <code>null</code>, so
+  its ADE is blank too.</li>
+<li>Rounding is a formula someone typed into one calc: Newark rounds each student
+  to the nearest tenth, Camden does not, and nothing records why.</li>
+<li>The workbook still carries a <code>Current Academic Year</code> calc of 2025, a 186-day
+  parameter, two hard-coded Miami school ids, and legacy region codes (<code>TEAM</code>,
+  <code>KCNA</code>).</li>
+<li>The model is one row per student-year, so any number below that grain (a date,
+  a subgroup, a district of residence) has to be rebuilt in Tableau.</li>
+</ul>
+<p>This design moves every enrollment and ADE number into dbt, built from the
+student information system (SIS): PowerSchool for Newark, Camden and Paterson,
+and Focus for Miami. Tableau only filters and displays.</p>
+<p>The source request is finance's intake of 2026-10-16. Finance reviews the
+proposal line by line on Monday 2026-10-26.</p>
+<h2 id="goals">Goals</h2>
+<ul>
+<li>One definition of each number, computed once in dbt: enrolled, ADE so far,
+  projected ADE, full-year ADE, and Miami's survey counts.</li>
+<li>Any school day can be the as-of date, with Today, Oct 15, Mar 15 and All year
+  as presets, and month-over-month trends without student-day data in Tableau.</li>
+<li>Any number can be filtered by any mix of region, school, grade,
+  self-contained, special education status or classification, English learner,
+  lunch status, out-of-district placement, and New Jersey district of residence
+  (every district code, for billing).</li>
+<li>Each region's rounding rule is data in a sheet, labeled on screen with whether
+  finance has confirmed it.</li>
+<li>Targets compare correctly at grade, school, region and network level.</li>
+<li>Staff with roster access can click a count and see the students in it.</li>
+<li>From launch on, a monthly snapshot records the inputs behind each number, so a
+  number that moves later can be explained.</li>
+</ul>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>ADE for an individual student. ADE is only ever shown as a total for a group.</li>
+<li>Any change to the FRESH models, and any snapshot of FRESH or Finalsite data.</li>
+<li>The SIS-to-FRESH reconciliation. It stays in the FRESH dashboard for now;
+  section 7 records what to revisit.</li>
+<li>Rebuilding the other Ops Dashboard views (Attrition x2, SPED, Student
+  Demographics, Recent Enrollment Changes). They keep reading
+  <code>rpt_tableau__ops_dashboard</code>.</li>
+<li>Miami Surveys 1, 4 and 5, and the Focus survey export. The vendor is still
+  building that export, so v1 reads the existing state-file survey data, and the
+  survey model must allow a later swap to Focus (section 6).</li>
+<li>Historical snapshots before launch.</li>
+<li>Building the numbers in Cube. The 10/21 data team meeting ruled it out.</li>
+<li>The Tableau workbook. This spec and its plan cover the dbt models and tests.
+  The workbook gets its own plan once the models land, so the <em>Consumers</em>
+  section below records intent, not build scope.</li>
+</ul>
+<h2 id="anti-goals">Anti-goals</h2>
+<p>The work fails, even if every model builds, if any of these happen:</p>
+<ul>
+<li>A region's enrolled count disagrees with a live SIS search for the same date
+  by more than refresh lag.</li>
+<li>A student drops out of a total without being counted somewhere visible: no
+  residence code, a pending status, a zero-length stint, or a school with no
+  target.</li>
+<li>A goal is compared against a subgroup's numbers, such as IEP students only,
+  which makes every school look short.</li>
+<li>A student name or school-facing id reaches a finance-facing view.</li>
+<li>The dashboard becomes one more side source that disagrees with the SIS.</li>
+</ul>
+<h2 id="constraints">Constraints</h2>
+<ul>
+<li>Repo layering rules apply (<code>.claude/rules/dbt-architecture.md</code>): exposures
+  read <code>rpt_</code> or marts, <code>rpt_</code> reads marts and is thin shaping for 1 tool, marts
+  and <code>rpt_</code> never read <code>stg_</code> (A1), and 1 model owns each grain (A4).</li>
+<li>No dbt seeds. Every hand-kept lookup is a Google Sheet behind a
+  <code>stg_google_sheets__*</code> model.</li>
+<li><code>fct_student_attendance_enrollment_daily</code> rebuilds on a cron at 06:00 and
+  15:00 America/New_York. Anything built on it can be no fresher.</li>
+<li>Tableau relationships, which the targets design relies on, need Tableau Server
+  2020.2 or later. The server version is not yet checked.</li>
+<li>PII handling follows <code>.claude/rules/ferpa-pii.md</code>. The roster is the only
+  model with names or school-facing ids, and it is tagged.</li>
+<li>Tests follow <em>Tests on marts and <code>rpt_</code> models</em> in <code>.claude/rules/dbt-yaml.md</code>
+  (section 11).</li>
+<li>
+<h1 id="6066-open-changes-the-daily-fact-a-miami-stints-last-enrolled-day-now">6066 (open) changes the daily fact: a Miami stint's last enrolled day now</h1>
+  counts, and the October and March enrollment flags gain per-stint <code>_stint</code>
+  versions. Build on it once it merges, and re-run the verified counts below.</li>
+</ul>
+<h2 id="decisions-to-stamp-with-stakeholders">Decisions to stamp with stakeholders</h2>
+<p>These go back to finance and regional leaders in writing at the 10/26 review, so
+nobody later reads a limit as a defect.</p>
+<ul>
+<li>The SIS is the source of truth for every enrollment and ADE number. Finalsite
+  and FRESH do not appear in this dashboard.</li>
+<li>We will not change the FRESH models or add FRESH snapshots unless a
+  stakeholder pushes back hard.</li>
+<li>Snapshots of enrollment and ADE start on launch day. Past years remain
+  available as trends, but they are rebuilt from today's corrected SIS records,
+  so they can look steadier than the live numbers looked at the time.</li>
+<li>ADE is never shown for an individual student.</li>
+<li>Goal colors apply only to rows that cover all students. When a student-group
+  filter is on, goal comparisons turn off.</li>
+<li>Each region's rounding rule is shown on screen with its status, confirmed or
+  pending.</li>
+</ul>
+<h2 id="definitions">Definitions</h2>
+<p>Every number comes from <code>fct_student_attendance_enrollment_daily</code> (one row per
+student per calendar day inside an enrollment stint, all 4 regions, stints
+clamped to the school year) and the school calendar in <code>dim_school_calendars</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>School day</td>
+<td>A date where <code>dim_school_calendars.is_in_session</code> is true for that location.</td>
+</tr>
+<tr>
+<td>Enrolled on date D</td>
+<td>The student has a stint covering D. Point-in-time counts use stint dates, never <code>enroll_status</code>.</td>
+</tr>
+<tr>
+<td>Membership days to D</td>
+<td>Per stint: the sum of <code>membership_value</code> over school days through D, whether or not attendance was taken. A half day (0.5) counts as half; none exist in AY2025 or AY2026.</td>
+</tr>
+<tr>
+<td>ADE so far at D</td>
+<td>Per student and school: membership days to D ÷ school days to D at that school. Summed to any group.</td>
+</tr>
+<tr>
+<td>Projected ADE at D</td>
+<td>Per student and school: (membership days to D, plus the school days left after D if enrolled on D) ÷ school days in the year. Assumes no one enrolls or leaves.</td>
+</tr>
+<tr>
+<td>Full-year ADE</td>
+<td>Projected ADE at the school's last school day.</td>
+</tr>
+<tr>
+<td>All year</td>
+<td>Distinct students with any stint in the year. Not a date and not additive (a student who changes schools counts once at region level), so it has its own table (section 2b).</td>
+</tr>
+<tr>
+<td>Out-of-district (OOD)</td>
+<td>A special education out-of-district placement: a year-long PowerSchool designation for a student referred to an outside placement. KIPP pays for some of these students and the district pays for others. Not the same as living outside the district.</td>
+</tr>
+<tr>
+<td>Survey 2, Survey 3</td>
+<td>Miami's state FTE survey counts (October and February), as distinct students.</td>
+</tr>
+<tr>
+<td>Funded average</td>
+<td>(Survey 2 + Survey 3) ÷ 2 at every level. A student on only 1 survey counts as half. Never the "present on Survey 2" accountability rule.</td>
+</tr>
+</tbody>
+</table>
+<p><code>n_membership_days_ytd</code> on the fact is not the ADE numerator: it counts only
+days with recorded attendance, which undercounts Paterson, whose attendance
+values are unreliable while membership is clean.</p>
+<p>In Camden, a stint that covers April 30 counts every school day through the
+school's last school day, even after the student leaves (section 3).</p>
+<p>Verified 2026-10-19: on 2026-10-16 the fact's count of students enrolled matched
+the count of <code>enroll_status = 0</code> students whose stint covered that date in all 4
+regions (Newark 6,550, Camden 2,182, Miami 1,498, Paterson 832). Pre-registered
+and no-show stints do not inflate the stint-date count this year. Newark's 6,550
+is within 2 of the live PowerSchool search taken in the 10/16 meeting.</p>
+<p>Rounding (my call, pending finance): a rounding rule rounds each student's
+projected or full-year value. It never rounds a part-year value such as ADE so
+far, because every student enrolled since the first day shares the same fraction
+of the year, so their rounding errors all point the same way and a region total
+can swing by hundreds. Finance confirms where rounding applies (<em>Open
+questions</em>, item 1).</p>
+<h2 id="design">Design</h2>
+<div class="highlight"><pre><span></span><code>fct_student_attendance_enrollment_daily ──┐
+dim_school_calendars ─────────────────────┤
+dim_student_enrollments (+ 3 columns) ────┼─▶ fct_enrollment_ade_daily (new mart) ─▶ totals rpt
+dim_student_enrollment_status ────────────┤
+int_finance__ade_rules (new) ─────────────┘
+stint-level inputs + rules ──────────────────▶ monthly snapshot
+student-grain marts above ───────────────────▶ all-year counts rpt
+daily fact + calendars + rules ──▶ net change and attrition marts ─▶ attrition rpt
+int_finance__enrollment_targets ─────────────▶ targets rpt
+student-grain marts + student identity ──────▶ roster rpt (PII, row-level security)
+survey data (state files now, Focus export later) ─▶ Miami surveys rpt
+</code></pre></div>
+<p>Model names below are proposals. Rename to repo conventions as needed.</p>
+<h3 id="1-mart-additions">1. Mart additions</h3>
+<ul>
+<li>A new fact, <code>fct_enrollment_ade_daily</code>, holds the enrollment and ADE math
+  (section 2). It reads <code>fct_student_attendance_enrollment_daily</code> and the dims
+  below. The daily fact gains no column. A domain <code>int_</code> cannot hold this math,
+  because A1 does not let a domain <code>int_</code> read a mart.</li>
+<li><code>dim_student_enrollments</code> (1 row per stint) gains <code>is_self_contained</code>,
+  <code>is_out_of_district</code> and the district of residence code. Today these exist
+  only on <code>int_extracts__student_enrollments</code>. They are not statuses, so they do
+  not go on <code>dim_student_enrollment_status</code>, which rolls up the IEP, English
+  learner and meal status dims. Grep <code>src/cube/model/</code> before adding columns to
+  either mart.</li>
+<li><code>is_self_contained</code> and <code>is_out_of_district</code> are year-level flags in v1.
+    <code>base_powerschool__student_enrollments</code> keeps 1 program per student per year
+    from <code>int_powerschool__spenrollments</code>, so every stint in a year carries the
+    same value.</li>
+<li>The residence code is per stint: <code>stg_powerschool__s_nj_ren_x</code> for a stint
+    that comes from a re-enrollment record, and <code>stg_powerschool__s_nj_stu_x</code>
+    for the student's current stint, which has no re-enrollment row.
+    <code>int_students__student_enrollments</code> reads the student-level value for every
+    stint today, so an earlier stint carries the student's current code.</li>
+</ul>
+<h3 id="2-ade-mart-and-totals-table-fct_enrollment_ade_daily-rpt_tableau__enrollment_ade_daily">2. ADE mart and totals table (<code>fct_enrollment_ade_daily</code>, <code>rpt_tableau__enrollment_ade_daily</code>)</h3>
+<p>The mart does the math. The totals table is a thin view over it, the table
+Tableau reads for every number, and adds only the rule labels the pages display
+(<code>rounding_status</code>, <code>notes</code>). Neither has student rows.</p>
+<ul>
+<li>Grain: academic year × as-of date × school × grade × self-contained × special
+  education code × English learner × lunch status × out-of-district × district
+  of residence code. As-of dates are each school's school days. Every filter in
+  <em>Goals</em> is a grain column, so the totals can be filtered without student rows.</li>
+<li>Keys: foreign keys to <code>dim_locations</code> and <code>dim_dates</code>.</li>
+<li>Status columns use each stint's status as <code>dim_student_enrollment_status</code>
+  defines it (for example, New Jersey meal status is as of Oct 15 and Miami's is
+  the latest). This is close to today's dashboard. The default is pending
+  finance (<em>Open questions</em>, item 2).</li>
+<li>A <code>target_self_contained</code> key normalizes self-contained for target matching:
+  it equals <code>is_self_contained</code> where the region's rule is <code>broken_out</code> and is
+  false where it is <code>rolled_in</code>. Miami's <code>is_self_contained</code> is null on every
+  row (no source exists), so it is treated as false. Point-in-time status would
+  swap in the dated history marts (<code>dim_student_iep_status</code>,
+  <code>dim_student_ell_status</code>, <code>dim_student_meal_eligibility_status</code>) here and in
+  the roster.</li>
+<li>A missing district of residence becomes an explicit <code>Unknown</code> value, never a
+  dropped row. Miami has no residence codes.</li>
+<li>Out-of-district students (my call, pending finance, <em>Open questions</em> item 11):
+  they stay in the totals as their own rows (<code>is_out_of_district</code> true), with
+  counts and ADE, so finance can see what those placements cost. They carry no
+  target, and goal comparisons count only students who are not out-of-district.
+  This replaces the old dashboard's fake target of 1 per student. Verify which
+  school the daily fact assigns an out-of-district stint to: the old dashboard
+  grouped these students under <code>reporting_schoolid</code>, which is the placement
+  program id for New Jersey and a disability placement code for Miami.</li>
+<li>Measures, all additive across rows:</li>
+<li>students enrolled on the date</li>
+<li>daily membership: <code>sum(membership_value)</code> on school days, which does not
+    depend on recorded attendance</li>
+<li>membership days to date: the year-to-date sum of daily membership</li>
+<li>ADE so far</li>
+<li>projected ADE, unrounded and rounded per student to the nearest tenth</li>
+<li>official projected ADE: the variant <code>int_finance__ade_rules</code> names for the
+    region</li>
+<li>Rounding applies to each student's value, so the mart computes projected ADE
+  per student before it sums. It never rounds a group total.</li>
+<li>Measured size: 2,090 combinations per date for AY2026 at full detail; about
+  380,000 rows per year at about 180 school days. Keep the current year plus 4
+  prior years (the trends page compares past years).</li>
+<li>An as-of date on a weekend or holiday resolves to each school's latest school
+  day on or before it. For a closed year, Today means each school's own last
+  school day. Never use a network-wide maximum date: calendars end on different
+  days.</li>
+</ul>
+<h3 id="2b-all-year-counts-rpt_tableau__enrollment_all_year">2b. All year counts (<code>rpt_tableau__enrollment_all_year</code>)</h3>
+<p>My call, so finance can see the All year preset without roster access:
+distinct-student counts precomputed at 4 levels (school and grade, school,
+region, network) with the totals table's status and residence columns. No
+student rows. It reads the student-grain marts (the daily fact and the dims),
+not <code>fct_enrollment_ade_daily</code>: a distinct count over a year cannot be rebuilt
+from date-level totals. A level column tells Tableau which rows to show, since
+these counts cannot be summed across levels. A unit test checks that a student
+who changes schools counts once at region level and once at each school.</p>
+<h3 id="2c-projected-ade-after-attrition-fct_enrollment_net_change_monthly-fct_enrollment_attrition_daily-rpt_tableau__enrollment_attrition">2c. Projected ADE after attrition (<code>fct_enrollment_net_change_monthly</code>, <code>fct_enrollment_attrition_daily</code>, <code>rpt_tableau__enrollment_attrition</code>)</h3>
+<p>Projected ADE assumes no one enrolls or leaves. Projected ADE after attrition
+subtracts the ADE each region is expected to lose, or gain, over the rest of the
+year, using the method finance approved on 11/20.</p>
+<ul>
+<li>Net change: for each region and month, enrolled on the month's last school day
+  minus enrolled on the previous month's last school day, divided by the earlier
+  count. New students offset students who leave, as in finance's hand method. A
+  student who changes schools inside a region does not count.</li>
+<li><code>fct_enrollment_net_change_monthly</code> holds the actual rates, region × academic
+  year × month, from the daily fact. It keeps enough years for the oldest trend
+  year's 3-year average.</li>
+<li>The rate for each remaining month, as of date D:</li>
+<li>Before January 1: the region's average rate for that month over the 3 prior
+    school years.</li>
+<li>From January 1: the average of the region's rates for the last 3 complete
+    months of this year, used for every remaining month.</li>
+<li>A month's expected change is its rate × the region's enrollment on D. The
+  month that contains D counts in proportion to its school days left.</li>
+<li>A change in a given month is worth the share of the year's school days left
+  after that month's middle school day, from the region's calendar.</li>
+<li>Camden's expected changes after April 30 count zero, because the April 30 rule
+  (section 3) credits those students for the rest of the year.</li>
+<li>Paterson has 3 years of history and small monthly numbers, so it uses the
+  combined New Jersey rate: the 3 regions' net changes pooled, divided by their
+  pooled enrollment.</li>
+<li>Region and network level only. Schools and grades show Projected ADE without
+  the adjustment. The network figure covers Newark, Camden and Paterson.</li>
+<li>Miami is projected in students, not ADE: enrollment at its Survey 3 week and
+  at year end, with the same rate rule. Check Miami's history first, because its
+  August records look wrong in the last 2 years.</li>
+<li><code>fct_enrollment_attrition_daily</code>: region × as-of date, for every school day in
+  the trend years, with projected ADE, the expected ADE change and projected ADE
+  after attrition (Miami: projected enrollment at Survey 3 and at year end).
+  Each date uses only the rates known on it, so the trend view can show the
+  projection as it looked on each past date. Past dates are rebuilt from today's
+  SIS records, so they can look steadier than they did at the time.</li>
+<li>Current numbers stay visible, the condition of finance's sign-off. Projected
+  ADE before attrition always shows next to the adjusted figure.
+  <code>rpt_tableau__enrollment_attrition</code> shows, by region and month, enrollment,
+  the actual net change, the month's 3-year average and the rate the projection
+  used, and can be downloaded from Tableau.</li>
+<li>No manual adjustments in year 1. Students the state does not approve or fund
+  stay with finance's hand adjustment.</li>
+<li>Tests: a grain test on both marts, and unit tests for the January switch, the
+  Camden April 30 cutoff and the pooled Paterson rate.</li>
+</ul>
+<h3 id="3-rules-sheet-stg_google_sheets__finance__ade_rules-int_finance__ade_rules">3. Rules sheet (<code>stg_google_sheets__finance__ade_rules</code>, <code>int_finance__ade_rules</code>)</h3>
+<p>A new Google Sheet tab, 1 row per region per academic year, edited by the data
+team after finance decides. A domain <code>int_</code>, <code>int_finance__ade_rules</code>, sits over
+the staging model, because A1 lets neither the mart nor an <code>rpt_</code> read <code>stg_</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rounding_rule</code></td>
+<td><code>none</code> or <code>nearest_tenth</code></td>
+</tr>
+<tr>
+<td><code>rounding_status</code></td>
+<td><code>confirmed</code> or <code>pending</code></td>
+</tr>
+<tr>
+<td><code>status_as_of_rule</code></td>
+<td><code>latest</code> for now (item 2)</td>
+</tr>
+<tr>
+<td><code>self_contained_handling</code></td>
+<td><code>broken_out</code> (own rows and own targets: Camden, Newark) or <code>rolled_in</code> (counted against the school's regular targets: Miami, and Paterson, which has no self-contained students). Neither value drops students.</td>
+</tr>
+<tr>
+<td><code>full_year_credit_date</code></td>
+<td>The date on which an enrolled student starts counting as enrolled through the school's last school day. April 30 for Camden every year, as the Camden City School District counts it. Blank for the other regions.</td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>free text shown in the dashboard's definitions</td>
+</tr>
+</tbody>
+</table>
+<p>The mart applies <code>full_year_credit_date</code> per stint: a stint that covers the date
+counts membership on every school day after it, through the school's last school
+day, even after the student exits. A stint that starts after the date counts
+from its first day. A unit test covers a Camden student who leaves in May.</p>
+<p>The mart joins <code>int_finance__ade_rules</code>, so a region with no rule row for its
+year shows up as a null rule column there. A <code>not_null</code> test on that column, on
+the mart, fails the build. The totals table reads the same <code>int_</code> for the
+display labels. No mart covers the rules, so the build PR links an issue for one
+(A2).</p>
+<h3 id="4-targets-rpt_tableau__enrollment_targets">4. Targets (<code>rpt_tableau__enrollment_targets</code>)</h3>
+<ul>
+<li>Grain: academic year × school × grade × self-contained, with seat target
+  (<code>target_enrollment</code> today) and target ADE (<code>financial_model_enrollment</code>
+  today). Self-contained targets come by campus, ideally by campus and grade.</li>
+<li>Source: the finance targets sheet behind
+  <code>stg_google_sheets__finance__enrollment_targets</code>, restructured to add
+  Paterson, new schools and grades, and self-contained rows. Laz and Charlie
+  decide the structure (school ids or a new column). The data team generates the
+  scaffold rows and finance fills in the values.</li>
+<li>The targets table reads <code>int_finance__enrollment_targets</code>. No targets mart
+  exists, so the build PR links an issue for one (A2).</li>
+<li>Retire the synthetic target of 1 per self-contained or out-of-district student
+  that <code>rpt_tableau__ops_dashboard</code> adds for Newark and Miami.</li>
+<li>In Tableau, the targets table is related to the totals table, not joined, on
+  year, school, grade and self-contained. Relationships add each table up at its
+  own grain, so school and network targets sum correctly. A join would repeat
+  each target on every totals row and multiply it.</li>
+<li>Goal comparisons show only when a row covers all students. A Tableau calc
+  compares the filtered total with an unfiltered fixed-level total and turns the
+  comparison off when they differ. Prototype this before promising it.</li>
+</ul>
+<h3 id="5-roster-rpt_tableau__enrollment_roster">5. Roster (<code>rpt_tableau__enrollment_roster</code>)</h3>
+<ul>
+<li>Grain: student × stint × academic year. Columns: name, <code>student_number</code>,
+  school, grade, entry and exit dates, and the same status and residence columns
+  as the totals table. Tag PII per <code>.claude/rules/ferpa-pii.md</code>.</li>
+<li>Row-level security follows the existing pattern: a Tableau username column for
+  the staff allowed to see each row, as in <code>rpt_tableau__student_course_grades</code>.
+  Finance users get no rows.</li>
+<li>Serves click-through. The roster and the ADE mart both read the daily fact, so
+  they cover the same students. Acceptance check 3 confirms it once; it is not a
+  standing test.</li>
+</ul>
+<h3 id="6-miami-surveys-rpt_tableau__miami_fte_surveys">6. Miami surveys (<code>rpt_tableau__miami_fte_surveys</code>)</h3>
+<ul>
+<li>Grain: academic year × school × grade × survey (2 and 3).</li>
+<li>Source now: the existing survey data in dbt, which comes from the state survey
+  files (PDFs dropped in a Drive folder, landing in kippmiami <code>stg_fldoe__fte</code>;
+  AY2021 to AY2025 today). Survey counts are distinct students per survey.</li>
+<li>Source later: a special Focus export that the vendor is building. It is not in
+  hand and has no date. When it arrives, it replaces the state-file source.</li>
+<li>One interface model sits between the source and the <code>rpt_</code>: 1 row per student
+  per year per survey, with school, grade and FTE. Swapping the state files for
+  the Focus export changes only that model's upstream, never the <code>rpt_</code> or the
+  dashboard.</li>
+<li>kipptaf reads the surveys today through <code>int_fldoe__fte_pivot</code>, which keeps
+  only student, year and FTE per survey (joined to students on state student
+  number) and drops school and grade. Extend the kippmiami
+  <code>int_fldoe__fte_pivot</code> with each survey's <code>school_number</code> and <code>grade</code> as
+  per-survey columns, so a student who sits at different schools for Survey 2
+  and Survey 3 keeps both. kipptaf needs no new source, and no model carrying
+  student names reaches kipptaf.</li>
+<li>This ships as 1 PR. The <code>kippmiami_fldoe</code> source already routes <code>staging</code> to
+  <code>zz_stg_</code>, so build the changed pivot with <code>--target staging</code> before pushing.
+  The steps are in "Single-PR cross-project workflow" in
+  <code>src/dbt/kipptaf/CLAUDE.md</code>.</li>
+<li>Count each survey at the school and grade the state file gives. Before a
+  survey's file lands, that survey shows no number. Finance watches enrolled
+  headcount from Focus in the totals table until then.</li>
+<li>Do not use <code>int_students__fldoe_fte</code> for funding counts: it keeps only
+  students present at least once (<code>attendancevalue = 1</code>), the accountability
+  rule finance rejected.</li>
+<li><code>fte_capped</code> tops out at 0.5 per survey, so summing FTE across both surveys
+  already equals the funded average. Never average FTE values, or the number is
+  halved twice.</li>
+</ul>
+<h3 id="7-finalsite-reconciliation-revisit">7. Finalsite reconciliation: revisit</h3>
+<p>Not built in this spec. The SIS-to-FRESH comparison stays in the FRESH
+dashboard, where <code>rpt_tableau__fresh_dashboard_qc</code> already matches SIS and
+Finalsite ids and lists each student's mismatch.</p>
+<p>Revisit this before launch, because the two dashboards serve different
+audiences. The FRESH QC view is a fix list for the enrollment team (SRE), one
+row per student per problem. Finance wants the gap itself: how far the SIS count
+is from FRESH, for the current school year, with each student in the gap given 1
+reason. The charter promises finance that comparison. The FRESH dashboard does
+not give it today, for 2 reasons:</p>
+<ul>
+<li>FRESH follows <code>finalsite_recruitment_year</code>, which moves to next year's
+  recruiting before the SIS year ends.</li>
+<li>The QC view lists students. It does not count them by reason in a way that
+  nets to SIS minus FRESH.</li>
+</ul>
+<p>The open question is where finance's view lives: a FRESH dashboard change, or a
+page here. Either way, the 2026-10-22 version of this section (in the git
+history) holds the matching rules, the reason list and the threshold design.</p>
+<h3 id="8-monthly-snapshot">8. Monthly snapshot</h3>
+<ul>
+<li>Snapshot the inputs, not the totals: the stint-level rows the ADE mart reads
+  (stint dates, school, grade, the status and residence columns, and membership
+  days to date, summed from the daily fact on the snapshot date) and the rules
+  sheet. Totals show that a number moved; only the inputs show why.</li>
+<li>Take it on the 1st of each month, on Oct 15, on Mar 15, and on each school's
+  last school day. Start at launch.</li>
+<li>Keyed by snapshot date. The Trends page rebuilds "then" from the snapshot's
+  inputs and compares it with "now" (today's recomputed value for that date).</li>
+<li>There is no launch date until the 10/26 review. The snapshot ships with
+  whatever launches as v1; its first row is the first snapshot date after
+  launch.</li>
+<li>Enrollment and ADE only. No FRESH or Finalsite data.</li>
+</ul>
+<h3 id="9-freshness-and-cadence">9. Freshness and cadence</h3>
+<ul>
+<li>Every page shows when the data last updated, from the ADE mart's build time.
+  The totals table is a view, so its own build time says nothing about the data.</li>
+<li>Every <code>rpt_</code> model is a view. Tableau reads them through extracts, so the
+  extract refresh is the only query against them (<code>src/dbt/kipptaf/CLAUDE.md</code>).
+  <code>fct_enrollment_ade_daily</code> rebuilds on the daily fact's cron tick (06:00 and
+  15:00 America/New_York), and nothing here can be fresher than that fact. The
+  current Ops Dashboard refreshes hourly. Finance confirms twice daily is enough
+  (item 9).</li>
+</ul>
+<h3 id="10-consumers">10. Consumers</h3>
+<ul>
+<li>A new Tableau workbook, Enrollment &amp; ADE, with pages Overview, Schools &amp;
+  grades, Trends and Definitions, each with an exposure in
+  <code>models/exposures/tableau.yml</code>. A mockup exists on claude.ai (ask Anthony).</li>
+<li>In the old Ops Dashboard workbook, the <code>Enrollment Dashboard</code> and
+  <code>Enrollment (Sch/Gr)</code> views become a single page that links to the new
+  workbook and explains the change, then are removed after a set period.</li>
+<li>At launch, a one-time note per region explains how the new numbers differ from
+  the old ones: Paterson and Miami ADE now filled in, which rounding applies,
+  and which definition of enrolled.</li>
+<li>Cube is not a consumer. The 10/21 data team meeting ruled out building on Cube
+  for this work. The ADE math lives in a mart, so Cube or the next BI tool can
+  read it later without rebuilding the rules.</li>
+</ul>
+<h3 id="11-tests">11. Tests</h3>
+<p>Every model here except <code>int_finance__ade_rules</code> is a mart or an <code>rpt_</code> model,
+so <em>Tests on marts and <code>rpt_</code> models</em> in <code>.claude/rules/dbt-yaml.md</code> applies:</p>
+<ul>
+<li>Only <code>error</code> tests and unit tests. No warn tests.</li>
+<li>A grain test on every model: <code>unique</code> on its key, with <code>not_null</code> on any
+  natural-key grain column that can be null.</li>
+<li>The model's own logic gets a unit test: the all-year counts (section 2b), the
+  as-of date resolving to a school's latest school day, and rounding applied per
+  student before the mart sums.</li>
+<li><code>int_finance__ade_rules</code> gets a <code>unique</code> test on region and academic year at
+  <code>error</code>, as its grain backstop.</li>
+<li>No standing test compares 2 separately built models. Where 2 models must cover
+  the same students, both read 1 shared upstream model, and the acceptance
+  checks below confirm it once.</li>
+</ul>
+<h2 id="phase-0-before-1026">Phase 0 (before 10/26)</h2>
+<p>Read-only queries, not models, using the definitions above: enrolled today and
+projected ADE by region, Miami's enrolled headcount (plus Survey 2 if the state
+file has landed), and a past-year check of finance's 2 rules of thumb. Delivered
+as a dated one-page brief labeled approximate.</p>
+<p>Finance's rules of thumb, from the intake:</p>
+<ul>
+<li>Headcount: about 2% lower from the current count to the end of the year.</li>
+<li>ADE: about 1% lower from the Oct 15 count to the end of the year.</li>
+</ul>
+<p>Inputs to collect:</p>
+<ul>
+<li>Laz's draft ADE query (not in the repo). Ask Laz for it; acceptance check 4
+  compares against it.</li>
+<li>The PowerSchool enrollment flag that dropped 16 Paterson students in 2025-26
+  is not yet identified. Finding it is part of Phase 0 (acceptance check 5).</li>
+</ul>
+<h2 id="acceptance-checks">Acceptance checks</h2>
+<p>These are one-time checks during the build, not dbt tests (section 11).</p>
+<ol>
+<li>Newark enrolled today matches a PowerSchool all-district active search for
+   the same day, within refresh lag.</li>
+<li>Each region's enrolled count equals distinct students active in the daily
+   fact on that date.</li>
+<li>Roster counts match totals counts for sample dates.</li>
+<li>Projected ADE by region matches Laz's draft query, with every difference
+   explained (rounding, the Paterson enrollment flag).</li>
+<li>The 16 Paterson students that a PowerSchool enrollment flag dropped in
+   2025-26 are counted, or the flag's effect is shown and explained. The same
+   check runs for 2026-27.</li>
+<li>Miami state survey counts by school sum to the state file totals for every
+   year on file.</li>
+<li><code>fct_enrollment_ade_daily</code>, summed to region, matches enrolled and ADE so far
+   computed straight from the daily fact for sample dates.</li>
+<li>Every school and grade in the totals table has a target row or an explicit
+   "no target" state, and targets sum to the sheet's totals.</li>
+<li>Every region and year has a rules row.</li>
+<li>Only the roster carries names or school-facing ids.</li>
+</ol>
+<h2 id="open-questions">Open questions</h2>
+<p>Finance and stakeholders, for the 10/26 review:</p>
+<ol>
+<li>Rounding: confirm Newark's nearest tenth, set Paterson's and Miami's, and
+   confirm that rounding applies to each student's projected or full-year value.</li>
+<li>Status timing: should a student's IEP, English learner or lunch status for
+   ADE be their latest status, their status on each day, or their status on a
+   fixed date such as Oct 15?</li>
+<li>Residence moves: when a student moves districts mid-year, does each district
+   pay for its own days, or the latest district for all of them?</li>
+<li>Variance thresholds for the FRESH gap: moved to the Finalsite reconciliation
+   revisit (section 7).</li>
+<li>Miami funded average: is it counted in students or in state FTE units? A few
+   students carry less than full FTE.</li>
+<li>Does any district bill for a period, such as a month or quarter, rather than
+   year to date? If so, period ADE comes from daily membership, which the ADE
+   mart already stores.</li>
+<li>Is the Camden ADE+ weighted-funding calc in the old workbook still used? Its
+   ratios live on the targets sheet.</li>
+<li>What does the NOL column mean?</li>
+<li>Is twice-daily refresh enough, against today's hourly?</li>
+<li>
+<p>Which demographic fields do other teams need (Nadja: IEP and free/reduced
+    lunch percentages)?</p>
+</li>
+<li>
+<p>Out-of-district students: should they count toward a school's enrollment and
+    ADE against its targets, or stay on their own rows with no target (the
+    default in section 2), or get their own budget target like self-contained?
+    The 10/16 meeting defined the term but did not decide this.</p>
+</li>
+</ol>
+<p>Data team:</p>
+<ol>
+<li>Targets sheet structure for self-contained rows (Laz and Charlie).</li>
+<li>Tableau Server version: 2020.2 or later for relationships. If older, compute
+   school and network target totals in dbt instead.</li>
+<li>Finalsite reconciliation: does finance's view of the SIS-to-FRESH gap live in
+   the FRESH dashboard or here? The audiences differ (section 7). Decide before
+   launch.</li>
+</ol>
+<h2 id="left-to-the-builder">Left to the builder</h2>
+<ul>
+<li>Final model names and folders, within repo conventions.</li>
+<li>How the click-through tells the roster which student group was clicked (IEP,
+  English learner, free/reduced). Prototype a Tableau action first. Fallback: a
+  small companion table at school × grade × date × student group.</li>
+<li>The roster's entitlement source for row-level security.</li>
+<li>Snapshot mechanism (an incremental append on a cron, or a dbt snapshot).</li>
+<li>How the as-of date presets resolve to school days in Tableau.</li>
+<li><code>fct_enrollment_ade_daily</code>'s materialization and automation condition,
+  matching the daily fact's cron.</li>
+<li>Whether to validate district of residence codes against the state's district
+  code list, kept as a sheet. The current data has 89 New Jersey enrollment
+  records with no code and 42 codes with only 1 or 2 students.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

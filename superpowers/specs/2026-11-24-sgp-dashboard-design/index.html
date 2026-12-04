@@ -1,0 +1,2524 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>SGP dashboard: design - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sgp-dashboard-design" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              SGP dashboard: design
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#intent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Intent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#audience-and-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audience and access
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anti-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anti-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-data-holds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the data holds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approaches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approaches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pull-request-1-cambium-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pull request 1: cambium package
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pull-request-2-kipptaf-models-exposure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pull request 2: kipptaf models, exposure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#workbook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Workbook
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#left-to-the-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Left to the builder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#appendix-the-mockups-teacher-matching-query" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Appendix: the mockup's teacher-matching query
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/specs/2026-11-24-sgp-dashboard-design.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="sgp-dashboard-design">SGP dashboard: design</h1>
+<p>Issue: <a href="https://github.com/TEAMSchools/teamster/issues/6279">#6279</a> (the branch
+is not linked; pull requests say <code>Refs #6279</code>). Size: a project. Related:
+<a href="https://github.com/TEAMSchools/teamster/issues/6480">#6480</a> (move the dashboard
+onto marts), <a href="https://github.com/TEAMSchools/teamster/issues/6481">#6481</a>
+(STAT's multilingual learner definition). Earlier design for the SGP column
+itself: <code>2026-11-05-cambium-sgp-design.md</code>.</p>
+<h2 id="intent">Intent</h2>
+<p>School and network leaders keep asking for student growth percentile (SGP)
+results. KTAF's educator evaluation does not use SGP, and the requester is
+separately making the case that course rosters are not reliable enough to tie
+growth to teachers. The network still needs a tool now, so this dashboard
+reports SGP by school and by teacher, says plainly that the numbers are
+KIPP-calculated, and shows the roster problems instead of hiding them.</p>
+<p>A new Tableau workbook, separate from the State Testing Analysis Tool (STAT).
+The old static "SGP Analysis" workbook (project TEMP-Walters) is the rough
+model; this design replaces it.</p>
+<h2 id="audience-and-access">Audience and access</h2>
+<p>Decided by the requester:</p>
+<ul>
+<li>Workbook permissions go to 3 Tableau groups: <code>KNJ-SG-Tableau All Staff KTAF</code>
+  (central office only, no school-based staff), <code>KNJ-SG-Tableau All SL</code>, and
+  <code>KNJ-SG-Tableau All HOS</code>.</li>
+<li><code>KNJ-SG-Tableau All Staff KTAF</code>: everything.</li>
+<li>"School leader" means the 1 School Leader per school on the school record
+  (<code>dim_locations.school_leader_staff_key</code>), not the leadership team.</li>
+<li>Everyone with access to the workbook sees every school on the Schools tab. The
+  Schools data source has no row filter, so the network, region, and level
+  comparison rows are right for every viewer.</li>
+<li>Teachers tab: heads of school see every school in their region; school leaders
+  see their own school only.</li>
+<li>Nobody else. Teachers do not see the Teachers tab, not even their own row.</li>
+</ul>
+<h2 id="goals">Goals</h2>
+<ol>
+<li>A Schools tab: median SGP and growth-level distribution per school, with
+   network, region, and level comparison rows and a grade breakdown.</li>
+<li>A Teachers tab: the same measures per teacher, matched to students the way
+   the state matches them for teacher median SGP (mSGP), as closely as the data
+   allows.</li>
+<li>A student-group filter whose groups come from the state score file.</li>
+<li>Row-level access as above.</li>
+</ol>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>Years before 2025-26. The state file first carries SGP in Spring 2026
+  (<code>academic_year = 2025</code>); there is no earlier file in the warehouse.</li>
+<li>i-Ready, NJGPA, end-of-course tests, Pearson years, Florida, Miami.</li>
+<li>Grade 3 and any test code without SGP. Cambium fills SGP for <code>ELA04</code>–<code>ELA08</code>
+  and <code>MAT04</code>–<code>MAT07</code> only.</li>
+<li>Matching NJDOE's published school or teacher mSGP.</li>
+<li>Fixing rosters, or any change to STAT (STAT's ML definition is #6481).</li>
+<li>Moving the dashboard onto marts (#6480).</li>
+</ul>
+<h2 id="anti-goals">Anti-goals</h2>
+<ul>
+<li>Numbers that read as official state mSGP. Every view says "KIPP-calculated".</li>
+<li>Teacher rows visible to a school leader from another school, or to teachers.</li>
+<li>Quietly cleaning up roster problems, for example dropping co-teachers or
+  picking one teacher per student. The point is to show what the roster says.</li>
+<li>Filling a blank state-file student group from PowerSchool.</li>
+</ul>
+<h2 id="what-the-data-holds">What the data holds</h2>
+<p>Checked 2026-11-24 against prod.</p>
+<ul>
+<li><code>int_assessments__state_nj_scores</code> has 6,597 rows with
+  <code>student_growth_percentile</code> for <code>academic_year = 2025</code>, all Cambium, all with
+  a <code>student_number</code> after the crosswalk. Every one matches a school enrollment
+  on its test date (half-open <code>entrydate &lt;= test_date &lt; exitdate</code> on
+  <code>int_extracts__student_enrollments</code>).</li>
+<li>Raw <code>src_cambium__njsla</code> (all 3 districts) carries
+  <code>economic_disadvantage_status</code> (Y/N) and <code>nj_ml_status</code> (<code>Y</code>, <code>F1</code>–<code>F4</code>, or
+  null). <code>stg_cambium__njsla</code> drops both. The staged <code>multilingual_learner</code> is
+  Y/N and is <code>N</code> for 243 of 244 former learners.</li>
+<li>Race, ethnicity, and disability are already staged and carried
+  (<code>aligned_aggregate_ethnicity</code>, <code>aligned_iep_status</code>, and friends). No 2025-26
+  row has both <code>two_or_more_races = 'Y'</code> and
+  <code>hispanic_or_latino_ethnicity = 'Y'</code>, so the order of those 2 checks in
+  <code>aligned_aggregate_ethnicity</code> does not change any student's group.</li>
+<li>Every 2025-26 section an SGP student was enrolled in for the test subject is a
+  <code>ENG</code> (ELA) or <code>MATH</code> (math) credit-type course; none is a Foundations course.</li>
+<li>Rosters: mockup matching with option C below (calendar days, not school days)
+  gave 272 teacher-role-subject rows: 138 lead, 134 co-teacher, 52 under 20
+  students. Only 22 of the 272 rows have students who count for no other
+  teacher. In departmentalized grade 4, every lead teacher at SPARK, and most at
+  KURA, LSP, Life, and THRIVE, is listed as lead for both ELA and math.</li>
+</ul>
+<h2 id="approaches">Approaches</h2>
+<ol>
+<li><strong>Read scores from <code>int_assessments__state_nj_scores</code>; rosters, staff, and
+   schools from marts (chosen).</strong> Smallest change. The score read is an
+   architecture rule A2 exception, tracked in #6480.</li>
+<li><strong>Marts first.</strong> Add SGP and the state-file student groups to
+   <code>fct_assessment_scores_enrollment_scoped</code>, then read marts only. Cleanest,
+   but the fact is a hub (Cube and several dashboards), and where student groups
+   belong in the marts is its own modeling decision. Filed as #6480.</li>
+<li><strong>Pre-aggregate in dbt.</strong> dbt computes medians and shares for every school,
+   grade, teacher, and student group. Rejected: every slice and group
+   combination must be precomputed, and any new view needs a model change.</li>
+</ol>
+<p>Teacher matching (decided by the requester, option C of 3):</p>
+<ul>
+<li>A. Lead teacher on test day only. Rejected: not what the state does, and it
+  hides co-teachers.</li>
+<li>B. The state's rules: lead and co-teachers, 70% student rule, 60% teacher
+  rule, 20-student minimum.</li>
+<li>C. B plus each teacher's role on screen, a Lead / Co-teacher filter that
+  defaults to Lead, and a count of other teachers who share the students
+  (chosen).</li>
+</ul>
+<h2 id="design">Design</h2>
+<h3 id="pull-request-1-cambium-package">Pull request 1: <code>cambium</code> package</h3>
+<p>Same pattern as the SGP column (<code>2026-11-05-cambium-sgp-design.md</code>, PR 1):</p>
+<ul>
+<li><code>stg_cambium__njsla</code>: stage <code>economic_disadvantage_status</code> and <code>nj_ml_status</code>
+  as strings, tagged <code>contains_pii</code>.</li>
+<li><code>int_cambium__all_assessments</code> (contract-enforced): carry both, null-padded on
+  the NJGPA branch if NJGPA lacks them.</li>
+<li>Do not touch <code>aligned_ml_status</code> or <code>lep_status</code>; that is #6481.</li>
+</ul>
+<p>Then wait for the Dagster prod rebuild in Newark, Camden, and Paterson and
+refresh the <code>zz_stg_*</code> copies before pull request 2
+(<code>.claude/rules/dbt-models.md</code>, "kipptaf source consumers of district columns").</p>
+<h3 id="pull-request-2-kipptaf-models-exposure">Pull request 2: kipptaf models, exposure</h3>
+<p><code>int_assessments__state_nj_scores</code>: carry both new columns (null on the Pearson
+branch) and derive 2 booleans (my call: here, so #6480 and #6481 can reuse
+them):</p>
+<ul>
+<li><code>is_multilingual_learner_njdoe</code>: <code>nj_ml_status</code> in <code>Y</code>, <code>F1</code>, <code>F2</code>, <code>F3</code>,
+  <code>F4</code>. NJDOE's definition: current learners plus former learners exited within
+  4 years. A blank <code>nj_ml_status</code> is <code>false</code>: in the state file, blank means not
+  a learner and not exited within 4 years (my call). Null only on Pearson rows.</li>
+<li><code>is_economically_disadvantaged</code>: <code>Y</code> is <code>true</code>, <code>N</code> is <code>false</code>, blank stays
+  null.</li>
+</ul>
+<p>Never fill a state-file value from PowerSchool.</p>
+<p><code>rpt_tableau__sgp_dashboard_schools</code> (names are my call). Grain: one row per SGP
+score (student, subject, test). Reads <code>int_assessments__state_nj_scores</code> (the A2
+exception; link #6480 in the pull request) and the student enrollment and
+location marts. Columns, at least:</p>
+<ul>
+<li>academic year, region, school (location), school level, tested grade
+  (<code>grade_level_when_assessed</code>), subject, test code;</li>
+<li><code>student_growth_percentile</code>, growth level (<code>Low</code> below 35, <code>Typical</code> 35 to 65,
+  <code>High</code> above 65, NJDOE's bands; my call to compute it in dbt so both tabs
+  agree), <code>is_proficient</code>;</li>
+<li>student groups from the state file: race and ethnicity
+  (<code>aligned_aggregate_ethnicity</code>, with its <code>Other</code> value labeled "Two or more
+  races" on screen), disability, <code>is_multilingual_learner_njdoe</code>,
+  <code>is_economically_disadvantaged</code>;</li>
+<li>a student surrogate key for counting, not <code>student_number</code>.</li>
+</ul>
+<p>School is the school the student was enrolled in on the test date. Only test
+codes with SGP appear.</p>
+<p><code>rpt_tableau__sgp_dashboard_teachers</code>. Grain: one row per SGP score, teacher,
+and role, kept only when both rules below pass. Reads the same score rows plus
+<code>dim_student_section_enrollments</code>, <code>dim_course_sections</code>, <code>dim_courses</code>,
+<code>bridge_course_section_teachers</code>, <code>dim_staff</code>, and <code>dim_school_calendars</code>.</p>
+<ul>
+<li><strong>Sections:</strong> the student's non-homeroom sections whose course's
+  <code>dim_courses.academic_subject</code> equals the test subject (ELA or math), the same
+  field the mockup matched on. Count sections the student left mid-year;
+  <code>is_dropped_section</code> marks exactly those, so do not filter on it. A student
+  enrolled in the same section twice (dropped and re-added) sums the days.</li>
+<li><strong>Window:</strong> in-session school days at the student's school from the first
+  in-session day of the year through the day before the test date. Section exit
+  dates are exclusive.</li>
+<li><strong>Teacher rule, per section:</strong> the days the teacher's assignment on that
+  section covers, inside the window, divided by the window's days, is at least
+  0.60, using <code>bridge_course_section_teachers.effective_start_date</code> and
+  <code>effective_end_date</code>.</li>
+<li><strong>Student rule, per student and teacher:</strong> the student's window days in
+  sections where that teacher passed the teacher rule, summed across those
+  sections, divided by the window's days, is at least 0.70. My call: summing
+  keeps a student moved between 2 sections of the same teacher, which a
+  per-section test would drop for everyone. The mockup tested per section.</li>
+<li><strong>Roles:</strong> <code>Lead Teacher</code> and <code>Co-teacher</code> count, each with full credit, as in
+  the state's file. <code>Gradebook Access (edit)</code> and other roles do not.</li>
+<li><strong>One row per teacher:</strong> Lead wins over Co-teacher when a teacher holds both
+  roles across a student's sections in one subject.</li>
+<li><strong>Per-teacher context, repeated on each row:</strong> for the teacher and subject,
+  the number of their students who also count for another teacher, and the
+  number of distinct other teachers those students count for ("Also counts
+  for"). A "lead in both subjects" flag: lead teacher for at least 10 students
+  in ELA and at least 10 in math at the same school (my call; the threshold
+  keeps stray one-student rows from setting it).</li>
+<li>Teacher name and staff key from <code>dim_staff</code>.</li>
+</ul>
+<p>Carry the window's day counts and both shares on the row, so a reviewer can
+check a match without rerunning the logic.</p>
+<p><code>rpt_tableau__sgp_dashboard_access</code>. One row per Tableau username and location:</p>
+<ul>
+<li>school leader of a location (<code>dim_locations.school_leader_staff_key</code>) gets
+  that location;</li>
+<li>head of school of any location in a region
+  (<code>dim_locations.head_of_school_staff_key</code>, <code>region_key</code>) gets every location
+  in that region.</li>
+</ul>
+<p>The Tableau username is <code>dim_staff.active_directory_username</code>, the same account
+name the gradebook audit models alias as <code>school_leader_tableau_username</code>. The
+<code>KNJ-SG-Tableau All Staff KTAF</code> group is handled in Tableau with <code>ISMEMBEROF</code>,
+not in this table.</p>
+<p>Exposure <code>sgp_dashboard</code> in <code>exposures/tableau.yml</code>, <code>depends_on</code> the 3 report
+models, with the workbook's Tableau id under <code>asset.metadata.id</code> once it is
+published (the repo's convention).</p>
+<h3 id="tests">Tests</h3>
+<ul>
+<li>Uniqueness on each report model's grain.</li>
+<li>Unit tests for the matching rules: exactly 70% and 69.9% for the student;
+  exactly 60% and 59.9% for the teacher; a mid-year move between 2 sections of
+  the same teacher (counts); a mid-year move between 2 teachers where neither
+  reaches 70% (counts for nobody); a co-teacher; a <code>Gradebook Access (edit)</code>
+  assignment; a teacher end-dated mid-year; a dropped and re-added section.</li>
+<li>Unit tests for growth level at 34, 35, 65, and 66; for
+  <code>is_multilingual_learner_njdoe</code> on <code>Y</code>, <code>F1</code>, <code>F4</code>, and blank (<code>false</code>); and
+  for <code>is_economically_disadvantaged</code> on <code>Y</code>, <code>N</code>, and blank (null).</li>
+<li>Reconciliation: the Schools model has 1 row per SGP score in
+  <code>int_assessments__state_nj_scores</code> for 2025-26.</li>
+</ul>
+<h3 id="workbook">Workbook</h3>
+<p>Built from the mockup the requester reviewed:
+<code>/workspaces/teamster/.superpowers/brainstorm/611425-1795483321/content/sgp-dashboard.html</code>
+in the main checkout (gitignored, not committed: it holds small-cell
+aggregates). Its teacher rows came from the reference query in the appendix.</p>
+<p>Claude builds the workbook as <code>.twb</code> XML with the <code>tableau-workbook-xml</code> skill
+(requester's decision; the <code>tableau-build</code> skill is not installed). Every sheet,
+calculation, filter, and dashboard is built from scratch; nothing of the old
+"SGP Analysis" workbook's content carries over (requester: no need to reuse it).</p>
+<p>That skill edits a file Desktop wrote, so the build still needs a
+Desktop-written shell. My call: take a fresh pull of the old workbook (luid
+<code>7b52baa1-b8bb-46c2-ba0a-41a032752cd3</code>, project TEMP-Walters) for its XML
+skeleton and its working BigQuery connection only, repoint the connection at the
+3 report models, and delete every worksheet, dashboard, and calculation before
+building. If Desktop refuses the repointed connection, ask the requester to save
+a blank workbook in Desktop connected to the 3 report models and use that as the
+base instead.</p>
+<p>Follow the skill's loop: assertion before each edit, both checkers, repack,
+publish to a non-production project the requester names at that point, render
+and look. A render cannot show a hover or a click, and Server accepts files
+Desktop refuses, so the requester opens the <code>.twbx</code> in Desktop and hovers and
+clicks before anything reaches production. Row-level access is proven with the
+skill's differential probe, not with Claude's own render.</p>
+<p>Every view:</p>
+<ul>
+<li>Title "Student growth (SGP), 2025-26" and a caption: which tests, students
+  with an SGP only, KIPP-calculated, will not match NJDOE's mSGP.</li>
+<li>A collapsed "How to read this" note: SGP 1 to 99 and 50 as the state middle;
+  median SGP; the growth bands; school on test day; small groups; what is not
+  here.</li>
+<li>Filters in one row: student group (All, Economically disadvantaged, Students
+  with disabilities, Multilingual learners, and the race and ethnicity groups),
+  subject (Both, ELA, Math), sort (median SGP or name), and chart or table.</li>
+<li>Anchored bars on every view (requester's decision). The anchor sits where
+  typical growth starts: low growth (red) extends left; typical (gray) then high
+  (blue) extend right. The share at typical or higher is printed past the right
+  end. Segment labels inside segments of 16% or more.</li>
+<li>A median SGP dot on a 1 to 99 track with a dashed line at 50, and the value.</li>
+<li>Number of students. Groups under 20 are faded and tagged, not hidden.</li>
+<li>Hover tooltip: median; low, typical, high, and typical-or-higher as percent
+  and count; percent proficient among these students; "Also counts for" on the
+  Teachers tab.</li>
+<li>A table view with the same rows and every measure.</li>
+<li>Colors: low <code>#e34948</code>, high <code>#2a78d6</code>, typical <code>#c3c2b7</code> (light); <code>#e66767</code>,
+  <code>#3987e5</code>, <code>#57564f</code> (dark). Validated with the dataviz palette checker; the
+  gray is under 3:1 contrast, so segment labels and the table view are required.</li>
+</ul>
+<p>Schools tab:</p>
+<ul>
+<li>Filters: region and level.</li>
+<li>Comparison rows: all NJ schools; the selected region; all NJ elementary and
+  all NJ middle at the top of each level group.</li>
+<li>Schools grouped by level, sorted by median within the group, with region shown
+  beside the name. Placements outside ES and MS (for example a handful of KHS
+  students) go in an "Other placements" group at the bottom.</li>
+<li>ELA and math side by side. Clicking a school opens its grade rows below it.</li>
+</ul>
+<p>Teachers tab:</p>
+<ul>
+<li>A note on who can see the tab, and a collapsed "How students are matched to
+  teachers" note: rosters from PowerSchool, the 70% and 60% rules, full credit
+  for lead and co-teachers, Gradebook Access excluded, PowerSchool dates may not
+  be what the state received, under 20 faded because the state reports no mSGP
+  below 20.</li>
+<li>Filters: school (defaults to the viewer's school for a school leader) and role
+  (Lead teachers by default, Co-teachers, All).</li>
+<li>Rows grouped by subject, ELA then math, each led by an "All [school] students"
+  row. A teacher in both subjects appears in both groups.</li>
+<li>Name, grades taught, role tag (when role is All), and a "Lead in ELA and math"
+  tag. An "Also counts for" column.</li>
+</ul>
+<h2 id="constraints">Constraints</h2>
+<ul>
+<li><code>academic_year</code> is the starting year: Spring 2026 results are
+  <code>academic_year = 2025</code>.</li>
+<li>Student groups come only from the state file. PowerSchool supplies only the
+  school on test day and the rosters.</li>
+<li>Report models are contract-enforced and need a uniqueness test.</li>
+<li>Report rows are student-level: tag <code>contains_pii</code> where the PII rule says so,
+  and keep <code>student_number</code> and student names out of both models.</li>
+<li><code>int_assessments__state_nj_scores</code> also feeds STAT. Adding columns there must
+  not change STAT's rows or values.</li>
+</ul>
+<h2 id="left-to-the-builder">Left to the builder</h2>
+<ul>
+<li>Model and column names, and whether the matching logic is 1 report model or a
+  CTE chain inside it.</li>
+<li>How the Tableau data sources join the access table, as long as a
+  <code>KNJ-SG-Tableau All Staff KTAF</code> member sees each row once and a school leader
+  sees only their own school's teachers. Prove it with the differential probe in
+  the <code>tableau-workbook-xml</code> skill's build workflow, not with the builder's own
+  render.</li>
+<li>Refresh cadence. Scores change only when a state file lands; rosters change
+  daily but the window ends at test day.</li>
+</ul>
+<h2 id="appendix-the-mockups-teacher-matching-query">Appendix: the mockup's teacher-matching query</h2>
+<p>Ad hoc, against prod intermediates, for reconciling the build. It differs from
+the design on purpose in 2 ways: it counts calendar days, not in-session school
+days, and it tests the student rule per section, not per student and teacher.
+Expect the build's counts to differ from its 272 rows by those 2 effects only.</p>
+<div class="highlight"><pre><span></span><code><span class="k">with</span>
+<span class="w">    </span><span class="n">s</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="k">select</span>
+<span class="w">            </span><span class="n">_dbt_source_project</span><span class="p">,</span>
+<span class="w">            </span><span class="n">student_number</span><span class="p">,</span>
+<span class="w">            </span><span class="n">discipline</span><span class="p">,</span>
+<span class="w">            </span><span class="n">grade_level_when_assessed</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">grade</span><span class="p">,</span>
+<span class="w">            </span><span class="n">student_growth_percentile</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">sgp</span><span class="p">,</span>
+<span class="w">            </span><span class="n">test_date</span><span class="p">,</span>
+<span class="w">            </span><span class="n">is_proficient</span><span class="p">,</span>
+<span class="w">        </span><span class="k">from</span><span class="w"> </span><span class="o">`</span><span class="n">teamster</span><span class="o">-</span><span class="mi">332318</span><span class="p">.</span><span class="n">kipptaf_assessments</span><span class="p">.</span><span class="n">int_assessments__state_nj_scores</span><span class="o">`</span>
+<span class="w">        </span><span class="k">where</span>
+<span class="w">            </span><span class="n">academic_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2025</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">student_growth_percentile</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="k">null</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">student_number</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="k">null</span>
+<span class="w">    </span><span class="p">),</span>
+
+<span class="w">    </span><span class="n">se</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="k">select</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">school</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">school_level</span><span class="p">,</span>
+<span class="w">        </span><span class="k">from</span><span class="w"> </span><span class="n">s</span>
+<span class="w">        </span><span class="k">inner</span><span class="w"> </span><span class="k">join</span>
+<span class="w">            </span><span class="o">`</span><span class="n">teamster</span><span class="o">-</span><span class="mi">332318</span><span class="p">.</span><span class="n">kipptaf_extracts</span><span class="p">.</span><span class="n">int_extracts__student_enrollments</span><span class="o">`</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">e</span>
+<span class="w">            </span><span class="k">on</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">_dbt_source_project</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">_dbt_source_project</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">student_number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">student_number</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">academic_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2025</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">entrydate</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">test_date</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">exitdate</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">test_date</span>
+<span class="w">    </span><span class="p">),</span>
+
+<span class="w">    </span><span class="n">stu</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="k">select</span>
+<span class="w">            </span><span class="n">se</span><span class="p">.</span><span class="o">*</span><span class="p">,</span>
+<span class="w">            </span><span class="n">ce</span><span class="p">.</span><span class="n">sections_id</span><span class="p">,</span>
+<span class="w">            </span><span class="n">ce</span><span class="p">.</span><span class="n">terms_firstday</span><span class="p">,</span>
+
+<span class="w">            </span><span class="n">safe_divide</span><span class="p">(</span>
+<span class="w">                </span><span class="n">date_diff</span><span class="p">(</span>
+<span class="w">                    </span><span class="n">least</span><span class="p">(</span><span class="n">ce</span><span class="p">.</span><span class="n">cc_dateleft</span><span class="p">,</span><span class="w"> </span><span class="n">se</span><span class="p">.</span><span class="n">test_date</span><span class="p">),</span>
+<span class="w">                    </span><span class="n">greatest</span><span class="p">(</span><span class="n">ce</span><span class="p">.</span><span class="n">cc_dateenrolled</span><span class="p">,</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">terms_firstday</span><span class="p">),</span>
+<span class="w">                    </span><span class="k">day</span>
+<span class="w">                </span><span class="p">),</span>
+<span class="w">                </span><span class="n">date_diff</span><span class="p">(</span><span class="n">se</span><span class="p">.</span><span class="n">test_date</span><span class="p">,</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">terms_firstday</span><span class="p">,</span><span class="w"> </span><span class="k">day</span><span class="p">)</span>
+<span class="w">            </span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">stu_share</span><span class="p">,</span>
+<span class="w">        </span><span class="k">from</span><span class="w"> </span><span class="n">se</span>
+<span class="w">        </span><span class="k">inner</span><span class="w"> </span><span class="k">join</span>
+<span class="w">            </span><span class="o">`</span><span class="n">teamster</span><span class="o">-</span><span class="mi">332318</span><span class="p">.</span><span class="n">kipptaf_powerschool</span><span class="p">.</span><span class="n">base_powerschool__course_enrollments</span><span class="o">`</span>
+<span class="w">            </span><span class="k">as</span><span class="w"> </span><span class="n">ce</span>
+<span class="w">            </span><span class="k">on</span><span class="w"> </span><span class="n">se</span><span class="p">.</span><span class="n">_dbt_source_project</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">_dbt_source_project</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">se</span><span class="p">.</span><span class="n">student_number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">students_student_number</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">se</span><span class="p">.</span><span class="n">discipline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">discipline</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">cc_academic_year</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2025</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">is_homeroom</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">ce</span><span class="p">.</span><span class="n">cc_dateenrolled</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">se</span><span class="p">.</span><span class="n">test_date</span>
+<span class="w">    </span><span class="p">),</span>
+
+<span class="w">    </span><span class="n">link</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="k">select</span>
+<span class="w">            </span><span class="n">stu</span><span class="p">.</span><span class="o">*</span><span class="p">,</span>
+<span class="w">            </span><span class="n">t</span><span class="p">.</span><span class="n">teachernumber</span><span class="p">,</span>
+<span class="w">            </span><span class="n">t</span><span class="p">.</span><span class="k">role</span><span class="p">,</span>
+
+<span class="w">            </span><span class="n">safe_divide</span><span class="p">(</span>
+<span class="w">                </span><span class="n">date_diff</span><span class="p">(</span>
+<span class="w">                    </span><span class="n">least</span><span class="p">(</span><span class="n">t</span><span class="p">.</span><span class="n">effective_end_date</span><span class="p">,</span><span class="w"> </span><span class="n">stu</span><span class="p">.</span><span class="n">test_date</span><span class="p">),</span>
+<span class="w">                    </span><span class="n">greatest</span><span class="p">(</span><span class="n">t</span><span class="p">.</span><span class="n">effective_start_date</span><span class="p">,</span><span class="w"> </span><span class="n">stu</span><span class="p">.</span><span class="n">terms_firstday</span><span class="p">),</span>
+<span class="w">                    </span><span class="k">day</span>
+<span class="w">                </span><span class="p">),</span>
+<span class="w">                </span><span class="n">date_diff</span><span class="p">(</span><span class="n">stu</span><span class="p">.</span><span class="n">test_date</span><span class="p">,</span><span class="w"> </span><span class="n">stu</span><span class="p">.</span><span class="n">terms_firstday</span><span class="p">,</span><span class="w"> </span><span class="k">day</span><span class="p">)</span>
+<span class="w">            </span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">tch_share</span><span class="p">,</span>
+<span class="w">        </span><span class="k">from</span><span class="w"> </span><span class="n">stu</span>
+<span class="w">        </span><span class="k">inner</span><span class="w"> </span><span class="k">join</span>
+<span class="w">            </span><span class="o">`</span><span class="n">teamster</span><span class="o">-</span><span class="mi">332318</span><span class="p">.</span><span class="n">kipptaf_powerschool</span><span class="p">.</span><span class="n">int_powerschool__section_teachers</span><span class="o">`</span>
+<span class="w">            </span><span class="k">as</span><span class="w"> </span><span class="n">t</span>
+<span class="w">            </span><span class="k">on</span><span class="w"> </span><span class="n">stu</span><span class="p">.</span><span class="n">_dbt_source_project</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">_dbt_source_project</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">stu</span><span class="p">.</span><span class="n">sections_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">sections_id</span>
+<span class="w">            </span><span class="k">and</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="k">role</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">(</span><span class="s1">'Lead Teacher'</span><span class="p">,</span><span class="w"> </span><span class="s1">'Co-teacher'</span><span class="p">)</span>
+<span class="w">        </span><span class="k">where</span><span class="w"> </span><span class="n">stu</span><span class="p">.</span><span class="n">stu_share</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">.</span><span class="mi">7</span>
+<span class="w">    </span><span class="p">)</span>
+
+<span class="c1">-- grouped next to 1 row per teacher, student, and subject (max(role) so Lead</span>
+<span class="c1">-- wins), then per teacher, subject, and role for the medians and band shares</span>
+<span class="k">select</span><span class="w"> </span><span class="o">*</span><span class="p">,</span>
+<span class="k">from</span><span class="w"> </span><span class="n">link</span>
+<span class="k">where</span><span class="w"> </span><span class="n">tch_share</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">.</span><span class="mi">6</span>
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
