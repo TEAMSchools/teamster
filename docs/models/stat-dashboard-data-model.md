@@ -137,7 +137,7 @@ extract refreshes.
 - PowerSchool and Focus, owned by regional operations: enrollments
   (`int_extracts__student_enrollments`), subjects and tutoring
   (`int_extracts__student_enrollments_subjects`) and courses
-  (`base_powerschool__course_enrollments`).
+  (`int_students__course_enrollments`).
 - Goals: `int_assessments__academic_goals`.
 - The comps sheet and the crosswalk sheet, both kept by the data team.
 
@@ -214,13 +214,12 @@ the teacher and course they had.
 Reads: `rpt_tableau__state_assessments_dashboard`, including `teacher_name`,
 `course_name`, `school_current` and `teacher_name_current`.
 
-Worth knowing: teacher attribution comes from
-`base_powerschool__course_enrollments` for the test's year (`teacher_name`) and
-for the current year (`teacher_name_current`), one course per credit type
-(`ENG`, `MATH`, `SCI`, `SOC`, Miami `SOC` as Civics). The current-year columns
-are null until the new year's sections exist. Each student should draw one
-full-width colored bar per discipline; a half-colored cell means two rows for
-one student and test.
+Worth knowing: teacher attribution comes from `int_students__course_enrollments`
+for the test's year (`teacher_name`) and for the current year
+(`teacher_name_current`), one course per credit type (`ENG`, `MATH`, `SCI`,
+`SOC`, Miami `SOC` as Civics). The current-year columns are null until the new
+year's sections exist. Each student should draw one full-width colored bar per
+discipline; a half-colored cell means two rows for one student and test.
 
 ### Proficiency YoY
 
@@ -339,7 +338,7 @@ are excluded because the detector already reports them.
 
 `test_incorrect_student_number_pearson` is the detector. It returns rows from
 2017 on whose `student_number` is null or does not match a
-`base_powerschool__student_enrollments` row for that year and district
+`int_students__student_enrollments` row for that year and district
 (`rn_year = 1`). It reads `int_assessments__state_nj_scores`, so it covers
 Cambium too. It sets no severity and inherits kipptaf's `warn`, so it never
 blocks a build. Its failure rows carry `student_test_uuid`, both ids and the
@@ -416,8 +415,8 @@ Shared hubs, one line each:
   tutoring tier (the test's year) and `iready_proficiency_eoy` (from the row one
   year after the test), joined on year, discipline, student and
   `_dbt_source_project`.
-- `base_powerschool__course_enrollments`: the score view reads it for teacher
-  and course, joined on year, discipline, student and `_dbt_source_project`.
+- `int_students__course_enrollments`: the score view reads it for teacher and
+  course, joined on year, discipline, student and `_dbt_source_project`.
 
 In-family models with outside children:
 
@@ -671,7 +670,7 @@ select
     count(*) as flagged_rows,
 from kipptaf_assessments.int_assessments__state_nj_scores as a
 left join
-    kipptaf_powerschool.base_powerschool__student_enrollments as e
+    kipptaf_students.int_students__student_enrollments as e
     on a.student_number = e.student_number
     and a.academic_year = e.academic_year
     and a._dbt_source_project = e._dbt_source_project
