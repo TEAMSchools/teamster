@@ -268,7 +268,16 @@ AI_CONTEXT_MAX = 2000
 
 # (cube, member) -> (dbt model, column). A Cube member that reads one column
 # directly carries the same description as that column in dbt.
-TWINS: dict[tuple[str, str], tuple[str, str]] = {}
+TWINS: dict[tuple[str, str], tuple[str, str]] = {
+    ("student_school_enrollments", "last_enrolled_date"): (
+        "dim_student_enrollments",
+        "last_enrolled_date_key",
+    ),
+    ("student_section_enrollments", "last_enrolled_date"): (
+        "dim_student_section_enrollments",
+        "last_enrolled_date",
+    ),
+}
 
 # "<cube>.<member>" or "<view>" -> phrases that must appear in that member's
 # description or ai_context (case-insensitive, whitespace-collapsed), so a later
@@ -382,7 +391,11 @@ def test_moved_facts_keep_their_key_phrases() -> None:
     assert not missing, "moved facts missing:\n" + "\n".join(missing)
 
 
-_ONE_COLUMN = re.compile(r"^\s*(?:\{CUBE\}\.)?`?(\w+)`?\s*$")
+# A time member reads its date column through CAST(... AS TIMESTAMP).
+_ONE_COLUMN = re.compile(
+    r"^\s*(?:CAST\(\s*)?(?:\{CUBE\}\.)?`?(\w+)`?(?:\s+AS\s+TIMESTAMP\s*\))?\s*$",
+    re.IGNORECASE,
+)
 
 
 def test_twinned_members_match_their_dbt_description() -> None:

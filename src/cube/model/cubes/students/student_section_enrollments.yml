@@ -63,7 +63,7 @@ cubes:
         public: true
 
       # Cast to TIMESTAMP for Cube time joins.
-      - name: exit_date
+      - name: last_enrolled_date
         description: >-
           The last day the student is enrolled in this section: the last day
           before the student left it, or the section's scheduled last day while
@@ -74,8 +74,9 @@ cubes:
         public: true
         meta:
           ai_context: >-
-            A past exit_date can be a section's scheduled end, not a departure.
-            For students who left a section early, filter is_dropped_section.
+            A past last_enrolled_date can be a section's scheduled end, not a
+            departure. For students who left a section early, filter
+            is_dropped_section.
 
       - name: is_dropped_section
         description: >-

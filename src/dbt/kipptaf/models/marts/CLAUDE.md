@@ -253,9 +253,9 @@ represent enrollment-context status:
 - Carry `student_enrollment_key` as direct FK to `dim_student_enrollments` via
   `surrogate_key(student_number, _dbt_source_project, academic_year, entrydate)`
   — consumers equi-join instead of date-range BETWEEN.
-- Half-open exit:
-  `enrollment_end = coalesce(date_sub(exitdate, interval 1 day), '9999-12-31')`
-  to avoid boundary-share overlaps.
+- Inclusive end: `enrollment_end = coalesce(last_enrolled_date, '9999-12-31')`.
+  Consecutive stints share no date, so a `between entrydate and enrollment_end`
+  join does not overlap.
 - `student_enrollment_key` is **non-unique** here — within-stint status changes
   emit multiple spans per stint. A consumer equi-join on it fans out by the span
   count; collapse to one row per stint (a rollup model with an explicit

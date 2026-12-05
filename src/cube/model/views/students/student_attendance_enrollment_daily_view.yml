@@ -137,7 +137,7 @@ views:
           - grade_level
           - graduation_year
           - entry_date
-          - exit_date
+          - last_enrolled_date
           - is_retained_year
 
       - join_path: student_attendance_enrollment_daily.student_school_enrollments.student_homeroom_section.staff_homeroom_teacher
@@ -269,7 +269,7 @@ views:
             - grade_level
             - graduation_year
             - entry_date
-            - exit_date
+            - last_enrolled_date
             - is_retained_year
         - name: Teacher
           members:
