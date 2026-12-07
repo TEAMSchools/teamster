@@ -755,6 +755,28 @@ TWINS.update(
                 "goal_type",
             ]
         },
+        **{
+            ("student_assessment_scores_student_scoped", c): (
+                "fct_assessment_scores_student_scoped",
+                c,
+            )
+            for c in [
+                "assessment_score_key",
+                "scale_score",
+                "proficiency_level",
+                "is_mastery",
+            ]
+        },
+        **{
+            ("student_latest_school_enrollments", c): ("dim_student_enrollments", c)
+            for c in [
+                "student_enrollment_key",
+                "student_key",
+                "is_latest_enrollment",
+                "location_key",
+                "graduation_year",
+            ]
+        },
     }
 )
 

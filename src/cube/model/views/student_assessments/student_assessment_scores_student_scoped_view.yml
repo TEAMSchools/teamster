@@ -1,0 +1,76 @@
+views:
+  - name: student_assessment_scores_student_scoped_view
+    description: >-
+      College-entrance scores (SAT, ACT, PSAT 8/9, PSAT10, PSAT NMSQT) and AP
+      exam scores, one row per student x test section x test date, or per
+      student x AP exam x academic year. Student-scoped: a score follows the
+      student, not a section enrollment, so it carries no course, section or
+      teacher. Official and practice tests sit side by side; test_type tells
+      them apart. Rows are scoped to the school of the student's latest
+      enrollment, so a student who left shows under their last school. Contains
+      direct student identifiers; see access_policy for PII gating.
+
+    cubes:
+      - join_path: student_assessment_scores_student_scoped
+        includes:
+          - count_tests_taken
+          - count_students_tested
+          - highest_scale_score
+          - highest_superscore
+          - assessment_score_key
+          - test_date
+          - scale_score
+          - proficiency_level
+          - is_mastery
+
+      - join_path: >-
+          student_assessment_scores_student_scoped.student_assessment_administrations
+        includes:
+          - academic_year
+          - test_type
+          - administration_period
+
+      - join_path: >-
+          student_assessment_scores_student_scoped.student_assessment_administrations.student_assessments
+        includes:
+          - title
+          - category
+          - academic_subject
+          - assessment_family
+
+      - join_path: student_assessment_scores_student_scoped.students
+        includes:
+          - student_key
+          - full_name
+          - lea_student_identifier
+
+      - join_path: >-
+          student_assessment_scores_student_scoped.student_latest_school_enrollments
+        includes:
+          - graduation_year
+
+      - join_path: >-
+          student_assessment_scores_student_scoped.student_latest_school_enrollments.locations
+        includes:
+          - location_name
+          - abbreviation
+          - region_key
+
+      - join_path: >-
+          student_assessment_scores_student_scoped.student_latest_school_enrollments.locations.regions
+        includes:
+          - region_name
+
+    access_policy:
+      # Row-level location scoping, as on student_assessment_scores_view, read
+      # from the school of the student's latest enrollment (bare abbreviation:
+      # the locations join above is unprefixed). A score whose student has no
+      # enrollment, or no student match, resolves no school and is hidden.
+      - group: student
+        member_level:
+          includes: "*"
+        row_level:
+          filters:
+            - member: abbreviation
+              operator: equals
+              values: "{ securityContext.allowed_student_abbreviations }"
