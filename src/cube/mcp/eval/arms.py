@@ -162,14 +162,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 _ASSESSMENT_VIEW = "student_assessment_scores_view"
 
 
-def load_assessment_meta(which: str) -> dict[str, Any]:
-    """The assessment view's /meta entry. "pre" is the committed pre-drain
-    fixture (origin/main before #5495's text); "post" compiles the working
-    tree's model with Cube's schema compiler (src/cube/compile-meta.js)."""
-    if which == "pre":
-        return json.loads((_FIXTURES / "meta_pre_drain.json").read_text())
-    if which != "post":
-        raise ValueError(f"which must be 'pre' or 'post', got {which!r}")
+def load_full_meta() -> dict[str, Any]:
+    """The whole /meta catalog, compiled from the working tree's model with
+    Cube's schema compiler (src/cube/compile-meta.js)."""
     try:
         # trunk-ignore(bandit/B603,bandit/B607): fixed arguments; node on PATH is the dev toolchain
         out = subprocess.run(
@@ -188,7 +183,18 @@ def load_assessment_meta(which: str) -> dict[str, Any]:
         raise RuntimeError(
             f"compile-meta.js exited {exc.returncode}:\n{exc.stderr}"
         ) from exc
-    full = json.loads(out.stdout)
+    return json.loads(out.stdout)
+
+
+def load_assessment_meta(which: str) -> dict[str, Any]:
+    """The assessment view's /meta entry. "pre" is the committed pre-drain
+    fixture (origin/main before #5495's text); "post" is the working tree's
+    (`load_full_meta`)."""
+    if which == "pre":
+        return json.loads((_FIXTURES / "meta_pre_drain.json").read_text())
+    if which != "post":
+        raise ValueError(f"which must be 'pre' or 'post', got {which!r}")
+    full = load_full_meta()
     return {"cubes": [c for c in full["cubes"] if c["name"] == _ASSESSMENT_VIEW]}
 
 

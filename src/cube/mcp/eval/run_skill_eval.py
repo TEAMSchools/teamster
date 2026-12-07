@@ -33,7 +33,8 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import arms as arms_mod  # noqa: E402
-import run_eval_cc  # noqa: E402
+import skill_checks  # noqa: E402
+import skill_stubs  # noqa: E402
 
 EVAL_DIR = Path(__file__).resolve().parent
 REPO_ROOT = EVAL_DIR.parents[3]
@@ -45,6 +46,7 @@ DEFAULT_MODEL = "sonnet"
 DEFAULT_REPS = 3
 DEFAULT_CONCURRENCY = 4
 MAX_TURNS = 20
+MAX_MCP_OUTPUT_TOKENS = "100000"
 BUILTIN_TOOLS = ["Skill", "Read", "Write"]
 CUBE_TOOLS = ["mcp__cube__meta", "mcp__cube__load", "mcp__cube__sql"]
 TRIAL_MARKER = "PLUGIN-LOADED-7Q"
@@ -152,6 +154,9 @@ async def run_conversation(
         permission_mode="bypassPermissions",
         max_turns=MAX_TURNS,
         cwd=str(cwd),
+        # Two views' catalog entries in one meta call pass the default cap on
+        # an MCP tool result, and the model has no tool to read a spilled one.
+        env={"MAX_MCP_OUTPUT_TOKENS": MAX_MCP_OUTPUT_TOKENS},
     )
     record: dict[str, Any] = {
         "turns": [],
@@ -190,6 +195,15 @@ async def run_conversation(
                             for c in calls
                             if c["name"] == "Write"
                         ],
+                        # Kept so a person can read a document the answer
+                        # was written to; the working folder is deleted.
+                        "file_contents": {
+                            str(c["input"].get("file_path", "")): str(
+                                c["input"].get("content", "")
+                            )
+                            for c in calls
+                            if c["name"] == "Write"
+                        },
                     }
                 )
                 if record["subtype"] != "success":
@@ -223,16 +237,131 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
-def _default_sdk_server(server: Any) -> Any:
+_META_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "views": {"type": "array", "items": {"type": "string"}},
+        "force_refresh": {"type": "boolean"},
+    },
+}
+_QUERY_SCHEMA = {
+    "type": "object",
+    "properties": {"query": {"type": "object"}},
+    "required": ["query"],
+}
+
+
+def build_sdk_server(server: Any, stub: str, catalog: dict[str, Any]) -> Any:
+    """In-process Cube tools for one stub. Descriptions are the real server's."""
     # trunk-ignore(pyright/reportMissingImports): claude-agent-sdk is a runtime --with dep
-    from claude_agent_sdk import create_sdk_mcp_server
+    from claude_agent_sdk import create_sdk_mcp_server, tool
 
     arm = arms_mod.build_arms(server)["B_descriptions"]
     desc = {t["name"]: t["description"] for t in arm["tools"]}
-    tools = run_eval_cc._make_tools(desc, arm, server)
+
+    def _result(payload: Any) -> dict[str, Any]:
+        return {"content": [{"type": "text", "text": json.dumps(payload)}]}
+
+    @tool("meta", desc["meta"], _META_SCHEMA)
+    async def meta_tool(args: dict[str, Any]) -> dict[str, Any]:
+        views = args.get("views")
+        if not views:
+            return _result(skill_stubs.catalog_index(catalog))
+        return _result(skill_stubs.stub_meta(views, catalog))
+
+    @tool("load", desc["load"], _QUERY_SCHEMA)
+    async def load_tool(args: dict[str, Any]) -> dict[str, Any]:
+        return _result(skill_stubs.stub_load(args.get("query"), stub))
+
+    @tool("sql", desc["sql"], _QUERY_SCHEMA)
+    async def sql_tool(_args: dict[str, Any]) -> dict[str, Any]:
+        return _result({"sql": {"sql": ["SELECT 1 -- stubbed", []]}})
+
     return create_sdk_mcp_server(
-        name="cube", version="1.0.0", tools=list(tools.values())
+        name="cube", version="1.0.0", tools=[meta_tool, load_tool, sql_tool]
     )
+
+
+def load_questions(ids: list[str] | None) -> list[dict[str, Any]]:
+    import yaml
+
+    questions = yaml.safe_load(PROMPTS.read_text(encoding="utf-8"))
+    if ids:
+        unknown = set(ids) - {q["id"] for q in questions}
+        if unknown:
+            raise SystemExit(f"unknown question ids: {sorted(unknown)}")
+        questions = [q for q in questions if q["id"] in ids]
+    return questions
+
+
+def default_setups(*, kda_path: Path | None) -> list[str]:
+    """Every setup whose inputs were given: plugin setups need the ktaf-cube
+    folder, and cube_kda also needs --kda-path."""
+    setups = ["none"]
+    if _is_plugin(PLUGINS_DIR / "ktaf-cube"):
+        setups += ["cube", "cube_no_attendance"]
+        if _is_plugin(PLUGINS_DIR / "ktaf-cube-session-log"):
+            setups.append("cube_log")
+        if kda_path is not None:
+            setups.append("cube_kda")
+    return setups
+
+
+def plan_runs(
+    setups: list[str], questions: list[dict[str, Any]]
+) -> dict[str, list[dict[str, Any]]]:
+    return {s: [q for q in questions if s in q["setups"]] for s in setups}
+
+
+def dry_run(plan: dict[str, list[dict[str, Any]]], paths: dict[str, list[Path]]):
+    for setup, questions in plan.items():
+        print(f"setup {setup}: {len(questions)} questions")
+        print(f"  plugins: {[str(p) for p in paths[setup]] or 'none'}")
+        for q in questions:
+            print(f"  {q['id']}")
+
+
+async def sweep(
+    args: argparse.Namespace,
+    plan: dict[str, list[dict[str, Any]]],
+    paths: dict[str, list[Path]],
+    server: Any,
+    system_prompt: Any,
+) -> list[dict[str, Any]]:
+    stubs = {q.get("stub", "default") for qs in plan.values() for q in qs}
+    catalog = arms_mod.load_full_meta()
+    sdk_servers = {s: build_sdk_server(server, s, catalog) for s in stubs}
+    gate = asyncio.Semaphore(args.concurrency)
+    records: list[dict[str, Any]] = []
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+
+    async def one(setup: str, q: dict[str, Any], rep: int, sink: Any) -> None:
+        async with gate:
+            record = await run_conversation(
+                model=args.model,
+                system_prompt=system_prompt,
+                sdk_server=sdk_servers[q.get("stub", "default")],
+                plugins=paths[setup],
+                turns=q["turns"],
+                files=q.get("files") or {},
+            )
+        record.update(setup=setup, question_id=q["id"], rep=rep, model=args.model)
+        record["scores"] = skill_checks.score(q, record)
+        records.append(record)
+        sink.write(json.dumps(record) + "\n")
+        sink.flush()
+        print(f"done {setup} {q['id']} run {rep}", file=sys.stderr)
+
+    with args.out.open("w", encoding="utf-8") as sink:
+        await asyncio.gather(
+            *(
+                one(setup, q, rep, sink)
+                for setup, questions in plan.items()
+                for q in questions
+                for rep in range(args.reps)
+            )
+        )
+    return records
 
 
 def smoke(args: argparse.Namespace, server: Any, system_prompt: Any) -> None:
@@ -242,7 +371,7 @@ def smoke(args: argparse.Namespace, server: Any, system_prompt: Any) -> None:
         run_conversation(
             model=args.model,
             system_prompt=system_prompt,
-            sdk_server=_default_sdk_server(server),
+            sdk_server=build_sdk_server(server, "default", arms_mod.META_STUB),
             plugins=[TRIAL_PLUGIN],
             turns=["Give me the trial marker."],
             files={},
@@ -262,13 +391,28 @@ def smoke(args: argparse.Namespace, server: Any, system_prompt: Any) -> None:
 
 def main() -> None:
     args = parse_args()
-    org = read_org_instructions(args.org_instructions)
-    server = arms_mod.load_server()
-    system_prompt = build_system_prompt(org, server, args.system_prompt_mode)
-    if args.smoke:
-        smoke(args, server, system_prompt)
-        return
-    raise SystemExit("the question list is not wired in yet")
+    questions = load_questions(args.question_ids)
+    setups = args.setups or default_setups(kda_path=args.kda_path)
+    plan = plan_runs(setups, questions)
+    workdir = Path(tempfile.mkdtemp(prefix="cube-skill-plugins-"))
+    try:
+        paths = {
+            s: plugin_paths(s, kda_path=args.kda_path, workdir=workdir) for s in setups
+        }
+        if args.dry_run:
+            dry_run(plan, paths)
+            return
+        org = read_org_instructions(args.org_instructions)
+        server = arms_mod.load_server()
+        system_prompt = build_system_prompt(org, server, args.system_prompt_mode)
+        if args.smoke:
+            smoke(args, server, system_prompt)
+            return
+        records = asyncio.run(sweep(args, plan, paths, server, system_prompt))
+        print(skill_checks.format_report(records))
+        print(f"\nrecords: {args.out}")
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
 
 
 if __name__ == "__main__":
