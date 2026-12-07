@@ -372,10 +372,11 @@ select
     pm.met_measure_name_code_goal,
     pm.met_pm_round_criteria,
     pm.met_pm_round_overall_criteria,
-    -- int_assessments__dibels_pm_met_criteria holds scored rows only, so a student who was
-    -- expected to test and did not has no row there and arrives null. Naming that
-    -- state here keeps every PM row carrying a real label, which leaves null on
-    -- these three columns meaning one thing only: a Benchmark row.
+    -- int_assessments__dibels_pm_met_criteria holds scored rows only, so a
+    -- student who was expected to test and did not has no row there and arrives
+    -- null. Naming that state here keeps every PM row carrying a real label,
+    -- which leaves null on these three columns meaning one thing only: a
+    -- Benchmark row.
     coalesce(
         pm.measure_standard_goal_status, 'Not Tested'
     ) as measure_standard_goal_status,
