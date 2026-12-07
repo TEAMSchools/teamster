@@ -140,7 +140,7 @@ with
             and e.pm_goal_include is null
         -- see the internal branch above
         inner join
-            {{ ref("int_amplify__mclass__pm_student_summary_aimline") }} as p
+            {{ ref("int_amplify__mclass__pm_student_summary") }} as p
             on e.academic_year = p.academic_year
             and e.region = p.region
             and e.expected_measure_standard = p.measure
