@@ -561,22 +561,29 @@ verdict unknown. That fix is also the point at which `Incomplete Measure` stops
 being dead and becomes the right status value to add, because the aimline null
 would then mean either No Aimline Data or a participation gap.
 
-## The PM branches each read one intermediate
+## The PM branch reads one intermediate
 
-The dashboard model's Aimline rows read
-`int_assessments__dibels_aimline_expected`. Change Aimline row logic there, not
-in the dashboard model, which only adds student attributes and the section's
-teacher. The Internal rows work the same way, from
-`int_assessments__dibels_internal_expected`: change Internal row logic there.
-The dashboard model holds no gate join and no stint pick of its own.
+The dashboard model's PM rows, both methods, read
+`int_assessments__dibels_pm_expected`, one row per expected measure per method
+(`model_type` is in the grain). Change PM row logic there, not in the dashboard
+model, which only adds student attributes and the section's teacher. The
+dashboard model holds no gate join and no stint pick of its own.
 
-Both were named `..._expected_tests` until 2026-12-07 (PR #6531). The old prod
-tables stay in `kipptaf_assessments`, frozen, and nothing reads them.
+Before it merged on 2026-12-07 (PR #6531), the 2 methods were separate models,
+`int_assessments__dibels_aimline_expected_tests` and
+`int_assessments__dibels_internal_expected_tests`. Neither reached prod.
 
-Things to keep when editing either intermediate:
+The methods share the enrollment filter, the stint pick, the score and status
+columns and the roster join. Only who and what is expected differs, and each
+method keeps that in its own union branch (`probes`, `scaffold`, `goal_rows`).
+The internal method's PM goals and probe-eligibility joins run **after** the
+stint pick, because they read the picked stint's grade; moving them into the
+scaffold could pick a different stint.
 
-- Each reads enrollment live from `int_students__student_enrollments`, as the
-  roster and the Benchmark intermediate do. Do not move either onto the spine.
+Things to keep when editing it:
+
+- It reads enrollment live from `int_students__student_enrollments`, as the
+  roster and the Benchmark intermediate do. Do not move it onto the spine.
 - A stint overlaps a window through `last_enrolled_date`, the last day the
   student was enrolled. A student whose last enrolled day is the day before a
   window opens is not expected in it. Do not widen the overlap by a day to bring
@@ -678,13 +685,13 @@ The 2 gates, copied into every PM reader:
 
 The readers: `int_assessments__dibels_pm_results_union` (both branches),
 `int_students__dibels_participation_roster` (which counts each method's gated
-probes per round), and both PM expected intermediates. Each gates in a CTE of
-its own (`internal_probes`, `aimline_probes`, `gated_probes`), joined to the
-sheet at the **probe's** region and grade. Do not fold the gate into the PM
-expected models' left joins: those key on the enrolled student's grade and
-cohort, and a gate there drops or keeps different rows than today's counts rest
-on. The gate reads the probe row's own eligibility columns, never the roster's
-`eligibility_key`, for the same reason.
+probes per round), and `int_assessments__dibels_pm_expected`. Each gates in a
+CTE of its own (`internal_probes`, `aimline_probes`, `gated_probes`, `probes`),
+joined to the sheet at the **probe's** region and grade. Do not fold the gate
+into the PM expected model's left joins: those key on the enrolled student's
+grade and cohort, and a gate there drops or keeps different rows than today's
+counts rest on. The gate reads the probe row's own eligibility columns, never
+the roster's `eligibility_key`, for the same reason.
 
 Why not 1 row per method, as before: both methods judge the same probes, and a
 row per method meant every consumer had to filter `model_type` or count twice.
@@ -793,8 +800,7 @@ Models in the family read enrollment from different places:
 | `rpt_tableau__dibels_dashboard`             | `int_extracts__student_enrollments_subjects`, a table rebuilt nightly |
 | `int_students__dibels_participation_roster` | `int_students__student_enrollments`, a view, read live                |
 | `int_assessments__benchmark_expected_tests` | `int_students__student_enrollments`, read at its 04:00 build          |
-| `int_assessments__dibels_aimline_expected`  | `int_students__student_enrollments`, read at its 04:00 build          |
-| `int_assessments__dibels_internal_expected` | `int_students__student_enrollments`, read at its 04:00 build          |
+| `int_assessments__dibels_pm_expected`       | `int_students__student_enrollments`, read at its 04:00 build          |
 
 The spine is built from that same enrollment model through left joins only, with
 no filter on enrollment rows. It reads it through

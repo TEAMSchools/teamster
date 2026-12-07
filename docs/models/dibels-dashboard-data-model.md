@@ -697,9 +697,9 @@ number. Every reader applies a method gate before it counts:
   region, grade, season, round and the probe's
   `overall_aimline_composite_level`.
 
-The results union, the roster and both PM expected intermediates each apply
-these gates in a CTE of their own. A PM count without a gate counts every probe,
-including the ones no method kept.
+The results union, the roster and `int_assessments__dibels_pm_expected` each
+apply these gates in a CTE of their own. A PM count without a gate counts every
+probe, including the ones no method kept.
 
 ### Benchmark rows come from one intermediate
 
@@ -732,50 +732,41 @@ Because the pick needs the SIS grade,
 `int_assessments__dibels_pm_results_union` are domain models in
 `models/assessments/intermediate/` (dataset `kipptaf_assessments`).
 
-### Aimline rows come from one intermediate
+### PM rows come from one intermediate
 
-The dashboard's Aimline rows read `int_assessments__dibels_aimline_expected`. It
-holds one row per student, academic year, PM season, round and expected measure
-standard, whether or not the measure was sat. It is a table, built nightly ahead
-of the dashboard's refresh.
+The dashboard's PM rows, both methods, read
+`int_assessments__dibels_pm_expected`. It holds one row per student, academic
+year, PM season, round, expected measure standard and method (`model_type`),
+whether or not the measure was sat. It is a table, built nightly ahead of the
+dashboard's refresh.
 
-It holds the enrollment filter, the cohort gate, the stint pick, the score, the
-aimline verdicts, the round columns and the roster join. The dashboard adds
-student attributes from the enrollment spine and the teacher of the student's
-primary ELA section at the stint's school. An aimline mart can read the same
+It holds the enrollment filter, each method's expectations and gate, the stint
+pick, the score, the verdicts, the round columns and the roster join. The
+methods differ only in who and what is expected:
+
+- Internal: the PM expectations sheet by region and grade. A row also needs a
+  goal on the frozen PM Goals sheet and a probe-eligible Benchmark composite. An
+  expected measure with no goal row is not in the model, as on the dashboard
+  before.
+- Aimline: the by-levels sheet, for students whose composite for the season was
+  Below or Well Below Benchmark, at their cohort level.
+
+A column only one method has is null on the other method's rows. The dashboard
+adds student attributes from the enrollment spine and the teacher of the
+student's primary ELA section at the stint's school. A PM mart can read the same
 model without reading an `rpt_`.
 
 It reads enrollment from `int_students__student_enrollments`, as the roster and
-the Benchmark intermediate do.
+the Benchmark intermediate do. The stint is picked from every enrollment stint,
+and the dashboard then joins the picked stint to the spine's Reading row. A
+picked stint with no Reading row on the spine drops from the dashboard; it does
+not move to another stint. The round columns are worked out before that join.
+The Benchmark rows work the same way. The dashboard model holds no stint pick of
+its own.
 
-The stint is picked from every enrollment stint, and the dashboard then joins
-the picked stint to the spine's Reading row. A picked stint with no Reading row
-on the spine drops from the dashboard; it does not move to another stint. The
-round columns are worked out before that join. The Benchmark and Internal rows
-work the same way.
-
-### Internal rows come from one intermediate
-
-The dashboard's Internal rows read `int_assessments__dibels_internal_expected`.
-It holds one row per student, academic year, PM season, round and expected
-measure standard, whether or not the measure was sat. It is a table, built
-nightly ahead of the dashboard's refresh.
-
-It holds the enrollment filter, the PM expectations gate, the stint pick, the
-goal from the frozen PM Goals sheet, the eligibility join on the composite, the
-score, the verdicts, the round columns and the roster join. A row needs a goal
-on the PM Goals sheet: an expected measure with no goal row is not in the model,
-as on the dashboard before. The dashboard adds student attributes from the
-enrollment spine and the teacher of the student's primary ELA section at the
-stint's school.
-
-It reads enrollment from `int_students__student_enrollments`, as the other two
-intermediates do. The dashboard model holds no stint pick of its own now.
-
-In all three intermediates, a stint overlaps a window through
-`last_enrolled_date`, the last day the student was enrolled. A student whose
-last enrolled day is the day before a window opens is not expected to test in
-it.
+In both intermediates, a stint overlaps a window through `last_enrolled_date`,
+the last day the student was enrolled. A student whose last enrolled day is the
+day before a window opens is not expected to test in it.
 
 ### Shared upstreams
 

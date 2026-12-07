@@ -1,22 +1,29 @@
 models:
-  - name: int_assessments__dibels_aimline_expected
+  - name: int_assessments__dibels_pm_expected
     description: >-
-      Every aimline progress monitoring measure a student was expected to sit,
-      whether or not they sat it. One row per student, academic year, PM season,
-      round and expected measure standard. Students in scope are enrolled
-      students (enroll_status 0, 2 or 3) who are not self-contained and not out
-      of district, whose benchmark composite for the season is Below Benchmark
-      or Well Below Benchmark, in a stint that overlaps the round's window. The
-      grades covered and the measures expected come from the expectations sheet,
-      by region, grade and cohort level.
+      Every progress monitoring measure a student was expected to sit under each
+      PM method, whether or not they sat it. One row per student, academic year,
+      PM season, round, expected measure standard and method (model_type).
+      Students in scope are enrolled students (enroll_status 0, 2 or 3) who are
+      not self-contained and not out of district, in a stint that overlaps the
+      round's window.
+
+      Each method decides who and what is expected. Internal rows come from the
+      PM expectations sheet by region and grade, need a goal row on the frozen
+      PM goals sheet, and need a probe-eligible Benchmark composite. Aimline
+      rows come from the by-levels expectations sheet, for students whose
+      composite for the season was Below or Well Below Benchmark, at their
+      cohort level. Each method's scores come through its own gate, and its
+      verdicts from int_assessments__dibels_pm_results_union.
 
       The row belongs to one enrollment stint -- the latest stint holding the
       test date, or the window's last day when the student did not test, else
       the latest stint overlapping the window. The expected columns are filled
-      on every row. The score and goal columns are null when the measure was not
-      sat, and the status columns read Not Tested.
+      on every row. The score columns are null when the measure was not sat, and
+      the status columns read Not Tested. A column only one method has is null
+      on the other method's rows.
 
-      The Aimline rows of rpt_tableau__dibels_dashboard read this model.
+      The PM rows of rpt_tableau__dibels_dashboard read this model.
     config:
       materialized: table
       meta:
@@ -36,11 +43,17 @@ models:
               - expected_test
               - expected_round_number
               - expected_measure_standard
+              - model_type
           config:
             severity: error
     columns:
+      - name: model_type
+        description:
+          "Which PM method the row belongs to -- Internal (our cohort goal) or
+          Aimline (Amplify's per-student aimline). Part of the grain: a student
+          both methods expect has a row for each."
       - name: academic_year
-        description: >-
+        description:
           Starting calendar year of the school year. Part of the grain.
       - name: student_number
         description: The student's network student number. Part of the grain.
@@ -55,7 +68,7 @@ models:
           meta:
             contains_pii: true
       - name: region
-        description: >-
+        description:
           The city form of the region, Newark, Camden, Miami or Paterson.
         config:
           meta:
@@ -78,15 +91,15 @@ models:
       - name: expected_grade_level_int
         description: Expected grade as a number, K as 0.
       - name: expected_test
-        description: >-
+        description:
           The PM season the measure was expected in, such as BOY->MOY. Part of
           the grain.
       - name: expected_round_number
-        description: >-
+        description:
           Round number within the season on the expectations sheet. Part of the
           grain.
       - name: expected_measure_standard
-        description: >-
+        description:
           The measure standard the student was expected to sit. Part of the
           grain.
       - name: expected_measure_name_code
@@ -95,9 +108,11 @@ models:
         description: Name of the expected measure.
       - name: expected_grade_level
         description:
-          Expected grade as text, as the expectations sheet labels it.
+          "Internal rows: Expected grade as text, as the PM goals sheet labels
+          it. Aimline rows: Expected grade as text, as the expectations sheet
+          labels it."
       - name: expected_month_round
-        description: >-
+        description:
           Hand-written month and round label from the expectations sheet. It can
           disagree with expected_start_date.
       - name: expected_start_date
@@ -107,13 +122,70 @@ models:
       - name: expected_round_label
         description: The season and round as one label, such as BOY->MOY R2.
       - name: expected_round_selection
-        description: >-
+        description:
           Current for the latest round that has started for the region and grade
           on the day the model builds, otherwise the round label.
+      - name: average_starting_words
+        description:
+          The cohort's starting average for the measure, from the frozen PM
+          goals sheet. Null on Aimline rows.
+      - name: pm_round_days
+        description:
+          In-session school days in the round's window, from the frozen PM goals
+          sheet. Null on Aimline rows.
+      - name: pm_days
+        description:
+          In-session school days across the season's PM rounds, from the frozen
+          PM goals sheet. Null on Aimline rows.
       - name: benchmark_goal
-        description: >-
-          Score that meets the next benchmark's standard for the measure, from
-          the expectations sheet. The same for every student in the grade.
+        description:
+          "Internal rows: Amplify's published grade-level standard for the
+          season, unpadded, from the frozen PM goals sheet. The same for every
+          student in the grade. Aimline rows: Score that meets the next
+          benchmark's standard for the measure, from the expectations sheet. The
+          same for every student in the grade."
+      - name: benchmark_goal_padded
+        description:
+          The published standard plus academics' 3-word planning buffer. The bar
+          the benchmark verdict compares against. Null on Aimline rows.
+      - name: required_growth_words
+        description:
+          Words the cohort owes for the season -- benchmark_goal_padded minus
+          the starting average. Null on Aimline rows.
+      - name: daily_growth_rate
+        description: Words of growth owed per school day. Null on Aimline rows.
+      - name: round_growth_words_goal
+        description:
+          The round's share of the season's growth, by its school days. Null on
+          Aimline rows.
+      - name: goal
+        description:
+          "Internal rows: The cohort's running target for the round, from the
+          frozen PM goals sheet. The score is compared against it. The same for
+          every student in the region, grade, measure and round. Aimline rows:
+          The student's own aimline value on the date the measure was sat. Null
+          when not sat or when Amplify published no aimline."
+        config:
+          meta:
+            contains_pii: true
+      - name: aimline_season_student_goal
+        description:
+          The student's own aimline goal for the end of the season. Null when
+          not sat or when Amplify published no aimline. Null on Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: aimline_season_student_goal_gap
+        description:
+          The score minus aimline_season_student_goal. Null on Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: benchmark_goal_gap
+        description: The score minus benchmark_goal.
+        config:
+          meta:
+            contains_pii: true
       - name: assessment_grade
         description: Grade the measure was sat at. Null when not sat.
         config:
@@ -145,7 +217,7 @@ models:
           meta:
             contains_pii: true
       - name: measure_standard_level
-        description: >-
+        description:
           Benchmark level of the score. PM carries none, so NA when sat and null
           when not sat.
         config:
@@ -162,27 +234,27 @@ models:
           meta:
             contains_pii: true
       - name: measure_semester_growth
-        description: >-
+        description:
           Semester growth label. PM carries none, so NA when sat and null when
           not sat.
         config:
           meta:
             contains_pii: true
       - name: measure_year_growth
-        description: >-
+        description:
           Year growth label. PM carries none, so NA when sat and null when not
           sat.
         config:
           meta:
             contains_pii: true
       - name: assessment_start_date
-        description: >-
+        description:
           First day of the round's window on the score row. Null when not sat.
         config:
           meta:
             contains_pii: true
       - name: assessment_end_date
-        description: >-
+        description:
           Last day of the round's window on the score row. Null when not sat.
         config:
           meta:
@@ -203,178 +275,181 @@ models:
           meta:
             contains_pii: true
       - name: aimline_cohort_level
-        description: >-
+        description:
           The student's composite level at the benchmark that opens the season,
           Below Benchmark or Well Below Benchmark, which decides the measures
-          they are expected to sit.
-        config:
-          meta:
-            contains_pii: true
-      - name: goal
-        description: >-
-          The student's own aimline value on the date the measure was sat. Null
-          when not sat or when Amplify published no aimline.
-        config:
-          meta:
-            contains_pii: true
-      - name: aimline_season_student_goal
-        description: >-
-          The student's own aimline goal for the end of the season. Null when
-          not sat or when Amplify published no aimline.
-        config:
-          meta:
-            contains_pii: true
-      - name: aimline_season_student_goal_gap
-        description: The score minus aimline_season_student_goal.
-        config:
-          meta:
-            contains_pii: true
-      - name: benchmark_goal_gap
-        description: The score minus benchmark_goal.
+          they are expected to sit. Null on Internal rows.
         config:
           meta:
             contains_pii: true
       - name: met_measure_standard_goal
-        description: >-
-          1 when the score is at or above the student's aimline on the test
-          date, 0 when below. Null when not sat or no aimline exists.
+        description:
+          "Internal rows: 1 when the score is at or above the round's goal, 0
+          when below. Null when not sat. Aimline rows: 1 when the score is at or
+          above the student's aimline on the test date, 0 when below. Null when
+          not sat or no aimline exists."
         config:
           meta:
             contains_pii: true
       - name: met_admin_benchmark_goal
-        description: >-
-          1 when the score meets the next benchmark's standard, otherwise 0.
-          Null when not sat or when the expectations sheet holds no standard for
-          the measure.
+        description:
+          "Internal rows: 1 when the score meets the padded benchmark standard,
+          otherwise 0. Null when not sat. Aimline rows: 1 when the score meets
+          the next benchmark's standard, otherwise 0. Null when not sat or when
+          the expectations sheet holds no standard for the measure."
+        config:
+          meta:
+            contains_pii: true
+      - name: met_admin_benchmark_goal_unpadded
+        description:
+          1 when the score meets the published standard with no planning buffer,
+          otherwise 0. Null when not sat. Null on Aimline rows.
         config:
           meta:
             contains_pii: true
       - name: met_measure_name_code_goal
-        description: >-
+        description:
+          "Internal rows: 1 when every measure standard sat under the measure
+          code met its goal, 0 when any missed. Null when not sat. Aimline rows:
           1 when every measure standard sat under the measure code met its
           aimline, 0 when any missed. Null when not sat, or when none missed and
-          at least one has no aimline.
+          at least one has no aimline."
         config:
           meta:
             contains_pii: true
       - name: met_pm_round_criteria
-        description: >-
-          The round's result across its measure codes -- every code must meet
-          its aimline under the AND rule, any one under the OR rule. Null when
-          not sat or when the result cannot be settled from the aimlines
-          published.
+        description:
+          "Internal rows: The round's result across its measure codes -- every
+          code must meet its goal under the AND rule, any one under the OR rule,
+          which the goals sheet spells as a blank. Null when not sat. Aimline
+          rows: The round's result across its measure codes -- every code must
+          meet its aimline under the AND rule, any one under the OR rule. Null
+          when not sat or when the result cannot be settled from the aimlines
+          published."
         config:
           meta:
             contains_pii: true
       - name: met_pm_round_overall_criteria
-        description: >-
+        description:
           1 when the student met the round's overall criteria, otherwise 0. Null
           when not sat.
         config:
           meta:
             contains_pii: true
       - name: missed_aimline_consecutive
-        description: >-
+        description:
           1 when the student sat the measure standard below their aimline in
           this round and in the previous round they were expected to sit,
-          otherwise 0. Null when not sat.
+          otherwise 0. Null when not sat. Null on Internal rows.
         config:
           meta:
             contains_pii: true
       - name: measure_standard_goal_status
-        description: >-
-          Aimline verdict on the measure standard. Not Tested when not sat.
+        description:
+          "Internal rows: Verdict on the measure standard against the round's
+          goal. Not Tested when not sat. Aimline rows: Aimline verdict on the
+          measure standard. Not Tested when not sat."
         config:
           meta:
             contains_pii: true
       - name: measure_name_code_goal_status
         description:
-          Aimline verdict on the measure code. Not Tested when not sat.
+          "Internal rows: Verdict on the measure code against the round's goal.
+          Not Tested when not sat. Aimline rows: Aimline verdict on the measure
+          code. Not Tested when not sat."
         config:
           meta:
             contains_pii: true
       - name: admin_benchmark_goal_status
-        description: >-
-          Verdict on the measure standard against the next benchmark's standard.
-          Not Tested when not sat.
+        description:
+          "Internal rows: Verdict on the measure standard against the padded
+          benchmark standard. Not Tested when not sat. Aimline rows: Verdict on
+          the measure standard against the next benchmark's standard. Not Tested
+          when not sat."
         config:
           meta:
             contains_pii: true
       - name: pm_round_status
-        description: >-
-          Aimline verdict on the round, the same on every row of the student's
-          round. Not Tested when nothing in the round was sat.
+        description:
+          "Internal rows: Verdict on the round against its goals, the same on
+          every row of the student's round. Not Tested when nothing in the round
+          was sat. Aimline rows: Aimline verdict on the round, the same on every
+          row of the student's round. Not Tested when nothing in the round was
+          sat."
         config:
           meta:
             contains_pii: true
       - name: measure_name_code_benchmark_status
-        description: >-
-          Verdict on the measure code against the next benchmark's standard. Not
-          Tested when not sat.
+        description:
+          "Internal rows: Verdict on the measure code against the padded
+          benchmark standard. Not Tested when not sat. Aimline rows: Verdict on
+          the measure code against the next benchmark's standard. Not Tested
+          when not sat."
         config:
           meta:
             contains_pii: true
       - name: round_benchmark_status
-        description: >-
-          Verdict on the round against the next benchmark's standard, the same
-          on every row of the student's round. Not Tested when nothing in the
-          round was sat.
+        description:
+          "Internal rows: Verdict on the round against the padded benchmark
+          standard, the same on every row of the student's round. Not Tested
+          when nothing in the round was sat. Aimline rows: Verdict on the round
+          against the next benchmark's standard, the same on every row of the
+          student's round. Not Tested when nothing in the round was sat."
         config:
           meta:
             contains_pii: true
       - name: measure_name_code_aimline_benchmark_status
-        description: >-
+        description:
           Combined aimline and benchmark verdict on the measure code. Not Tested
-          when not sat.
+          when not sat. Null on Internal rows.
         config:
           meta:
             contains_pii: true
       - name: measure_name_code_trajectory_status
-        description: >-
-          Trajectory verdict on the measure code. Not Tested when not sat.
+        description:
+          Trajectory verdict on the measure code. Not Tested when not sat. Null
+          on Internal rows.
         config:
           meta:
             contains_pii: true
       - name: round_trajectory_status
-        description: >-
+        description:
           Trajectory verdict on the round, the same on every row of the
-          student's round. Not Tested when nothing in the round was sat.
+          student's round. Not Tested when nothing in the round was sat. Null on
+          Internal rows.
         config:
           meta:
             contains_pii: true
       - name: aimline_category
-        description: >-
+        description:
           Teaching and Learning's category for the measure standard, where
           meeting the benchmark standard outranks the aimline. Not Tested when
-          not sat.
+          not sat. Null on Internal rows.
         config:
           meta:
             contains_pii: true
       - name: aimline_trajectory_category
-        description: >-
+        description:
           Reporting bucket for the row from its own two verdicts, ignoring
           whether the round is complete -- Not Tested, No Aimline Data, Below
           Aimline, On Track to Benchmark, or On Aimline, Below Benchmark.
           Ignoring round completeness is academics' choice, because their legend
           has no Round Incomplete slice. It reads the two met flags and not
           aimline_category, whose benchmark-wins rule from Teaching and Learning
-          would report a below-aimline row as meeting the aimline.
-        config:
-          meta:
-            contains_pii: true
-      - name: aimline_round_category
-        description: >-
-          Reporting bucket for the round. Not Tested or Round Incomplete from
-          round_test_status, otherwise the round's aimline category.
+          would report a below-aimline row as meeting the aimline. Null on
+          Internal rows.
         config:
           meta:
             contains_pii: true
       - name: measure_standard_round_verdicts
-        description: >-
-          The student's verdicts on the measure standard across the season's
-          rounds in round order, joined by hyphens -- A at or above the aimline,
-          B below, a period when not sat, a question mark when sat with no
-          aimline.
+        description:
+          "Internal rows: The student's verdicts on the measure standard across
+          the season's rounds in round order, joined by hyphens -- A at or above
+          the goal, B below, a period when not sat, a question mark when sat
+          with no verdict. Aimline rows: The student's verdicts on the measure
+          standard across the season's rounds in round order, joined by hyphens
+          -- A at or above the aimline, B below, a period when not sat, a
+          question mark when sat with no aimline."
         config:
           meta:
             contains_pii: true
@@ -384,7 +459,7 @@ models:
           meta:
             contains_pii: true
       - name: ela_section_cc_dcid
-        description: >-
+        description:
           Record id of the student's primary ELA section enrollment at the
           stint's school that year. Null when the student has none.
       - name: is_scheduled
@@ -392,28 +467,11 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: expected_row_count
-        description: >-
-          Measures the student's cohort was expected to sit in the round.
-      - name: actual_row_count
-        description: Expected measures the student sat in the round.
-        config:
-          meta:
-            contains_pii: true
-      - name: completed_test_round
-        description: True when the student sat every expected measure.
-        config:
-          meta:
-            contains_pii: true
-      - name: completed_test_round_int
-        description: 1 when the student sat every expected measure, otherwise 0.
-        config:
-          meta:
-            contains_pii: true
-      - name: participation_group
-        description: The group the round counts in for participation rates.
-      - name: round_test_status
-        description: Fully Tested, Round Incomplete or Not Tested for the round.
+      - name: aimline_round_category
+        description:
+          Reporting bucket for the round. Not Tested or Round Incomplete from
+          round_test_status, otherwise the round's aimline category. Null on
+          Internal rows.
         config:
           meta:
             contains_pii: true
