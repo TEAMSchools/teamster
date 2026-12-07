@@ -570,6 +570,9 @@ teacher. The Internal rows work the same way, from
 `int_assessments__dibels_internal_expected`: change Internal row logic there.
 The dashboard model holds no gate join and no stint pick of its own.
 
+Both were named `..._expected_tests` until 2026-12-07 (PR #6531). The old prod
+tables stay in `kipptaf_assessments`, frozen, and nothing reads them.
+
 Things to keep when editing either intermediate:
 
 - Each reads enrollment live from `int_students__student_enrollments`, as the
