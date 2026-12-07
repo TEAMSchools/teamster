@@ -755,6 +755,11 @@ stint's school.
 It reads enrollment from `int_students__student_enrollments`, as the other two
 intermediates do. The dashboard model holds no stint pick of its own now.
 
+In all three intermediates, a stint overlaps a window through
+`last_enrolled_date`, the last day the student was enrolled. A student whose
+last enrolled day is the day before a window opens is not expected to test in
+it.
+
 ### Shared upstreams
 
 - `int_extracts__student_enrollments_subjects`: the enrollment spine for the

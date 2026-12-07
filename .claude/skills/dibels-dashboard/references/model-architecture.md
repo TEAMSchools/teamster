@@ -566,6 +566,10 @@ Things to keep when editing either intermediate:
 
 - Each reads enrollment live from `int_students__student_enrollments`, as the
   roster and the Benchmark intermediate do. Do not move either onto the spine.
+- A stint overlaps a window through `last_enrolled_date`, the last day the
+  student was enrolled. A student whose last enrolled day is the day before a
+  window opens is not expected in it. Do not widen the overlap by a day to bring
+  such a row back; the Benchmark intermediate uses the same rule.
 - Neither has a row pick. One PM score per student, round and measure reaches
   each, because `int_assessments__dibels_benchmark_student_summary` keeps one
   Benchmark sitting per window. If its uniqueness test fails, find the upstream
