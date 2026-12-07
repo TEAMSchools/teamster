@@ -22,6 +22,23 @@ with
             _dbt_source_project,
             student_school_id,
             create_ts_academic_year
+    ),
+
+    suspension_end_days as (
+        select
+            _dbt_source_project,
+            student_school_id as student_number,
+            create_ts_academic_year as academic_year,
+            end_date,
+
+            sum(num_days) as num_days,
+            sum(if(suspension_type = 'OSS', num_days, null)) as num_days_oss,
+            sum(if(suspension_type = 'ISS', num_days, null)) as num_days_iss,
+            count(incident_penalty_id) as suspension_count,
+        from {{ ref("int_deanslist__incidents__penalties") }}
+        where is_suspension
+        group by
+            _dbt_source_project, student_school_id, create_ts_academic_year, end_date
     )
 
 select
@@ -34,7 +51,8 @@ select
     co.grade_level,
     co.advisory_name as team,
     co.entrydate,
-    co.last_enrolled_date,
+    -- the workbook field keeps its old name; the value is the last enrolled day
+    co.last_enrolled_date as exitdate,
     co.special_education_code,
     co.is_504,
     co.lep_status,
@@ -62,15 +80,15 @@ select
         partition by co.student_number, co.academic_year order by date_day asc
     ) as total_suspended_days_running,
 
-    sum(if(sd.suspension_type = 'OSS', sd.num_days, null)) over (
+    sum(sd.num_days_oss) over (
         partition by co.student_number, co.academic_year order by date_day asc
     ) as oss_suspended_days_running,
 
-    sum(if(sd.suspension_type = 'ISS', sd.num_days, null)) over (
+    sum(sd.num_days_iss) over (
         partition by co.student_number, co.academic_year order by date_day asc
     ) as iss_suspended_days_running,
 
-    count(sd.incident_penalty_id) over (
+    sum(ifnull(sd.suspension_count, 0)) over (
         partition by co.student_number, co.academic_year order by date_day asc
     ) as total_suspension_incidents_running,
 from {{ ref("int_extracts__student_enrollments") }} as co
@@ -88,11 +106,11 @@ left join
     and co.academic_year = s.academic_year
     and co._dbt_source_project = s._dbt_source_project
 left join
-    {{ ref("int_deanslist__incidents__penalties") }} as sd
-    on co.student_number = sd.student_school_id
-    and co.academic_year = sd.create_ts_academic_year
+    suspension_end_days as sd
+    on co.student_number = sd.student_number
+    and co.academic_year = sd.academic_year
+    and co._dbt_source_project = sd._dbt_source_project
     and date_day = sd.end_date
-    and sd.is_suspension
 left join
     {{ ref("stg_google_sheets__reporting__terms") }} as rt
     on date_day between rt.start_date and rt.end_date
