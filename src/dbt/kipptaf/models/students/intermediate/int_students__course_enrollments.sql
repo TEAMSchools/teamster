@@ -39,8 +39,14 @@ with
             csc.standard_course_name,
             csc.core_subject,
 
-            -- PowerSchool's dateleft is the first day not enrolled
-            date_sub(a.cc_dateleft, interval 1 day) as last_enrolled_date,
+            -- PowerSchool's dateleft is the first day not enrolled, except that
+            -- since AY2024 many full-term sections end on the term's last day
+            -- itself; those count as enrolled through the term
+            if(
+                a.cc_dateleft = a.terms_lastday,
+                a.terms_lastday,
+                date_sub(a.cc_dateleft, interval 1 day)
+            ) as last_enrolled_date,
 
             {{ extract_region("a") }} as region,
 
