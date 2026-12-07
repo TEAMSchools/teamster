@@ -44,10 +44,12 @@ models:
       meta:
         standard_exempt:
           A5:
-            rn: >-
-              The business rule for which stint owns a round when a student
-              holds 2 stints inside one round window (the later stint's
-              enroll_status wins), not dup-masking.
+            rn:
+              reason: >-
+                The business rule for which stint owns a round when a student
+                holds 2 stints inside one round window (the later stint's
+                enroll_status wins), not dup-masking.
+              sha: c1adc4860f21
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

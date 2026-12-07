@@ -28,10 +28,12 @@ models:
       meta:
         standard_exempt:
           A5:
-            rn_schedule: >-
-              Picks the 1 course that stands in for a student's CCR schedule
-              (CCR, then Advisory, then homeroom), the business rule this model
-              exists for, not dup-masking.
+            rn_schedule:
+              reason: >-
+                Picks the 1 course that stands in for a student's CCR schedule
+                (CCR, then Advisory, then homeroom), the business rule this
+                model exists for, not dup-masking.
+              sha: 37c7564b0817
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

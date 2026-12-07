@@ -37,10 +37,12 @@ models:
         contains_pii: true
         standard_exempt:
           A5:
-            rn: >-
-              Picks the 1 section an assessment counts under when a student's
-              course enrollments overlap on the test date. The match depends on
-              the assessment date, so no upstream model can hold it.
+            rn:
+              reason: >-
+                Picks the 1 section an assessment counts under when a student's
+                course enrollments overlap on the test date. The match depends
+                on the assessment date, so no upstream model can hold it.
+              sha: 310691dbc8d1
         dagster:
           # Cron instead of the default eager table condition, which
           # re-fires on ANY upstream data change, recursing through view

@@ -16,6 +16,15 @@ models:
     config:
       materialized: table
       meta:
+        standard_exempt:
+          A5:
+            dbt_utils.deduplicate:
+              reason: >-
+                Sets the grain: when a student holds 2 distinct sections in 1
+                subject that start the same day, the latest-ending one counts
+                for that subject. Not dup-masking; cc double-writes are already
+                deduped upstream.
+              sha: 946d07e66448
         dagster:
           # Cron instead of the default eager table condition, which
           # re-fires on ANY upstream data change, recursing through view

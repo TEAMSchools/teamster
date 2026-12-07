@@ -44,9 +44,11 @@ models:
         contains_pii: true
         standard_exempt:
           A5:
-            rn: >-
-              The resolution rule itself, one section per score by tier, not a
-              dedup of duplicate rows.
+            rn:
+              reason: >-
+                The resolution rule itself, one section per score by tier, not a
+                dedup of duplicate rows.
+              sha: 869501b31ff0
         dagster:
           # Cron instead of the default eager table condition, which
           # re-fires on ANY upstream data change, recursing through view

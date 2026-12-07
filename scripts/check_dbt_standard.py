@@ -10,12 +10,15 @@ Edge rules (A1, A8, A12) run over the whole manifest against a per-project basel
 of known violations; a baseline line must name an open tracking issue
 (--check-issues looks each one up) and is removed once fixed. Changed-line rules
 (A3, A4, A5, A7, A9) need --diff. A model opts out of a rule with
-config.meta.standard_exempt: {<rule>: <reason>}; A5 names each pick it exempts,
-{A5: {<pick>: <reason>}}.
+config.meta.standard_exempt: {<rule>: <reason>}; A5 names each pick it exempts
+and pins its code, {A5: {<pick>: {reason: <reason>, sha: <sha>}}}. An edit to the
+pick changes its sha, so the exemption lapses until someone re-reads the pick and
+pins the sha the error prints.
 """
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -77,6 +80,7 @@ class Violation:
     detail: str
     severity: Literal["error", "warning"]
     message: str
+    sha: str = ""
 
 
 def _prefix_layer(name: str) -> str:
@@ -336,19 +340,51 @@ _DEDUP = re.compile(r"dbt_utils\.deduplicate\(|\bqualify\s+row_number\(\)", re.I
 _ROW_NUMBER = re.compile(r"\brow_number\(\)\s*over\s*", re.I)
 
 
-def _row_picks(code: str) -> list[tuple[str, set[int]]]:
-    """(detail, lines) per row-pick in code."""
-    out = [
-        (m.group().rstrip("("), _span(code, m.start(), m.end()))
-        for m in _DEDUP.finditer(code)
-    ]
+def _call_end(code: str, open_paren: int) -> int:
+    """Offset just past the parenthesis that closes the one at open_paren."""
+    depth = 0
+    for i in range(open_paren, len(code)):
+        depth += {"(": 1, ")": -1}.get(code[i], 0)
+        if depth == 0:
+            return i + 1
+    return len(code)
+
+
+def pick_sha(text: str) -> str:
+    """Pins a pick's code; whitespace is ignored so a reflow keeps the pin."""
+    return hashlib.sha256(re.sub(r"\s+", "", text).lower().encode()).hexdigest()[:12]
+
+
+def _row_picks(code: str) -> list[tuple[str, set[int], str]]:
+    """(detail, lines, sha) per row-pick in code. The sha covers the dedup call or
+    the window through its alias, where partition and order live."""
+    out = []
+    for m in _DEDUP.finditer(code):
+        if m.group().endswith("("):
+            end = _call_end(code, m.end() - 1)
+        else:
+            line_end = code.find("\n", m.end())
+            end = len(code) if line_end == -1 else line_end
+        out.append(
+            (
+                m.group().rstrip("("),
+                _span(code, m.start(), end),
+                pick_sha(code[m.start() : end]),
+            )
+        )
     for start, end, alias in _aliases(_ROW_NUMBER, code):
         filters = re.finditer(
             rf"\b(?:where|and|on|qualify)\s+(?:\w+\.)?{alias}\s*=\s*1\b", code, re.I
         )
         spans = [_span(code, f.start(), f.end()) for f in filters]
         if spans:
-            out.append((alias, _span(code, start, end).union(*spans)))
+            out.append(
+                (
+                    alias,
+                    _span(code, start, end).union(*spans),
+                    pick_sha(code[start:end]),
+                )
+            )
     return out
 
 
@@ -494,9 +530,12 @@ def check_touched(
                     "A5",
                     detail,
                     "error",
-                    f"{key}: row-pick ({detail}) belongs in stg_ or a source int_",
+                    f"{key}: row-pick ({detail}) belongs in stg_ or a source int_. "
+                    "If it is a business rule, read it, then exempt it with "
+                    f"standard_exempt: {{A5: {{{detail}: {{reason: <why>, sha: {sha}}}}}}}",
+                    sha,
                 )
-                for detail, span in _row_picks(code)
+                for detail, span, sha in _row_picks(code)
                 if span & lines
             )
         if layer == "mart":
@@ -530,11 +569,13 @@ def check_touched(
 
 
 def _is_exempt(exempt: dict, v: Violation) -> bool:
-    """An A5 exemption covers the pick aliases it names, so a pick under any
-    other alias still fails; other rules exempt the whole model."""
+    """An A5 exemption covers a pick it names only while the pinned sha matches the
+    pick's code, so an edited or renamed pick fails again; other rules exempt the
+    whole model."""
     if v.rule == "A5":
         picks = exempt.get("A5")
-        return isinstance(picks, dict) and v.detail in picks
+        entry = picks.get(v.detail) if isinstance(picks, dict) else None
+        return isinstance(entry, dict) and entry.get("sha") == v.sha
     return v.rule in exempt
 
 

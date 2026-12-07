@@ -14,10 +14,12 @@ models:
       meta:
         standard_exempt:
           A5:
-            homeroom_rank: >-
-              Flags the current homeroom per enrollment stint (active section
-              first, then the latest end and entry dates), the business rule
-              behind is_current_homeroom; no row is dropped.
+            homeroom_rank:
+              reason: >-
+                Flags the current homeroom per enrollment stint (active section
+                first, then the latest end and entry dates), the business rule
+                behind is_current_homeroom; no row is dropped.
+              sha: b7949d23dac7
     columns:
       - name: student_section_enrollment_key
         data_type: string
