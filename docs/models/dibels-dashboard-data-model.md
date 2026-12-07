@@ -728,14 +728,32 @@ primary ELA section at the stint's school. An aimline mart can read the same
 model without reading an `rpt_`.
 
 It reads enrollment from `int_students__student_enrollments`, as the roster and
-the Benchmark intermediate do. The Internal rows are still built inside the
-dashboard model.
+the Benchmark intermediate do.
 
 The stint is picked from every enrollment stint, and the dashboard then joins
 the picked stint to the spine's Reading row. A picked stint with no Reading row
 on the spine drops from the dashboard; it does not move to another stint. The
-round columns are worked out before that join. The Benchmark rows work the same
-way.
+round columns are worked out before that join. The Benchmark and Internal rows
+work the same way.
+
+### Internal rows come from one intermediate
+
+The dashboard's Internal rows read
+`int_assessments__dibels_internal_expected_tests`. It holds one row per student,
+academic year, PM season, round and expected measure standard, whether or not
+the measure was sat. It is a table, built nightly ahead of the dashboard's
+refresh.
+
+It holds the enrollment filter, the PM expectations gate, the stint pick, the
+goal from the frozen PM Goals sheet, the eligibility join on the composite, the
+score, the verdicts, the round columns and the roster join. A row needs a goal
+on the PM Goals sheet: an expected measure with no goal row is not in the model,
+as on the dashboard before. The dashboard adds student attributes from the
+enrollment spine and the teacher of the student's primary ELA section at the
+stint's school.
+
+It reads enrollment from `int_students__student_enrollments`, as the other two
+intermediates do. The dashboard model holds no stint pick of its own now.
 
 ### Shared upstreams
 
@@ -1014,9 +1032,9 @@ group by academic_year, region, admin_season
 No key repeats today, and the model's uniqueness test fails the build if one
 does. The PM branches used to repeat a few keys as identical rows. The cause was
 one PM score held under two grades, because a student could hold two Benchmark
-sittings in one window. `int_assessments__dibels_benchmark_student_summary` now keeps one
-sitting per window, so each PM score appears once. This query should return no
-rows:
+sittings in one window. `int_assessments__dibels_benchmark_student_summary` now
+keeps one sitting per window, so each PM score appears once. This query should
+return no rows:
 
 ```sql
 with

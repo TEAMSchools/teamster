@@ -1,0 +1,406 @@
+models:
+  - name: int_assessments__dibels_internal_expected_tests
+    description: >-
+      Every internal-method progress monitoring measure a student was expected
+      to sit, whether or not they sat it. One row per student, academic year, PM
+      season, round and expected measure standard. Students in scope are
+      enrolled students (enroll_status 0, 2 or 3) who are not self-contained and
+      not out of district, whose benchmark composite makes them eligible for PM
+      in the season, in a stint that overlaps the round's window. The grades
+      covered and the measures expected come from the PM expectations sheet, by
+      region and grade, and each row needs a goal on the frozen PM goals sheet.
+
+      The row belongs to one enrollment stint -- the latest stint holding the
+      test date, or the window's last day when the student did not test, else
+      the latest stint overlapping the window. The expected and goal columns are
+      filled on every row. The score columns are null when the measure was not
+      sat, and the status columns read Not Tested.
+
+      The Internal rows of rpt_tableau__dibels_dashboard read this model.
+    config:
+      materialized: table
+      meta:
+        dagster:
+          # A nightly build ahead of the Literacy Dashboard's refresh, whose
+          # schedule lives in models/exposures/tableau.yml. Not ahead of
+          # int_students__course_enrollments' own tick either, or is_scheduled
+          # lags the dashboard by a build.
+          automation_condition:
+            cron_schedule: 0 4 * * *
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - academic_year
+              - student_number
+              - expected_test
+              - expected_round_number
+              - expected_measure_standard
+          config:
+            severity: error
+    columns:
+      - name: academic_year
+        description: >-
+          Starting calendar year of the school year. Part of the grain.
+      - name: student_number
+        description: >-
+          The student's network student number. Part of the grain.
+        config:
+          meta:
+            contains_pii: true
+      - name: _dbt_source_project
+        description: >-
+          District code location of the student's enrollment.
+      - name: entrydate
+        description: >-
+          First day of the enrollment stint the row belongs to.
+        config:
+          meta:
+            contains_pii: true
+      - name: region
+        description: >-
+          The city form of the region, Newark, Camden, Miami or Paterson.
+        config:
+          meta:
+            contains_pii: true
+      - name: schoolid
+        description: >-
+          School number of the enrollment stint.
+        config:
+          meta:
+            contains_pii: true
+      - name: school
+        description: >-
+          Short name of the stint's school.
+        config:
+          meta:
+            contains_pii: true
+      - name: grade_level
+        description: >-
+          Grade the student is enrolled in for the stint.
+        config:
+          meta:
+            contains_pii: true
+      - name: expected_grade_level_int
+        description: >-
+          Expected grade as a number, K as 0.
+      - name: expected_test
+        description: >-
+          The PM season the measure was expected in, such as BOY->MOY. Part of
+          the grain.
+      - name: expected_round_number
+        description: >-
+          Round number within the season on the expectations sheet. Part of the
+          grain.
+      - name: expected_measure_standard
+        description: >-
+          The measure standard the student was expected to sit. Part of the
+          grain.
+      - name: expected_measure_name_code
+        description: >-
+          Code of the expected measure, such as NWF or ORF.
+      - name: expected_measure_name
+        description: >-
+          Name of the expected measure.
+      - name: expected_grade_level
+        description: >-
+          Expected grade as text, as the PM goals sheet labels it.
+      - name: expected_month_round
+        description: >-
+          Hand-written month and round label from the expectations sheet. It can
+          disagree with expected_start_date.
+      - name: expected_start_date
+        description: >-
+          First day of the round's window.
+      - name: expected_end_date
+        description: >-
+          Last day of the round's window.
+      - name: expected_round_label
+        description: >-
+          The season and round as one label, such as BOY->MOY R2.
+      - name: expected_round_selection
+        description: >-
+          Current for the latest round that has started for the region and grade
+          on the day the model builds, otherwise the round label.
+      - name: average_starting_words
+        description: >-
+          The cohort's starting average for the measure, from the frozen PM
+          goals sheet.
+      - name: pm_round_days
+        description: >-
+          In-session school days in the round's window, from the frozen PM goals
+          sheet.
+      - name: pm_days
+        description: >-
+          In-session school days across the season's PM rounds, from the frozen
+          PM goals sheet.
+      - name: benchmark_goal
+        description: >-
+          Amplify's published grade-level standard for the season, unpadded,
+          from the frozen PM goals sheet. The same for every student in the
+          grade.
+      - name: benchmark_goal_padded
+        description: >-
+          The published standard plus academics' 3-word planning buffer. The bar
+          the benchmark verdict compares against.
+      - name: required_growth_words
+        description: >-
+          Words the cohort owes for the season -- benchmark_goal_padded minus
+          the starting average.
+      - name: daily_growth_rate
+        description: >-
+          Words of growth owed per school day.
+      - name: round_growth_words_goal
+        description: >-
+          The round's share of the season's growth, by its school days.
+      - name: goal
+        description: >-
+          The cohort's running target for the round, from the frozen PM goals
+          sheet. The score is compared against it. The same for every student in
+          the region, grade, measure and round.
+      - name: benchmark_goal_gap
+        description: >-
+          The score minus benchmark_goal.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_grade
+        description: >-
+          Grade the measure was sat at. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: client_date
+        description: >-
+          Date the measure was sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name
+        description: >-
+          Name of the measure sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name_code
+        description: >-
+          Code of the measure sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard
+        description: >-
+          Measure standard sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_score
+        description: >-
+          Score on the measure standard. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level
+        description: >-
+          Benchmark level of the score. PM carries none, so NA when sat and null
+          when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level_int
+        description: >-
+          Benchmark level as a number. PM carries none, so null.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_percentile
+        description: >-
+          National percentile. PM carries none, so null.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_semester_growth
+        description: >-
+          Semester growth label. PM carries none, so NA when sat and null when
+          not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_year_growth
+        description: >-
+          Year growth label. PM carries none, so NA when sat and null when not
+          sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_start_date
+        description: >-
+          First day of the round's window on the score row. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_end_date
+        description: >-
+          Last day of the round's window on the score row. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: boy_composite
+        description: >-
+          The student's BOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
+      - name: moy_composite
+        description: >-
+          The student's MOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
+      - name: eoy_composite
+        description: >-
+          The student's EOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
+      - name: met_measure_standard_goal
+        description: >-
+          1 when the score is at or above the round's goal, 0 when below. Null
+          when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: met_admin_benchmark_goal
+        description: >-
+          1 when the score meets the padded benchmark standard, otherwise 0.
+          Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: met_admin_benchmark_goal_unpadded
+        description: >-
+          1 when the score meets the published standard with no planning buffer,
+          otherwise 0. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: met_measure_name_code_goal
+        description: >-
+          1 when every measure standard sat under the measure code met its goal,
+          0 when any missed. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: met_pm_round_criteria
+        description: >-
+          The round's result across its measure codes -- every code must meet
+          its goal under the AND rule, any one under the OR rule, which the
+          goals sheet spells as a blank. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: met_pm_round_overall_criteria
+        description: >-
+          1 when the student met the round's overall criteria, otherwise 0. Null
+          when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_goal_status
+        description: >-
+          Verdict on the measure standard against the round's goal. Not Tested
+          when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name_code_goal_status
+        description: >-
+          Verdict on the measure code against the round's goal. Not Tested when
+          not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: admin_benchmark_goal_status
+        description: >-
+          Verdict on the measure standard against the padded benchmark standard.
+          Not Tested when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: pm_round_status
+        description: >-
+          Verdict on the round against its goals, the same on every row of the
+          student's round. Not Tested when nothing in the round was sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name_code_benchmark_status
+        description: >-
+          Verdict on the measure code against the padded benchmark standard. Not
+          Tested when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: round_benchmark_status
+        description: >-
+          Verdict on the round against the padded benchmark standard, the same
+          on every row of the student's round. Not Tested when nothing in the
+          round was sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_round_verdicts
+        description: >-
+          The student's verdicts on the measure standard across the season's
+          rounds in round order, joined by hyphens -- A at or above the goal, B
+          below, a period when not sat, a question mark when sat with no
+          verdict.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_test_status
+        description: >-
+          Tested when the measure was sat, otherwise Not Tested.
+        config:
+          meta:
+            contains_pii: true
+      - name: ela_section_cc_dcid
+        description: >-
+          Record id of the student's primary ELA section enrollment at the
+          stint's school that year. Null when the student has none.
+      - name: expected_row_count
+        description: >-
+          Measures the student's cohort was expected to sit in the round.
+      - name: actual_row_count
+        description: >-
+          Expected measures the student sat in the round.
+        config:
+          meta:
+            contains_pii: true
+      - name: completed_test_round
+        description: >-
+          True when the student sat every expected measure.
+        config:
+          meta:
+            contains_pii: true
+      - name: completed_test_round_int
+        description: >-
+          1 when the student sat every expected measure, otherwise 0.
+        config:
+          meta:
+            contains_pii: true
+      - name: participation_group
+        description: >-
+          The group the round counts in for participation rates.
+      - name: round_test_status
+        description: >-
+          Fully Tested, Round Incomplete or Not Tested for the round.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_scheduled
+        description: >-
+          True when the student has a primary ELA section.
+        config:
+          meta:
+            contains_pii: true
