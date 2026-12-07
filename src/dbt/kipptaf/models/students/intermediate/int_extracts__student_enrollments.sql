@@ -22,9 +22,10 @@ with
                 null
             ) as days_enrolled,
 
+            -- finished grade 4: enrolled through at least June 1 of the spring
             if(
                 grade_level = 4
-                and extract(month from last_enrolled_date) = 6
+                and last_enrolled_date >= date(academic_year + 1, 6, 1)
                 and last_enrolled_date < current_date('{{ var("local_timezone") }}'),
                 school_abbreviation,
                 null
