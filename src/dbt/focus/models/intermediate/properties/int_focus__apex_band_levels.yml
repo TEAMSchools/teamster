@@ -36,6 +36,12 @@ models:
       - name: label_number
         description: Band position, 1 to N by minimum score within the set.
         data_type: int64
+      - name: is_level_2
+        description: >-
+          True when the band's label names Level 2 (Level 2, Low 2, High 2, Low
+          Level 2, or High Level 2), read from the label's trailing number. A
+          mislabeled band in Focus band-set setup reads wrong here.
+        data_type: boolean
       - name: is_mastery
         description: >-
           True when the band is the set's Level 3 band or above it, false when

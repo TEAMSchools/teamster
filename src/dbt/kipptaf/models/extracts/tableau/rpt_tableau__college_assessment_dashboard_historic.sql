@@ -16,7 +16,7 @@ with
             min(if(courses_course_name = 'HR', 2, 1)) over (
                 partition by cc_academic_year, students_student_number
             ) as expected_course_rank,
-        from {{ ref("base_powerschool__course_enrollments") }}
+        from {{ ref("int_students__course_enrollments") }}
         where
             courses_course_name in (
                 'HR',
@@ -52,7 +52,7 @@ with
             e.enroll_status,
             e.cohort,
             e.entrydate,
-            e.exitdate,
+            e.last_enrolled_date,
             e.is_504 as c_504_status,
             e.lep_status,
             e.gifted_and_talented,
@@ -73,7 +73,7 @@ with
             if(e.iep_status = 'No IEP', 0, 1) as sped,
         from {{ ref("int_extracts__student_enrollments_subjects") }} as e
         inner join
-            {{ ref("base_powerschool__course_enrollments") }} as s
+            {{ ref("int_students__course_enrollments") }} as s
             on e.studentid = s.cc_studentid
             and e.academic_year = s.cc_academic_year
             and e.powerschool_credittype = s.courses_credittype
@@ -145,7 +145,7 @@ select
     e.enroll_status,
     e.cohort,
     e.entrydate,
-    e.exitdate,
+    e.last_enrolled_date,
     e.sped,
     e.c_504_status,
     e.lep_status,
@@ -207,7 +207,7 @@ select
     e.enroll_status,
     e.cohort,
     e.entrydate,
-    e.exitdate,
+    e.last_enrolled_date,
     e.sped,
     e.c_504_status,
     e.lep_status,

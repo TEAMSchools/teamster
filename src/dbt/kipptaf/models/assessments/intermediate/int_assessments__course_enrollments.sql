@@ -9,10 +9,7 @@ with
             cc_academic_year,
             is_foundations,
             _dbt_source_project,
-
-            -- Focus leaves cc_dateleft null on open sections; exit_date is the
-            -- term end there and equals cc_dateleft on PowerSchool rows
-            exit_date as cc_dateleft,
+            last_enrolled_date,
 
             coalesce(discipline, core_subject) as discipline,
 
@@ -49,7 +46,7 @@ with
             ce.courses_credittype,
             ce.cc_schoolid as powerschool_school_id,
             ce.cc_dateenrolled,
-            ce.cc_dateleft,
+            ce.last_enrolled_date,
             ce.subject_area,
             ce.discipline,
             ce.is_foundations,
@@ -63,6 +60,10 @@ with
             ce.cc_academic_year + 1 as academic_year,
 
             co.grade_level + 1 as grade_level_id,
+
+            -- TODO(#6576): 1-day grace while PowerSchool still records some
+            -- section ends as the last day attended instead of the first day out
+            date_add(ce.last_enrolled_date, interval 1 day) as section_window_end_date,
 
             -- no-subject rows (homeroom, PE, electives) dedupe per course, not
             -- into one row per enrollment date
@@ -94,7 +95,7 @@ with
         -- Newark -2,271, Camden -389, Paterson -63, measured against prod. The
         -- student-key swap on its own is exactly NJ-neutral.
         inner join
-            {{ ref("base_powerschool__student_enrollments") }} as co
+            {{ ref("int_students__student_enrollments") }} as co
             on ce.students_student_number = co.student_number
             and ce.cc_academic_year = co.academic_year
             and ce._dbt_source_project = co._dbt_source_project
@@ -110,7 +111,7 @@ with
 
             co.schoolid as powerschool_school_id,
             co.entrydate as cc_dateenrolled,
-            co.exitdate as cc_dateleft,
+            co.last_enrolled_date,
 
             'Writing' as subject_area,
             'ELA' as discipline,
@@ -126,10 +127,12 @@ with
             co.academic_year + 1 as academic_year,
             co.grade_level + 1 as grade_level_id,
 
+            date_add(co.last_enrolled_date, interval 1 day) as section_window_end_date,
+
             'Writing' as subject_or_course_key,
 
             false as is_advanced_math_student,
-        from {{ ref("base_powerschool__student_enrollments") }} as co
+        from {{ ref("int_students__student_enrollments") }} as co
         where co.region in ('Newark', 'Camden') and co.grade_level <= 4
     )
 
@@ -137,6 +140,6 @@ with
         dbt_utils.deduplicate(
             relation="enrollments_union",
             partition_by="_dbt_source_project, student_number, academic_year, subject_or_course_key, cc_dateenrolled",
-            order_by="cc_dateleft desc, cc_dcid desc",
+            order_by="last_enrolled_date desc, cc_dcid desc",
         )
     }}

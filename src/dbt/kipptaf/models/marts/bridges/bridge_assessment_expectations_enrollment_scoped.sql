@@ -1,9 +1,7 @@
 with
-    /* The scaffold's `academic_year` is `academic_year_clean` (+1 vs raw)
-       which doesn't match the value hashed into
-       `dim_assessment_administrations.assessment_administration_key`.
-       Re-join to int_assessments__assessments_members to recover the raw
-       `academic_year`. */
+    -- the administration key hashes academic_year_clean read from the
+    -- assessment models, as dim_assessment_administrations does, never the
+    -- scaffold's copy (marts CLAUDE.md, hash-change discipline)
     expectations as (
         select
             sc.cc_dcid,
@@ -15,7 +13,7 @@ with
             sc.canonical_assessment_id,
 
             a.module_code,
-            a.academic_year,
+            a.academic_year_clean as academic_year,
 
             c.administered_date as canonical_administered_at,
         from {{ ref("int_assessments__scaffold") }} as sc
@@ -36,6 +34,32 @@ with
             and not sc.is_replacement
             and sc.cc_dcid is not null
             and sc.cc_source_project is not null
+    ),
+
+    dibels_windows as (
+        select student_number, academic_year, _dbt_source_project, expected_test,
+        from {{ ref("int_assessments__benchmark_expected_tests") }}
+        where rn_student_window = 1
+    ),
+
+    -- the section the scores fact resolves for the same student and window
+    dibels_expectations as (
+        select
+            w.student_number,
+            w.academic_year,
+            w._dbt_source_project,
+            w.expected_test,
+
+            rs.section_enrollment_id,
+            rs.section_enrollment_source_project,
+        from dibels_windows as w
+        inner join
+            {{ ref("int_assessments__resolved_section_enrollments") }} as rs
+            on w.student_number = rs.student_number
+            and w.academic_year = rs.academic_year
+            and w.expected_test = rs.administration_period
+            and w._dbt_source_project = rs._dbt_source_project
+            and rs.source_type = 'dibels'
     )
 
 select
@@ -67,3 +91,38 @@ select
         )
     }} as assessment_administration_key,
 from expectations
+
+union all
+
+select
+    {{
+        dbt_utils.generate_surrogate_key(
+            [
+                "'dibels'",
+                "student_number",
+                "academic_year",
+                "_dbt_source_project",
+                "expected_test",
+            ]
+        )
+    }} as assessment_expectation_key,
+
+    {{
+        student_section_enrollment_key(
+            "section_enrollment_id", "section_enrollment_source_project"
+        )
+    }} as student_section_enrollment_key,
+
+    {{
+        assessment_administration_key(
+            "'dibels'",
+            "'Composite'",
+            "null",
+            "academic_year",
+            "_dbt_source_project",
+            "expected_test",
+            "null",
+            "null",
+        )
+    }} as assessment_administration_key,
+from dibels_expectations

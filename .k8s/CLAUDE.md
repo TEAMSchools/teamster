@@ -93,7 +93,12 @@ skill.
   Deployment; a drain during the agent's metadata upload can still leave the
   location in a terminal `ERROR` (see `dagster-k8s-ops`).
 - **Do NOT use `Balanced` or `Performance`** — Balanced minimum requests (1 vCPU
-  / 4 GiB) exceed ours (500m / 2 GiB). Performance bills per node.
+  / 4 GiB) exceed ours (`values-override.yaml`). Performance bills per node.
+- **Request floors**: `dagster-arm-first` pods have a 0.5 vCPU / 0.5 GiB
+  minimum; the agent (Scale-Out with anti-affinity) has 0.5 vCPU / 2 GiB.
+  Leaving the CCC does not lower CPU: `safe-to-evict` sets the same 0.5 vCPU
+  floor on the default class. The 50m bursting minimum applies only to plain
+  default-class pods (the 1Password pods).
 - **`safe-to-evict: "false"` (extended-duration) is on agent, run, and code
   server pods.** It blocks cluster autoscaler eviction on both built-in
   Scale-Out and the `dagster-arm-first` CCC. Mutually exclusive with spot; do

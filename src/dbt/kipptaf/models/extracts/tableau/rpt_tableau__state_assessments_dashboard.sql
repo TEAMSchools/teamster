@@ -56,7 +56,7 @@ with
                 c.discipline
             ) as discipline,
 
-        from {{ ref("base_powerschool__course_enrollments") }} as c
+        from {{ ref("int_students__course_enrollments") }} as c
         where
             c.cc_academic_year = {{ var("current_academic_year") }}
             and c.rn_credittype_year = 1
@@ -84,7 +84,7 @@ with
                 e.discipline
             ) as discipline,
 
-        from {{ ref("base_powerschool__course_enrollments") }} as e
+        from {{ ref("int_students__course_enrollments") }} as e
         left join
             schedules_current as c
             on e.students_student_number = c.students_student_number

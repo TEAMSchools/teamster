@@ -75,7 +75,7 @@ with
             and asr.response_type_code = ps.standard_code
             and ps.is_power_standard
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as enr
+            {{ ref("int_students__course_enrollments") }} as enr
             on co.studentid = enr.cc_studentid
             and co.yearid = enr.cc_yearid
             and co._dbt_source_project = enr._dbt_source_project
@@ -142,7 +142,7 @@ with
             and asr.response_type = 'standard'
             and not asr.is_replacement
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as enr
+            {{ ref("int_students__course_enrollments") }} as enr
             on co.studentid = enr.cc_studentid
             and co.yearid = enr.cc_yearid
             and co._dbt_source_project = enr._dbt_source_project
@@ -227,7 +227,7 @@ with
             = ps.term_name
             and ps.is_power_standard
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as enr
+            {{ ref("int_students__course_enrollments") }} as enr
             on co.studentid = enr.cc_studentid
             and co.yearid = enr.cc_yearid
             and co._dbt_source_project = enr._dbt_source_project
@@ -311,7 +311,7 @@ with
             and asr.subject_area = pq.subject_area
             and asr.administered_at = pq.max_administration_at
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as enr
+            {{ ref("int_students__course_enrollments") }} as enr
             on co.studentid = enr.cc_studentid
             and co.yearid = enr.cc_yearid
             and co._dbt_source_project = enr._dbt_source_project

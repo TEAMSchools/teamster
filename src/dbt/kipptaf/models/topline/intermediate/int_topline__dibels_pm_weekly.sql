@@ -8,7 +8,7 @@ with
 
             min(met_pm_round_overall_criteria) as met_pm_round_overall_criteria,
             min(completed_test_round_int) as completed_test_round_int,
-        from {{ ref("int_amplify__pm_met_criteria") }}
+        from {{ ref("int_assessments__dibels_pm_met_criteria") }}
         where academic_year >= {{ var("current_academic_year") - 1 }}
         group by student_number, academic_year, start_date, end_date
     )

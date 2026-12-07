@@ -6,7 +6,7 @@ models:
       plus the int_focus__student_enrollment__pivot custom-field labels. The
       denormalized enrollment spine lives in
       int_focus__student_enrollment_roster, which is what
-      int_students__student_enrollment_union reads; this wrapper exposes the raw
+      int_students__student_enrollments reads; this wrapper exposes the raw
       stint row for consumers that want the source columns without the roster's
       derivation. Focus is Miami-only today; this shape lets a future region's
       Focus ingestion union in without a rewrite. Column docs/tests live on the

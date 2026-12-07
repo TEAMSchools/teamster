@@ -6,12 +6,8 @@ with
             academic_year,
             entrydate,
 
-            -- exitdate is half-open (first day after the stint); subtract 1
-            -- day so stints that share a boundary date do not overlap
-            coalesce(
-                date_sub(exitdate, interval 1 day), cast('9999-12-31' as date)
-            ) as enrollment_end,
-        from {{ ref("int_students__student_enrollment_union") }}
+            coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
+        from {{ ref("int_students__student_enrollments") }}
         -- graduate placeholder rows carry no entry date to clip against
         where entrydate is not null
     ),

@@ -114,7 +114,7 @@ with
 
             'dibels' as score_source,
             'amplify' as source_system,
-        from {{ ref("int_amplify__all_assessments") }}
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark'
     )
 

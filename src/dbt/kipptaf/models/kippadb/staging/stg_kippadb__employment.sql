@@ -13,8 +13,6 @@ select
     benefits__c as benefits,
     bmt_end_date__c as bmt_end_date,
     bmt_start_date__c as bmt_start_date,
-    career_readiness_and_college_ambassadors__c
-    as career_readiness_and_college_ambassadors,
     category__c as category,
     contact__c as contact,
     currently_employed__c as currently_employed,

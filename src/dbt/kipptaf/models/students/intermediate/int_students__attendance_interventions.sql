@@ -102,7 +102,7 @@ left join
     and sc._dbt_source_project = c._dbt_source_project
 left join schoolid_crosswalk as lc on c.dl_school_id = lc.deanslist_school_id
 left join
-    {{ ref("int_powerschool__spenrollments") }} as ae
+    {{ ref("int_students__program_enrollments") }} as ae
     on ada.studentid = ae.studentid
     and ada.academic_year = ae.academic_year
     and ae.specprog_name = 'Attendance Exceptions'

@@ -1300,10 +1300,13 @@ unit_tests:
           - { band_set_id: 9, label: Level 2, min_score: 40 }
           - { band_set_id: 8, label: Advanced, min_score: 0 }
           - { band_set_id: 7, label: Level 3, min_score: 0 }
+          - { band_set_id: 6, label: Low 2, min_score: 0 }
+          - { band_set_id: 6, label: High Level 2, min_score: 50 }
       - input: ref('stg_focus__apex_band_sets')
         rows:
           - { id: 9, name: Set Nine }
           - { id: 8, name: Set Eight }
+          - { id: 6, name: Set Six }
     expect:
       rows:
         - {
@@ -1313,6 +1316,7 @@ unit_tests:
             label_number: 1,
             upper_bound: 40,
             is_mastery: false,
+            is_level_2: false,
           }
         - {
             band_set_id: 9,
@@ -1321,6 +1325,7 @@ unit_tests:
             label_number: 2,
             upper_bound: 45,
             is_mastery: false,
+            is_level_2: true,
           }
         - {
             band_set_id: 9,
@@ -1329,6 +1334,7 @@ unit_tests:
             label_number: 3,
             upper_bound: 55,
             is_mastery: true,
+            is_level_2: false,
           }
         - {
             band_set_id: 9,
@@ -1337,6 +1343,7 @@ unit_tests:
             label_number: 4,
             upper_bound: 1000000,
             is_mastery: true,
+            is_level_2: false,
           }
         - {
             band_set_id: 8,
@@ -1345,6 +1352,25 @@ unit_tests:
             label_number: 1,
             upper_bound: 1000000,
             is_mastery: null,
+            is_level_2: false,
+          }
+        - {
+            band_set_id: 6,
+            band_set_name: Set Six,
+            label: Low 2,
+            label_number: 1,
+            upper_bound: 50,
+            is_mastery: null,
+            is_level_2: true,
+          }
+        - {
+            band_set_id: 6,
+            band_set_name: Set Six,
+            label: High Level 2,
+            label_number: 2,
+            upper_bound: 1000000,
+            is_mastery: null,
+            is_level_2: true,
           }
 
   - name: test_int_focus__apex_results_session_pick

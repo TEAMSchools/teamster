@@ -15,7 +15,7 @@ select
     sch.location_key,
 
     enr.entrydate as entry_date_key,
-    enr.exitdate as exit_date_key,
+    enr.last_enrolled_date as last_enrolled_date_key,
 
     enr.academic_year,
     enr.grade_level,
@@ -23,7 +23,12 @@ select
     enr.is_retained_year,
     enr.year_in_network,
 
-from {{ ref("int_students__student_enrollment_union") }} as enr
+    coalesce(enr.rn_undergrad = 1, false) as is_latest_enrollment,
+    coalesce(
+        enr.school_level = 'MS' and enr.rn_school_level = 1, false
+    ) as is_latest_middle_school_enrollment,
+
+from {{ ref("int_students__student_enrollments") }} as enr
 left join
     {{ ref("int_students__schools") }} as sch
     on enr.schoolid = sch.school_number
