@@ -17,11 +17,17 @@ models:
       probe-eligible flag, No Test when the student has no composite that year.
       The join matches the gate's expected grade to the enrolled grade and
       requires the round window's start or end date to fall inside the
-      enrollment stint. int_assessments__dibels_all_assessments is joined last
-      for what was actually tested; it is at measure grain, so that join repeats
-      each round row once per scored measure. A row_number keeps one row per
-      grain key, preferring the latest-exiting stint, which collapses both that
-      repetition and a student with two stints in one window.
+      enrollment stint. What was actually tested is joined last. Benchmark rows
+      read int_assessments__dibels_all_assessments, which is at measure grain,
+      so that join repeats each round row once per scored measure. PM rows read
+      each method's count of its gated probes per student and round: the PM rows
+      of int_assessments__dibels_all_assessments are 1 per probe and belong to
+      no method, so this model applies each method's gate itself (rn_highest =
+      1, the measure on that method's expectation sheet at the probe's own
+      grade, and the method's eligibility on the probe row). A row_number keeps
+      one row per grain key, preferring the latest-exiting stint, which
+      collapses both the Benchmark repetition and a student with two stints in
+      one window.
 
       The three models gate eligibility three different ways -- Benchmark gates
       nothing, the internal method wants probe-eligible students, aimline wants
@@ -119,9 +125,9 @@ models:
           Internal for the in-house PM goal method, Aimline for Amplify's
           per-student aimline. All three run K-8 in parallel, so any consumer
           counting participation must filter or group by this column, or a
-          student is counted once per method. Matches
-          int_assessments__dibels_all_assessments model_type, which is how the
-          score side is joined.
+          student is counted once per method. BM matches the Benchmark rows of
+          int_assessments__dibels_all_assessments on model_type; Internal and
+          Aimline match their own gated probe counts.
       - name: assessment_type
         data_type: string
         description:
@@ -149,9 +155,10 @@ models:
         data_type: int64
         description: >-
           How many measures the student was actually scored on for this round,
-          from int_assessments__dibels_all_assessments, zero when nothing
-          matched. Scoped to this row's model_type, so the two PM methods do not
-          count each other.
+          zero when nothing matched. Benchmark rows take it from
+          int_assessments__dibels_all_assessments; PM rows count the probes this
+          row's method's gate keeps, so the two PM methods do not count each
+          other.
       - name: completed_test_round
         data_type: boolean
         description: >-

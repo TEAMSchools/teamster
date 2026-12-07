@@ -14,9 +14,16 @@ models:
       code, null needs one), gated on round completion -- so the 2 can be
       compared line for line. Columns only 1 method computes are null on the
       other method's rows. The met and status logic belongs to academics and is
-      copied unchanged from the 2 per-method models this replaced. Scaffold rows
-      (pm_goal_include non-null) and students outside a method's eligible cohort
-      are excluded before any of this.
+      copied unchanged from the 2 per-method models this replaced.
+
+      Each branch reads the PM probe rows of
+      int_assessments__dibels_all_assessments through its own method gate: the
+      round's best probe per measure (rn_highest = 1), on a measure that
+      method's expectation sheet lists at the probe's region, grade, season and
+      round, for a student the method covers (overall_probe_eligible = 'Yes' for
+      Internal; the by-levels row for overall_aimline_composite_level for
+      Aimline). Scaffold rows (pm_goal_include non-null) are excluded before any
+      of this.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

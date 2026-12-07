@@ -11,18 +11,19 @@ grain hazards that have bitten.
 - Do not hoist a downstream filter into the shared gate
 - The Benchmark half moved to
   `int_assessments__dibels_benchmark_student_summary`
-- `region` on the aimline PM model must be the city form
+- `region` on the PM model must be the city form
 - `UNION ALL` binds by position, and a same-typed misplacement is silent
 - `all_assessments` carries scored rows only -- do not LEFT join the scores
 - A dedup step belongs to exactly one grain
-- Miami needs focus_student_number on the aimline PM model too -- FIXED
+- Miami needs focus_student_number on the aimline PM model too -- FIXED (model
+  since merged)
 - Slice on `expected_*`, never on a scores-side column
 - The ELA schedule join: crosswalk, not title search; Miami's two sources
 - A code's standards are sat together, and a warn test guards the rollup
 - The PM branches each read one intermediate
 - Filtering PM rows: `assessment_type` and `model_type` say the same thing
 - The OR criteria is spelled NULL, and it is live on history
-- all_assessments changed grain -- every consumer must NAME its model_type
+- PM rows are 1 per probe -- every PM reader applies its method's gate
 - The Benchmark branch reads one intermediate
 - One section rule: the resolver's
 - A region goal is not a sum of school goals
@@ -160,10 +161,10 @@ pick up a band's dates that did not include it.
 ## Do not hoist a downstream filter into the shared gate
 
 Tempting and wrong: `assessment_include is null` is repeated across consumers
-(`int_students__dibels_participation_roster`, both PM branches of
-`int_assessments__dibels_all_assessments`, both branches of
-`int_assessments__dibels_benchmark_student_summary`, the dashboard's BM branch,
-and `int_assessments__dibels_pm_met_criteria_aimline`), so putting it once in
+(`int_students__dibels_participation_roster`, the method gates in every PM
+reader, both branches of `int_assessments__dibels_benchmark_student_summary`,
+the dashboard's BM branch, and the aimline branch of
+`int_assessments__dibels_pm_results_union`), so putting it once in
 `int_google_sheets__dibels_expected_assessments` looks like a cleanup. Two
 things break.
 
@@ -208,7 +209,9 @@ Three things about it are load-bearing:
 - **`rn_pm_eligibility` is how the PM branches get one row per administration.**
   The model's own grain is one row per measure, so a PM round joined to it
   without this filter fans out by the measure count (measured 9x and 7.6x on the
-  two methods before the fix). Both PM branches filter `rn_pm_eligibility = 1`.
+  two methods before the fix). The PM half of
+  `int_assessments__dibels_all_assessments` filters `rn_pm_eligibility = 1` in
+  its join to this model.
 - **`rn_measure_year` is how a reader gets one row per student, year and
   measure.** The participation roster takes the year-level composite and
   probe-eligible columns from the Composite row with `rn_measure_year = 1`.
@@ -224,11 +227,11 @@ Three things about it are load-bearing:
   is academics' rule (approved under #6508, built in #6606): the SIS-grade
   sitting wins even with fewer scores, so the student can read Not Tested and
   lose PM rows. Do not change it back to "latest". The SIS join is why this
-  model and its readers (`int_assessments__dibels_all_assessments`, both
-  `int_assessments__dibels_pm_met_criteria*`) live in
+  model and its readers (`int_assessments__dibels_all_assessments`,
+  `int_assessments__dibels_pm_results_union`) live in
   `models/assessments/intermediate/`, dataset `kipptaf_assessments`, with
-  `rn_sitting` and `rn_highest` declared A5 business-rule picks. Its grain test,
-  without `assessment_grade_int`, proves the pick held; the unit test
+  `rn_sitting` declared an A5 business-rule pick. Its grain test, without
+  `assessment_grade_int`, proves the pick held; the unit test
   `__current_grade_sitting_wins` proves which sitting wins.
 - **`overall_aimline_composite_level` uses the literal `'No data'`, never
   null.** It inner-joins to `measure_standard_level` on the by-levels gate, and
@@ -243,7 +246,7 @@ student-period with no Composite row still yields exactly one row -- 312 such
 student-periods in AY2025, all retained. If someone asks "does a student without
 a composite get dropped?", the answer is no, and that is the reason.
 
-## `region` on the aimline PM model must be the city form
+## `region` on the PM model must be the city form
 
 `int_people__location_crosswalk` has two region-ish columns and they are not
 interchangeable. `location_region` is the long-form legal entity name
@@ -254,10 +257,10 @@ interchangeable. `location_region` is the long-form legal entity name
 initcap(regexp_extract(lc.location_dagster_code_location, r'kipp(\w+)')) as region,
 ```
 
-Emitting `location_region` from
-`int_amplify__mclass__pm_student_summary_aimline` made the expectation-gate join
-never match. At the time the PM branches LEFT joined the scores, so it surfaced
-as 35,546 aimline rows in which every single row was untested, with no error
+Emitting `location_region` from the aimline PM model (since merged into
+`int_amplify__mclass__pm_student_summary`) made the expectation-gate join never
+match. At the time the PM branches LEFT joined the scores, so it surfaced as
+35,546 aimline rows in which every single row was untested, with no error
 anywhere. The branches inner-join now, so the same mistake would instead produce
 **zero aimline rows** -- louder, but still not an error. Either way, diagnose
 this class of bug by adding the join predicates cumulatively and watching where
@@ -288,9 +291,10 @@ Tested is the participation roster's job.
 
 The roster already answers it without help: it reads the gate directly, counts
 the measures expected for a (year, region, grade, season, round) as
-`expected_row_count`, and compares that to `actual_row_count` from this model.
-The dashboard's PM branch does the same at measure granularity -- it drives off
-the gate's `expected_measure_standard` and LEFT joins this model, so an unscored
+`expected_row_count`, and compares that to `actual_row_count`: from this model
+on Benchmark rows, and counted from each method's gated probes on PM rows. The
+dashboard's PM branch does the same at measure granularity -- it drives off the
+gate's `expected_measure_standard` and LEFT joins this model, so an unscored
 measure still gets a named row there. Two places already manufacture the
 absence; a third only lets them disagree.
 
@@ -309,14 +313,17 @@ Two things the LEFT-join version taught, both still worth knowing:
   into rows has this hazard -- check every `partition by` against which join
   produced each column.
 
-`max_score` now partitions on
-`academic_year, student_number, model_type, period, assessment_grade_int, round_number, expected_measure_standard`
-and orders by `measure_standard_score desc, client_date desc`. **`academic_year`
-is load-bearing**: round numbers restart every year, so without it a student's
-AY2026 round 1 competes with their AY2025 round 1 for the same measure and one
-real score is dropped. `model_type` keeps the two methods from ranking against
-each other, and `period` and `assessment_grade_int` keep a PM sitting at another
-grade in the same round from being dropped.
+`max_score` now ranks every probe, unfiltered, into `rn_highest`, partitioned on
+`academic_year, student_number, period, assessment_grade_int, round_number, measure_standard`
+and ordered by
+`measure_standard_score desc, client_date desc, probe_number desc`.
+**`academic_year` is load-bearing**: round numbers restart every year, so
+without it a student's AY2026 round 1 competes with their AY2025 round 1 for the
+same measure and one real score is dropped. `period` and `assessment_grade_int`
+keep a PM sitting at another grade in the same round from being dropped.
+`probe_number` makes the pick deterministic: it only separates probes that tie
+on day and score, which never differ in verdict (measured December 2026). The
+readers filter `rn_highest = 1` in their method gates.
 
 ## A dedup step belongs to exactly one grain
 
@@ -385,9 +392,10 @@ literal in any branch is the tell.
 
 **This was the unexplained 961-row gap between the two PM methods on AY2025. It
 was a bug, not a design difference, and it was total for Miami. Fixed by
-applying the macro in `int_amplify__mclass__pm_student_summary_aimline`. The
-table below is the before state, kept so the symptom stays recognisable if it
-regresses.**
+applying the macro in `int_amplify__mclass__pm_student_summary_aimline`, since
+merged into `int_amplify__mclass__pm_student_summary`, which matches the 2 files
+on the raw id and applies the macro once, after the match. The table below is
+the before state, kept so the symptom stays recognisable if it regresses.**
 
 | Region   | Internal rows / students | Aimline rows / students |
 | -------- | ------------------------ | ----------------------- |
@@ -540,14 +548,14 @@ group by model_type, expected_measure_name_code
 order by partial_groups desc
 ```
 
-Then make a partial group unknown rather than a pass. The internal rollup in
-`int_assessments__dibels_pm_met_criteria` is
+Then make a partial group unknown rather than a pass. The internal rollup in the
+Internal branch of `int_assessments__dibels_pm_results_union` is
 `if(avg(met_measure_standard_goal) over (<code partition>) = 1, 1, 0)`, and the
 model cannot see a skipped standard: it holds scored rows only. Bring the
 expected standard count per code in from
 `int_google_sheets__dibels_pm_expectations`, count the verdicted standards over
 the same partition, and return null when verdicted is below expected. Do not
-invent a third shape: copy the aimline sibling's `n_code_unpublished` /
+invent a third shape: copy the aimline branch's `n_code_unpublished` /
 `code_min_met` pattern (`countif` plus `min`), which already keeps an absent
 verdict unknown. That fix is also the point at which `Incomplete Measure` stops
 being dead and becomes the right status value to add, because the aimline null
@@ -570,10 +578,11 @@ Things to keep when editing either intermediate:
   student was enrolled. A student whose last enrolled day is the day before a
   window opens is not expected in it. Do not widen the overlap by a day to bring
   such a row back; the Benchmark intermediate uses the same rule.
-- Neither has a row pick. One PM score per student, round and measure reaches
-  each, because `int_assessments__dibels_benchmark_student_summary` keeps one
-  Benchmark sitting per window. If its uniqueness test fails, find the upstream
-  fan-out; do not add a rank here.
+- Neither has a row pick of its own. One PM score per student, round and measure
+  reaches each, because the method gate keeps `rn_highest = 1` and
+  `int_assessments__dibels_benchmark_student_summary` keeps one Benchmark
+  sitting per window. If its uniqueness test fails, find the upstream fan-out;
+  do not add a rank here.
 - The section is the student's primary ELA section at the stint's school, not
   the resolver's. The Benchmark branch moved to the resolver; whether the PM
   branches follow is the data model owner's call.
@@ -644,15 +653,39 @@ gap, on the evidence that zero AY2025 rows carry `'OR'`. That was literally true
 and thoroughly misleading -- the OR behaviour is live, under a different
 spelling.
 
-## all_assessments changed grain -- every consumer must NAME its model_type
+## PM rows are 1 per probe -- every PM reader applies its method's gate
 
 **The highest-value thing to check when touching anything downstream of
-`int_assessments__dibels_all_assessments`.** It now emits one row per data
-method (`BM` / `Internal` / `Aimline`), so a consumer that does not filter
-`model_type` either double-counts or is correct only by accident.
+`int_assessments__dibels_all_assessments`.** Since December 2026 (#6611) its PM
+rows belong to no method: 1 row per published probe, `model_type = 'PM'`, with
+the round the probe fell in (null outside every window), both methods'
+eligibility columns and an unfiltered `rn_highest`. A PM count without a gate
+counts every probe -- the extra probes in a round, probes outside any round,
+probes no method expected, students neither method covers. Nothing fails.
 
-Three consumers broke on this and were fixed on the aimline branch. All three
-failed silently -- no error, no failing test, just multiplied rows:
+The 2 gates, copied into every PM reader:
+
+- Internal: `rn_highest = 1`, `overall_probe_eligible = 'Yes'`, inner join to
+  `int_google_sheets__dibels_expected_assessments` (`assessment_include` and
+  `pm_goal_include` null) on year, region, grade, season, round and measure.
+- Aimline: `rn_highest = 1`, inner join to
+  `int_google_sheets__dibels__expected_assessments_by_levels` (same include
+  filters) on year, region, grade, season, round, measure and
+  `measure_standard_level = overall_aimline_composite_level`.
+
+The readers: `int_assessments__dibels_pm_results_union` (both branches),
+`int_students__dibels_participation_roster` (which counts each method's gated
+probes per round), and both expected-tests intermediates. Each gates in a CTE of
+its own (`internal_probes`, `aimline_probes`, `gated_probes`), joined to the
+sheet at the **probe's** region and grade. Do not fold the gate into the
+expected-tests left joins: those key on the enrolled student's grade and cohort,
+and a gate there drops or keeps different rows than today's counts rest on. The
+gate reads the probe row's own eligibility columns, never the roster's
+`eligibility_key`, for the same reason.
+
+Why not 1 row per method, as before: both methods judge the same probes, and a
+row per method meant every consumer had to filter `model_type` or count twice.
+That bug shipped 3 times on the aimline branch, all silent:
 
 | Consumer                                  | What it had               | Effect                                                            |
 | ----------------------------------------- | ------------------------- | ----------------------------------------------------------------- |
@@ -660,14 +693,11 @@ failed silently -- no error, no failing test, just multiplied rows:
 | `int_assessments__dibels_pm_met_criteria` | nothing                   | 72,970 rows from 17,004 distinct score keys                       |
 | `rpt_gsheets__dibels_pm_goal_setting`     | `period in ('BOY','MOY')` | one coincidence from averaging PM into a benchmark starting score |
 
-Measured precisely rather than estimated: on AY2025 the PM score attach has
-**exactly 2 rows per (year, season, round, measure, student) on 36,507 of 36,507
-groups**, and the roster **2 per (year, grade, season, round, student) on 24,594
-of 24,594**. There is no partial version of this bug -- if a join is unscoped it
-doubles, everywhere.
+(`int_assessments__dibels_pm_met_criteria` and its `_aimline` sibling are now
+the 2 branches of `int_assessments__dibels_pm_results_union`, both disabled.)
 
-**Every remaining consumer is safe for a reason it does not state.** That is the
-part to internalise, because each of these is one refactor from breaking:
+**Every Benchmark consumer is safe for a reason it does not always state.** Each
+is one refactor from breaking:
 
 | How it survives                                                  | Which                                                                                                                                                                                                                                                                                 |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -675,32 +705,23 @@ part to internalise, because each of these is one refactor from breaking:
 | Filters `measure_standard = 'Composite'`, which PM never carries | `int_extracts__student_enrollments_subjects`, `rpt_tableau__mtss_rti`, `rpt_gsheets__mtss_rti`, `rpt_gsheets__kippmiami_payout_roster`                                                                                                                                                |
 | Benchmark seasons never equal PM seasons (`BOY` vs `BOY->MOY`)   | the dashboard's own BM branch, and its composite read                                                                                                                                                                                                                                 |
 
-None of those was left unscoped carelessly -- they predate `model_type`. But
-"correct because a composite filter happens to exclude PM" is not a design, and
+"Correct because a composite filter happens to exclude PM" is not a design, and
 the fix when you touch one is to state the scope, not to rely on the coincidence
 holding.
 
-**How to audit it in one command:**
+**How to audit it in one command** (a PM reader shows `rn_highest`):
 
 ```bash
 cd src/dbt/kipptaf
 for f in $(grep -rl int_assessments__dibels_all_assessments models --include=*.sql \
            | grep -v 'int_assessments__dibels_all_assessments.sql'); do
   printf '%-3s %-3s  %s\n' "$(grep -c assessment_type "$f")" \
-    "$(grep -c model_type "$f")" "${f#models/}"
+    "$(grep -c rn_highest "$f")" "${f#models/}"
 done | sort -k2 -n
 ```
 
-A zero in the second column is not automatically a bug -- check what else scopes
-it -- but it is always worth reading.
-
-**Corollary for the two criteria models:** both read `all_assessments` and both
-name their method (`model_type = 'Internal'`, `model_type = 'Aimline'`), and so
-does `rpt_gsheets__dibels_pm_goal_setting` (`model_type = 'BM'`). Keep it that
-way rather than inferring the method from a column that happens to differ.
-`overall_probe_eligible` would discriminate today -- `'Yes'` on every Internal
-PM row, the composite level on every Aimline one -- until someone changes what
-the aimline branch projects into it.
+A reader with neither is not automatically a bug -- check what else scopes it --
+but it is always worth reading.
 
 ## The Benchmark branch reads one intermediate
 
