@@ -5,7 +5,9 @@ models:
       student athlete, tutoring, home instruction, buckets, and so on), across
       the network's PowerSchool regions. The domain model every kipptaf reader
       uses for PowerSchool program enrollments. Dates are as entered in
-      PowerSchool.
+      PowerSchool. It passes int_powerschool__spenrollments through unchanged so
+      that domain and rpt_ models read programs from the domain layer (A1); do
+      not point readers back at the source model.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

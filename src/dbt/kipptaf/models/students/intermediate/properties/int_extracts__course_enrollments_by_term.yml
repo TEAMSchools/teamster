@@ -39,7 +39,9 @@ models:
             rn: >-
               The business rule for which stint owns a course in a quarter when
               a student holds 2 stints that overlap the section (the later stint
-              wins), not dup-masking.
+              wins). When PowerSchool holds 2 overlapping records for the same
+              section, the pick between them is arbitrary; the SQL comment at
+              the pick names that limit.
     data_tests:
       # grain keyed on student_number, not studentid: studentid is null on
       # every Focus row, so Miami's rows would all collide on a null key.

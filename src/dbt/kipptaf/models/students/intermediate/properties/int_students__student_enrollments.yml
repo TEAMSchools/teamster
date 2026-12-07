@@ -789,7 +789,7 @@ models:
         config:
           meta:
             contains_pii: true
-            source_column: int_powerschool__spenrollments.specprog_name
+            source_column: int_students__program_enrollments.specprog_name
       - name: is_sipps
         data_type: boolean
         description: >-

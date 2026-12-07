@@ -301,3 +301,14 @@ Program end dates therefore leave this change's scope.
 `int_powerschool__bucket_programs`. It passes `exit_date` through unconverted
 and unrenamed, described as entered. No consumer's logic or values change. Ops
 standardizing how program exit dates are entered is tracked separately.
+
+## Revision 2026-12-07: outbound feeds send the literal date
+
+Charlie dropped every day-after add-back that _Outbound feeds_ listed. No
+vendor's documentation was checked for a day-after convention, and DeansList
+already took Miami's literal dates. Illuminate (`09 Leave Date`,
+`12 Leave Date`, `11 Program End Date`), DeansList `student_misc`
+(`school_exitdate`), and the disabled `rpt_gsheets__njsmart_transfer_unverified`
+now send `last_enrolled_date`. Each date moves 1 day earlier for NJ rows. The
+Clever feed keeps a section while `last_enrolled_date >= today`, so a section
+leaves the feed the day after its last day.

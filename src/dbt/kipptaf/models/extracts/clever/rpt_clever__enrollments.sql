@@ -23,11 +23,7 @@ with
             students as s
             on ce.students_student_number = s.student_number
             and ce._dbt_source_project = s._dbt_source_project
-        -- Clever expects the day after the last enrolled day: a section stays
-        -- in the feed through the day after it ends
-        where
-            ce.last_enrolled_date
-            >= date_sub(current_date('{{ var("local_timezone") }}'), interval 1 day)
+        where ce.last_enrolled_date >= current_date('{{ var("local_timezone") }}')
 
         union all
 
