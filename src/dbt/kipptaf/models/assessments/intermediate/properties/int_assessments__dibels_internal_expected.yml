@@ -1,5 +1,5 @@
 models:
-  - name: int_assessments__dibels_internal_expected_tests
+  - name: int_assessments__dibels_internal_expected
     description: >-
       Every internal-method progress monitoring measure a student was expected
       to sit, whether or not they sat it. One row per student, academic year, PM

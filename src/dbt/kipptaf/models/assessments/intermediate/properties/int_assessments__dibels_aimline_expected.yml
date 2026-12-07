@@ -1,5 +1,5 @@
 models:
-  - name: int_assessments__dibels_aimline_expected_tests
+  - name: int_assessments__dibels_aimline_expected
     description: >-
       Every aimline progress monitoring measure a student was expected to sit,
       whether or not they sat it. One row per student, academic year, PM season,

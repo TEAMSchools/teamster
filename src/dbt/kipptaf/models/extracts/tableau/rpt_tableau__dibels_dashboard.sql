@@ -317,7 +317,7 @@ select
     cast(null as string) as aimline_trajectory_category,
     cast(null as string) as aimline_round_category,
 
-from {{ ref("int_assessments__dibels_internal_expected_tests") }} as t
+from {{ ref("int_assessments__dibels_internal_expected") }} as t
 inner join
     {{ ref("int_extracts__student_enrollments_subjects") }} as s
     on t.academic_year = s.academic_year
@@ -480,7 +480,7 @@ select
     t.aimline_trajectory_category,
     t.aimline_round_category,
 
-from {{ ref("int_assessments__dibels_aimline_expected_tests") }} as t
+from {{ ref("int_assessments__dibels_aimline_expected") }} as t
 inner join
     {{ ref("int_extracts__student_enrollments_subjects") }} as s
     on t.academic_year = s.academic_year

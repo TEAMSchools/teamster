@@ -697,7 +697,7 @@ number. Every reader applies a method gate before it counts:
   region, grade, season, round and the probe's
   `overall_aimline_composite_level`.
 
-The results union, the roster and both expected-tests intermediates each apply
+The results union, the roster and both PM expected intermediates each apply
 these gates in a CTE of their own. A PM count without a gate counts every probe,
 including the ones no method kept.
 
@@ -734,11 +734,10 @@ Because the pick needs the SIS grade,
 
 ### Aimline rows come from one intermediate
 
-The dashboard's Aimline rows read
-`int_assessments__dibels_aimline_expected_tests`. It holds one row per student,
-academic year, PM season, round and expected measure standard, whether or not
-the measure was sat. It is a table, built nightly ahead of the dashboard's
-refresh.
+The dashboard's Aimline rows read `int_assessments__dibels_aimline_expected`. It
+holds one row per student, academic year, PM season, round and expected measure
+standard, whether or not the measure was sat. It is a table, built nightly ahead
+of the dashboard's refresh.
 
 It holds the enrollment filter, the cohort gate, the stint pick, the score, the
 aimline verdicts, the round columns and the roster join. The dashboard adds
@@ -757,11 +756,10 @@ work the same way.
 
 ### Internal rows come from one intermediate
 
-The dashboard's Internal rows read
-`int_assessments__dibels_internal_expected_tests`. It holds one row per student,
-academic year, PM season, round and expected measure standard, whether or not
-the measure was sat. It is a table, built nightly ahead of the dashboard's
-refresh.
+The dashboard's Internal rows read `int_assessments__dibels_internal_expected`.
+It holds one row per student, academic year, PM season, round and expected
+measure standard, whether or not the measure was sat. It is a table, built
+nightly ahead of the dashboard's refresh.
 
 It holds the enrollment filter, the PM expectations gate, the stint pick, the
 goal from the frozen PM Goals sheet, the eligibility join on the composite, the

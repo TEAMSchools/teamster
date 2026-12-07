@@ -529,9 +529,9 @@ columns when comparing against a build from before #6611.
 
 The same build matched prod on every reported number: each gated method's probes
 against prod's per-method rows (Internal 63,853, Aimline 61,778), the results
-union against the 2 models it replaced, the roster (170,330), and both
-expected-tests intermediates by fingerprint. The dashboard matched too: 654,042
-rows, 0 differing, at 22:40 UTC.
+union against the 2 models it replaced, the roster (170,330), and both PM
+expected intermediates by fingerprint. The dashboard matched too: 654,042 rows,
+0 differing, at 22:40 UTC.
 
 Getting that dashboard match took 2 corrections, and the next comparison needs
 both. A plain dev-against-prod diff showed 67 and 39 differing Benchmark rows,

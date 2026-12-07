@@ -564,11 +564,11 @@ would then mean either No Aimline Data or a participation gap.
 ## The PM branches each read one intermediate
 
 The dashboard model's Aimline rows read
-`int_assessments__dibels_aimline_expected_tests`. Change Aimline row logic
-there, not in the dashboard model, which only adds student attributes and the
-section's teacher. The Internal rows work the same way, from
-`int_assessments__dibels_internal_expected_tests`: change Internal row logic
-there. The dashboard model holds no gate join and no stint pick of its own.
+`int_assessments__dibels_aimline_expected`. Change Aimline row logic there, not
+in the dashboard model, which only adds student attributes and the section's
+teacher. The Internal rows work the same way, from
+`int_assessments__dibels_internal_expected`: change Internal row logic there.
+The dashboard model holds no gate join and no stint pick of its own.
 
 Things to keep when editing either intermediate:
 
@@ -675,12 +675,12 @@ The 2 gates, copied into every PM reader:
 
 The readers: `int_assessments__dibels_pm_results_union` (both branches),
 `int_students__dibels_participation_roster` (which counts each method's gated
-probes per round), and both expected-tests intermediates. Each gates in a CTE of
+probes per round), and both PM expected intermediates. Each gates in a CTE of
 its own (`internal_probes`, `aimline_probes`, `gated_probes`), joined to the
-sheet at the **probe's** region and grade. Do not fold the gate into the
-expected-tests left joins: those key on the enrolled student's grade and cohort,
-and a gate there drops or keeps different rows than today's counts rest on. The
-gate reads the probe row's own eligibility columns, never the roster's
+sheet at the **probe's** region and grade. Do not fold the gate into the PM
+expected models' left joins: those key on the enrolled student's grade and
+cohort, and a gate there drops or keeps different rows than today's counts rest
+on. The gate reads the probe row's own eligibility columns, never the roster's
 `eligibility_key`, for the same reason.
 
 Why not 1 row per method, as before: both methods judge the same probes, and a
@@ -785,13 +785,13 @@ group with no `location_key`. The warn `relationships` test on
 
 Models in the family read enrollment from different places:
 
-| Model                                             | Enrollment source                                                     |
-| ------------------------------------------------- | --------------------------------------------------------------------- |
-| `rpt_tableau__dibels_dashboard`                   | `int_extracts__student_enrollments_subjects`, a table rebuilt nightly |
-| `int_students__dibels_participation_roster`       | `int_students__student_enrollments`, a view, read live                |
-| `int_assessments__benchmark_expected_tests`       | `int_students__student_enrollments`, read at its 04:00 build          |
-| `int_assessments__dibels_aimline_expected_tests`  | `int_students__student_enrollments`, read at its 04:00 build          |
-| `int_assessments__dibels_internal_expected_tests` | `int_students__student_enrollments`, read at its 04:00 build          |
+| Model                                       | Enrollment source                                                     |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| `rpt_tableau__dibels_dashboard`             | `int_extracts__student_enrollments_subjects`, a table rebuilt nightly |
+| `int_students__dibels_participation_roster` | `int_students__student_enrollments`, a view, read live                |
+| `int_assessments__benchmark_expected_tests` | `int_students__student_enrollments`, read at its 04:00 build          |
+| `int_assessments__dibels_aimline_expected`  | `int_students__student_enrollments`, read at its 04:00 build          |
+| `int_assessments__dibels_internal_expected` | `int_students__student_enrollments`, read at its 04:00 build          |
 
 The spine is built from that same enrollment model through left joins only, with
 no filter on enrollment rows. It reads it through
