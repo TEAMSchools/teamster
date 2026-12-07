@@ -151,7 +151,7 @@ with
             {{ ref("stg_google_sheets__assessments__standard_domains") }} as sd
             on r.response_type_code = sd.standard_code
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as cc
+            {{ ref("int_students__course_enrollments") }} as cc
             on co.studentid = cc.cc_studentid
             and co.yearid = cc.cc_yearid
             and r.subject_area = cc.illuminate_subject_area
@@ -159,7 +159,7 @@ with
             and not cc.is_dropped_section
             and cc.rn_student_year_illuminate_subject_desc = 1
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as ca
+            {{ ref("int_students__course_enrollments") }} as ca
             on r.cc_dcid = ca.cc_dcid
             and r._dbt_source_project = ca._dbt_source_project
         where

@@ -17,8 +17,13 @@ with
     -- day (#4803, #5114). Only Miami stints: NJ attendance already agrees with
     -- its enrollment source.
     focus_stints as (
-        select student_number, entrydate, exitdate, academic_year - 1990 as yearid,
-        from {{ ref("int_students__student_enrollment_union") }}
+        select
+            student_number,
+            entrydate,
+            last_enrolled_date,
+
+            academic_year - 1990 as yearid,
+        from {{ ref("int_students__student_enrollments") }}
         where _dbt_source_project = 'kippmiami'
     ),
 
@@ -49,15 +54,14 @@ with
             -- per #4803); those rows already resolve on the archive date.
             coalesce(fs.entrydate, ps.entrydate) as entrydate,
         from {{ ref("int_powerschool__ps_adaadm_daily_ctod") }} as ps
-        -- Half-open: the union conforms exitdate to the day after the stint's
-        -- last day, and the roster trims each stint to the day before the next
-        -- starts, so one day matches at most one stint.
+        -- The roster trims each stint to the day before the next starts, so
+        -- one day matches at most one stint.
         left join
             focus_stints as fs
             on ps.student_number = fs.student_number
             and ps.yearid = fs.yearid
             and ps.calendardate >= fs.entrydate
-            and ps.calendardate < fs.exitdate
+            and ps.calendardate <= fs.last_enrolled_date
     ),
 
     -- The whole Focus-to-network translation lives here. See "The conform

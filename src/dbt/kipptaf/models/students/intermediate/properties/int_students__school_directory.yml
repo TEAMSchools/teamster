@@ -7,7 +7,7 @@ models:
       disappearing, with no open or close date to maintain and no school that
       never enrolled anyone.
 
-      Two branches. The sis branch reads int_students__student_enrollment_union,
+      Two branches. The sis branch reads int_students__student_enrollments,
       which already resolves the PowerSchool-to-Focus handoff for Miami, so
       every historic and current year comes from one place. The finalsite branch
       adds next year's schools and grade levels, which no student information
@@ -73,7 +73,7 @@ models:
         description: >
           PowerSchool network school number, unique across regions and populated
           on every row. Miami's Focus-era rows carry it too, because
-          int_students__student_enrollment_union resolves Focus schools to their
+          int_students__student_enrollments resolves Focus schools to their
           PowerSchool number, so this one key joins PowerSchool-keyed models
           across every year. Excludes 999999, the graduated-students
           placeholder, which is not a physical school.

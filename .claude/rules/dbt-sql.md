@@ -192,15 +192,19 @@ hide duplicates.
   source `int_` that could carry the rank.
 - Enforced by: review.
 
-#### S13. Half-open intervals for date ranges that touch
+#### S13. Date ranges that share no boundary date use `between`; ranges that do use `>=` and `<`
 
-When ranges can share a boundary date, use `>=` start and `<` end, not
-`between`.
+Enrollment end dates are the literal last enrolled day (`last_enrolled_date`),
+so consecutive stints share no date and `between` matches 1 stint. When ranges
+can share a boundary date (a half-open range whose end is the next start), use
+`>=` start and `<` end, not `between`.
 
-- Why: `between` matches both ranges on the shared date and fans out.
-- Good: `enr.entrydate <= cc.dateenrolled and enr.exitdate > cc.dateenrolled`.
-- Bad: `cc.dateenrolled between enr.entrydate and enr.exitdate` across
-  enrollment stints.
+- Why: `between` matches both ranges on a shared date and fans out; a range that
+  ends on its last day has no shared date.
+- Good: `cc.dateenrolled between enr.entrydate and enr.last_enrolled_date`; for
+  a half-open source, `r.start_date <= d.date and r.end_date > d.date`.
+- Bad: `between r.start_date and r.end_date` where `end_date` is the next
+  range's `start_date`.
 - Enforced by: review.
 
 #### S14. Booleans are `is_` / `has_` columns
@@ -280,7 +284,7 @@ Reviewers, human or Claude, check these and cite the rule ID:
 4. An `rpt_` reads a mart when 1 exists (A2).
 5. Join types are right, with no `full join`; filters sit in `on` or `where`
    correctly (S10, S11, S19).
-6. Date-range joins are half-open where ranges touch (S13).
+6. Date-range joins use `>=` and `<` where ranges share a boundary date (S13).
 7. Nested logic is split into named columns past 1 level (S8, S9).
 8. Comments say only what the line cannot show, and every business-rule literal
    has one (S18, S20).
@@ -433,17 +437,22 @@ validation/profiling goes through BigQuery MCP, not `dbt show`.
 
 ## Date-range joins (S13)
 
-Consecutive student enrollment stints share a boundary date (a stint's
-`exitdate` equals the next stint's `entrydate`), so `between` matches both and
-fans out:
+Enrollment end dates are the literal last enrolled day: a stint ends the day
+before the next one begins, so consecutive stints share no date and `between`
+matches 1 stint:
 
 ```sql
--- wrong: matches both stints on the shared boundary
-and cc.dateenrolled between enr.entrydate and enr.exitdate
+-- right: last_enrolled_date is the last enrolled day, inclusive
+and cc.dateenrolled between enr.entrydate and enr.last_enrolled_date
+```
 
--- right: half-open interval
-and enr.entrydate <= cc.dateenrolled
-and enr.exitdate > cc.dateenrolled
+A source whose range end is the next range's start (a half-open range) shares
+that boundary date, so `between` matches both and fans out. Use `>=` start and
+`<` end:
+
+```sql
+and r.start_date <= d.date_value
+and r.end_date > d.date_value
 ```
 
 `between` is fine — and is the repo norm — for joins to non-overlapping,

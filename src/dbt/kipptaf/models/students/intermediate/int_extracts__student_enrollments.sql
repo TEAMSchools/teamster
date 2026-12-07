@@ -15,18 +15,22 @@ with
             if(
                 school_level = 'ES', school_abbreviation, null
             ) as es_school_abbreviation,
+            -- + 1: the last enrolled day counts
             if(
-                grade_level != 99, date_diff(exitdate, entrydate, day), null
+                grade_level != 99,
+                date_diff(last_enrolled_date, entrydate, day) + 1,
+                null
             ) as days_enrolled,
 
+            -- finished grade 4: enrolled through at least June 1 of the spring
             if(
                 grade_level = 4
-                and extract(month from exitdate) = 6
-                and exitdate < current_date('{{ var("local_timezone") }}'),
+                and last_enrolled_date >= date(academic_year + 1, 6, 1)
+                and last_enrolled_date < current_date('{{ var("local_timezone") }}'),
                 school_abbreviation,
                 null
             ) as es_grad_school_abbreviation,
-        from {{ ref("base_powerschool__student_enrollments") }}
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     windowed as (
@@ -122,7 +126,7 @@ with
                 current_date('{{ var("local_timezone") }}'),
                 date(academic_year + 1, 6, 30)
             ) as as_of_date,
-        from {{ ref("int_powerschool__spenrollments") }}
+        from {{ ref("int_students__program_enrollments") }}
         where specprog_name = 'High School Honors Program'
     ),
 
@@ -377,7 +381,9 @@ select
         false
     ) as is_ada_above_or_at_80_cum_gpa_less_2,
 
-    if(e.exitdate < cal.first_day_school_year, true, false) as is_pre_year_withdrawal,
+    if(
+        e.last_enrolled_date < cal.first_day_school_year, true, false
+    ) as is_pre_year_withdrawal,
 
     e.academic_year = {{ var("current_academic_year") }} as is_current_academic_year,
 
@@ -513,21 +519,21 @@ left join
     and e._dbt_source_project = mt._dbt_source_project
     and mt.rn_territory = 1
 left join
-    {{ ref("int_powerschool__spenrollments") }} as cs
+    {{ ref("int_students__program_enrollments") }} as cs
     on e.studentid = cs.studentid
     and e.academic_year = cs.academic_year
     and e._dbt_source_project = cs._dbt_source_project
     and cs.specprog_name = 'Counseling Services'
     and cs.rn_student_program_year_desc = 1
 left join
-    {{ ref("int_powerschool__spenrollments") }} as ath
+    {{ ref("int_students__program_enrollments") }} as ath
     on e.studentid = ath.studentid
     and e.academic_year = ath.academic_year
     and e._dbt_source_project = ath._dbt_source_project
     and ath.specprog_name = 'Student Athlete'
     and ath.rn_student_program_year_desc = 1
 left join
-    {{ ref("int_powerschool__spenrollments") }} as hi
+    {{ ref("int_students__program_enrollments") }} as hi
     on e.studentid = hi.studentid
     and e.academic_year = hi.academic_year
     and e._dbt_source_project = hi._dbt_source_project

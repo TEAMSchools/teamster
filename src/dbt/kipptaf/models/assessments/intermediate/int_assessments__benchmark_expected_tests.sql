@@ -5,7 +5,7 @@ with
             student_number,
             _dbt_source_project,
             entrydate,
-            exitdate,
+            last_enrolled_date,
             region,
             schoolid,
             grade_level,
@@ -25,7 +25,7 @@ with
             s.academic_year,
             s.student_number,
             s.entrydate,
-            s.exitdate,
+            s.last_enrolled_date,
 
             a.admin_season,
             a.round_number,
@@ -39,8 +39,8 @@ with
             and s.region = a.region
             and s.grade_level = a.grade
             and (
-                a.start_date between s.entrydate and s.exitdate
-                or a.end_date between s.entrydate and s.exitdate
+                a.start_date between s.entrydate and s.last_enrolled_date
+                or a.end_date between s.entrydate and s.last_enrolled_date
             )
             and a.assessment_type = 'Benchmark'
             and a.assessment_include is null
@@ -53,8 +53,6 @@ with
             and b.model_type = 'BM'
     ),
 
-    -- inclusive on exitdate: Focus stores the last enrolled day, PowerSchool
-    -- the first day out; on a shared boundary day the later stint wins below
     stint_anchors as (
         select
             academic_year,
@@ -65,7 +63,9 @@ with
             entrydate,
 
             if(
-                entrydate <= anchor_date and exitdate >= anchor_date, entrydate, null
+                entrydate <= anchor_date and last_enrolled_date >= anchor_date,
+                entrydate,
+                null
             ) as anchor_entrydate,
         from stint_candidates
     ),
@@ -154,8 +154,8 @@ with
             and s.region = a.region
             and s.grade_level = a.grade
             and (
-                a.start_date between s.entrydate and s.exitdate
-                or a.end_date between s.entrydate and s.exitdate
+                a.start_date between s.entrydate and s.last_enrolled_date
+                or a.end_date between s.entrydate and s.last_enrolled_date
             )
             and a.assessment_type = 'Benchmark'
             and a.assessment_include is null

@@ -134,7 +134,7 @@ views:
           - student_section_enrollment_key
           - student_enrollment_key
           - entry_date
-          - exit_date
+          - last_enrolled_date
           - is_dropped_section
           - is_dropped_course
           - lead_teacher_staff_key
@@ -395,7 +395,7 @@ views:
             - student_section_enrollment_key
             - student_enrollment_key
             - entry_date
-            - exit_date
+            - last_enrolled_date
             - grade_level
             - graduation_year
             - year_in_network

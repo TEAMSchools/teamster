@@ -10,7 +10,7 @@ select
     e.student_number as enrollment_student_number,
 from {{ ref("int_assessments__state_nj_scores") }} as a
 left join
-    {{ ref("base_powerschool__student_enrollments") }} as e
+    {{ ref("int_students__student_enrollments") }} as e
     on a.student_number = e.student_number
     and a.academic_year = e.academic_year
     and a._dbt_source_project = e._dbt_source_project

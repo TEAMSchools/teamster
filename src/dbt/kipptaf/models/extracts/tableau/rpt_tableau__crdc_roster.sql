@@ -114,7 +114,7 @@ with
             c.cc_studentid,
             c.students_student_number,
             c.cc_dateenrolled,
-            c.cc_dateleft,
+            c.last_enrolled_date,
 
             c.courses_course_number,
             c.courses_course_name,
@@ -159,12 +159,14 @@ with
 
             if(
                 c.cc_dateenrolled <= '{{ fall_snapshot }}'
-                and c.cc_dateleft >= '{{ fall_snapshot }}',
+                and c.last_enrolled_date >= '{{ fall_snapshot }}',
                 true,
                 false
             ) as is_oct_01_course,
 
-            if(c.cc_dateleft >= c.terms_lastday, true, false) as is_last_day_course,
+            if(
+                c.last_enrolled_date >= c.terms_lastday, true, false
+            ) as is_last_day_course,
 
             if(g.grade like 'F%', false, true) as passed_course,
 
@@ -198,7 +200,7 @@ with
             studentid,
             null as students_student_number,
             null as cc_dateenrolled,
-            null as cc_dateleft,
+            null as last_enrolled_date,
 
             course_number,
             course_name,

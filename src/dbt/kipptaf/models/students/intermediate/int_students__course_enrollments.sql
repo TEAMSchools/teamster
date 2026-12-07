@@ -39,11 +39,14 @@ with
             csc.standard_course_name,
             csc.core_subject,
 
-            -- PowerSchool has no separate departure date: cc_dateleft is the
-            -- actual leave date when the student left and the term end plus a
-            -- day while the enrollment is open. It is therefore already the
-            -- neutral concept, and is non-null on all 751,359 rows since 2004.
-            a.cc_dateleft as exit_date,
+            -- PowerSchool's dateleft is the first day not enrolled, except that
+            -- since AY2024 many full-term sections end on the term's last day
+            -- itself; those count as enrolled through the term
+            if(
+                a.cc_dateleft = a.terms_lastday,
+                a.terms_lastday,
+                date_sub(a.cc_dateleft, interval 1 day)
+            ) as last_enrolled_date,
 
             {{ extract_region("a") }} as region,
 
@@ -110,17 +113,10 @@ with
             -- Term dates, not event dates -- see the column descriptions. A
             -- future-term row therefore carries a future date. #5002
             s.start_date as cc_dateenrolled,
-            -- Focus end dates are the last day enrolled; PowerSchool's are the
-            -- first day not enrolled. Shift Focus onto PowerSchool's convention.
-            date_add(s.end_date, interval 1 day) as cc_dateleft,
             s.course_period_short_name as cc_section_number,
             s.teacher_id as cc_teacherid,
             s.is_dropped as is_dropped_section,
-
-            -- The Focus package resolves the seat's last day from the drop, the
-            -- term end and the withdrawal; shift it to PowerSchool's day-after
-            -- convention rather than back-filling cc_dateleft. #5043
-            date_add(s.effective_end_date, interval 1 day) as exit_date,
+            s.effective_end_date as last_enrolled_date,
             st.student_number as students_student_number,
             loc.powerschool_school_id as sections_schoolid,
             loc.powerschool_school_id as cc_schoolid,
@@ -207,7 +203,7 @@ with
                     students_student_number,
                     cc_academic_year,
                     cc_course_number
-                order by cc_dateenrolled desc, exit_date desc, cc_dcid asc
+                order by cc_dateenrolled desc, last_enrolled_date desc, cc_dcid asc
             ) as rn_course_number_year,
 
             row_number() over (
@@ -219,7 +215,7 @@ with
                 order by
                     is_dropped_section asc,
                     cc_dateenrolled desc,
-                    exit_date desc,
+                    last_enrolled_date desc,
                     cc_dcid asc
             ) as rn_student_year_illuminate_subject_desc,
         from focus_conformed
@@ -237,7 +233,6 @@ with
             cc_studyear,
             cc_termid,
             cc_dateenrolled,
-            cc_dateleft,
             cc_course_number,
             cc_teacherid,
             cc_currentabsences,
@@ -467,7 +462,7 @@ with
             discipline,
             standard_course_name,
             core_subject,
-            exit_date,
+            last_enrolled_date,
             region,
             courses_credittype,
             is_ap_course,
@@ -490,7 +485,6 @@ with
             cast(null as int64) as cc_studyear,
             cast(null as int64) as cc_termid,
             cc_dateenrolled,
-            cc_dateleft,
             cc_course_number,
             cc_teacherid,
             cast(null as int64) as cc_currentabsences,
@@ -720,7 +714,7 @@ with
             cast(null as string) as discipline,
             standard_course_name,
             core_subject,
-            exit_date,
+            last_enrolled_date,
             region,
             cast(null as string) as courses_credittype,
             is_ap_course,
@@ -758,7 +752,6 @@ select
     cc_studyear,
     cc_termid,
     cc_dateenrolled,
-    cc_dateleft,
     cc_course_number,
     cc_teacherid,
     cc_currentabsences,
@@ -988,7 +981,7 @@ select
     discipline,
     standard_course_name,
     core_subject,
-    exit_date,
+    last_enrolled_date,
     region,
     courses_credittype,
     is_ap_course,

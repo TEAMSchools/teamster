@@ -16,7 +16,7 @@
 -- to PowerSchool here.
 select distinct
     cc_academic_year, cc_course_number, courses_course_name, ap_course_subject,
-from {{ ref("base_powerschool__course_enrollments") }}
+from {{ ref("int_students__course_enrollments") }}
 where
     cc_academic_year >= 2024
     and regexp_contains(courses_course_name, r'\bAP\b')
@@ -29,10 +29,10 @@ order by
     -- fix), follow up with:
     --
     -- select distinct _dbt_source_relation, cc_schoolid
-    -- from `teamster-332318`.kipptaf_powerschool.base_powerschool__course_enrollments
+    -- from `teamster-332318`.kipptaf_students.int_students__course_enrollments
     -- where cc_academic_year = <flagged_year>
     -- and cc_course_number = '<flagged_course_number>'
     --
     -- then resolve cc_schoolid to a school name via
-    -- kipptaf_powerschool.base_powerschool__student_enrollments
+    -- kipptaf_students.int_students__student_enrollments
     -- (schoolid/school_name columns, same academic_year).

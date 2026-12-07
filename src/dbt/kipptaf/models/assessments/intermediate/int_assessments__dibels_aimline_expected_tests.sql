@@ -5,7 +5,7 @@ with
             student_number,
             _dbt_source_project,
             entrydate,
-            exitdate,
+            last_enrolled_date,
             region,
             schoolid,
             grade_level,
@@ -25,7 +25,7 @@ with
             s.academic_year,
             s.student_number,
             s.entrydate,
-            s.exitdate,
+            s.last_enrolled_date,
 
             e.admin_season,
             e.round_number,
@@ -47,8 +47,8 @@ with
             and r.matching_season = e.admin_season
             and r.overall_aimline_composite_level = e.measure_standard_level
             and (
-                e.start_date between s.entrydate and s.exitdate
-                or e.end_date between s.entrydate and s.exitdate
+                e.start_date between s.entrydate and s.last_enrolled_date
+                or e.end_date between s.entrydate and s.last_enrolled_date
             )
             and e.assessment_include is null
             and e.pm_goal_include is null
@@ -62,8 +62,6 @@ with
             and a.model_type = 'Aimline'
     ),
 
-    -- inclusive on exitdate: Focus stores the last enrolled day, PowerSchool
-    -- the first day out; on a shared boundary day the later stint wins below
     stint_anchors as (
         select
             academic_year,
@@ -74,7 +72,9 @@ with
             entrydate,
 
             if(
-                entrydate <= anchor_date and exitdate >= anchor_date, entrydate, null
+                entrydate <= anchor_date and last_enrolled_date >= anchor_date,
+                entrydate,
+                null
             ) as anchor_entrydate,
         from stint_candidates
     ),
@@ -277,8 +277,8 @@ with
             and r.matching_season = e.admin_season
             and r.overall_aimline_composite_level = e.measure_standard_level
             and (
-                e.start_date between s.entrydate and s.exitdate
-                or e.end_date between s.entrydate and s.exitdate
+                e.start_date between s.entrydate and s.last_enrolled_date
+                or e.end_date between s.entrydate and s.last_enrolled_date
             )
             and e.assessment_include is null
             and e.pm_goal_include is null

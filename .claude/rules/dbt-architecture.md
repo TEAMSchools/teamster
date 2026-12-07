@@ -123,9 +123,12 @@ adding a sibling.
   `dbt_utils.deduplicate`, `qualify row_number()`, or a `row_number()` alias the
   model filters to `= 1`. That includes an edit inside a pick an older model
   already has. A pick that is the business rule (latest test per student)
-  declares `standard_exempt: {A5: {<pick>: <reason>}}`, naming each pick's alias
-  (or `dbt_utils.deduplicate`). It covers every pick under that alias; a pick
-  added later under another alias still fails.
+  declares `standard_exempt: {A5: {<pick>: {reason: <reason>, sha: <sha>}}}`,
+  naming the pick's alias (or `dbt_utils.deduplicate`) and pinning a hash of its
+  code, which the check prints. The exemption holds only while the pick's code
+  matches the hash, whitespace aside. Any later edit to the pick, a column
+  rename included, fails again until its author re-reads the pick and pins the
+  new hash, so the reviewer sees each change to a pick.
 
 #### A6. Long in the core, wide at the edge
 
