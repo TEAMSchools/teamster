@@ -13,8 +13,8 @@ with
             `start_date`,
             end_date,
 
-            -- 'BM' rather than 'Benchmark', so this joins
-            -- int_assessments__dibels_all_assessments model_type directly
+            -- 'BM' rather than 'Benchmark', so this joins the Benchmark rows of
+            -- int_assessments__dibels_all_assessments on model_type
             if(assessment_type = 'PM', 'Internal', 'BM') as model_type,
 
             -- see student_expectations below. Benchmark is not eligibility-gated,
@@ -142,6 +142,84 @@ with
         cross join expectation_keys as k
     ),
 
+    -- each PM method's gate over the probe rows: the round's best probe per
+    -- measure, on a measure that method's expectation sheet lists, for a
+    -- student the method covers
+    gated_probes as (
+        select
+            a.academic_year,
+            a.region,
+            a.student_number,
+            a.assessment_grade_int,
+            a.period,
+            a.round_number,
+
+            'Internal' as model_type,
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
+        inner join
+            {{ ref("int_google_sheets__dibels_expected_assessments") }} as x
+            on a.academic_year = x.academic_year
+            and a.region = x.region
+            and a.assessment_grade_int = x.grade
+            and a.period = x.admin_season
+            and a.round_number = x.round_number
+            and a.measure_standard = x.expected_measure_standard
+            and x.assessment_include is null
+            and x.pm_goal_include is null
+        where
+            a.assessment_type = 'PM'
+            and a.rn_highest = 1
+            and a.overall_probe_eligible = 'Yes'
+
+        union all
+
+        select
+            a.academic_year,
+            a.region,
+            a.student_number,
+            a.assessment_grade_int,
+            a.period,
+            a.round_number,
+
+            'Aimline' as model_type,
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
+        inner join
+            {{ ref("int_google_sheets__dibels__expected_assessments_by_levels") }} as x
+            on a.academic_year = x.academic_year
+            and a.region = x.region
+            and a.assessment_grade_int = x.grade
+            and a.period = x.admin_season
+            and a.round_number = x.round_number
+            and a.measure_standard = x.expected_measure_standard
+            and a.overall_aimline_composite_level = x.measure_standard_level
+            and x.assessment_include is null
+            and x.pm_goal_include is null
+        where a.assessment_type = 'PM' and a.rn_highest = 1
+    ),
+
+    -- tested measures per student, round and PM method
+    pm_actual_counts as (
+        select
+            academic_year,
+            region,
+            student_number,
+            assessment_grade_int,
+            `period`,
+            round_number,
+            model_type,
+
+            count(*) as actual_row_count,
+        from gated_probes
+        group by
+            academic_year,
+            region,
+            student_number,
+            assessment_grade_int,
+            `period`,
+            round_number,
+            model_type
+    ),
+
     roster_enrollment_dates as (
         select
             e.academic_year,
@@ -156,14 +234,16 @@ with
             s.enroll_status,
             s.grade_level,
 
-            coalesce(a.actual_row_count, 0) as actual_row_count,
+            coalesce(a.actual_row_count, c.actual_row_count, 0) as actual_row_count,
 
             -- the composite fallbacks only ever fire on a Benchmark row, since a
             -- PM row's admin_season is BOY->MOY or MOY->EOY. A student can hold a
             -- composite without having sat every measure, and that still counts
             -- as completing the benchmark round.
             case
-                when e.expected_row_count = a.actual_row_count
+                when
+                    e.expected_row_count
+                    = coalesce(a.actual_row_count, c.actual_row_count)
                 then true
                 when e.admin_season = 'BOY' and a.boy_composite != 'No data'
                 then true
@@ -213,6 +293,17 @@ with
             and s.region = a.region
             and s.student_number = a.student_number
             and s.grade_level = a.assessment_grade_int
+        -- PM rows of all_assessments carry no count; the PM methods' come from
+        -- their gates
+        left join
+            pm_actual_counts as c
+            on e.admin_season = c.period
+            and e.round_number = c.round_number
+            and e.model_type = c.model_type
+            and s.academic_year = c.academic_year
+            and s.region = c.region
+            and s.student_number = c.student_number
+            and s.grade_level = c.assessment_grade_int
     )
 
 select

@@ -723,6 +723,21 @@ unit_tests:
           - <<: *expected
             expected_measure_standard: Maze
             benchmark_goal: 10
+      # the internal gate's sheet; empty, so only Aimline rows return
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as academic_year,
+              cast(null as string) as region,
+              cast(null as int64) as grade,
+              cast(null as string) as admin_season,
+              cast(null as int64) as round_number,
+              cast(null as string) as expected_measure_standard,
+              cast(null as bool) as assessment_include,
+              cast(null as bool) as pm_goal_include,
+          from unnest([1])
+          where false
       - input: ref("int_assessments__dibels_all_assessments")
         rows:
           - &score
@@ -732,9 +747,10 @@ unit_tests:
             assessment_grade_int: 3
             period: BOY->MOY
             round_number: 2
-            overall_probe_eligible: Below Benchmark
+            overall_aimline_composite_level: Below Benchmark
             assessment_type: PM
-            model_type: Aimline
+            model_type: PM
+            rn_highest: 1
             student_number: 1001
             measure_standard: Reading Fluency (ORF)
             measure_name_code: ORF

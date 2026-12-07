@@ -1,4 +1,23 @@
 with
+    -- the aimline method gate: each round's best probe per measure, on a
+    -- measure the by-levels sheet lists for the student's composite level
+    aimline_probes as (
+        select a.*,
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
+        inner join
+            {{ ref("int_google_sheets__dibels__expected_assessments_by_levels") }} as x
+            on a.academic_year = x.academic_year
+            and a.region = x.region
+            and a.assessment_grade_int = x.grade
+            and a.period = x.admin_season
+            and a.round_number = x.round_number
+            and a.measure_standard = x.expected_measure_standard
+            and a.overall_aimline_composite_level = x.measure_standard_level
+            and x.assessment_include is null
+            and x.pm_goal_include is null
+        where a.assessment_type = 'PM' and a.rn_highest = 1
+    ),
+
     enrollments as (
         select
             academic_year,
@@ -53,13 +72,12 @@ with
             and e.assessment_include is null
             and e.pm_goal_include is null
         left join
-            {{ ref("int_assessments__dibels_all_assessments") }} as a
+            aimline_probes as a
             on e.academic_year = a.academic_year
             and e.admin_season = a.period
             and e.round_number = a.round_number
             and e.expected_measure_standard = a.measure_standard
             and s.student_number = a.student_number
-            and a.model_type = 'Aimline'
     ),
 
     stint_anchors as (
@@ -291,13 +309,12 @@ with
             and e.round_number = p.round_number
             and e.expected_measure_standard = p.expected_measure_standard
         left join
-            {{ ref("int_assessments__dibels_all_assessments") }} as a
+            aimline_probes as a
             on e.academic_year = a.academic_year
             and e.admin_season = a.period
             and e.round_number = a.round_number
             and e.expected_measure_standard = a.measure_standard
             and s.student_number = a.student_number
-            and a.model_type = 'Aimline'
         left join
             {{ ref("int_assessments__dibels_pm_results_union") }} as pm
             on e.academic_year = pm.academic_year

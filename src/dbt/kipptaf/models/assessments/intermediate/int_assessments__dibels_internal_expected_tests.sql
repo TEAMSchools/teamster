@@ -1,4 +1,25 @@
 with
+    -- the internal method gate: each round's best probe per measure, for a
+    -- probe-eligible student, on a measure the internal expectation sheet lists
+    internal_probes as (
+        select a.*,
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
+        inner join
+            {{ ref("int_google_sheets__dibels_expected_assessments") }} as x
+            on a.academic_year = x.academic_year
+            and a.region = x.region
+            and a.assessment_grade_int = x.grade
+            and a.period = x.admin_season
+            and a.round_number = x.round_number
+            and a.measure_standard = x.expected_measure_standard
+            and x.assessment_include is null
+            and x.pm_goal_include is null
+        where
+            a.assessment_type = 'PM'
+            and a.rn_highest = 1
+            and a.overall_probe_eligible = 'Yes'
+    ),
+
     enrollments as (
         select
             academic_year,
@@ -44,13 +65,12 @@ with
             )
             and e.pm_goal_include is null
         left join
-            {{ ref("int_assessments__dibels_all_assessments") }} as a
+            internal_probes as a
             on e.academic_year = a.academic_year
             and e.admin_season = a.period
             and e.round_number = a.round_number
             and e.expected_measure_standard = a.measure_standard
             and s.student_number = a.student_number
-            and a.model_type = 'Internal'
     ),
 
     stint_anchors as (
@@ -263,13 +283,12 @@ with
             and r.measure_standard = 'Composite'
             and r.overall_probe_eligible = 'Yes'
         left join
-            {{ ref("int_assessments__dibels_all_assessments") }} as a
+            internal_probes as a
             on e.academic_year = a.academic_year
             and e.admin_season = a.period
             and e.round_number = a.round_number
             and e.expected_measure_standard = a.measure_standard
             and s.student_number = a.student_number
-            and a.model_type = 'Internal'
         left join
             {{ ref("int_assessments__dibels_pm_results_union") }} as pm
             on e.academic_year = pm.academic_year

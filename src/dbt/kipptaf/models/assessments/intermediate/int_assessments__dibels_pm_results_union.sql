@@ -1,4 +1,44 @@
 with
+    -- the internal method gate: each round's best probe per measure, for a
+    -- probe-eligible student, on a measure the internal expectation sheet lists
+    internal_probes as (
+        select a.*,
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
+        inner join
+            {{ ref("int_google_sheets__dibels_expected_assessments") }} as x
+            on a.academic_year = x.academic_year
+            and a.region = x.region
+            and a.assessment_grade_int = x.grade
+            and a.period = x.admin_season
+            and a.round_number = x.round_number
+            and a.measure_standard = x.expected_measure_standard
+            and x.assessment_include is null
+            and x.pm_goal_include is null
+        where
+            a.assessment_type = 'PM'
+            and a.rn_highest = 1
+            and a.overall_probe_eligible = 'Yes'
+    ),
+
+    -- the aimline method gate: each round's best probe per measure, on a
+    -- measure the by-levels sheet lists for the student's composite level
+    aimline_probes as (
+        select a.*,
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
+        inner join
+            {{ ref("int_google_sheets__dibels__expected_assessments_by_levels") }} as x
+            on a.academic_year = x.academic_year
+            and a.region = x.region
+            and a.assessment_grade_int = x.grade
+            and a.period = x.admin_season
+            and a.round_number = x.round_number
+            and a.measure_standard = x.expected_measure_standard
+            and a.overall_aimline_composite_level = x.measure_standard_level
+            and x.assessment_include is null
+            and x.pm_goal_include is null
+        where a.assessment_type = 'PM' and a.rn_highest = 1
+    ),
+
     met_standard_goal as (
         select
             g.academic_year,
@@ -30,15 +70,13 @@ with
 
         from {{ ref("stg_google_sheets__dibels_pm_goals") }} as g
         inner join
-            {{ ref("int_assessments__dibels_all_assessments") }} as a
+            internal_probes as a
             on g.academic_year = a.academic_year
             and g.region = a.region
             and g.assessment_grade_int = a.assessment_grade_int
             and g.admin_season = a.period
             and g.round_number = a.round_number
             and g.measure_standard = a.measure_standard
-            and a.assessment_type = 'PM'
-            and a.overall_probe_eligible = 'Yes'
         inner join
             {{ ref("int_students__dibels_participation_roster") }} as p
             on a.academic_year = p.academic_year
@@ -47,13 +85,9 @@ with
             and a.assessment_grade_int = p.grade_level
             and a.period = p.admin_season
             and a.round_number = p.round_number
-            and a.model_type = p.model_type
-        -- this model evaluates the internal method only: cumulative_growth_words
-        -- comes from the custom goals sheet, which has no aimline equivalent.
-        -- Both filters are load-bearing -- the roster and all_assessments each
-        -- carry a row per method now, so without them a student's Internal and
-        -- Aimline rows match each other.
-        where g.pm_goal_include is null and a.model_type = 'Internal'
+            -- the roster carries a row per method
+            and p.model_type = 'Internal'
+        where g.pm_goal_include is null
     ),
 
     met_measure_code_goal as (
@@ -259,7 +293,7 @@ with
             a.aimline_value_by_date,
             a.met_measure_standard_goal,
             a.period as admin_season,
-            a.overall_probe_eligible as measure_standard_level,
+            a.overall_aimline_composite_level as measure_standard_level,
 
             e.pm_goal_criteria,
             e.start_date,
@@ -270,7 +304,7 @@ with
             p.completed_test_round,
             p.completed_test_round_int,
 
-        from {{ ref("int_assessments__dibels_all_assessments") }} as a
+        from aimline_probes as a
         inner join
             expected_rounds as e
             on a.academic_year = e.academic_year
@@ -279,7 +313,7 @@ with
             and a.period = e.admin_season
             and a.round_number = e.round_number
             and a.measure_standard = e.expected_measure_standard
-            and a.overall_probe_eligible = e.measure_standard_level
+            and a.overall_aimline_composite_level = e.measure_standard_level
         inner join
             {{ ref("int_students__dibels_participation_roster") }} as p
             on a.academic_year = p.academic_year
@@ -288,8 +322,7 @@ with
             and a.assessment_grade_int = p.grade_level
             and a.period = p.admin_season
             and a.round_number = p.round_number
-            and a.model_type = p.model_type
-        where a.assessment_type = 'PM' and a.model_type = 'Aimline'
+            and p.model_type = 'Aimline'
     ),
 
     with_previous as (
