@@ -530,7 +530,27 @@ columns when comparing against a build from before #6611.
 The same build matched prod on every reported number: each gated method's probes
 against prod's per-method rows (Internal 63,853, Aimline 61,778), the results
 union against the 2 models it replaced, the roster (170,330), and both
-expected-tests intermediates by fingerprint.
+expected-tests intermediates by fingerprint. The dashboard matched too: 654,042
+rows, 0 differing, at 22:40 UTC.
+
+Getting that dashboard match took 2 corrections, and the next comparison needs
+both. A plain dev-against-prod diff showed 67 and 39 differing Benchmark rows,
+and none of them came from the change. Prod's
+`int_assessments__benchmark_expected_tests` and
+`int_extracts__student_enrollments_subjects` are tables that were built before
+their upstreams refreshed, while the dev build read the fresh upstreams.
+
+- Compare against prod's stored view SQL
+  (`INFORMATION_SCHEMA.VIEWS.view_definition` of
+  `rpt_tableau__dibels_dashboard`) instead of the prod view's rows. Replace each
+  stale table in that SQL with the model's own compiled SQL, its refs pointed at
+  prod schemas, so both sides read the same live upstreams.
+- Rebuild dev and run the comparison in 1 command. Prod rebuilt the benchmark
+  summary 2 minutes after a dev build, and that alone moved 14 rows.
+
+Select from `int_amplify__mclass__pm_student_summary` down, not from
+`all_assessments`. With `--favor-state`, an unselected changed upstream resolves
+to prod's old copy, and the build fails on a missing column.
 
 A PM count well above the best-in-round column above means the reader skipped
 its method gate (`model-architecture.md` -> PM rows are 1 per probe).
