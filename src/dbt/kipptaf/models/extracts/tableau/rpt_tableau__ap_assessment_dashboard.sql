@@ -78,7 +78,8 @@ select
     e.grade_level,
     e.enroll_status,
     e.entrydate,
-    e.last_enrolled_date,
+    -- the workbook field keeps its old name; the value is the last enrolled day
+    e.last_enrolled_date as exitdate,
     e.cohort,
     e.advisory,
     e.is_enrolled_recent,
@@ -93,7 +94,7 @@ select
     sub.subject_code,
 
     s.cc_dateenrolled as ap_date_enrolled,
-    s.last_enrolled_date as ap_last_enrolled_date,
+    s.last_enrolled_date as ap_date_left,
     s.sections_external_expression as ap_course_section,
     s.teacher_lastfirst as ap_teacher_name,
     s.ap_course_subject,

@@ -59,7 +59,7 @@ models:
         description: >
           The date the student enrolled in school for the current enrollment.
           Indexed.
-      - name: last_enrolled_date
+      - name: exitdate
         data_type: date
         description: >-
           Last day the student was enrolled in the stint, inclusive.
@@ -103,7 +103,7 @@ models:
       - name: ap_date_enrolled
         data_type: date
         description: Date the student enrolled in the AP course section.
-      - name: ap_last_enrolled_date
+      - name: ap_date_left
         data_type: date
         description: >-
           The last day the student is enrolled in the AP course section: the
