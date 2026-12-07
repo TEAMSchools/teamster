@@ -322,6 +322,9 @@ models:
           at the probe's grade. The aimline gate matches it to the by-levels
           sheet's measure_standard_level, so At/Above and a null match no round.
           Null on Benchmark rows.
+        config:
+          meta:
+            contains_pii: true
       - name: is_latest_in_year
         data_type: boolean
         description:

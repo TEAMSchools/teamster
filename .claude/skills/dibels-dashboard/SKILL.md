@@ -75,7 +75,9 @@ than an error.
 
 1. **`assessment_type = 'PM'` is not a filter on its own.** It spans both
    methods, so any PM count must also filter `model_type`, or it double-counts.
-   See [references/model-architecture.md](references/model-architecture.md).
+   The exception is `int_assessments__dibels_all_assessments`: its PM rows are 1
+   per probe with `model_type = 'PM'`, so apply the method's gate there. See
+   [references/model-architecture.md](references/model-architecture.md).
 2. **Slice on the `expected_*` columns, never on a scores-side column.**
    Filtering on a scores-side column silently drops the students who were never
    tested, which is usually the population the question is about. Same file.

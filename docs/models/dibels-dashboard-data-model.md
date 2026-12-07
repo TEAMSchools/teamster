@@ -146,7 +146,11 @@ and results from both sit side by side in the dashboard.
   it.
 - `model_type`: which method a row belongs to, `BM`, `Internal` or `Aimline`.
   Every PM student appears once per method, so any PM count must filter
-  `model_type`. `assessment_type = 'PM'` covers both methods.
+  `model_type`. `assessment_type = 'PM'` covers both methods. That holds for the
+  roster, the results union and the dashboard.
+  `int_assessments__dibels_all_assessments` PM rows are 1 per probe and carry
+  `model_type = 'PM'`: apply a method's gate there instead of filtering
+  `model_type`.
 - Probe-eligible: a student whose composite on the benchmark that opens the
   season was Below or Well Below Benchmark. Only probe-eligible students are
   held to PM goals.

@@ -214,10 +214,16 @@ models:
           measure_test_status on rpt_tableau__dibels_dashboard, the only
           relation with a row per expected measure. See round_test_status on the
           roster for the three-state round version academics use."
+        config:
+          meta:
+            contains_pii: true
       - name: completed_test_round_int
         data_type: int64
         description:
           completed_test_round as 1/0, for aggregation in the BI layer.
+        config:
+          meta:
+            contains_pii: true
       - name: met_measure_standard_goal
         data_type: int64
         description:
@@ -228,6 +234,9 @@ models:
           and the rollups above treat it as unknown. This is the one stage that
           differs from the internal sibling, where the equivalent column
           compares a score to a cohort target."
+        config:
+          meta:
+            contains_pii: true
       - name: met_admin_benchmark_goal
         data_type: int64
         description:
@@ -253,6 +262,9 @@ models:
           measure at that grade, which does not occur in the rows this model
           keeps but is guarded because `if(score >= null, 1, 0)` would otherwise
           return 0 and report a missing standard as a failure."
+        config:
+          meta:
+            contains_pii: true
       - name: met_admin_benchmark_goal_unpadded
         data_type: int64
         description:
@@ -270,6 +282,9 @@ models:
           on every row whose score falls inside the 3-word buffer, where
           met_admin_benchmark_goal reads 0. That is a reporting decision for
           T&L, not an implementation detail.
+        config:
+          meta:
+            contains_pii: true
       - name: met_measure_name_code_goal
         data_type: int64
         description:
@@ -284,6 +299,9 @@ models:
           no published verdict. This is what makes met ORF require both Reading
           Fluency and Reading Accuracy, and a miss settles the code however many
           of its standards are unpublished."
+        config:
+          meta:
+            contains_pii: true
       - name: met_pm_round_criteria
         data_type: int64
         description:
@@ -293,6 +311,9 @@ models:
           met_measure_name_code_goal, combined by pm_goal_criteria — the minimum
           across codes under AND, the maximum otherwise — with null where the
           criteria cannot be settled from the verdicts that were published."
+        config:
+          meta:
+            contains_pii: true
       - name: met_pm_round_overall_criteria
         data_type: int64
         description:
@@ -313,6 +334,9 @@ models:
           only when the student was also tested on everything it expected. An
           unresolved round reports 0 here, which is why pm_round_status exists
           alongside it — this column cannot distinguish a miss from an unknown."
+        config:
+          meta:
+            contains_pii: true
       - name: measure_standard_goal_status
         data_type: string
         description:
@@ -493,6 +517,9 @@ models:
           Meeting Aimline when met_pm_round_overall_criteria is 1 (every code
           met under AND, one under OR), No Aimline Data when the criteria cannot
           be settled from the published verdicts, and Below Aimline otherwise.'
+        config:
+          meta:
+            contains_pii: true
       - name: measure_standard_level
         data_type: string
         description:
@@ -566,6 +593,9 @@ models:
           within the season. Where the student has no row for that round, falls
           back to their most recent sat round's verdict. Carried so a reader can
           audit missed_aimline_consecutive rather than trust it.
+        config:
+          meta:
+            contains_pii: true
       - name: aimline_category
         data_type: string
         description:
@@ -600,6 +630,9 @@ models:
           folded into T&L's benchmark-wins rule above. That rule is about a
           student who missed a known aimline, and these rows have no aimline to
           miss."
+        config:
+          meta:
+            contains_pii: true
       - name: missed_aimline_consecutive
         data_type: int64
         description:
@@ -616,6 +649,9 @@ models:
           unpublished verdict in either round gives no streak, which makes this
           a floor on the real figure rather than an estimate of it. T&L dropped
           the three-in-a-row variant.
+        config:
+          meta:
+            contains_pii: true
       - name: measure_name_code_aimline_benchmark_status
         data_type: string
         description:
@@ -678,6 +714,9 @@ models:
           down to Below Aimline. A student who sat nothing in the round has no
           row here, and the reporting extract names those Not Tested, exactly as
           it does for aimline_category.
+        config:
+          meta:
+            contains_pii: true
 unit_tests:
   - name: int_assessments__dibels_pm_results_union__aimline_partial_round_scores_sat_measures
     description: >-
