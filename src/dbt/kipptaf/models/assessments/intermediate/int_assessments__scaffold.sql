@@ -97,7 +97,10 @@ with
             on a.student_number = ce.student_number
             and a.region = ce.region
             and a.subject_area = ce.subject_area
-            and a.administered_at between ce.cc_dateenrolled and ce.last_enrolled_date
+            -- TODO(#6576): 1-day grace past the last enrolled day while PowerSchool
+            -- still records some section ends as the last day attended
+            and a.administered_at
+            between ce.cc_dateenrolled and ce.section_window_end_date
             and not ce.is_advanced_math_student
 
         union all
@@ -135,7 +138,10 @@ with
             {{ ref("int_assessments__course_enrollments") }} as ce
             on a.subject_area = ce.subject_area
             and a.region = ce.region
-            and a.administered_at between ce.cc_dateenrolled and ce.last_enrolled_date
+            -- TODO(#6576): 1-day grace past the last enrolled day while PowerSchool
+            -- still records some section ends as the last day attended
+            and a.administered_at
+            between ce.cc_dateenrolled and ce.section_window_end_date
         inner join
             {{ ref("stg_illuminate__public__students") }} as s
             on ce.student_number = s.local_student_id

@@ -47,12 +47,14 @@ with
         left join
             {{ ref("int_powerschool__gpa_term") }} as gpa
             on co.studentid = gpa.studentid
+            and co.schoolid = gpa.schoolid
             and co.yearid = gpa.yearid
             and co._dbt_source_project = gpa._dbt_source_project
             and rt.name = gpa.term_name
         left join
             {{ ref("int_powerschool__final_grades_rollup") }} as ps
             on co.studentid = ps.studentid
+            and co.schoolid = ps.schoolid
             and co.academic_year = ps.academic_year
             and co._dbt_source_project = ps._dbt_source_project
             and rt.name = ps.storecode
@@ -66,6 +68,7 @@ inner join
     and co.academic_year = sp.academic_year
     and co._dbt_source_project = sp._dbt_source_project
     and sp.is_current
+    and sp.rn_student_program_year_current = 1
     and sp.specprog_name in (
         'Counseling Services',
         'Home Instruction',

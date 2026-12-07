@@ -46,7 +46,7 @@ with
             -- the benchmark season this round aims at, matching prod
             if(r.matching_season = 'BOY->MOY', 'MOY', 'EOY') as matching_season,
 
-        from {{ ref("int_amplify__benchmark_student_summary") }} as r
+        from {{ ref("int_assessments__dibels_benchmark_student_summary") }} as r
         inner join
             {{ ref("int_google_sheets__dibels_expected_assessments") }} as e
             on r.academic_year = e.academic_year
@@ -65,14 +65,14 @@ with
             and e.expected_measure_standard = p.measure
             and e.admin_season = p.pm_period
             and r.student_number = p.student_primary_id
+            -- probes count at the grade of the Benchmark sitting kept
+            and r.assessment_grade = p.assessment_grade
             and p.device_date between e.start_date and e.end_date
         -- EOY opens no PM season
         where
             r.period != 'EOY'
             and r.overall_probe_eligible = 'Yes'
             and r.rn_pm_eligibility = 1
-            and p.enrollment_grade = p.assessment_grade
-            and p.assessment_grade is not null
 
         union all
 
@@ -127,7 +127,7 @@ with
 
             if(r.matching_season = 'BOY->MOY', 'MOY', 'EOY') as matching_season,
 
-        from {{ ref("int_amplify__benchmark_student_summary") }} as r
+        from {{ ref("int_assessments__dibels_benchmark_student_summary") }} as r
         inner join
             {{ ref("int_google_sheets__dibels__expected_assessments_by_levels") }} as e
             on r.academic_year = e.academic_year
@@ -146,12 +146,10 @@ with
             and e.expected_measure_standard = p.measure
             and e.admin_season = p.pm_period
             and r.student_number = p.student_primary_id
+            -- probes count at the grade of the Benchmark sitting kept
+            and r.assessment_grade = p.assessment_grade
             and p.device_date between e.start_date and e.end_date
-        where
-            r.period != 'EOY'
-            and r.rn_pm_eligibility = 1
-            and p.enrollment_grade = p.assessment_grade
-            and p.assessment_grade is not null
+        where r.period != 'EOY' and r.rn_pm_eligibility = 1
     ),
 
     max_score as (
@@ -165,11 +163,9 @@ with
             -- restart every year, so without it a student's AY2026 round 1
             -- competes with their AY2025 round 1 for the same measure and one
             -- real score is dropped. model_type keeps the two methods from
-            -- ranking against each other. assessment_grade_int and period are
-            -- here for the same reason rn_pm_eligibility carries them in
-            -- int_amplify__benchmark_student_summary: each sitting is its own
-            -- administration, so two grades in one round would otherwise
-            -- collide and the lower score be dropped, silently.
+            -- ranking against each other. assessment_grade_int and period match
+            -- the grain key; the PM join already limits a round to the grade of
+            -- the kept Benchmark sitting.
             row_number() over (
                 partition by
                     academic_year,
@@ -197,7 +193,7 @@ with
                 order by client_date desc, measure_standard_score desc
             )
             = 1 as is_latest_in_year,
-        from {{ ref("int_amplify__benchmark_student_summary") }}
+        from {{ ref("int_assessments__dibels_benchmark_student_summary") }}
     )
 
 select

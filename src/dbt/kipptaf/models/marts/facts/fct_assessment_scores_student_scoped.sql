@@ -92,24 +92,18 @@ select
         )
     }} as assessment_score_key,
 
-    if(
-        ca.student_number is not null,
-        {{ dbt_utils.generate_surrogate_key(["ca.student_number"]) }},
-        cast(null as string)
-    ) as student_key,
+    {{ student_key("ca.student_number", nullable=true) }} as student_key,
 
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "'college'",
-                "ca.score_type",
-                "ca.test_date",
-                "ca.academic_year",
-                "cast(null as string)",
-                "ca.administration_round",
-                "cast(null as int64)",
-                "ca.test_type",
-            ]
+        assessment_administration_key(
+            "'college'",
+            "ca.score_type",
+            "ca.test_date",
+            "ca.academic_year",
+            "cast(null as string)",
+            "ca.administration_round",
+            "cast(null as int64)",
+            "ca.test_type",
         )
     }} as assessment_administration_key,
 
@@ -222,24 +216,18 @@ select
         )
     }} as assessment_score_key,
 
-    if(
-        ap.student_number is not null,
-        {{ dbt_utils.generate_surrogate_key(["ap.student_number"]) }},
-        cast(null as string)
-    ) as student_key,
+    {{ student_key("ap.student_number", nullable=true) }} as student_key,
 
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "'ap'",
-                "ap.ps_ap_course_subject_code",
-                "cast(null as date)",
-                "ap.academic_year",
-                "cast(null as string)",
-                "cast(null as string)",
-                "cast(null as int64)",
-                "cast(null as string)",
-            ]
+        assessment_administration_key(
+            "'ap'",
+            "ap.ps_ap_course_subject_code",
+            "cast(null as date)",
+            "ap.academic_year",
+            "cast(null as string)",
+            "cast(null as string)",
+            "cast(null as int64)",
+            "cast(null as string)",
         )
     }} as assessment_administration_key,
 

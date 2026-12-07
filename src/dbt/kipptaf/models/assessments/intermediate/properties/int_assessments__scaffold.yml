@@ -35,6 +35,12 @@ models:
       materialized: table
       meta:
         contains_pii: true
+        standard_exempt:
+          A5:
+            rn: >-
+              Picks the 1 section an assessment counts under when a student's
+              course enrollments overlap on the test date. The match depends on
+              the assessment date, so no upstream model can hold it.
         dagster:
           # Cron instead of the default eager table condition, which
           # re-fires on ANY upstream data change, recursing through view
@@ -311,6 +317,7 @@ unit_tests:
               7 as grade_level_id,
               date('2026-08-10') as cc_dateenrolled,
               date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
               cast(null as string) as subject_or_course_key,
               cast(null as string) as courses_credittype,
               cast(null as bool) as is_foundations,
@@ -330,6 +337,7 @@ unit_tests:
               7 as grade_level_id,
               date('2026-08-10') as cc_dateenrolled,
               date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
               cast(null as string) as subject_or_course_key,
               cast(null as string) as courses_credittype,
               cast(null as bool) as is_foundations,
@@ -349,6 +357,7 @@ unit_tests:
               7 as grade_level_id,
               date('2026-08-10') as cc_dateenrolled,
               date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
               cast(null as string) as subject_or_course_key,
               cast(null as string) as courses_credittype,
               cast(null as bool) as is_foundations,
@@ -368,6 +377,7 @@ unit_tests:
               7 as grade_level_id,
               date('2026-09-01') as cc_dateenrolled,
               date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
               cast(null as string) as subject_or_course_key,
               cast(null as string) as courses_credittype,
               cast(null as bool) as is_foundations,
@@ -387,6 +397,7 @@ unit_tests:
               8 as grade_level_id,
               date('2026-08-10') as cc_dateenrolled,
               date('2026-09-14') as last_enrolled_date,
+              date('2026-09-15') as section_window_end_date,
               cast(null as string) as subject_or_course_key,
               cast(null as string) as courses_credittype,
               cast(null as bool) as is_foundations,
@@ -406,6 +417,7 @@ unit_tests:
               7 as grade_level_id,
               date('2026-08-10') as cc_dateenrolled,
               date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
               'Mathematics' as subject_or_course_key,
               cast(null as string) as courses_credittype,
               cast(null as bool) as is_foundations,
@@ -425,6 +437,7 @@ unit_tests:
               7 as grade_level_id,
               date('2026-09-01') as cc_dateenrolled,
               date('2027-06-02') as last_enrolled_date,
+              date('2027-06-03') as section_window_end_date,
               'M1001' as subject_or_course_key,
               cast(null as string) as courses_credittype,
               cast(null as bool) as is_foundations,
@@ -554,6 +567,119 @@ unit_tests:
             is_internal_assessment: true,
             is_replacement: false,
           }
+
+  - name: test_section_window_tolerates_last_day_exit
+    description: >-
+      The window runs through section_window_end_date, 1 day past the last
+      enrolled day, because PowerSchool records some section ends as the last
+      day attended. One high school student switches Math sections on the test
+      date and takes the new section, which ends later. Another's only Math
+      section ends that day, and the test still matches it.
+    model: int_assessments__scaffold
+    given:
+      - input: ref('int_assessments__assessments_members')
+        format: sql
+        rows: |
+          select
+              'illuminate' as source,
+              3001 as assessment_id,
+              'Algebra Unit 2' as title,
+              2027 as academic_year,
+              2026 as academic_year_clean,
+              date('2026-10-08') as administered_at,
+              'Mathematics' as subject_area,
+              7 as performance_band_set_id,
+              cast(null as string) as scope,
+              cast(null as string) as module_type,
+              cast(null as string) as module_code,
+              11 as tagged_grade_level_id,
+              11 as grade_level_id,
+              ['Newark'] as regions_assessed_array,
+              [struct('Newark' as region, 3001 as canonical_assessment_id)]
+              as region_groups,
+              true as is_internal_assessment
+      - input: ref('int_assessments__course_enrollments')
+        format: sql
+        rows: |
+          select
+              2001 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Newark' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              7001 as cc_dcid,
+              73253 as powerschool_school_id,
+              11 as grade_level_id,
+              date('2026-09-02') as cc_dateenrolled,
+              date('2026-10-07') as last_enrolled_date,
+              date('2026-10-08') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              false as is_advanced_math_student
+          union all
+          select
+              2001 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Newark' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              7002 as cc_dcid,
+              73253 as powerschool_school_id,
+              11 as grade_level_id,
+              date('2026-10-08') as cc_dateenrolled,
+              date('2027-06-17') as last_enrolled_date,
+              date('2027-06-18') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              false as is_advanced_math_student
+          union all
+          select
+              2002 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Newark' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              7003 as cc_dcid,
+              73253 as powerschool_school_id,
+              11 as grade_level_id,
+              date('2026-09-02') as cc_dateenrolled,
+              date('2026-10-07') as last_enrolled_date,
+              date('2026-10-08') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              false as is_advanced_math_student
+      - input: ref('stg_illuminate__public__students')
+        rows:
+          - { student_id: 21, local_student_id: 2001 }
+          - { student_id: 22, local_student_id: 2002 }
+      - input: ref('stg_illuminate__dna_assessments__assessment_grade_levels')
+        rows: []
+      - input: ref('stg_google_sheets__people__locations')
+        rows: []
+      - input: ref('int_illuminate__student_session_aff')
+        rows: []
+      - input: ref('stg_illuminate__dna_assessments__students_assessments')
+        rows: []
+      - input: ref('int_students__student_enrollments')
+        rows: []
+      - input: ref('int_focus__apex_results')
+        rows: []
+    expect:
+      rows:
+        - { illuminate_student_id: 21, student_number: 2001, cc_dcid: 7002 }
+        - { illuminate_student_id: 22, student_number: 2002, cc_dcid: 7003 }
 
   - name: test_replacement_regional_group
     description: >-

@@ -9,7 +9,8 @@ grain hazards that have bitten.
 - The participation roster spans three expectation models
 - The two chains share no model -- split at the source, not behind a flag
 - Do not hoist a downstream filter into the shared gate
-- The Benchmark half moved to `int_amplify__benchmark_student_summary`
+- The Benchmark half moved to
+  `int_assessments__dibels_benchmark_student_summary`
 - `region` on the aimline PM model must be the city form
 - `UNION ALL` binds by position, and a same-typed misplacement is silent
 - `all_assessments` carries scored rows only -- do not LEFT join the scores
@@ -21,6 +22,11 @@ grain hazards that have bitten.
 - Filtering PM rows: `assessment_type` and `model_type` say the same thing
 - The OR criteria is spelled NULL, and it is live on history
 - all_assessments changed grain -- every consumer must NAME its model_type
+- The Benchmark branch reads one intermediate
+- One section rule: the resolver's
+- A region goal is not a sum of school goals
+- The roster and the Benchmark intermediate read enrollment live, the dashboard
+  spine reads it nightly
 - TODO -- shared active/current schools model needs more eyes
 
 ## Benchmark is not per data model -- it must be single-sourced
@@ -47,7 +53,7 @@ Getting this wrong is silent. When the stack first landed, Benchmark rows were
 emitted from both branches at identical counts (576 and 576 for AY2026), and
 three things broke without any test or contract failing:
 
-- `rpt_tableau__dibels_dashboard`'s Benchmark branch inner-joins the gate on
+- `int_assessments__benchmark_expected_tests` inner-joins the gate on
   `assessment_type = 'Benchmark'` with **no `data_model` predicate**, so every
   Benchmark row doubled.
 - `int_students__dibels_participation_roster` computed
@@ -154,9 +160,9 @@ pick up a band's dates that did not include it.
 
 Tempting and wrong: `assessment_include is null` is repeated across consumers
 (`int_students__dibels_participation_roster`, both PM branches of
-`int_amplify__all_assessments`, both branches of
-`int_amplify__benchmark_student_summary`, the dashboard's BM branch, and
-`int_amplify__pm_met_criteria_aimline`), so putting it once in
+`int_assessments__dibels_all_assessments`, both branches of
+`int_assessments__dibels_benchmark_student_summary`, the dashboard's BM branch,
+and `int_assessments__dibels_pm_met_criteria_aimline`), so putting it once in
 `int_google_sheets__dibels_expected_assessments` looks like a cleanup. Two
 things break.
 
@@ -178,12 +184,12 @@ models express that as `assessment_include is null`"_ -- so a filter in the gate
 SQL contradicts the model's own description. Leave it to consumers. The aimline
 model is a consumer and applies it itself.
 
-## The Benchmark half moved to `int_amplify__benchmark_student_summary`
+## The Benchmark half moved to `int_assessments__dibels_benchmark_student_summary`
 
-`int_amplify__all_assessments` used to compute benchmark composites, the
-aggregated level columns and `overall_probe_eligible` inline, then reuse them in
-its PM branch. With two PM methods, both needing the same eligibility, that had
-to move upstream. The new model holds the whole Benchmark half;
+`int_assessments__dibels_all_assessments` used to compute benchmark composites,
+the aggregated level columns and `overall_probe_eligible` inline, then reuse
+them in its PM branch. With two PM methods, both needing the same eligibility,
+that had to move upstream. The new model holds the whole Benchmark half;
 `all_assessments` selects from it and pads the PM-only columns with typed nulls
 (`probe_number`, `total_number_of_probes`, `score_change`, `aimline_status`,
 `aimline_season_student_goal`, `aimline_value_by_date`,
@@ -202,12 +208,27 @@ Three things about it are load-bearing:
   The model's own grain is one row per measure, so a PM round joined to it
   without this filter fans out by the measure count (measured 9x and 7.6x on the
   two methods before the fix). Both PM branches filter `rn_pm_eligibility = 1`.
-- **`assessment_grade_int` is in that partition, and must stay.** A student can
-  be assessed at two grades inside one benchmark window; each sitting is its own
-  administration with its own expectations, and the PM consumers join assessed
-  grade to enrolled grade. Leaving it out looks like tighter dedup and silently
-  drops the second sitting. Per the user: "we can have mid benchmark grade level
-  changes and there is nothing we can do about it."
+- **`rn_measure_year` is how a reader gets one row per student, year and
+  measure.** The participation roster takes the year-level composite and
+  probe-eligible columns from the Composite row with `rn_measure_year = 1`.
+  `rn_pm_eligibility` is per period and still returns up to 3 rows a year. Do
+  not swap the rank for a `distinct` (S12). Two windows can share a
+  `client_date` or both lack one, so the tie-break is `round_number` (BOY 1, MOY
+  2, EOY 3). Never sort `period` as text: it puts MOY ahead of EOY.
+- **One Benchmark sitting per student and window.** Two sittings at different
+  grades in one window are an mCLASS data error: a warn test on
+  `int_amplify__mclass__benchmark_student_summary` lists them for deletion in
+  mCLASS. Until then `rn_sitting` keeps the sitting at the student's SIS grade
+  (`int_students__student_enrollments`, `rn_year = 1`), else the later one. That
+  is academics' rule (approved under #6508, built in #6606): the SIS-grade
+  sitting wins even with fewer scores, so the student can read Not Tested and
+  lose PM rows. Do not change it back to "latest". The SIS join is why this
+  model and its readers (`int_assessments__dibels_all_assessments`, both
+  `int_assessments__dibels_pm_met_criteria*`) live in
+  `models/assessments/intermediate/`, dataset `kipptaf_assessments`, with
+  `rn_sitting` and `rn_highest` declared A5 business-rule picks. Its grain test,
+  without `assessment_grade_int`, proves the pick held; the unit test
+  `__current_grade_sitting_wins` proves which sitting wins.
 - **`overall_aimline_composite_level` uses the literal `'No data'`, never
   null.** It inner-joins to `measure_standard_level` on the by-levels gate, and
   null joins to nothing -- which would look identical to "not eligible" but for
@@ -244,7 +265,8 @@ fails silently in both shapes.
 
 ## `UNION ALL` binds by position, and a same-typed misplacement is silent
 
-Two bugs of this shape in one session on `int_amplify__all_assessments`:
+Two bugs of this shape in one session on
+`int_assessments__dibels_all_assessments`:
 
 - `score_change` (NUMERIC) at position 29 in one branch against `model_type`
   (STRING) in the other. **Failed loudly** -- types disagreed.
@@ -292,9 +314,8 @@ and orders by `measure_standard_score desc, client_date desc`. **`academic_year`
 is load-bearing**: round numbers restart every year, so without it a student's
 AY2026 round 1 competes with their AY2025 round 1 for the same measure and one
 real score is dropped. `model_type` keeps the two methods from ranking against
-each other, and `period` and `assessment_grade_int` keep a second sitting at
-another grade from being dropped, for the same reason `rn_pm_eligibility`
-carries the grade.
+each other, and `period` and `assessment_grade_int` keep a PM sitting at another
+grade in the same round from being dropped.
 
 ## A dedup step belongs to exactly one grain
 
@@ -382,8 +403,9 @@ which adds 8,400,000,000 to a kippmiami id for `academic_year <= 2025`.
 `int_amplify__mclass__pm_student_summary_aimline` does not apply it, so it
 passes Amplify's raw 6-digit id straight through. Measured on AY2025: Miami ids
 are 10 digits and every one of the 5,503 internal rows starts `8400`, against 6
-digits on the aimline side. `int_amplify__benchmark_student_summary` keys on the
-network number, so every Miami PM row fails that join in the aimline branch.
+digits on the aimline side. `int_assessments__dibels_benchmark_student_summary`
+keys on the network number, so every Miami PM row fails that join in the aimline
+branch.
 
 The tell is that the two sources look identical until you compare id SETS. Both
 carry 67,984 AY2025 rows, 7,861 students, 8 measures, and identical per-region
@@ -432,16 +454,22 @@ slots), which proves the gate is innocent.
 
 ## The ELA schedule join: crosswalk, not title search; Miami's two sources
 
-All three dashboard branches take the teacher and section from
+The 2 PM branches take the teacher and section from
 `int_students__course_enrollments`, filtered to `core_subject = 'ELA'` and
-`rn_core_subject_year = 1`. `core_subject` comes from the course-subject
-crosswalk sheet, which also holds the Florida course codes. Do not replace it
-with a course-title search: ACCESS course titles shorten Language Arts to `LA`,
-so `LIKE '%LANG%'` misses them. Miami's schedule comes from Focus (Focus staff
-id) from AY2026 and from the frozen PowerSchool archive before that, so
-`teacherid` is not unique across regions. The `%SC%` section exclusion
-over-matches on that archive (a homeroom named after USC reads unscheduled),
-which is why Miami AY2024 has a lower `scheduled` rate.
+`rn_core_subject_year = 1`. The Benchmark branch takes the section from
+`int_assessments__resolved_section_enrollments` instead, joined on student,
+academic year, window, project and `source_type = 'dibels'`, so it matches the
+expectation bridges and the scores fact. Do not move it back to the primary ELA
+pick: Cube would then count a student under one teacher and the dashboard under
+another. The intermediate keeps the primary ELA join only for `is_scheduled`.
+`core_subject` comes from the course-subject crosswalk sheet, which also holds
+the Florida course codes. Do not replace it with a course-title search: ACCESS
+course titles shorten Language Arts to `LA`, so `LIKE '%LANG%'` misses them.
+Miami's schedule comes from Focus (Focus staff id) from AY2026 and from the
+frozen PowerSchool archive before that, so `teacherid` is not unique across
+regions. The `%SC%` section exclusion over-matches on that archive (a homeroom
+named after USC reads unscheduled), which is why Miami AY2024 has a lower
+`scheduled` rate.
 
 ## Slice on `expected_*`, never on a scores-side column
 
@@ -512,7 +540,7 @@ order by partial_groups desc
 ```
 
 Then make a partial group unknown rather than a pass. The internal rollup in
-`int_amplify__pm_met_criteria` is
+`int_assessments__dibels_pm_met_criteria` is
 `if(avg(met_measure_standard_goal) over (<code partition>) = 1, 1, 0)`, and the
 model cannot see a skipped standard: it holds scored rows only. Bring the
 expected standard count per code in from
@@ -591,18 +619,18 @@ spelling.
 ## all_assessments changed grain -- every consumer must NAME its model_type
 
 **The highest-value thing to check when touching anything downstream of
-`int_amplify__all_assessments`.** It now emits one row per data method (`BM` /
-`Internal` / `Aimline`), so a consumer that does not filter `model_type` either
-double-counts or is correct only by accident.
+`int_assessments__dibels_all_assessments`.** It now emits one row per data
+method (`BM` / `Internal` / `Aimline`), so a consumer that does not filter
+`model_type` either double-counts or is correct only by accident.
 
 Three consumers broke on this and were fixed on the aimline branch. All three
 failed silently -- no error, no failing test, just multiplied rows:
 
-| Consumer                              | What it had               | Effect                                                            |
-| ------------------------------------- | ------------------------- | ----------------------------------------------------------------- |
-| `rpt_tableau__dibels_dashboard` PM    | nothing                   | **4x** -- 2x on the score join, 2x on roster                      |
-| `int_amplify__pm_met_criteria`        | nothing                   | 72,970 rows from 17,004 distinct score keys                       |
-| `rpt_gsheets__dibels_pm_goal_setting` | `period in ('BOY','MOY')` | one coincidence from averaging PM into a benchmark starting score |
+| Consumer                                  | What it had               | Effect                                                            |
+| ----------------------------------------- | ------------------------- | ----------------------------------------------------------------- |
+| `rpt_tableau__dibels_dashboard` PM        | nothing                   | **4x** -- 2x on the score join, 2x on roster                      |
+| `int_assessments__dibels_pm_met_criteria` | nothing                   | 72,970 rows from 17,004 distinct score keys                       |
+| `rpt_gsheets__dibels_pm_goal_setting`     | `period in ('BOY','MOY')` | one coincidence from averaging PM into a benchmark starting score |
 
 Measured precisely rather than estimated: on AY2025 the PM score attach has
 **exactly 2 rows per (year, season, round, measure, student) on 36,507 of 36,507
@@ -628,8 +656,8 @@ holding.
 
 ```bash
 cd src/dbt/kipptaf
-for f in $(grep -rl int_amplify__all_assessments models --include=*.sql \
-           | grep -v 'int_amplify__all_assessments.sql'); do
+for f in $(grep -rl int_assessments__dibels_all_assessments models --include=*.sql \
+           | grep -v 'int_assessments__dibels_all_assessments.sql'); do
   printf '%-3s %-3s  %s\n' "$(grep -c assessment_type "$f")" \
     "$(grep -c model_type "$f")" "${f#models/}"
 done | sort -k2 -n
@@ -645,6 +673,116 @@ way rather than inferring the method from a column that happens to differ.
 `overall_probe_eligible` would discriminate today -- `'Yes'` on every Internal
 PM row, the composite level on every Aimline one -- until someone changes what
 the aimline branch projects into it.
+
+## The Benchmark branch reads one intermediate
+
+The dashboard model's Benchmark rows read
+`int_assessments__benchmark_expected_tests`. Change Benchmark row logic there,
+not in the dashboard model, which only adds student attributes, the BM Goals
+columns and the resolved section's teacher.
+
+Two things to keep when editing the intermediate:
+
+- It reads enrollment live from `int_students__student_enrollments`, as the
+  roster does. Do not move either back onto the spine (next section).
+- Its score join has no grade predicate. A student who sat only at another grade
+  keeps that score and reads Tested, as the dashboard shows.
+
+## One section rule: the resolver's
+
+The dashboard's teacher, both expectation bridges and the enrollment-scoped
+scores fact all take the section from
+`int_assessments__resolved_section_enrollments`. Do not give the dashboard its
+own section join back: a second rule makes the dashboard and Cube name different
+teachers for the same student. A change to which section a DIBELS window reports
+under goes in the resolver, and it moves all of them together.
+
+A student the resolver gives no section goes on the student-scoped bridge. Its
+score is in no scores fact yet (_Known issues_ in the reference doc), so a mart
+count reads that student Not Tested.
+
+The resolver sees only sections that `base_powerschool__course_enrollments`
+keeps. PowerSchool marks every section a student leaves as dropped, final
+sections at withdrawal and year end included, and that package model decides
+which dropped sections still count. When many students with a DIBELS score land
+on the student-scoped bridge, check that rule before the resolver.
+
+The resolver names its section `section_enrollment_id` and
+`section_enrollment_source_project`, not `cc_dcid`, because Miami's sections
+come from Focus. Join them to `int_assessments__course_enrollments.cc_dcid`.
+
+The bridges read `int_assessments__benchmark_expected_tests` at 1 row per
+student and window through `rn_student_window = 1`. Do not swap the rank for a
+`distinct` (S12).
+
+## A region goal is not a sum of school goals
+
+`fct_assessment_goals` keeps the BM Goals sheet's region count as its own row.
+Never add school rows to get a region goal, and never "fix" a region row that
+differs from the sum of its schools: T&L sets the region goal on its own.
+
+The sheet repeats the region count on every school row. When those rows
+disagree, `int_google_sheets__dibels_bm_goals_region_rollup` nulls that count on
+purpose, so the region goal drops out, and the warn test
+`stg_google_sheets__dibels_bm_goals__region_counts_disagree` names the rows for
+T&L to fix. Do not pick one of the values instead.
+
+A goals-sheet school that matches no abbreviation on the locations sheet is
+dropped on purpose too, region count included, so a typo cannot open a region
+group with no `location_key`. The warn `relationships` test on
+`stg_google_sheets__dibels_bm_goals.school` names it.
+
+## The roster and the Benchmark intermediate read enrollment live, the dashboard spine reads it nightly
+
+Models in the family read enrollment from different places:
+
+| Model                                       | Enrollment source                                                     |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| `rpt_tableau__dibels_dashboard`             | `int_extracts__student_enrollments_subjects`, a table rebuilt nightly |
+| `int_students__dibels_participation_roster` | `int_students__student_enrollments`, a view, read live                |
+| `int_assessments__benchmark_expected_tests` | `int_students__student_enrollments`, read at its 04:00 build          |
+
+The spine is built from that same enrollment model through left joins only, with
+no filter on enrollment rows. It reads it through
+`int_extracts__student_enrollments`, a table rebuilt hourly. So a stint that
+differs between them changed after the hourly build that fed the spine's last
+rebuild, up to an hour before 01:00. Nothing else can make them differ.
+
+**Do not move the roster or the intermediate back onto the spine.** Both
+criteria models read the roster, and the DIBELS marts will read the criteria
+models and the intermediate. A mart may not reach an `int_extracts__` model
+directly or through an intermediate (A12).
+
+What the gap does on the dashboard, until the spine's next rebuild:
+
+- A student whose stint changed can have rows without a round status and without
+  PM verdicts, because both criteria models inner join the roster.
+- A student whose stint start date changed, or who newly enrolled, loses their
+  Benchmark rows: the dashboard joins the intermediate's rows to the spine on
+  `entrydate`.
+
+When the roster or the intermediate and the dashboard disagree for a handful of
+students, treat it as refresh timing until shown otherwise, and check that
+before reading any logic. Compare each student's stints (`entrydate`,
+`exitdate`, `region`, `grade_level`, `enroll_status`) between the spine's ELA
+rows and `int_students__student_enrollments`, and compare the 4 eligibility
+columns between the spine and
+`int_assessments__dibels_benchmark_student_summary`. A student who differs on
+neither is not a timing case.
+
+One cause looks like timing and is not. The roster keeps one row per round with
+a pick ordered by exit date only, and its join to
+`int_assessments__dibels_all_assessments` is at measure grain. When that model
+carries two different `actual_row_count` values inside one round, the surviving
+value is arbitrary and can differ between two reads of the same data. The query
+for it is under _Known issues_ in the reference document.
+
+The roster inlines the enrollment view, and the dashboard model expands the
+roster several times. So a query that references two builds of
+`rpt_tableau__dibels_dashboard` fails with "query is too complex". Run one query
+per build and compare a row fingerprint:
+`sum(cast(farm_fingerprint(to_json_string(t)) as bignumeric))` by `model_type`,
+`academic_year` and `region`.
 
 ## TODO -- shared active/current schools model needs more eyes
 

@@ -1,31 +1,32 @@
 models:
-  - name: int_amplify__pm_met_criteria_aimline
+  - name: int_assessments__dibels_pm_met_criteria_aimline
     description: >-
       Evaluates a progress-monitoring round against Amplify's per-student
       aimline, one row per student per round per measure standard. The sibling
-      of int_amplify__pm_met_criteria, which does the same job for the internal
-      method.
+      of int_assessments__dibels_pm_met_criteria, which does the same job for
+      the internal method.
 
       Only one stage differs between the two models. The internal method builds
       a cohort target and compares a score to it; the aimline method reads
       Amplify's own verdict, `aimline_status`, so `met_measure_standard_goal` is
-      a value translated (upstream, in `int_amplify__all_assessments`) rather
-      than a target computed. Everything after that stage — pairing measure
-      standards into a measure_name_code, combining codes by pm_goal_criteria,
-      gating on round completion — is method-agnostic and mirrors the internal
-      model deliberately, so the two can be compared line for line.
+      a value translated (upstream, in
+      `int_assessments__dibels_all_assessments`) rather than a target computed.
+      Everything after that stage — pairing measure standards into a
+      measure_name_code, combining codes by pm_goal_criteria, gating on round
+      completion — is method-agnostic and mirrors the internal model
+      deliberately, so the two can be compared line for line.
 
       Three inputs, all filtered to the Aimline method. Scores, rounds, the
       translated verdict, `aimline_status` and both aimline targets come from
-      `int_amplify__all_assessments` where `model_type = 'Aimline'`, which is
-      also what assigns a probe to a round; reading them from one model rather
-      than re-joining the mClass source is what keeps this model from assigning
-      a round differently than all_assessments did. `pm_goal_criteria`,
-      `benchmark_goal` and the previous expected round come from the by-levels
-      expectation gate, filtered to live rows (`assessment_include` and
-      `pm_goal_include` both null) before the lag, so a cancelled or scaffold
-      round never breaks a streak. Completion comes from the participation
-      roster's Aimline rows.
+      `int_assessments__dibels_all_assessments` where `model_type = 'Aimline'`,
+      which is also what assigns a probe to a round; reading them from one model
+      rather than re-joining the mClass source is what keeps this model from
+      assigning a round differently than all_assessments did.
+      `pm_goal_criteria`, `benchmark_goal` and the previous expected round come
+      from the by-levels expectation gate, filtered to live rows
+      (`assessment_include` and `pm_goal_include` both null) before the lag, so
+      a cancelled or scaffold round never breaks a streak. Completion comes from
+      the participation roster's Aimline rows.
 
       The by-levels gate is split by `measure_standard_level`, so the join needs
       the student's composite level. On an Aimline row `overall_probe_eligible`
@@ -229,8 +230,9 @@ models:
           The student's composite level at the benchmark that opened this PM
           season, Below Benchmark or Well Below Benchmark, and the cohort key
           the by-levels expectation gate is split on. Read from
-          `int_amplify__all_assessments.overall_probe_eligible`, which carries
-          the level rather than an eligibility flag on Aimline rows.
+          `int_assessments__dibels_all_assessments.overall_probe_eligible`,
+          which carries the level rather than an eligibility flag on Aimline
+          rows.
         config:
           meta:
             contains_pii: true
@@ -368,7 +370,7 @@ models:
         description: >-
           The score evaluated. Where a student sat several probes in a round
           this is the best score for the measure, chosen upstream in
-          int_amplify__all_assessments.
+          int_assessments__dibels_all_assessments.
         config:
           meta:
             contains_pii: true
@@ -556,14 +558,14 @@ models:
           this a floor on the real figure rather than an estimate of it. T&L
           dropped the three-in-a-row variant.
 unit_tests:
-  - name: int_amplify__pm_met_criteria_aimline__partial_round_scores_sat_measures
+  - name: int_assessments__dibels_pm_met_criteria_aimline__partial_round_scores_sat_measures
     description: >-
       A measure the student sat carries its verdict even when the round is
       unfinished, and only the round grain holds the student out. 1001 sat both
       ORF standards but not Maze, below on one and meeting on the other. 1002
       sat only Maze, which has no published aimline verdict. 1003 finished the
       round.
-    model: int_amplify__pm_met_criteria_aimline
+    model: int_assessments__dibels_pm_met_criteria_aimline
     given:
       - input: ref("int_google_sheets__dibels__expected_assessments_by_levels")
         rows:
@@ -587,7 +589,7 @@ unit_tests:
           - <<: *expected
             expected_measure_standard: Maze
             benchmark_goal: 10
-      - input: ref("int_amplify__all_assessments")
+      - input: ref("int_assessments__dibels_all_assessments")
         rows:
           - &score
             academic_year: 2026

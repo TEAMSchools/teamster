@@ -11,7 +11,7 @@ with
 
             round(avg(measure_standard_score), 0) as starting_words,
 
-        from {{ ref("int_amplify__all_assessments") }}
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where
             academic_year = {{ var("current_academic_year") }}
             -- the cohort's starting point is a BENCHMARK score, never a PM

@@ -255,7 +255,7 @@ unit_tests:
             overall_scale_score: 520
       - input: ref("stg_renlearn__star")
         rows: []
-      - input: ref("int_amplify__all_assessments")
+      - input: ref("int_assessments__dibels_all_assessments")
         rows: []
       - input: ref("int_assessments__college_assessment")
         rows:

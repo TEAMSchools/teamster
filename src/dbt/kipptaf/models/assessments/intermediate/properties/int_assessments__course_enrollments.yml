@@ -62,6 +62,17 @@ models:
           The last day of the section enrollment window: the last day the
           student is enrolled in the section. For ES Writing rows, the last day
           of the student's school enrollment.
+        config:
+          meta:
+            source_column: int_students__course_enrollments.last_enrolled_date
+      - name: section_window_end_date
+        data_type: date
+        description: >-
+          last_enrolled_date plus a 1-day grace, the end of the closed window
+          int_assessments__scaffold matches assessment dates against. The grace
+          keeps sittings on the day a PowerSchool section ends, since
+          PowerSchool sometimes records a section's end as the last day attended
+          instead of the first day out.
       - name: subject_area
         data_type: string
         description: >-

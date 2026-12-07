@@ -48,8 +48,9 @@ null hash inputs that surrogate-key into placeholder hashes, and no mart test
 catches the orphan.
 
 If the parent has more rows than the key needs (e.g. several stints per
-student), project it to the hash inputs with a grain-projection `distinct` in a
-CTE before the join (S12), rather than deduping the output (A5).
+student), read a model at the key's grain instead, or filter the parent on its
+`rn_*` column at that grain before the join (S12), rather than deduping the
+output (A5). A grain-projection `distinct` in a CTE is the last resort.
 
 ## BigQuery reserved identifiers
 
@@ -77,10 +78,11 @@ Surrogate-key hash values change for five reasons only:
 Pure output-alias renames don't change hashes.
 
 Hash inputs must be derived identically across producer and consumer.
-Intermediates may rename or transform columns (e.g. scaffold's
-`academic_year_clean` aliased as `academic_year` is +1 vs
-`int_assessments__assessments_members.academic_year`); the consumer must re-join
-the source-of-truth model rather than trust the matching column name.
+Intermediates may rename or transform columns (e.g. a scaffold's
+`academic_year_clean` aliased as `academic_year` is 1 less than
+`int_assessments__assessments_members.academic_year`, start year vs end year);
+the consumer must re-join the source-of-truth model rather than trust the
+matching column name.
 
 Before swapping the input list of any `generate_surrogate_key()` on a dim/fact,
 grep every consumer that hashes the same composition and migrate producer + all
@@ -290,7 +292,9 @@ Validate the hash by checking the join row count reconciles before trusting it.
 
 Cube and Tableau read these marts directly. Treat renames, removals, and
 surrogate-key hash churn as breaking changes, and ship the Cube update in the
-same change (_Exposures are the consumer contract_).
+same change (_Exposures are the consumer contract_). Breaking means every
+consumer ships in the same change, not that the change is avoided: a key whose
+input disagrees with its exposed column still gets fixed.
 
 Mart-focused PRs may edit upstream files (`staging/`, `intermediate/`, source
 packages) but those edits must be **additive only**. Wider upstream refactors

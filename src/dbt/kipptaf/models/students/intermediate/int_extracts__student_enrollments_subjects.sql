@@ -117,7 +117,7 @@ with
                 partition by student_number, academic_year order by client_date desc
             ) as rn_year,
 
-        from {{ ref("int_amplify__benchmark_student_summary") }}
+        from {{ ref("int_assessments__dibels_benchmark_student_summary") }}
         where measure_standard = 'Composite'
     ),
 
@@ -135,7 +135,7 @@ with
                 partition by academic_year, student_number order by client_date desc
             ) as rn_benchmark,
 
-        from {{ ref("int_amplify__all_assessments") }}
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where measure_standard = 'Composite'
     ),
 

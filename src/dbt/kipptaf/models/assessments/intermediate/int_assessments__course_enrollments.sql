@@ -61,6 +61,10 @@ with
 
             co.grade_level + 1 as grade_level_id,
 
+            -- TODO(#6576): 1-day grace while PowerSchool still records some
+            -- section ends as the last day attended instead of the first day out
+            date_add(ce.last_enrolled_date, interval 1 day) as section_window_end_date,
+
             -- no-subject rows (homeroom, PE, electives) dedupe per course, not
             -- into one row per enrollment date
             coalesce(ce.subject_area, ce.cc_course_number) as subject_or_course_key,
@@ -122,6 +126,8 @@ with
 
             co.academic_year + 1 as academic_year,
             co.grade_level + 1 as grade_level_id,
+
+            date_add(co.last_enrolled_date, interval 1 day) as section_window_end_date,
 
             'Writing' as subject_or_course_key,
 

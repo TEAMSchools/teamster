@@ -20,6 +20,8 @@ with
             ce.enrollment_academic_year,
             ce.grade_level,
 
+            cast(null as date) as next_section_start,
+
             1 as tier,
 
             'subject_section' as resolution_type,
@@ -43,6 +45,12 @@ with
     scores_unresolved as (
         select
             s.*,
+
+            {{
+                date_to_fiscal_year(
+                    date_field="s.anchor_date", start_month=7, year_source="start"
+                )
+            }} as anchor_academic_year,
 
             -- TODO(#5715): source this from a public course-code crosswalk
             case
@@ -82,6 +90,8 @@ with
             ce.enrollment_academic_year,
             ce.grade_level,
 
+            cast(null as date) as next_section_start,
+
             2 as tier,
 
             'subject_section' as resolution_type,
@@ -118,7 +128,9 @@ with
             ce.enrollment_academic_year,
             ce.grade_level,
 
-            3 as tier,
+            cast(null as date) as next_section_start,
+
+            4 as tier,
 
             'homeroom' as resolution_type,
         from scores_unresolved as s
@@ -129,6 +141,51 @@ with
             and ce.courses_credittype = 'HR'
             and s.anchor_date >= ce.cc_dateenrolled
             and s.anchor_date <= ce.last_enrolled_date
+            and ce.cc_dcid is not null
+    ),
+
+    -- internal scores carry no academic year; their anchor date supplies it
+    scores_unresolved_dated as (
+        select *, coalesce(academic_year, anchor_academic_year) as score_academic_year,
+        from scores_unresolved
+    ),
+
+    -- tier 3: no subject section active on the anchor date. Every same-subject
+    -- section starting after it in the score's year and region; the ranking
+    -- below takes the earliest
+    candidates_next_section as (
+        select
+            s.student_number,
+            s.source,
+            s.canonical_assessment_id,
+            s.academic_year,
+            s.administration_period,
+            s.subject_area,
+            s._dbt_source_project,
+            s.source_type,
+            s.score_grain_key,
+            s.anchor_date,
+
+            ce.cc_dcid,
+            ce._dbt_source_project as cc_source_project,
+            ce.last_enrolled_date,
+            ce.powerschool_school_id,
+            ce.region,
+            ce.enrollment_academic_year,
+            ce.grade_level,
+            ce.cc_dateenrolled as next_section_start,
+
+            3 as tier,
+
+            'subject_section' as resolution_type,
+        from scores_unresolved_dated as s
+        inner join
+            {{ ref("int_assessments__course_enrollments") }} as ce
+            on s.student_number = ce.student_number
+            and s._dbt_source_project = ce._dbt_source_project
+            and s.subject_area = ce.subject_area
+            and s.score_academic_year = ce.enrollment_academic_year
+            and s.anchor_date < ce.cc_dateenrolled
             and ce.cc_dcid is not null
     ),
 
@@ -145,18 +202,28 @@ with
 
         select *,
         from candidates_homeroom
+
+        union all
+
+        select *,
+        from candidates_next_section
     ),
 
     -- one section per score: prefer the subject section (tier 1), then the
-    -- same-discipline section (tier 2), then homeroom (tier 3), then the
-    -- section that ends latest among ties within a tier
+    -- same-discipline section (tier 2), then the next subject section (tier 3,
+    -- earliest start first), then homeroom as the last resort (tier 4), then
+    -- the section that ends latest among ties within a tier
     all_candidates_ranked as (
         select
             *,
 
             row_number() over (
                 partition by score_grain_key
-                order by tier asc, last_enrolled_date desc, cc_dcid desc
+                order by
+                    tier asc,
+                    next_section_start asc,
+                    last_enrolled_date desc,
+                    cc_dcid desc
             ) as rn,
         from all_candidates
     ),
@@ -191,7 +258,8 @@ select
     administration_period,
     subject_area,
     _dbt_source_project,
-    cc_source_project,
+    cc_dcid as section_enrollment_id,
+    cc_source_project as section_enrollment_source_project,
     source_type,
     resolution_type,
 

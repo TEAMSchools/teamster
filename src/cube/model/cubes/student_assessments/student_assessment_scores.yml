@@ -161,10 +161,11 @@ cubes:
 
       - name: mastery_level
         description: >-
-          The band's level relative to its set's mastery band, the same on every
-          set. At/Above is the mastery band and every band above it; Approaching
-          is the band directly below the mastery band; Below is every band under
-          that. Illuminate and Focus Assessments only; null for every other
+          The band's level relative to its set's mastery band. At/Above is the
+          mastery band and every band above it; Approaching is every band below
+          it labeled Level 2 on a Focus Assessments set, or the band directly
+          below the mastery band on an Illuminate set; Below is every other
+          band. Illuminate and Focus Assessments only; null for every other
           source, for not-taken rows, and when the band set's setup breaks the
           rule's assumptions.
         sql: "{CUBE}.mastery_level"
@@ -583,6 +584,25 @@ cubes:
         filters:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
+
+      # Read by student_assessment_expectations' sub_query dimensions, which
+      # classify each expected student and window as tested, round incomplete
+      # or not tested.
+      - name: _count_rows
+        description: >-
+          Score rows of every response type, leaving out not_taken placeholders
+          for assessments a student never sat.
+        type: count
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type != 'not_taken'"
+
+      - name: _count_overall_rows
+        description: Overall score rows (the Composite on DIBELS).
+        type: count
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'overall'"
 
       # Exact count_distinct: non-additive, so proficiency_rollup cannot serve
       # it and every query using it reads the fact. Fast enough at standard

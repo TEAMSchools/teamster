@@ -4,7 +4,16 @@ from types import SimpleNamespace
 import pytest
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.bq import JOB_ID, CostCapError, ViewHistoryError, Warehouse
+from cube_validation.bq import (
+    JOB_ID,
+    MAX_QUERY_CHARS,
+    CostCapError,
+    QueryTooLarge,
+    ViewHistoryError,
+    Warehouse,
+    failure_reason,
+    job_failure,
+)
 from google.api_core.exceptions import BadRequest, NotFound
 
 TS = datetime(2026, 10, 22, 19, 0, 0, tzinfo=timezone.utc)
@@ -509,3 +518,45 @@ def test_columns_reads_the_schema_without_a_query():
 
     assert Warehouse(client=client).columns("ds", "t") == {"student_number", "day"}
     assert client.queries == []
+
+
+@pytest.mark.parametrize("method", ["estimate", "price", "rows"])
+def test_a_query_past_bigquerys_limit_is_refused_before_it_is_sent(method):
+    client = FakeClient()
+    wh = Warehouse(client=client)
+    sql = "select 1" + " " * MAX_QUERY_CHARS
+
+    with pytest.raises(QueryTooLarge) as caught:
+        getattr(wh, method)(sql)
+
+    assert client.queries == []
+    assert failure_reason(caught.value) == "queryTooLarge"
+    assert f"{len(sql):,} characters" in str(caught.value)
+    assert f"{MAX_QUERY_CHARS:,}" in str(caught.value)
+
+
+def test_a_query_at_bigquerys_limit_is_sent():
+    client = FakeClient()
+    wh = Warehouse(client=client)
+
+    wh.estimate("x" * MAX_QUERY_CHARS)
+
+    assert len(client.queries) == 1
+
+
+def test_bigquerys_own_size_refusal_reads_as_too_large():
+    exc = BadRequest(
+        "The query is too large (1616.97K characters, 607201 characters over the "
+        "limit). The maximum standard SQL query length is 1024.00K characters, "
+        "including comments and white space characters.",
+        errors=[{"reason": "invalid", "message": "The query is too large (...)"}],
+    )
+
+    assert failure_reason(exc) == "queryTooLarge"
+    assert job_failure(exc) == "job ?, queryTooLarge"
+
+
+def test_another_invalid_query_keeps_its_reason():
+    exc = BadRequest("Unrecognized name: x", errors=[{"reason": "invalid"}])
+
+    assert failure_reason(exc) == "invalid"

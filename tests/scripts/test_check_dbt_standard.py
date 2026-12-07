@@ -549,16 +549,37 @@ def test_a5_ignores_unchanged_lines() -> None:
     assert touched(node, changed={"models/people/b.sql": {2, 3}}) == []
 
 
-def test_a5_dropped_by_standard_exempt() -> None:
+def test_a5_dropped_by_standard_exempt_naming_the_pick() -> None:
     node = coded(
         "int_people__y",
         "models/people/b.sql",
         PICK,
         meta={
-            "standard_exempt": {"A5": "latest test per student is the business rule"}
+            "standard_exempt": {
+                "A5": {"rn_a": "latest test per student is the business rule"}
+            }
         },
     )
     assert touched(node) == []
+
+
+@pytest.mark.parametrize(
+    "a5",
+    [
+        # a whole-model reason no longer exempts a pick
+        "latest test per student is the business rule",
+        # an exemption for one pick does not cover another
+        {"rn_b": "latest test per student is the business rule"},
+    ],
+)
+def test_a5_kept_when_exemption_does_not_name_the_pick(a5) -> None:
+    node = coded(
+        "int_people__y",
+        "models/people/b.sql",
+        PICK,
+        meta={"standard_exempt": {"A5": a5}},
+    )
+    assert touched(node) == [("kipptaf.int_people__y", "A5", "error")]
 
 
 @pytest.mark.parametrize(
@@ -672,6 +693,53 @@ def test_load_baseline_and_compare(tmp_path) -> None:
         ("kipptaf.b", "A1", "kipptaf.p"),
         ("kipptaf.c", "A1", "kipptaf.p"),
     ]
+
+
+def test_compare_keeps_a2_line_while_read_exists(tmp_path) -> None:
+    f = tmp_path / "b.tsv"
+    f.write_text(
+        "model\trule\tdetail\tissue\n"
+        "kipptaf.rpt_x\tA2\tkipptaf.int_y\t#5812\n"
+        "kipptaf.rpt_gone\tA2\tkipptaf.int_y\t#5812\n"
+        "kipptaf.rpt_a1\tA1\tkipptaf.int_y\t#5812\n"
+    )
+    baseline = mod.load_baseline(f)
+    edges = {("kipptaf.rpt_x", "kipptaf.int_y"), ("kipptaf.rpt_a1", "kipptaf.int_y")}
+    new, stale, missing = mod.compare([], baseline, edges)
+    assert new == []
+    # only A2 lines survive on a live read; an A1 line with no violation is stale
+    assert stale == [
+        ("kipptaf.rpt_a1", "A1", "kipptaf.int_y"),
+        ("kipptaf.rpt_gone", "A2", "kipptaf.int_y"),
+    ]
+    assert missing == []
+
+
+def test_write_baseline_keeps_a2_lines(tmp_path) -> None:
+    f = tmp_path / "b.tsv"
+    old = {
+        ("kipptaf.rpt_x", "A2", "kipptaf.int_y"): "#5812",
+        ("kipptaf.rpt_gone", "A2", "kipptaf.int_y"): "#5812",
+    }
+    v = [mod.Violation("kipptaf.a", "A1", "kipptaf.p", "error", "")]
+    n = mod._write_baseline(f, v, old, {("kipptaf.rpt_x", "kipptaf.int_y")})
+    assert n == 2
+    assert mod.load_baseline(f) == {
+        ("kipptaf.a", "A1", "kipptaf.p"): "",
+        ("kipptaf.rpt_x", "A2", "kipptaf.int_y"): "#5812",
+    }
+
+
+def test_model_edges_lists_each_read() -> None:
+    m = manifest(
+        SRC, STG_PS, model("disabled_x", "a.sql", [uid(STG_PS)], enabled=False)
+    )
+    assert mod.model_edges(m) == {
+        (
+            "kipptaf.stg_powerschool__students",
+            "source.kippnewark_powerschool.src_powerschool__students",
+        )
+    }
 
 
 def test_load_baseline_skips_blank_lines(tmp_path) -> None:

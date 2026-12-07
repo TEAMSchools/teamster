@@ -14,8 +14,8 @@ with
     -- Stints sharing an entrydate hash to one student_enrollment_key, so the
     -- dedupe keeps the longest. The source test
     -- int_powerschool__ps_enrollment_all__unique_student_entrydate flags them.
-    -- Focus stints cannot overlap here: int_focus__student_enrollment_roster
-    -- trims each stint to the day before the next one starts.
+    -- Stints with different entrydates can still overlap, so the join below
+    -- ends each at last_enrolled_date, the day before the next stint starts.
     enrollments as (
         {{
             dbt_utils.deduplicate(

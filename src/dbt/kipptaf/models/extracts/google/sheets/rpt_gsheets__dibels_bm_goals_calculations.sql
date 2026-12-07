@@ -1,42 +1,4 @@
 with
-    foundation_goals_by_season as (
-        select
-            academic_year,
-            region,
-            grade_level,
-            `period`,
-            population,
-            grade_goal_type,
-            grade_goal,
-            grade_range_goal,
-        from {{ ref("stg_google_sheets__dibels_foundation_goals") }}
-
-        union all
-
-        select
-            e.academic_year,
-            e.region,
-            e.grade_level,
-
-            'MOY' as `period`,
-
-            e.population,
-            e.grade_goal_type,
-            e.grade_goal,
-            e.grade_range_goal,
-
-        from {{ ref("stg_google_sheets__dibels_foundation_goals") }} as e
-        left join
-            {{ ref("stg_google_sheets__dibels_foundation_goals") }} as m
-            on e.academic_year = m.academic_year
-            and e.region = m.region
-            and e.grade_level = m.grade_level
-            and e.population = m.population
-            and e.grade_goal_type = m.grade_goal_type
-            and m.period = 'MOY'
-        where e.period = 'EOY' and m.academic_year is null
-    ),
-
     roster as (
         select
             a.academic_year,
@@ -253,7 +215,7 @@ with
                 order by a.student_number
             ) as rn,
 
-        from {{ ref("int_amplify__all_assessments") }} as a
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
         inner join
             {{ ref("int_extracts__student_enrollments") }} as e
             on a.academic_year = e.academic_year
@@ -262,29 +224,32 @@ with
             and a.assessment_grade_int = e.grade_level
             and a.client_date between e.entrydate and e.last_enrolled_date
         left join
-            foundation_goals_by_season as f
+            {{ ref("int_assessments__benchmark_goals") }} as f
             on a.academic_year = f.academic_year
             and a.region = f.region
             and a.assessment_grade_int = f.grade_level
             and a.benchmark_goal_season = f.period
             and a.foundation_measure_standard_level = f.grade_goal_type
             and f.population = 'All'
+            and f.score_source = 'dibels'
         left join
-            foundation_goals_by_season as f_iep
+            {{ ref("int_assessments__benchmark_goals") }} as f_iep
             on a.academic_year = f_iep.academic_year
             and a.region = f_iep.region
             and a.assessment_grade_int = f_iep.grade_level
             and a.benchmark_goal_season = f_iep.period
             and a.foundation_measure_standard_level = f_iep.grade_goal_type
             and f_iep.population = 'IEP'
+            and f_iep.score_source = 'dibels'
         left join
-            foundation_goals_by_season as f_mll
+            {{ ref("int_assessments__benchmark_goals") }} as f_mll
             on a.academic_year = f_mll.academic_year
             and a.region = f_mll.region
             and a.assessment_grade_int = f_mll.grade_level
             and a.benchmark_goal_season = f_mll.period
             and a.foundation_measure_standard_level = f_mll.grade_goal_type
             and f_mll.population = 'MLL'
+            and f_mll.score_source = 'dibels'
         where
             a.academic_year = {{ var("current_academic_year") }}
             and a.assessment_type = 'Benchmark'
