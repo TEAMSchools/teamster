@@ -22,7 +22,7 @@ import re
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -558,14 +558,32 @@ def load_baseline(path: Path) -> dict[Key, str]:
 _ISSUE = re.compile(r"#\d+")
 
 
+def model_edges(manifest: dict) -> set[tuple[str, str]]:
+    """(model, parent) for every read by an enabled model."""
+    return {
+        (_key(node), _key(parent))
+        for node in manifest.get("nodes", {}).values()
+        if node["resource_type"] == "model" and node["config"].get("enabled", True)
+        for parent in _parents(manifest, node)
+    }
+
+
+# The check cannot tell whether a mart covers an entity, so it never produces
+# A2. A person records a known A2 gap; it stays valid while the read exists.
+def _a2_current(k: Key, edges: Set[tuple[str, str]]) -> bool:
+    return k[1] == "A2" and (k[0], k[2]) in edges
+
+
 def compare(
-    violations: list[Violation], baseline: dict[Key, str]
+    violations: list[Violation],
+    baseline: dict[Key, str],
+    edges: Set[tuple[str, str]] = frozenset(),
 ) -> tuple[list[Violation], list[Key], list[Key]]:
     """(violations not in the baseline, baseline lines no longer found, lines whose
-    issue cell is not #N)."""
+    issue cell is not #N). An A2 line is found while its model reads its detail."""
     keys = {(v.model, v.rule, v.detail) for v in violations}
     new = [v for v in violations if (v.model, v.rule, v.detail) not in baseline]
-    stale = sorted(k for k in baseline if k not in keys)
+    stale = sorted(k for k in baseline if k not in keys and not _a2_current(k, edges))
     missing = sorted(k for k, issue in baseline.items() if not _ISSUE.fullmatch(issue))
     return new, stale, missing
 
@@ -642,13 +660,19 @@ def parse_diff(
 
 
 def _write_baseline(
-    path: Path, violations: list[Violation], old: dict[Key, str]
-) -> None:
+    path: Path,
+    violations: list[Violation],
+    old: dict[Key, str],
+    edges: Set[tuple[str, str]] = frozenset(),
+) -> int:
+    keys = {(v.model, v.rule, v.detail) for v in violations}
+    keys |= {k for k in old if _a2_current(k, edges)}
     with open(path, "w", newline="") as f:
         w = csv.writer(f, delimiter="\t", lineterminator="\n")
         w.writerow(["model", "rule", "detail", "issue"])
-        for k in sorted({(v.model, v.rule, v.detail) for v in violations}):
+        for k in sorted(keys):
             w.writerow([*k, old.get(k, "")])
+    return len(keys)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -685,12 +709,13 @@ def main(argv: list[str] | None = None) -> int:
         if v.rule not in exempt.get(v.model, {})
     ]
     baseline = load_baseline(baseline_path) if baseline_path.exists() else {}
+    reads = model_edges(manifest)
     if args.write_baseline:
-        _write_baseline(baseline_path, edges, baseline)
-        print(f"wrote {len(edges)} lines to {baseline_path}")
+        n = _write_baseline(baseline_path, edges, baseline, reads)
+        print(f"wrote {n} lines to {baseline_path}")
         return 0
 
-    new, stale, missing = compare(edges, baseline)
+    new, stale, missing = compare(edges, baseline, reads)
     touched = []
     if args.diff:
         changed, added = parse_diff(

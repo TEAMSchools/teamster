@@ -27,7 +27,7 @@ with
             )
             and e.pm_goal_include is null
         left join
-            {{ ref("int_amplify__all_assessments") }} as a
+            {{ ref("int_assessments__dibels_all_assessments") }} as a
             on e.academic_year = a.academic_year
             and e.admin_season = a.period
             and e.round_number = a.round_number
@@ -372,7 +372,7 @@ select
     pm.met_measure_name_code_goal,
     pm.met_pm_round_criteria,
     pm.met_pm_round_overall_criteria,
-    -- int_amplify__pm_met_criteria holds scored rows only, so a student who was
+    -- int_assessments__dibels_pm_met_criteria holds scored rows only, so a student who was
     -- expected to test and did not has no row there and arrives null. Naming that
     -- state here keeps every PM row carrying a real label, which leaves null on
     -- these three columns meaning one thing only: a Benchmark row.
@@ -494,7 +494,7 @@ inner join
     and e.expected_measure_standard = g.measure_standard
     and g.pm_goal_include is null
 inner join
-    {{ ref("int_amplify__all_assessments") }} as r
+    {{ ref("int_assessments__dibels_all_assessments") }} as r
     on s.academic_year = r.academic_year
     and s.student_number = r.student_number
     and s.grade_level = r.assessment_grade_int
@@ -511,12 +511,12 @@ left join
     and c.rn_core_subject_year = 1
     and c.cc_section_number not like '%SC%'
 -- this branch is the INTERNAL method's: it reads the internal expectation gate,
--- the frozen custom goals sheet and int_amplify__pm_met_criteria. Both joins
+-- the frozen custom goals sheet and int_assessments__dibels_pm_met_criteria. Both joins
 -- below now carry a row per data method, so without model_type each one matches
 -- Internal AND Aimline -- measured at exactly 2 rows per group on every group,
 -- compounding to 4x across the pair.
 left join
-    {{ ref("int_amplify__all_assessments") }} as a
+    {{ ref("int_assessments__dibels_all_assessments") }} as a
     on e.academic_year = a.academic_year
     and e.admin_season = a.period
     and e.round_number = a.round_number
@@ -532,7 +532,7 @@ left join
     and s.student_number = rs.student_number
     and rs.model_type = 'Internal'
 left join
-    {{ ref("int_amplify__pm_met_criteria") }} as pm
+    {{ ref("int_assessments__dibels_pm_met_criteria") }} as pm
     on e.academic_year = pm.academic_year
     and e.grade = pm.assessment_grade_int
     and e.admin_season = pm.admin_season

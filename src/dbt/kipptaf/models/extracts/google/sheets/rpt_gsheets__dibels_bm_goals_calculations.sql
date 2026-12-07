@@ -215,7 +215,7 @@ with
                 order by a.student_number
             ) as rn,
 
-        from {{ ref("int_amplify__all_assessments") }} as a
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
         inner join
             {{ ref("int_extracts__student_enrollments") }} as e
             on a.academic_year = e.academic_year

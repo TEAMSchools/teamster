@@ -1,8 +1,7 @@
 with
-    -- Per `src/dbt/CLAUDE.md` hash-derivation rule: fact must re-join
-    -- int_assessments__assessments_members to read raw `academic_year`, since
-    -- response_rollup propagates `academic_year_clean as academic_year`
-    -- (+1 offset) while dim_assessment_administrations hashes the raw value.
+    -- the administration key hashes academic_year_clean read from the
+    -- assessment models, as dim_assessment_administrations does, never the
+    -- rollup's copy (marts CLAUDE.md, hash-change discipline)
     internal_assessments as (
         select
             rr.student_number,
@@ -31,7 +30,7 @@ with
 
             rr.assessment_id as source_assessment_id,
 
-            a.academic_year,
+            a.academic_year_clean as academic_year,
             a.module_code,
             a.module_type,
 

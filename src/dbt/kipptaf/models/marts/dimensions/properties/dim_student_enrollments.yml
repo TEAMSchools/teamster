@@ -24,6 +24,19 @@ models:
         data_type: string
         description: >-
           Surrogate key derived from student_number. FK to dim_students.
+        data_tests:
+          # Cube joins each flag one-to-one from students, so a second flagged
+          # stint per student would fan out every student-level query.
+          - unique:
+              name: dim_student_enrollments_unique_latest_enrollment
+              config:
+                severity: error
+                where: is_latest_enrollment
+          - unique:
+              name: dim_student_enrollments_unique_latest_middle_school_enrollment
+              config:
+                severity: error
+                where: is_latest_middle_school_enrollment
         config:
           meta:
             foreign_key:
@@ -111,3 +124,91 @@ models:
           Count of years the student has been enrolled in the network. Populated
           on the student's primary enrollment stint per academic year; null on
           additional same-year stints (multi-stint students).
+
+      - name: is_latest_enrollment
+        data_type: boolean
+        description: >-
+          TRUE on the student's latest enrollment stint, skipping the graduate
+          placeholder grade (99), so a graduate's last attended stint is
+          flagged. A student moved back a grade has the lower grade on this
+          stint. FALSE on every other stint.
+
+      - name: is_latest_middle_school_enrollment
+        data_type: boolean
+        description: >-
+          TRUE on the student's latest middle school enrollment stint; FALSE on
+          every other stint. Out-of-district placements do not count as middle
+          school stints.
+
+unit_tests:
+  - name: test_student_enrollments_latest_flags
+    description:
+      The latest-enrollment flag skips a graduate placeholder stint and marks
+      the lower grade for a student moved back a grade. The middle school flag
+      marks the latest middle school stint only, and a stint missing from the
+      ranked enrollments gets FALSE for both.
+    model: dim_student_enrollments
+    given:
+      - input: ref('int_students__student_enrollment_union')
+        format: sql
+        rows: |
+          select
+            1001 as student_number,
+            'kippnewark' as _dbt_source_project,
+            2022 as academic_year,
+            date '2022-09-01' as entrydate,
+            date '2023-06-30' as exitdate,
+            100 as schoolid,
+            8 as grade_level,
+            cast(null as int64) as cohort_primary,
+            cast(null as bool) as is_retained_year,
+            cast(null as int64) as year_in_network
+          union all select 1001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-15', 300, 12, null, null, null
+          union all select 1001, 'kippnewark', 2027, date '2027-06-16', date '2027-06-16', 999999, 99, null, null, null
+          union all select 1002, 'kippnewark', 2025, date '2025-09-01', date '2026-06-30', 100, 6, null, null, null
+          union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-30', 400, 5, null, null, null
+          union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-30', 200, 7, null, null, null
+      - input: ref('int_students__schools')
+        rows: []
+      - input: ref('int_students__student_enrollments')
+        format: sql
+        rows: |
+          select
+            1001 as student_number,
+            'kippnewark' as _dbt_source_project,
+            2022 as academic_year,
+            date '2022-09-01' as entrydate,
+            100 as schoolid,
+            'MS' as school_level,
+            2 as rn_undergrad,
+            1 as rn_school_level
+          union all select 1001, 'kippnewark', 2026, date '2026-09-01', 300, 'HS', 1, 1
+          union all select 1001, 'kippnewark', 2027, date '2027-06-16', 999999, cast(null as string), null, 1
+          union all select 1002, 'kippnewark', 2025, date '2025-09-01', 100, 'MS', 2, 1
+          union all select 1002, 'kippnewark', 2026, date '2026-09-01', 400, 'ES', 1, 1
+    expect:
+      rows:
+        - academic_year: 2022
+          grade_level: 8
+          is_latest_enrollment: false
+          is_latest_middle_school_enrollment: true
+        - academic_year: 2026
+          grade_level: 12
+          is_latest_enrollment: true
+          is_latest_middle_school_enrollment: false
+        - academic_year: 2027
+          grade_level: 99
+          is_latest_enrollment: false
+          is_latest_middle_school_enrollment: false
+        - academic_year: 2025
+          grade_level: 6
+          is_latest_enrollment: false
+          is_latest_middle_school_enrollment: true
+        - academic_year: 2026
+          grade_level: 5
+          is_latest_enrollment: true
+          is_latest_middle_school_enrollment: false
+        - academic_year: 2025
+          grade_level: 7
+          is_latest_enrollment: false
+          is_latest_middle_school_enrollment: false

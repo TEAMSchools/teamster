@@ -8,6 +8,7 @@ anyone trusts it.
 - Explain a gap before reporting it
 - A whole region missing: read Amplify's file before tracing any join
 - Not Tested here, but Amplify shows a score: check the collision warn tests
+- Two Benchmark sittings in one window: the SIS-grade one wins
 - In the extract but not on the dashboard: three causes outside the SQL
 - The dashboard's BANs against the extract: a QA baseline
 - SY2026-2027 header rename: null ids are a column move, not missing data
@@ -58,6 +59,15 @@ rows in SQL or pick one of them. The fix is in mCLASS: Amplify or the school
 moves the result to the right student, and the next load brings it back. The
 rule is the data team's, awaiting T&L's confirmation. It covers same-day
 sittings at 2 grades too, which the data team treats as mistakes.
+
+## Two Benchmark sittings in one window: the SIS-grade one wins
+
+When a student has 2 sittings in one Benchmark window, the models keep the one
+at the student's SIS grade, even if the other has more scores. Only when neither
+matches does the later one win. This is academics' rule (approved under #6508,
+built in #6606), not a bug: do not switch `rn_sitting` back to "latest". The
+SIS-grade sitting can hold fewer scores than the other, such as Maze only. Then
+the student shows no composite for that window and gets no PM rows from it.
 
 ## A whole region missing: read Amplify's file before tracing any join
 
@@ -304,10 +314,11 @@ AY2026: grades K-5 carry both MOY and EOY foundation goals, grades 6-8 carry EOY
 alone. This is academics' intent, not a truncated paste -- confirm the shape
 before reporting a gap.
 
-The BM calculation fills the gap from EOY. `int_amplify__all_assessments` sets
-`benchmark_goal_season` to the goal season a row is measured AGAINST, which is
-the NEXT one: a BOY row carries `MOY`, an MOY row carries `EOY`, an EOY row
-carries null. `rpt_gsheets__dibels_bm_goals_calculations` joins
+The BM calculation fills the gap from EOY.
+`int_assessments__dibels_all_assessments` sets `benchmark_goal_season` to the
+goal season a row is measured AGAINST, which is the NEXT one: a BOY row carries
+`MOY`, an MOY row carries `EOY`, an EOY row carries null.
+`rpt_gsheets__dibels_bm_goals_calculations` joins
 `a.benchmark_goal_season = f.period`, so a BOY row needs an MOY foundation goal.
 It reads `int_assessments__benchmark_goals`, which adds an MOY copy of the EOY
 goal for every (year, region, grade, population, goal type) that has no MOY row
@@ -556,11 +567,12 @@ Two things look like a regression in a dev-versus-prod comparison and are not.
 
 One roster row can differ between two reads of the same data. The roster keeps
 one row per round with a pick ordered by exit date only, and its join to
-`int_amplify__all_assessments` is at measure grain. When that model carries two
-different `actual_row_count` values inside one round, the surviving value is
-arbitrary. Before tracing a lone `actual_row_count` or `round_test_status`
-difference, run the query under _The roster's actual count is arbitrary_ in the
-reference document's _Known issues_. A student it returns is this case.
+`int_assessments__dibels_all_assessments` is at measure grain. When that model
+carries two different `actual_row_count` values inside one round, the surviving
+value is arbitrary. Before tracing a lone `actual_row_count` or
+`round_test_status` difference, run the query under _The roster's actual count
+is arbitrary_ in the reference document's _Known issues_. A student it returns
+is this case.
 
 A query that references `rpt_tableau__dibels_dashboard` twice fails with "query
 is too complex", so a full join or `except` between two builds will not run. Run

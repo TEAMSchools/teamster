@@ -1,23 +1,31 @@
 models:
-  - name: int_amplify__all_assessments
+  - name: int_assessments__dibels_all_assessments
     description: >-
       Every scored DIBELS row, Benchmark and progress monitoring, one row per
       student, data method (model_type), period, round, measure and assessed
       grade. Benchmark rows (BM) come whole from
-      int_amplify__benchmark_student_summary. PM rows come from two parallel
-      methods -- Internal, gated by the internal expectation range and
+      int_assessments__dibels_benchmark_student_summary. PM rows come from two
+      parallel methods -- Internal, gated by the internal expectation range and
       overall_probe_eligible = 'Yes', and Aimline, gated by the by-levels range
       on the student's composite level. Each PM method keeps a student's highest
       score per measure per round, with the later probe winning a tie. Scored
       rows only; an expected but untested measure is the participation roster's
       job. Consumers must filter model_type, or PM rows count once per method.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn_highest: >-
+              Keeps a student's best score per measure per PM round, the T&L
+              scoring rule. Rounds come from the expectation sheet joined here,
+              so the mCLASS PM models cannot hold it.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             # assessment_grade_int is IN the key here, unlike on the criteria
-            # models where it is deliberately left out. Benchmark rows hold one
-            # sitting per window, but a PM round can hold sittings at two grades,
-            # each its own administration.
+            # models where it is deliberately left out. Each grade is its own
+            # administration; the PM join limits a round to the grade of the
+            # kept Benchmark sitting.
             combination_of_columns:
               - academic_year
               - student_number
@@ -275,10 +283,10 @@ models:
         data_type: string
         description: >-
           Dagster code location, passed through from
-          int_amplify__benchmark_student_summary on every row (PM rows take it
-          from the student's benchmark administration). There it is the
-          crosswalk location_dagster_code_location on mCLASS rows, and derived
-          from region on the frozen SY24 grade 7/8 DDS rows.
+          int_assessments__dibels_benchmark_student_summary on every row (PM
+          rows take it from the student's benchmark administration). There it is
+          the crosswalk location_dagster_code_location on mCLASS rows, and
+          derived from region on the frozen SY24 grade 7/8 DDS rows.
       - name: benchmark_goal_season
         data_type: string
         description:

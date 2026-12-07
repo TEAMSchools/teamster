@@ -5,13 +5,13 @@ models:
       source record. iReady rows come from
       int_assessments__iready_diagnostic_results, STAR rows from
       stg_renlearn__star before any same-day retest dedupe, and DIBELS rows from
-      int_amplify__all_assessments limited to benchmark administrations, with
-      the composite as the overall row and each sub-measure as a group row.
-      Columns are renamed to one shared vocabulary, and columns only one source
-      reports are null on the others. Rows are not otherwise filtered, so
-      consumers apply their own completeness, retest and year filters. The
-      vendor subject crosswalk is joined once here, so consumers read
-      illuminate_subject_area instead of repeating the join.
+      int_assessments__dibels_all_assessments limited to benchmark
+      administrations, with the composite as the overall row and each
+      sub-measure as a group row. Columns are renamed to one shared vocabulary,
+      and columns only one source reports are null on the others. Rows are not
+      otherwise filtered, so consumers apply their own completeness, retest and
+      year filters. The vendor subject crosswalk is joined once here, so
+      consumers read illuminate_subject_area instead of repeating the join.
     config:
       materialized: table
       meta:
@@ -136,8 +136,8 @@ models:
         data_type: boolean
         description: >-
           DIBELS only. True on the student's latest sitting of this measure in
-          the academic year, from int_amplify__all_assessments. Null for iReady
-          and STAR.
+          the academic year, from int_assessments__dibels_all_assessments. Null
+          for iReady and STAR.
         config:
           meta:
             contains_pii: true
@@ -167,7 +167,7 @@ unit_tests:
         rows: []
       - input: ref('stg_renlearn__star')
         rows: []
-      - input: ref('int_amplify__all_assessments')
+      - input: ref('int_assessments__dibels_all_assessments')
         format: sql
         rows: |
           select

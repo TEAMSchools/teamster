@@ -632,7 +632,31 @@ TWINS.update(
                 "academic_subject",
                 "grade_level_tested",
                 "bucket_subject",
+                "category",
             ]
+        },
+        **{
+            (cube, c): ("dim_student_enrollments", c)
+            for cube, cols in [
+                (
+                    "student_latest_enrollments",
+                    [
+                        "student_enrollment_key",
+                        "student_key",
+                        "is_latest_enrollment",
+                    ],
+                ),
+                (
+                    "student_latest_middle_school_enrollments",
+                    [
+                        "student_enrollment_key",
+                        "student_key",
+                        "location_key",
+                        "is_latest_middle_school_enrollment",
+                    ],
+                ),
+            ]
+            for c in cols
         },
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
@@ -713,11 +737,53 @@ TWINS.update(
             "fct_student_attendance_enrollment_daily",
             "n_absent_days_rolling_90",
         ),
+        ("student_assessment_administrations", "academic_year"): (
+            "dim_assessment_administrations",
+            "academic_year",
+        ),
+        ("student_assessment_expectations", "assessment_expectation_key"): (
+            "bridge_assessment_expectations_enrollment_scoped",
+            "assessment_expectation_key",
+        ),
+        **{
+            ("student_assessment_goal_counts", c): ("fct_assessment_goals", c)
+            for c in [
+                "assessment_goal_key",
+                "goal_level",
+                "student_group",
+                "grade_level",
+                "goal_type",
+            ]
+        },
     }
 )
 
 PHRASES.update(
     {
+        # DIBELS Benchmark participation and goals
+        "student_assessment_expectations.round_status": [
+            "The dashboard's Fully Tested instead needs every measure",
+            "Use it to list students",
+        ],
+        "student_assessment_expectations.pct_tested": [
+            "DIBELS % participation",
+            "has not opened yet reads 0%",
+        ],
+        "student_assessment_expectations_view": [
+            "reads all not tested until it opens",
+            "data quality flag",
+            "A scores-side grade drops the students who never tested",
+        ],
+        "student_assessment_goal_counts.sum_students_needed": [
+            "not summed from its schools",
+        ],
+        "student_assessment_goals_view": [
+            "region_name is set on region goals only",
+            "The gap pairs the goal with results from its administration_period",
+            "never add up school goals",
+            "BOY goals are for MOY",
+            "a school-scoped viewer cannot get a region's gap",
+        ],
         # Scores cube dimensions
         "student_assessment_scores.response_type": [
             "not_taken",
