@@ -37,11 +37,24 @@ time carries effective dates, like a type 2 dimension.
   - Across: a value that varies by subject, assessment, or period goes in a fact
     at that grain, not on the dimension.
 - Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
-  (`_latest`). A "latest" or "as of" value per period belongs in a periodic
-  snapshot fact: the period is the grain, and an upstream `is_latest_*` flag
-  picks the row (A5).
+  (`_latest`). When a "latest" or "as of" value is an event's own value (the
+  latest test's score), keep it on the event fact and flag the event with an
+  upstream `is_latest_*` column (A5); Cube filters on the flag. A periodic
+  snapshot fact, with the period as its grain, is only for a value no single
+  event row holds (a balance, or a status as of a date).
+- 1 fact per grain. Before adding a fact, check whether an existing fact has its
+  grain and keys (`fct_assessment_scores_enrollment_scoped` holds 1 row per
+  score sat, for every source). If one does, add the values there under
+  source-agnostic names (R1). A value that applies to 1 source is null on the
+  others, and its description says which; a sparse column is not a reason for a
+  new fact.
 - A fact stores its values. It never carries a key to another fact's row to
   reach a value, because consumers would then join 2 facts.
+- Each FK on a fact row names at most 1 row of its dimension or parent fact
+  (_Parent-fact inheritance_); a fact reaches many rows only through a bridge. A
+  target finer than the fact (an enrollment stint key on a year-grain fact, when
+  a student can hold 2 stints in a year) makes the fact pick a row; change the
+  FK or the fact's grain instead.
 - Every column has a reader. A PR that adds a mart column names the consumer
   that reads it (a Cube member, an `rpt_` model, an exposure). Leave the column
   out when a consumer can derive it: through an FK (R9), or by a fixed mapping
