@@ -13,6 +13,7 @@ select
     student_number,
     academic_year,
     rn_student_program_year_desc,
+    rn_student_program_year_current,
     specprog_name,
     is_current,
     is_out_of_district,

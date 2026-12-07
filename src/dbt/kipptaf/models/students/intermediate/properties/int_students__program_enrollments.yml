@@ -67,6 +67,13 @@ models:
         description: >-
           Rank of the enrollment among the student's enrollments in the same
           program and academic year, latest first.
+      - name: rn_student_program_year_current
+        data_type: int64
+        description: >-
+          1 marks one row per student, program, and school year, preferring a
+          current enrollment, then the latest enter date. Filter on 1 with
+          is_current to list each student's current programs once, even when the
+          same program was entered twice.
       - name: specprog_name
         data_type: string
         description: Program name.

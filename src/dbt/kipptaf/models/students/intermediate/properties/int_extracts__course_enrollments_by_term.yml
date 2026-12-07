@@ -35,10 +35,11 @@ models:
           automation_condition:
             cron_schedule: 0 2 * * *
         standard_exempt:
-          A5: >-
-            The rn pick is the business rule for which stint owns a course in a
-            quarter when a student holds 2 stints that overlap the section (the
-            later stint wins), not dup-masking.
+          A5:
+            rn: >-
+              The business rule for which stint owns a course in a quarter when
+              a student holds 2 stints that overlap the section (the later stint
+              wins), not dup-masking.
     data_tests:
       # grain keyed on student_number, not studentid: studentid is null on
       # every Focus row, so Miami's rows would all collide on a null key.

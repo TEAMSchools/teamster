@@ -24,6 +24,14 @@ models:
       non-dropped homerooms with identical `cc_termid`, `cc_dateenrolled` and
       `last_enrolled_date`, and nothing distinguishes those rows, so without it
       the teacher and section flap between refreshes.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn_schedule: >-
+              Picks the 1 course that stands in for a student's CCR schedule
+              (CCR, then Advisory, then homeroom), the business rule this model
+              exists for, not dup-masking.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
