@@ -271,13 +271,14 @@ with
             and s.student_number = a.student_number
             and a.model_type = 'Internal'
         left join
-            {{ ref("int_assessments__dibels_pm_met_criteria") }} as pm
+            {{ ref("int_assessments__dibels_pm_results_union") }} as pm
             on e.academic_year = pm.academic_year
             and e.grade = pm.assessment_grade_int
             and e.admin_season = pm.admin_season
             and e.round_number = pm.round_number
             and e.expected_measure_standard = pm.measure_standard
             and s.student_number = pm.student_number
+            and pm.model_type = 'Internal'
     )
 
 select
