@@ -34,7 +34,8 @@ select
     co.grade_level,
     co.advisory_name as team,
     co.entrydate,
-    co.last_enrolled_date,
+    -- the workbook field keeps its old name; the value is the last enrolled day
+    co.last_enrolled_date as exitdate,
     co.special_education_code,
     co.is_504,
     co.lep_status,

@@ -19,7 +19,7 @@ models:
         data_type: string
       - name: entrydate
         data_type: date
-      - name: last_enrolled_date
+      - name: exitdate
         data_type: date
         description: >-
           Last day the student was enrolled in the stint, inclusive.
