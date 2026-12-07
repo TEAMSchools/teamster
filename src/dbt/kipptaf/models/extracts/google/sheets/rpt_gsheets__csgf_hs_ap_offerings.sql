@@ -28,7 +28,7 @@ with
 
         from {{ ref("int_extracts__student_enrollments") }} as e
         inner join
-            {{ ref("base_powerschool__course_enrollments") }} as s
+            {{ ref("int_students__course_enrollments") }} as s
             on e.academic_year = s.cc_academic_year
             and e.studentid = s.cc_studentid
             and e._dbt_source_project = s._dbt_source_project

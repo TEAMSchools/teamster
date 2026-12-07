@@ -6,7 +6,7 @@ with
             s.academic_year,
             s.student_number,
             s.entrydate,
-            s.exitdate,
+            s.last_enrolled_date,
 
             e.admin_season,
             e.round_number,
@@ -22,8 +22,8 @@ with
             and s.region = e.region
             and s.grade_level = e.grade
             and (
-                e.start_date between s.entrydate and s.exitdate
-                or e.end_date between s.entrydate and s.exitdate
+                e.start_date between s.entrydate and s.last_enrolled_date
+                or e.end_date between s.entrydate and s.last_enrolled_date
             )
             and e.pm_goal_include is null
         left join
@@ -46,7 +46,7 @@ with
             s.academic_year,
             s.student_number,
             s.entrydate,
-            s.exitdate,
+            s.last_enrolled_date,
 
             e.admin_season,
             e.round_number,
@@ -70,8 +70,8 @@ with
             and r.matching_season = e.admin_season
             and r.overall_aimline_composite_level = e.measure_standard_level
             and (
-                e.start_date between s.entrydate and s.exitdate
-                or e.end_date between s.entrydate and s.exitdate
+                e.start_date between s.entrydate and s.last_enrolled_date
+                or e.end_date between s.entrydate and s.last_enrolled_date
             )
             and e.assessment_include is null
             and e.pm_goal_include is null
@@ -90,8 +90,6 @@ with
             and s.enroll_status in (0, 2, 3)
     ),
 
-    -- inclusive on exitdate: Focus stores the last enrolled day, PowerSchool
-    -- the first day out; on a shared boundary day the later stint wins below
     stint_anchors as (
         select
             model_type,
@@ -103,7 +101,9 @@ with
             entrydate,
 
             if(
-                entrydate <= anchor_date and exitdate >= anchor_date, entrydate, null
+                entrydate <= anchor_date and last_enrolled_date >= anchor_date,
+                entrydate,
+                null
             ) as anchor_entrydate,
         from stint_candidates
     ),
@@ -521,8 +521,8 @@ inner join
     and s.region = e.region
     and s.grade_level = e.grade
     and (
-        e.start_date between s.entrydate and s.exitdate
-        or e.end_date between s.entrydate and s.exitdate
+        e.start_date between s.entrydate and s.last_enrolled_date
+        or e.end_date between s.entrydate and s.last_enrolled_date
     )
     and e.pm_goal_include is null
 inner join
@@ -862,8 +862,8 @@ inner join
     and r.matching_season = e.admin_season
     and r.overall_aimline_composite_level = e.measure_standard_level
     and (
-        e.start_date between s.entrydate and s.exitdate
-        or e.end_date between s.entrydate and s.exitdate
+        e.start_date between s.entrydate and s.last_enrolled_date
+        or e.end_date between s.entrydate and s.last_enrolled_date
     )
     and e.assessment_include is null
     and e.pm_goal_include is null

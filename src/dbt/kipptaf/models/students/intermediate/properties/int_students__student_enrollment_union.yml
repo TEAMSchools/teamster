@@ -28,6 +28,7 @@ models:
       PowerSchool data-entry error, which only Ops can correct. Tracked in
       #5045.
     config:
+      enabled: false
       materialized: table
     data_tests:
       - dbt_utils.unique_combination_of_columns:

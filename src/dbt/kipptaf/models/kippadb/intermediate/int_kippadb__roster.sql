@@ -10,12 +10,12 @@ with
             max(
                 if(
                     co.grade_level = 4
-                    and co.exitdate >= date(co.academic_year + 1, 6, 1),
+                    and co.last_enrolled_date >= date(co.academic_year + 1, 6, 1),
                     true,
                     false
                 )
             ) as is_es_grad,
-        from {{ ref("base_powerschool__student_enrollments") }} as co
+        from {{ ref("int_students__student_enrollments") }} as co
         inner join
             {{ ref("int_students__schools") }} as s
             on co.entry_schoolid = s.school_number
@@ -165,7 +165,7 @@ with
             se.schoolid as exit_schoolid,
             se.school_name as exit_school_name,
             se.grade_level as exit_grade_level,
-            se.exitdate as exit_date,
+            se.last_enrolled_date,
             se.exitcode as exit_code,
             se.is_504 as powerschool_is_504,
             se.lep_status,

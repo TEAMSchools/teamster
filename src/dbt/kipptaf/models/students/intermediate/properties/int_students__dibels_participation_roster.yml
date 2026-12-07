@@ -40,6 +40,16 @@ models:
       int_assessments__dibels_all_assessments, which carries scored rows only.
       This model manufactures the absence by counting the gate's rows for a
       round against the scores that exist.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn:
+              reason: >-
+                The business rule for which stint owns a round when a student
+                holds 2 stints inside one round window (the later stint's
+                enroll_status wins), not dup-masking.
+              sha: c1adc4860f21
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

@@ -259,10 +259,10 @@ unit_tests:
     description: >-
       A student who changes schools mid-window keeps one row, owned by the stint
       holding the test date, else the latest overlapping stint. 1001 tested at
-      the new school. 1002 tested on the shared boundary day, so the later stint
-      wins. 1003 left before the window closed untested and keeps their only
-      stint. 1004 tested on the last enrolled day of an inclusive (Focus-style)
-      exit date, so the old stint wins.
+      the new school. 1002 tested on the new stint's first day, the day after
+      the old stint's last enrolled day, so the new stint wins. 1003 left before
+      the window closed untested and keeps their only stint. 1004 tested on the
+      old stint's last enrolled day, so the old stint wins.
     model: int_assessments__benchmark_expected_tests
     given:
       - input: ref("int_students__student_enrollments")
@@ -277,16 +277,24 @@ unit_tests:
             student_number: 1001
             schoolid: 100
             entrydate: 2025-07-01
-            exitdate: 2025-09-15
+            last_enrolled_date: 2025-09-14
           - &stint_new
             <<: *stint_old
             schoolid: 200
             entrydate: 2025-09-15
-            exitdate: 2026-06-30
+            last_enrolled_date: 2026-06-29
           - { <<: *stint_old, student_number: 1002 }
           - { <<: *stint_new, student_number: 1002 }
-          - { <<: *stint_old, student_number: 1003, exitdate: 2025-09-10 }
-          - { <<: *stint_old, student_number: 1004, exitdate: 2025-09-12 }
+          - {
+              <<: *stint_old,
+              student_number: 1003,
+              last_enrolled_date: 2025-09-09,
+            }
+          - {
+              <<: *stint_old,
+              student_number: 1004,
+              last_enrolled_date: 2025-09-12,
+            }
           - { <<: *stint_new, student_number: 1004, entrydate: 2025-09-15 }
       - input: ref("int_google_sheets__dibels_expected_assessments")
         rows:

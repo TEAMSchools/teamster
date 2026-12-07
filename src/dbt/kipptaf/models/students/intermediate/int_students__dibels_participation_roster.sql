@@ -75,7 +75,7 @@ with
             se.enroll_status,
             se.grade_level,
             se.entrydate,
-            se.exitdate,
+            se.last_enrolled_date,
 
             coalesce(b.boy_probe_eligible, 'No Test') as boy_probe_eligible,
             coalesce(b.moy_probe_eligible, 'No Test') as moy_probe_eligible,
@@ -121,7 +121,7 @@ with
             s.enroll_status,
             s.grade_level,
             s.entrydate,
-            s.exitdate,
+            s.last_enrolled_date,
 
             k.admin_season,
             k.model_type,
@@ -185,7 +185,7 @@ with
                     e.round_number,
                     s.student_number,
                     s.grade_level
-                order by s.exitdate desc
+                order by s.last_enrolled_date desc
             ) as rn,
 
         from expected_tests as e
@@ -201,8 +201,8 @@ with
             -- are the intended outcome.
             and e.eligibility_key = s.eligibility_key
             and (
-                e.start_date between s.entrydate and s.exitdate
-                or e.end_date between s.entrydate and s.exitdate
+                e.start_date between s.entrydate and s.last_enrolled_date
+                or e.end_date between s.entrydate and s.last_enrolled_date
             )
         left join
             {{ ref("int_assessments__dibels_all_assessments") }} as a

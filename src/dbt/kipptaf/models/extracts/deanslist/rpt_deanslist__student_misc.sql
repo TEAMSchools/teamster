@@ -13,7 +13,7 @@ with
             _dbt_source_project,
 
             min(entrydate) as school_entrydate,
-            max(exitdate) as school_exitdate,
+            max(last_enrolled_date) as school_exitdate,
         from {{ ref("int_extracts__student_enrollments") }}
         group by studentid, schoolid, _dbt_source_relation, _dbt_source_project
     ),

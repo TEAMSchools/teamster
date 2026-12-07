@@ -10,7 +10,7 @@ select
     co.school_name,
     co.grade_level,
     co.entrydate,
-    co.exitdate,
+    co.last_enrolled_date,
     co.gender,
     co.dob,
     co.spedlep,

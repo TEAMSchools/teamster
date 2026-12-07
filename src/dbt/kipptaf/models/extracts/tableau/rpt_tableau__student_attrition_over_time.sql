@@ -35,7 +35,9 @@ select
     co.week_number_academic_year,
     co.term as `quarter`,
 
-    if(co.week_start_monday between co.entrydate and co.exitdate, 0, 1) as is_attrition,
+    if(
+        co.week_start_monday between co.entrydate and co.last_enrolled_date, 0, 1
+    ) as is_attrition,
 from {{ ref("int_extracts__student_enrollments_weeks") }} as co
 inner join
     prev_year as py

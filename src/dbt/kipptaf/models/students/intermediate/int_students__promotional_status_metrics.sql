@@ -273,7 +273,7 @@ select
         when lg.entry_date is not null
         then 'Exempt - Manual Override'
     end as exemption,
-from {{ ref("base_powerschool__student_enrollments") }} as co
+from {{ ref("int_students__student_enrollments") }} as co
 inner join
     {{ ref("stg_google_sheets__reporting__terms") }} as rt
     on co.academic_year = rt.academic_year

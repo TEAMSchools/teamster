@@ -77,7 +77,7 @@ with
             on co.student_number = asr.student_number
             and co.academic_year = asr.academic_year
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as enr
+            {{ ref("int_students__course_enrollments") }} as enr
             on co.studentid = enr.cc_studentid
             and co.yearid = enr.cc_yearid
             and co._dbt_source_project = enr._dbt_source_project
@@ -85,7 +85,7 @@ with
             and not enr.is_dropped_section
             and enr.rn_student_year_illuminate_subject_desc = 1
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as ea
+            {{ ref("int_students__course_enrollments") }} as ea
             on asr.cc_dcid = ea.cc_dcid
             and asr._dbt_source_project = ea._dbt_source_project
         where

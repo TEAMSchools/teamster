@@ -291,7 +291,7 @@ data_tests:
       meta:
         dagster:
           ref:
-            name: base_powerschool__course_enrollments
+            name: int_students__course_enrollments
 
   - name: test_dim_regions_business_unit_code_coverage
     description: >-
@@ -605,7 +605,7 @@ data_tests:
       Focus leaves a course period's end_date null while the schedule is open
       (coalesced to an open-ended sentinel for the stint join), so a residual of
       unmatched rows is expected, not a defect. Re-measured 2026-08-27, the
-      largest cause is degenerate stint windows whose exitdate lands on or
+      largest cause is degenerate stint windows whose last enrolled date lands
       before their entrydate (1,332 of 1,886 same-school orphans, tracked on
       #5024), not the null end_date. Shipped at 10.5% (2,025 of 19,295 AY2026
       rows); NJ's own completed-year norm runs higher (18.16% AY2024, 19.75%
@@ -687,11 +687,10 @@ data_tests:
       cc_dcid; for Focus that is the stint int_focus__schedule kept for the
       student and course period, so a wrong pick there surfaces here. Blank
       placeholder rows (no letter or percent grade) are skipped, since
-      PowerSchool writes them for terms the student never reached. exit_date is
-      the first day not enrolled in both SIS, so an enrollment that exits on the
-      term's first day misses it. Any returned row is a failure. Check the
-      student's schedule in the SIS; a re-add in the wrong course period or a
-      backdated drop is the usual cause.
+      PowerSchool writes them for terms the student never reached. An enrollment
+      whose last enrolled day is before the term's first day misses it. Any
+      returned row is a failure. Check the student's schedule in the SIS; a
+      re-add in the wrong course period or a backdated drop is the usual cause.
     config:
       meta:
         dagster:

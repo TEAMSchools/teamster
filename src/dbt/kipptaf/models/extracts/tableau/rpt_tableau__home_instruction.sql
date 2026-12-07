@@ -123,7 +123,7 @@ inner join
     and dl.home_instruction_reason != '[Please select a reason]'
 left join {{ ref("stg_deanslist__users") }} as u on dl.approver_name = u.dl_user_id
 left join
-    {{ ref("int_powerschool__spenrollments") }} as sp
+    {{ ref("int_students__program_enrollments") }} as sp
     on co.studentid = sp.studentid
     and co.academic_year = sp.academic_year
     and dl.hi_start_date between sp.enter_date and sp.exit_date
