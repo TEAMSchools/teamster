@@ -55,6 +55,14 @@ time carries effective dates, like a type 2 dimension.
   target finer than the fact (an enrollment stint key on a year-grain fact, when
   a student can hold 2 stints in a year) makes the fact pick a row; change the
   FK or the fact's grain instead.
+- A goal set for a group (a share proficient, a count of students needed, a cut
+  score every student in a grade is held to) is a row in 1 goals fact
+  (`fct_assessment_goals`) at the goal's own grain: the students it covers and
+  the period it applies to. Consumers reach it through the dimensions it shares
+  with the results, never through a key on an event row. When each event row
+  needs its own comparison with the goal (met or not, the gap), dbt computes it
+  upstream and the event row stores the result (`is_mastery`), not the goal. A
+  target set for 1 student is a column on that student's event row.
 - Every column has a reader. A PR that adds a mart column names the consumer
   that reads it (a Cube member, an `rpt_` model, an exposure). Leave the column
   out when a consumer can derive it: through an FK (R9), or by a fixed mapping
