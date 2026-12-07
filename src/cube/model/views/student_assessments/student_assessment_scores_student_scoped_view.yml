@@ -47,7 +47,12 @@ views:
       - join_path: >-
           student_assessment_scores_student_scoped.student_latest_school_enrollments
         includes:
-          - graduation_year
+          - name: graduation_year
+            meta:
+              ai_context: >-
+                The student's cohort as of their latest enrollment, not as of
+                the test date. A student who repeated a grade carries the later
+                cohort on every score.
 
       - join_path: >-
           student_assessment_scores_student_scoped.student_latest_school_enrollments.locations
@@ -60,6 +65,44 @@ views:
           student_assessment_scores_student_scoped.student_latest_school_enrollments.locations.regions
         includes:
           - region_name
+
+    meta:
+      ai_context: >-
+        Group by category (the test family: SAT, ACT, PSAT 8/9, PSAT10, PSAT
+        NMSQT, AP) and filter test_type to Official or Practice; official and
+        practice scores never pool. Scales differ by test and section, so read
+        scores within one category and academic_subject. AP rows have no
+        test_date and a null test_type; use academic_year for them. There is no
+        course, section or teacher on this view.
+      folders:
+        - name: Assessment
+          members:
+            - category
+            - academic_subject
+            - title
+            - assessment_family
+            - test_type
+            - academic_year
+            - administration_period
+            - test_date
+        - name: Score
+          members:
+            - assessment_score_key
+            - scale_score
+            - proficiency_level
+            - is_mastery
+        - name: Student
+          members:
+            - student_key
+            - full_name
+            - lea_student_identifier
+            - graduation_year
+        - name: Location
+          members:
+            - location_name
+            - abbreviation
+            - region_key
+            - region_name
 
     access_policy:
       # Row-level location scoping, as on student_assessment_scores_view, read
