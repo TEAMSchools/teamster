@@ -7,8 +7,7 @@ models:
       have no enrollment by definition), ES Writing in grades K-4 Newark and
       Camden (where no course enrollment exists for the writing program), Apex
       results whose student did not match exactly 1 section, and DIBELS
-      Benchmark windows with no section at any tier. DIBELS rows carry a
-      grade_level and are one per student and Benchmark window. Apex rows
+      Benchmark windows with no section at any tier. DIBELS rows are one per student and Benchmark window. Apex rows
       cover only students who tested, so every Apex expectation is met. Rows
       whose expectations can be attributed to a section enrollment live in
       `bridge_assessment_expectations_enrollment_scoped`.
@@ -59,12 +58,6 @@ models:
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
-
-      - name: grade_level
-        data_type: int64
-        description: >-
-          Grade level (0 is kindergarten) the expectation was set for. Null on
-          internal assessment rows, whose expectations do not vary by grade.
 
 unit_tests:
   - name: test_bridge_assessment_expectations_student_scoped_scope
@@ -130,7 +123,6 @@ unit_tests:
             cast(null as int64) as academic_year,
             cast(null as string) as _dbt_source_project,
             cast(null as string) as expected_test,
-            cast(null as int64) as grade_level,
             cast(null as int64) as rn_student_window
           from unnest([1])
           where false
@@ -178,12 +170,11 @@ unit_tests:
             2026 as academic_year,
             'kippnewark' as _dbt_source_project,
             'BOY' as expected_test,
-            3 as grade_level,
             1 as rn_student_window
           union all
-          select 2001, 2026, 'kippnewark', 'BOY', 3, 2
+          select 2001, 2026, 'kippnewark', 'BOY', 2
           union all
-          select 2002, 2026, 'kippnewark', 'BOY', 4, 1
+          select 2002, 2026, 'kippnewark', 'BOY', 1
       - input: ref('int_assessments__resolved_section_enrollments')
         format: sql
         rows: |
@@ -197,4 +188,4 @@ unit_tests:
             'kippnewark' as section_enrollment_source_project
     expect:
       rows:
-        - { grade_level: 3, term_key: null }
+        - { student_key: d0fb963ff976f9c37fc81fe03c21ea7b, term_key: null }

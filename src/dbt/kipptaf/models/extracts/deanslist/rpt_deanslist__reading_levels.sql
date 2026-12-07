@@ -40,13 +40,13 @@ with
 
         from {{ ref("int_extracts__student_enrollments") }} as s
         inner join
-            {{ ref("int_amplify__all_assessments") }} as c
+            {{ ref("int_assessments__dibels_all_assessments") }} as c
             on s.academic_year = c.academic_year
             and s.student_number = c.student_number
             and s.grade_level = c.assessment_grade_int
             and c.measure_standard = 'Composite'
         inner join
-            {{ ref("int_amplify__all_assessments") }} as nc
+            {{ ref("int_assessments__dibels_all_assessments") }} as nc
             on c.academic_year = nc.academic_year
             and c.student_number = nc.student_number
             and c.assessment_grade = nc.assessment_grade

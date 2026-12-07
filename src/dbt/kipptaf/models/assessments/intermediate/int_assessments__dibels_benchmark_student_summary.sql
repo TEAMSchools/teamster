@@ -4,17 +4,28 @@ with
         from {{ source("amplify", "int_amplify__dds__data_farming_unpivot") }}
     ),
 
-    -- the latest sitting wins when a student sat one window at two grades
+    -- two sittings in one window: the one at the student's SIS grade, then the
+    -- latest
     sittings as (
         select
-            *,
+            bss.*,
 
             row_number() over (
-                partition by academic_year, student_primary_id, benchmark_period
-                order by device_date desc, sync_date desc, assessment_grade desc
+                partition by
+                    bss.academic_year, bss.student_primary_id, bss.benchmark_period
+                order by
+                    (bss.assessment_grade_int = enr.grade_level) desc,
+                    bss.device_date desc,
+                    bss.sync_date desc,
+                    bss.assessment_grade desc
             ) as rn_sitting,
-        from {{ ref("int_amplify__mclass__benchmark_student_summary") }}
-        where enrollment_grade = assessment_grade and assessment_grade is not null
+        from {{ ref("int_amplify__mclass__benchmark_student_summary") }} as bss
+        left join
+            {{ ref("int_students__student_enrollments") }} as enr
+            on bss.student_primary_id = enr.student_number
+            and bss.academic_year = enr.academic_year
+            and bss._dbt_source_project = enr._dbt_source_project
+            and enr.rn_year = 1
     ),
 
     assessments_scores as (

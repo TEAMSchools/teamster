@@ -4,7 +4,7 @@ with
             a.source,
             a.assessment_id as member_assessment_id,
             a.module_code,
-            a.academic_year,
+            a.academic_year_clean as academic_year,
 
             rg.region,
             rg.canonical_assessment_id,
@@ -22,28 +22,24 @@ with
 
 select
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "source",
-                "module_code",
-                "canonical_administered_date",
-                "academic_year",
-                "_dbt_source_project",
-                "null",
-                "canonical_assessment_id",
-                "null",
-            ]
+        assessment_administration_key(
+            "source",
+            "module_code",
+            "canonical_administered_date",
+            "academic_year",
+            "_dbt_source_project",
+            "null",
+            "canonical_assessment_id",
+            "null",
         )
     }} as assessment_administration_key,
 
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "source",
-                "module_code",
-                "member_assessment_id",
-                "null",
-            ]
+        assessment_key(
+            "source",
+            "module_code",
+            "member_assessment_id",
+            "null",
         )
     }} as assessment_key,
 from members_unnested

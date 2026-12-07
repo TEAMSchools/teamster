@@ -34,7 +34,7 @@ with
             coalesce(a.client_date, e.end_date) as anchor_date,
         from enrollments as s
         inner join
-            {{ ref("int_amplify__benchmark_student_summary") }} as r
+            {{ ref("int_assessments__dibels_benchmark_student_summary") }} as r
             on s.academic_year = r.academic_year
             and s.student_number = r.student_number
             and s.grade_level = r.assessment_grade_int
@@ -53,7 +53,7 @@ with
             and e.assessment_include is null
             and e.pm_goal_include is null
         left join
-            {{ ref("int_amplify__all_assessments") }} as a
+            {{ ref("int_assessments__dibels_all_assessments") }} as a
             on e.academic_year = a.academic_year
             and e.admin_season = a.period
             and e.round_number = a.round_number
@@ -264,7 +264,7 @@ with
             ) as measure_standard_round_verdicts,
         from enrollments as s
         inner join
-            {{ ref("int_amplify__benchmark_student_summary") }} as r
+            {{ ref("int_assessments__dibels_benchmark_student_summary") }} as r
             on s.academic_year = r.academic_year
             and s.student_number = r.student_number
             and s.grade_level = r.assessment_grade_int
@@ -291,7 +291,7 @@ with
             and e.round_number = p.round_number
             and e.expected_measure_standard = p.expected_measure_standard
         left join
-            {{ ref("int_amplify__all_assessments") }} as a
+            {{ ref("int_assessments__dibels_all_assessments") }} as a
             on e.academic_year = a.academic_year
             and e.admin_season = a.period
             and e.round_number = a.round_number
@@ -299,7 +299,7 @@ with
             and s.student_number = a.student_number
             and a.model_type = 'Aimline'
         left join
-            {{ ref("int_amplify__pm_met_criteria_aimline") }} as pm
+            {{ ref("int_assessments__dibels_pm_met_criteria_aimline") }} as pm
             on e.academic_year = pm.academic_year
             and e.grade = pm.assessment_grade_int
             and e.admin_season = pm.admin_season

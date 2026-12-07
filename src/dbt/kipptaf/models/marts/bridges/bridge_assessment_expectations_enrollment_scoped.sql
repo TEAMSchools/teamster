@@ -1,9 +1,7 @@
 with
-    /* The scaffold's `academic_year` is `academic_year_clean` (+1 vs raw)
-       which doesn't match the value hashed into
-       `dim_assessment_administrations.assessment_administration_key`.
-       Re-join to int_assessments__assessments_members to recover the raw
-       `academic_year`. */
+    -- the administration key hashes academic_year_clean read from the
+    -- assessment models, as dim_assessment_administrations does, never the
+    -- scaffold's copy (marts CLAUDE.md, hash-change discipline)
     expectations as (
         select
             sc.cc_dcid,
@@ -15,7 +13,7 @@ with
             sc.canonical_assessment_id,
 
             a.module_code,
-            a.academic_year,
+            a.academic_year_clean as academic_year,
 
             c.administered_date as canonical_administered_at,
         from {{ ref("int_assessments__scaffold") }} as sc
@@ -39,12 +37,7 @@ with
     ),
 
     dibels_windows as (
-        select
-            student_number,
-            academic_year,
-            _dbt_source_project,
-            expected_test,
-            grade_level,
+        select student_number, academic_year, _dbt_source_project, expected_test,
         from {{ ref("int_assessments__benchmark_expected_tests") }}
         where rn_student_window = 1
     ),
@@ -56,7 +49,6 @@ with
             w.academic_year,
             w._dbt_source_project,
             w.expected_test,
-            w.grade_level,
 
             rs.section_enrollment_id,
             rs.section_enrollment_source_project,
@@ -98,8 +90,6 @@ select
             "null",
         )
     }} as assessment_administration_key,
-
-    cast(null as int64) as grade_level,
 from expectations
 
 union all
@@ -135,6 +125,4 @@ select
             "null",
         )
     }} as assessment_administration_key,
-
-    grade_level,
 from dibels_expectations
