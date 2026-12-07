@@ -1,5 +1,15 @@
 models:
   - name: rpt_tableau__suspension_over_time
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          description: >-
+            One row per student, year, and day. Suspensions are rolled up to one
+            row per student and end date before the join.
+          arguments:
+            combination_of_columns:
+              - student_number
+              - academic_year
+              - date_day
     columns:
       - name: student_number
         data_type: int64
