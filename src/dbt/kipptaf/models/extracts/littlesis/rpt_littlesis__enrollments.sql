@@ -33,6 +33,16 @@ with
                 '{{ var("current_academic_year") }}-{{ var("current_fiscal_year") }}'
             ) as class_name,
         from {{ ref("int_students__course_enrollments") }} as sec
+        -- only sections from the student's latest school stint of the year
+        inner join
+            {{ ref("int_students__student_enrollments") }} as enr
+            on sec._dbt_source_project = enr._dbt_source_project
+            and sec.students_student_number = enr.student_number
+            and sec.cc_academic_year = enr.academic_year
+            and sec.sections_schoolid = enr.schoolid
+            and sec.last_enrolled_date >= enr.entrydate
+            and sec.cc_dateenrolled <= enr.last_enrolled_date
+            and enr.rn_year = 1
         inner join
             {{ ref("stg_people__student_logins") }} as sas
             on sec.students_student_number = sas.student_number
