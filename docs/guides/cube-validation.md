@@ -98,7 +98,7 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
    validation file. See [Decisions](#decisions).
 9. Ask the owner: `ask-owner` drafts the body of the review issue, "Validate
    `<dashboard>` in Cube". It runs twice. The first run writes the questions
-   file, `reviews/<key>.json`, and the "Still with the analyst" file, then
+   file, `reviews/<dashboard>.json`, and the "Still with the analyst" file, then
    stops. Read both, then commit and push them with the explanations. The second
    run prints the body. Claude posts it after the analyst reads it, then writes
    the issue number into each `domain_owner` decision's `task`.
@@ -188,7 +188,8 @@ yet. It also lists comparisons that were never compared, are stale, or were
 skipped, unless the analyst decided the whole comparison and its entry has not
 changed since the run. Its items are not questions, and the owner does not
 answer them. The owner can still say if one looks familiar. The items, one by
-one, are in `reviews/<key>-still-with-analyst.md`, which the section links.
+one, are in `reviews/<dashboard>-still-with-analyst.md`, which the section
+links.
 
 ### "Notes"
 

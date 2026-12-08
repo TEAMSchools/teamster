@@ -3,10 +3,11 @@
 The "TEAMster" project is the canonical tracker for engineering work. Tasks are
 named `#NNNN | title` (NNNN = GitHub issue or PR number) — parse to map Asana ↔
 GitHub. The Type custom field tags each task `Issue`, `Pull Request`, or
-`Ad Hoc`. PR tasks are subtasks of their issue task (parent resolved via
-`Closes/Fixes/Refs #N` in the PR body). The `#NNNN |` prefix is the key the
-Zapier GitHub sync matches on: keep it on `Issue` and `Pull Request` tasks, and
-drop it only on `Ad Hoc` tasks.
+`Ad Hoc`. The GitHub sync creates each `#NNNN |` task top-level in TEAMster and
+does not nest a PR task under the issue it refs; a task moved by hand keeps its
+parent. cube-builder's _Sweep_ places Cube build tasks. The `#NNNN |` prefix is
+the key the Zapier GitHub sync matches on: keep it on `Issue` and `Pull Request`
+tasks, and drop it only on `Ad Hoc` tasks.
 
 Issue task notes carry only the issue link and author. Before judging whether a
 task can proceed, read the GitHub issue's comments and the task's `Approval:` or

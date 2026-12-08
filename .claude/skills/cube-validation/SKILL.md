@@ -830,12 +830,15 @@ every command of the check) for each `also_facts` table read in production.
    `sort` that view and render again before posting. The footnote promises that
    identifiers of students and staff are hidden, which holds only if no reason
    or definition names a person: read them first. Show the draft to the analyst,
-   then post it with `mcp__github__issue_write`, titled "Validate <dashboard> in
-   Cube", using the repo's issue template. That issue is the validation's hub.
-   Then write `task: "#<issue>"` into each decision stderr lists; filling in a
-   task needs no new `compare`. As more items settle, render `ask-owner` again
-   and update the issue body. Tell the analyst the owner answers in their own
-   Claude Code session by saying "walk me through issue #N" (the
+   then post it with `mcp__github__issue_write` as a new issue per wave, a
+   sub-issue of the validate issue (`parent_issue_number`), titled
+   `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`, using the repo's
+   issue template, with `Refs #<validate>` in its body. Run cube-builder's
+   _Sweep_ for the validate task before the wave starts and after it posts. Then
+   write `task: "#<issue>"` into each decision stderr lists; filling in a task
+   needs no new `compare`. As more items settle, render `ask-owner` again and
+   update the issue body. Tell the analyst the owner answers in their own Claude
+   Code session by saying "walk me through issue #N" (the
    `cube-validation-answers` skill). When that session reports the pinned SQL
    expired, `compare --all`, `sort`, render `ask-owner` again, and update the
    issue body.
@@ -870,13 +873,13 @@ every command of the check) for each `also_facts` table read in production.
 
 ## Renaming an existing validation file
 
-A file still named for its view keeps working. To give it its dashboard key, run
-this once, on a branch rebased onto `main` after the per-dashboard change has
-merged:
+To give a file named for its view its dashboard key, run this once, on a branch
+rebased onto `main`:
 
 1. `git mv` the validation file to `src/cube/validation/<key>.yml`, its
    `explanations/<view>/` folder to `explanations/<key>/`, and each
-   `reviews/<view>*` file to the new key's name.
+   `reviews/<view>*` file to the new key's name; a review spanning several of
+   one dashboard's files moves to `reviews/<dashboard>.json`, not `<key>.json`.
 2. `mv ~/.cache/cube-validation/<view> ~/.cache/cube-validation/<key>`, so the
    run cache follows the file.
 3. Commit the moves as a validation-file change, apart from tool changes.

@@ -3,17 +3,18 @@ name: cube-validation-answers
 description:
   'Use when someone asks to answer a Cube validation review or its questions:
   "answer the attendance review", "walk me through issue #N", "answer the
-  validation questions", or a "Validate <dashboard> in Cube" issue waiting on
-  the owner''s answers.'
+  validation questions", or a "Validate <dashboard> in Cube: owner review" issue
+  waiting on the owner''s answers.'
 ---
 
 # cube-validation-answers
 
 This runs in the owner's session. The owner knows the policy, is not a coder,
-and answers here in chat. A "Validate <dashboard> in Cube" issue in
-`TEAMSchools/teamster` holds the owner's questions; one comment from the owner
-carries the answers, and the analyst records them. The owner never edits
-validation files or runs the validator, and neither does this session.
+and answers here in chat. A "Validate <dashboard> in Cube: owner review <date>"
+issue in `TEAMSchools/teamster`, a sub-issue of the validate issue, holds the
+owner's questions; one comment from the owner carries the answers, and the
+analyst records them. The owner never edits validation files or runs the
+validator, and neither does this session.
 
 ## Rules
 
@@ -32,7 +33,7 @@ validation files or runs the validator, and neither does this session.
 ## Steps
 
 1. Find the issue: the number the owner gave, else an open issue titled
-   "Validate <dashboard> in Cube" for the dashboard they named
+   "Validate <dashboard> in Cube: owner review" for the dashboard they named
    (`mcp__github__search_issues`); if several match, ask which. Read it with
    `mcp__github__issue_read`. Its "Questions for Claude (JSON)" line links a
    file at a commit (`https://github.com/<owner>/<repo>/blob/<sha>/<path>`):
