@@ -10,6 +10,7 @@ from cube_validation import decisions, latest, pipeline
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
     ConfigError,
+    ViewConfig,
     comparison_item,
     find_comparison,
     load_view_config,
@@ -1753,3 +1754,25 @@ def test_unpublished_and_published_load(tmp_path):
 def test_unpublished_and_published_refuse_a_non_boolean(tmp_path, old, new, where):
     with pytest.raises(ConfigError, match=rf"{where}: must be bool"):
         load_view_config(_write(tmp_path, FINGERPRINT_FIXTURE.replace(old, new)))
+
+
+def test_key_is_the_file_stem(tmp_path):
+    path = _write(tmp_path, EXAMPLE, name="lit_dashboard.yml")
+
+    cfg = load_view_config(path)
+
+    assert cfg.key == "lit_dashboard"
+    assert cfg.view == "student_attendance_enrollment_daily_view"
+
+
+def test_key_defaults_to_the_view_when_built_directly():
+    cfg = ViewConfig(view="v", fact="f", comparisons=[])
+
+    assert cfg.key == "v"
+
+
+def test_a_file_named_for_its_view_keeps_the_view_as_key(tmp_path):
+    view = "student_attendance_enrollment_daily_view"
+    path = _write(tmp_path, EXAMPLE, name=f"{view}.yml")
+
+    assert load_view_config(path).key == view

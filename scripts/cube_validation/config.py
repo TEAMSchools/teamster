@@ -279,6 +279,13 @@ class ViewConfig:
     # Facts other than `fact` that the view's members read. Cube reads them at
     # the build end like `fact`; `compare` refuses one that changed during the build.
     also_facts: list[str] = field(default_factory=list)
+    # Names this file's saved state. Several files can share one `view`, so the
+    # file name, not the view, tells them apart; defaults to `view`.
+    key: str = ""
+
+    def __post_init__(self):
+        if not self.key:
+            object.__setattr__(self, "key", self.view)
 
 
 class _Reader:
@@ -867,7 +874,7 @@ def load_view_config(path: Path) -> ViewConfig:
     """Read and validate one validation file.
 
     Args:
-        path: A `src/cube/validation/<view>.yml` file.
+        path: A `src/cube/validation/<dashboard>.yml` file.
 
     Returns:
         The parsed config.
@@ -932,6 +939,7 @@ def load_view_config(path: Path) -> ViewConfig:
         ],
         tasks=_tasks(root),
         also_facts=_table_refs(root, "also_facts"),
+        key=path.stem,
     )
 
 
