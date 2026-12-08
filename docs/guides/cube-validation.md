@@ -24,14 +24,15 @@ what each step does and why. The step-by-step runbooks are linked under
   anything to GitHub, Slack, or Asana. Claude posts only what the analyst
   approved, or, in the owner's session, what the owner confirmed.
 
-To start, ask Claude Code to "validate `<view>` in Cube". The `cube-validation`
-skill runs each command for you. Commands that need Tableau or Cube credentials
-run through a short test file that Claude writes and deletes, so you do not run
-them by hand.
+To start, ask Claude Code to "validate `<dashboard>` in Cube". The
+`cube-validation` skill runs each command for you. Commands that need Tableau or
+Cube credentials run through a short test file that Claude writes and deletes,
+so you do not run them by hand.
 
-Each Cube view has 1 validation file, `src/cube/validation/<view>.yml`. It holds
-the comparisons (1 sheet and 1 measure each), the decisions, and the links to
-the review issue. Cube never loads these files.
+Each dashboard has 1 validation file, `src/cube/validation/<dashboard>.yml`
+(more than one when a dashboard needs it; the `cube-validation` skill has the
+naming rule). It holds the comparisons (1 sheet and 1 measure each), the
+decisions, and the links to the review issue. Cube never loads these files.
 
 ## What a validation checks
 
@@ -97,7 +98,7 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
    validation file. See [Decisions](#decisions).
 9. Ask the owner: `ask-owner` drafts the body of the review issue, "Validate
    `<dashboard>` in Cube". It runs twice. The first run writes the questions
-   file, `reviews/<view>.json`, and the "Still with the analyst" file, then
+   file, `reviews/<key>.json`, and the "Still with the analyst" file, then
    stops. Read both, then commit and push them with the explanations. The second
    run prints the body. Claude posts it after the analyst reads it, then writes
    the issue number into each `domain_owner` decision's `task`.
@@ -187,7 +188,7 @@ yet. It also lists comparisons that were never compared, are stale, or were
 skipped, unless the analyst decided the whole comparison and its entry has not
 changed since the run. Its items are not questions, and the owner does not
 answer them. The owner can still say if one looks familiar. The items, one by
-one, are in `reviews/<view>-still-with-analyst.md`, which the section links.
+one, are in `reviews/<key>-still-with-analyst.md`, which the section links.
 
 ### "Notes"
 

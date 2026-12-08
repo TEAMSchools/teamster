@@ -139,10 +139,11 @@ CLAUDE.md no-issue branch form
 issue when its PR merges.
 
 Comparisons, explanations and decisions go in the validation file
-`src/cube/validation/<view>.yml` on the dashboard's own validation branch, never
-in a builder PR. Base that branch on the branch that carries the validator:
-`origin/main` once the validator has merged, else the validator's branch. The
-runner's `PKG` is the `scripts/cube_validation` of that branch's checkout.
+`src/cube/validation/<dashboard>.yml` on the dashboard's own validation branch,
+never in a builder PR. Base that branch on the branch that carries the
+validator: `origin/main` once the validator has merged, else the validator's
+branch. The runner's `PKG` is the `scripts/cube_validation` of that branch's
+checkout.
 
 | PR type | What it changes                           | Reviewer           |
 | ------- | ----------------------------------------- | ------------------ |

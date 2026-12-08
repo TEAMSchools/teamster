@@ -11,9 +11,24 @@ description:
 
 The validator compares a Cube view's measures with the dashboards that show
 them: rebuild the sheet in SQL, compare it with Cube, explain each difference,
-ask the owner. Each view's validation file is `src/cube/validation/<view>.yml`;
-the code is `scripts/cube_validation/`. Cube loads only `src/cube/model/`, so
-these files never reach the semantic layer.
+ask the owner. Each dashboard's validation file is
+`src/cube/validation/<dashboard>.yml`; the code is `scripts/cube_validation/`.
+Cube loads only `src/cube/model/`, so these files never reach the semantic
+layer.
+
+**Naming.** A validation file is named for its dashboard: the dashboard's
+gap-catalog slug (`ddi_suite`, `lit_dashboard`,
+`college_admission_readiness_assessment_tracker`,
+`state_testing_analysis_tool`), plus `__<suffix>` when a dashboard needs more
+than one file. The file's name is its key. The key names everything the
+validator keeps for the file: the run cache `~/.cache/cube-validation/<key>/`,
+`explanations/<key>/` and the review files. The file's `view:` says only which
+Cube view to query, so 2 dashboards can validate against 1 view. A file named
+for its view still loads. Review files are `reviews/<key>.json` for a single
+file; for 2 or more files of 1 dashboard (keys sharing the text before `__`),
+`reviews/<dashboard>.json`; for files of different dashboards, the domain slug.
+The "Still with the analyst" file follows the review's name. Text the owner
+reads still names the Cube view.
 
 ## Rules
 
@@ -48,10 +63,10 @@ these files never reach the semantic layer.
 Tableau and `CUBE_API_SECRET` come only from the pytest secrets fixture, and
 only the MAIN checkout's devcontainer template holds the Cube secret. So
 `find-field`, `rebuild-sheet`, `compare`, `sort`, `explain` and `members` go
-through a throwaway `tests/test_zz_cube_validation_<view>.py` in
-`/workspaces/teamster`, never a worktree copy. Name it for the view: sessions
-validating other views share that folder, and one session's runner must not
-replace another's between commands.
+through a throwaway `tests/test_zz_cube_validation_<dashboard>.py` in
+`/workspaces/teamster`, never a worktree copy. Name it for the dashboard:
+sessions validating other dashboards share that folder, and one session's runner
+must not replace another's between commands.
 
 1. Write the runner, filling in the worktree path, the URL (the Cube Cloud REST
    base ending `/cubejs-api/v1`; never commit it) and the arguments:
@@ -74,13 +89,13 @@ replace another's between commands.
        spec.loader.exec_module(module)
        from cube_validation import cli
 
-       assert cli.main(["rebuild-sheet", "<worktree>/src/cube/validation/<view>.yml",
+       assert cli.main(["rebuild-sheet", "<worktree>/src/cube/validation/<dashboard>.yml",
                         "--comparison", "<id>"]) == 0
    ```
 
 2. Run it from `/workspaces/teamster`, where the secrets load, with the
    validator worktree's environment, so the branch's sqlglot is used:
-   `uv run --project <worktree> pytest tests/test_zz_cube_validation_<view>.py -s --tb=short`.
+   `uv run --project <worktree> pytest tests/test_zz_cube_validation_<dashboard>.py -s --tb=short`.
    Then delete the file.
 
 `ask-owner`, `decide`, `reapply`, `record-answers`, `read-sheet` and `describe`
@@ -330,16 +345,17 @@ every command of the check) for each `also_facts` table read in production.
    `compare` saves each comparison's unmatched rows to a table in
    `teamster-332318.cube_validation_scratch` (Data Team only; each table expires
    on its own) for `explain` and `sort` to classify; the rows never reach the
-   cache. It checkpoints each comparison in the run folder as it finishes, so a
-   stopped `compare` loses at most the comparison in progress. Started again, it
-   resumes on its own when the last checkpoint is under 24 hours old ("Resuming
-   the unfinished run of ..."); from 24 hours to 7 days it refuses until you
-   pass `--resume` (finish at the old moment) or `--restart` (start fresh); past
-   7 days only `--restart` works. A plain `compare --comparison <id>` also
-   resumes an unfinished run folder, at its old moment. `--moment` resumes that
-   moment's unfinished run whatever its age. A comparison whose entry or SQL
-   changed since its checkpoint is compared again. `cost_usd` adds every
-   process's spend.
+   cache. Each table is named `<key>__<stamp>__<comparison>` and labeled
+   `validation_file`. It checkpoints each comparison in the run folder as it
+   finishes, so a stopped `compare` loses at most the comparison in progress.
+   Started again, it resumes on its own when the last checkpoint is under 24
+   hours old ("Resuming the unfinished run of ..."); from 24 hours to 7 days it
+   refuses until you pass `--resume` (finish at the old moment) or `--restart`
+   (start fresh); past 7 days only `--restart` works. A plain
+   `compare --comparison <id>` also resumes an unfinished run folder, at its old
+   moment. `--moment` resumes that moment's unfinished run whatever its age. A
+   comparison whose entry or SQL changed since its checkpoint is compared again.
+   `cost_usd` adds every process's spend.
 
 6. `sort <file>` reads the latest run and writes `sort.json` beside its
    `run.json`. It first names each confirmed comparison that was never compared,
@@ -504,15 +520,15 @@ every command of the check) for each `also_facts` table read in production.
       ID-like number or email in a comment or string. These checks catch the
       common mistakes, not every one: read the explanation yourself. It is
       priced and capped like any query. It saves the explanation to
-      `src/cube/validation/explanations/<view>/<comparison>__<bucket>.sql`,
-      under lint opt-outs and its `-- cause <bucket> = <side>: <words>` block,
-      and moves each item it fully explains (no `UNEXPLAINED`) to `cause`. The
-      rest stay, with "explanation <file> leaves N rows unexplained". It then
-      links the comparison's cells again and prints each cell left open, with
-      why; those lines are unmasked: keep them out of GitHub. `--items <ids>`
-      narrows the printout only. To edit a saved explanation, copy it to a
-      draft, edit the draft and pass `--sql <draft>`; never edit the stored file
-      (step 7 says why). Run it without `--sql` only to re-run it unchanged. An
+      `src/cube/validation/explanations/<key>/<comparison>__<bucket>.sql`, under
+      lint opt-outs and its `-- cause <bucket> = <side>: <words>` block, and
+      moves each item it fully explains (no `UNEXPLAINED`) to `cause`. The rest
+      stay, with "explanation <file> leaves N rows unexplained". It then links
+      the comparison's cells again and prints each cell left open, with why;
+      those lines are unmasked: keep them out of GitHub. `--items <ids>` narrows
+      the printout only. To edit a saved explanation, copy it to a draft, edit
+      the draft and pass `--sql <draft>`; never edit the stored file (step 7
+      says why). Run it without `--sql` only to re-run it unchanged. An
       explanation reads its comparison's unmatched rows from the table `compare`
       saved, so it never rebuilds both sides. A missing table, or one whose
       labels name another run or SQL, refuses and names the next step:
@@ -759,7 +775,7 @@ every command of the check) for each `also_facts` table read in production.
    total rows the rebuild check skipped) goes under "Notes", which reads
    "nothing left to explain" when nothing else is open. The items one by one,
    with the trace's lead (its scope, and its counts only beside an exact count),
-   go to `reviews/<view>-still-with-analyst.md` beside the JSON, which the
+   go to `reviews/<key>-still-with-analyst.md` beside the JSON, which the
    section links; it is posted, so it is masked, and an item under 10 rows or
    cells is not listed. The file and the section give the number left out only
    when it is 10 or more, else "fewer than 10", and never a total of all items,
@@ -770,10 +786,11 @@ every command of the check) for each `also_facts` table read in production.
    points to `To re-confirm` in the view's result; re-decide each as step 7
    says, then render again. Each comparison's moment shows in the issue; a
    question's moment is the earliest of its comparisons'. It runs twice. The
-   first run writes the JSON to `reviews/<view>.json` beside the validation file
-   (`reviews/<domain>.json` across views), and the open items' file beside it
-   (rewritten to "Nothing is with the analyst." when an earlier one exists and
-   nothing is open), and stops: commit both as a validation-file change and
+   first run writes the JSON to `reviews/<key>.json` beside the validation file
+   (`reviews/<dashboard>.json` for 2 or more files of 1 dashboard,
+   `reviews/<domain>.json` across dashboards), and the open items' file beside
+   it (rewritten to "Nothing is with the analyst." when an earlier one exists
+   and nothing is open), and stops: commit both as a validation-file change and
    push. The next run links them at that commit and prints the body; it stops
    again whenever either changed or is not pushed as it stands. Both are masked
    like the body: read them before committing, as git keeps them. A hand check
@@ -850,6 +867,19 @@ every command of the check) for each `also_facts` table read in production.
     `description:` takes it only when it defines the raw column. Run
     `uv run pytest tests/cube/`, open the PR (`Refs` the validation issue), and
     merge it with the validation PR or after it.
+
+## Renaming an existing validation file
+
+A file still named for its view keeps working. To give it its dashboard key, run
+this once, on a branch rebased onto `main` after the per-dashboard change has
+merged:
+
+1. `git mv` the validation file to `src/cube/validation/<key>.yml`, its
+   `explanations/<view>/` folder to `explanations/<key>/`, and each
+   `reviews/<view>*` file to the new key's name.
+2. `mv ~/.cache/cube-validation/<view> ~/.cache/cube-validation/<key>`, so the
+   run cache follows the file.
+3. Commit the moves as a validation-file change, apart from tool changes.
 
 ## Gotchas
 
