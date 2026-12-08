@@ -667,13 +667,53 @@ test("resolveAccess: identity reads stay on kipptaf_marts even when CUBE_ACCESS_
       [],
     );
     assert.deepEqual(
-      warnLines.filter((l) => l.includes("cube_access_dataset")),
+      warnLines.filter((l) => l.includes("cube_access_dataset_override")),
       [],
     );
   } finally {
     console.warn = original;
     restoreBigQuery();
     delete process.env.CUBE_ACCESS_DATASET;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+// The variable is no longer read, so a developer whose dotenv file still sets
+// it would otherwise believe they were testing their dev copy.
+test("cube.js: a set CUBE_ACCESS_DATASET logs one warning that it is no longer read", async () => {
+  process.env.CUBE_ACCESS_DATASET = "zz_someone_kipptaf_marts";
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    freshCubeModule();
+    const entries = warnLines
+      .filter((l) => l.includes("cube_access_dataset_unused"))
+      .map((l) => JSON.parse(l));
+    assert.equal(entries.length, 1);
+    assert.ok(entries[0].message.includes("identity.live.test.js"));
+  } finally {
+    console.warn = original;
+    delete process.env.CUBE_ACCESS_DATASET;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+test("cube.js: with CUBE_ACCESS_DATASET unset, no unused-variable warning is logged", async () => {
+  delete process.env.CUBE_ACCESS_DATASET;
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    freshCubeModule();
+    assert.deepEqual(
+      warnLines.filter((l) => l.includes("cube_access_dataset_unused")),
+      [],
+    );
+  } finally {
+    console.warn = original;
     delete require.cache[require.resolve("./cube")];
   }
 });

@@ -9,6 +9,19 @@ const identity = require("./identity");
 
 const groupCache = new Map(); // email → { ctx, expiresAt }
 
+// Identity reads always use kipptaf_marts; CUBE_ACCESS_DATASET is no longer
+// read. Say so when it is still set, so a stale local dotenv line does not pass
+// for a test of a dev copy.
+if (process.env.CUBE_ACCESS_DATASET) {
+  console.warn(
+    JSON.stringify({
+      event: "cube_access_dataset_unused",
+      message:
+        "CUBE_ACCESS_DATASET is no longer read; identity reads use kipptaf_marts. To test a dev copy of dim_staff_cube_access, run identity.live.test.js (see docs/guides/cube.md).",
+    }),
+  );
+}
+
 // Global (not per-email) cache of the "universes" computeAllowedAbbreviations
 // / computeAllowedDepartmentGroups need: every location abbreviation+region
 // and every distinct department_group. Same midnight-ET expiry as
