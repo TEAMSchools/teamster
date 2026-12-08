@@ -298,15 +298,17 @@ runs _Close-out_.
 1. Run `members` through the runner against production Cube, never a local one:
    it refreshes `~/.cache/cube-validation/members.json` from production
    `/v1/meta`.
-2. Ask the analyst to run
-   `uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members ~/.cache/cube-validation/members.json --apply`.
-   It ticks a row done when every member its notes name is on a view in that
-   list. Never tick a row through the Asana MCP: the tick rule lives only in
-   `asana_sync.py`.
+2. Ask the analyst to preview
+   `uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members ~/.cache/cube-validation/members.json`,
+   show them its report, then run it again with `--apply`. It ticks a row done
+   when every member its notes name is on a view in that list, and unticks a
+   done row that is not. Never tick a row through the Asana MCP: the tick rule
+   lives only in `asana_sync.py`.
 3. Propose completing each work issue task whose GitHub issue is closed and
-   whose rows are all done; complete it after approval. List each row that is
-   not live with the members it is missing: merged on `main` but not in
-   production means the Cube Cloud deploy has not caught up or failed.
+   whose rows are all done; complete it after approval. Relay the report's "Not
+   live yet under a work issue" section, each row with the members it misses:
+   merged on `main` but not in production means the Cube Cloud deploy has not
+   caught up or failed.
 4. When every work issue task under the hub is complete, report the dashboard
    ready for _Finish_.
 

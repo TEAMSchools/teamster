@@ -10,11 +10,11 @@ description:
 # cube-validation-answers
 
 This runs in the owner's session. The owner knows the policy, is not a coder,
-and answers here in chat. A "Validate <dashboard> in Cube: owner review <date>"
-issue in `TEAMSchools/teamster`, a sub-issue of the validate issue, holds the
-owner's questions; one comment from the owner carries the answers, and the
-analyst records them. The owner never edits validation files or runs the
-validator, and neither does this session.
+and answers here in chat. The owner review issue, "Validate <dashboard> in Cube:
+owner review <date>" in `TEAMSchools/teamster`, a sub-issue of the validate
+issue, holds the owner's questions; one comment from the owner carries the
+answers, and the analyst records them. The owner never edits validation files or
+runs the validator, and neither does this session.
 
 ## Rules
 
@@ -62,7 +62,7 @@ validator, and neither does this session.
    SQL that no longer runs: the owner can answer without the checks, check a
    cause through its `reproduce` entries (which never expire), or wait for the
    analyst to re-run so they work. For the wait, offer to draft a short comment
-   on the validation issue asking the analyst to re-run, posted only on the
+   on the owner review issue asking the analyst to re-run, posted only on the
    owner's confirmation. When `expires` is within 1 day, say when the checks
    stop working, so the owner runs them first.
 3. Ask one question at a time, with everything up front, in this order:
@@ -130,12 +130,13 @@ validator, and neither does this session.
 5. For "the source data is wrong", draft a GitHub issue for that data's owner in
    the shape of `.github/ISSUE_TEMPLATE/bug_report.md`: the question, both
    definitions, the counts, the owner's note and what this session found, as
-   counts and codes, with `Refs #<validation issue>`. Leave out every student
-   and staff detail, including ones the owner looked at here. Ask the owner whom
-   to assign; the data's owner is named only as the GitHub assignee, never in
-   the body. Show the owner the full text and open it with
-   `mcp__github__issue_write` on their confirmation. Its `#<number>` is that
-   answer's `task`.
+   counts and codes, with `Refs #<validate>`: the validate issue the owner
+   review issue's body refs, so the issue is filed under the validate task.
+   Leave out every student and staff detail, including ones the owner looked at
+   here. Ask the owner whom to assign; the data's owner is named only as the
+   GitHub assignee, never in the body. Show the owner the full text and open it
+   with `mcp__github__issue_write` on their confirmation. Its `#<number>` is
+   that answer's `task`.
 6. At the end, show a summary of the answers: each question, the choice, the
    note. Notes become decision reasons in git, so check each for a student's or
    staff member's name, an email, or an ID or phone number, and ask the owner to

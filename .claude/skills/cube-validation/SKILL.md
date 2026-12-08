@@ -2,7 +2,7 @@
 name: cube-validation
 description:
   'Use when asked to validate Cube, check whether Cube matches the dashboard,
-  sort (triage) a validation run, pick up the answers on a validation issue
+  sort (triage) a validation run, pick up the answers on an owner review issue
   ("pick up the answers on #N"), or when working in `src/cube/validation/` or
   `scripts/cube_validation/`.'
 ---
@@ -41,11 +41,11 @@ reads still names the Cube view.
   Claude posts, and only what the analyst approved.
 - Row-level output stays local. Never paste rows into an issue, a comment or a
   commit. The terminal and local files (`sort.json`, the cache) show exact
-  counts. Text bound for GitHub or a commit (the review issue, decision YAML,
-  the result you post) shows row, cell and student counts under 10 as `<10`, and
-  hides any count that would give one away: a total beside a hidden part reads
-  `10+` (`<10` under 10), never exact. Mask a terminal count the same way before
-  posting it.
+  counts. Text bound for GitHub or a commit (the owner review issue, decision
+  YAML, the result you post) shows row, cell and student counts under 10 as
+  `<10`, and hides any count that would give one away: a total beside a hidden
+  part reads `10+` (`<10` under 10), never exact. Mask a terminal count the same
+  way before posting it.
 - Nothing committed names a person or holds an email. Pass `--email` (a
   network-grant address) or set `CUBE_VALIDATION_EMAIL`.
 - **Check every decision reason for a student's or staff member's name before
@@ -234,9 +234,9 @@ every command of the check) for each `also_facts` table read in production.
      sheet's filter on each caption to every member (the analyst's call to
      validate past it, such as every member instead of one).
    - `definitions: {dashboard: ..., cube: ...}`: what each side counts, in a
-     sentence or a code list. The review issue shows both for a comparison with
-     a domain-owner question, a formula difference included. It goes to GitHub:
-     never name a person.
+     sentence or a code list. The owner review issue shows both for a comparison
+     with a domain-owner question, a formula difference included. It goes to
+     GitHub: never name a person.
 
    Comparisons that repeat a block (one sheet, several fields) take it from a
    YAML anchor under a top-level `shared:` key: `<<: *roster`, then the keys
@@ -643,8 +643,13 @@ every command of the check) for each `also_facts` table read in production.
    - `fix_source`: the source data is wrong. Task: the GitHub issue for that
      data's owner. The tool does not read GitHub: when that issue closes,
      `compare --all` again.
-   - `domain_owner`: the owner decides what is right. Task: the validation issue
-     from step 8, filled in after it is posted.
+   - `domain_owner`: the owner decides what is right. Task: the owner review
+     issue from step 8, filled in after it is posted.
+
+   An issue opened for a call (a `fix_source` issue, a new Cube-fix issue) says
+   `Refs #<validate>`, the validate issue, never the owner review issue:
+   cube-builder's _Sweep_ lists what refs the validate issue, so its task lands
+   under the validate task.
 
    Draft a reason for every item, so the analyst edits rather than writes: a
    close quotes the item's `evidence_posted` in `sort.json` (masked), never the
@@ -762,11 +767,11 @@ every command of the check) for each `also_facts` table read in production.
    `sort` classified, so run `sort` after `explain` saves a new explanation and
    before the next `decide`.
 
-8. `ask-owner <files> --domain <domain>` prints the validation issue's body: the
-   numbered questions ready for the owner, each with the owner's hand checks,
-   and a link to the questions JSON the owner's session reads. Items still in
-   `investigate`, and explained items with no decision yet ("explained, not
-   decided"), are counted under "Still with the analyst", one line per
+8. `ask-owner <files> --domain <domain>` prints the owner review issue's body:
+   the numbered questions ready for the owner, each with the owner's hand
+   checks, and a link to the questions JSON the owner's session reads. Items
+   still in `investigate`, and explained items with no decision yet ("explained,
+   not decided"), are counted under "Still with the analyst", one line per
    comparison and bucket (the items listed, those left out, and row and cell
    totals, exact only when every part is posted exact, else `10+`, or `<10`
    under 10), and comparisons never compared, stale or skipped are listed there,
@@ -853,9 +858,10 @@ every command of the check) for each `also_facts` table read in production.
    file it prints as "not re-applied" needs `compare`. A refusal refuses the
    whole comment (stdout ends `Nothing written.`; the reason is on stderr): tell
    the analyst why and ask the owner for a corrected comment; never edit the
-   saved body to make it pass. The validation issue closes when every question
-   has a decision, every fix has its issue, PR or Asana task, and nothing is
-   left with the analyst.
+   saved body to make it pass. An owner review issue closes when its answers are
+   recorded. The validate issue closes when the final review is answered: every
+   question has a decision, every fix has its issue, PR or Asana task, and
+   nothing is left with the analyst.
 10. Tell Cube's users why a number differs on purpose. Run `describe <files>`
     (no credentials, writes nothing): per measure, every `deliberate` decision
     (the analyst's, or an owner's answer) as what differs and its reason, and a
@@ -868,8 +874,8 @@ every command of the check) for each `also_facts` table read in production.
     `ai_context` (the view's, for a note on reading the whole view; a view
     override restates the member's own), keeping any text already there.
     `description:` takes it only when it defines the raw column. Run
-    `uv run pytest tests/cube/`, open the PR (`Refs` the validation issue), and
-    merge it with the validation PR or after it.
+    `uv run pytest tests/cube/`, open the PR (`Refs #<validate>`), and merge it
+    with the validation PR or after it.
 
 ## Renaming an existing validation file
 
@@ -880,8 +886,10 @@ rebased onto `main`:
    `explanations/<view>/` folder to `explanations/<key>/`, and each
    `reviews/<view>*` file to the new key's name; a review spanning several of
    one dashboard's files moves to `reviews/<dashboard>.json`, not `<key>.json`.
-2. `mv ~/.cache/cube-validation/<view> ~/.cache/cube-validation/<key>`, so the
-   run cache follows the file.
+2. Move the run cache with the file:
+   `mkdir -p ~/.cache/cube-validation/<key> && mv ~/.cache/cube-validation/<view>/* ~/.cache/cube-validation/<key>/ && rmdir ~/.cache/cube-validation/<view>`.
+   `<key>/` may already exist as cube-builder's working folder, and a bare `mv`
+   would nest the view's folder inside it.
 3. Commit the moves as a validation-file change, apart from tool changes.
 
 ## Gotchas
@@ -914,4 +922,4 @@ What `read-sheet` cannot check:
   the check) is evaluated by the matched sheet query and listed under "Cuts to
   check in the browser".
 - Sources read as they are now (Google Sheets externals) are named in the
-  result; carry that caveat into the review issue.
+  result; carry that caveat into the owner review issue.
