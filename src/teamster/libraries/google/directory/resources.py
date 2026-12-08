@@ -400,6 +400,49 @@ class GoogleDirectoryResource(ConfigurableResource):
         """
         return self._list(api_name="members", groupKey=group_key, **kwargs)
 
+    def list_group_memberships(self, group_key: str) -> list[dict]:
+        """List every membership of a group through the Cloud Identity Groups API.
+
+        Uses Cloud Identity rather than Directory ``members.list`` because the
+        service account is a Manager of the group, not a Groups admin.
+
+        https://cloud.google.com/identity/docs/reference/rest/v1/groups.memberships/list
+
+        Args:
+            group_key: Group email address.
+
+        Returns:
+            Membership dicts with ``name``, ``preferredMemberKey``, and
+            ``roles``.
+
+        Raises:
+            HttpError: If the group lookup or a page fails after retries.
+        """
+        parent = _backoff(
+            _retryable_execute(
+                # trunk-ignore(pyright/reportAttributeAccessIssue)
+                self._identity.groups().lookup(groupKey_id=group_key)
+            )
+        )["name"]
+
+        memberships: list[dict] = []
+        page_token = None
+
+        while True:
+            response = _backoff(
+                _retryable_execute(
+                    # trunk-ignore(pyright/reportAttributeAccessIssue)
+                    self._identity.groups()
+                    .memberships()
+                    .list(parent=parent, pageSize=200, pageToken=page_token)
+                )
+            )
+            memberships.extend(response.get("memberships", []))
+            page_token = response.get("nextPageToken")
+
+            if not page_token:
+                return memberships
+
     def list_roles(self, **kwargs) -> list[dict]:
         """Retrieves a paginated list of all the roles in a domain.
 
@@ -762,6 +805,43 @@ class GoogleDirectoryResource(ConfigurableResource):
 
         return exceptions
 
+    def batch_delete_members(self, members: list[dict]) -> list[str]:
+        """Remove group memberships in batches of 40.
+
+        Calls the Cloud Identity Groups API (``groups.memberships.delete``),
+        which a group Manager may call. Each batch, and each sub-request in it,
+        is retried on transient errors.
+
+        https://cloud.google.com/identity/docs/reference/rest/v1/groups.memberships/delete
+
+        Args:
+            members: Dicts carrying the membership resource ``name``.
+
+        Returns:
+            Error strings for any failed requests.
+        """
+        exceptions = []
+        batches = list(chunk(obj=members, size=40))
+
+        for i, batch in enumerate(batches):
+            self._log.info(msg=f"Processing batch {i + 1}")
+
+            failures = self._execute_batch_with_retry(
+                items=batch,
+                request_factory=lambda member: (
+                    # trunk-ignore(pyright/reportAttributeAccessIssue)
+                    self._identity.groups().memberships().delete(name=member["name"])
+                ),
+                service=self._identity,
+            )
+
+            exceptions.extend(f"{item} {e}" for item, e in failures)
+
+            if i < len(batches) - 1:
+                time.sleep(1)
+
+        return exceptions
+
     def batch_insert_role_assignments(
         self, role_assignments: list[dict], customer: str | None = None
     ) -> list[str]:
@@ -959,3 +1039,43 @@ def plan_member_changes(
         return d["groupKey"], d["email"]
 
     return sorted(adds, key=by_group_email), sorted(removes, key=by_group_email)
+
+
+def sync_group_members(
+    google_directory: GoogleDirectoryResource, desired: dict[str, set[str]]
+) -> tuple[list[dict], list[dict], list[str]]:
+    """Make each group's members match ``desired``.
+
+    A group whose memberships cannot be listed (for example, one not created
+    yet) is reported and left alone; the other groups still sync. The removal
+    limit is checked for every group before anything is written.
+
+    Args:
+        google_directory: Initialized resource.
+        desired: Group key to the member emails it should hold.
+
+    Returns:
+        A three-tuple ``(adds, removes, errors)``.
+
+    Raises:
+        MemberRemovalLimitError: Propagated from :func:`plan_member_changes`.
+    """
+    errors_: list[str] = []
+    current: dict[str, list[dict]] = {}
+
+    for group_key in desired:
+        try:
+            current[group_key] = google_directory.list_group_memberships(group_key)
+        except errors.HttpError as e:
+            errors_.append(f"{group_key} {e}")
+
+    adds, removes = plan_member_changes(
+        {k: v for k, v in desired.items() if k in current}, current
+    )
+
+    if adds:
+        errors_.extend(google_directory.batch_insert_members(adds))
+    if removes:
+        errors_.extend(google_directory.batch_delete_members(removes))
+
+    return adds, removes, errors_

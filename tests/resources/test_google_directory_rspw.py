@@ -1,11 +1,56 @@
 """Mocked unit tests for the rspw-* group membership sync. No live API calls."""
 
+from unittest.mock import MagicMock
+
+import httplib2
 import pytest
+from googleapiclient.errors import HttpError
 
 from teamster.libraries.google.directory.resources import (
+    GoogleDirectoryResource,
     MemberRemovalLimitError,
     plan_member_changes,
+    sync_group_members,
 )
+
+
+def _http_error(status: int) -> HttpError:
+    return HttpError(resp=httplib2.Response({"status": str(status)}), content=b"x")
+
+
+def _make_batch_side_effect(responses_per_batch: list[list[tuple]]):
+    """Return a ``new_batch_http_request`` side_effect that feeds the callback.
+
+    Copied from tests/resources/test_resource_google_directory.py: tests/ has
+    no __init__.py, so it cannot be imported.
+    """
+    batch_idx = [-1]
+
+    def new_batch(callback):
+        batch_idx[0] += 1
+        batch_responses = responses_per_batch[batch_idx[0]]
+        mock_batch = MagicMock()
+
+        def execute():
+            for i, (response, exception) in enumerate(batch_responses):
+                callback(str(i + 1), response, exception)
+
+        mock_batch.execute.side_effect = execute
+        return mock_batch
+
+    return new_batch
+
+
+def _make_identity_resource() -> tuple[GoogleDirectoryResource, MagicMock]:
+    """Return a resource whose Cloud Identity client is a MagicMock."""
+    resource = GoogleDirectoryResource(customer_id="C123")
+    resource._log = MagicMock()
+    mock_api = MagicMock()
+    mock_api.groups.return_value.lookup.return_value.execute.return_value = {
+        "name": "groups/g1"
+    }
+    resource._identity = mock_api
+    return resource, mock_api
 
 
 def m(email: str, *roles: str) -> dict:
@@ -64,3 +109,83 @@ def test_exactly_at_limit_is_allowed():
         {"g@x": {"0@b.com", "1@b.com", "2@b.com"}}, current
     )
     assert len(removes) == 1  # 1/4 = 25%
+
+
+# ── list_group_memberships / batch_delete_members ─────────────────────────────
+
+
+def test_list_group_memberships_reads_every_page():
+    resource, mock_api = _make_identity_resource()
+    list_mock = mock_api.groups.return_value.memberships.return_value.list
+    list_mock.return_value.execute.side_effect = [
+        {"memberships": [{"name": "m1"}], "nextPageToken": "t"},
+        {"memberships": [{"name": "m2"}]},
+    ]
+
+    result = resource.list_group_memberships("g@x")
+
+    assert [x["name"] for x in result] == ["m1", "m2"]
+    assert list_mock.call_args_list[1].kwargs["pageToken"] == "t"
+    assert list_mock.call_args_list[0].kwargs["parent"] == "groups/g1"
+
+
+def test_batch_delete_members_deletes_by_name():
+    resource, mock_api = _make_identity_resource()
+    mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
+        [[({}, None)]]
+    )
+    delete_mock = mock_api.groups.return_value.memberships.return_value.delete
+
+    errors = resource.batch_delete_members(
+        [{"groupKey": "g@x", "email": "a@b.com", "name": "groups/g1/memberships/m1"}]
+    )
+
+    assert errors == []
+    delete_mock.assert_called_once_with(name="groups/g1/memberships/m1")
+
+
+# ── sync_group_members ────────────────────────────────────────────────────────
+
+
+def _patched(resource, memberships_by_group):
+    """Patch the resource's API-calling methods with MagicMocks."""
+
+    def list_group_memberships(group_key):
+        value = memberships_by_group[group_key]
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    insert, delete = MagicMock(return_value=[]), MagicMock(return_value=[])
+    object.__setattr__(resource, "list_group_memberships", list_group_memberships)
+    object.__setattr__(resource, "batch_insert_members", insert)
+    object.__setattr__(resource, "batch_delete_members", delete)
+    return insert, delete
+
+
+def test_sync_skips_a_group_whose_lookup_fails_and_syncs_the_rest():
+    resource, _ = _make_identity_resource()
+    insert, _ = _patched(resource, {"missing@x": _http_error(404), "g@x": []})
+
+    adds, removes, errs = sync_group_members(
+        resource, {"missing@x": {"a@b.com"}, "g@x": {"c@b.com"}}
+    )
+
+    assert adds == [{"groupKey": "g@x", "email": "c@b.com"}]
+    assert removes == []
+    assert len(errs) == 1 and "missing@x" in errs[0]
+    insert.assert_called_once_with(adds)
+
+
+def test_sync_writes_nothing_when_a_group_is_over_the_limit():
+    resource, _ = _make_identity_resource()
+    insert, delete = _patched(
+        resource,
+        {"g@x": [m(f"{i}@b.com") for i in range(4)], "h@x": []},
+    )
+
+    with pytest.raises(MemberRemovalLimitError):
+        sync_group_members(resource, {"g@x": {"0@b.com"}, "h@x": {"new@b.com"}})
+
+    insert.assert_not_called()
+    delete.assert_not_called()
