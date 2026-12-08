@@ -17,7 +17,7 @@ with
             and cw.week_start_monday between rt.start_date and rt.end_date
             and rt.type = 'LITEX'
         left join
-            {{ ref("int_amplify__all_assessments") }} as amp
+            {{ ref("int_assessments__dibels_all_assessments") }} as amp
             on cw.student_number = amp.student_number
             and cw.academic_year = amp.academic_year
             and rt.name = amp.period

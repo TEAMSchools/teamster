@@ -280,15 +280,14 @@ unit_tests:
             'student-a' as student_key,
             'loc-nwk' as location_key,
             date '2026-09-08' as entry_date_key,
-            date '2026-09-10' as exit_date_key,
+            date '2026-09-09' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            false as is_out_of_district,
             'D1' as resident_district_code
           union all
           select
             'stint-b', 'student-b', 'loc-nwk', date '2026-09-09',
-            cast(null as date), 2026, 5, false, 'D1'
+            cast(null as date), 2026, 5, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -313,9 +312,10 @@ unit_tests:
             '00' as special_education_code,
             false as is_ell,
             false as is_504,
-            'P' as meal_eligibility
+            'P' as meal_eligibility,
+            false as is_out_of_district
           union all
-          select 'stint-b', false, '00', false, false, 'P'
+          select 'stint-b', false, '00', false, false, 'P', false
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -429,19 +429,18 @@ unit_tests:
             'student-c' as student_key,
             'loc-cmd' as location_key,
             date '2026-09-08' as entry_date_key,
-            date '2026-09-11' as exit_date_key,
+            date '2026-09-10' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            false as is_out_of_district,
             'D1' as resident_district_code
           union all
           select
             'stint-d', 'student-d', 'loc-cmd', date '2026-09-08',
-            date '2026-09-10', 2026, 5, false, 'D1'
+            date '2026-09-09', 2026, 5, 'D1'
           union all
           select
             'stint-e', 'student-e', 'loc-cmd', date '2026-09-11',
-            cast(null as date), 2026, 5, false, 'D1'
+            cast(null as date), 2026, 5, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -466,7 +465,8 @@ unit_tests:
             '00' as special_education_code,
             false as is_ell,
             false as is_504,
-            'P' as meal_eligibility
+            'P' as meal_eligibility,
+            false as is_out_of_district
           from unnest(['stint-c', 'stint-d', 'stint-e']) as s
 
       - input: ref('int_finance__ade_rules')
@@ -575,23 +575,22 @@ unit_tests:
             'student-nwk-1' as student_key,
             'loc-nwk' as location_key,
             date '2026-09-08' as entry_date_key,
-            date '2026-09-09' as exit_date_key,
+            date '2026-09-08' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            false as is_out_of_district,
             'D1' as resident_district_code
           union all
           select
             'stint-nwk-2', 'student-nwk-2', 'loc-nwk', date '2026-09-08',
-            date '2026-09-09', 2026, 5, false, 'D1'
+            date '2026-09-08', 2026, 5, 'D1'
           union all
           select
             'stint-pat-1', 'student-pat-1', 'loc-pat', date '2026-09-08',
-            date '2026-09-09', 2026, 5, false, 'D1'
+            date '2026-09-08', 2026, 5, 'D1'
           union all
           select
             'stint-pat-2', 'student-pat-2', 'loc-pat', date '2026-09-08',
-            date '2026-09-09', 2026, 5, false, 'D1'
+            date '2026-09-08', 2026, 5, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -620,7 +619,8 @@ unit_tests:
             '00' as special_education_code,
             false as is_ell,
             false as is_504,
-            'P' as meal_eligibility
+            'P' as meal_eligibility,
+            false as is_out_of_district
           from unnest([
             'stint-nwk-1', 'stint-nwk-2', 'stint-pat-1', 'stint-pat-2'
           ]) as s
@@ -758,19 +758,18 @@ unit_tests:
             'student-nwk' as student_key,
             'loc-nwk' as location_key,
             date '2026-09-08' as entry_date_key,
-            cast(null as date) as exit_date_key,
+            cast(null as date) as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            false as is_out_of_district,
             'D1' as resident_district_code
           union all
           select
             'stint-pat', 'student-pat', 'loc-pat', date '2026-09-08',
-            cast(null as date), 2026, 5, false, 'D1'
+            cast(null as date), 2026, 5, 'D1'
           union all
           select
             'stint-mia', 'student-mia', 'loc-mia', date '2026-09-08',
-            cast(null as date), 2026, 5, false, 'Unknown'
+            cast(null as date), 2026, 5, 'Unknown'
 
       - input: ref('dim_locations')
         format: sql
@@ -803,12 +802,13 @@ unit_tests:
             '00' as special_education_code,
             false as is_ell,
             false as is_504,
-            'P' as meal_eligibility
+            'P' as meal_eligibility,
+            false as is_out_of_district
           union all
-          select 'stint-pat', true, '00', false, false, 'P'
+          select 'stint-pat', true, '00', false, false, 'P', false
           union all
           select 'stint-mia', cast(null as bool), cast(null as string), false,
-            false, 'P'
+            false, 'P', false
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -892,23 +892,22 @@ unit_tests:
             'student-s' as student_key,
             'loc-cmd' as location_key,
             date '2026-09-08' as entry_date_key,
-            date '2026-09-10' as exit_date_key,
+            date '2026-09-09' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            false as is_out_of_district,
             'D1' as resident_district_code
           union all
           select
             'stint-s-2', 'student-s', 'loc-cmd', date '2026-09-14',
-            date '2026-09-16', 2026, 5, false, 'D1'
+            date '2026-09-15', 2026, 5, 'D1'
           union all
           select
             'stint-u-1', 'student-u', 'loc-cmd', date '2026-09-08',
-            date '2026-09-10', 2026, 5, false, 'D1'
+            date '2026-09-09', 2026, 5, 'D1'
           union all
           select
             'stint-u-2', 'student-u', 'loc-nwk', date '2026-09-11',
-            cast(null as date), 2026, 5, false, 'D1'
+            cast(null as date), 2026, 5, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -937,7 +936,8 @@ unit_tests:
             '00' as special_education_code,
             false as is_ell,
             false as is_504,
-            'P' as meal_eligibility
+            'P' as meal_eligibility,
+            false as is_out_of_district
           from unnest([
             'stint-s-1', 'stint-s-2', 'stint-u-1', 'stint-u-2'
           ]) as s
@@ -1105,15 +1105,14 @@ unit_tests:
             'student-s' as student_key,
             'loc-a' as location_key,
             date '2026-09-08' as entry_date_key,
-            date '2026-09-09' as exit_date_key,
+            date '2026-09-08' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            false as is_out_of_district,
             'D1' as resident_district_code
           union all
           select
             'stint-s-b', 'student-s', 'loc-b', date '2026-09-10',
-            cast(null as date), 2026, 5, false, 'D1'
+            cast(null as date), 2026, 5, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -1140,7 +1139,8 @@ unit_tests:
             '00' as special_education_code,
             false as is_ell,
             false as is_504,
-            'P' as meal_eligibility
+            'P' as meal_eligibility,
+            false as is_out_of_district
           from unnest(['stint-s-a', 'stint-s-b']) as s
 
       - input: ref('int_finance__ade_rules')

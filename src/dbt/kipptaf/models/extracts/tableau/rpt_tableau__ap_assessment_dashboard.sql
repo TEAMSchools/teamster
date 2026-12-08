@@ -6,7 +6,7 @@ with
             cc_academic_year,
             ap_course_subject,
             cc_dateenrolled,
-            cc_dateleft,
+            last_enrolled_date,
             sections_external_expression,
             teacher_lastfirst,
             courses_course_name,
@@ -78,7 +78,8 @@ select
     e.grade_level,
     e.enroll_status,
     e.entrydate,
-    e.exitdate,
+    -- the workbook field keeps its old name; the value is the last enrolled day
+    e.last_enrolled_date as exitdate,
     e.cohort,
     e.advisory,
     e.is_enrolled_recent,
@@ -93,7 +94,7 @@ select
     sub.subject_code,
 
     s.cc_dateenrolled as ap_date_enrolled,
-    s.cc_dateleft as ap_date_left,
+    s.last_enrolled_date as ap_date_left,
     s.sections_external_expression as ap_course_section,
     s.teacher_lastfirst as ap_teacher_name,
     s.ap_course_subject,
@@ -152,4 +153,4 @@ left join
 where
     e.rn_year = 1
     and e.school_level = 'HS'
-    and date(e.academic_year + 1, 05, 01) between e.entrydate and e.exitdate
+    and date(e.academic_year + 1, 05, 01) between e.entrydate and e.last_enrolled_date

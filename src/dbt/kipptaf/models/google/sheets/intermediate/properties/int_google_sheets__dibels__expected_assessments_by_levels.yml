@@ -44,8 +44,8 @@ models:
         description: >
           Cohort the expectation applies to -- Below Benchmark or Well Below
           Benchmark, matching the vocabulary of
-          int_amplify__all_assessments.measure_standard_level so a consumer
-          compares them without mapping.
+          int_assessments__dibels_all_assessments.measure_standard_level so a
+          consumer compares them without mapping.
 
           Part of the grain, and it partitions min_pm_round and max_pm_round --
           when a round is expected of one cohort and not the other, the two
@@ -111,7 +111,7 @@ models:
         data_tests:
           # Warn, not error: a null here silently removes every aimline
           # expectation for that year, region, season and grade downstream --
-          # int_amplify__all_assessments joins device_date between start_date
+          # int_assessments__dibels_all_assessments joins device_date between start_date
           # and end_date. Scoped to the current year so a historical grade the
           # region never enrolled does not fire it.
           - not_null:

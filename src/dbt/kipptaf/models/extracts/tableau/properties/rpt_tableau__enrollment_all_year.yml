@@ -147,16 +147,15 @@ unit_tests:
             date '2026-09-08' as entry_date_key,
             2026 as academic_year,
             5 as grade_level,
-            false as is_out_of_district,
             'D1' as resident_district_code
           union all
           select
             'stint-s1-l2', 'student-1', 'loc-2', date '2026-11-02', 2026, 5,
-            false, 'D1'
+            'D1'
           union all
           select
             'stint-s2-l1', 'student-2', 'loc-1', date '2026-09-08', 2026, 5,
-            false, 'D1'
+            'D1'
 
       - input: ref('dim_student_enrollment_status')
         format: sql
@@ -166,7 +165,8 @@ unit_tests:
             false as is_self_contained,
             '00' as special_education_code,
             false as is_ell,
-            'P' as meal_eligibility
+            'P' as meal_eligibility,
+            false as is_out_of_district
           from unnest(['stint-s1-l1', 'stint-s1-l2', 'stint-s2-l1']) as s
 
       - input: ref('dim_locations')
@@ -246,20 +246,19 @@ unit_tests:
             date '2026-09-08' as entry_date_key,
             2026 as academic_year,
             5 as grade_level,
-            false as is_out_of_district,
             'D1' as resident_district_code
           union all
           select
             'stint-s1-b', 'student-1', 'loc-2', date '2026-11-02', 2026, 5,
-            false, 'D1'
+            'D1'
           union all
           select
             'stint-s2-a', 'student-2', 'loc-1', date '2026-09-08', 2026, 5,
-            false, 'D1'
+            'D1'
           union all
           select
             'stint-s2-b', 'student-2', 'loc-1', date '2027-01-11', 2026, 5,
-            false, 'D1'
+            'D1'
 
       - input: ref('dim_student_enrollment_status')
         format: sql
@@ -269,7 +268,8 @@ unit_tests:
             false as is_self_contained,
             '00' as special_education_code,
             s in ('stint-s1-a', 'stint-s2-a') as is_ell,
-            'P' as meal_eligibility
+            'P' as meal_eligibility,
+            false as is_out_of_district
           from unnest([
             'stint-s1-a', 'stint-s1-b', 'stint-s2-a', 'stint-s2-b'
           ]) as s

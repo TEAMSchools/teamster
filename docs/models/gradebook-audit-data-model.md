@@ -201,14 +201,14 @@ Read it in two directions:
 
 ## Where the data comes from
 
-| Source                                         | Owner                                   | Reaches                                                                                                                              |
-| ---------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| PowerSchool sections, courses, terms, calendar | School operations, per region           | `int_students__course_sections`, `int_students__terms`, `int_students__calendar_week` → schedule and enrollment models               |
-| PowerSchool course enrollments                 | School operations, per region           | `base_powerschool__course_enrollments` → `int_extracts__course_enrollments_by_term`, `int_powerschool__gradebook_assignments_scores` |
-| PowerSchool assignments and scores             | Teachers                                | `int_powerschool__gradebook_assignments`, `stg_powerschool__assignmentscore` → assignment scores → rollup                            |
-| PowerSchool quarter grades and comments        | Teachers                                | `base_powerschool__final_grades` (current year), `stg_powerschool__storedgrades` (prior year) → student flags                        |
-| PowerSchool `U_EXPECTATIONS` (plugin table)    | Teaching & Learning, through the plugin | `stg_powerschool__u_expectations` → expectations model, template, current-expectations                                               |
-| Staff roster (ADP) and leadership crosswalk    | People team                             | `int_people__staff_roster`, `int_people__leadership_crosswalk` → teacher, manager and school-leader columns                          |
+| Source                                         | Owner                                   | Reaches                                                                                                                          |
+| ---------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| PowerSchool sections, courses, terms, calendar | School operations, per region           | `int_students__course_sections`, `int_students__terms`, `int_students__calendar_week` → schedule and enrollment models           |
+| PowerSchool course enrollments                 | School operations, per region           | `int_students__course_enrollments` → `int_extracts__course_enrollments_by_term`, `int_powerschool__gradebook_assignments_scores` |
+| PowerSchool assignments and scores             | Teachers                                | `int_powerschool__gradebook_assignments`, `stg_powerschool__assignmentscore` → assignment scores → rollup                        |
+| PowerSchool quarter grades and comments        | Teachers                                | `base_powerschool__final_grades` (current year), `stg_powerschool__storedgrades` (prior year) → student flags                    |
+| PowerSchool `U_EXPECTATIONS` (plugin table)    | Teaching & Learning, through the plugin | `stg_powerschool__u_expectations` → expectations model, template, current-expectations                                           |
+| Staff roster (ADP) and leadership crosswalk    | People team                             | `int_people__staff_roster`, `int_people__leadership_crosswalk` → teacher, manager and school-leader columns                      |
 
 All PowerSchool data arrives through dlt, one pipeline per region.
 `U_EXPECTATIONS` loads intraday, on a `whenmodified` cursor, so an upload
@@ -633,7 +633,7 @@ Shared upstreams, maintained elsewhere:
   level (including the Sumner override).
 - `int_students__school_directory`: school level per school and year; the
   template and all-weeks models use it to resolve Sumner.
-- `base_powerschool__course_enrollments`: course enrollments.
+- `int_students__course_enrollments`: course enrollments.
 - `int_extracts__student_enrollments`: school enrollments, with status and
   `rn_year`.
 - `base_powerschool__final_grades` and `stg_powerschool__storedgrades`: quarter
@@ -744,28 +744,28 @@ Career, Life Skills and Student Government courses that are audited today.
   [#5383](https://github.com/TEAMSchools/teamster/issues/5383).
 - **Which section a student counts in can be arbitrary.**
   `int_extracts__course_enrollments_by_term` keeps one section per student,
-  course and quarter, ordered by school exit date and section exit date. When
+  course and quarter, ordered by school and section last enrolled dates. When
   PowerSchool holds two overlapping course enrollments for the same student and
   course (a section change where the old section was never closed out, the root
   cause in [#3900](https://github.com/TEAMSchools/teamster/issues/3900)), both
   dates are often identical and the pick is arbitrary, and not stable across
   rebuilds. The student's flag can then land on either teacher. Fix it with a
   deterministic tiebreak or by cleaning up the double-writes. This counts
-  overlapping pairs with identical exit dates in the current year:
+  overlapping pairs with identical last enrolled dates in the current year:
 
   ```sql
   select count(*) as tied_pairs,
-  from `teamster-332318`.kipptaf_powerschool.base_powerschool__course_enrollments as a
+  from `teamster-332318`.kipptaf_students.int_students__course_enrollments as a
   inner join
-      `teamster-332318`.kipptaf_powerschool.base_powerschool__course_enrollments as b
+      `teamster-332318`.kipptaf_students.int_students__course_enrollments as b
       on a._dbt_source_project = b._dbt_source_project
       and a.cc_academic_year = b.cc_academic_year
       and a.students_student_number = b.students_student_number
       and a.cc_course_number = b.cc_course_number
       and a.cc_sectionid < b.cc_sectionid
-      and a.cc_dateenrolled < b.exit_date
-      and b.cc_dateenrolled < a.exit_date
-      and a.exit_date = b.exit_date
+      and a.cc_dateenrolled <= b.last_enrolled_date
+      and b.cc_dateenrolled <= a.last_enrolled_date
+      and a.last_enrolled_date = b.last_enrolled_date
   where
       a.cc_academic_year = 2026
       and not a.is_dropped_section

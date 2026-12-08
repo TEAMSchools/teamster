@@ -1,13 +1,7 @@
 with
     student_enrollments as (
-        select
-            _dbt_source_project,
-            schoolid,
-            student_number,
-            entrydate,
-            exitdate,
-            academic_year,
-        from {{ ref("int_students__student_enrollment_union") }}
+        select _dbt_source_project, schoolid, student_number, entrydate, academic_year,
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     reporting_terms as (

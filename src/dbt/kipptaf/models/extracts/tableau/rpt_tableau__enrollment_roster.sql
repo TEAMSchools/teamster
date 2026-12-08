@@ -14,7 +14,7 @@ select
     e.location_key,
     e.grade_level,
     e.entry_date_key as entry_date,
-    e.is_out_of_district,
+    e.last_enrolled_date_key as exit_date,
     e.resident_district_code,
 
     s.is_self_contained,
@@ -23,6 +23,7 @@ select
     s.is_ell,
     s.is_504,
     s.meal_eligibility,
+    s.is_out_of_district,
 
     l.`name` as school_name,
 
@@ -32,8 +33,6 @@ select
     d.full_name as student_name,
 
     ds.active_directory_username as school_leader_tableau_username,
-
-    date_sub(e.exit_date_key, interval 1 day) as exit_date,
 from stints as st
 inner join
     {{ ref("dim_student_enrollments") }} as e

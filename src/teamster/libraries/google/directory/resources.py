@@ -128,9 +128,10 @@ def _user_error(user: dict, exception: Exception) -> dict:
 class GoogleDirectoryResource(ConfigurableResource):
     """Google Admin SDK Directory API resource.
 
-    Authenticates via service account with domain-wide delegation or Workload
-    Identity on GCE. Wraps the Admin SDK Directory API v1 with paginated list
-    helpers and batch mutation methods.
+    Authenticates as the service account itself, from a key file or Workload
+    Identity, with no domain-wide delegation: the service account holds its own
+    Workspace admin roles, so it cannot act as any other user. Wraps the Admin
+    SDK Directory API v1 with paginated list helpers and batch mutation methods.
 
     Attributes:
         customer_id: Google Workspace customer ID (use ``"my_customer"`` for
@@ -140,8 +141,6 @@ class GoogleDirectoryResource(ConfigurableResource):
         scopes: OAuth 2.0 scopes requested during authentication.
         service_account_file_path: Path to a service account JSON key file.
             If ``None``, Workload Identity (GCE/Cloud Run) is used instead.
-        delegated_account: Email of the Google Workspace admin to impersonate
-            via domain-wide delegation.
     """
 
     customer_id: str
@@ -152,11 +151,12 @@ class GoogleDirectoryResource(ConfigurableResource):
         "https://www.googleapis.com/auth/admin.directory.group",
         "https://www.googleapis.com/auth/admin.directory.rolemanagement",
         "https://www.googleapis.com/auth/admin.directory.orgunit",
+        "https://www.googleapis.com/auth/cloud-identity.groups",
     ]
     service_account_file_path: str | None = None
-    delegated_account: str | None = None
 
     _resource: discovery.Resource = PrivateAttr()
+    _identity: discovery.Resource = PrivateAttr()
     _log: DagsterLogManager = PrivateAttr()
     _exceptions: list[tuple] = PrivateAttr(default_factory=list)
 
@@ -166,10 +166,10 @@ class GoogleDirectoryResource(ConfigurableResource):
         Selects one of two credential paths based on ``service_account_file_path``:
 
         - **Service account key file** (local dev): loads credentials from the
-          JSON key file and impersonates ``delegated_account``.
+          JSON key file.
         - **Workload Identity** (GCE/Cloud Run): uses the instance's default
-          service account with IAM-based signing to obtain impersonated
-          credentials without a key file on disk.
+          service account with IAM-based signing to obtain scoped credentials
+          without a key file on disk.
 
         Args:
             context: Dagster resource init context; provides the logger.
@@ -180,10 +180,6 @@ class GoogleDirectoryResource(ConfigurableResource):
             credentials, _ = load_credentials_from_file(
                 filename=self.service_account_file_path, scopes=self.scopes
             )
-
-            credentials = check.inst(
-                credentials, service_account.Credentials
-            ).with_subject(self.delegated_account)
         else:
             # https://stackoverflow.com/a/57092533
             # https://github.com/GoogleCloudPlatform/professional-services/tree/main/examples/gce-to-adminsdk
@@ -208,13 +204,17 @@ class GoogleDirectoryResource(ConfigurableResource):
                 # trunk-ignore(bandit/B106)
                 token_uri="https://accounts.google.com/o/oauth2/token",
                 scopes=self.scopes,
-                subject=self.delegated_account,
             )
 
         self._resource = discovery.build(
             serviceName="admin",
             version=f"directory_{self.version}",
             credentials=credentials,
+        )
+        # Group memberships go through Cloud Identity: the service account is a
+        # Manager of the groups it fills, so it needs no Groups admin privilege.
+        self._identity = discovery.build(
+            serviceName="cloudidentity", version="v1", credentials=credentials
         )
 
     def _list(self, api_name: str, **kwargs) -> list[dict]:
@@ -517,6 +517,7 @@ class GoogleDirectoryResource(ConfigurableResource):
         self,
         items: list[dict],
         request_factory: Callable[[dict], object],
+        service: discovery.Resource | None = None,
     ) -> list[tuple[dict, Exception]]:
         """Execute one batch, retrying only sub-requests that fail transiently.
 
@@ -532,6 +533,8 @@ class GoogleDirectoryResource(ConfigurableResource):
         Args:
             items: Resource dicts for the batch.
             request_factory: Builds the API request object for a single item.
+            service: Root API client that builds the batch; it must be the
+                client the requests come from. Defaults to the Directory client.
 
         Returns:
             ``(item, exception)`` for each sub-request that ultimately failed —
@@ -545,7 +548,7 @@ class GoogleDirectoryResource(ConfigurableResource):
             self._exceptions = []
 
             # trunk-ignore(pyright/reportAttributeAccessIssue)
-            batch_request = self._resource.new_batch_http_request(
+            batch_request = (service or self._resource).new_batch_http_request(
                 callback=self.callback
             )
 
@@ -694,17 +697,40 @@ class GoogleDirectoryResource(ConfigurableResource):
     def batch_insert_members(self, members: list[dict]) -> list[str]:
         """Add multiple members to groups in batches of 40.
 
-        Each batch — and each individual sub-request within it — is retried on
-        transient errors (5xx, 429) with backoff.
+        Calls the Cloud Identity Groups API (``groups.memberships.create``), not
+        the Directory API, so the service account needs only to be a Manager of
+        each group, not a Groups admin privilege. Each group's resource name is
+        looked up once by email first. Each batch — and each individual
+        sub-request within it — is retried on transient errors (5xx, 429) with
+        backoff.
+
+        https://cloud.google.com/identity/docs/reference/rest/v1/groups.memberships/create
 
         Args:
             members: Member resource dicts; each must include ``groupKey`` and
                 ``email``.
 
         Returns:
-            Error strings for any failed requests.
+            Error strings for any failed requests, including every member of a
+            group whose lookup failed.
         """
         exceptions = []
+        group_names = {}
+
+        for group_key in {m["groupKey"] for m in members}:
+            try:
+                group_names[group_key] = _backoff(
+                    _retryable_execute(
+                        # trunk-ignore(pyright/reportAttributeAccessIssue)
+                        self._identity.groups().lookup(groupKey_id=group_key)
+                    )
+                )["name"]
+            except errors.HttpError as e:
+                exceptions.extend(
+                    f"{m} {e}" for m in members if m["groupKey"] == group_key
+                )
+
+        members = [m for m in members if m["groupKey"] in group_names]
 
         # Queries per minute per user == 2400 (40/sec)
         batches = list(chunk(obj=members, size=40))
@@ -716,10 +742,17 @@ class GoogleDirectoryResource(ConfigurableResource):
                 items=batch,
                 request_factory=lambda member: (
                     # trunk-ignore(pyright/reportAttributeAccessIssue)
-                    self._resource.members().insert(
-                        groupKey=member["groupKey"], body=member
+                    self._identity.groups()
+                    .memberships()
+                    .create(
+                        parent=group_names[member["groupKey"]],
+                        body={
+                            "preferredMemberKey": {"id": member["email"]},
+                            "roles": [{"name": "MEMBER"}],
+                        },
                     )
                 ),
+                service=self._identity,
             )
 
             exceptions.extend(f"{item} {e}" for item, e in failures)
@@ -802,7 +835,7 @@ def members_for_created_users(
     Returns:
         A two-tuple. The first element holds
         :meth:`GoogleDirectoryResource.batch_insert_members` payloads
-        (``groupKey`` / ``email`` / ``delivery_settings``) for created users
+        (``groupKey`` / ``email``) for created users
         whose ``groupKey`` resolved. The second holds at most one aggregated
         ``{"error", "count", "orgUnitPaths"}`` dict describing the created users
         whose group could not be resolved, and is empty when every group
@@ -816,7 +849,6 @@ def members_for_created_users(
         {
             "groupKey": u["groupKey"],
             "email": u["primaryEmail"],
-            "delivery_settings": "DISABLED",
         }
         for u in created
         if u["groupKey"] is not None

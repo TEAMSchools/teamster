@@ -501,11 +501,18 @@ with
                 true,
                 false
             ) as is_enrolled_mar15_stint,
+
+            row_number() over (
+                partition by student_number, _dbt_source_project, school_level
+                order by academic_year desc, entrydate desc, exitdate desc, schoolid asc
+            ) as rn_school_level,
         from with_region
     )
 
 select
     ar.* except (
+        -- PowerSchool day-after date; consumers read last_enrolled_date
+        exitdate,
         lep_status,
         lunchstatus,
         spedlep,
@@ -672,7 +679,7 @@ select
         then false
         when njs.lependdate < ar.entrydate
         then false
-        when njs.lepbegindate <= ar.exitdate
+        when njs.lepbegindate <= ar.last_enrolled_date
         then true
         else false
     end as lep_status,
@@ -790,14 +797,14 @@ left join
     {{ ref("stg_illuminate__public__students") }} as ill
     on ar.student_number = ill.local_student_id
 left join
-    {{ ref("int_powerschool__spenrollments") }} as tut
+    {{ ref("int_students__program_enrollments") }} as tut
     on ar.studentid = tut.studentid
     and ar.academic_year = tut.academic_year
     and ar._dbt_source_project = tut._dbt_source_project
     and tut.specprog_name = 'Tutoring'
     and tut.rn_student_program_year_desc = 1
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as sip
+    {{ ref("int_students__course_enrollments") }} as sip
     on ar.student_number = sip.students_student_number
     and ar.academic_year = sip.cc_academic_year
     and ar._dbt_source_project = sip._dbt_source_project

@@ -13,13 +13,13 @@ with
             e.location_key,
             e.academic_year,
             e.grade_level,
-            e.is_out_of_district,
             e.resident_district_code,
 
             s.is_self_contained,
             s.special_education_code,
             s.is_ell,
             s.meal_eligibility,
+            s.is_out_of_district,
 
             r.`name` as region_name,
 
@@ -54,9 +54,49 @@ with
         inner join {{ ref("dim_regions") }} as r on l.region_key = r.region_key
     ),
 
+    -- 1 read of student_stints fanned out to the 4 levels, so the enrollment and
+    -- status dimensions expand once instead of once per level
+    level_stints as (
+        select
+            ss.academic_year,
+            ss.is_self_contained,
+            ss.special_education_code,
+            ss.is_ell,
+            ss.meal_eligibility,
+            ss.is_out_of_district,
+            ss.resident_district_code,
+            ss.student_key,
+
+            aggregation_level,
+
+            if(aggregation_level != 'network', ss.region_name, null) as region_name,
+
+            if(
+                aggregation_level in ('school_grade', 'school'), ss.location_key, null
+            ) as location_key,
+
+            if(aggregation_level = 'school_grade', ss.grade_level, null) as grade_level,
+
+            case
+                aggregation_level
+                when 'school_grade'
+                then ss.rn_school_grade
+                when 'school'
+                then ss.rn_school
+                when 'region'
+                then ss.rn_region
+                when 'network'
+                then ss.rn_network
+            end as rn_level,
+        from student_stints as ss
+        cross join
+            unnest(['school_grade', 'school', 'region', 'network']) as aggregation_level
+    ),
+
     level_students as (
         select
             academic_year,
+            aggregation_level,
             region_name,
             location_key,
             grade_level,
@@ -67,67 +107,8 @@ with
             is_out_of_district,
             resident_district_code,
             student_key,
-
-            'school_grade' as aggregation_level,
-        from student_stints
-        where rn_school_grade = 1
-
-        union all
-
-        select
-            academic_year,
-            region_name,
-            location_key,
-            cast(null as int64) as grade_level,
-            is_self_contained,
-            special_education_code,
-            is_ell,
-            meal_eligibility,
-            is_out_of_district,
-            resident_district_code,
-            student_key,
-
-            'school' as aggregation_level,
-        from student_stints
-        where rn_school = 1
-
-        union all
-
-        select
-            academic_year,
-            region_name,
-            cast(null as string) as location_key,
-            cast(null as int64) as grade_level,
-            is_self_contained,
-            special_education_code,
-            is_ell,
-            meal_eligibility,
-            is_out_of_district,
-            resident_district_code,
-            student_key,
-
-            'region' as aggregation_level,
-        from student_stints
-        where rn_region = 1
-
-        union all
-
-        select
-            academic_year,
-            cast(null as string) as region_name,
-            cast(null as string) as location_key,
-            cast(null as int64) as grade_level,
-            is_self_contained,
-            special_education_code,
-            is_ell,
-            meal_eligibility,
-            is_out_of_district,
-            resident_district_code,
-            student_key,
-
-            'network' as aggregation_level,
-        from student_stints
-        where rn_network = 1
+        from level_stints
+        where rn_level = 1
     ),
 
     counts as (

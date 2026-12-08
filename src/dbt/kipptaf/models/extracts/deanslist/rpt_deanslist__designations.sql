@@ -63,7 +63,7 @@ with
 select co.student_number, co.academic_year, sp.specprog_name as designation_name,
 from student_enrollments as co
 inner join
-    {{ ref("int_powerschool__spenrollments") }} as sp
+    {{ ref("int_students__program_enrollments") }} as sp
     on co.studentid = sp.studentid
     and co.academic_year = sp.academic_year
     and co._dbt_source_project = sp._dbt_source_project

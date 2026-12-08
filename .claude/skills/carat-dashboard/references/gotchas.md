@@ -105,10 +105,10 @@
   uses — leaving 737 Total rows with `actual_total_subjects_tested = 1` against
   `expected = 3` and a null score on every one.
 - **CARAT's SAT is kippadb's SAT, not College Board's.** The College Board SAT
-  files reach CARAT only after the data team loads them into Salesforce from the
-  Unified KFWD Processes Document (doc _How official SAT reaches the
-  dashboard_). When a SAT score is questioned, reconcile the two sources before
-  touching a model. Report counts only:
+  files reach CARAT only after they're loaded into Salesforce from the Unified
+  KFWD Processes Document (doc _How official SAT reaches the dashboard_). When a
+  SAT score is questioned, reconcile the two sources before touching a model.
+  Report counts only:
 
   ```sql
   with

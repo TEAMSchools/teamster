@@ -29,28 +29,50 @@ with
         where sc.is_in_session
     ),
 
-    stints as (
+    -- kept apart from the status join so student_region_days reads the stints
+    -- without expanding the status dimension a second time
+    scoped_stints as (
         select
             se.student_enrollment_key,
             se.student_key,
             se.location_key,
             se.entry_date_key,
+            se.last_enrolled_date_key,
             se.academic_year,
             se.grade_level,
-            se.is_out_of_district,
             se.resident_district_code,
 
             dl.region_key,
+        from {{ ref("dim_student_enrollments") }} as se
+        left join {{ ref("dim_locations") }} as dl on se.location_key = dl.location_key
+        -- 99 marks a New Jersey graduate placeholder, not an enrollment
+        where
+            se.grade_level != 99
+            -- 5-year trend window: the current academic year and the 4 before it
+            and se.academic_year >= {{ var("current_academic_year") }} - 4
+    ),
+
+    stints as (
+        select
+            ss.student_enrollment_key,
+            ss.student_key,
+            ss.location_key,
+            ss.entry_date_key,
+            ss.academic_year,
+            ss.grade_level,
+            ss.resident_district_code,
+            ss.region_key,
 
             ses.is_self_contained,
             ses.special_education_code,
             ses.is_ell,
             ses.is_504,
+            ses.is_out_of_district,
             ses.meal_eligibility,
 
             ar.rounding_rule,
 
-            coalesce(se.exit_date_key, '9999-12-31') as exit_date_bound,
+            coalesce(ss.last_enrolled_date_key, '9999-12-31') as last_enrolled_bound,
 
             if(
                 ar.self_contained_handling = 'broken_out',
@@ -59,33 +81,28 @@ with
             ) as is_target_self_contained,
 
             ar.full_year_credit_date is not null
-            and ar.full_year_credit_date >= se.entry_date_key
+            and ar.full_year_credit_date >= ss.entry_date_key
             and ar.full_year_credit_date
-            < coalesce(se.exit_date_key, '9999-12-31') as is_full_year_credit,
-        from {{ ref("dim_student_enrollments") }} as se
-        left join {{ ref("dim_locations") }} as dl on se.location_key = dl.location_key
-        left join {{ ref("dim_regions") }} as dr on dl.region_key = dr.region_key
+            <= coalesce(ss.last_enrolled_date_key, '9999-12-31') as is_full_year_credit,
+        from scoped_stints as ss
+        left join {{ ref("dim_regions") }} as dr on ss.region_key = dr.region_key
         left join
             {{ ref("dim_student_enrollment_status") }} as ses
-            on se.student_enrollment_key = ses.student_enrollment_key
+            on ss.student_enrollment_key = ses.student_enrollment_key
         left join
             {{ ref("int_finance__ade_rules") }} as ar
-            on se.academic_year = ar.academic_year
+            on ss.academic_year = ar.academic_year
             and dr.`name` = ar.region
-        -- 99 marks a New Jersey graduate placeholder, not an enrollment
-        where
-            se.grade_level != 99
-            -- 5-year trend window: the current academic year and the 4 before it
-            and se.academic_year >= {{ var("current_academic_year") }} - 4
     ),
 
     -- every calendar day a student holds a stint in a region, break days included,
     -- so a stint at a school out of session on a date still counts
     student_region_days as (
-        select st.student_key, st.region_key, sae.date_key,
+        select ss.student_key, ss.region_key, sae.date_key,
         from {{ ref("fct_student_attendance_enrollment_daily") }} as sae
         inner join
-            stints as st on sae.student_enrollment_key = st.student_enrollment_key
+            scoped_stints as ss
+            on sae.student_enrollment_key = ss.student_enrollment_key
     ),
 
     stint_days as (
@@ -116,7 +133,7 @@ with
             sae.student_enrollment_key is not null as is_enrolled,
 
             st.is_full_year_credit
-            and sd.date_key >= st.exit_date_bound as is_past_credited_exit,
+            and sd.date_key > st.last_enrolled_bound as is_past_credited_exit,
 
             -- the full-year credit belongs to the student, so another stint in
             -- the same region pauses it

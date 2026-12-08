@@ -22,9 +22,9 @@ select
     st.streak_length_calendar,
 from {{ ref("int_students__attendance_streak") }} as st
 inner join
-    {{ ref("int_students__student_enrollment_union") }} as enr
+    {{ ref("int_students__student_enrollments") }} as enr
     on st.student_number = enr.student_number
     and st.academic_year = enr.academic_year
     and st.streak_start_date >= enr.entrydate
-    and st.streak_start_date < enr.exitdate_clipped
+    and st.streak_start_date <= enr.last_enrolled_date
     and st._dbt_source_project = enr._dbt_source_project

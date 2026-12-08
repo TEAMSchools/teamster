@@ -158,7 +158,7 @@ with
             f.nj_student_tier,
 
             r.sam_account_name as teacher_tableau_username,
-        from {{ ref("base_powerschool__course_enrollments") }} as m
+        from {{ ref("int_students__course_enrollments") }} as m
         left join
             {{ ref("int_extracts__student_enrollments_subjects") }} as f
             on m.cc_studentid = f.studentid

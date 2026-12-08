@@ -14,8 +14,8 @@ models:
       `is_advanced_math_student`. Students in grades 9-12 (course enrollment
       `grade_level_id` 10 and above) match any internal assessment on region,
       subject, and date alone, with no assessment grade check. When a student
-      matches several enrollments, the one with the latest `exit_date`, then
-      latest `cc_dateenrolled`, is kept, and the Illuminate sitting is LEFT
+      matches several enrollments, the one with the latest `last_enrolled_date`,
+      then latest `cc_dateenrolled`, is kept, and the Illuminate sitting is LEFT
       JOINed, so students who have not tested are kept. The replacement branch
       (`is_replacement` true) adds actual Illuminate sittings of internal K-8
       Text Study, Mathematics, Social Studies, and Science assessments by
@@ -37,10 +37,12 @@ models:
         contains_pii: true
         standard_exempt:
           A5:
-            rn: >-
-              Picks the 1 section an assessment counts under when a student's
-              course enrollments overlap on the test date. The match depends on
-              the assessment date, so no upstream model can hold it.
+            rn:
+              reason: >-
+                Picks the 1 section an assessment counts under when a student's
+                course enrollments overlap on the test date. The match depends
+                on the assessment date, so no upstream model can hold it.
+              sha: 310691dbc8d1
         dagster:
           # Cron instead of the default eager table condition, which
           # re-fires on ANY upstream data change, recursing through view
@@ -205,16 +207,16 @@ models:
         config:
           meta:
             source_column: int_assessments__course_enrollments.cc_dateenrolled
-      - name: exit_date
+      - name: last_enrolled_date
         data_type: date
         description: >-
-          First day the student is no longer in the matched course section.
+          The last day the student is enrolled in the matched course section.
           Populated only for the internal-assessment branch
           (is_internal_assessment=true and is_replacement=false); null for K-8
           replacement curriculum and external-assessment rows.
         config:
           meta:
-            source_column: int_assessments__course_enrollments.exit_date
+            source_column: int_assessments__course_enrollments.last_enrolled_date
       - name: _dbt_source_project
         data_type: string
         description: >-
@@ -304,93 +306,147 @@ unit_tests:
           union all
           select 105, 9001, 5, date('2026-10-01'), 'overall', 'kippmiami', 2026
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 101,
-              _dbt_source_project: kippmiami,
-              region: Miami,
-              subject_area: Mathematics,
-              discipline: Math,
-              cc_dcid: 5001,
-              powerschool_school_id: 30200803,
-              grade_level_id: 7,
-              cc_dateenrolled: 2026-08-10,
-              exit_date: 2027-06-01,
-            }
-          - {
-              student_number: 101,
-              _dbt_source_project: kippmiami,
-              region: Miami,
-              subject_area: Text Study,
-              discipline: ELA,
-              cc_dcid: 5010,
-              powerschool_school_id: 30200803,
-              grade_level_id: 7,
-              cc_dateenrolled: 2026-08-10,
-              exit_date: 2027-06-01,
-            }
-          - {
-              student_number: 102,
-              _dbt_source_project: kippmiami,
-              region: Miami,
-              subject_area: Mathematics,
-              discipline: Math,
-              cc_dcid: 5002,
-              powerschool_school_id: 30200804,
-              grade_level_id: 7,
-              cc_dateenrolled: 2026-08-10,
-              exit_date: 2027-06-01,
-            }
-          - {
-              student_number: 102,
-              _dbt_source_project: kippmiami,
-              region: Miami,
-              subject_area: Mathematics,
-              discipline: Math,
-              cc_dcid: 5003,
-              powerschool_school_id: 30200804,
-              grade_level_id: 7,
-              cc_dateenrolled: 2026-09-01,
-              exit_date: 2027-06-01,
-            }
-          - {
-              student_number: 103,
-              _dbt_source_project: kippmiami,
-              region: Miami,
-              subject_area: Mathematics,
-              discipline: Math,
-              cc_dcid: 5004,
-              powerschool_school_id: 30200804,
-              grade_level_id: 8,
-              cc_dateenrolled: 2026-08-10,
-              exit_date: 2026-09-15,
-            }
-          - {
-              student_number: 105,
-              _dbt_source_project: kippmiami,
-              region: Miami,
-              subject_area: Mathematics,
-              discipline: Math,
-              subject_or_course_key: Mathematics,
-              cc_dcid: 5005,
-              powerschool_school_id: 30200805,
-              grade_level_id: 7,
-              cc_dateenrolled: 2026-08-10,
-              exit_date: 2027-06-01,
-            }
-          - {
-              student_number: 105,
-              _dbt_source_project: kippmiami,
-              region: Miami,
-              subject_area: Mathematics,
-              discipline: Math,
-              subject_or_course_key: M1001,
-              cc_dcid: 5005,
-              powerschool_school_id: 30200805,
-              grade_level_id: 7,
-              cc_dateenrolled: 2026-09-01,
-              exit_date: 2027-06-03,
-            }
+        format: sql
+        rows: |
+          select
+              101 as student_number,
+              'kippmiami' as _dbt_source_project,
+              'Miami' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              5001 as cc_dcid,
+              30200803 as powerschool_school_id,
+              7 as grade_level_id,
+              date('2026-08-10') as cc_dateenrolled,
+              date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              101 as student_number,
+              'kippmiami' as _dbt_source_project,
+              'Miami' as region,
+              'Text Study' as subject_area,
+              'ELA' as discipline,
+              5010 as cc_dcid,
+              30200803 as powerschool_school_id,
+              7 as grade_level_id,
+              date('2026-08-10') as cc_dateenrolled,
+              date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              102 as student_number,
+              'kippmiami' as _dbt_source_project,
+              'Miami' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              5002 as cc_dcid,
+              30200804 as powerschool_school_id,
+              7 as grade_level_id,
+              date('2026-08-10') as cc_dateenrolled,
+              date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              102 as student_number,
+              'kippmiami' as _dbt_source_project,
+              'Miami' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              5003 as cc_dcid,
+              30200804 as powerschool_school_id,
+              7 as grade_level_id,
+              date('2026-09-01') as cc_dateenrolled,
+              date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              103 as student_number,
+              'kippmiami' as _dbt_source_project,
+              'Miami' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              5004 as cc_dcid,
+              30200804 as powerschool_school_id,
+              8 as grade_level_id,
+              date('2026-08-10') as cc_dateenrolled,
+              date('2026-09-14') as last_enrolled_date,
+              date('2026-09-15') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              105 as student_number,
+              'kippmiami' as _dbt_source_project,
+              'Miami' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              5005 as cc_dcid,
+              30200805 as powerschool_school_id,
+              7 as grade_level_id,
+              date('2026-08-10') as cc_dateenrolled,
+              date('2027-05-31') as last_enrolled_date,
+              date('2027-06-01') as section_window_end_date,
+              'Mathematics' as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as bool) as is_advanced_math_student
+          union all
+          select
+              105 as student_number,
+              'kippmiami' as _dbt_source_project,
+              'Miami' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              5005 as cc_dcid,
+              30200805 as powerschool_school_id,
+              7 as grade_level_id,
+              date('2026-09-01') as cc_dateenrolled,
+              date('2027-06-02') as last_enrolled_date,
+              date('2027-06-03') as section_window_end_date,
+              'M1001' as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as bool) as is_advanced_math_student
       - input: ref('int_students__student_enrollments')
         rows:
           - {
@@ -399,7 +455,7 @@ unit_tests:
               schoolid: 30200803,
               grade_level: 6,
               entrydate: 2026-08-10,
-              exitdate: 2027-06-05,
+              last_enrolled_date: 2027-06-04,
             }
           - {
               student_number: 102,
@@ -407,7 +463,7 @@ unit_tests:
               schoolid: 30200804,
               grade_level: 6,
               entrydate: 2026-08-10,
-              exitdate: 2027-06-05,
+              last_enrolled_date: 2027-06-04,
             }
           - {
               student_number: 103,
@@ -415,7 +471,7 @@ unit_tests:
               schoolid: 30200804,
               grade_level: 7,
               entrydate: 2026-08-10,
-              exitdate: 2027-06-05,
+              last_enrolled_date: 2027-06-04,
             }
           - {
               student_number: 105,
@@ -423,7 +479,7 @@ unit_tests:
               schoolid: 30200805,
               grade_level: 6,
               entrydate: 2026-08-10,
-              exitdate: 2027-06-05,
+              last_enrolled_date: 2027-06-04,
             }
       - input: ref('stg_illuminate__dna_assessments__assessment_grade_levels')
         rows: []
@@ -450,7 +506,7 @@ unit_tests:
             cc_source_project: kippmiami,
             discipline: Math,
             cc_dateenrolled: 2026-08-10,
-            exit_date: 2027-06-01,
+            last_enrolled_date: 2027-05-31,
             student_assessment_id: 1,
             section_match_method: single,
             is_internal_assessment: true,
@@ -469,7 +525,7 @@ unit_tests:
             cc_source_project: null,
             discipline: null,
             cc_dateenrolled: null,
-            exit_date: null,
+            last_enrolled_date: null,
             student_assessment_id: 2,
             section_match_method: multiple,
             is_internal_assessment: true,
@@ -488,7 +544,7 @@ unit_tests:
             cc_source_project: null,
             discipline: null,
             cc_dateenrolled: null,
-            exit_date: null,
+            last_enrolled_date: null,
             student_assessment_id: 3,
             section_match_method: none,
             is_internal_assessment: true,
@@ -507,7 +563,7 @@ unit_tests:
             cc_source_project: kippmiami,
             discipline: Math,
             cc_dateenrolled: 2026-08-10,
-            exit_date: 2027-06-03,
+            last_enrolled_date: 2027-06-02,
             student_assessment_id: 5,
             section_match_method: single,
             is_internal_assessment: true,
@@ -516,10 +572,11 @@ unit_tests:
 
   - name: test_section_window_tolerates_last_day_exit
     description: >-
-      The window includes exit_date, because PowerSchool records some section
-      ends as the last day attended. One high school student switches Math
-      sections on the test date and takes the new section, which ends later.
-      Another's only Math section ends that day, and the test still matches it.
+      The window runs through section_window_end_date, 1 day past the last
+      enrolled day, because PowerSchool records some section ends as the last
+      day attended. One high school student switches Math sections on the test
+      date and takes the new section, which ends later. Another's only Math
+      section ends that day, and the test still matches it.
     model: int_assessments__scaffold
     given:
       - input: ref('int_assessments__assessments_members')
@@ -544,43 +601,67 @@ unit_tests:
               as region_groups,
               true as is_internal_assessment
       - input: ref('int_assessments__course_enrollments')
-        rows:
-          - {
-              student_number: 2001,
-              _dbt_source_project: kippnewark,
-              region: Newark,
-              subject_area: Mathematics,
-              discipline: Math,
-              cc_dcid: 7001,
-              powerschool_school_id: 73253,
-              grade_level_id: 11,
-              cc_dateenrolled: 2026-09-02,
-              exit_date: 2026-10-08,
-            }
-          - {
-              student_number: 2001,
-              _dbt_source_project: kippnewark,
-              region: Newark,
-              subject_area: Mathematics,
-              discipline: Math,
-              cc_dcid: 7002,
-              powerschool_school_id: 73253,
-              grade_level_id: 11,
-              cc_dateenrolled: 2026-10-08,
-              exit_date: 2027-06-18,
-            }
-          - {
-              student_number: 2002,
-              _dbt_source_project: kippnewark,
-              region: Newark,
-              subject_area: Mathematics,
-              discipline: Math,
-              cc_dcid: 7003,
-              powerschool_school_id: 73253,
-              grade_level_id: 11,
-              cc_dateenrolled: 2026-09-02,
-              exit_date: 2026-10-08,
-            }
+        format: sql
+        rows: |
+          select
+              2001 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Newark' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              7001 as cc_dcid,
+              73253 as powerschool_school_id,
+              11 as grade_level_id,
+              date('2026-09-02') as cc_dateenrolled,
+              date('2026-10-07') as last_enrolled_date,
+              date('2026-10-08') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              false as is_advanced_math_student
+          union all
+          select
+              2001 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Newark' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              7002 as cc_dcid,
+              73253 as powerschool_school_id,
+              11 as grade_level_id,
+              date('2026-10-08') as cc_dateenrolled,
+              date('2027-06-17') as last_enrolled_date,
+              date('2027-06-18') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              false as is_advanced_math_student
+          union all
+          select
+              2002 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Newark' as region,
+              'Mathematics' as subject_area,
+              'Math' as discipline,
+              7003 as cc_dcid,
+              73253 as powerschool_school_id,
+              11 as grade_level_id,
+              date('2026-09-02') as cc_dateenrolled,
+              date('2026-10-07') as last_enrolled_date,
+              date('2026-10-08') as section_window_end_date,
+              cast(null as string) as subject_or_course_key,
+              cast(null as string) as courses_credittype,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              false as is_advanced_math_student
       - input: ref('stg_illuminate__public__students')
         rows:
           - { student_id: 21, local_student_id: 2001 }

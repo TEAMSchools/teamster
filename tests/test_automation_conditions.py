@@ -1381,7 +1381,7 @@ class TestKipptafChainTopologies:
     def test_kipptaf_double_view_chain(self, translator, nodes_by_name):
         """Real topology: stg_google_sheets__reporting__terms (table) →
         int_google_sheets__dibels_expected_assessments (view) →
-        int_amplify__all_assessments (view) →
+        int_assessments__dibels_all_assessments (view) →
         int_assessments__benchmark_scores (table).
 
         Both views should NOT be requested; target table SHOULD be requested.
@@ -1392,7 +1392,9 @@ class TestKipptafChainTopologies:
         view_a_props = self._get_node(
             nodes_by_name, "int_google_sheets__dibels_expected_assessments"
         )
-        view_b_props = self._get_node(nodes_by_name, "int_amplify__all_assessments")
+        view_b_props = self._get_node(
+            nodes_by_name, "int_assessments__dibels_all_assessments"
+        )
         target_props = self._get_node(
             nodes_by_name, "int_assessments__benchmark_scores"
         )
@@ -1414,17 +1416,17 @@ class TestKipptafChainTopologies:
             return 2
 
         @asset(
-            key=["kipptaf", "int_amplify__all_assessments"],
+            key=["kipptaf", "int_assessments__dibels_all_assessments"],
             deps=[int_google_sheets__dibels_expected_assessments],
             automation_condition=translator.get_automation_condition(view_b_props),
             tags=translator.get_tags(view_b_props),
         )
-        def int_amplify__all_assessments():
+        def int_assessments__dibels_all_assessments():
             return 3
 
         @asset(
             key=["kipptaf", "int_assessments__benchmark_scores"],
-            deps=[int_amplify__all_assessments],
+            deps=[int_assessments__dibels_all_assessments],
             automation_condition=translator.get_automation_condition(target_props),
             tags=translator.get_tags(target_props),
         )
@@ -1435,7 +1437,7 @@ class TestKipptafChainTopologies:
         all_assets = [
             stg_google_sheets__reporting__terms,
             int_google_sheets__dibels_expected_assessments,
-            int_amplify__all_assessments,
+            int_assessments__dibels_all_assessments,
             int_assessments__benchmark_scores,
         ]
         defs = Definitions(assets=all_assets)
@@ -1460,7 +1462,7 @@ class TestKipptafChainTopologies:
         )
         assert (
             result.get_num_requested(
-                AssetKey(["kipptaf", "int_amplify__all_assessments"])
+                AssetKey(["kipptaf", "int_assessments__dibels_all_assessments"])
             )
             == 0
         )
