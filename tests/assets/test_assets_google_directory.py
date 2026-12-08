@@ -3,7 +3,6 @@ import random
 from dagster import (
     AssetsDefinition,
     EnvVar,
-    JsonMetadataValue,
     TextMetadataValue,
     materialize,
 )
