@@ -838,9 +838,12 @@ Performed in the Cube Cloud UI by an admin:
      access to every table it reads. Instead of granting those datasets to the
      service account, add `kipptaf_marts` as an authorized dataset on each
      dataset its views read. The views keep working; the key still cannot query
-     those datasets directly. A query that fails with `Access Denied` on a table
-     outside `kipptaf_marts` names the dataset that still needs the
-     authorization. To list them in advance, group
+     those datasets directly. Authorization does not pass down a view chain: a
+     view in another dataset that a `kipptaf_marts` view reads runs with its own
+     dataset's access, so that dataset needs its own authorization on every
+     dataset it reads, and so on down the chain. A query that fails with
+     `Access Denied` on a table outside `kipptaf_marts` names the dataset that
+     still needs the authorization. To list them in advance, group
      `INFORMATION_SCHEMA.JOBS_BY_PROJECT.referenced_tables` for the service
      account by dataset.
    - The sandbox deployment's account gets the same shape in
