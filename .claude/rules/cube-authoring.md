@@ -290,10 +290,14 @@ views have no PII split — the `student` group sees every field.
 
 Default-deny, HR-derived, group-driven. Read [`cube.js`](cube.js) and
 [`access.js`](access.js) before modifying. All pure access helpers live in
-`access.js` (unit-tested); `cube.js` owns BigQuery reads, caching, and the two
-auth hooks. RLS itself lives entirely in per-view `access_policy` (see View
-access policies above). `cube.js` exports exactly `driverFactory`,
-`contextToGroups`, `checkAuth`, `checkSqlAuth`, and `canSwitchSqlUser`.
+`access.js` (unit-tested). `identity.js` owns the identity read and takes the
+access-table dataset as an argument; `cube.js` owns the BigQuery client,
+caching, and the two auth hooks, and always passes `kipptaf_marts`. Never make
+that dataset configurable at runtime: `zz_` dev copies are developer-writable,
+so a redirect would let anyone grant themselves access. RLS itself lives
+entirely in per-view `access_policy` (see View access policies above). `cube.js`
+exports exactly `driverFactory`, `contextToGroups`, `checkAuth`, `checkSqlAuth`,
+and `canSwitchSqlUser`.
 
 - **`resolveAccess(email)`** is the shared identity-resolution function, called
   from both auth hooks below (not from `contextToGroups`). It reads one row from

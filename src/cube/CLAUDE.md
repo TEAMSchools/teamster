@@ -20,6 +20,10 @@ src/cube/
                             # them there instead of asking the user to paste
   access.js                 # Pure access + emulation logic (unit-tested)
   access.test.js            # node --test
+  identity.js               # Identity read; dataset is an argument
+  identity.test.js          # node --test — fake BigQuery client
+  identity.live.test.js     # Opt-in: resolve emails against a zz_ dev copy
+                            # (skipped unless CUBE_LIVE_ACCESS_DATASET is set)
   cube.test.js              # node --test — hook tests, CUBE_GROUP_MAP-stubbed
   model/
     cubes/
