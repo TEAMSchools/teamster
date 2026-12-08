@@ -176,3 +176,62 @@ pre-aggregation build (missing `serviceAccountTokenCreator`).
 
 - Module and test file names, and how the fixture takes its inputs.
 - Whether the fixture asserts expected groups or only prints the context.
+
+## Revision 2026-12-08: sandbox deployment goes keyless too
+
+The sandbox deployment (`teamster-cube-sandbox`, Cube deployment id `35`) reads
+BigQuery as its own service account in its own project, so removing its key
+(rollout step 6) would cut it off. It gets the same keyless setup, kept fully
+separate from prod: its own pool and provider in its own project, pinned to its
+own deployment, bound to its own service account. Neither deployment's trust
+settings admit the other.
+
+Google Cloud, run by the user before rollout step 6:
+
+```bash
+project_id=teamster-cube-sandbox
+project_number=339419231494
+deployment_id=35
+sa=cube-cloud-sandbox@teamster-cube-sandbox.iam.gserviceaccount.com
+subject="cube:deployment:${deployment_id}:component:cube_api"
+
+gcloud iam workload-identity-pools create cube-pool \
+  --project="${project_id}" --location=global \
+  --display-name="Cube Cloud sandbox"
+
+gcloud iam workload-identity-pools providers create-oidc cube \
+  --project="${project_id}" --location=global \
+  --workload-identity-pool=cube-pool \
+  --issuer-uri="https://kipptaf.cubecloud.dev" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.issuer=assertion.iss" \
+  --attribute-condition="assertion.sub == '${subject}'"
+
+gcloud iam service-accounts add-iam-policy-binding "${sa}" \
+  --project="${project_id}" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principal://iam.googleapis.com/projects/${project_number}/locations/global/workloadIdentityPools/cube-pool/subject/${subject}"
+```
+
+No `serviceAccountTokenCreator` grant: the sandbox builds no pre-aggregations,
+so it never signs export links.
+
+Cube Cloud:
+
+- Admin → OIDC: a second GCP token config. Audience:
+  `//iam.googleapis.com/projects/339419231494/locations/global/workloadIdentityPools/cube-pool/providers/cube`.
+  Same subject claim format as prod.
+- Sandbox deployment → Settings → Environment variables: `GCP_POOL_AUDIENCE` set
+  to that audience, and
+  `GCP_SERVICE_ACCOUNT_EMAIL=cube-cloud-sandbox@teamster-cube-sandbox.iam.gserviceaccount.com`.
+  Then test 1 sandbox query before removing the sandbox key.
+
+Unverified: that Cube Cloud allows a second GCP token config, and that it picks
+the config whose audience matches each deployment's `GCP_POOL_AUDIENCE`. If it
+allows only one audience, both deployments must share the prod provider: widen
+its condition to
+`assertion.sub in ['cube:deployment:1:component:cube_api', 'cube:deployment:35:component:cube_api']`,
+skip the sandbox pool, and bind the sandbox service account to the deployment
+`35` subject in the prod pool
+(`projects/624231820004/.../cube-pool/subject/...`). Each service account still
+trusts only its own deployment's subject, so the sandbox still cannot act as the
+prod account.
