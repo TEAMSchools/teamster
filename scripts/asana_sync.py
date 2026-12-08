@@ -36,7 +36,8 @@ Each run:
   2. Ticks a row done when it is live in Cube: every Cube member its notes name is on a public view on main, and
      no blocker on the row is open. With --members <path>, "on a public view" is read from the members.json the
      validator's `members` command writes from production /v1/meta, and git is not read; a missing or unreadable
-     file, or one with no view member, stops the run before any change. Validation does not gate done. A row blocks only on the stage or addition that
+     file, one with no view member, or one `members` wrote from any Cube but production stops the run before any
+     change. Validation does not gate done. A row blocks only on the stage or addition that
      builds its own member: a cut belongs on its dimension row, so the report lists rows whose members are on main
      but a blocker is open. Every other done row is unticked, with the reason in the report. Each row under a
      work issue that is not live is listed under "Not live yet under a work issue" with the members it misses.
@@ -46,11 +47,9 @@ Each run:
        otherwise a `Needs: data` / `Needs: cube` line in the notes, the triage for a row nobody has made a task for
        otherwise                              -> none (nobody has worked out what it needs yet)
   4. Tags every row `measure` or `dimension` (drops the duplicate workspace `measure` tag).
-  5. Reads ~/asana-sync/validation/latest.json (the cube-dashboard skill's latest verdict per row): 'validated'
-     when the latest verdict is pass, removed otherwise. The report lists every other verdict; its gaps belong
-     in subtasks under the row, never in a tag. With no file, the run skips this step and leaves every
-     'validated' tag as it is: a missing file is no verdicts, not failed ones.
-  6. Strips the tags in OLD_TAGS from every row.
+  5. Strips the tags in OLD_TAGS from every row.
+The report also lists each untagged task under a PR task that is not a work item: without a kind tag it drops
+off the status page.
 """
 
 import json
@@ -70,9 +69,8 @@ DASHBOARD_TAG = "dashboard"
 KINDS = ("measure", "dimension")
 # At most one on an open row, from its open blockers; done rows carry none.
 STATUS = ["needs-data", "needs-cube"]
-VALIDATED = "validated"  # the latest validation found Cube equal to the dashboard
 DIMENSION = "dimension"  # on each dimension row, as `measure` is on measure rows
-# No rule sets these; the sync strips them so a row carries only STATUS, VALIDATED and its kind tag.
+# No rule sets these; the sync strips them from every row. It leaves any tag that is not a STATUS, kind or old tag.
 OLD_TAGS = [
     "cube-covered",
     "cube-partial",
@@ -83,7 +81,10 @@ OLD_TAGS = [
     "mismatch",
     "unvalidated",
 ]
-LATEST = "~/asana-sync/validation/latest.json"
+# The host of production Cube Cloud's REST URL. `--members` reads only a members.json the validator's `members`
+# command wrote against it; a file from a local Cube would tick rows that are not live. Rerun `members` against
+# production to refresh the file.
+PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
 TABLE = re.compile(r"^(dim|fct|bridge)_[a-z0-9_]+$")
 FIELDS = "name,completed,notes,tags.name,tags.gid,dependencies.gid,parent.name"
 ROWF = "name,completed,notes,tags.name,tags.gid,dependencies"
@@ -96,25 +97,14 @@ ONLY = None
 WHERE = "on main"  # where the run reads shipped members: "in production" with --members
 s = None
 changes = []
-validation = None
 shipped, cube_members = set(), set()
 status_gid, kind_gid, old_gid = {}, {}, {}
-validated_gid = None
 stage_map = {}
 report_ticked, report_untick, report_unverified = [], [], []
-report_blocked_on_main, report_gaps, report_not_live = [], [], []
+report_blocked_on_main, report_not_live, report_untagged = [], [], []
 
 
 # ---------------------------------------------------------------- pure helpers
-def load_validation(path):
-    """The validation rows by task gid, or None when the file is missing."""
-    path = os.path.expanduser(path)
-    if not os.path.exists(path):
-        return None
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)["rows"]
-
-
 def _tag_names(task):
     return {t["name"].lower() for t in task.get("tags") or []}
 
@@ -200,13 +190,13 @@ def is_work_item(task):
 
 
 def rows_under(dashboard, tree):
-    """Rows below one dashboard task at any depth, each with its parent, and the untagged tasks that look like rows.
+    """Rows below one dashboard task at any depth, and the untagged tasks that look like rows, each with its parent.
 
     `tree` maps a task gid to its subtasks. A row is a task tagged `measure` or `dimension`; its parent is the
     nearest ancestor that is a work item (a hub or validate task is not), or None. Below the dashboard's own
     subtasks, an untagged task whose notes carry a `Used by:` line is a row too, a dimension, as on a table task.
-    Table tasks keep their own path. Any other untagged task whose nearest work item is a PR task is
-    reported: without its kind tag it drops off the status page.
+    Table tasks keep their own path. Any other untagged task whose nearest work item is a PR task comes back with
+    that PR task, for the report: without its kind tag it drops off the status page.
     """
     rows, untagged = [], []
 
@@ -219,7 +209,7 @@ def rows_under(dashboard, tree):
                 continue
             work = is_work_item(c)
             if not top and not work and parent and pr_type(parent["name"]):
-                untagged.append(c)
+                untagged.append((c, parent))
             walk(c["gid"], c if work else parent, False)
 
     walk(dashboard["gid"], None, True)
@@ -313,7 +303,7 @@ def shipped_from_members(path):
     may name the cube's own `<cube>.<member>`, so that counts too when the cube's entries list it. A measure Cube
     could not compile sits under `skipped`, not `members`; on a view it is still shipped.
     Exits naming the file when it is missing, unreadable or lists no view member: an empty set would untick every
-    done row.
+    done row. Exits too unless its `cube_host` is PRODUCTION_CUBE_HOST: a local Cube's members are not live.
     """
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -328,6 +318,18 @@ def shipped_from_members(path):
                 cubes.setdefault(owner, set()).add(part)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         sys.exit(f"Cannot read members file {path} ({e}): stopping before any change.")
+    host = data.get("cube_host")
+    if not host:
+        sys.exit(
+            f"Members file {path} records no Cube host, so it may not be production's: "
+            "rerun `members` against production Cube. Stopping before any change."
+        )
+    if host != PRODUCTION_CUBE_HOST:
+        sys.exit(
+            f"Members file {path} was written from Cube at {host}, not production "
+            f"({PRODUCTION_CUBE_HOST}): rerun `members` against production Cube. "
+            "Stopping before any change."
+        )
     if not views:
         sys.exit(
             f"Members file {path} lists no view members: stopping before any change."
@@ -414,7 +416,7 @@ def ensure_tag(name):
 
 # ---------------------------------------------------------------- one row
 def sync_row(r, kind, parent=None, parent_blockers=()):
-    """Steps 2-6 for one measure row or one dimension row.
+    """Steps 2-5 for one measure row or one dimension row.
 
     A row under a PR task (parent given) takes its status from that parent while it has no
     stage blockers left; a row still linked to table stages keeps the stage rule.
@@ -454,25 +456,6 @@ def sync_row(r, kind, parent=None, parent_blockers=()):
         if gone
         else f"its notes name no member Cube defines {WHERE}"
     )
-    # 5. validation results from the cube-dashboard skill; skipped with no validation file
-    if validation is not None:
-        verdict = validation.get(rid, {}).get("verdict")
-        if verdict == "pass" and validated_gid not in have:
-            write(
-                f"{name}: latest validation passed -> add '{VALIDATED}'",
-                "POST",
-                f"/tasks/{rid}/addTag",
-                {"tag": validated_gid},
-            )
-        elif verdict != "pass" and validated_gid in have:
-            write(
-                f"{name}: latest validation {verdict or 'never run'} -> remove '{VALIDATED}'",
-                "POST",
-                f"/tasks/{rid}/removeTag",
-                {"tag": validated_gid},
-            )
-        if verdict and verdict != "pass":
-            report_gaps.append(f"{name} ({rid}): {verdict}")
     # 2. done means it is live in Cube
     if live and not done:
         write(
@@ -542,7 +525,7 @@ def sync_row(r, kind, parent=None, parent_blockers=()):
             f"/tasks/{rid}/addTag",
             {"tag": status_gid[want]},
         )
-    # 6. tags no rule sets
+    # 5. tags no rule sets
     for gid in sorted(have & old_gid.keys()):
         write(
             f"{name}: remove old tag '{old_gid[gid]}'",
@@ -554,9 +537,14 @@ def sync_row(r, kind, parent=None, parent_blockers=()):
 
 # ---------------------------------------------------------------- the run
 def main(argv):
-    global APPLY, ONLY, WHERE, validation, validated_gid
+    global APPLY, ONLY, WHERE
 
     APPLY = "--apply" in argv
+    # a flag left last would read as absent and widen the run to every dashboard
+    if argv[-1:] == ["--only"]:
+        sys.exit("--only needs the dashboard task's gid.")
+    if argv[-1:] == ["--section"]:
+        sys.exit("--section needs the project section's name.")
     ONLY = argv[argv.index("--only") + 1] if "--only" in argv[:-1] else None
     section_name = (
         argv[argv.index("--section") + 1] if "--section" in argv[:-1] else None
@@ -568,10 +556,6 @@ def main(argv):
     members_path = (
         Path(argv[argv.index("--members") + 1]) if "--members" in argv else None
     )
-
-    validation = load_validation(LATEST)
-    if validation is None:
-        print(f"No {LATEST}: step 5 skipped, 'validated' tags left alone.")
 
     token = (os.environ.get("ASANA_PAT") or "").strip()
     if not token:
@@ -628,12 +612,11 @@ def main(argv):
     tags = {}
     for t in get_all(f"/workspaces/{WORKSPACE}/tags", {"opt_fields": "name"}):
         tags.setdefault(t["name"], []).append(t["gid"])
-    for name in STATUS + [VALIDATED, DIMENSION]:
+    for name in STATUS + [DIMENSION]:
         gids = tags.get(name, [])
         if len(gids) > 1:
             print(f"note: {len(gids)} tags named {name!r}; using {gids[0]}")
         status_gid[name] = gids[0] if gids else ensure_tag(name)
-    validated_gid = status_gid.pop(VALIDATED)
     kind_gid.update({"measure": MEASURE_TAG, "dimension": status_gid.pop(DIMENSION)})
     # every workspace tag with an old name, duplicates included; never created
     old_gid.update({gid: name for name in OLD_TAGS for gid in tags.get(name, [])})
@@ -656,7 +639,6 @@ def main(argv):
     )
     if scope == set():
         sys.exit(f"--section {section_name!r} holds no task tagged '{DASHBOARD_TAG}'.")
-    label = ONLY or section_name
 
     # ------------------------------------------------------------ 1. chain stages inside table tasks
     print("\n1. Stage chains")
@@ -695,9 +677,8 @@ def main(argv):
                         {"dependencies": need},
                     )
 
-    # ------------------------------------------------------------ 2-6. measure and dimension rows
-    print("\n2-6. Measure and dimension rows")
-    # Gather every dashboard's rows before any write, so the --only guard below sees them all.
+    # ------------------------------------------------------------ 2-5. measure and dimension rows
+    print("\n2-5. Measure and dimension rows")
     plans = []  # (dashboard gid, [(row, kind, parent or None)])
     for dash in dashboards:
         if scope is not None and dash not in scope:
@@ -716,7 +697,11 @@ def main(argv):
 
         fetch(dash)
         children = tree[dash]
-        nested, _ = rows_under({"gid": dash}, tree)
+        nested, untagged = rows_under({"gid": dash}, tree)
+        report_untagged.extend(
+            f"{c['name'][:60]} ({c['gid']}) under {pr['name'][:60]}"
+            for c, pr in untagged
+        )
         # an untagged row below the top level is there by its `Used by:` line: a dimension
         direct = direct_rows(children)
         seen = {r["gid"] for r, _ in direct}
@@ -734,14 +719,6 @@ def main(argv):
         ]
         plans.append((dash, plan))
     only_dim_rows = [r for r in dim_rows if scope is None or scope & r["used_by"]]
-    # with no verdict for any row, --apply would strip the whole dashboard's 'validated' tags
-    if scope is not None and APPLY and validation is not None:
-        gids = {r["gid"] for _, plan in plans for r, _, _ in plan}
-        gids |= {r["gid"] for r in only_dim_rows}
-        if not gids & validation.keys():
-            sys.exit(
-                f"latest.json has no verdict for any row of {label}: merge this run's verdicts first."
-            )
 
     for _, plan in plans:
         blockers_of = {}
@@ -791,11 +768,11 @@ def main(argv):
             f"\nNot live yet under a work issue (the members each row misses {WHERE}) ({len(report_not_live)}):"
         )
         print("\n".join("  " + x for x in report_not_live))
-    if report_gaps:
+    if report_untagged:
         print(
-            f"\nLatest validation did not pass (give each gap a subtask under the row; see ~/asana-sync/validation/) ({len(report_gaps)}):"
+            f"\nTasks under a PR with no measure or dimension tag (tag each row, or it drops off the status page) ({len(report_untagged)}):"
         )
-        print("\n".join("  " + x for x in report_gaps))
+        print("\n".join("  " + x for x in report_untagged))
     if not APPLY:
         print("\nPreview only. Re-run with --apply to make these changes.")
     return 0

@@ -21,25 +21,14 @@ def _load() -> ModuleType:
 
 
 @pytest.fixture
-def mod(monkeypatch, tmp_path):
-    # No token and no validation file: importing must still do nothing.
+def mod(monkeypatch):
+    # No token: importing must still do nothing.
     monkeypatch.delenv("ASANA_PAT", raising=False)
-    monkeypatch.setenv("HOME", str(tmp_path))
     return _load()
 
 
 def test_import_has_no_side_effects(mod):
     assert callable(mod.main)
-
-
-def test_missing_validation_file_means_no_verdicts(mod, tmp_path):
-    assert mod.load_validation(str(tmp_path / "latest.json")) is None
-
-
-def test_validation_file_rows_are_read(mod, tmp_path):
-    path = tmp_path / "latest.json"
-    path.write_text('{"rows": {"123": {"verdict": "pass"}}}')
-    assert mod.load_validation(str(path)) == {"123": {"verdict": "pass"}}
 
 
 def test_dashboard_gids_reads_the_tag(mod):
@@ -152,7 +141,7 @@ def test_untagged_subtask_of_a_pr_under_the_hub_is_reported(mod):
     _, untagged = mod.rows_under(
         {"gid": "D"}, {"D": [hub], hub["gid"]: [work], work["gid"]: [loose]}
     )
-    assert untagged == [loose]
+    assert untagged == [(loose, work)]
 
 
 def test_pr_type_from_bracket(mod):
@@ -195,7 +184,7 @@ def test_untagged_subtask_of_a_pr_is_reported_and_of_a_work_item_is_not(mod):
     b = {"gid": "b", "name": "value group", "tags": []}
     rows, untagged = mod.rows_under({"gid": "D"}, {"D": [pr, item], "P": [a], "H": [b]})
     assert rows == []
-    assert untagged == [a]
+    assert untagged == [(a, pr)]
 
 
 def test_direct_rows_include_an_untagged_used_by_child_as_a_dimension(mod):
@@ -277,6 +266,7 @@ def _stub_main(
     views=True,
     row_done=False,
     notes="Where it lives: pct_proficient",
+    extra_tags=(),
 ):
     writes = []
 
@@ -294,7 +284,8 @@ def _stub_main(
         "name": "% Proficient",
         "completed": row_done,
         "notes": notes,
-        "tags": [{"name": "measure", "gid": mod.MEASURE_TAG}],
+        "tags": [{"name": "measure", "gid": mod.MEASURE_TAG}]
+        + [{"name": n, "gid": f"tag-{n}"} for n in extra_tags],
         "dependencies": [],
     }
     data = {
@@ -324,25 +315,48 @@ def _stub_main(
     return writes
 
 
-def _latest(tmp_path, rows):
-    d = tmp_path / "asana-sync" / "validation"
-    d.mkdir(parents=True)
-    (d / "latest.json").write_text(json.dumps({"rows": rows}))
-
-
-def test_only_apply_guard_sees_nested_rows(mod, monkeypatch, tmp_path):
-    _latest(tmp_path, {ROW: {"verdict": "pass"}})
-    writes = _stub_main(mod, monkeypatch)
+def test_a_validated_tag_on_a_row_is_left_alone(mod, monkeypatch):
+    writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
     assert mod.main(["--only", D, "--apply"]) == 0
-    assert any("validated" in w for w in writes)
+    assert _row_writes(writes)
+    assert not [w for w in writes if "validated" in w]
 
 
-def test_only_apply_guard_stops_before_any_write(mod, monkeypatch, tmp_path):
-    _latest(tmp_path, {"someone-else": {"verdict": "pass"}})
+@pytest.mark.parametrize("flag", ["--only", "--section"])
+def test_only_or_section_without_a_value_stops(mod, monkeypatch, flag):
     writes = _stub_main(mod, monkeypatch)
-    with pytest.raises(SystemExit, match="no verdict"):
-        mod.main(["--only", D, "--apply"])
+    with pytest.raises(SystemExit, match=flag):
+        mod.main([flag])
+    with pytest.raises(SystemExit, match=flag):
+        mod.main(["--apply", flag])
     assert writes == []
+
+
+def test_main_lists_an_untagged_task_under_a_work_pr(mod, monkeypatch, capsys):
+    _stub_main(mod, monkeypatch)
+    inner = mod.get_all
+    loose = {
+        "gid": "9000000000000012",
+        "name": "check the sheet",
+        "completed": False,
+        "notes": "",
+        "tags": [],
+        "dependencies": [],
+    }
+
+    def get_all(path, params):
+        if path == f"/tasks/{PR}/subtasks":
+            return inner(path, params) + [loose]
+        return inner(path, params)
+
+    monkeypatch.setattr(mod, "get_all", get_all)
+    assert mod.main(["--only", D]) == 0
+    out = capsys.readouterr().out
+    section = out.split("Tasks under a PR with no measure or dimension tag")[1]
+    assert (
+        "check the sheet (9000000000000012) under PR L1 (Cube): percentile"
+        in section.split("\n\n")[0]
+    )
 
 
 def test_empty_cube_read_stops_before_any_write(mod, monkeypatch):
@@ -427,7 +441,7 @@ def test_untagged_row_with_used_by_under_pr_is_a_dimension(mod):
     loose = {"gid": "x", "name": "check the sheet", "tags": [], "notes": ""}
     rows, untagged = mod.rows_under({"gid": "D"}, {"D": [pr], "P": [field, loose]})
     assert rows == [(field, pr)]
-    assert untagged == [loose]
+    assert untagged == [(loose, pr)]
 
 
 def _with_table(mod, monkeypatch, writes_list):
@@ -518,7 +532,7 @@ def test_work_items_under_a_pr_are_not_reported_as_rows(mod, monkeypatch, capsys
 
     monkeypatch.setattr(mod, "get_all", get_all)
     assert mod.main(["--only", D]) == 0
-    assert "Rows with no kind tag" not in capsys.readouterr().out
+    assert "no measure or dimension tag" not in capsys.readouterr().out
 
 
 def test_main_tags_an_untagged_used_by_row_under_a_pr(mod, monkeypatch):
@@ -611,6 +625,9 @@ def test_row_under_a_completed_dbt_work_issue_needs_cube(mod):
     )
 
 
+PROD = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
+
+
 def test_members_file_gives_view_members_only(mod, tmp_path):
     p = tmp_path / "members.json"
     p.write_text(
@@ -619,7 +636,8 @@ def test_members_file_gives_view_members_only(mod, tmp_path):
                 "members": [
                     {"name": "scores_view.pct_tier", "view": True},
                     {"name": "fct_scores.pct_tier", "view": False},
-                ]
+                ],
+                "cube_host": PROD,
             }
         )
     )
@@ -652,7 +670,8 @@ def test_members_file_replaces_the_origin_main_read(mod, monkeypatch, tmp_path):
                 "members": [
                     {"name": "v.pct_proficient", "view": True},
                     {"name": "student_assessment_scores.pct_proficient", "view": False},
-                ]
+                ],
+                "cube_host": PROD,
             }
         )
     )
@@ -660,10 +679,41 @@ def test_members_file_replaces_the_origin_main_read(mod, monkeypatch, tmp_path):
     assert any("done" in w.lower() or "complet" in w.lower() for w in writes)
 
 
-def _members(tmp_path, members, skipped=()):
+def _members(tmp_path, members, skipped=(), host=PROD):
     p = tmp_path / "members.json"
-    p.write_text(json.dumps({"members": members, "skipped": list(skipped)}))
+    body = {"members": members, "skipped": list(skipped)}
+    if host is not None:
+        body["cube_host"] = host
+    p.write_text(json.dumps(body))
     return p
+
+
+LIVE_MEMBER = [{"name": "v.pct_proficient", "cube": "v", "view": True}]
+
+
+def test_a_members_file_from_production_is_read(mod, tmp_path):
+    shipped, _ = mod.shipped_from_members(_members(tmp_path, LIVE_MEMBER))
+    assert "pct_proficient" in shipped
+
+
+@pytest.mark.parametrize(
+    "host, match",
+    [
+        ("localhost:4000", "localhost:4000"),
+        (None, "no Cube host"),
+    ],
+)
+def test_a_members_file_not_from_production_stops_before_any_write(
+    mod, monkeypatch, tmp_path, host, match
+):
+    writes = _stub_main(mod, monkeypatch, row_done=True)
+    p = _members(tmp_path, LIVE_MEMBER, host=host)
+    with pytest.raises(SystemExit) as stopped:
+        mod.main(["--only", D, "--members", str(p), "--apply"])
+    message = str(stopped.value)
+    assert str(p) in message and match in message
+    assert "rerun `members`" in message
+    assert writes == []
 
 
 def _row_writes(writes):
