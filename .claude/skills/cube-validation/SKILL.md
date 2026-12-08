@@ -11,24 +11,27 @@ description:
 
 The validator compares a Cube view's measures with the dashboards that show
 them: rebuild the sheet in SQL, compare it with Cube, explain each difference,
-ask the owner. Each dashboard's validation file is
-`src/cube/validation/<dashboard>.yml`; the code is `scripts/cube_validation/`.
-Cube loads only `src/cube/model/`, so these files never reach the semantic
-layer.
+ask the owner. A dashboard has one validation file in `src/cube/validation/` per
+Cube view it reads (naming below); the code is `scripts/cube_validation/`. Cube
+loads only `src/cube/model/`, so these files never reach the semantic layer.
 
-**Naming.** A validation file is named for its dashboard: the dashboard's
-gap-catalog slug (`ddi_suite`, `lit_dashboard`,
-`college_admission_readiness_assessment_tracker`,
-`state_testing_analysis_tool`), plus `__<suffix>` when a dashboard needs more
-than one file. The file's name is its key. The key names everything the
-validator keeps for the file: the run cache `~/.cache/cube-validation/<key>/`,
-`explanations/<key>/` and the review files. The file's `view:` says only which
-Cube view to query, so 2 dashboards can validate against 1 view. A file named
-for its view still loads. Review files are `reviews/<key>.json` for a single
-file; for 2 or more files of 1 dashboard (keys sharing the text before `__`),
-`reviews/<dashboard>.json`; for files of different dashboards, the domain slug.
-The "Still with the analyst" file follows the review's name. Text the owner
-reads still names the Cube view.
+**Naming.** A validation file is named for its dashboard's gap-catalog slug
+(`ddi_suite`, `lit_dashboard`, `college_admission_readiness_assessment_tracker`,
+`state_testing_analysis_tool`). A dashboard that reads one Cube view has one
+file, `<dashboard>.yml`. A dashboard that reads several has one file per view,
+`<dashboard>__<view short name>.yml`, the short name being the view name less a
+prefix like `student_assessment_` and the `_view` suffix:
+`lit_dashboard__scores`, `lit_dashboard__expectations`, `lit_dashboard__goals`;
+`state_testing_analysis_tool__scores`,
+`state_testing_analysis_tool__comparisons`. The file's name is its key. The key
+names everything the validator keeps for the file: the run cache
+`~/.cache/cube-validation/<key>/`, `explanations/<key>/` and the review files.
+The file's `view:` says only which Cube view to query, so 2 dashboards can
+validate against 1 view. A file named for its view still loads. Review files are
+`reviews/<key>.json` for a single file; for 2 or more files of 1 dashboard (keys
+sharing the text before `__`), `reviews/<dashboard>.json`; for files of
+different dashboards, the domain slug. The "Still with the analyst" file follows
+the review's name. Text the owner reads still names the Cube view.
 
 ## Rules
 
@@ -836,7 +839,8 @@ every command of the check) for each `also_facts` table read in production.
    identifiers of students and staff are hidden, which holds only if no reason
    or definition names a person: read them first. Show the draft to the analyst,
    then post it with `mcp__github__issue_write` as a new issue per wave, a
-   sub-issue of the validate issue (`parent_issue_number`), titled
+   sub-issue of that wave's issue (`parent_issue_number`; cube-builder _Plan_
+   opens the wave issues under the validate issue), titled
    `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`, using the repo's
    issue template, with `Refs #<validate>` in its body. Run cube-builder's
    _Sweep_ for the validate task before the wave starts and after it posts. Then
@@ -859,9 +863,9 @@ every command of the check) for each `also_facts` table read in production.
    whole comment (stdout ends `Nothing written.`; the reason is on stderr): tell
    the analyst why and ask the owner for a corrected comment; never edit the
    saved body to make it pass. An owner review issue closes when its answers are
-   recorded. The validate issue closes when the final review is answered: every
-   question has a decision, every fix has its issue, PR or Asana task, and
-   nothing is left with the analyst.
+   recorded, and its wave issue closes with it. The validate issue closes when
+   every wave issue is closed: every question has a decision, every fix has its
+   issue, PR or Asana task, and nothing is left with the analyst.
 10. Tell Cube's users why a number differs on purpose. Run `describe <files>`
     (no credentials, writes nothing): per measure, every `deliberate` decision
     (the analyst's, or an owner's answer) as what differs and its reason, and a

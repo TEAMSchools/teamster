@@ -400,3 +400,50 @@ closes when the final review is answered.
 - How the sweep waits for a synced task that does not exist yet (retry within
   the session, then report).
 - Wording of the kickoff issue stubs.
+
+## Revision 2026-12-08: sheets, views and validation waves
+
+The design tracked fields, tables and PRs, but not sheets or views. Literacy has
+44 sheets on 3 views, of which 14 are comparable before any build and the rest
+wait on specific PRs; STAT reads 2 views. Without a sheet-level plan, new work
+issues would duplicate build issues already open. This revision adds:
+
+1. **Sheet-to-view map.** After _Inventory_, cube-builder maps each published
+   sheet to the Cube view(s) it reads, its validation file, and its state
+   (comparable now, blocked by a work issue, or needs a decision). Sheets of
+   unpublished dashboards are listed as out of scope. The map goes in the hub,
+   decides the waves, and is updated at _Close-out_ as work issues land.
+2. **One validation file per view.** A dashboard on 1 view keeps
+   `<dashboard>.yml`; a dashboard on several has one file per view,
+   `<dashboard>__<view short name>.yml`. This replaces the Track A naming rule's
+   free-form `__<suffix>`. The rule is stated once, in the `cube-validation`
+   skill.
+3. **Validation waves as GitHub sub-issues.** At plan approval the map's sheets
+   are grouped into waves: one validation file and the sheets that share the
+   same blockers. Each wave is an issue under the validate issue, titled
+   `Validate <dashboard> in Cube: wave <N>, <view short name>: <sheet group>`,
+   with `Blocked by #<work issue>` lines. The sweep places its task under the
+   validate task and adds Asana blocked-by links to its work issues' tasks, so
+   it lists the validate issue's sub-issues and theirs, in any state. A wave's
+   owner review issue becomes a sub-issue of its wave issue (title unchanged),
+   replacing _Owner reviews_' placement under the validate issue. A wave closes
+   when its owner review is answered; the validate issue closes when every wave
+   is closed. Literacy's existing hand-made Asana wave tasks move in the
+   follow-up migration.
+4. **Adopting existing issues and PRs.** Before opening work issues, the plan
+   searches open issues and PRs by table, view, member name and the hub's own
+   references, and adopts each one that builds a planned piece as a work issue
+   (a sub-issue of the hub, unless another dashboard's hub already holds it).
+   New work issues cover only what nothing covers. Work issue titles name a
+   table or a view: `feat(dbt|cube): <what> · <table or view>`.
+
+Also changed in review:
+
+- `asana_sync.py`'s `validated` step, which read
+  `~/asana-sync/validation/latest.json`, was removed: that file came from a
+  retired skill and is no longer written. A per-row validation verdict is future
+  work.
+- Migration file names (Track A _Migration_): Literacy renames to 3 files,
+  `lit_dashboard__scores`, `lit_dashboard__expectations` and
+  `lit_dashboard__goals`; STAT has 2, `state_testing_analysis_tool__scores` and
+  `state_testing_analysis_tool__comparisons`.

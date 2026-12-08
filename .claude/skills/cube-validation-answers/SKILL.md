@@ -11,10 +11,11 @@ description:
 
 This runs in the owner's session. The owner knows the policy, is not a coder,
 and answers here in chat. The owner review issue, "Validate <dashboard> in Cube:
-owner review <date>" in `TEAMSchools/teamster`, a sub-issue of the validate
-issue, holds the owner's questions; one comment from the owner carries the
-answers, and the analyst records them. The owner never edits validation files or
-runs the validator, and neither does this session.
+owner review <date>" in `TEAMSchools/teamster`, a sub-issue of a validation
+wave's issue under the validate issue, holds the owner's questions; one comment
+from the owner carries the answers, and the analyst records them. The owner
+never edits validation files or runs the validator, and neither does this
+session.
 
 ## Rules
 

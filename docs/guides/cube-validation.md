@@ -29,11 +29,11 @@ To start, ask Claude Code to "validate `<dashboard>` in Cube". The
 Cube credentials run through a short test file that Claude writes and deletes,
 so you do not run them by hand.
 
-Each dashboard has 1 validation file, `src/cube/validation/<dashboard>.yml`
-(more than one when a dashboard needs it; the `cube-validation` skill has the
-naming rule). It holds the comparisons (1 sheet and 1 measure each), the
-decisions, and the links to the owner review issue. Cube never loads these
-files.
+Each dashboard has 1 validation file per Cube view it reads,
+`src/cube/validation/<dashboard>.yml` for a dashboard on 1 view (the
+`cube-validation` skill has the naming rule). It holds the comparisons (1 sheet
+and 1 measure each), the decisions, and the links to the owner review issue.
+Cube never loads these files.
 
 ## What a validation checks
 
@@ -99,7 +99,7 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
    validation file. See [Decisions](#decisions).
 9. Ask the owner: `ask-owner` drafts the body of the owner review issue,
    "Validate `<dashboard>` in Cube: owner review `<date>`", one per wave of
-   questions, a sub-issue of the validate issue
+   questions, a sub-issue of that wave's issue under the validate issue
    (`test(cube): validate <dashboard> in Cube`). It runs twice. The first run
    writes the questions file, `reviews/<dashboard>.json`, and the "Still with
    the analyst" file, then stops. Read both, then commit and push them with the
@@ -281,9 +281,9 @@ working. The owner can use those, or ask the analyst to run the validation
 again.
 
 The analyst then runs `record-answers` on the owner's comment. An owner review
-issue closes when its answers are recorded. The validate issue closes when the
-final review is answered: every question has a decision, every fix has its issue
-or task, and nothing is left with the analyst.
+issue closes when its answers are recorded, and its wave issue with it. The
+validate issue closes when every wave issue is closed: every question has a
+decision, every fix has its issue or task, and nothing is left with the analyst.
 
 ## What it costs
 
