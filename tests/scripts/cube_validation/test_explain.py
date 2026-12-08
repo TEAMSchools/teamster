@@ -1155,6 +1155,41 @@ def test_explain_saves_the_explanation_and_re_runs_the_sort(
     assert item["evidence_posted"][0].endswith(": <10 rows")
 
 
+def test_explain_without_sql_uses_the_stored_file_of_its_key_not_its_view(
+    duck, tmp_path, monkeypatch, offline
+):
+    cfg = replace(CFG, key="ddi_suite")
+    _tables(duck)
+    sort_json = _saved(tmp_path, monkeypatch, _run([_group(3)]))
+    validation = tmp_path / "validation"
+    stored = explain.explanation_path(
+        validation / "explanations" / "ddi_suite", "mastery", "cube_only"
+    )
+    stored.parent.mkdir(parents=True)
+    stored.write_text(explain.compose(CAUSES, EXPLANATION))
+    wh = Wh(duck)
+    _save(duck, wh, results.latest_run(cfg, tmp_path)[0], cfg)
+
+    explain.explain(
+        cfg,
+        validation / "ddi_suite.yml",
+        wh=wh,
+        cube=None,
+        max_usd=1.0,
+        cache_root=tmp_path,
+        comparison="mastery",
+        bucket="cube_only",
+        causes=[],
+    )
+
+    (item,) = json.loads(sort_json.read_text())["items"]
+    assert item["suggestion"] == "cause"
+    assert item["explanation"]["path"].endswith(
+        "explanations/ddi_suite/mastery__cube_only.sql"
+    )
+    assert not (validation / "explanations" / "v").exists()
+
+
 def test_explain_refuses_a_bucket_it_cannot_map(duck, tmp_path, monkeypatch, offline):
     _tables(duck)
     _saved(tmp_path, monkeypatch, _run([_group(3)]))
