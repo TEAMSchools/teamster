@@ -3302,6 +3302,37 @@ def test_ask_owner_carries_sort_evidence_in_its_json(fakes, tmp_path, capsys):
     assert '"stub"' not in out + block
 
 
+def test_a_renamed_file_s_moved_runs_read_as_its_new_name(fakes, tmp_path, capsys):
+    # Runs saved under `v.yml` keep no key in run.json; the folder they moved to
+    # names them after the rename.
+    assert cli.main(["compare", str(_file(tmp_path, DEFINED))]) == 0
+    old = _with_decision(_saved_fingerprints(tmp_path), tmp_path, text=DEFINED)
+    assert cli.main(["compare", str(old), "--all"]) == 0
+    _write_sorted_everywhere(tmp_path, [_sorted_item("the fact drops them")])
+    assert all(
+        "key" not in json.loads(p.read_text())
+        for p in (tmp_path / "cache" / "v").glob("*/run.json")
+    )
+    capsys.readouterr()
+    assert cli.main(["ask-owner", str(old), "--domain", "Registrar"]) == 0
+    before = capsys.readouterr().out
+    (asked,) = json.loads((tmp_path / "reviews" / "v.json").read_text())
+    assert asked["definitions"]["dashboard"] and asked["definitions"]["cube"]
+
+    path = tmp_path / "k.yml"
+    old.rename(path)
+    (tmp_path / "cache" / "v").rename(tmp_path / "cache" / "k")
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    # The same review: definitions, hand checks and notes all carried over.
+    assert capsys.readouterr().out == before.replace("v.json", "k.json")
+    assert json.loads((tmp_path / "reviews" / "k.json").read_text()) == [asked]
+    # Re-applying rewrites the moved run in its new folder.
+    assert cli.main(["reapply", str(path)]) == 0
+    assert not (tmp_path / "cache" / "v").exists()
+
+
 def test_ask_owner_quotes_the_masked_copy_of_exact_sort_evidence(
     fakes, tmp_path, capsys
 ):

@@ -844,6 +844,15 @@ def _saved_run(cfg: ViewConfig, cache_root: Path) -> tuple[dict, Path]:
     raise Refusal(f"{cfg.view}: no saved run; `compare` it first")
 
 
+def _run_of(cfg: ViewConfig, data: dict) -> RunResult:
+    """`cfg`'s saved run `data` (`_saved_run`) as a `RunResult`.
+
+    The folder it was read from decides its `key`: a renamed file's runs,
+    moved to the new name's folder, saved the old name or none.
+    """
+    return dataclasses.replace(_run_from_json(data), key=cfg.key)
+
+
 def _older(cfg: ViewConfig, run_json: Path) -> Refusal:
     return Refusal(
         f"{cfg.view}: the saved run {run_json} was written by an older "
@@ -875,7 +884,7 @@ def _reapplicable(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
     ):
         raise _older(cfg, run_json)
     try:
-        return _run_from_json(data), run_json
+        return _run_of(cfg, data), run_json
     except (KeyError, TypeError) as exc:
         raise _older(cfg, run_json) from exc
 
@@ -1000,7 +1009,7 @@ def latest_run(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
     """
     data, run_json = _saved_run(cfg, cache_root)
     try:
-        run_result = _run_from_json(data)
+        run_result = _run_of(cfg, data)
     except (KeyError, TypeError) as exc:
         raise _older(cfg, run_json) from exc
     _require_nulls(data)
