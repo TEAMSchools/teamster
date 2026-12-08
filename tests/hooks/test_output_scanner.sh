@@ -331,4 +331,25 @@ check_output "named secret inside a Google pageToken is redacted" deny "${g_tool
 	"$(g_failure "${g_url}?" "gh""p_$(printf 'A1b2C3d4E5f6%.0s' {1..3})")"
 # trunk-ignore-end(shellcheck/SC2312)
 
+echo -e "${YELLOW}PostToolUse: GCP audit-log tokenPrefix + service_account resource${NC}"
+# iamcredentials audit entries carry a truncated caller-token prefix under
+# tokenPrefix and resource.type "service_account". Both must come through; a
+# full token, under that key or beside it, must not. Fixtures are built at run
+# time so this file carries no token shape.
+# trunk-ignore-begin(shellcheck/SC2312)
+gcp_tool="mcp__gcp-observability__list_log_entries"
+gcp_pfx="ya""29.c.c0ASRK0Gb$(printf 'Ab9_%.0s' {1..5})x"
+gcp_tok="ya""29.a0AfB_$(printf 'xY7zQ2pL-%.0s' {1..12})"
+gcp_entry() { # $1 tokenPrefix value
+	jq -cn --arg p "$1" '[{protoPayload:{authenticationInfo:{loggableShortLivedCredential:{oauthToken:{tokenPrefix:$p}}}},
+	  resource:{labels:{project_id:"p"}, type:"service_account"}}]'
+}
+check_output "GCP audit entry (compact) is clean" clean "${gcp_tool}" "$(gcp_entry "${gcp_pfx}")"
+check_output "GCP audit entry (pretty) is clean" clean "${gcp_tool}" "$(gcp_entry "${gcp_pfx}" | jq .)"
+check_output "GCP audit entry (type before labels) is clean" clean "${gcp_tool}" \
+	"$(gcp_entry "${gcp_pfx}" | jq -c '.[0].resource = {type: "service_account", labels: {project_id: "p"}}')"
+check_output "full token under tokenPrefix is redacted" deny "${gcp_tool}" "$(gcp_entry "${gcp_tok}")"
+check_output "full token beside an audit entry is redacted" deny "${gcp_tool}" "$(gcp_entry "${gcp_pfx}") ${gcp_tok}"
+# trunk-ignore-end(shellcheck/SC2312)
+
 print_summary "Output Scanner"
