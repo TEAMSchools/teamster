@@ -838,12 +838,12 @@ every command of the check) for each `also_facts` table read in production.
    `sort` that view and render again before posting. The footnote promises that
    identifiers of students and staff are hidden, which holds only if no reason
    or definition names a person: read them first. Show the draft to the analyst,
-   then post it with `mcp__github__issue_write` as a new issue per wave, a
-   sub-issue of that wave's issue (`parent_issue_number`; cube-builder _Plan_
-   opens the wave issues under the validate issue), titled
+   then post it with `mcp__github__issue_write` as a new issue for each wave's
+   questions, a sub-issue of that wave's issue (`parent_issue_number`;
+   cube-builder _Plan_ opens the wave issues under the validate issue), titled
    `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`, using the repo's
    issue template, with `Refs #<validate>` in its body. Run cube-builder's
-   _Sweep_ for the validate task before the wave starts and after it posts. Then
+   _Sweep_ for the validate task before the run starts and after it posts. Then
    write `task: "#<issue>"` into each decision stderr lists; filling in a task
    needs no new `compare`. As more items settle, render `ask-owner` again and
    update the issue body. Tell the analyst the owner answers in their own Claude

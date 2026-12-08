@@ -61,7 +61,8 @@ Run when a build starts, before _Inventory_.
 2. Search open issues for "build <dashboard> in Cube" and "validate <dashboard>
    in Cube"; reuse the hub or validate issue if one exists. A
    `Validate <dashboard> in Cube: wave …` or `…: owner review <YYYY-MM-DD>`
-   issue sits below the validate issue, never is it.
+   issue is a sub-issue of the validate issue (an owner review, of a wave issue
+   under it), not the validate issue itself.
 3. Draft each missing issue with the title from the intro and show the drafts;
    open them after approval. The hub body starts as a stub: the dashboard, a
    link to its Asana task, and what comes next (inventory, then plan). _Plan_
@@ -365,9 +366,9 @@ runs _Close-out_.
 
 1. Run each wave through the `cube-validation` runbook, `sort` included, once
    its blockers are closed: wave 1 usually before any build, the rest as
-   _Close-out_ reports them ready. Its owner review issue is a sub-issue of its
-   wave issue (`cube-validation` runbook step 8; step 9 says which issue closes
-   when); the owner answers with the `cube-validation-answers` skill.
+   _Close-out_ reports them ready (`cube-validation` runbook step 9 says which
+   issue closes when); the owner answers with the `cube-validation-answers`
+   skill.
 2. When the validate issue closes, with the analyst's approval, record the
    validation result on the dashboard's task in the Asana project "Data Marts +
    Semantic Layer".

@@ -31,9 +31,15 @@ so you do not run them by hand.
 
 Each dashboard has 1 validation file per Cube view it reads,
 `src/cube/validation/<dashboard>.yml` for a dashboard on 1 view (the
-`cube-validation` skill has the naming rule). It holds the comparisons (1 sheet
-and 1 measure each), the decisions, and the links to the owner review issue.
-Cube never loads these files.
+`cube-validation` skill has the naming rule). A dashboard that reads several
+views has 1 file per view, such as `lit_dashboard__scores.yml`. It holds the
+comparisons (1 sheet and 1 measure each), the decisions, and the links to the
+owner review issue. Cube never loads these files.
+
+A dashboard is validated in waves. A wave is a group of sheets checked in 1
+validation file once the same Cube work has landed; the first wave is usually
+the sheets Cube can already answer. Each wave has its own GitHub issue under the
+validate issue, `test(cube): validate <dashboard> in Cube`.
 
 ## What a validation checks
 
@@ -98,9 +104,8 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
 8. Decide: `decide` writes the batch of decisions the analyst approved into the
    validation file. See [Decisions](#decisions).
 9. Ask the owner: `ask-owner` drafts the body of the owner review issue,
-   "Validate `<dashboard>` in Cube: owner review `<date>`", one per wave of
-   questions, a sub-issue of that wave's issue under the validate issue
-   (`test(cube): validate <dashboard> in Cube`). It runs twice. The first run
+   "Validate `<dashboard>` in Cube: owner review `<date>`", one per round of
+   questions, a sub-issue of the wave's issue. It runs twice. The first run
    writes the questions file, `reviews/<dashboard>.json`, and the "Still with
    the analyst" file, then stops. Read both, then commit and push them with the
    explanations. The second run prints the body. Claude posts it after the
