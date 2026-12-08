@@ -264,9 +264,11 @@ Run at the start of each builder session for a dashboard and at the end of each
 step (_Kickoff_, plan approval, each PR opened or merged). It goes through the
 Asana and GitHub MCPs and needs no token.
 
-1. List the open issues and PRs that belong to the hub: its sub-issues and any
-   issue or PR whose body refs it. Do the same for the validate issue. Include
-   the hub and validate issues themselves.
+1. List, open, closed or merged: the hub and validate issues themselves; their
+   sub-issues; for each work issue, the PRs that close or ref it; and any other
+   issue or PR whose body refs the hub or the validate issue. Closed items are
+   listed so a PR merged between sessions is still placed and a closed work
+   issue reaches _Close-out_.
 2. Find each one's synced `#NNNN |` task in TEAMster. Its Type field tells a PR
    task (`Pull Request`) from an issue task (`Issue`); the title's type and
    scope never do, since the hub, `#H | feat(cube): …`, is an issue. For a task
@@ -288,8 +290,8 @@ Asana and GitHub MCPs and needs no token.
    status tag, and only that run resets it from the row's new parent; until it
    runs, a moved row shows its old status.
 
-When a work issue is closed on GitHub and its task is not complete, the sweep
-also runs _Close-out_.
+When step 1 lists a closed work issue whose task is not complete, the sweep also
+runs _Close-out_.
 
 ## Close-out
 
