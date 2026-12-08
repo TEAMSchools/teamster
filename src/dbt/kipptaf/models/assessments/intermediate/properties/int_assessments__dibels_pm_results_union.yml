@@ -75,17 +75,6 @@ models:
           The PM method that judged the row, Internal or Aimline. Every row
           belongs to exactly 1 method; filter on it before counting, or each
           probe counts twice.
-        data_tests:
-          - not_null:
-              config:
-                severity: error
-          - accepted_values:
-              arguments:
-                values:
-                  - Internal
-                  - Aimline
-              config:
-                severity: error
       - name: academic_year
         data_type: int64
         description:

@@ -1,9 +1,6 @@
 with
-    -- grain projection, not dup-masking: the sheet repeats each round's window
-    -- on every expected measure, and each (year, region, grade, season, round)
-    -- has exactly 1 window
     pm_round_windows as (
-        select distinct
+        select
             academic_year,
             region,
             grade,
@@ -13,7 +10,7 @@ with
             `start_date`,
             end_date,
         from {{ ref("int_google_sheets__dibels_expected_assessments") }}
-        where assessment_type = 'PM'
+        where assessment_type = 'PM' and rn_round_window = 1
     ),
 
     pm_scores as (
@@ -178,6 +175,8 @@ select
     -- PM-only
     cast(null as int64) as rn_highest,
 
+    false as is_internal_gate_probe,
+
     actual_row_count,
 
 from benchmark_latest
@@ -246,6 +245,9 @@ select
     cast(null as bool) as is_latest_in_year,
 
     rn_highest,
+
+    rn_highest = 1
+    and coalesce(overall_probe_eligible = 'Yes', false) as is_internal_gate_probe,
 
     -- tested measures per round are counted per method, by the participation
     -- roster

@@ -14,10 +14,7 @@ with
             and a.measure_standard = x.expected_measure_standard
             and x.assessment_include is null
             and x.pm_goal_include is null
-        where
-            a.assessment_type = 'PM'
-            and a.rn_highest = 1
-            and a.overall_probe_eligible = 'Yes'
+        where a.is_internal_gate_probe
     ),
 
     -- the aimline method gate: each round's best probe per measure, on a
@@ -232,11 +229,10 @@ with
                 then 'Did Not Meet Benchmark'
             end as admin_benchmark_goal_status,
 
-            -- a round the student did not finish is unmeasurable rather than failed,
-            -- but
-            -- only where the missing measures could still have changed the answer:
-            -- AND is
-            -- settled by any single failure, OR by any single pass.
+            -- a round the student did not finish is unmeasurable rather than
+            -- failed, but only where the missing measures could still have
+            -- changed the answer: AND is settled by any single failure, OR by
+            -- any single pass.
             case
                 when
                     pm_goal_criteria = 'AND'

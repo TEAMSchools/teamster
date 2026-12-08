@@ -18,12 +18,12 @@ models:
       flag. The null-safe filter's consequence: NJ self-contained students are
       excluded, while Miami rows include any self-contained students, because
       Focus records no placement to exclude on. The schedule columns come from
-      `int_students__course_enrollments`, for both PowerSchool and Focus. On
-      Benchmark rows they describe the section the scores fact resolves for the
-      student and window -- an ELA section active on the anchor date, else the
-      next ELA section to start, else the homeroom. On PM rows they describe the
-      student's primary ELA section at the enrolled school (`core_subject` of
-      ELA, `rn_core_subject_year` of 1).
+      `int_students__course_enrollments`, for both PowerSchool and Focus. They
+      describe the section int_assessments__resolved_section_enrollments
+      resolves -- for Benchmark rows per student and window, the section the
+      scores fact uses, and for PM rows per student and round, anchored on the
+      round's latest probe date or its last day: an ELA section active on the
+      anchor date, else the next ELA section to start, else the homeroom.
 
       The `*_status` and `*_category` columns form a grid: three granularities
       (measure standard, measure name code, round) crossed with four comparison
@@ -436,8 +436,8 @@ models:
       - name: teacher_name
         data_type: string
         description: >-
-          Teacher of the matched section. On Benchmark rows this can be a
-          homeroom teacher, when no ELA section resolves.
+          Teacher of the matched section. This can be a homeroom teacher, when
+          no ELA section resolves.
         config:
           meta:
             contains_pii: true
@@ -1004,9 +1004,9 @@ models:
         description: >-
           1 when the student has a primary ELA section, else 0. Also reads 0
           when that section has a section number containing SC, which the join
-          treats as self-contained. On Benchmark rows it does not follow the
-          teacher and section columns, which come from the resolved section, so
-          a row can name a homeroom or later section's teacher and still read 0.
+          treats as self-contained. It does not follow the teacher and section
+          columns, which come from the resolved section, so a row can name a
+          homeroom or later section's teacher and still read 0.
       - name: aimline_trajectory_category
         data_type: string
         description: >-

@@ -340,7 +340,17 @@ models:
           On a PM row, the probe's rank among the student's probes of the same
           measure in the same round, period and grade -- highest score first,
           then the later device date, then the higher probe number. 1 is the
-          probe a method counts. Null on Benchmark rows.
+          probe a method counts, the T&L scoring rule. The rank lives here, not
+          in the mCLASS PM models, because the round comes from the expectation
+          sheet's windows, joined in this model. Null on Benchmark rows.
+      - name: is_internal_gate_probe
+        data_type: boolean
+        description: >-
+          True on a PM probe that passes the internal method's gate before the
+          expectation join -- the round's best probe for its measure (rn_highest
+          = 1) by a student the Benchmark sitting made probe eligible
+          (overall_probe_eligible = Yes). Each internal-method reader still
+          joins the expectation sheet. False on Benchmark rows.
       - name: actual_row_count
         data_type: int64
         description:

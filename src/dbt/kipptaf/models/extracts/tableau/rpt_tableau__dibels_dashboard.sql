@@ -323,7 +323,15 @@ inner join
     and t.entrydate = s.entrydate
     and t._dbt_source_project = s._dbt_source_project
     and s.iready_subject = 'Reading'
+-- the same resolver as the Benchmark branch, one section per student and round
+left join
+    {{ ref("int_assessments__resolved_section_enrollments") }} as rs
+    on t.student_number = rs.student_number
+    and t.academic_year = rs.academic_year
+    and t.expected_round_label = rs.administration_period
+    and t._dbt_source_project = rs._dbt_source_project
+    and rs.source_type = 'dibels_pm'
 left join
     {{ ref("int_students__course_enrollments") }} as c
-    on t.ela_section_cc_dcid = c.cc_dcid
-    and t._dbt_source_project = c._dbt_source_project
+    on rs.section_enrollment_id = c.cc_dcid
+    and rs.section_enrollment_source_project = c._dbt_source_project

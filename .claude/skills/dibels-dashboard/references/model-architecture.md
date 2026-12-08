@@ -593,9 +593,8 @@ Things to keep when editing it:
   `int_assessments__dibels_benchmark_student_summary` keeps one Benchmark
   sitting per window. If its uniqueness test fails, find the upstream fan-out;
   do not add a rank here.
-- The section is the student's primary ELA section at the stint's school, not
-  the resolver's. The Benchmark branch moved to the resolver; whether the PM
-  branches follow is the data model owner's call.
+- The section is the resolver's, per student and PM round (next section). The
+  intermediate keeps the primary ELA join only for `is_scheduled`.
 - After a change, prove the dashboard did not move: build it in dev and compare
   the row fingerprint with prod, one query per build (last section's method).
 
@@ -675,7 +674,9 @@ probes no method expected, students neither method covers. Nothing fails.
 
 The 2 gates, copied into every PM reader:
 
-- Internal: `rn_highest = 1`, `overall_probe_eligible = 'Yes'`, inner join to
+- Internal: `is_internal_gate_probe` (`rn_highest = 1` and
+  `overall_probe_eligible = 'Yes'`, named once on
+  `int_assessments__dibels_all_assessments`), inner join to
   `int_google_sheets__dibels_expected_assessments` (`assessment_include` and
   `pm_goal_include` null) on year, region, grade, season, round and measure.
 - Aimline: `rn_highest = 1`, inner join to
@@ -755,6 +756,15 @@ scores fact all take the section from
 own section join back: a second rule makes the dashboard and Cube name different
 teachers for the same student. A change to which section a DIBELS window reports
 under goes in the resolver, and it moves all of them together.
+
+PM rows use it too, since 2026-12-07 (Charlie's call as data model owner).
+`int_assessments__score_anchors` has a `dibels_pm` source type: one anchor per
+student and PM round from `int_assessments__dibels_pm_expected`, across both
+methods, on the round's latest probe date, else the round's last day. Its
+`administration_period` is the round label (`BOY->MOY: R3`), and the dashboard
+joins it on `expected_round_label`. No mart reads `dibels_pm` rows: every mart
+join on the resolver names its own source type. Before the move, PM rows took
+the student's primary ELA section at the stint's school.
 
 A student the resolver gives no section goes on the student-scoped bridge. Its
 score is in no scores fact yet (_Known issues_ in the reference doc), so a mart

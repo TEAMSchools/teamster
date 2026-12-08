@@ -339,22 +339,21 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   issues_.
 - Reads: the enrollment spine (`int_extracts__student_enrollments_subjects`,
   Reading only, enrolled statuses 0, 2 and 3, not self-contained, not out of
-  district), then one `UNION ALL` branch per method, below. Each branch left
-  joins `int_students__course_enrollments` for the ELA teacher, course and
-  section, for both PowerSchool and Focus (Miami). The 2 PM branches take each
-  student's primary ELA section (`core_subject = 'ELA'`,
-  `rn_core_subject_year = 1`, section number not like `%SC%`). The Benchmark
-  branch takes the section `int_assessments__resolved_section_enrollments`
-  resolves for the window, the same section the assessment marts use, so a
-  student reads under the same teacher on the dashboard and in Cube (Charlie's
-  call as data model owner, 2026-12-03). That section can be a later ELA section
-  or, as a last resort, homeroom; `scheduled` still means the student has a
-  primary ELA section. `course_name` is the course-subject crosswalk sheet's
-  standard label, and the Florida course codes live on that sheet, not in SQL.
-  Miami's schedule comes from Focus from AY2026 and from the frozen PowerSchool
-  archive before that. Do not swap the crosswalk join for a course-title search:
-  ACCESS course titles shorten Language Arts to `LA`, so `LIKE '%LANG%'` misses
-  them.
+  district), then one `UNION ALL` branch for Benchmark and one for PM, below.
+  Each branch left joins `int_students__course_enrollments` for the ELA teacher,
+  course and section, for both PowerSchool and Focus (Miami). Both take the
+  section `int_assessments__resolved_section_enrollments` resolves: per window
+  for Benchmark, the same section the assessment marts use, so a student reads
+  under the same teacher on the dashboard and in Cube (Charlie's call as data
+  model owner, 2026-12-03); and per PM round for PM, anchored on the round's
+  latest probe date, else its last day (Charlie's call, 2026-12-07). That
+  section can be a later ELA section or, as a last resort, homeroom; `scheduled`
+  still means the student has a primary ELA section. `course_name` is the
+  course-subject crosswalk sheet's standard label, and the Florida course codes
+  live on that sheet, not in SQL. Miami's schedule comes from Focus from AY2026
+  and from the frozen PowerSchool archive before that. Do not swap the crosswalk
+  join for a course-title search: ACCESS course titles shorten Language Arts to
+  `LA`, so `LIKE '%LANG%'` misses them.
 - Worth knowing:
   - Filter every PM view on `model_type`. Both PM methods emit a row for the
     same student.
@@ -690,9 +689,9 @@ eligibility columns, and `rn_highest`, which ranks a student's probes of a
 measure in a round: highest score, then the later day, then the higher probe
 number. Every reader applies a method gate before it counts:
 
-- Internal: `rn_highest = 1`, `overall_probe_eligible = 'Yes'`, and the measure
-  on the internal Expected Assessments rows for that region, grade, season and
-  round.
+- Internal: `is_internal_gate_probe` (`rn_highest = 1` and
+  `overall_probe_eligible = 'Yes'`), and the measure on the internal Expected
+  Assessments rows for that region, grade, season and round.
 - Aimline: `rn_highest = 1`, and the measure on the by-levels rows for that
   region, grade, season, round and the probe's
   `overall_aimline_composite_level`.
@@ -752,9 +751,9 @@ methods differ only in who and what is expected:
   Below or Well Below Benchmark, at their cohort level.
 
 A column only one method has is null on the other method's rows. The dashboard
-adds student attributes from the enrollment spine and the teacher of the
-student's primary ELA section at the stint's school. A PM mart can read the same
-model without reading an `rpt_`.
+adds student attributes from the enrollment spine and the teacher of the section
+the resolver picks for the student and round. A PM mart can read the same model
+without reading an `rpt_`.
 
 It reads enrollment from `int_students__student_enrollments`, as the roster and
 the Benchmark intermediate do. The stint is picked from every enrollment stint,

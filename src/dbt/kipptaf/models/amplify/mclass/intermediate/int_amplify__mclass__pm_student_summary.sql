@@ -24,6 +24,8 @@ with
             aimline_value_by_date,
             goal,
 
+            regexp_extract(_dbt_source_relation, r'(kipp\w+)_') as _dbt_source_project,
+
             -- the wrapper's _dbt_source_relation is region-coded, so a
             -- pre-Focus Miami id never collides with an NJ id
             count(*) over (
@@ -96,6 +98,7 @@ with
             and ur.probe_number = a.probe_number
             and ur.device_date = a.device_date
             and ur.assessment_grade = a.assessment_grade
+            and x.location_dagster_code_location = a._dbt_source_project
             and a.n_aimline_collisions = 1
     )
 

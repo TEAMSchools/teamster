@@ -34,10 +34,7 @@ with
             and a.measure_standard = x.expected_measure_standard
             and x.assessment_include is null
             and x.pm_goal_include is null
-        where
-            a.assessment_type = 'PM'
-            and a.rn_highest = 1
-            and a.overall_probe_eligible = 'Yes'
+        where a.is_internal_gate_probe
 
         union all
 
@@ -665,8 +662,6 @@ select
     t.aimline_trajectory_category,
     t.measure_standard_round_verdicts,
     t.measure_test_status,
-
-    c.cc_dcid as ela_section_cc_dcid,
 
     rs.expected_row_count,
     rs.actual_row_count,

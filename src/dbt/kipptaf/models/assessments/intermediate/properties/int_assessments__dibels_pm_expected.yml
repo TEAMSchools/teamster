@@ -458,10 +458,6 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: ela_section_cc_dcid
-        description:
-          Record id of the student's primary ELA section enrollment at the
-          stint's school that year. Null when the student has none.
       - name: is_scheduled
         description: True when the student has a primary ELA section.
         config:
