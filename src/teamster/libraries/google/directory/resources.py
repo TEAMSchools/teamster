@@ -871,3 +871,91 @@ def members_for_created_users(
             "orgUnitPaths": sorted({u["orgUnitPath"] for u in unresolved}),
         }
     ]
+
+
+class MemberRemovalLimitError(Exception):
+    """A membership sync would remove too large a share of a group's members."""
+
+
+def _is_removable(membership: dict) -> bool:
+    """Return False for Owners, Managers, and service accounts.
+
+    Removing the Dagster service account (a Manager) would lock the sync out of
+    the group.
+    """
+    roles = {r["name"] for r in membership.get("roles", [])}
+    email = membership["preferredMemberKey"]["id"].lower()
+    return not (roles & {"OWNER", "MANAGER"}) and not email.endswith(
+        ".gserviceaccount.com"
+    )
+
+
+def plan_member_changes(
+    desired: dict[str, set[str]],
+    current: dict[str, list[dict]],
+    max_remove_fraction: float = 0.25,
+) -> tuple[list[dict], list[dict]]:
+    """Work out the membership adds and removes that make each group match.
+
+    Emails compare case-insensitively. A group whose desired set is empty gets
+    no removals: an empty set more likely means an upstream failure than a
+    school with no staff. Owners, Managers, and service accounts are never
+    removed.
+
+    Args:
+        desired: Group key to the member emails it should hold.
+        current: Group key to its Cloud Identity membership dicts
+            (``name``, ``preferredMemberKey.id``, ``roles``).
+        max_remove_fraction: Largest share of a group's removable members one
+            run may remove.
+
+    Returns:
+        A two-tuple ``(adds, removes)``. ``adds`` holds
+        :meth:`GoogleDirectoryResource.batch_insert_members` payloads
+        (``groupKey`` / ``email``); ``removes`` holds ``groupKey`` / ``email`` /
+        ``name`` dicts. Both are sorted by group key, then email.
+
+    Raises:
+        MemberRemovalLimitError: If any group would lose more than
+            ``max_remove_fraction`` of its removable members. Raised before the
+            caller writes anything.
+    """
+    adds: list[dict] = []
+    removes: list[dict] = []
+    over_limit: list[str] = []
+
+    for group_key, emails in desired.items():
+        memberships = current.get(group_key, [])
+        wanted = {e.lower() for e in emails}
+        present = {mb["preferredMemberKey"]["id"].lower() for mb in memberships}
+
+        adds.extend({"groupKey": group_key, "email": e} for e in wanted - present)
+
+        if not wanted:
+            continue
+
+        removable = [mb for mb in memberships if _is_removable(mb)]
+        group_removes = [
+            {
+                "groupKey": group_key,
+                "email": mb["preferredMemberKey"]["id"].lower(),
+                "name": mb["name"],
+            }
+            for mb in removable
+            if mb["preferredMemberKey"]["id"].lower() not in wanted
+        ]
+
+        if group_removes and len(group_removes) > max_remove_fraction * len(removable):
+            over_limit.append(f"{group_key} ({len(group_removes)}/{len(removable)})")
+
+        removes.extend(group_removes)
+
+    if over_limit:
+        raise MemberRemovalLimitError(
+            "Refusing to sync: removals over the limit for " + ", ".join(over_limit)
+        )
+
+    def by_group_email(d: dict) -> tuple[str, str]:
+        return d["groupKey"], d["email"]
+
+    return sorted(adds, key=by_group_email), sorted(removes, key=by_group_email)
