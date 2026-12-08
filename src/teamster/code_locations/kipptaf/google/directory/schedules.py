@@ -2,7 +2,7 @@ from dagster import ScheduleDefinition, define_asset_job, in_process_executor
 
 from teamster.code_locations.kipptaf import CODE_LOCATION, LOCAL_TIMEZONE
 from teamster.code_locations.kipptaf.google.directory.assets import (
-    google_directory_role_assignments_create,
+    google_directory_rspw_members_sync,
     google_directory_user_create,
     google_directory_user_update,
     groups,
@@ -24,14 +24,11 @@ google_directory_nonpartitioned_asset_schedule = ScheduleDefinition(
     execution_timezone=str(LOCAL_TIMEZONE),
 )
 
-google_directory_role_assignments_create_schedule = ScheduleDefinition(
-    name=(
-        google_directory_role_assignments_create.key.to_python_identifier()
-        + "_schedule"
-    ),
+google_directory_rspw_members_sync_schedule = ScheduleDefinition(
+    name=f"{google_directory_rspw_members_sync.key.to_python_identifier()}_schedule",
     target=define_asset_job(
-        name=f"{google_directory_role_assignments_create.key.to_python_identifier()}_asset_job",
-        selection=[google_directory_role_assignments_create],
+        name=f"{google_directory_rspw_members_sync.key.to_python_identifier()}_asset_job",
+        selection=[google_directory_rspw_members_sync],
         executor_def=in_process_executor,
     ),
     cron_schedule="20 3 * * *",
@@ -47,7 +44,7 @@ google_directory_user_sync_schedule = ScheduleDefinition(
 
 schedules = [
     google_directory_nonpartitioned_asset_schedule,
-    google_directory_role_assignments_create_schedule,
+    google_directory_rspw_members_sync_schedule,
     google_directory_user_sync_schedule,
     google_directory_users_schedule,
 ]

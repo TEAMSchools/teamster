@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from dagster import (
     AssetCheckResult,
     AssetCheckSeverity,
@@ -24,6 +26,7 @@ from teamster.core.asset_checks import (
 from teamster.libraries.google.directory.resources import (
     GoogleDirectoryResource,
     members_for_created_users,
+    sync_group_members,
 )
 
 key_prefix = [CODE_LOCATION, "google", "directory"]
@@ -119,43 +122,43 @@ def role_assignments(
 
 
 @asset(
-    key=[*key_prefix, "role_assignments_create"],
+    key=[*key_prefix, "rspw_members_sync"],
     deps=[AssetKey(["kipptaf", "extracts", "rpt_google_directory__admin_import"])],
     check_specs=[
-        AssetCheckSpec(
-            name="zero_api_errors", asset=[*key_prefix, "role_assignments_create"]
-        )
+        AssetCheckSpec(name="zero_api_errors", asset=[*key_prefix, "rspw_members_sync"])
     ],
     group_name="google_directory",
     kinds={"python", "task"},
 )
-def google_directory_role_assignments_create(
+def google_directory_rspw_members_sync(
     context: AssetExecutionContext,
     db_bigquery: BigQueryResource,
     google_directory: GoogleDirectoryResource,
 ):
-    query = "select * from kipptaf_extracts.rpt_google_directory__admin_import"
-    errors = []
+    """Sync the rspw-* security groups' members with the staff roster."""
+    query = (
+        "select group_key, email "
+        "from kipptaf_extracts.rpt_google_directory__admin_import"
+    )
 
     context.log.info(msg=query)
     with db_bigquery.get_client() as bq:
         query_job = bq.query(query=query, project=db_bigquery.project)
 
-    arrow = query_job.to_arrow()
+    desired = defaultdict[str, set[str]](set)
+    for row in query_job.to_arrow().to_pylist():
+        desired[row["group_key"]].add(row["email"])
 
-    context.log.info(msg=f"Retrieved {arrow.num_rows} rows")
+    context.log.info(msg=f"Retrieved {len(desired)} groups")
 
-    if arrow.num_rows > 0:
-        role_assignments_data = arrow.to_pylist()
+    adds, removes, errors = sync_group_members(
+        google_directory=google_directory, desired=desired
+    )
 
-        errors = google_directory.batch_insert_role_assignments(
-            role_assignments=role_assignments_data
-        )
+    for e in errors:
+        context.log.error(msg=e)
 
-        for e in errors:
-            context.log.error(msg=e)
-
-    yield Output(value=None)
+    yield Output(value=None, metadata={"adds": len(adds), "removes": len(removes)})
     yield AssetCheckResult(
         passed=(len(errors) == 0),
         asset_key=context.asset_key,
@@ -303,7 +306,7 @@ def google_directory_user_update(
 
 
 assets = [
-    google_directory_role_assignments_create,
+    google_directory_rspw_members_sync,
     google_directory_user_create,
     google_directory_user_update,
     groups,
