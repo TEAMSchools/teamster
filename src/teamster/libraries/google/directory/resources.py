@@ -835,7 +835,7 @@ def members_for_created_users(
     Returns:
         A two-tuple. The first element holds
         :meth:`GoogleDirectoryResource.batch_insert_members` payloads
-        (``groupKey`` / ``email`` / ``delivery_settings``) for created users
+        (``groupKey`` / ``email``) for created users
         whose ``groupKey`` resolved. The second holds at most one aggregated
         ``{"error", "count", "orgUnitPaths"}`` dict describing the created users
         whose group could not be resolved, and is empty when every group
@@ -849,7 +849,6 @@ def members_for_created_users(
         {
             "groupKey": u["groupKey"],
             "email": u["primaryEmail"],
-            "delivery_settings": "DISABLED",
         }
         for u in created
         if u["groupKey"] is not None

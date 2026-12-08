@@ -24,9 +24,11 @@ batch methods: `batch_insert_users()`, `batch_update_users()`,
 (`groups.memberships.create`), not Directory `members.insert`. The service
 account is a Manager of each student group, so it needs no Groups > Update admin
 privilege. A new target group needs the service account added as its Manager
-first, or every add to it fails. Batches built from that client go through
-`_execute_batch_with_retry(service=self._identity)`; a batch must come from the
-same root client as its requests.
+first, or every add to it fails. Cloud Identity cannot set a member's
+`deliverySetting` (it is read-only), so new members get the group's default mail
+delivery; the student groups restrict who can post instead. Batches built from
+that client go through `_execute_batch_with_retry(service=self._identity)`; a
+batch must come from the same root client as its requests.
 
 **Retry pattern**: All `.execute()` calls (both `_list` and batch methods) are
 wrapped via the module-level `_retryable_execute(request)` factory +
