@@ -136,7 +136,8 @@ def google_directory_rspw_members_sync(
         asset_key=context.asset_key,
         check_name="zero_api_errors",
         metadata={"errors": errors},
-        severity=AssetCheckSeverity.WARN,
+        # ERROR: a failed write leaves staff with or without admin access.
+        severity=AssetCheckSeverity.ERROR,
     )
 
     unsynced = unsynced_groups(

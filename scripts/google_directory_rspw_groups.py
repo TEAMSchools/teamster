@@ -15,8 +15,13 @@ group it makes sure that:
 1. the group exists, labelled security at creation (the label can never be
    removed),
 2. the Dagster service account is a Manager, so the sync can add and remove
-   members without an admin role, and
+   members without an admin role (it adds the role to an existing membership
+   that lacks it), and
 3. the group holds Reset Student PW, scoped to the school's student org unit.
+
+It never removes a role assignment. When a school's org unit moves, it assigns
+the role on the new org unit and prints the old assignment, which you remove in
+the Admin console.
 
 Run it as a Super Admin; assigning an admin role needs one. It signs in through
 a Desktop OAuth client with a local redirect, so it never touches your ADC login.
@@ -134,12 +139,30 @@ def main() -> None:
             raise SystemExit(f"Directory still cannot see {email} after 2 min")
         dir_id = dir_group["id"]
 
-        if lookup_or_none(
+        sa_membership = lookup_or_none(
             ci.groups()
             .memberships()
             .lookup(parent=group_name, memberKey_id=a.service_account)
-        ):
-            print("  service account already a member (check it is MANAGER)")
+        )
+        if sa_membership:
+            # lookup returns only the membership name; get returns its roles.
+            sa_roles = {
+                r["name"]
+                for r in ci.groups()
+                .memberships()
+                .get(name=sa_membership["name"])
+                .execute()
+                .get("roles", [])
+            }
+            if "MANAGER" in sa_roles:
+                print("  service account already a MANAGER")
+            else:
+                print(f"  service account roles {sorted(sa_roles)}: add MANAGER")
+                if a.apply:
+                    ci.groups().memberships().modifyMembershipRoles(
+                        name=sa_membership["name"],
+                        body={"addRoles": [{"name": "MANAGER"}]},
+                    ).execute()
         else:
             print("  add service account as MANAGER")
             if a.apply:
@@ -164,6 +187,12 @@ def main() -> None:
             .execute()
             .get("items", [])
         )
+        for r in existing:
+            if r["roleId"] == role_id and r.get("orgUnitId") != ou_id:
+                print(
+                    f"  stale role assignment {r['roleAssignmentId']} on org unit "
+                    f"{r.get('orgUnitId')}: remove it in the Admin console"
+                )
         if any(
             r["roleId"] == role_id and r.get("orgUnitId") == ou_id for r in existing
         ):
