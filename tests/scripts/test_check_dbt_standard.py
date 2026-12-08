@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -549,16 +550,95 @@ def test_a5_ignores_unchanged_lines() -> None:
     assert touched(node, changed={"models/people/b.sql": {2, 3}}) == []
 
 
-def test_a5_dropped_by_standard_exempt() -> None:
+REASON = "latest test per student is the business rule"
+
+
+def a5_sha(code: str) -> str:
+    """The sha the check asks an exemption of this pick to pin."""
+    node = coded("int_people__y", "models/people/b.sql", code)
+    m = mod.check_touched(
+        manifest(*BASE, node),
+        "kipptaf",
+        {("kipptaf", "models/people/b.sql"): set(range(1, 200))},
+        set(),
+        DOMAIN,
+    )
+    (v,) = m
+    found = re.search(r"sha: ([0-9a-f]{12})", v.message)
+    assert found, v.message
+    return found.group(1)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        PICK,
+        "{{ dbt_utils.deduplicate(relation='t', partition_by='a', order_by='b') }}\n",
+    ],
+)
+def test_a5_dropped_by_exemption_pinning_the_pick(code) -> None:
+    detail = "rn_a" if code is PICK else "dbt_utils.deduplicate"
+    a5 = {detail: {"reason": REASON, "sha": a5_sha(code)}}
+    node = coded(
+        "int_people__y",
+        "models/people/b.sql",
+        code,
+        meta={"standard_exempt": {"A5": a5}},
+    )
+    assert touched(node) == []
+
+
+def test_a5_pin_ignores_whitespace() -> None:
+    a5 = {"rn_a": {"reason": REASON, "sha": a5_sha(PICK)}}
+    reflowed = PICK.replace(
+        "row_number() over (partition by a order by b desc)",
+        "row_number() over (\n            partition by a order by b desc\n        )",
+    )
+    node = coded(
+        "int_people__y",
+        "models/people/b.sql",
+        reflowed,
+        meta={"standard_exempt": {"A5": a5}},
+    )
+    assert touched(node) == []
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [("partition by a", "partition by a, c"), ("order by b desc", "order by c desc")],
+)
+def test_a5_edited_pick_breaks_its_pin(edit) -> None:
+    a5 = {"rn_a": {"reason": REASON, "sha": a5_sha(PICK)}}
+    edited = PICK.replace(*edit)
+    node = coded(
+        "int_people__y",
+        "models/people/b.sql",
+        edited,
+        meta={"standard_exempt": {"A5": a5}},
+    )
+    assert touched(node) == [("kipptaf.int_people__y", "A5", "error")]
+    assert a5_sha(edited) != a5["rn_a"]["sha"]
+
+
+@pytest.mark.parametrize(
+    "a5",
+    [
+        # a whole-model reason no longer exempts a pick
+        REASON,
+        # an exemption for one pick does not cover another
+        {"rn_b": {"reason": REASON, "sha": "0" * 12}},
+        # a reason with no pin exempts nothing
+        {"rn_a": REASON},
+    ],
+)
+def test_a5_kept_when_exemption_does_not_name_the_pick(a5) -> None:
     node = coded(
         "int_people__y",
         "models/people/b.sql",
         PICK,
-        meta={
-            "standard_exempt": {"A5": "latest test per student is the business rule"}
-        },
+        meta={"standard_exempt": {"A5": a5}},
     )
-    assert touched(node) == []
+    assert touched(node) == [("kipptaf.int_people__y", "A5", "error")]
 
 
 @pytest.mark.parametrize(
@@ -672,6 +752,53 @@ def test_load_baseline_and_compare(tmp_path) -> None:
         ("kipptaf.b", "A1", "kipptaf.p"),
         ("kipptaf.c", "A1", "kipptaf.p"),
     ]
+
+
+def test_compare_keeps_a2_line_while_read_exists(tmp_path) -> None:
+    f = tmp_path / "b.tsv"
+    f.write_text(
+        "model\trule\tdetail\tissue\n"
+        "kipptaf.rpt_x\tA2\tkipptaf.int_y\t#5812\n"
+        "kipptaf.rpt_gone\tA2\tkipptaf.int_y\t#5812\n"
+        "kipptaf.rpt_a1\tA1\tkipptaf.int_y\t#5812\n"
+    )
+    baseline = mod.load_baseline(f)
+    edges = {("kipptaf.rpt_x", "kipptaf.int_y"), ("kipptaf.rpt_a1", "kipptaf.int_y")}
+    new, stale, missing = mod.compare([], baseline, edges)
+    assert new == []
+    # only A2 lines survive on a live read; an A1 line with no violation is stale
+    assert stale == [
+        ("kipptaf.rpt_a1", "A1", "kipptaf.int_y"),
+        ("kipptaf.rpt_gone", "A2", "kipptaf.int_y"),
+    ]
+    assert missing == []
+
+
+def test_write_baseline_keeps_a2_lines(tmp_path) -> None:
+    f = tmp_path / "b.tsv"
+    old = {
+        ("kipptaf.rpt_x", "A2", "kipptaf.int_y"): "#5812",
+        ("kipptaf.rpt_gone", "A2", "kipptaf.int_y"): "#5812",
+    }
+    v = [mod.Violation("kipptaf.a", "A1", "kipptaf.p", "error", "")]
+    n = mod._write_baseline(f, v, old, {("kipptaf.rpt_x", "kipptaf.int_y")})
+    assert n == 2
+    assert mod.load_baseline(f) == {
+        ("kipptaf.a", "A1", "kipptaf.p"): "",
+        ("kipptaf.rpt_x", "A2", "kipptaf.int_y"): "#5812",
+    }
+
+
+def test_model_edges_lists_each_read() -> None:
+    m = manifest(
+        SRC, STG_PS, model("disabled_x", "a.sql", [uid(STG_PS)], enabled=False)
+    )
+    assert mod.model_edges(m) == {
+        (
+            "kipptaf.stg_powerschool__students",
+            "source.kippnewark_powerschool.src_powerschool__students",
+        )
+    }
 
 
 def test_load_baseline_skips_blank_lines(tmp_path) -> None:

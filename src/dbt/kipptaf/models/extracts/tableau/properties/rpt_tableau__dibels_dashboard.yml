@@ -20,12 +20,12 @@ models:
       flag. The null-safe filter's consequence: NJ self-contained students are
       excluded, while Miami rows include any self-contained students, because
       Focus records no placement to exclude on. The schedule columns come from
-      `int_students__course_enrollments` — each student's primary ELA section at
-      the enrolled school (`core_subject` of ELA, `rn_core_subject_year` of 1),
-      for both PowerSchool and Focus.
-
-      Rows are not guaranteed unique -- the ELA course-enrollment join can fan a
-      student out when more than one qualifying section matches.
+      `int_students__course_enrollments`, for both PowerSchool and Focus. On
+      Benchmark rows they describe the section the scores fact resolves for the
+      student and window -- an ELA section active on the anchor date, else the
+      next ELA section to start, else the homeroom. On PM rows they describe the
+      student's primary ELA section at the enrolled school (`core_subject` of
+      ELA, `rn_core_subject_year` of 1).
 
       The `*_status` and `*_category` columns form a grid: three granularities
       (measure standard, measure name code, round) crossed with four comparison
@@ -63,15 +63,7 @@ models:
       resulting gap to `Not Tested` -- a student who was expected to test and
       was not. So a null in an own-goal or benchmark column means a Benchmark
       row, and nothing else.
-    config:
-      meta:
-        standard_exempt:
-          A5: >-
-            The stint pick in picked_stints is the business rule for which
-            school owns a DIBELS row (the stint on the test date), not
-            dup-masking; the enrollment spine keeps one row per stint by design.
     data_tests:
-      # TODO(#6022): a student tested at 2 grades in 1 window gets 2 rows
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns:
@@ -81,19 +73,44 @@ models:
               - expected_test
               - expected_round_number
               - expected_measure_standard
-          config:
-            severity: warn
     columns:
+      - name: academic_year
+        data_type: int64
+        description:
+          Starting calendar year of the school year (e.g. 2025 for 2025-2026).
+        data_tests:
+          - not_null
+      - name: student_number
+        data_type: int64
+        description: Student Number assigned by the school.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - not_null
+      - name: expected_test
+        data_type: string
+        description: The administration or PM season the row is expected in.
+        data_tests:
+          - not_null
+      - name: expected_round_number
+        data_type: string
+        description:
+          The expected PM round, or the Benchmark administration's round number,
+          as a string for the Tableau filter.
+        data_tests:
+          - not_null
+      - name: expected_measure_standard
+        data_type: string
+        description: The measure standard expected in this round.
+        data_tests:
+          - not_null
       - name: _dbt_source_relation
         data_type: string
         description:
           Source relation the row was unioned from. Encodes schema plus table
           name, so never join on it -- join the materialized
           _dbt_source_project.
-      - name: academic_year
-        data_type: int64
-        description:
-          Starting calendar year of the school year (e.g. 2025 for 2025-2026).
       - name: academic_year_display
         data_type: string
         description: The school year in its written form, e.g. 2025-2026.
@@ -122,12 +139,6 @@ models:
         description:
           PowerSchool internal student key. Not the school-facing student
           number.
-      - name: student_number
-        data_type: int64
-        description: Student Number assigned by the school.
-        config:
-          meta:
-            contains_pii: true
       - name: student_name
         data_type: string
         description: Student's name as recorded in the SIS.
@@ -252,9 +263,6 @@ models:
         description:
           Last day of the expected round or administration window, from the
           expectation gate.
-      - name: expected_test
-        data_type: string
-        description: The administration or PM season the row is expected in.
       - name: expected_month_round
         data_type: string
         description: Calendar month of the expected window.
@@ -267,9 +275,6 @@ models:
       - name: expected_measure_name
         data_type: string
         description: Full name of the measure expected in this round.
-      - name: expected_measure_standard
-        data_type: string
-        description: The measure standard expected in this round.
       - name: admin_goal_season
         data_type: string
         description: The administration the Benchmark goal applies to.
@@ -426,27 +431,29 @@ models:
       - name: teacherid
         data_type: int64
         description: >-
-          Teacher id on the matched ELA section, in the SIS's own id space --
-          the PowerSchool teacher id for New Jersey and for Miami before AY2026,
-          and the Focus staff id for Miami from AY2026. Not unique across
-          regions -- pair it with `region` when grouping.
+          Teacher id on the matched section, in the SIS's own id space -- the
+          PowerSchool teacher id for New Jersey and for Miami before AY2026, and
+          the Focus staff id for Miami from AY2026. Not unique across regions --
+          pair it with `region` when grouping.
       - name: teacher_name
         data_type: string
-        description: Teacher of the matched ELA section.
+        description: >-
+          Teacher of the matched section. On Benchmark rows this can be a
+          homeroom teacher, when no ELA section resolves.
         config:
           meta:
             contains_pii: true
       - name: course_name
         data_type: string
         description:
-          The matched ELA course's standard label, from the course-subject
+          The matched section's course standard label, from the course-subject
           crosswalk sheet.
       - name: course_number
         data_type: string
-        description: Course number of the matched ELA section.
+        description: Course number of the matched section.
       - name: section_number
         data_type: string
-        description: Section number of the matched ELA section.
+        description: Section number of the matched section.
       - name: mclass_student_number
         data_type: int64
         description:
@@ -780,11 +787,6 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: expected_round_number
-        data_type: string
-        description:
-          The expected PM round, or the Benchmark administration's round number,
-          as a string for the Tableau filter.
       - name: expected_round_label
         data_type: string
         description: >-
@@ -1002,9 +1004,11 @@ models:
       - name: scheduled
         data_type: int64
         description: >-
-          1 when the student matched an ELA section, else 0. Also reads 0 when
-          the student's primary ELA section has a section number containing SC,
-          which the join treats as self-contained.
+          1 when the student has a primary ELA section, else 0. Also reads 0
+          when that section has a section number containing SC, which the join
+          treats as self-contained. On Benchmark rows it does not follow the
+          teacher and section columns, which come from the resolved section, so
+          a row can name a homeroom or later section's teacher and still read 0.
       - name: aimline_trajectory_category
         data_type: string
         description: >-
@@ -1033,85 +1037,3 @@ models:
         config:
           meta:
             contains_pii: true
-
-unit_tests:
-  - name: unit_rpt_dibels_dashboard_one_stint_per_row
-    description: >-
-      A student who changes schools mid-window keeps one Benchmark row, owned by
-      the stint holding the test date, else the latest overlapping stint. 1001
-      tested at the new school. 1002 tested on the shared boundary day, so the
-      later stint wins. 1003 left before the window closed untested and keeps
-      their only stint. 1004 tested on the last enrolled day of an inclusive
-      (Focus-style) exit date, so the old stint wins.
-    model: rpt_tableau__dibels_dashboard
-    given:
-      - input: ref("int_extracts__student_enrollments_subjects")
-        rows:
-          - &stint_old
-            academic_year: 2025
-            region: Newark
-            grade_level: 3
-            iready_subject: Reading
-            is_self_contained: false
-            is_out_of_district: false
-            enroll_status: 0
-            student_number: 1001
-            schoolid: 100
-            entrydate: 2025-07-01
-            exitdate: 2025-09-15
-          - &stint_new
-            <<: *stint_old
-            schoolid: 200
-            entrydate: 2025-09-15
-            exitdate: 2026-06-30
-          - { <<: *stint_old, student_number: 1002 }
-          - { <<: *stint_new, student_number: 1002 }
-          - { <<: *stint_old, student_number: 1003, exitdate: 2025-09-10 }
-          - { <<: *stint_old, student_number: 1004, exitdate: 2025-09-12 }
-          - { <<: *stint_new, student_number: 1004, entrydate: 2025-09-15 }
-      - input: ref("int_google_sheets__dibels_expected_assessments")
-        rows:
-          - academic_year: 2025
-            region: Newark
-            grade: 3
-            assessment_type: Benchmark
-            assessment_include: null
-            admin_season: BOY
-            round_number: 1
-            expected_measure_standard: Composite
-            start_date: 2025-09-01
-            end_date: 2025-09-30
-      - input: ref("int_amplify__all_assessments")
-        rows:
-          - &test
-            academic_year: 2025
-            period: BOY
-            measure_standard: Composite
-            student_number: 1001
-            client_date: 2025-09-20
-          - { <<: *test, student_number: 1002, client_date: 2025-09-15 }
-          - { <<: *test, student_number: 1004, client_date: 2025-09-12 }
-      - input: ref("stg_google_sheets__dibels_bm_goals")
-        rows: []
-      - input: ref("int_students__course_enrollments")
-        rows: []
-      - input: ref("int_students__dibels_participation_roster")
-        rows: []
-      - input: ref("int_google_sheets__dibels_pm_expectations")
-        rows: []
-      - input: ref("stg_google_sheets__dibels_pm_goals")
-        rows: []
-      - input: ref("int_amplify__pm_met_criteria")
-        rows: []
-      - input: ref("int_amplify__benchmark_student_summary")
-        rows: []
-      - input: ref("int_google_sheets__dibels__expected_assessments_by_levels")
-        rows: []
-      - input: ref("int_amplify__pm_met_criteria_aimline")
-        rows: []
-    expect:
-      rows:
-        - { student_number: 1001, schoolid: 200 }
-        - { student_number: 1002, schoolid: 200 }
-        - { student_number: 1003, schoolid: 100 }
-        - { student_number: 1004, schoolid: 100 }

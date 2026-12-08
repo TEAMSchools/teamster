@@ -8,7 +8,7 @@ select
     regexp_replace(sp.specprog_name, r'^High School ', '') as program_name,
 from {{ ref("stg_powerschool__students") }} as s
 inner join
-    {{ ref("int_powerschool__spenrollments") }} as sp
+    {{ ref("int_students__program_enrollments") }} as sp
     on s.id = sp.studentid
     and s._dbt_source_project = sp._dbt_source_project
     and sp.specprog_name like 'High School%'

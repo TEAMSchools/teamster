@@ -20,17 +20,17 @@ reported at, and where our wording departs from T&L's.
 
 ## The aimline sibling, and the three traps in it
 
-`int_amplify__pm_met_criteria_aimline` mirrors the internal model stage for
-stage. Only the first stage differs: `met_measure_standard_goal` translates
-Amplify's `aimline_status` instead of comparing a score to a cohort target.
-Inputs are `int_amplify__all_assessments` (`model_type = 'Aimline'`, which
-carries `aimline_status`, `aimline_season_student_goal` and
-`met_measure_standard_goal` -- the translation lives there so every consumer
-reads one flag, under the SAME name the internal method uses), the by-levels
-gate for `pm_goal_criteria`, `benchmark_goal` and the previous EXPECTED round,
-and the roster's Aimline rows for completion. It is wired into
-`rpt_tableau__dibels_dashboard` as a third UNION branch, told apart by
-`model_type`.
+`int_assessments__dibels_pm_met_criteria_aimline` mirrors the internal model
+stage for stage. Only the first stage differs: `met_measure_standard_goal`
+translates Amplify's `aimline_status` instead of comparing a score to a cohort
+target. Inputs are `int_assessments__dibels_all_assessments`
+(`model_type = 'Aimline'`, which carries `aimline_status`,
+`aimline_season_student_goal` and `met_measure_standard_goal` -- the translation
+lives there so every consumer reads one flag, under the SAME name the internal
+method uses), the by-levels gate for `pm_goal_criteria`, `benchmark_goal` and
+the previous EXPECTED round, and the roster's Aimline rows for completion. It is
+wired into `rpt_tableau__dibels_dashboard` as a third UNION branch, told apart
+by `model_type`.
 
 **Trap 1 -- the by-levels gate needs the cohort level.** It is split by
 `measure_standard_level`, and on an Aimline row `overall_probe_eligible` carries
@@ -146,8 +146,8 @@ points).
 
 ## The met/not-met flags have labelled twins, and the workbook needs a change
 
-`int_amplify__pm_met_criteria` emits three `*_status` strings beside its flags:
-`pm_round_status` (`Met` / `Not Met` / `Round Incomplete`),
+`int_assessments__dibels_pm_met_criteria` emits three `*_status` strings beside
+its flags: `pm_round_status` (`Met` / `Not Met` / `Round Incomplete`),
 `measure_standard_goal_status` (`Met` / `Not Met`) and
 `admin_benchmark_goal_status` (`Met Benchmark` / `Did Not Meet Benchmark`).
 `rpt_tableau__dibels_dashboard` passes all three through and coalesces the
@@ -659,10 +659,10 @@ so lead with it when anyone asks what "Meeting Aimline" means.
 
 **We do not compute the verdict.** `met_measure_standard_goal` on the Aimline
 branch is Amplify's own `aimline_status` translated at
-`int_amplify__all_assessments.sql` -- `'At or Above'` to 1, `'Below'` to 0, and
-null for anything else. `aimline_status` and `aimline_value_by_date` are both
-raw columns in Amplify's PM SFTP file; the staging model only casts the type.
-There is no comparison in our code to change.
+`int_assessments__dibels_all_assessments.sql` -- `'At or Above'` to 1, `'Below'`
+to 0, and null for anything else. `aimline_status` and `aimline_value_by_date`
+are both raw columns in Amplify's PM SFTP file; the staging model only casts the
+type. There is no comparison in our code to change.
 
 **Amplify judges against the by-date value, not the season goal.** On AY2025
 scored rows carrying both targets:
@@ -728,5 +728,6 @@ reached their end-of-season goal. Those are different students, and on ORF it is
    both files, re-run the raw-file check before trusting the verdict.
 
 The existing note on `aimline_season_student_goal` in
-`int_amplify__pm_met_criteria_aimline.yml` already says not to derive the
-verdict from that column, and it is right. Read it before proposing otherwise.
+`int_assessments__dibels_pm_met_criteria_aimline.yml` already says not to derive
+the verdict from that column, and it is right. Read it before proposing
+otherwise.

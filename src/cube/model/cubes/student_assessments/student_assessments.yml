@@ -74,8 +74,12 @@ cubes:
 
       - name: category
         description: >-
-          Assessment category by format/content (e.g., CMA, CGI, NJSLA, FAST,
-          SAT).
+          What kind of assessment this is; the meaning depends on the source.
+          For internal assessments, the assessment format (for example CMA -
+          End-of-Module or CGI Quiz). For state tests, i-Ready, STAR and DIBELS,
+          the subject discipline (ELA, Math, Science or Civics), with Algebra I,
+          Algebra II and Geometry counted as Math. For college tests, the test
+          (SAT, ACT, PSAT 10, PSAT 8/9 or PSAT NMSQT). For AP exams, AP.
         sql: category
         type: string
         public: true

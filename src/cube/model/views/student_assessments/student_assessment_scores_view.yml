@@ -134,7 +134,7 @@ views:
           - student_section_enrollment_key
           - student_enrollment_key
           - entry_date
-          - exit_date
+          - last_enrolled_date
           - is_dropped_section
           - is_dropped_course
           - lead_teacher_staff_key
@@ -173,6 +173,7 @@ views:
           - is_sipps
           - is_tutoring
           - is_self_contained
+          - is_out_of_district
           - homeroom_name
           - homeroom_section_number
 
@@ -190,6 +191,17 @@ views:
           - race
           - enrollment_status
           - is_gifted
+
+      - join_path: >-
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.students.student_latest_enrollments
+        includes:
+          - most_recent_grade_level
+
+      - join_path: >-
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.students.student_latest_middle_school_enrollments.student_middle_schools
+        includes:
+          - middle_school_name
+          - middle_school_abbreviation
 
       - join_path: >-
           student_assessment_scores.student_section_enrollments.student_school_enrollments.locations
@@ -354,6 +366,9 @@ views:
             - race
             - enrollment_status
             - is_gifted
+            - most_recent_grade_level
+            - middle_school_name
+            - middle_school_abbreviation
         - name: Status
           members:
             - is_ell
@@ -369,6 +384,7 @@ views:
             - is_sipps
             - is_tutoring
             - is_self_contained
+            - is_out_of_district
             - homeroom_name
             - homeroom_section_number
             - is_low_25
@@ -379,7 +395,7 @@ views:
             - student_section_enrollment_key
             - student_enrollment_key
             - entry_date
-            - exit_date
+            - last_enrolled_date
             - grade_level
             - graduation_year
             - year_in_network

@@ -53,7 +53,7 @@ cubes:
         description: >-
           Surrogate key derived from student_number, _dbt_source_project,
           academic_year, and entrydate. Primary key for this dimension — matches
-          the uniqueness grain on int_powerschool__student_enrollment_union.
+          the uniqueness grain on int_students__student_enrollments.
         sql: student_enrollment_key
         type: string
         primary_key: true
@@ -109,8 +109,10 @@ cubes:
         type: time
         public: true
 
-      - name: exit_date
-        sql: CAST(exit_date_key AS TIMESTAMP)
+      - name: last_enrolled_date
+        description: >-
+          The student's last enrolled day in this enrollment.
+        sql: CAST(last_enrolled_date_key AS TIMESTAMP)
         type: time
         public: true
 

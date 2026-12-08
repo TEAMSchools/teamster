@@ -1,0 +1,73 @@
+cubes:
+  - name: student_assessment_goal_counts
+    public: false
+    sql_table: kipptaf_marts.fct_assessment_goals
+
+    joins:
+      - name: student_assessment_administrations
+        sql: >
+          {student_assessment_administrations.assessment_administration_key} =
+          {CUBE}.assessment_administration_key
+        relationship: many_to_one
+
+      # School rows carry location_key, region rows carry region_key; each
+      # join matches only its own rows. regions is also reachable through
+      # locations.regions, a diamond. The view routes regions members through
+      # this direct join, so region_name names a region goal's region and is
+      # null on school goals.
+      - name: locations
+        sql: "{locations.location_key} = {CUBE}.location_key"
+        relationship: many_to_one
+
+      - name: regions
+        sql: "{regions.region_key} = {CUBE}.region_key"
+        relationship: many_to_one
+
+    dimensions:
+      - name: assessment_goal_key
+        description: Surrogate key. Primary key.
+        sql: assessment_goal_key
+        type: string
+        primary_key: true
+
+      - name: goal_level
+        description: school for a school's goal, region for a region's goal.
+        sql: goal_level
+        type: string
+        public: true
+
+      - name: student_group
+        description: >-
+          The students the goal counts, All Students, IEP (students with an IEP)
+          or MLL (multilingual learners).
+        sql: student_group
+        type: string
+        public: true
+
+      - name: grade_level
+        description: Grade level (0 is kindergarten) the goal is for.
+        sql: grade_level
+        type: number
+        public: true
+
+      - name: goal_type
+        description: >-
+          The level the goal counts students at. At/Above for At or Above
+          Benchmark.
+        sql: goal_type
+        type: string
+        public: true
+
+    measures:
+      - name: sum_students_needed
+        description: >-
+          Grain: DIBELS Benchmark goals only. Students the goal needs scoring At
+          or Above Benchmark.
+        sql: students_needed_count
+        type: sum
+        public: true
+        meta:
+          ai_context: >-
+            Filter goal_level and student_group on every query. A region goal is
+            set for the region, not summed from its schools, so adding school
+            and region rows double counts.

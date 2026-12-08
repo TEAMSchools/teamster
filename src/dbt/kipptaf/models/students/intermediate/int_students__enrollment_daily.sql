@@ -12,9 +12,6 @@ with
         group by schoolid, _dbt_source_project, academic_year
     ),
 
-    -- last_enrolled_date, not exitdate minus a day: PowerSchool's exitdate is
-    -- the day after the last enrolled day, but Focus's is the last enrolled day
-    -- itself, and Focus takes attendance on it.
     stint_bounds as (
         select
             student_number,

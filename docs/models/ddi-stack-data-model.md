@@ -228,8 +228,8 @@ A new score therefore reaches a consumer only after:
   - `int_extracts__student_enrollments` / `_weeks` / `_subjects`: enrollment,
     demographics, week scaffold, and the subject-level supplement (tiers, iReady
     proficiency, state proficiency) the dashboards and tier roster read.
-  - `base_powerschool__course_enrollments`: course/section/teacher context,
-    joined on `illuminate_subject_area`.
+  - `int_students__course_enrollments`: course/section/teacher context, joined
+    on `illuminate_subject_area`.
   - `stg_google_sheets__reporting__terms`: RT-type reporting terms, date-range
     joined for term labels and term keys.
   - `stg_google_sheets__people__locations`: school-to-region mapping in the
@@ -266,7 +266,7 @@ the owner's walkthrough or a workbook download.
   2026-10-02). No uniqueness test (known issue).
 - **Reads**: `int_assessments__response_rollup`,
   `int_extracts__student_enrollments` (+`_subjects`),
-  `base_powerschool__course_enrollments`.
+  `int_students__course_enrollments`.
 - **Worth knowing**:
   - Population: `rn_year = 1`, `grade_level != 99`, current and prior academic
     year only.
@@ -487,7 +487,11 @@ What the Illuminate branch contributes:
   assigned-but-not-taken rows (`response_type = 'not_taken'`) and drops any
   score `int_assessments__resolved_section_enrollments` cannot tie to a section
   (the resolver — subject section first, then a discipline match for state
-  scores, then homeroom — is the scope of record).
+  scores, then, for a score with no subject section active on its date, the
+  first subject section to start after it in the same year, and homeroom only as
+  the last resort — is the scope of record). DIBELS anchors on the benchmark
+  expectation scaffold, so every expected student gets an anchor, tested or not;
+  a student with no section that year still drops.
 - **Neither fact exposes a source column.** The only reliable way to isolate
   Illuminate rows is the join path
   `assessment_administration_key -> dim_assessment_administrations.assessment_key -> dim_assessments.type = 'illuminate'`.

@@ -129,10 +129,11 @@ wired in — Miami HS students will read a silent **`N`** for
 `_dual_enrollment_courses` / `_cte_courses`, since `course_tags` produces no
 rows for them and the final select coalesces a missing flag to `N`. The flag
 tests pass on those rows, so nothing will warn. `csgf_hs_ap_offerings` has the
-same gap: it reads `base_powerschool__course_enrollments`, which is
-PowerSchool-only. `csgf_hs_sat`, `csgf_hs_act` and `csgf_hs_ap_scores` read
-College Board-derived scores joined to `int_extracts__student_enrollments`, so
-they are not PowerSchool-limited.
+same gap: it reads `int_students__course_enrollments`, whose Focus branch
+carries no AP course mapping (`is_ap_course` is null), so Miami sections never
+pass its `is_ap_course` filter. `csgf_hs_sat`, `csgf_hs_act` and
+`csgf_hs_ap_scores` read College Board-derived scores joined to
+`int_extracts__student_enrollments`, so they are not PowerSchool-limited.
 
 ### `csgf_hs_enrollment` course flags count only grades earned at the school of enrollment
 

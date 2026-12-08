@@ -5,7 +5,7 @@ with
             cc_academic_year as academic_year,
             cc_termid,
             cc_dateenrolled,
-            cc_dateleft,
+            last_enrolled_date,
             cc_sectionid,
             courses_course_name,
             teacher_lastfirst,
@@ -26,7 +26,7 @@ with
                 then 'Homeroom'
             end as schedule_source,
 
-        from {{ ref("base_powerschool__course_enrollments") }}
+        from {{ ref("int_students__course_enrollments") }}
         where not is_dropped_section
     ),
 
@@ -47,7 +47,7 @@ with
                     end,
                     cc_termid desc,
                     cc_dateenrolled desc,
-                    cc_dateleft desc,
+                    last_enrolled_date desc,
                     cc_sectionid asc
             ) as rn_schedule,
 

@@ -106,9 +106,12 @@ models:
       - name: category
         data_type: string
         description: >-
-          Assessment category based on format and content (Ed-Fi
-          assessment_category_descriptor). Examples: CMA, CGI for internal;
-          NJSLA, FAST for state; SAT, ACT for college.
+          What kind of assessment this is; the meaning depends on the source.
+          For internal assessments, the assessment format (for example CMA -
+          End-of-Module or CGI Quiz). For state tests, i-Ready, STAR and DIBELS,
+          the subject discipline (ELA, Math, Science or Civics), with Algebra I,
+          Algebra II and Geometry counted as Math. For college tests, the test
+          (SAT, ACT, PSAT 10, PSAT 8/9 or PSAT NMSQT). For AP exams, AP.
 
       - name: module_code
         data_type: string
@@ -252,7 +255,7 @@ unit_tests:
             overall_scale_score: 520
       - input: ref("stg_renlearn__star")
         rows: []
-      - input: ref("int_amplify__all_assessments")
+      - input: ref("int_assessments__dibels_all_assessments")
         rows: []
       - input: ref("int_assessments__college_assessment")
         rows:
