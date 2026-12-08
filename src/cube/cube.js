@@ -78,14 +78,17 @@ async function resolveAccess(email) {
     // Cube's data driver is configured via CUBEJS_DB_BQ_* and runs jobs in
     // teamster-332318. This hand-rolled client inherits none of that: a bare
     // `new BigQuery()` defaults to the Cube Cloud host project (cubejs-cloud),
-    // where this identity has no bigquery.jobs.create — so every identity read
-    // throws, resolveAccess fails closed, and the whole network is denied
-    // (#4466). Pin the project + credentials to the driver's own config.
-    // When CUBEJS_DB_BQ_CREDENTIALS is unset (e.g. local dev on ADC), fall back
-    // to ADC like the BigQuery driver does, instead of JSON.parse("") throwing
-    // and failing closed — which denies every viewer (#4526). Keep the projectId
-    // pin so ADC bills teamster-332318, not the ambient Cube Cloud host project
-    // (#4466).
+    // where this identity has no bigquery.jobs.create, so every identity read
+    // throws, resolveAccess fails closed, and the whole network is denied.
+    // Pin the project to the driver's own config.
+    //
+    // Credentials: a base64 key in CUBEJS_DB_BQ_CREDENTIALS when one is set.
+    // Otherwise the client falls back to Application Default Credentials, which
+    // covers both local dev and keyless deployments: with Cube Cloud OIDC
+    // workload identity federation (GCP_POOL_AUDIENCE set), Cube writes a
+    // credential file that the client library picks up as ADC. Keep the
+    // projectId pin so ADC bills teamster-332318, not the ambient Cube Cloud
+    // host project.
     const bqOptions = { projectId: process.env.CUBEJS_DB_BQ_PROJECT_ID };
     if (process.env.CUBEJS_DB_BQ_CREDENTIALS) {
       bqOptions.credentials = JSON.parse(
@@ -93,13 +96,13 @@ async function resolveAccess(email) {
           "utf8",
         ),
       );
-    } else if (!adcFallbackWarned) {
-      // Falling back to ADC, which is what local dev runs on. Say so once, then
-      // stay quiet. The fallback itself is correct, but on a DEPLOYMENT it
-      // silently switches identity reads to the ambient Cube Cloud host
-      // principal, which lacks bigquery.jobs.create and default-denies every
-      // viewer for a reason that looks nothing like the cause (#4466). This line
-      // is the breadcrumb that turns that into a two-second diagnosis.
+    } else if (!process.env.GCP_POOL_AUDIENCE && !adcFallbackWarned) {
+      // Neither a key nor keyless auth is configured, so identity reads run as
+      // whatever ambient ADC there is. Locally that is the developer's own
+      // login. On a deployment it is the Cube Cloud host principal, which lacks
+      // bigquery.jobs.create and default-denies every viewer for a reason that
+      // looks nothing like the cause. Say so once per process. This is a
+      // diagnostic only: it gates nothing.
       //
       // NODE_ENV is deliberately NOT the discriminator. The documented local RLS
       // sign-off runs `NODE_ENV=production CUBEJS_DEV_MODE=false npm run dev`,
@@ -111,7 +114,7 @@ async function resolveAccess(email) {
         JSON.stringify({
           event: "cube_bq_credentials_fallback",
           message:
-            "CUBEJS_DB_BQ_CREDENTIALS is unset; identity reads are using ambient ADC. Expected locally. On a deployment, set it on THIS environment — branch environments do not inherit it.",
+            "Neither CUBEJS_DB_BQ_CREDENTIALS nor GCP_POOL_AUDIENCE is set; identity reads are using ambient ADC. Expected locally. On a deployment, set GCP_POOL_AUDIENCE and GCP_SERVICE_ACCOUNT_EMAIL on THIS environment — branch environments do not inherit them.",
         }),
       );
     }
