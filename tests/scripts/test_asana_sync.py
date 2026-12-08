@@ -534,3 +534,71 @@ def test_main_tags_an_untagged_used_by_row_under_a_pr(mod, monkeypatch):
     monkeypatch.setattr(mod, "get_all", get_all)
     assert mod.main(["--only", D]) == 0
     assert "[dimension] Quiz number: add 'dimension' tag" in writes
+
+
+def _nested_main(mod, monkeypatch, container, row):
+    writes = _stub_main(mod, monkeypatch)
+    inner = mod.get_all
+    box = {**container, "gid": "9000000000000020", "num_subtasks": 1, "tags": []}
+
+    def get_all(path, params):
+        if path == f"/tasks/{D}/subtasks":
+            return [box]
+        if path == f"/tasks/{box['gid']}/subtasks":
+            return [row]
+        return inner(path, params)
+
+    monkeypatch.setattr(mod, "get_all", get_all)
+    return writes
+
+
+def _needs_row(gid):
+    return {
+        "gid": gid,
+        "name": "Quiz number",
+        "completed": False,
+        "notes": "Needs: cube",
+        "tags": [{"name": "measure", "gid": "tag-measure"}],
+        "dependencies": [],
+    }
+
+
+def test_main_syncs_a_row_under_the_hub_by_its_needs_line(mod, monkeypatch):
+    row = _needs_row("9000000000000021")
+    writes = _nested_main(
+        mod,
+        monkeypatch,
+        {
+            "name": "#6461 | feat(cube): build Literacy Dashboard in Cube",
+            "completed": False,
+            "notes": "",
+        },
+        row,
+    )
+    assert mod.main(["--only", D]) == 0
+    assert [w for w in writes if "needs-cube" in w and "Quiz number" in w]
+
+
+def test_main_syncs_a_row_under_a_holder_by_its_needs_line(mod, monkeypatch):
+    row = _needs_row("9000000000000022")
+    writes = _nested_main(
+        mod,
+        monkeypatch,
+        {"name": "Already in Cube", "completed": False, "notes": ""},
+        row,
+    )
+    assert mod.main(["--only", D]) == 0
+    assert [w for w in writes if "needs-cube" in w and "Quiz number" in w]
+
+
+def test_row_under_a_completed_dbt_work_issue_needs_cube(mod):
+    hub = task("#6461 | feat(cube): build Literacy Dashboard in Cube")
+    work = task("#7001 | feat(dbt): add tier · fct_x", completed=True)
+    row = task("pct_tier", tags=["measure"])
+    rows, _ = mod.rows_under(
+        {"gid": "D"}, {"D": [hub], hub["gid"]: [work], work["gid"]: [row]}
+    )
+    assert rows == [(row, work)]
+    assert (
+        mod.want_status_pr(live=False, parent=work, parent_blockers=[]) == "needs-cube"
+    )

@@ -649,13 +649,21 @@ def main(argv):
         fetch(dash)
         children = tree[dash]
         nested, _ = rows_under({"gid": dash}, tree)
-        # an untagged row under a PR task is there by its `Used by:` line: a dimension
+        # an untagged row below the top level is there by its `Used by:` line: a dimension
+        direct = direct_rows(children)
+        seen = {r["gid"] for r, _ in direct}
         plan = [
             (r, row_kind(r) or "dimension", parent)
             for r, parent in nested
             if parent is not None
         ]
-        plan += [(r, kind, None) for r, kind in direct_rows(children)]
+        plan += [(r, kind, None) for r, kind in direct]
+        # no work item above the row (under the hub, a validate task or a holder): it takes its `Needs:` line
+        plan += [
+            (r, row_kind(r) or "dimension", None)
+            for r, parent in nested
+            if parent is None and r["gid"] not in seen
+        ]
         plans.append((dash, plan))
     only_dim_rows = [r for r in dim_rows if scope is None or scope & r["used_by"]]
     # with no verdict for any row, --apply would strip the whole dashboard's 'validated' tags
