@@ -824,16 +824,38 @@ Performed in the Cube Cloud UI by an admin:
    and the SQL API password on deployment creation — find them under the
    deployment's **Settings → Environment Variables**. Do not set these manually.
 
-6. The service account for BigQuery needs `roles/bigquery.dataViewer` and
-   `roles/bigquery.jobUser` on the `teamster-332318` project — both for the
-   warehouse data (`dim_*` / `fct_*`) and for `dim_staff_cube_access` /
-   `dim_staff_reporting_chain` used for identity resolution
+6. Grant the BigQuery service account only what Cube uses. Never grant a
+   BigQuery data role on the whole project: that lets a leaked key read every
+   dataset.
+   - `roles/bigquery.jobUser` on the `teamster-332318` project, to run queries.
+     It carries no data access.
+   - `roles/bigquery.dataViewer` on the `kipptaf_marts` dataset only. Every cube
+     and every identity lookup in `cube.js` (`dim_locations`,
+     `dim_staff_cube_access`, `dim_staff_reporting_chain`) reads that dataset.
+   - `roles/bigquery.dataEditor` on the `prod_pre_aggregations` dataset only,
+     for pre-aggregation build tables (step 7).
+   - Many `kipptaf_marts` models are views, and a view runs with the caller's
+     access to every table it reads. Instead of granting those datasets to the
+     service account, add `kipptaf_marts` as an authorized dataset on each
+     dataset its views read. The views keep working; the key still cannot query
+     those datasets directly. Authorization does not pass down a view chain: a
+     view in another dataset that a `kipptaf_marts` view reads runs with its own
+     dataset's access, so that dataset needs its own authorization on every
+     dataset it reads, and so on down the chain. A query that fails with
+     `Access Denied` on a table outside `kipptaf_marts` names the dataset that
+     still needs the authorization. To list them in advance, group
+     `INFORMATION_SCHEMA.JOBS_BY_PROJECT.referenced_tables` for the service
+     account by dataset.
+   - The sandbox deployment's account gets the same shape in
+     `teamster-cube-sandbox`: `jobUser` on the project and `dataViewer` on its
+     `kipptaf_marts` dataset. The sandbox builds no pre-aggregations.
+
 7. Pre-aggregation builds go through the Cloud Storage export bucket
    `gs://teamster-cube-exports` (in `teamster-332318`, location US): BigQuery
    `EXTRACT`s each build to the bucket and Cube Store loads it from there,
    instead of Cube paging rows through its own server. The service account needs
-   `roles/storage.objectAdmin` on the bucket, plus BigQuery Data Editor, which
-   it also needs to write build tables to `prod_pre_aggregations`. A lifecycle
+   `roles/storage.objectAdmin` on the bucket only, plus the
+   `prod_pre_aggregations` grant in step 6 to write build tables. A lifecycle
    rule deletes objects after 1 day, because Cube does not clean up its export
    files. Keep the bucket for Cube exports only — the rule deletes anything else
    in it — and separate from Cube Store's own storage bucket. Removing the two
