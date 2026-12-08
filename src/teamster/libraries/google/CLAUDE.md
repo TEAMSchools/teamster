@@ -62,6 +62,11 @@ permanent, `conflict` ("conflicting requests, please try again") is Google
 serializing two writes against one resource and is transient. User update 409s
 are retried individually via `_retry_update_user()` after a 1-second cooldown.
 
+**`MemberRemovalLimitError` stops the whole `rspw_members_sync` run**, adds
+included, when any group would lose more than 25% of its members. Check the
+named groups against the roster; if the removals are right, rerun the asset with
+run config `max_remove_fraction` raised for that one run.
+
 **Batch callback signature**: Google's batch executor calls
 `callback(id, response, exception)` with exactly one of `response`/`exception`
 as `None`. Type both as `X | None`.

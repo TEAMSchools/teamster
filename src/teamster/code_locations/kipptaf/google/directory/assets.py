@@ -1,11 +1,10 @@
-from collections import defaultdict
-
 from dagster import (
     AssetCheckResult,
     AssetCheckSeverity,
     AssetCheckSpec,
     AssetExecutionContext,
     AssetKey,
+    Config,
     Output,
     asset,
 )
@@ -23,6 +22,7 @@ from teamster.core.asset_checks import (
 )
 from teamster.libraries.google.directory.resources import (
     GoogleDirectoryResource,
+    desired_members_from_rows,
     members_for_created_users,
     sync_group_members,
 )
@@ -81,6 +81,11 @@ def users(context: AssetExecutionContext, google_directory: GoogleDirectoryResou
     )
 
 
+class RspwMembersSyncConfig(Config):
+    # Raise for one run, after reviewing the groups the limit error names.
+    max_remove_fraction: float = 0.25
+
+
 @asset(
     key=[*key_prefix, "rspw_members_sync"],
     deps=[AssetKey(["kipptaf", "extracts", "rpt_google_directory__admin_import"])],
@@ -92,12 +97,13 @@ def users(context: AssetExecutionContext, google_directory: GoogleDirectoryResou
 )
 def google_directory_rspw_members_sync(
     context: AssetExecutionContext,
+    config: RspwMembersSyncConfig,
     db_bigquery: BigQueryResource,
     google_directory: GoogleDirectoryResource,
 ):
     """Sync the rspw-* security groups' members with the staff roster."""
     query = (
-        "select group_key, email "
+        "select group_key, email, org_unit_path "
         "from kipptaf_extracts.rpt_google_directory__admin_import"
     )
 
@@ -105,14 +111,14 @@ def google_directory_rspw_members_sync(
     with db_bigquery.get_client() as bq:
         query_job = bq.query(query=query, project=db_bigquery.project)
 
-    desired = defaultdict[str, set[str]](set)
-    for row in query_job.to_arrow().to_pylist():
-        desired[row["group_key"]].add(row["email"])
+    desired = desired_members_from_rows(query_job.to_arrow().to_pylist())
 
     context.log.info(msg=f"Retrieved {len(desired)} groups")
 
     adds, removes, errors = sync_group_members(
-        google_directory=google_directory, desired=desired
+        google_directory=google_directory,
+        desired=desired,
+        max_remove_fraction=config.max_remove_fraction,
     )
 
     for e in errors:

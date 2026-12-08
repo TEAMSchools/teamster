@@ -903,8 +903,39 @@ def plan_member_changes(
     return sorted(adds, key=by_group_email), sorted(removes, key=by_group_email)
 
 
+def desired_members_from_rows(rows: list[dict]) -> dict[str, set[str]]:
+    """Group roster rows into each group's desired member emails.
+
+    Each group's role is scoped to one org unit, so a group key fed by two org
+    units would give one school's staff access to another school's students.
+
+    Args:
+        rows: Dicts with ``group_key``, ``email`` and ``org_unit_path``.
+
+    Returns:
+        Group key to the member emails it should hold.
+
+    Raises:
+        ValueError: If a group key maps to more than one org unit path.
+    """
+    desired: dict[str, set[str]] = {}
+    org_units: dict[str, set[str]] = {}
+
+    for row in rows:
+        desired.setdefault(row["group_key"], set()).add(row["email"])
+        org_units.setdefault(row["group_key"], set()).add(row["org_unit_path"])
+
+    collisions = sorted(k for k, v in org_units.items() if len(v) > 1)
+    if collisions:
+        raise ValueError(f"Group keys span more than one org unit: {collisions}")
+
+    return desired
+
+
 def sync_group_members(
-    google_directory: GoogleDirectoryResource, desired: dict[str, set[str]]
+    google_directory: GoogleDirectoryResource,
+    desired: dict[str, set[str]],
+    max_remove_fraction: float = 0.25,
 ) -> tuple[list[dict], list[dict], list[str]]:
     """Make each group's members match ``desired``.
 
@@ -915,6 +946,7 @@ def sync_group_members(
     Args:
         google_directory: Initialized resource.
         desired: Group key to the member emails it should hold.
+        max_remove_fraction: Forwarded to :func:`plan_member_changes`.
 
     Returns:
         A three-tuple ``(adds, removes, errors)``.
@@ -932,7 +964,9 @@ def sync_group_members(
             errors_.append(f"{group_key} {e}")
 
     adds, removes = plan_member_changes(
-        {k: v for k, v in desired.items() if k in current}, current
+        {k: v for k, v in desired.items() if k in current},
+        current,
+        max_remove_fraction=max_remove_fraction,
     )
 
     if adds:

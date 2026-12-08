@@ -9,6 +9,7 @@ from googleapiclient.errors import HttpError
 from teamster.libraries.google.directory.resources import (
     GoogleDirectoryResource,
     MemberRemovalLimitError,
+    desired_members_from_rows,
     plan_member_changes,
     sync_group_members,
 )
@@ -189,3 +190,38 @@ def test_sync_writes_nothing_when_a_group_is_over_the_limit():
 
     insert.assert_not_called()
     delete.assert_not_called()
+
+
+def test_sync_honors_a_raised_removal_limit():
+    resource, _ = _make_identity_resource()
+    _, delete = _patched(resource, {"g@x": [m(f"{i}@b.com") for i in range(4)]})
+
+    _, removes, _ = sync_group_members(
+        resource, {"g@x": {"0@b.com"}}, max_remove_fraction=1.0
+    )
+
+    assert len(removes) == 3
+    delete.assert_called_once_with(removes)
+
+
+def test_desired_members_from_rows_groups_emails_by_group():
+    rows = [
+        {"group_key": "g@x", "email": "a@b.com", "org_unit_path": "/S/A"},
+        {"group_key": "g@x", "email": "b@b.com", "org_unit_path": "/S/A"},
+        {"group_key": "h@x", "email": "c@b.com", "org_unit_path": "/S/B"},
+    ]
+
+    assert desired_members_from_rows(rows) == {
+        "g@x": {"a@b.com", "b@b.com"},
+        "h@x": {"c@b.com"},
+    }
+
+
+def test_desired_members_from_rows_refuses_a_group_spanning_two_org_units():
+    rows = [
+        {"group_key": "g@x", "email": "a@b.com", "org_unit_path": "/Newark/Lab"},
+        {"group_key": "g@x", "email": "b@b.com", "org_unit_path": "/Camden/Lab"},
+    ]
+
+    with pytest.raises(ValueError, match="g@x"):
+        desired_members_from_rows(rows)

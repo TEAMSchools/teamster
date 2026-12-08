@@ -1,7 +1,7 @@
 with
     staff_roster as (
         select
-            sr.google_email as email,
+            u.primary_email_lower as email,
 
             x.location_google_student_org_unit_path as org_unit_path,
 
@@ -11,7 +11,7 @@ with
         from {{ ref("int_people__staff_roster") }} as sr
         inner join
             {{ ref("stg_google_directory__users") }} as u
-            on sr.google_email = u.primary_email
+            on sr.google_email = u.primary_email_lower
         inner join
             {{ ref("int_people__location_crosswalk") }} as x
             on sr.home_work_location_name = x.location_name
