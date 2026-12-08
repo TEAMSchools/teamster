@@ -455,7 +455,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             )
         )
         if comments:
-            folder = cache_root() / configs[0].view
+            folder = cache_root() / configs[0].key
             folder.mkdir(parents=True, exist_ok=True)
             paths = []
             for n, text in enumerate(comments, start=1):
@@ -607,7 +607,7 @@ def _dispatch(args: argparse.Namespace) -> int:
                     now=utcnow(),
                     max_usd=args.max_usd,
                     captures=captures,
-                    failures_dir=cache_root() / cfg.view,
+                    failures_dir=cache_root() / cfg.key,
                 ),
             )
     return 1 if refused else 0

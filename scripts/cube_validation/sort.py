@@ -1850,7 +1850,7 @@ def _formula_jobs(
     from . import formula
 
     confirmed = [c for c in cfg.comparisons if c.confirmed]
-    held = latest.read_all(latest.folder(cache_root / cfg.view, cfg.fact), cfg.fact)
+    held = latest.read_all(latest.folder(cache_root / cfg.key, cfg.fact), cfg.fact)
     composed = results.composed_from(json.loads(run_json.read_text()), confirmed, held)
     checks: dict[str, formula.Check] = {}
     jobs: list[formula.Job] = []
@@ -1962,7 +1962,7 @@ def _run_formula_jobs(
     from . import formula
 
     by_id = {c.id: c for c in cfg.comparisons}
-    results_dir = latest.folder(cache_root / cfg.view, cfg.fact)
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
     just_ran: set[str] = set()
     for job in jobs:
         check = formula.run_job(job, by_id[job.comparison], wh)

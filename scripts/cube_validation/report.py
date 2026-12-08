@@ -120,6 +120,12 @@ class RunResult:
     # The comparisons this compare process skipped, each `{comparison, why}`
     # (`pipeline.Skip`); each keeps its latest result from before.
     skipped: list[dict] = field(default_factory=list)
+    # The validation file's name, which keys the run's folder; `view` stays
+    # the Cube view. Empty reads as the view.
+    key: str = ""
+
+    def __post_init__(self) -> None:
+        self.key = self.key or self.view
 
     def moment_of(self, comparison_id: str) -> Build:
         """The moment the comparison's rows were read: its own, or the run's
@@ -444,10 +450,10 @@ def run_stamp(moment: Build) -> str:
     return end.strftime("%Y-%m-%dT%H%M%SZ")
 
 
-def run_dir(root: Path, view: str, moment: Build) -> Path:
-    """The folder a run of `view` at `moment` keeps its results and
-    checkpoints in."""
-    return root / view / run_stamp(moment)
+def run_dir(root: Path, key: str, moment: Build) -> Path:
+    """The folder a run of the validation file `key` at `moment` keeps its
+    results and checkpoints in."""
+    return root / key / run_stamp(moment)
 
 
 class Ticker:
@@ -488,7 +494,7 @@ class Ticker:
 
 
 def save_local(run: RunResult, text: str, root: Path | None = None) -> Path:
-    """Write the local result under the view and moment.
+    """Write the local result under the validation file's key and moment.
 
     Args:
         run: The run the text describes.
@@ -498,7 +504,7 @@ def save_local(run: RunResult, text: str, root: Path | None = None) -> Path:
     Returns:
         The path of `result.md`.
     """
-    path = run_dir(root or CACHE_ROOT, run.view, run.moment) / "result.md"
+    path = run_dir(root or CACHE_ROOT, run.key, run.moment) / "result.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
     return path

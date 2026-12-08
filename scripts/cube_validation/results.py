@@ -548,6 +548,7 @@ def compose_run(
     clauses = {c.id: _clauses(c, applied.open, sides) for c in comparisons}
     result = RunResult(
         view=cfg.view,
+        key=cfg.key,
         moment=build,
         cube_host=cube_host,
         fact=cfg.fact,
@@ -632,7 +633,7 @@ def recompose(
             decisions claim one item (`decisions.apply`).
     """
     confirmed = [c for c in cfg.comparisons if c.confirmed]
-    results_dir = latest.folder(cache_root / cfg.view, cfg.fact)
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
     if not composed_from(
         json.loads(run_json.read_text()),
         confirmed,
@@ -703,8 +704,11 @@ def _diff_cells(sides: Sides, formula: dict[Cell, bool]) -> list[dict]:
 def _run_json(result: RunResult) -> str:
     """`run.json`'s text. A cell difference's `matched_only` is left out at 0,
     so a run no formula check filed a cell in saves as it did before the
-    check; `_cell_diff` reads it back as 0."""
+    check; `_cell_diff` reads it back as 0. `key` is left out when it is the
+    view, which `_run_from_json` reads back."""
     data = dataclasses.asdict(result)
+    if data["key"] == data["view"]:
+        del data["key"]
     applied = data["applied"]
     for diff in [*applied["open_cells"], *(d for _, d in applied["quiet_cells"])]:
         if not diff["matched_only"]:
@@ -739,6 +743,7 @@ def _run_from_json(data: dict) -> RunResult:
     applied = data["applied"]
     return RunResult(
         view=data["view"],
+        key=data.get("key", data["view"]),
         moment=Build.from_json(data["moment"]),
         measures=[MeasureResult(**m) for m in data["measures"]],
         applied=Applied(
@@ -811,7 +816,7 @@ def _saved_run(cfg: ViewConfig, cache_root: Path) -> tuple[dict, Path]:
             run is an older validator's.
     """
     saved = sorted(
-        (cache_root / cfg.view).glob("*/run.json"),
+        (cache_root / cfg.key).glob("*/run.json"),
         key=lambda p: (p.stat().st_mtime, p),
         reverse=True,
     )

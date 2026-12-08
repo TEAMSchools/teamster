@@ -427,10 +427,10 @@ def fakes(monkeypatch, tmp_path):
     return deps
 
 
-def _file(tmp_path, text=YML):
+def _file(tmp_path, text=YML, name="v"):
     """Write a validation file, filling in each comparison's real probe
     fingerprint."""
-    path = tmp_path / "v.yml"
+    path = tmp_path / f"{name}.yml"
     path.write_text(text)
     if "PROBE_FP" in text:
         cfg = load_view_config(path)
@@ -444,6 +444,21 @@ def _file(tmp_path, text=YML):
         ]
         path.write_text("\n  - id: ".join([head, *entries]))
     return path
+
+
+def test_two_files_on_one_view_keep_their_own_runs(fakes, tmp_path):
+    a = _file(tmp_path, name="ddi_suite")
+    b = _file(tmp_path, name="lit_dashboard")
+    assert cli.main(["compare", str(a)]) == 0
+    assert cli.main(["compare", str(b)]) == 0
+    assert list((tmp_path / "cache" / "ddi_suite").glob("*/run.json"))
+    assert list((tmp_path / "cache" / "lit_dashboard").glob("*/run.json"))
+    assert not (tmp_path / "cache" / "v").exists()
+
+
+def test_a_file_named_for_its_view_keeps_its_run_under_the_view(fakes, tmp_path):
+    assert cli.main(["compare", str(_file(tmp_path))]) == 0
+    assert _latest_run(tmp_path).parent.parent.name == "v"
 
 
 def _first(pattern, text):
