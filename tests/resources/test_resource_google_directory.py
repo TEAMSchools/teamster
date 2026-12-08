@@ -452,10 +452,21 @@ def test_batch_update_users_retries_transient_subrequest_and_succeeds():
 # ── batch_insert_members ──────────────────────────────────────────────────────
 
 
+def _make_identity_resource() -> tuple[GoogleDirectoryResource, MagicMock]:
+    """Return a resource whose Cloud Identity client is a MagicMock."""
+    resource, _ = _make_resource()
+    mock_api = MagicMock()
+    mock_api.groups.return_value.lookup.return_value.execute.return_value = {
+        "name": "groups/g1"
+    }
+    resource._identity = mock_api
+    return resource, mock_api
+
+
 def test_batch_insert_members_returns_empty_on_all_success():
-    resource, mock_api = _make_resource()
+    resource, mock_api = _make_identity_resource()
     mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
-        [[({"email": "a@b.com"}, None)]]
+        [[({"done": True}, None)]]
     )
     assert (
         resource.batch_insert_members([{"groupKey": "g@b.com", "email": "a@b.com"}])
@@ -463,8 +474,41 @@ def test_batch_insert_members_returns_empty_on_all_success():
     )
 
 
+def test_batch_insert_members_creates_membership_under_looked_up_group():
+    resource, mock_api = _make_identity_resource()
+    mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
+        [[({"done": True}, None), ({"done": True}, None)]]
+    )
+    resource.batch_insert_members(
+        [
+            {"groupKey": "g@b.com", "email": "a@b.com"},
+            {"groupKey": "g@b.com", "email": "c@b.com"},
+        ]
+    )
+    mock_api.groups.return_value.lookup.assert_called_once_with(groupKey_id="g@b.com")
+    mock_api.groups.return_value.memberships.return_value.create.assert_any_call(
+        parent="groups/g1",
+        body={"preferredMemberKey": {"id": "a@b.com"}, "roles": [{"name": "MEMBER"}]},
+    )
+
+
+def test_batch_insert_members_reports_members_of_a_group_whose_lookup_fails():
+    resource, mock_api = _make_identity_resource()
+    mock_api.groups.return_value.lookup.return_value.execute.side_effect = _http_error(
+        403, b"Permission denied"
+    )
+    exceptions = resource.batch_insert_members(
+        [
+            {"groupKey": "g@b.com", "email": "a@b.com"},
+            {"groupKey": "g@b.com", "email": "c@b.com"},
+        ]
+    )
+    assert len(exceptions) == 2
+    mock_api.new_batch_http_request.assert_not_called()
+
+
 def test_batch_insert_members_retries_transient_subrequest_and_succeeds():
-    resource, mock_api = _make_resource()
+    resource, mock_api = _make_identity_resource()
     transient = _http_error(503, b"Backend Error")
     mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
         [

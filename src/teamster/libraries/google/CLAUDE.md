@@ -20,6 +20,14 @@ belong to that same service account; any other account's key gets 403s. Provides
 batch methods: `batch_insert_users()`, `batch_update_users()`,
 `batch_insert_members()`, `batch_insert_role_assignments()`.
 
+`batch_insert_members()` calls the Cloud Identity Groups API
+(`groups.memberships.create`), not Directory `members.insert`. The service
+account is a Manager of each student group, so it needs no Groups > Update admin
+privilege. A new target group needs the service account added as its Manager
+first, or every add to it fails. Batches built from that client go through
+`_execute_batch_with_retry(service=self._identity)`; a batch must come from the
+same root client as its requests.
+
 **Retry pattern**: All `.execute()` calls (both `_list` and batch methods) are
 wrapped via the module-level `_retryable_execute(request)` factory +
 `_backoff(fn)`, which retries `_TransientHttpError` 6 times with delays of 1, 2,
@@ -64,7 +72,7 @@ row count, NOT `len(rows) / size`.
 as `None`. Type both as `X | None`.
 
 **Unit testing**: To mock the API without live credentials, set
-`resource._resource = MagicMock()` and target
+`resource._resource = MagicMock()` (`resource._identity` for members) and target
 `mock_resource.<api>.return_value.list.return_value.execute`. Patch
 `dagster._utils.backoff.time.sleep` to suppress retry delays in `_list`. To test
 batch methods, set `mock_api.new_batch_http_request.side_effect` to a factory
