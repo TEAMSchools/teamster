@@ -235,3 +235,13 @@ skip the sandbox pool, and bind the sandbox service account to the deployment
 (`projects/624231820004/.../cube-pool/subject/...`). Each service account still
 trusts only its own deployment's subject, so the sandbox still cannot act as the
 prod account.
+
+## Revision 2026-12-08 (rollout): the sandbox shares the prod provider
+
+The fallback above is what shipped. Cube Cloud allows one GCP token config per
+tenant; a second one has to be a custom config, which does not feed the Google
+SDK. So both deployments present the prod audience. The prod provider's
+condition admits the deployment `1` and `35` `cube_api` subjects, and each
+service account is bound to its own subject only. The sandbox-project pool was
+created, never used, and removed. The old keys on both accounts were disabled
+after both deployments passed a query on keyless auth.
