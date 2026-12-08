@@ -273,11 +273,15 @@ skips it, so CI never runs it.
 
 It checks the resolved scope, not view queries. That is the part an access-table
 change affects: view access policies read only that context. To test a change to
-the view policies themselves, run the local server against the prod table as
-above. The server always reads `kipptaf_marts`, so nothing on a deployment can
-point identity reads at a developer-writable `zz_` copy.
+the view policies themselves, run the local server against the prod table, using
+any surface in the table at the top of this section. The server reads
+`kipptaf_marts` only, so no configuration of the deployed `main` code can point
+identity reads at a developer-writable `zz_` copy. That guarantee covers
+reviewed code only: Dev Mode and staging environments run a branch's own
+`cube.js` under the deployment's BigQuery identity, so whoever can push a branch
+to Cube Cloud can run any code against BigQuery as that service account.
 
-The live test reads the two `dim_staff_cube_access` reads from your copy only.
+The live test points only the two `dim_staff_cube_access` reads at your copy.
 `dim_locations` and `dim_staff_reporting_chain` stay on prod deliberately — a
 dev copy of the location universe would change every viewer's resolved
 abbreviations, and a result computed against it would prove nothing.
