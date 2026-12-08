@@ -346,6 +346,8 @@ gcp_entry() { # $1 tokenPrefix value
 }
 check_output "GCP audit entry (compact) is clean" clean "${gcp_tool}" "$(gcp_entry "${gcp_pfx}")"
 check_output "GCP audit entry (pretty) is clean" clean "${gcp_tool}" "$(gcp_entry "${gcp_pfx}" | jq .)"
+check_output "GCP audit entry (type before labels) is clean" clean "${gcp_tool}" \
+	"$(gcp_entry "${gcp_pfx}" | jq -c '.[0].resource = {type: "service_account", labels: {project_id: "p"}}')"
 check_output "full token under tokenPrefix is redacted" deny "${gcp_tool}" "$(gcp_entry "${gcp_tok}")"
 check_output "full token beside an audit entry is redacted" deny "${gcp_tool}" "$(gcp_entry "${gcp_pfx}") ${gcp_tok}"
 # trunk-ignore-end(shellcheck/SC2312)

@@ -270,6 +270,8 @@ fi
 # untouched. Scans the raw value corpus (${path}, before quote-strip/normalize)
 # so op:// and "service_account" JSON survive. Regex mirrors check-output.sh —
 # update BOTH if adding a token type.
+# service_account must be followed by "project_id" (key-file layout); GCP audit
+# entries carry resource.type service_account, which is not a key.
 # websearch: the query string leaves the machine too. share/forward/schedule/
 # launch/trigger: Drive share_file, Outlook forward_mail, Slack schedule_message,
 # and Dagster/dbt run launches carry free text outbound but matched no verb.

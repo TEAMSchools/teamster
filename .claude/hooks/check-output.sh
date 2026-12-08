@@ -113,7 +113,7 @@ done <<<"${google_urls}"
 # is a truncated prefix of the caller's access token, not a usable credential, but
 # it trips the ya29 alternative in secret_re. Delete the value only under a
 # tokenPrefix key (JSON or YAML) and only up to 40 chars, so a full token stays caught.
-combined=$(echo "${combined}" | sed -E 's/(tokenPrefix"?[[:space:]]*:[[:space:]]*"?)ya29\.[A-Za-z0-9._-]{1,40}([^A-Za-z0-9._-]|$)/\1\2/g')
+[[ ${combined} == *tokenPrefix* ]] && combined=$(echo "${combined}" | sed -E 's/(tokenPrefix"?[[:space:]]*:[[:space:]]*"?)ya29\.[A-Za-z0-9._-]{1,40}([^A-Za-z0-9._-]|$)/\1\2/g')
 
 decode_input=${combined}
 for page_token in "${page_tokens[@]}"; do
@@ -152,6 +152,9 @@ stripped=${combined//[[:space:]]/}
 # on doc placeholders (e.g. "password: enter-your-password-here"); the
 # high-entropy heuristic below still catches opaque values (not in connector
 # output; see the heuristic's gate).
+# service_account alone is not a key: GCP audit entries carry resource.type
+# service_account. The alternative requires "project_id" right after it, as in
+# Google key files.
 secret_re='op://[^/{}[:space:]]+/|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|PRIVATE KEY-----|AIza[0-9A-Za-z_-]{35}|ya29\.[0-9A-Za-z_-]+|goog_[a-zA-Z0-9_-]+|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}|ops_eyJ[A-Za-z0-9_-]{50,}|AKIA[0-9A-Z]{16}|(postgres(ql)?|mysql|mongodb(\+srv)?)://[^[:space:]]+:[^[:space:]]+@|"type"[[:space:]]*:[[:space:]]*"service_account"[[:space:]]*,[[:space:]]*"project_id"|gh[pusor]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{22,}|xox[baprs]-[0-9A-Za-z-]{10,}|\b(sk|rk)_(live|test)_[0-9A-Za-z]{16,}|hooks\.slack\.com/services/[A-Za-z0-9/]+|aws_secret_access_key["[:space:]:=]+[A-Za-z0-9/+]{40}'
 
 # Asana PAT: 1/<gid>:<32 hex> (legacy) or 2/<gid>/<gid>:<32 hex>. Mirrored in
