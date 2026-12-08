@@ -7,6 +7,7 @@
   uv run --with requests python scripts/asana_sync.py --only <dashboard task gid> --apply  # make the changes
   uv run --with requests python scripts/asana_sync.py --section "1 · Assessments"          # one project section
   uv run --with requests python scripts/asana_sync.py --only <gid> --members members.json  # tick from production Cube
+  uv run --with requests python scripts/asana_sync.py --verdicts <dir>                     # verdicts from another cache
 
 --only limits the run to one dashboard task's measure and dimension rows and skips step 1, so a validation
 changes nothing else; the cube builder uses it, one dashboard at a time. --section does the same for every
@@ -47,7 +48,15 @@ Each run:
        otherwise a `Needs: data` / `Needs: cube` line in the notes, the triage for a row nobody has made a task for
        otherwise                              -> none (nobody has worked out what it needs yet)
   4. Tags every row `measure` or `dimension` (drops the duplicate workspace `measure` tag).
-  5. Strips the tags in OLD_TAGS from every row.
+  5. Tags a row `validated` when the validator showed Cube matches every dashboard it serves, and removes the tag
+     otherwise. It reads each `*/verdicts.json` under --verdicts <dir> (default VERDICTS_DIR, the validator's
+     cache): per Cube member, `pass` or `fail`, for the dashboard task its file names (`asana_dashboard`). A
+     row's dashboards are the dashboard it sits under (none for a table-task row) and each one its `Used by:`
+     line links; its members are the Cube members its notes name, as for step 2. It is validated when one of its
+     dashboards has a verdict for every member and none has a `fail` for any. A row naming no member is left
+     alone. With no verdict file that names a dashboard, the step is skipped and every tag stays, so a missing
+     cache never strips them. A file with no `asana_dashboard`, and one that cannot be read, is reported.
+  6. Strips the tags in OLD_TAGS from every row.
 The report also lists each untagged task under a PR task that is not a work item: without a kind tag it drops
 off the status page.
 """
@@ -85,10 +94,14 @@ OLD_TAGS = [
 # command wrote against it; a file from a local Cube would tick rows that are not live. Rerun `members` against
 # production to refresh the file.
 PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
+# Where the validator writes each validation file's verdicts.json (scripts/cube_validation/verdicts.py).
+VERDICTS_DIR = Path.home() / ".cache" / "cube-validation"
+VALIDATED = "validated"
 TABLE = re.compile(r"^(dim|fct|bridge)_[a-z0-9_]+$")
 FIELDS = "name,completed,notes,tags.name,tags.gid,dependencies.gid,parent.name"
 ROWF = "name,completed,notes,tags.name,tags.gid,dependencies"
 USED_BY = re.compile(r"^\s*Used by:\s*(.*)$", re.M)
+TASK_GID = re.compile(r"\b(\d{16})\b")
 NEEDS = re.compile(r"^\s*Needs:\s*(cube|data)\b", re.M | re.I)
 
 # Run state. main() sets these; the helpers below read them.
@@ -102,6 +115,9 @@ status_gid, kind_gid, old_gid = {}, {}, {}
 stage_map = {}
 report_ticked, report_untick, report_unverified = [], [], []
 report_blocked_on_main, report_not_live, report_untagged = [], [], []
+# Step 5: per dashboard gid, {member: verdict}; None skips the step.
+verdicts, validated_gid = None, None
+report_not_validated, report_validated_open = [], []
 
 
 # ---------------------------------------------------------------- pure helpers
@@ -350,6 +366,52 @@ def member(x):
     return x.split(".")[-1]
 
 
+def used_by_gids(notes):
+    """The dashboard gids a `Used by:` line links: each Asana task link carries its gid."""
+    m = USED_BY.search(notes or "")
+    return set(TASK_GID.findall(m.group(1))) if m else set()
+
+
+def read_verdicts(root):
+    """(per dashboard gid {member: verdict}, keys of files naming no dashboard, unreadable files).
+
+    Reads every `*/verdicts.json` under root. Members are compared by their member part (`member`), as liveness
+    compares them; across files on one dashboard a `fail` wins.
+    """
+    by_dash, unlinked, malformed = {}, [], []
+    for path in sorted(Path(root).glob("*/verdicts.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            found = [(member(n), v["verdict"]) for n, v in data["members"].items()]
+            if bad := sorted({v for _, v in found} - {"pass", "fail"}):
+                raise ValueError(f"verdicts must be pass or fail, not {bad}")
+            dash = data.get("asana_dashboard")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            malformed.append(f"{path} ({e})")
+            continue
+        if not dash:
+            unlinked.append(data.get("key") or path.parent.name)
+            continue
+        got = by_dash.setdefault(str(dash), {})
+        for m, verdict in found:
+            if got.get(m) != "fail":
+                got[m] = verdict
+    return by_dash, unlinked, malformed
+
+
+def want_validated(members, dashboards, by_dash):
+    """(whether the row is validated, [(dashboard gid, its failing members)]).
+
+    Validated when one dashboard has a verdict for every member and no dashboard has a `fail` for any.
+    """
+    fails = []
+    for d in sorted(dashboards):
+        if bad := sorted(m for m in members if by_dash.get(d, {}).get(m) == "fail"):
+            fails.append((d, bad))
+    covered = any(members <= by_dash.get(d, {}).keys() for d in dashboards)
+    return covered and not fails, fails
+
+
 # ---------------------------------------------------------------- Asana and git
 def connect(token):
     """Open the Asana session that call() and get_all() use."""
@@ -415,11 +477,12 @@ def ensure_tag(name):
 
 
 # ---------------------------------------------------------------- one row
-def sync_row(r, kind, parent=None, parent_blockers=()):
-    """Steps 2-5 for one measure row or one dimension row.
+def sync_row(r, kind, parent=None, parent_blockers=(), dashboard=None):
+    """Steps 2-6 for one measure row or one dimension row.
 
     A row under a PR task (parent given) takes its status from that parent while it has no
-    stage blockers left; a row still linked to table stages keeps the stage rule.
+    stage blockers left; a row still linked to table stages keeps the stage rule. `dashboard` is the
+    dashboard task the row sits under, None for a table-task row.
     """
     notes = r.get("notes") or ""
     rid, name = r["gid"], f"[{kind}] {r['name'][:64]}"
@@ -525,7 +588,34 @@ def sync_row(r, kind, parent=None, parent_blockers=()):
             f"/tasks/{rid}/addTag",
             {"tag": status_gid[want]},
         )
-    # 5. tags no rule sets
+    # 5. validated: Cube matches every dashboard the row serves
+    if verdicts is not None and cube_named:
+        dashboards = used_by_gids(notes) | ({dashboard} if dashboard else set())
+        ok, fails = want_validated(
+            {member(x) for x in cube_named}, dashboards, verdicts
+        )
+        if ok and validated_gid not in have:
+            write(
+                f"{name}: add '{VALIDATED}'",
+                "POST",
+                f"/tasks/{rid}/addTag",
+                {"tag": validated_gid},
+            )
+        elif not ok and validated_gid in have:
+            write(
+                f"{name}: remove '{VALIDATED}'",
+                "POST",
+                f"/tasks/{rid}/removeTag",
+                {"tag": validated_gid},
+            )
+        if fails:
+            report_not_validated.append(
+                f"{name} ({rid}): "
+                + "; ".join(f"{d}: {', '.join(ms)}" for d, ms in fails)
+            )
+        if ok and not live:
+            report_validated_open.append(f"{name} ({rid})")
+    # 6. tags no rule sets
     for gid in sorted(have & old_gid.keys()):
         write(
             f"{name}: remove old tag '{old_gid[gid]}'",
@@ -537,7 +627,7 @@ def sync_row(r, kind, parent=None, parent_blockers=()):
 
 # ---------------------------------------------------------------- the run
 def main(argv):
-    global APPLY, ONLY, WHERE
+    global APPLY, ONLY, WHERE, verdicts, validated_gid
 
     APPLY = "--apply" in argv
     # a flag left last would read as absent and widen the run to every dashboard
@@ -555,6 +645,13 @@ def main(argv):
         sys.exit("--members needs the path of the members.json to read.")
     members_path = (
         Path(argv[argv.index("--members") + 1]) if "--members" in argv else None
+    )
+    if argv[-1:] == ["--verdicts"]:
+        sys.exit("--verdicts needs the folder of the validator's verdicts.json files.")
+    verdicts_dir = (
+        Path(argv[argv.index("--verdicts") + 1])
+        if "--verdicts" in argv
+        else VERDICTS_DIR
     )
 
     token = (os.environ.get("ASANA_PAT") or "").strip()
@@ -621,6 +718,18 @@ def main(argv):
     # every workspace tag with an old name, duplicates included; never created
     old_gid.update({gid: name for name in OLD_TAGS for gid in tags.get(name, [])})
 
+    # ------------------------------------------------------------ 5. the validator's verdicts
+    by_dash, verdicts_unlinked, verdicts_malformed = read_verdicts(verdicts_dir)
+    if by_dash:
+        verdicts = by_dash
+        validated_gid = (tags.get(VALIDATED) or [None])[0] or ensure_tag(VALIDATED)
+        print(f"Verdicts ({verdicts_dir}): {len(by_dash)} dashboard(s)")
+    else:
+        print(
+            f"Verdicts: no verdict file names a dashboard under {verdicts_dir}; "
+            f"'{VALIDATED}' tags are left as they are."
+        )
+
     # ------------------------------------------------------------ dashboards
     top = get_all(
         f"/projects/{PROJECT}/tasks",
@@ -659,7 +768,7 @@ def main(argv):
             used_by = USED_BY.search(x.get("notes") or "")
             if kind == "addition" and used_by:
                 # the line holds Asana links to dashboards; a task link carries its gid
-                x["used_by"] = set(re.findall(r"\b(\d{16})\b", used_by.group(1)))
+                x["used_by"] = set(TASK_GID.findall(used_by.group(1)))
                 dim_rows.append(x)
         stage = {
             k: [x for x in subs if x["name"].startswith(k + ":")]
@@ -678,7 +787,7 @@ def main(argv):
                     )
 
     # ------------------------------------------------------------ 2-5. measure and dimension rows
-    print("\n2-5. Measure and dimension rows")
+    print("\n2-6. Measure and dimension rows")
     plans = []  # (dashboard gid, [(row, kind, parent or None)])
     for dash in dashboards:
         if scope is not None and dash not in scope:
@@ -720,18 +829,18 @@ def main(argv):
         plans.append((dash, plan))
     only_dim_rows = [r for r in dim_rows if scope is None or scope & r["used_by"]]
 
-    for _, plan in plans:
+    for dash, plan in plans:
         blockers_of = {}
         for r, kind, parent in plan:
             if parent is None:
-                sync_row(r, kind)
+                sync_row(r, kind, dashboard=dash)
                 continue
             if parent["gid"] not in blockers_of:
                 blockers_of[parent["gid"]] = get_all(
                     f"/tasks/{parent['gid']}/dependencies",
                     {"opt_fields": "name,completed"},
                 )
-            sync_row(r, kind, parent, blockers_of[parent["gid"]])
+            sync_row(r, kind, parent, blockers_of[parent["gid"]], dash)
 
     for r in only_dim_rows:
         # a table-task row keeps its own kind tag; an untagged one is a dimension
@@ -773,6 +882,24 @@ def main(argv):
             f"\nTasks under a PR with no measure or dimension tag (tag each row, or it drops off the status page) ({len(report_untagged)}):"
         )
         print("\n".join("  " + x for x in report_untagged))
+    if report_not_validated:
+        print(
+            f"\nNot validated: Cube differs from a dashboard the row serves (dashboard: failing members) ({len(report_not_validated)}):"
+        )
+        print("\n".join("  " + x for x in report_not_validated))
+    if report_validated_open:
+        print(
+            f"\nValidated but not done: check the members are live {WHERE} ({len(report_validated_open)}):"
+        )
+        print("\n".join("  " + x for x in report_validated_open))
+    if verdicts_unlinked:
+        print(
+            "\nVerdict files with no asana_dashboard (add it to the validation file to count them):"
+        )
+        print("\n".join("  " + x for x in verdicts_unlinked))
+    if verdicts_malformed:
+        print("\nUnreadable verdict files (skipped):")
+        print("\n".join("  " + x for x in verdicts_malformed))
     if not APPLY:
         print("\nPreview only. Re-run with --apply to make these changes.")
     return 0

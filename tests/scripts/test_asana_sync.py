@@ -21,10 +21,13 @@ def _load() -> ModuleType:
 
 
 @pytest.fixture
-def mod(monkeypatch):
+def mod(monkeypatch, tmp_path):
     # No token: importing must still do nothing.
     monkeypatch.delenv("ASANA_PAT", raising=False)
-    return _load()
+    module = _load()
+    # Never the analyst's own cache: a test reads verdicts only where it writes them.
+    monkeypatch.setattr(module, "VERDICTS_DIR", tmp_path / "no-verdicts")
+    return module
 
 
 def test_import_has_no_side_effects(mod):
@@ -796,3 +799,177 @@ def test_open_rows_under_a_work_issue_list_the_members_they_miss(
     section = out.split("Not live yet under a work issue")[1].split("\n\n")[0]
     assert "% Proficient" in section and "missing pct_tier" in section
     assert "pct_proficient" not in section.split("missing", 1)[1]
+
+
+# ---------------------------------------------------------------- 5. validated
+D2 = "1213823922716099"
+
+
+def _verdicts(root, key, dashboard, members):
+    """A validator `verdicts.json` for one validation file."""
+    p = root / key / "verdicts.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    body = {
+        "key": key,
+        "view": "v",
+        "asana_dashboard": dashboard,
+        "members": {
+            f"v.{m}": {"verdict": v, "comparisons": ["c"]} for m, v in members.items()
+        },
+    }
+    p.write_text(json.dumps(body))
+    return root
+
+
+def test_read_verdicts_unions_files_per_dashboard_and_a_fail_wins(mod, tmp_path):
+    _verdicts(tmp_path, "a", D, {"pct_proficient": "pass", "pct_tier": "pass"})
+    _verdicts(tmp_path, "b", D, {"pct_tier": "fail", "n_students": "pass"})
+    _verdicts(tmp_path, "c", None, {"pct_tier": "pass"})
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "verdicts.json").write_text("not json")
+
+    by_dash, unlinked, malformed = mod.read_verdicts(tmp_path)
+
+    assert by_dash == {
+        D: {"pct_proficient": "pass", "pct_tier": "fail", "n_students": "pass"}
+    }
+    assert unlinked == ["c"]
+    assert len(malformed) == 1 and "d/verdicts.json" in malformed[0]
+
+
+def test_want_validated_needs_one_dashboard_covering_every_member_and_no_fail(mod):
+    by_dash = {D: {"a": "pass", "b": "pass"}, D2: {"a": "pass"}}
+    assert mod.want_validated({"a", "b"}, [D, D2], by_dash) == (True, [])
+    # partial coverage: no one dashboard has a verdict for both
+    assert mod.want_validated({"a", "b"}, [D2], by_dash) == (False, [])
+    # a fail on any dashboard the row serves wins
+    by_dash[D2]["b"] = "fail"
+    assert mod.want_validated({"a", "b"}, [D, D2], by_dash) == (False, [(D2, ["b"])])
+
+
+def _validated_writes(writes):
+    return [w for w in writes if "'validated'" in w]
+
+
+def test_a_row_every_dashboard_matches_is_tagged_validated(mod, monkeypatch, tmp_path):
+    writes = _stub_main(mod, monkeypatch)
+    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
+
+    assert mod.main(["--only", D, "--verdicts", str(root), "--apply"]) == 0
+
+    assert _validated_writes(writes) == ["[measure] % Proficient: add 'validated'"]
+
+
+def test_a_validated_row_writes_nothing_while_it_still_matches(
+    mod, monkeypatch, tmp_path
+):
+    writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
+    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
+
+    assert mod.main(["--only", D, "--verdicts", str(root), "--apply"]) == 0
+
+    assert _validated_writes(writes) == []
+
+
+def test_a_fail_on_another_used_by_dashboard_removes_the_tag(
+    mod, monkeypatch, tmp_path, capsys
+):
+    notes = f"Where it lives: pct_proficient\nUsed by: https://app.asana.com/0/0/{D2}/f"
+    writes = _stub_main(mod, monkeypatch, notes=notes, extra_tags=["validated"])
+    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
+    _verdicts(root, "b", D2, {"pct_proficient": "fail"})
+
+    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+
+    assert _validated_writes(writes) == ["[measure] % Proficient: remove 'validated'"]
+    section = capsys.readouterr().out.split("Not validated: Cube differs")[1]
+    assert f"% Proficient ({ROW}): {D2}: pct_proficient" in section.split("\n\n")[0]
+
+
+def test_a_row_no_dashboard_covers_whole_loses_the_tag(mod, monkeypatch, tmp_path):
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        notes="Where it lives: pct_proficient, pct_tier",
+        extra_tags=["validated"],
+    )
+    inner_git = mod.git
+    monkeypatch.setattr(
+        mod,
+        "git",
+        lambda *a: (
+            CUBE_YML + "      - name: pct_tier\n"
+            if a[0] == "show" and not a[1].endswith("v.yml")
+            else inner_git(*a)
+        ),
+    )
+    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
+
+    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+
+    assert _validated_writes(writes) == ["[measure] % Proficient: remove 'validated'"]
+
+
+def test_with_no_verdict_files_the_step_is_skipped_and_tags_stay(
+    mod, monkeypatch, tmp_path, capsys
+):
+    writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
+    (tmp_path / "empty").mkdir()
+
+    assert mod.main(["--only", D, "--verdicts", str(tmp_path / "empty")]) == 0
+
+    assert _validated_writes(writes) == []
+    assert "no verdict file names a dashboard" in capsys.readouterr().out
+
+
+def test_a_row_naming_no_member_is_left_alone(mod, monkeypatch, tmp_path):
+    writes = _stub_main(mod, monkeypatch, notes="", extra_tags=["validated"])
+    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "fail"})
+
+    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+
+    assert _validated_writes(writes) == []
+
+
+def test_a_validated_row_not_live_is_a_warning(mod, monkeypatch, tmp_path, capsys):
+    _stub_main(mod, monkeypatch, notes="Where it lives: pct_tier")
+    inner_git = mod.git
+    monkeypatch.setattr(
+        mod,
+        "git",
+        lambda *a: (
+            CUBE_YML + "      - name: pct_tier\n"
+            if a[0] == "show" and not a[1].endswith("v.yml")
+            else inner_git(*a)
+        ),
+    )
+    root = _verdicts(tmp_path / "cache", "a", D, {"pct_tier": "pass"})
+
+    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+
+    out = capsys.readouterr().out
+    section = out.split("Validated but not done")[1].split("\n\n")[0]
+    assert f"% Proficient ({ROW})" in section
+
+
+def test_unlinked_and_malformed_verdict_files_are_reported(
+    mod, monkeypatch, tmp_path, capsys
+):
+    _stub_main(mod, monkeypatch)
+    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
+    _verdicts(root, "loose", None, {"pct_proficient": "pass"})
+    (root / "bad").mkdir()
+    (root / "bad" / "verdicts.json").write_text("[]")
+
+    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+
+    out = capsys.readouterr().out
+    assert "loose" in out.split("Verdict files with no asana_dashboard")[1]
+    assert "bad/verdicts.json" in out.split("Unreadable verdict files")[1]
+
+
+def test_verdicts_without_a_path_stops(mod, monkeypatch):
+    writes = _stub_main(mod, monkeypatch)
+    with pytest.raises(SystemExit, match="--verdicts"):
+        mod.main(["--only", D, "--verdicts"])
+    assert writes == []
