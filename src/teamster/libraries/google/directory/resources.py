@@ -130,8 +130,8 @@ class GoogleDirectoryResource(ConfigurableResource):
 
     Authenticates as the service account itself, from a key file or Workload
     Identity, with no domain-wide delegation: the service account holds its own
-    Workspace admin roles, so it cannot act as any other user. Wraps the Admin SDK Directory API v1 with paginated list
-    helpers and batch mutation methods.
+    Workspace admin roles, so it cannot act as any other user. Wraps the Admin
+    SDK Directory API v1 with paginated list helpers and batch mutation methods.
 
     Attributes:
         customer_id: Google Workspace customer ID (use ``"my_customer"`` for

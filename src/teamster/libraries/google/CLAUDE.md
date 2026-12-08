@@ -15,8 +15,9 @@ Google Admin SDK Directory API integration for user and group management.
 **`resources.py`** (`GoogleDirectoryResource`): Authenticates as the service
 account itself, with no domain-wide delegation: the agent service account holds
 its own custom Workspace admin roles. Do not add a `subject` back; delegation
-lets the service account act as any user, Super Admins included. Provides batch
-methods: `batch_insert_users()`, `batch_update_users()`,
+lets the service account act as any user, Super Admins included. A key file must
+belong to that same service account; any other account's key gets 403s. Provides
+batch methods: `batch_insert_users()`, `batch_update_users()`,
 `batch_insert_members()`, `batch_insert_role_assignments()`.
 
 **Retry pattern**: All `.execute()` calls (both `_list` and batch methods) are
