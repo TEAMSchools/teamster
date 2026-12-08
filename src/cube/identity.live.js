@@ -4,14 +4,16 @@
 //
 //   CUBE_LIVE_ACCESS_DATASET=zz_<you>_kipptaf_marts \
 //   CUBE_LIVE_EMAILS=a@apps.teamschools.org,b@apps.teamschools.org \
-//   node --test identity.live.test.js
+//   node --test identity.live.js
 //
 // It resolves each email against your dev copy with your own ADC login and
 // prints the resulting security context, one JSON line per email. Output holds
 // staff emails and scopes: keep it in your terminal. It checks the resolved
 // scope, not view queries; view access policies read only that context.
-// Skipped unless CUBE_LIVE_ACCESS_DATASET is set, so `npm test` and CI never
-// touch BigQuery. The server never reads these variables.
+// The file name is deliberately not *.test.js: `node --test` with no arguments
+// (`npm test`, CI) never picks it up, even when CUBE_LIVE_ACCESS_DATASET is in
+// your shell. Run by name without the variable, it is skipped. The server
+// never reads these variables.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const identity = require("./identity");

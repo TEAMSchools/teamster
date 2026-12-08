@@ -4,7 +4,7 @@ const access = require("./access");
 // The identity read: one viewer's dim_staff_cube_access row, their reportees,
 // and the scope computation that turns them into a securityContext. The
 // access-table dataset is an argument, not configuration: cube.js always passes
-// PROD_ACCESS_DATASET, and only the opt-in identity.live.test.js passes a `zz_`
+// PROD_ACCESS_DATASET, and only the opt-in identity.live.js passes a `zz_`
 // dev copy. Nothing the server reads at runtime can redirect it, because `zz_`
 // schemas are developer-writable and a redirected read would let anyone grant
 // themselves whatever their own copy says. dim_locations and

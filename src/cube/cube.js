@@ -17,7 +17,21 @@ if (process.env.CUBE_ACCESS_DATASET) {
     JSON.stringify({
       event: "cube_access_dataset_unused",
       message:
-        "CUBE_ACCESS_DATASET is no longer read; identity reads use kipptaf_marts. To test a dev copy of dim_staff_cube_access, run identity.live.test.js (see docs/guides/cube.md).",
+        "CUBE_ACCESS_DATASET is no longer read; identity reads use kipptaf_marts. To test a dev copy of dim_staff_cube_access, run identity.live.js (see docs/guides/cube.md).",
+    }),
+  );
+}
+
+// Keyless auth without a service account is direct federation. Queries work,
+// but the BigQuery driver signs export links as a service account, so every
+// pre-aggregation build would fail with "Cannot sign data without
+// `client_email`", far from its cause.
+if (process.env.GCP_POOL_AUDIENCE && !process.env.GCP_SERVICE_ACCOUNT_EMAIL) {
+  console.warn(
+    JSON.stringify({
+      event: "cube_gcp_service_account_missing",
+      message:
+        "GCP_POOL_AUDIENCE is set but GCP_SERVICE_ACCOUNT_EMAIL is not. Pre-aggregation builds cannot sign export-bucket links without a service account. Set GCP_SERVICE_ACCOUNT_EMAIL on this environment.",
     }),
   );
 }

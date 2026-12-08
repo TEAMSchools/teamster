@@ -262,14 +262,14 @@ then resolve test viewers against it with the opt-in live test, from `src/cube`:
 ```bash
 CUBE_LIVE_ACCESS_DATASET=zz_<you>_kipptaf_marts \
 CUBE_LIVE_EMAILS=a@apps.teamschools.org,b@apps.teamschools.org \
-node --test identity.live.test.js
+node --test identity.live.js
 ```
 
 It prints each viewer's resolved security context (groups and allow-lists), one
 JSON line per email, using your own ADC login. Keep that output in your
 terminal: it holds staff emails and scopes. The dataset must match
-`^zz_[a-z0-9_]+$`; anything else fails before BigQuery is touched. `npm test`
-skips it, so CI never runs it.
+`^zz_[a-z0-9_]+$`; anything else fails before BigQuery is touched. Its file name
+is not `*.test.js`, so `npm test` and CI never run it.
 
 It checks the resolved scope, not view queries. That is the part an access-table
 change affects: view access policies read only that context. To test a change to
@@ -826,7 +826,10 @@ Performed in the Cube Cloud UI by an admin:
    - `CUBEJS_DB_BQ_PROJECT_ID=teamster-332318`
    - `GCP_POOL_AUDIENCE` and `GCP_SERVICE_ACCOUNT_EMAIL` — keyless BigQuery
      auth, see step 8. Do not set `CUBEJS_DB_BQ_CREDENTIALS`: a key file works
-     from any computer, which is what keyless auth removes.
+     from any computer, which is what keyless auth removes. A deployment that
+     already has the key keeps using it while it is set, even with the `GCP_*`
+     variables added. Remove the key only after a query on every view, a scoped
+     viewer's access check, and a pre-aggregation build all pass without it.
    - `CUBEJS_SQL_SUPER_USER=cube-superset-service` — SQL API super-user for
      Superset user impersonation (follow-up integration)
    - `CUBEJS_DB_EXPORT_BUCKET=teamster-cube-exports` and

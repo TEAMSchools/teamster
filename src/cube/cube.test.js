@@ -584,6 +584,54 @@ test("resolveAccess: with GCP_POOL_AUDIENCE set and no key, no ADC-fallback warn
   }
 });
 
+// Without GCP_SERVICE_ACCOUNT_EMAIL, Cube uses direct federation: identity
+// reads work, but the BigQuery driver cannot sign export links, so the first
+// pre-aggregation build fails with an unrelated-looking error.
+test("cube.js: GCP_POOL_AUDIENCE without GCP_SERVICE_ACCOUNT_EMAIL logs one warning", async () => {
+  process.env.GCP_POOL_AUDIENCE =
+    "//iam.googleapis.com/projects/0/locations/global/workloadIdentityPools/p/providers/p";
+  delete process.env.GCP_SERVICE_ACCOUNT_EMAIL;
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    freshCubeModule();
+    const entries = warnLines
+      .filter((l) => l.includes("cube_gcp_service_account_missing"))
+      .map((l) => JSON.parse(l));
+    assert.equal(entries.length, 1);
+    assert.ok(entries[0].message.includes("GCP_SERVICE_ACCOUNT_EMAIL"));
+  } finally {
+    console.warn = original;
+    delete process.env.GCP_POOL_AUDIENCE;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+test("cube.js: GCP_POOL_AUDIENCE with GCP_SERVICE_ACCOUNT_EMAIL logs no service-account warning", async () => {
+  process.env.GCP_POOL_AUDIENCE =
+    "//iam.googleapis.com/projects/0/locations/global/workloadIdentityPools/p/providers/p";
+  process.env.GCP_SERVICE_ACCOUNT_EMAIL =
+    "test@example.iam.gserviceaccount.com";
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    freshCubeModule();
+    assert.deepEqual(
+      warnLines.filter((l) => l.includes("cube_gcp_service_account_missing")),
+      [],
+    );
+  } finally {
+    console.warn = original;
+    delete process.env.GCP_POOL_AUDIENCE;
+    delete process.env.GCP_SERVICE_ACCOUNT_EMAIL;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
 // The rollout sets GCP_POOL_AUDIENCE before removing the key, so both are set
 // for a while. The key must still be what the identity client uses.
 test("resolveAccess: with both the key and GCP_POOL_AUDIENCE set, the key is used and no warning is emitted", async () => {
@@ -692,7 +740,7 @@ test("cube.js: a set CUBE_ACCESS_DATASET logs one warning that it is no longer r
       .filter((l) => l.includes("cube_access_dataset_unused"))
       .map((l) => JSON.parse(l));
     assert.equal(entries.length, 1);
-    assert.ok(entries[0].message.includes("identity.live.test.js"));
+    assert.ok(entries[0].message.includes("identity.live.js"));
   } finally {
     console.warn = original;
     delete process.env.CUBE_ACCESS_DATASET;
