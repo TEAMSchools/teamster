@@ -7414,11 +7414,13 @@ def test_review_across_two_dashboards_falls_back_to_the_domain(tmp_path):
 
 
 def test_a_single_file_review_is_named_for_its_key_not_its_view(tmp_path):
-    cfg = ViewConfig(view="v", fact="f", comparisons=[], key="lit_dashboard")
+    cfg = ViewConfig(view="v", fact="f", comparisons=[], key="lit_dashboard__goals")
 
-    path = review.review_file([tmp_path / "lit_dashboard.yml"], [cfg], "Assessments")
+    path = review.review_file(
+        [tmp_path / "lit_dashboard__goals.yml"], [cfg], "Assessments"
+    )
 
-    assert path.name == "lit_dashboard.json"
+    assert path.name == "lit_dashboard__goals.json"
 
 
 def test_ask_owner_names_the_view_not_the_file_in_its_notes(fakes, tmp_path, capsys):

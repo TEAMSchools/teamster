@@ -1707,3 +1707,27 @@ def test_a_query_too_complex_for_bigquery_says_retrying_will_not_help():
         "more than BigQuery gives one query, such as a model read too many times; "
         "comparing it again will not help"
     )
+
+
+def test_two_files_on_one_view_keep_their_own_buckets_and_moments():
+    first = report.Unsettled(
+        "v", "c1", "c1:a", "value_differs", rows=40, key="ddi_suite__a"
+    )
+    second = report.Unsettled(
+        "v", "c1", "c1:b", "value_differs", rows=50, key="ddi_suite__b"
+    )
+
+    lines = report.still_with_analyst([first, second], {})
+    moments = report._review_moments(
+        [
+            _run(moments={"c1": EARLIER}, key="ddi_suite__a", view="v"),
+            _run(moments={"c1": Build(START, END, "j")}, key="ddi_suite__b", view="v"),
+        ]
+    )
+
+    assert len(lines) == 2
+    assert all(line.startswith("`c1` in `v` (value_differs)") for line in lines)
+    assert [m for m in moments if m.startswith("- c1 in v")] == [
+        "- c1 in v: 2026-10-24 06:00 to 2026-10-24 06:05 UTC",
+        "- c1 in v: 2026-10-27 06:00 to 2026-10-27 06:05 UTC",
+    ]

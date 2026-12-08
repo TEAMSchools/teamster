@@ -770,6 +770,13 @@ class Unsettled:
     lead: str = ""
     hidden: tuple[str, ...] = ()
     explained: bool = False
+    # The validation file's name, which groups items; `view` is what the owner
+    # reads. Empty reads as the view.
+    key: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.key:
+            object.__setattr__(self, "key", self.view)
 
 
 # A trace lead (`trace.ItemTrace.leads`): its step labels and counts. A label
@@ -847,9 +854,10 @@ def _buckets(items: list[Unsettled]) -> list[_Bucket]:
     by: dict[tuple[str, str, str], list[Unsettled]] = {}
     for u in items:
         what = f"{u.what}, explained, not decided" if u.explained else u.what
-        by.setdefault((u.view, u.comparison, what), []).append(u)
+        by.setdefault((u.key, u.comparison, what), []).append(u)
     out = []
-    for (view, comparison, what), us in by.items():
+    for (_, comparison, what), us in by.items():
+        view = us[0].view
         shown: dict[int, str] = {}
         totals = []
         for word in ("rows", "cells"):
@@ -1145,7 +1153,7 @@ def also_decided(
         for decisions, groups in _by_reason(by_group, owner=False):
             part, hidden = _group_part(run.view, decisions, groups)
             d = decisions[0]
-            add(("group", run.view, part, d.call), part, [], d, hidden)
+            add(("group", run.key, part, d.call), part, [], d, hidden)
         # A comparison decision is always deliberate: listed, never asked.
         whole: dict[str, tuple[Decision, list[Group]]] = {}
         for d, g in run.applied.quiet:
@@ -1153,7 +1161,7 @@ def also_decided(
                 whole.setdefault(d.id, (d, []))[1].append(g)
         for d, groups in whole.values():
             part, hidden = _comparison_part(run.view, groups)
-            add(("comparison", run.view, d.id), part, [], d, hidden)
+            add(("comparison", run.key, d.id), part, [], d, hidden)
         for decisions, diffs in _by_reason(run.applied.quiet_cells, owner=False):
             part = (
                 f"{', '.join(f'`{c.comparison_id}`' for c in diffs)} in "
@@ -1528,15 +1536,20 @@ def _review_moments(runs: list[RunResult]) -> list[str]:
     """When each comparison's rows were read: 1 line when they share a
     moment, else 1 per comparison, named with its view when there are
     several."""
-    by: dict[str, Build] = {}
+    # Keyed by validation file, so 2 files on one view keep their own lines.
+    by: dict[tuple[str, str], tuple[str, Build]] = {}
     for run in runs:
         if not run.moments:  # saved before each comparison kept its own
-            by[run.view] = run.moment
+            by[run.key, ""] = (run.view, run.moment)
         for cid, m in run.moments.items():
-            by[cid if len(runs) == 1 else f"{cid} in {run.view}"] = m
-    if len(set(by.values())) == 1:
-        return [f"Moment: {_span(next(iter(by.values())))}."]
-    return _moment_lines(by)
+            by[run.key, cid] = (
+                cid if len(runs) == 1 else f"{cid} in {run.view}",
+                m,
+            )
+    moments = {m for _, m in by.values()}
+    if len(moments) == 1:
+        return [f"Moment: {_span(next(iter(moments)))}."]
+    return ["Moments:", ""] + [f"- {label}: {_span(m)}" for label, m in by.values()]
 
 
 def _ended(text: str) -> str:

@@ -190,11 +190,14 @@ def ask_owner(
 
 def review_file(view_files: list[Path], configs: list[ViewConfig], domain: str) -> Path:
     """Where a review's questions JSON is kept: `reviews/` beside the first
-    validation file, named for the dashboard when every file's name shares one
-    prefix before `__` (a single file is its own prefix), else for the
-    domain."""
-    prefixes = {c.key.split("__")[0] for c in configs}
-    name = prefixes.pop() if len(prefixes) == 1 else _slug(domain)
+    validation file. A single file's review is named for its key; several
+    files' for the dashboard when every key shares one prefix before `__`,
+    else for the domain."""
+    if len(configs) == 1:
+        name = configs[0].key
+    else:
+        prefixes = {c.key.split("__")[0] for c in configs}
+        name = prefixes.pop() if len(prefixes) == 1 else _slug(domain)
     return Path(view_files[0]).parent / "reviews" / f"{name}.json"
 
 

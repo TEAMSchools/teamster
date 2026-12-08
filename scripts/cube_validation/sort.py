@@ -557,6 +557,7 @@ def unsettled(run: RunResult, loaded: dict) -> list[Unsettled]:
         lead = next((e for e in item.get("evidence", []) if e.startswith("lead: ")), "")
         common = {
             "view": run.view,
+            "key": run.key,
             "comparison": item.get("comparison", ""),
             "item": item["id"],
             "lead": lead,
