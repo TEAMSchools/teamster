@@ -555,6 +555,48 @@ test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS set, no ADC-fallback warning 
   }
 });
 
+// A `zz_` dev copy of dim_staff_cube_access is developer-writable, so nothing
+// the server reads at runtime may point identity reads at one. A stray
+// CUBE_ACCESS_DATASET (a leftover local dotenv line, or one set on a
+// deployment) must change nothing.
+test("resolveAccess: identity reads stay on kipptaf_marts even when CUBE_ACCESS_DATASET is set", async () => {
+  process.env.CUBE_ACCESS_DATASET = "zz_someone_kipptaf_marts";
+  process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
+  const queries = [];
+  const restoreBigQuery = stubBigQueryExports(({ query }) => {
+    queries.push(query);
+    return [[]];
+  });
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    const freshCube = freshCubeModule();
+    await freshCube.checkSqlAuth(
+      {},
+      "stray-override@apps.teamschools.org",
+      "x",
+    );
+    assert.ok(
+      queries.some((q) => q.includes("kipptaf_marts.dim_staff_cube_access")),
+    );
+    assert.deepEqual(
+      queries.filter((q) => q.includes("zz_")),
+      [],
+    );
+    assert.deepEqual(
+      warnLines.filter((l) => l.includes("cube_access_dataset")),
+      [],
+    );
+  } finally {
+    console.warn = original;
+    restoreBigQuery();
+    delete process.env.CUBE_ACCESS_DATASET;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
 // --- Admin-gated emulation, REST surface (#4526) ----------------------------
 
 test("checkAuth: an impersonator's act_as resolves the TARGET's context", async () => {

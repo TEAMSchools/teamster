@@ -5,42 +5,9 @@ const jwt = require("jsonwebtoken");
 // @cubejs-backend/server (not pinned in package.json, to avoid version skew).
 const { CubejsHandlerError } = require("@cubejs-backend/api-gateway");
 
+const identity = require("./identity");
+
 const groupCache = new Map(); // email → { ctx, expiresAt }
-
-// Which dataset the IDENTITY reads come from — the two dim_staff_cube_access
-// queries only. dim_locations and dim_staff_reporting_chain stay on prod: a dev
-// copy of the location universe would change every viewer's resolved
-// abbreviations and make a passing run untrustworthy for the opposite reason.
-// The gating rules live in access.resolveAccessDataset, which is unit-tested.
-const requestedAccessDataset = process.env.CUBE_ACCESS_DATASET;
-const hasDeploymentCredentials = Boolean(process.env.CUBEJS_DB_BQ_CREDENTIALS);
-const ACCESS_DATASET = access.resolveAccessDataset(
-  requestedAccessDataset,
-  hasDeploymentCredentials,
-);
-
-// Log both outcomes of a set override. An honored one redirects identity
-// resolution, which must be visible. An ignored one is safe, but silent it lets
-// a local run read prod while looking like it tested the dev copy.
-if (ACCESS_DATASET !== "kipptaf_marts") {
-  console.warn(
-    JSON.stringify({
-      event: "cube_access_dataset_override",
-      dataset: ACCESS_DATASET,
-      message:
-        "Identity reads are resolving against a dev copy of dim_staff_cube_access, not kipptaf_marts. Expected only on a local run.",
-    }),
-  );
-} else if (requestedAccessDataset) {
-  console.warn(
-    JSON.stringify({
-      event: "cube_access_dataset_ignored",
-      message: hasDeploymentCredentials
-        ? "CUBE_ACCESS_DATASET is set but CUBEJS_DB_BQ_CREDENTIALS is too, so identity reads stay on kipptaf_marts. Unset the credentials to use a dev copy locally."
-        : "CUBE_ACCESS_DATASET must match ^zz_[a-z0-9_]+$, so identity reads stay on kipptaf_marts.",
-    }),
-  );
-}
 
 // Global (not per-email) cache of the "universes" computeAllowedAbbreviations
 // / computeAllowedDepartmentGroups need: every location abbreviation+region
@@ -72,33 +39,16 @@ function nextMidnightEastern() {
 }
 
 // All pure access-resolution logic (buildGroups, buildSecurityContext, the
-// allow-list computations) lives in access.js (unit-tested). cube.js owns only
-// the BigQuery identity reads + cache below.
+// allow-list computations) lives in access.js, and the identity read lives in
+// identity.js (both unit-tested). cube.js owns the BigQuery client and the
+// caches below, and always reads the prod access table.
 
-// Fetches the domain-agnostic "universes" (all location abbreviations+regions,
-// all distinct department groups) that access.computeAllowedAbbreviations /
-// computeAllowedDepartmentGroups turn into per-viewer allow-lists. Cached
-// globally (not per-email) until next midnight ET.
+// The location and department universes, cached globally (not per-email)
+// until next midnight ET.
 async function loadUniverses(bq) {
   if (universeCache && universeCache.expiresAt > Date.now())
     return universeCache.data;
-  const [locs] = await bq.query({
-    query: "SELECT abbreviation, region_key FROM `kipptaf_marts.dim_locations`",
-  });
-  // A NULL department_group can't be in the universe, and `department_group IN
-  // (...)` never matches NULL — so a staff member with a NULL department_group
-  // is invisible to every remit-scoped PII policy (fail-closed). Zero such rows
-  // today; if that changes, backfill a sentinel group upstream.
-  const [deps] = await bq.query({
-    query: `SELECT DISTINCT department_group FROM \`${ACCESS_DATASET}.dim_staff_cube_access\` WHERE department_group IS NOT NULL`,
-  });
-  const data = {
-    locations: locs.map((r) => ({
-      abbreviation: r.abbreviation,
-      region_key: r.region_key,
-    })),
-    deptGroups: deps.map((r) => r.department_group),
-  };
+  const data = await identity.loadUniverses(bq, identity.PROD_ACCESS_DATASET);
   universeCache = { data, expiresAt: nextMidnightEastern() };
   return data;
 }
@@ -166,61 +116,12 @@ async function resolveAccess(email) {
       );
     }
     const bq = new BigQuery(bqOptions);
-    const [rows] = await bq.query({
-      query: `SELECT * FROM \`${ACCESS_DATASET}.dim_staff_cube_access\` WHERE google_email = @email ORDER BY staff_key LIMIT 1`,
-      params: { email },
-    });
-    const row = rows[0] ?? null;
-    let reporteeStaffKeys = [];
-    if (row?.staff_key) {
-      const [rc] = await bq.query({
-        query:
-          "SELECT reportee_staff_key FROM `kipptaf_marts.dim_staff_reporting_chain` WHERE manager_staff_key = @k",
-        params: { k: row.staff_key },
-      });
-      reporteeStaffKeys = rc.map((r) => r.reportee_staff_key);
-    }
     const universes = await loadUniverses(bq);
-    const baseStaffAbbreviations = access.computeAllowedAbbreviations(
-      row?.staff_location_scope,
-      row?.legal_entity_region_key,
-      row?.location_abbreviation,
-      universes.locations,
-    );
-    const baseStudentAbbreviations = access.computeAllowedAbbreviations(
-      row?.student_location_scope,
-      row?.legal_entity_region_key,
-      row?.location_abbreviation,
-      universes.locations,
-    );
-    // additional_location_grants (dim_staff_cube_access) is one struct per
-    // live individual-exception location grant, unioned in on top of the base
-    // scope once per axis — each grant carries its own includes_staff_data /
-    // includes_student_data, so the two axes widen independently. See
-    // access.js's unionAdditionalGrants / buildGroups docs.
-    const allowedAbbreviations = access.unionAdditionalGrants(
-      baseStaffAbbreviations,
-      row?.additional_location_grants,
-      universes.locations,
-      { axis: "staff" },
-    );
-    const allowedStudentAbbreviations = access.unionAdditionalGrants(
-      baseStudentAbbreviations,
-      row?.additional_location_grants,
-      universes.locations,
-      { axis: "student" },
-    );
-    const allowedDepartmentGroups = access.computeAllowedDepartmentGroups(
-      row?.staff_department_scope,
-      row?.department_group,
-      universes.deptGroups,
-    );
-    const ctx = access.buildSecurityContext(
-      row,
-      reporteeStaffKeys,
-      allowedAbbreviations,
-      allowedDepartmentGroups,
-      allowedStudentAbbreviations,
+    const ctx = await identity.resolveIdentity(
+      bq,
+      email,
+      universes,
+      identity.PROD_ACCESS_DATASET,
     );
     groupCache.set(email, { ctx, expiresAt: nextMidnightEastern() });
     return ctx;
