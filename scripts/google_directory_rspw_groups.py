@@ -126,7 +126,17 @@ def main() -> None:
                     },
                 },
             ).execute()
-            found = ci.groups().lookup(groupKey_id=email).execute()
+            # lookup returns 403 until the new group propagates
+            for attempt in range(12):
+                found = lookup_or_none(ci.groups().lookup(groupKey_id=email))
+                if found:
+                    break
+                print(
+                    f"  waiting for Cloud Identity to see the group ({attempt + 1}/12)"
+                )
+                time.sleep(10)
+            else:
+                raise SystemExit(f"Cloud Identity still cannot see {email} after 2 min")
         group_name = found["name"]  # groups/<id>
 
         for attempt in range(12):  # a new group takes a while to reach Directory
