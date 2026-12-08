@@ -1214,9 +1214,9 @@ def require_saved(
             within time travel.
     """
     moment = run.moment_of(comparison.id)
-    table = saved.table_id(cfg.view, moment, comparison.id)
+    table = saved.table_id(cfg.key, moment, comparison.id)
     want = saved.labels(
-        cfg.view,
+        cfg.key,
         moment,
         comparison.id,
         pipeline.checkpoint_fingerprint(

@@ -141,7 +141,7 @@ def _save(duck, wh, run, cfg=CFG):
     for c in cfg.comparisons:
         if c.rows is None:
             continue
-        table = saved.table_id(cfg.view, run.moment_of(c.id), c.id)
+        table = saved.table_id(cfg.key, run.moment_of(c.id), c.id)
         try:  # the rows the test's `row_sides` rebuilds, as `compare` reconciled them
             sides = pipeline.row_sides(
                 cfg, c, wh=wh, cube=None, build=run.moment_of(c.id), schools=set(),
@@ -155,7 +155,7 @@ def _save(duck, wh, run, cfg=CFG):
         ):
             duck.rows(statement)
         wh.labels[table] = saved.labels(
-            cfg.view,
+            cfg.key,
             run.moment_of(c.id),
             c.id,
             pipeline.checkpoint_fingerprint(c, run.fingerprints.get(c.id, {})),

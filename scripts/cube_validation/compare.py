@@ -463,9 +463,9 @@ def _execute(
                 cfg,
                 comparison,
                 plan.rows,
-                saved.table_sql(saved.table_id(cfg.view, build, comparison.id)),
+                saved.table_sql(saved.table_id(cfg.key, build, comparison.id)),
                 saved.labels(
-                    cfg.view,
+                    cfg.key,
                     build,
                     comparison.id,
                     checkpoint_fingerprint(comparison, plan.fingerprints),
