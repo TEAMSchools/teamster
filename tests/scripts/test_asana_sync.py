@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -805,46 +806,97 @@ def test_open_rows_under_a_work_issue_list_the_members_they_miss(
 D2 = "1213823922716099"
 
 
-def _verdicts(root, key, dashboard, members):
+def _verdicts(root, key, dashboard, members, view="v"):
     """A validator `verdicts.json` for one validation file."""
     p = root / key / "verdicts.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     body = {
         "key": key,
-        "view": "v",
+        "view": view,
         "asana_dashboard": dashboard,
         "members": {
-            f"v.{m}": {"verdict": v, "comparisons": ["c"]} for m, v in members.items()
+            f"{view}.{m}": {"verdict": v, "comparisons": ["c"]}
+            for m, v in members.items()
         },
     }
     p.write_text(json.dumps(body))
     return root
 
 
-def test_read_verdicts_unions_files_per_dashboard_and_a_fail_wins(mod, tmp_path):
+def _compared_since(root, key):
+    """A run `compare` saved after the file's verdicts were written."""
+    run = root / key / "2026-12-08T120000Z" / "run.json"
+    run.parent.mkdir(parents=True, exist_ok=True)
+    run.write_text("{}")
+    written = (root / key / "verdicts.json").stat().st_mtime
+    os.utime(run, (written + 60, written + 60))
+
+
+def test_read_verdicts_unions_files_per_dashboard_by_member_and_view(mod, tmp_path):
     _verdicts(tmp_path, "a", D, {"pct_proficient": "pass", "pct_tier": "pass"})
     _verdicts(tmp_path, "b", D, {"pct_tier": "fail", "n_students": "pass"})
+    _verdicts(tmp_path, "b2", D, {"pct_tier": "pass"}, view="w")
     _verdicts(tmp_path, "c", None, {"pct_tier": "pass"})
     (tmp_path / "d").mkdir()
     (tmp_path / "d" / "verdicts.json").write_text("not json")
 
-    by_dash, unlinked, malformed = mod.read_verdicts(tmp_path)
+    by_dash, unlinked, malformed, stale = mod.read_verdicts(tmp_path)
 
     assert by_dash == {
-        D: {"pct_proficient": "pass", "pct_tier": "fail", "n_students": "pass"}
+        D: {
+            "pct_proficient": {"v": "pass"},
+            "pct_tier": {"v": "fail", "w": "pass"},
+            "n_students": {"v": "pass"},
+        }
     }
     assert unlinked == ["c"]
     assert len(malformed) == 1 and "d/verdicts.json" in malformed[0]
+    assert stale == []
+
+
+def test_a_verdict_file_compared_since_its_sort_fails_every_member(mod, tmp_path):
+    _verdicts(tmp_path, "a", D, {"pct_proficient": "pass"})
+    _verdicts(tmp_path, "b", D, {"n_students": "pass"})
+    _compared_since(tmp_path, "a")
+
+    by_dash, _, _, stale = mod.read_verdicts(tmp_path)
+
+    assert by_dash == {
+        D: {"pct_proficient": {"v": "fail"}, "n_students": {"v": "pass"}}
+    }
+    assert stale == ["a"]
 
 
 def test_want_validated_needs_one_dashboard_covering_every_member_and_no_fail(mod):
-    by_dash = {D: {"a": "pass", "b": "pass"}, D2: {"a": "pass"}}
+    by_dash = {
+        D: {"a": {"v": "pass"}, "b": {"v": "pass"}},
+        D2: {"a": {"v": "pass"}},
+    }
     assert mod.want_validated({"a", "b"}, [D, D2], by_dash) == (True, [])
     # partial coverage: no one dashboard has a verdict for both
     assert mod.want_validated({"a", "b"}, [D2], by_dash) == (False, [])
     # a fail on any dashboard the row serves wins
-    by_dash[D2]["b"] = "fail"
+    by_dash[D2]["b"] = {"v": "fail"}
     assert mod.want_validated({"a", "b"}, [D, D2], by_dash) == (False, [(D2, ["b"])])
+
+
+def test_want_validated_reads_a_view_named_members_own_view(mod):
+    by_dash = {D: {"school": {"view_a": "pass", "view_b": "fail"}}}
+    # the row names the view whose comparison passed
+    assert mod.want_validated({"view_a.school"}, [D], by_dash) == (True, [])
+    # never another view's pass
+    assert mod.want_validated({"view_b.school"}, [D], by_dash) == (
+        False,
+        [(D, ["view_b.school"])],
+    )
+    # a bare name, or one naming a cube, needs every view's verdict to pass
+    assert mod.want_validated({"school"}, [D], by_dash) == (False, [(D, ["school"])])
+    assert mod.want_validated({"locations.school"}, [D], by_dash)[0] is False
+    by_dash[D]["school"]["view_b"] = "pass"
+    assert mod.want_validated({"locations.school"}, [D], by_dash) == (True, [])
+    # a verdict view with no verdict on the member does not cover it
+    by_dash[D]["grade"] = {"view_a": "pass"}
+    assert mod.want_validated({"view_b.grade"}, [D], by_dash) == (False, [])
 
 
 def _validated_writes(writes):
@@ -973,3 +1025,29 @@ def test_verdicts_without_a_path_stops(mod, monkeypatch):
     with pytest.raises(SystemExit, match="--verdicts"):
         mod.main(["--only", D, "--verdicts"])
     assert writes == []
+
+
+def test_a_file_compared_since_its_sort_removes_the_tag_and_is_reported(
+    mod, monkeypatch, tmp_path, capsys
+):
+    writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
+    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
+    _compared_since(root, "a")
+
+    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+
+    assert _validated_writes(writes) == ["[measure] % Proficient: remove 'validated'"]
+    section = capsys.readouterr().out.split("Stale verdict files")[1]
+    assert "a" in section.split("\n\n")[0].splitlines()[1]
+
+
+def test_with_no_verdict_file_naming_a_dashboard_the_step_is_skipped(
+    mod, monkeypatch, tmp_path, capsys
+):
+    writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
+    root = _verdicts(tmp_path / "cache", "a", None, {"pct_proficient": "fail"})
+
+    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+
+    assert _validated_writes(writes) == []
+    assert "no verdict file names a dashboard" in capsys.readouterr().out

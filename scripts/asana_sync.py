@@ -50,11 +50,13 @@ Each run:
   4. Tags every row `measure` or `dimension` (drops the duplicate workspace `measure` tag).
   5. Tags a row `validated` when the validator showed Cube matches every dashboard it serves, and removes the tag
      otherwise. It reads each `*/verdicts.json` under --verdicts <dir> (default VERDICTS_DIR, the validator's
-     cache): per Cube member, `pass` or `fail`, for the dashboard task its file names (`asana_dashboard`). A
-     row's dashboards are the dashboard it sits under (none for a table-task row) and each one its `Used by:`
-     line links; its members are the Cube members its notes name, as for step 2. It is validated when one of its
-     dashboards has a verdict for every member and none has a `fail` for any. A row naming no member is left
-     alone. With no verdict file that names a dashboard, the step is skipped and every tag stays, so a missing
+     cache): per Cube member and view, `pass` or `fail`, for the dashboard task its file names
+     (`asana_dashboard`). A file older than a run `compare` saved under its folder since is stale: each of its
+     members counts as `fail`. A row's dashboards are the dashboard it sits under (none for a table-task row) and
+     each one its `Used by:` line links; its members are the Cube members its notes name, as for step 2. A
+     member named by its view takes that view's verdict; a bare one, or one named by its cube, takes every view's.
+     It is validated when one of its dashboards has a verdict for every member and none has a `fail` for any. A
+     row naming no member is left alone. With no verdict file that names a dashboard, the step is skipped and every tag stays, so a missing
      cache never strips them. A file with no `asana_dashboard`, and one that cannot be read, is reported.
   6. Strips the tags in OLD_TAGS from every row.
 The report also lists each untagged task under a PR task that is not a work item: without a kind tag it drops
@@ -373,42 +375,69 @@ def used_by_gids(notes):
 
 
 def read_verdicts(root):
-    """(per dashboard gid {member: verdict}, keys of files naming no dashboard, unreadable files).
+    """(per dashboard gid {member part: {view: verdict}}, keys of files naming no dashboard, unreadable files,
+    keys of stale files).
 
-    Reads every `*/verdicts.json` under root. Members are compared by their member part (`member`), as liveness
-    compares them; across files on one dashboard a `fail` wins.
+    Reads every `<root>/<key>/verdicts.json`. A member is filed under its part (`member`) and the view its verdict
+    names; across files on one dashboard a `fail` wins. A file is stale when a `run.json` under its key's folder
+    is newer, the latest run as the validator picks it (by mtime): `compare` ran since the sort, and the verdicts
+    may not hold for it, so each of its members counts as `fail` until the next sort writes the file again.
     """
-    by_dash, unlinked, malformed = {}, [], []
+    by_dash, unlinked, malformed, stale = {}, [], [], []
     for path in sorted(Path(root).glob("*/verdicts.json")):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            found = [(member(n), v["verdict"]) for n, v in data["members"].items()]
-            if bad := sorted({v for _, v in found} - {"pass", "fail"}):
+            found = [
+                (n.rpartition(".")[0] or data.get("view"), member(n), v["verdict"])
+                for n, v in data["members"].items()
+            ]
+            if bad := sorted({v for *_, v in found} - {"pass", "fail"}):
                 raise ValueError(f"verdicts must be pass or fail, not {bad}")
             dash = data.get("asana_dashboard")
+            written = path.stat().st_mtime
+            newer = any(
+                r.stat().st_mtime > written for r in path.parent.glob("*/run.json")
+            )
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             malformed.append(f"{path} ({e})")
             continue
+        key = data.get("key") or path.parent.name
         if not dash:
-            unlinked.append(data.get("key") or path.parent.name)
+            unlinked.append(key)
             continue
+        if newer:
+            stale.append(key)
         got = by_dash.setdefault(str(dash), {})
-        for m, verdict in found:
-            if got.get(m) != "fail":
-                got[m] = verdict
-    return by_dash, unlinked, malformed
+        for view, m, verdict in found:
+            views = got.setdefault(m, {})
+            if views.get(view) != "fail":
+                views[view] = "fail" if newer else verdict
+    return by_dash, unlinked, malformed, stale
 
 
-def want_validated(members, dashboards, by_dash):
+def want_validated(names, dashboards, by_dash):
     """(whether the row is validated, [(dashboard gid, its failing members)]).
 
+    A member named `<view>.<member>`, where the view is one the verdicts name, takes that view's verdict only; a
+    bare name, or one naming a cube, takes every view's verdict on its member part, and fails if any fails.
     Validated when one dashboard has a verdict for every member and no dashboard has a `fail` for any.
     """
+    views = {v for parts in by_dash.values() for got in parts.values() for v in got}
+
+    def verdict(dashboard, name):
+        prefix, _, part = name.rpartition(".")
+        got = by_dash.get(dashboard, {}).get(part, {})
+        if prefix in views:
+            return got.get(prefix)
+        if not got:
+            return None
+        return "fail" if "fail" in got.values() else "pass"
+
     fails = []
     for d in sorted(dashboards):
-        if bad := sorted(m for m in members if by_dash.get(d, {}).get(m) == "fail"):
+        if bad := sorted(n for n in names if verdict(d, n) == "fail"):
             fails.append((d, bad))
-    covered = any(members <= by_dash.get(d, {}).keys() for d in dashboards)
+    covered = any(all(verdict(d, n) for n in names) for d in dashboards)
     return covered and not fails, fails
 
 
@@ -591,9 +620,7 @@ def sync_row(r, kind, parent=None, parent_blockers=(), dashboard=None):
     # 5. validated: Cube matches every dashboard the row serves
     if verdicts is not None and cube_named:
         dashboards = used_by_gids(notes) | ({dashboard} if dashboard else set())
-        ok, fails = want_validated(
-            {member(x) for x in cube_named}, dashboards, verdicts
-        )
+        ok, fails = want_validated(cube_named, dashboards, verdicts)
         if ok and validated_gid not in have:
             write(
                 f"{name}: add '{VALIDATED}'",
@@ -719,7 +746,9 @@ def main(argv):
     old_gid.update({gid: name for name in OLD_TAGS for gid in tags.get(name, [])})
 
     # ------------------------------------------------------------ 5. the validator's verdicts
-    by_dash, verdicts_unlinked, verdicts_malformed = read_verdicts(verdicts_dir)
+    by_dash, verdicts_unlinked, verdicts_malformed, verdicts_stale = read_verdicts(
+        verdicts_dir
+    )
     if by_dash:
         verdicts = by_dash
         validated_gid = (tags.get(VALIDATED) or [None])[0] or ensure_tag(VALIDATED)
@@ -897,6 +926,11 @@ def main(argv):
             "\nVerdict files with no asana_dashboard (add it to the validation file to count them):"
         )
         print("\n".join("  " + x for x in verdicts_unlinked))
+    if verdicts_stale:
+        print(
+            "\nStale verdict files: compared since the sort, so every member counts as a fail (run `sort`):"
+        )
+        print("\n".join("  " + x for x in verdicts_stale))
     if verdicts_malformed:
         print("\nUnreadable verdict files (skipped):")
         print("\n".join("  " + x for x in verdicts_malformed))
