@@ -31,12 +31,22 @@ Tools:
 """
 
 import asyncio
+import contextlib
+import functools
 import hashlib
 import json
+import math
 import os
+import re
+import sys
 import time
-from collections.abc import AsyncIterator
+import uuid
+import zoneinfo
+from collections.abc import AsyncGenerator, AsyncIterator, Iterator
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +75,9 @@ TOKEN_TTL_SECONDS = 5 * 60
 # explicitly asks for another timezone.
 DEFAULT_QUERY_TIMEZONE = "UTC"
 
+# Deploy sets SERVER_SHA to the commit; stdio dev runs log "local".
+SERVER_SHA = os.environ.get("SERVER_SHA", "").strip() or "local"
+
 TRANSPORT_STDIO = "stdio"
 TRANSPORT_HTTP = "http"
 VALID_TRANSPORTS = frozenset({TRANSPORT_STDIO, TRANSPORT_HTTP})
@@ -78,6 +91,11 @@ class UserEmailPrompt(BaseModel):
             "context; Cube resolves your access from it."
         )
     )
+
+
+class CubeTimeoutError(ToolError):
+    """A Cube call passed the tool's deadline. Its own type so the call record
+    can tell a timeout from any other `ToolError`."""
 
 
 class MissingUserEmailError(ToolError):
@@ -273,30 +291,47 @@ async def _request(
     the caller."""
     if client is None:
         raise RuntimeError("_request called before the server lifespan started")
+    call = _current_call.get()
     headers = {"Authorization": _mint_token(email)}
-    # One budget for the whole call, polling included: httpx's timeout is per
-    # read, so a slow stream or a late retry could otherwise pass 60s.
+    if call is not None:
+        # Cube stamps this onto the BigQuery job as the `cube_request_id`
+        # label, which joins a call record to its job's cost and SQL.
+        headers["x-request-id"] = call.cube_request_id
+    started = time.monotonic()
     try:
-        async with asyncio.timeout(TIMEOUT_SECONDS):
-            while True:
-                response = await client.request(method, path, headers=headers, **kwargs)
-                if response.status_code >= 400:
-                    raise ToolError(
-                        f"Cube {method} {path} {response.status_code}: {response.text}"
+        # One budget for the whole call, polling included: httpx's timeout is
+        # per read, so a slow stream or a late retry could otherwise pass 60s.
+        try:
+            async with asyncio.timeout(TIMEOUT_SECONDS):
+                while True:
+                    response = await client.request(
+                        method, path, headers=headers, **kwargs
                     )
-                if raw:
-                    return response.text
-                body = response.json()
-                if (
-                    poll
-                    and isinstance(body, dict)
-                    and body.get("error") == "Continue wait"
-                ):
-                    await asyncio.sleep(1)
-                    continue
-                return body
-    except TimeoutError:
-        raise ToolError(_deadline_message(method, path, poll)) from None
+                    if response.status_code >= 400:
+                        if call is not None:
+                            call.http_status = response.status_code
+                        raise ToolError(
+                            f"Cube {method} {path} {response.status_code}: "
+                            f"{response.text}"
+                        )
+                    if raw:
+                        return response.text
+                    body = response.json()
+                    if (
+                        poll
+                        and isinstance(body, dict)
+                        and body.get("error") == "Continue wait"
+                    ):
+                        await asyncio.sleep(1)
+                        continue
+                    return body
+        except TimeoutError:
+            raise CubeTimeoutError(_deadline_message(method, path, poll)) from None
+    finally:
+        if call is not None:
+            # Time in Cube requests only: a cached `meta` logs 0, and
+            # elicitation and polling sleeps outside `_request` do not count.
+            call.latency_ms += (time.monotonic() - started) * 1000
 
 
 def _deadline_message(method: str, path: str, poll: bool) -> str:
@@ -311,6 +346,672 @@ def _with_default_timezone(query: dict[str, Any]) -> dict[str, Any]:
     if query.get("timezone"):
         return query
     return {**query, "timezone": DEFAULT_QUERY_TIMEZONE}
+
+
+# Call record: 2 JSON lines per tool call, written to stderr for Cloud Logging.
+# The call line holds no free text, so it is safe to keep long. The text line
+# holds what staff typed and what Cube echoed back, and is kept for 30 days.
+# Design and the sinks that route them to BigQuery: Refs #5613.
+CALL_RECORD_TEXT_LIMIT = 10_000
+
+
+def _clip(text: str | None) -> str | None:
+    """Cut a text field so 1 record stays far under Cloud Logging's 256 KB
+    entry limit."""
+    if text is None:
+        return None
+    return text[:CALL_RECORD_TEXT_LIMIT]
+
+
+def _resolve_session_id(raw: str | None) -> tuple[str, bool]:
+    """Return `(session_id, minted)`. A value that is not a UUID is replaced
+    and never echoed, so free text a model passes here never reaches the log."""
+    with contextlib.suppress(ValueError):
+        return str(uuid.UUID((raw or "").strip())), False
+    return str(uuid.uuid4()), True
+
+
+def _filter_members(filters: Any) -> Iterator[str]:
+    """Yield the member of every filter, walking nested `and`/`or` groups.
+    Filter values are never read."""
+    if not isinstance(filters, list):
+        return
+    for item in filters:
+        if not isinstance(item, dict):
+            continue
+        for group in ("and", "or"):
+            yield from _filter_members(item.get(group))
+        member = item.get("member") or item.get("dimension")
+        if isinstance(member, str):
+            yield member
+
+
+def _members_referenced(query: dict[str, Any]) -> list[str]:
+    """Every member a Cube query names, sorted and unique. Names only."""
+    members: set[str] = set()
+    # Cube rejects a non-list member field, but its call still needs a record:
+    # skip the field rather than iterate a string or raise on a number.
+    for key in ("measures", "dimensions", "segments"):
+        values = query.get(key)
+        if isinstance(values, list):
+            members.update(m for m in values if isinstance(m, str))
+    time_dimensions = query.get("timeDimensions")
+    for time_dimension in time_dimensions if isinstance(time_dimensions, list) else []:
+        if isinstance(time_dimension, dict) and isinstance(
+            time_dimension.get("dimension"), str
+        ):
+            members.add(time_dimension["dimension"])
+    members.update(_filter_members(query.get("filters")))
+    order = query.get("order")
+    if isinstance(order, dict):
+        members.update(k for k in order if isinstance(k, str))
+    elif isinstance(order, list):
+        members.update(
+            pair[0]
+            for pair in order
+            if isinstance(pair, (list, tuple)) and pair and isinstance(pair[0], str)
+        )
+    # Names only: a free string in a member slot can embed a literal.
+    return sorted(m for m in members if _MEMBER_NAME.fullmatch(m))
+
+
+def _views_referenced(members: list[str]) -> list[str]:
+    return sorted({m.split(".", 1)[0] for m in members})
+
+
+def _load_summary(payload: dict[str, Any]) -> dict[str, Any]:
+    """Pull the pre-aggregation and size fields out of a `/v1/load` response.
+    A multi-query response (`results`) is summarized across its parts: served
+    by a pre-aggregation only if every part was, refreshed as of its stalest
+    part. Rows are counted, never copied."""
+    results = payload.get("results")
+    parts = (
+        [r for r in results if isinstance(r, dict)]
+        if isinstance(results, list)
+        else [payload]
+    )
+    externals = [p["external"] for p in parts if isinstance(p.get("external"), bool)]
+    used: set[str] = set()
+    for part in parts:
+        entries = part.get("usedPreAggregations")
+        if not isinstance(entries, dict):
+            continue
+        for table_name, info in entries.items():
+            # The id is stable; the table name carries a hash that changes on
+            # every rebuild.
+            pre_aggregation_id = (
+                info.get("preAggregationId") if isinstance(info, dict) else None
+            )
+            used.add(
+                pre_aggregation_id
+                if isinstance(pre_aggregation_id, str)
+                else table_name
+            )
+    refresh_times = [
+        p["lastRefreshTime"] for p in parts if isinstance(p.get("lastRefreshTime"), str)
+    ]
+    row_sets = [
+        rows for p in parts if (rows := _result_rows(p.get("data"))) is not None
+    ]
+    return {
+        "external": all(externals) if externals else None,
+        "used_pre_aggregations": sorted(used),
+        "last_refresh_time": min(refresh_times) if refresh_times else None,
+        # Every `responseFormat`: compact and columnar `data` is a dict.
+        # None when no part carries recognizable data.
+        "row_count": (sum(len(rows) for rows in row_sets) if row_sets else None),
+    }
+
+
+CALL_RECORD_EVENT = "cube_mcp_call"
+CALL_TEXT_EVENT = "cube_mcp_call_text"
+# The only keys each line may carry, in order. A test pins the logged keys to
+# these tuples, so widening a payload is a deliberate edit here, matched in the
+# dbt staging model's contract.
+CALL_RECORD_FIELDS: tuple[str, ...] = (
+    "cube_request_id",
+    "ts",
+    "tool",
+    "session_id",
+    "session_id_minted",
+    "email",
+    "client",
+    "has_question",
+    "views_referenced",
+    "members_referenced",
+    "query_shape",
+    "outcome",
+    "error_type",
+    "external",
+    "used_pre_aggregations",
+    "last_refresh_time",
+    "row_count",
+    "response_bytes",
+    "latency_ms",
+    "server_sha",
+)
+CALL_TEXT_FIELDS: tuple[str, ...] = (
+    "cube_request_id",
+    "ts",
+    "tool",
+    "session_id",
+    "question",
+    "assumptions",
+    "query_json",
+    "error_message",
+)
+
+
+def _response_bytes(result: Any) -> int | None:
+    """Approximate size of the payload the tool returns: its `json.dumps`
+    length. `None` when it cannot be serialized, so recording never fails a
+    call."""
+    try:
+        return len(json.dumps(result, default=str).encode("utf-8"))
+    except Exception:
+        return None
+
+
+def _utc_now() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _client_user_agent(ctx: Context) -> str | None:
+    """The calling client's User-Agent, or None on stdio or outside a request."""
+    with contextlib.suppress(Exception):
+        headers = ctx.headers
+        value = headers.get("user-agent") if headers is not None else None
+        if isinstance(value, str):
+            return value
+    return None
+
+
+MASKED_VALUE = "[masked]"
+MASKED_KEYS = "[masked_keys]"
+
+
+def _pii_free_members(email: str | None) -> frozenset[str]:
+    """Members the in-memory full catalog tags `contains_pii: false`. Never
+    fetches `/meta` and never raises: with no fresh catalog, nothing is trusted,
+    so every filter value is masked."""
+    try:
+        if email is None:
+            return frozenset()
+        # Memory only: the logging path never reads the cache file, so an
+        # expired catalog costs no disk read per call.
+        hit = _meta_memory_cache.get((email, "all"))
+        if hit is None or hit[0] <= int(time.time()):
+            return frozenset()
+        catalog = hit[1]
+        if not isinstance(catalog, dict):
+            return frozenset()
+        free: set[str] = set()
+        for cube in catalog.get("cubes") or []:
+            for kind in ("measures", "dimensions", "segments"):
+                for member in cube.get(kind) or []:
+                    meta = member.get("meta")
+                    # Only a boolean False is a clearance: "false" or 0 stays masked.
+                    if (
+                        isinstance(meta, dict)
+                        and meta.get("contains_pii", meta.get("containsPii")) is False
+                    ):
+                        free.add(member["name"])
+        return frozenset(free)
+    except Exception:
+        return frozenset()
+
+
+_VIEW_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_MEMBER_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+){1,2}$")
+_FILTER_OPERATORS = frozenset(
+    {
+        "equals",
+        "notEquals",
+        "in",
+        "notIn",
+        "contains",
+        "notContains",
+        "startsWith",
+        "notStartsWith",
+        "endsWith",
+        "notEndsWith",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "set",
+        "notSet",
+        "inDateRange",
+        "notInDateRange",
+        "onTheDate",
+        "beforeDate",
+        "beforeOrOnDate",
+        "afterDate",
+        "afterOrOnDate",
+        "measureFilter",
+    }
+)
+_GRANULARITIES = frozenset(
+    {"second", "minute", "hour", "day", "week", "month", "quarter", "year"}
+)
+_RESPONSE_FORMATS = frozenset({"default", "compact", "columnar"})
+_CACHE_MODES = frozenset(
+    {"stale-if-slow", "stale-while-revalidate", "must-revalidate", "no-cache"}
+)
+# A longer `values` list is logged as a count. This bounds how many values are
+# logged, not their bytes: a few very long strings still pass.
+_MAX_LOGGED_VALUES = 100
+# Cloud Logging drops an entry over 256 KB, and the loss is silent. A shape this
+# large is logged fully masked instead.
+_MAX_QUERY_SHAPE_CHARS = 50_000
+
+
+@functools.cache
+def _timezones() -> frozenset[str]:
+    return frozenset(zoneinfo.available_timezones())
+
+
+# Every slot below keeps a value only when it has a fixed shape or vocabulary:
+# the long-lived line gives up detail rather than risk a literal. The 30-day
+# text line keeps the raw query for diagnostics.
+
+
+def _mask_values(values: Any) -> Any:
+    if isinstance(values, list):
+        return [MASKED_VALUE] * len(values)
+    return MASKED_VALUE
+
+
+def _name_or_masked(value: Any) -> Any:
+    if isinstance(value, str) and _MEMBER_NAME.fullmatch(value):
+        return value
+    return MASKED_VALUE
+
+
+def _choice_or_masked(value: Any, choices: frozenset[str]) -> Any:
+    if isinstance(value, str) and value in choices:
+        return value
+    return MASKED_VALUE
+
+
+def _members_or_masked(value: Any) -> Any:
+    """A member list keeps well-formed names; a member-expression object or a
+    free string can embed a literal, so any other entry is replaced."""
+    if not isinstance(value, list):
+        return MASKED_VALUE
+    return [_name_or_masked(entry) for entry in value]
+
+
+def _order_or_masked(value: Any) -> Any:
+    directions = ("asc", "desc")
+    if isinstance(value, dict):
+        out: dict[str, Any] = {}
+        dropped = 0
+        for key, item in value.items():
+            if isinstance(key, str) and _MEMBER_NAME.fullmatch(key):
+                out[key] = item if item in directions else MASKED_VALUE
+            else:
+                dropped += 1
+        if dropped:
+            out[MASKED_KEYS] = dropped
+        return out
+    if isinstance(value, list):
+        return [
+            entry
+            if isinstance(entry, list)
+            and len(entry) == 2
+            and isinstance(entry[0], str)
+            and _MEMBER_NAME.fullmatch(entry[0])
+            and entry[1] in directions
+            else MASKED_VALUE
+            for entry in value
+        ]
+    return MASKED_VALUE
+
+
+def _int_or_masked(value: Any) -> Any:
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return MASKED_VALUE
+
+
+def _bool_or_masked(value: Any) -> Any:
+    return value if isinstance(value, bool) else MASKED_VALUE
+
+
+def _cleared(names: list[Any], keep: frozenset[str]) -> bool:
+    """True when the node names at least one member and every one it names is a
+    well-formed string the catalog tags `contains_pii: false`."""
+    return bool(names) and all(
+        isinstance(name, str) and _MEMBER_NAME.fullmatch(name) and name in keep
+        for name in names
+    )
+
+
+_SCALARS = (str, int, float, bool, type(None))
+
+
+def _is_scalar(value: Any) -> bool:
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    return isinstance(value, _SCALARS)
+
+
+def _cleared_values(values: Any) -> Any:
+    if not isinstance(values, list):
+        return MASKED_VALUE
+    return [v if _is_scalar(v) else MASKED_VALUE for v in values]
+
+
+def _date_range_or_masked(value: Any) -> Any:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return value
+    return MASKED_VALUE
+
+
+def _compare_range_or_masked(value: Any) -> Any:
+    if isinstance(value, list) and all(
+        isinstance(v, str)
+        or (isinstance(v, list) and all(isinstance(w, str) for w in v))
+        for v in value
+    ):
+        return value
+    return MASKED_VALUE
+
+
+def _mask_filter(node: Any, keep: frozenset[str]) -> Any:
+    """Allowlist a filter node: `member`/`dimension` names, `operator`,
+    `and`/`or` and tag-cleared `values` survive; other keys are dropped and
+    counted."""
+    if not isinstance(node, dict):
+        return MASKED_VALUE
+    cleared = _cleared([node[k] for k in ("member", "dimension") if k in node], keep)
+    out: dict[str, Any] = {}
+    dropped = 0
+    for key, value in node.items():
+        if key in ("and", "or"):
+            out[key] = (
+                [_mask_filter(child, keep) for child in value]
+                if isinstance(value, list)
+                else MASKED_VALUE
+            )
+        elif key in ("member", "dimension"):
+            out[key] = _name_or_masked(value)
+        elif key == "operator":
+            out[key] = _choice_or_masked(value, _FILTER_OPERATORS)
+        elif key == "values":
+            if isinstance(value, list) and len(value) > _MAX_LOGGED_VALUES:
+                out[key] = f"[{len(value)} values]"
+            else:
+                out[key] = _cleared_values(value) if cleared else _mask_values(value)
+        else:
+            dropped += 1
+    if dropped:
+        out[MASKED_KEYS] = dropped
+    return out
+
+
+def _mask_time_dimension(entry: Any, keep: frozenset[str]) -> Any:
+    if not isinstance(entry, dict):
+        return MASKED_VALUE
+    cleared = _cleared([entry.get("dimension")], keep)
+    out: dict[str, Any] = {}
+    dropped = 0
+    for key, value in entry.items():
+        if key == "dimension":
+            out[key] = _name_or_masked(value)
+        elif key == "granularity":
+            out[key] = _choice_or_masked(value, _GRANULARITIES)
+        elif key == "dateRange":
+            out[key] = _date_range_or_masked(value) if cleared else MASKED_VALUE
+        elif key == "compareDateRange":
+            out[key] = _compare_range_or_masked(value) if cleared else MASKED_VALUE
+        else:
+            dropped += 1
+    if dropped:
+        out[MASKED_KEYS] = dropped
+    return out
+
+
+def _query_shape(query: dict[str, Any] | None, keep: frozenset[str]) -> str | None:
+    """The query as JSON for the long-lived line, built from an allowlist of
+    Cube query keys and value shapes. Filter values and date ranges survive only
+    for members Cube's catalog clears; unlisted keys are dropped and counted.
+    Never raises: on a failure it returns a fully masked shape."""
+    if query is None:
+        return None
+    try:
+        if not isinstance(query, dict):
+            return json.dumps(MASKED_VALUE)
+        shape: dict[str, Any] = {}
+        dropped = 0
+        for key, value in query.items():
+            if key in ("measures", "dimensions", "segments"):
+                shape[key] = _members_or_masked(value)
+            elif key == "order":
+                shape[key] = _order_or_masked(value)
+            elif key in ("limit", "offset"):
+                shape[key] = _int_or_masked(value)
+            elif key in ("total", "ungrouped", "renewQuery"):
+                shape[key] = _bool_or_masked(value)
+            elif key == "timezone":
+                shape[key] = _choice_or_masked(value, _timezones())
+            elif key == "responseFormat":
+                shape[key] = _choice_or_masked(value, _RESPONSE_FORMATS)
+            elif key == "cacheMode":
+                shape[key] = _choice_or_masked(value, _CACHE_MODES)
+            elif key == "filters":
+                shape[key] = (
+                    [_mask_filter(f, keep) for f in value]
+                    if isinstance(value, list)
+                    else MASKED_VALUE
+                )
+            elif key == "timeDimensions":
+                shape[key] = (
+                    [_mask_time_dimension(e, keep) for e in value]
+                    if isinstance(value, list)
+                    else MASKED_VALUE
+                )
+            else:
+                dropped += 1
+        if dropped:
+            shape[MASKED_KEYS] = dropped
+        shape_json = json.dumps(shape, sort_keys=True, default=str, allow_nan=False)
+        if len(shape_json) > _MAX_QUERY_SHAPE_CHARS:
+            return json.dumps({"query_shape": MASKED_VALUE})
+        return shape_json
+    except Exception:
+        return json.dumps({"query_shape": MASKED_VALUE})
+
+
+@dataclass
+class _CallRecord:
+    """What 1 tool call did. Never holds response rows: `result` is read for
+    counts and pre-aggregation fields only, in `call_row()`."""
+
+    tool: str
+    session_id: str
+    session_id_minted: bool
+    question: str | None = None
+    assumptions: str | None = None
+    query: dict[str, Any] | None = None
+    query_text: str | None = None
+    views: list[str] | None = None
+    cube_request_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    ts: str = field(default_factory=_utc_now)
+    email: str | None = None
+    client: str | None = None
+    result: dict[str, Any] | None = None
+    error: str | None = None
+    error_type: str | None = None
+    http_status: int | None = None
+    response_bytes: int | None = None
+    latency_ms: float = 0.0
+
+    def call_row(self) -> dict[str, Any]:
+        """The long-lived line: no free text. Empty arrays become null,
+        because the BigQuery sink cannot type a column from an empty array."""
+        members = _members_referenced(self.query) if self.query is not None else []
+        views = (
+            _views_referenced(members)
+            if self.query is not None
+            else sorted(
+                v
+                for v in self.views or []
+                if isinstance(v, str) and _VIEW_NAME.fullmatch(v)
+            )
+        )
+        summary: dict[str, Any] = (
+            _load_summary(self.result)
+            if self.tool in ("load", "cubesql") and self.result is not None
+            else {}
+        )
+        if self.error is not None:
+            outcome = "error"
+        elif (
+            self.tool == "load"
+            and self.result is not None
+            and self.query is not None
+            and _is_empty_load(self.result, self.query)
+        ):
+            outcome = "empty"
+        elif self.tool == "cubesql" and summary.get("row_count") == 0:
+            outcome = "empty"
+        else:
+            outcome = "ok"
+        row = {
+            "cube_request_id": self.cube_request_id,
+            "ts": self.ts,
+            "tool": self.tool,
+            "session_id": self.session_id,
+            "session_id_minted": self.session_id_minted,
+            "email": self.email,
+            "client": _clip(self.client),
+            "has_question": bool(self.question and self.question.strip()),
+            "views_referenced": views or None,
+            "members_referenced": members or None,
+            "query_shape": _query_shape(self.query, _pii_free_members(self.email)),
+            "outcome": outcome,
+            "error_type": self.error_type,
+            "external": summary.get("external"),
+            "used_pre_aggregations": summary.get("used_pre_aggregations") or None,
+            "last_refresh_time": summary.get("last_refresh_time"),
+            "row_count": summary.get("row_count"),
+            "response_bytes": self.response_bytes,
+            "latency_ms": round(self.latency_ms),
+            "server_sha": SERVER_SHA,
+        }
+        return {key: row[key] for key in CALL_RECORD_FIELDS}
+
+    def text_row(self) -> dict[str, Any]:
+        """The 30-day line: what staff typed and what Cube echoed back."""
+        if self.query_text is not None:
+            query_json = _clip(self.query_text)
+        elif self.query is not None:
+            query_json = _clip(
+                json.dumps(self.query, sort_keys=True, default=str, ensure_ascii=False)
+            )
+        else:
+            query_json = None
+        row = {
+            "cube_request_id": self.cube_request_id,
+            "ts": self.ts,
+            "tool": self.tool,
+            "session_id": self.session_id,
+            "question": _clip(self.question),
+            "assumptions": _clip(self.assumptions),
+            "query_json": query_json,
+            "error_message": _clip(self.error),
+        }
+        return {key: row[key] for key in CALL_TEXT_FIELDS}
+
+
+def _emit_call_record(record: _CallRecord) -> None:
+    """Write the call line, then the text line, to stderr as JSON lines. Cloud
+    Run ships them to Cloud Logging as `jsonPayload`; stdout is the MCP
+    transport in stdio mode. Cloud Run moves `severity` onto the log entry
+    itself. Each line fails on its own, and a failure never reaches the tool's
+    caller."""
+
+    def write(event: str, row: dict[str, Any]) -> None:
+        line = {"event": event, "severity": "INFO", **row}
+        print(
+            json.dumps(line, default=str, ensure_ascii=False),
+            file=sys.stderr,
+            flush=True,
+        )
+
+    try:
+        call_row = record.call_row()
+    except Exception as exc:
+        # Keep a row for the join with the text line. Every key is in
+        # CALL_RECORD_FIELDS with the type the full line gives it.
+        call_row = {
+            "cube_request_id": record.cube_request_id,
+            "ts": record.ts,
+            "tool": record.tool,
+            "session_id": record.session_id,
+            "outcome": "log_error",
+            "error_type": type(exc).__name__,
+            "server_sha": SERVER_SHA,
+        }
+    with contextlib.suppress(Exception):
+        write(CALL_RECORD_EVENT, call_row)
+    with contextlib.suppress(Exception):
+        write(CALL_TEXT_EVENT, record.text_row())
+
+
+# The record of the tool call in progress, so `_request` can tag Cube requests
+# with its id and add its latency without threading it through every helper.
+_current_call: ContextVar[_CallRecord | None] = ContextVar(
+    "_current_call", default=None
+)
+
+
+@asynccontextmanager
+async def _recorded(
+    ctx: Context,
+    tool: str,
+    *,
+    session_id: str | None,
+    question: str | None = None,
+    assumptions: str | None = None,
+    query: dict[str, Any] | None = None,
+    views: list[str] | None = None,
+) -> AsyncGenerator[_CallRecord]:
+    """Record 1 tool call: yield its `_CallRecord`, then write it on the way
+    out, success or failure. An exception is noted and re-raised unchanged."""
+    resolved_session_id, minted = _resolve_session_id(session_id)
+    record = _CallRecord(
+        tool=tool,
+        session_id=resolved_session_id,
+        session_id_minted=minted,
+        question=question,
+        assumptions=assumptions,
+        query=query,
+        views=views,
+        client=_client_user_agent(ctx),
+    )
+    token = _current_call.set(record)
+    try:
+        yield record
+    except BaseException as exc:
+        # A client disconnect or client-side timeout cancels the call with a
+        # message that embeds a memory address; a fixed one keeps it countable.
+        if isinstance(exc, asyncio.CancelledError):
+            record.error = "cancelled"
+            record.error_type = "CancelledError"
+        else:
+            record.error = str(exc) or type(exc).__name__
+            record.error_type = type(exc).__name__
+            if record.http_status is not None:
+                record.error_type += f":{record.http_status}"
+        raise
+    finally:
+        _current_call.reset(token)
+        _emit_call_record(record)
 
 
 EMPTY_RESULT_NOTE = (
@@ -363,16 +1064,11 @@ def _result_rows(data: Any) -> list[Any] | None:
     return None
 
 
-def _with_empty_result_note(
-    payload: dict[str, Any], query: dict[str, Any]
-) -> dict[str, Any]:
-    """Add a note to an empty load result, so a zero is not read as "no data
-    exists". Empty is no rows, or, for a `query` with no grouping, the single
-    all-null-or-zero row Cube returns instead. A multi-query response
-    (`results`, e.g. compareDateRange) gets the note on each empty result. Any
-    other payload (rows, errors, no data key) is returned unchanged."""
+def _is_empty_result(payload: dict[str, Any], query: dict[str, Any]) -> bool:
+    """No rows, or, for a `query` with no grouping, the single
+    all-null-or-zero row Cube returns for an empty slice instead."""
     rows = _result_rows(payload.get("data"))
-    if rows is not None and (
+    return rows is not None and (
         not rows
         or (
             len(rows) == 1
@@ -382,7 +1078,28 @@ def _with_empty_result_note(
                 for v in (rows[0].values() if isinstance(rows[0], dict) else rows[0])
             )
         )
-    ):
+    )
+
+
+def _is_empty_load(payload: dict[str, Any], query: dict[str, Any]) -> bool:
+    """The call record's empty test: a multi-query response (`results`, e.g.
+    compareDateRange) is empty only when every part is."""
+    results = payload.get("results")
+    if isinstance(results, list):
+        return all(
+            _is_empty_result(part, query) for part in results if isinstance(part, dict)
+        )
+    return _is_empty_result(payload, query)
+
+
+def _with_empty_result_note(
+    payload: dict[str, Any], query: dict[str, Any]
+) -> dict[str, Any]:
+    """Add a note to an empty load result, so a zero is not read as "no data
+    exists". Empty is what `_is_empty_result` says. A multi-query response
+    (`results`, e.g. compareDateRange) gets the note on each empty result. Any
+    other payload (rows, errors, no data key) is returned unchanged."""
+    if _is_empty_result(payload, query):
         return {**payload, "note": EMPTY_RESULT_NOTE}
     results = payload.get("results")
     if isinstance(results, list):
@@ -466,11 +1183,36 @@ async def _fetch_full_meta(email: str, force_refresh: bool) -> dict[str, Any]:
     return payload
 
 
+async def _meta_payload(
+    email: str, views: list[str] | None, force_refresh: bool
+) -> dict[str, Any]:
+    """The `meta` catalog for `email`, filtered to `views` when given, served
+    from cache when fresh."""
+    scope = _meta_scope_key(views)
+    if scope == "all":
+        return await _fetch_full_meta(email, force_refresh)
+
+    cached = _read_meta_cache(email, scope, force_refresh)
+    if cached is not None:
+        return cached
+    full_payload = await _fetch_full_meta(email, force_refresh)
+    wanted = set(views or [])
+    payload = {
+        **full_payload,
+        "cubes": [
+            dict(c) for c in full_payload.get("cubes", []) if c.get("name") in wanted
+        ],
+    }
+    _write_meta_cache(email, scope, payload)
+    return payload
+
+
 @mcp.tool()
 async def meta(
     ctx: Context,
     views: list[str] | None = None,
     force_refresh: bool = False,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
     """Discover available KIPP TEAM & Family data: students, attendance, grades,
     assessments, enrollment, demographics, staff, schools, regions, terms.
@@ -529,29 +1271,28 @@ async def meta(
     the full catalog's cached fetch to build its filtered result. Pass
     `force_refresh=True` after a model deploy. Refresh before concluding a member
     is missing.
-    """
-    email = await _get_user_email(ctx)
-    scope = _meta_scope_key(views)
-    if scope == "all":
-        return await _fetch_full_meta(email, force_refresh)
 
-    cached = _read_meta_cache(email, scope, force_refresh)
-    if cached is not None:
-        return cached
-    full_payload = await _fetch_full_meta(email, force_refresh)
-    wanted = set(views or [])
-    payload = {
-        **full_payload,
-        "cubes": [
-            dict(c) for c in full_payload.get("cubes", []) if c.get("name") in wanted
-        ],
-    }
-    _write_meta_cache(email, scope, payload)
-    return payload
+    Every call is recorded for the data team. This response carries a
+    `session_id`; pass it as `session_id` on every later cube call in this
+    conversation.
+    """
+    async with _recorded(ctx, "meta", session_id=session_id, views=views) as record:
+        record.email = await _get_user_email(ctx)
+        payload = await _meta_payload(record.email, views, force_refresh)
+        # A copy: the cached payload is shared by every caller for an hour.
+        out = {**payload, "session_id": record.session_id}
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 @mcp.tool()
-async def load(ctx: Context, query: dict[str, Any]) -> dict[str, Any]:
+async def load(
+    ctx: Context,
+    query: dict[str, Any],
+    question: str | None = None,
+    session_id: str | None = None,
+    assumptions: str | None = None,
+) -> dict[str, Any]:
     """Answer analytics questions about KIPP TEAM & Family — student
     attendance, grades, GPA, assessments, enrollment, demographics, discipline,
     staff rosters, school and regional metrics, KPIs, year-over-year trends.
@@ -666,16 +1407,34 @@ async def load(ctx: Context, query: dict[str, Any]) -> dict[str, Any]:
 
     Queries default to timezone UTC (mart dates are date-grain UTC); pass an
     explicit `timezone` only when wall-clock conversion is intended.
+
+    Every call is recorded for the data team, never with the result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every
+    call made for it. If an earlier cube response in this conversation gave you
+    a `session_id`, pass it. Pass `assumptions`: the interpretive choices you
+    made turning the question into this query.
     """
-    email = await _get_user_email(ctx)
-    result = await _request(
-        "POST",
-        "/load",
-        json={"query": _with_default_timezone(query)},
-        email=email,
-        poll=True,
-    )
-    return _with_empty_result_note(result, query)
+    sent = _with_default_timezone(query)
+    async with _recorded(
+        ctx,
+        "load",
+        session_id=session_id,
+        question=question,
+        assumptions=assumptions,
+        query=sent,
+    ) as record:
+        record.email = await _get_user_email(ctx)
+        result = await _request(
+            "POST", "/load", json={"query": sent}, email=record.email, poll=True
+        )
+        record.result = result
+        # The record reads the raw result; the note is for the model only.
+        out = {
+            **_with_empty_result_note(result, query),
+            "session_id": record.session_id,
+        }
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 def _trim_sql(body: dict[str, Any]) -> dict[str, Any]:
@@ -693,7 +1452,11 @@ def _trim_sql(body: dict[str, Any]) -> dict[str, Any]:
 
 @mcp.tool()
 async def sql(
-    ctx: Context, query: dict[str, Any] | str, full: bool = False
+    ctx: Context,
+    query: dict[str, Any] | str,
+    full: bool = False,
+    question: str | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any] | list[dict[str, Any]]:
     """Inspect the BigQuery SQL Cube would generate for a KIPP TEAM & Family
     analytics query, without running it. Useful for debugging query shape,
@@ -721,30 +1484,46 @@ async def sql(
 
     Queries default to timezone UTC (mart dates are date-grain UTC); pass an
     explicit `timezone` only when wall-clock conversion is intended.
+
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
     """
-    email = await _get_user_email(ctx)
-    # GET, not POST: the gateway serves both, and GET is the method proven
-    # against Cube Cloud.
-    if isinstance(query, str):
+    # A SQL string is not a query object: the record keeps it as text only.
+    sent = _with_default_timezone(query) if isinstance(query, dict) else None
+    async with _recorded(
+        ctx, "sql", session_id=session_id, question=question, query=sent
+    ) as record:
+        email = record.email = await _get_user_email(ctx)
+        if isinstance(query, str):
+            record.query_text = query
+            # GET, not POST: the gateway serves both, and GET is the method
+            # proven against Cube Cloud.
+            body = await _request(
+                "GET", "/sql", params={"query": query, "format": "sql"}, email=email
+            )
+            # Cube answers a SQL compile failure with HTTP 200 and
+            # `{"sql": {"error"}}`.
+            if body.get("sql", {}).get("error"):
+                raise ToolError(f"Cube GET /sql: {body['sql']['error']}")
+            record.response_bytes = _response_bytes(body)
+            return body
         body = await _request(
-            "GET", "/sql", params={"query": query, "format": "sql"}, email=email
+            "GET", "/sql", params={"query": json.dumps(sent)}, email=email
         )
-        # Cube answers a SQL compile failure with HTTP 200 and `{"sql": {"error"}}`.
-        if body.get("sql", {}).get("error"):
-            raise ToolError(f"Cube GET /sql: {body['sql']['error']}")
-        return body
-    body = await _request(
-        "GET",
-        "/sql",
-        params={"query": json.dumps(_with_default_timezone(query))},
-        email=email,
-    )
-    if full:
-        return body
-    # A multi-query (compareDateRange, blending) returns one entry per query.
-    if isinstance(body, list):
-        return [_trim_sql(b) for b in body]
-    return _trim_sql(body)
+        # No `session_id` here: a multi-query result is a list.
+        out: dict[str, Any] | list[dict[str, Any]]
+        if full:
+            out = body
+        elif isinstance(body, list):
+            # A multi-query (compareDateRange, blending) returns one entry per
+            # query.
+            out = [_trim_sql(b) for b in body]
+        else:
+            out = _trim_sql(body)
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 _SUMMARY_VALUE_MAX_CHARS = 1_000
@@ -774,7 +1553,11 @@ def _summarize_transformed_query(
 
 @mcp.tool()
 async def dry_run(
-    ctx: Context, query: dict[str, Any], full: bool = False
+    ctx: Context,
+    query: dict[str, Any],
+    full: bool = False,
+    question: str | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
     """Validate and normalize a Cube query without compiling or running SQL.
     Takes the same query object as `load`.
@@ -789,22 +1572,34 @@ async def dry_run(
     `leafMeasureAdditive`, `allFiltersWithinSelectedDimensions`, and similar
     flags. A rollup matches only when the query's dimensions, measures, and
     filters all fit inside it. By default the large `granularityHierarchies`
-    field is dropped; `full=True` returns Cube's raw objects.
+    field is dropped; `full=True` returns Cube's raw objects plus `session_id`.
 
     Queries default to timezone UTC; see `load`.
+
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
     """
-    email = await _get_user_email(ctx)
-    body = await _request(
-        "POST", "/dry-run", json={"query": _with_default_timezone(query)}, email=email
-    )
-    if full:
-        return body
-    return {
-        **body,
-        "transformedQueries": [
-            _summarize_transformed_query(t) for t in body.get("transformedQueries", [])
-        ],
-    }
+    sent = _with_default_timezone(query)
+    async with _recorded(
+        ctx, "dry_run", session_id=session_id, question=question, query=sent
+    ) as record:
+        email = record.email = await _get_user_email(ctx)
+        body = await _request("POST", "/dry-run", json={"query": sent}, email=email)
+        if full:
+            out = {**body, "session_id": record.session_id}
+        else:
+            out = {
+                **body,
+                "transformedQueries": [
+                    _summarize_transformed_query(t)
+                    for t in body.get("transformedQueries", [])
+                ],
+                "session_id": record.session_id,
+            }
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 def _parse_cubesql_stream(text: str) -> dict[str, Any]:
@@ -833,7 +1628,11 @@ def _parse_cubesql_stream(text: str) -> dict[str, Any]:
 
 @mcp.tool()
 async def cubesql(
-    ctx: Context, query: str, timezone: str | None = None
+    ctx: Context,
+    query: str,
+    timezone: str | None = None,
+    question: str | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
     """Run a query in Cube's SQL API dialect (Postgres-flavored SQL) over REST.
     An alternative to `load` when SQL is the easier way to say it.
@@ -866,72 +1665,123 @@ async def cubesql(
     `note` saying what to check.
 
     `timezone` defaults to UTC (mart dates are date-grain UTC).
+
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
     """
-    email = await _get_user_email(ctx)
-    payload = {
-        "query": query,
-        "timezone": timezone or DEFAULT_QUERY_TIMEZONE,
-        "throwContinueWait": True,
-    }
-    try:
-        async with asyncio.timeout(TIMEOUT_SECONDS):
-            while True:
-                text = await _request(
-                    "POST", "/cubesql", json=payload, email=email, raw=True
-                )
-                result = _parse_cubesql_stream(text)
-                error = result.get("error")
-                if error == "Continue wait":
-                    await asyncio.sleep(1)
-                    continue
-                if error:
-                    raise ToolError(f"Cube POST /cubesql: {error}")
-                # Zero rows only: grouping is not visible in a SQL string, so
-                # the measure-only null row that `load` catches is not.
-                if not result["data"]:
-                    return {**result, "note": EMPTY_RESULT_NOTE}
-                return result
-    except TimeoutError:
-        raise ToolError(_deadline_message("POST", "/cubesql", True)) from None
+    async with _recorded(
+        ctx, "cubesql", session_id=session_id, question=question
+    ) as record:
+        record.query_text = query
+        email = record.email = await _get_user_email(ctx)
+        payload = {
+            "query": query,
+            "timezone": timezone or DEFAULT_QUERY_TIMEZONE,
+            "throwContinueWait": True,
+        }
+        try:
+            async with asyncio.timeout(TIMEOUT_SECONDS):
+                while True:
+                    text = await _request(
+                        "POST", "/cubesql", json=payload, email=email, raw=True
+                    )
+                    result = _parse_cubesql_stream(text)
+                    error = result.get("error")
+                    if error == "Continue wait":
+                        await asyncio.sleep(1)
+                        continue
+                    if error:
+                        raise ToolError(f"Cube POST /cubesql: {error}")
+                    break
+        except TimeoutError:
+            raise CubeTimeoutError(
+                _deadline_message("POST", "/cubesql", True)
+            ) from None
+        record.result = result
+        out = {**result, "session_id": record.session_id}
+        # Zero rows only: grouping is not visible in a SQL string, so the
+        # measure-only null row that `load` catches is not.
+        if not result["data"]:
+            out["note"] = EMPTY_RESULT_NOTE
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 @mcp.tool()
-async def convert_query(ctx: Context, sql: str) -> dict[str, Any]:
+async def convert_query(
+    ctx: Context,
+    sql: str,
+    question: str | None = None,
+    session_id: str | None = None,
+) -> dict[str, Any]:
     """Convert a SQL API query (the dialect `cubesql` takes) into a REST query
     object, without running it. Pass the result's query object to `load`,
     `sql`, or `dry_run`. Useful when a question is easier to write as SQL but
-    you want `load`'s response or `dry_run`'s pre-aggregation check."""
-    email = await _get_user_email(ctx)
-    body = await _request(
-        "POST",
-        "/convert-query",
-        json={"input": "sql", "output": "rest", "query": sql},
-        email=email,
-    )
-    # Cube answers a conversion failure with HTTP 200 and an `error` field.
-    if body.get("error") or body.get("status") == "error":
-        raise ToolError(f"Cube POST /convert-query: {body.get('error')}")
+    you want `load`'s response or `dry_run`'s pre-aggregation check.
+
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
+    """
+    async with _recorded(
+        ctx, "convert_query", session_id=session_id, question=question
+    ) as record:
+        record.query_text = sql
+        email = record.email = await _get_user_email(ctx)
+        body = await _request(
+            "POST",
+            "/convert-query",
+            json={"input": "sql", "output": "rest", "query": sql},
+            email=email,
+        )
+        # Cube answers a conversion failure with HTTP 200 and an `error` field.
+        if body.get("error") or body.get("status") == "error":
+            raise ToolError(f"Cube POST /convert-query: {body.get('error')}")
+        if isinstance(body.get("query"), dict):
+            record.query = body["query"]
+        record.response_bytes = _response_bytes(body)
     return body
 
 
 @mcp.tool()
 async def graphql_to_json(
-    ctx: Context, query: str, variables: dict[str, Any] | None = None
+    ctx: Context,
+    query: str,
+    variables: dict[str, Any] | None = None,
+    question: str | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
     """Convert a Cube GraphQL query into a REST query object, without running
     it. Pass the result to `load`, `sql`, or `dry_run`. Raises when Cube cannot
-    parse the GraphQL."""
-    email = await _get_user_email(ctx)
-    body = await _request(
-        "POST",
-        "/graphql-to-json",
-        json={"query": query, "variables": variables or {}},
-        email=email,
-    )
-    # Cube answers a parse failure with HTTP 200 and `{"jsonQuery": null}`.
-    if body.get("jsonQuery") is None:
-        raise ToolError("Cube could not parse the GraphQL query")
-    return body["jsonQuery"]
+    parse the GraphQL.
+
+    Every call is recorded for the data team, never with result rows. Pass
+    `question`: the person's question, verbatim, and the same text on every call
+    made for it. If an earlier cube response in this conversation gave you a
+    `session_id`, pass it.
+    """
+    async with _recorded(
+        ctx, "graphql_to_json", session_id=session_id, question=question
+    ) as record:
+        record.query_text = query
+        email = record.email = await _get_user_email(ctx)
+        body = await _request(
+            "POST",
+            "/graphql-to-json",
+            json={"query": query, "variables": variables or {}},
+            email=email,
+        )
+        # Cube answers a parse failure with HTTP 200 and `{"jsonQuery": null}`.
+        if body.get("jsonQuery") is None:
+            raise ToolError("Cube could not parse the GraphQL query")
+        out = body["jsonQuery"]
+        if isinstance(out, dict):
+            record.query = out
+        record.response_bytes = _response_bytes(out)
+    return out
 
 
 def main() -> None:

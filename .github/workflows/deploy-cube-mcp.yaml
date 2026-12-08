@@ -81,5 +81,5 @@ jobs:
             --concurrency=80 \
             --ingress=all \
             --allow-unauthenticated \
-            --set-env-vars=TRANSPORT=http,CUBE_REST_URL=${{ vars.CUBE_REST_URL }},AUTHKIT_DOMAIN=${{ vars.AUTHKIT_DOMAIN }},PUBLIC_URL=${{ vars.PUBLIC_URL }} \
+            --set-env-vars=TRANSPORT=http,CUBE_REST_URL=${{ vars.CUBE_REST_URL }},AUTHKIT_DOMAIN=${{ vars.AUTHKIT_DOMAIN }},PUBLIC_URL=${{ vars.PUBLIC_URL }},SERVER_SHA=${{ github.sha }} \
             --set-secrets=CUBE_API_SECRET=cube-api-secret:latest
