@@ -270,7 +270,14 @@ CUBE_YML = (
 )
 
 
-def _stub_main(mod, monkeypatch, *, views=True, row_done=False):
+def _stub_main(
+    mod,
+    monkeypatch,
+    *,
+    views=True,
+    row_done=False,
+    notes="Where it lives: pct_proficient",
+):
     writes = []
 
     def git(*args):
@@ -286,7 +293,7 @@ def _stub_main(mod, monkeypatch, *, views=True, row_done=False):
         "gid": ROW,
         "name": "% Proficient",
         "completed": row_done,
-        "notes": "Where it lives: pct_proficient",
+        "notes": notes,
         "tags": [{"name": "measure", "gid": mod.MEASURE_TAG}],
         "dependencies": [],
     }
@@ -616,7 +623,8 @@ def test_members_file_gives_view_members_only(mod, tmp_path):
             }
         )
     )
-    assert mod.shipped_from_members(p) == {"scores_view.pct_tier", "pct_tier"}
+    shipped, _ = mod.shipped_from_members(p)
+    assert shipped == {"scores_view.pct_tier", "pct_tier"}
 
 
 @pytest.mark.parametrize("text", [None, "not json", '{"members": []}'])
@@ -650,3 +658,91 @@ def test_members_file_replaces_the_origin_main_read(mod, monkeypatch, tmp_path):
     )
     assert mod.main(["--only", D, "--members", str(p), "--apply"]) == 0
     assert any("done" in w.lower() or "complet" in w.lower() for w in writes)
+
+
+def _members(tmp_path, members, skipped=()):
+    p = tmp_path / "members.json"
+    p.write_text(json.dumps({"members": members, "skipped": list(skipped)}))
+    return p
+
+
+def _row_writes(writes):
+    return [w for w in writes if w.startswith("[measure] % Proficient")]
+
+
+def test_a_prefixed_join_row_stays_live_on_the_members_file(mod, monkeypatch, tmp_path):
+    # The view lists `locations_location_name`; the notes name the cube's own member.
+    writes = _stub_main(
+        mod, monkeypatch, row_done=True, notes="Where it lives: locations.location_name"
+    )
+    p = _members(
+        tmp_path,
+        [
+            {"name": "v.locations_location_name", "cube": "v", "view": True},
+            {"name": "locations.location_name", "cube": "locations", "view": False},
+        ],
+    )
+    assert mod.main(["--only", D, "--members", str(p), "--apply"]) == 0
+    assert not [w for w in _row_writes(writes) if "untick" in w]
+
+
+def test_a_skipped_measure_stays_live_on_the_members_file(mod, monkeypatch, tmp_path):
+    # Cube could not compile it, so members.json lists it under `skipped`.
+    writes = _stub_main(mod, monkeypatch, row_done=True)
+    p = _members(
+        tmp_path,
+        [{"name": "v.n_students", "cube": "v", "view": True}],
+        [{"name": "v.pct_proficient", "reason": "cannot bind"}],
+    )
+    assert mod.main(["--only", D, "--members", str(p), "--apply"]) == 0
+    assert not [w for w in _row_writes(writes) if "untick" in w]
+
+
+def test_a_done_row_live_in_the_members_file_gets_no_untick(mod, monkeypatch, tmp_path):
+    writes = _stub_main(mod, monkeypatch, row_done=True)
+    p = _members(tmp_path, [{"name": "v.pct_proficient", "cube": "v", "view": True}])
+    assert mod.main(["--only", D, "--members", str(p), "--apply"]) == 0
+    assert not [w for w in _row_writes(writes) if "untick" in w]
+
+
+def test_a_row_missing_from_production_is_unticked_as_not_in_production(
+    mod, monkeypatch, tmp_path
+):
+    writes = _stub_main(mod, monkeypatch, row_done=True)
+    p = _members(
+        tmp_path,
+        [
+            {"name": "v.n_students", "cube": "v", "view": True},
+            {"name": "c.pct_proficient", "cube": "c", "view": False},
+        ],
+    )
+    assert mod.main(["--only", D, "--members", str(p)]) == 0
+    (untick,) = [w for w in _row_writes(writes) if "untick" in w]
+    assert "not in production: pct_proficient" in untick
+    assert "on main" not in untick
+
+
+def test_members_without_a_path_stops(mod, monkeypatch):
+    writes = _stub_main(mod, monkeypatch)
+    with pytest.raises(SystemExit, match="--members"):
+        mod.main(["--only", D, "--members"])
+    assert writes == []
+
+
+def test_open_rows_under_a_work_issue_list_the_members_they_miss(
+    mod, monkeypatch, capsys
+):
+    _stub_main(mod, monkeypatch, notes="Where it lives: pct_proficient, pct_tier")
+    inner_git = mod.git
+
+    def git(*args):
+        if args[0] == "show" and not args[1].endswith("v.yml"):
+            return CUBE_YML + "      - name: pct_tier\n"
+        return inner_git(*args)
+
+    monkeypatch.setattr(mod, "git", git)
+    assert mod.main(["--only", D]) == 0
+    out = capsys.readouterr().out
+    section = out.split("Not live yet under a work issue")[1].split("\n\n")[0]
+    assert "% Proficient" in section and "missing pct_tier" in section
+    assert "pct_proficient" not in section.split("missing", 1)[1]

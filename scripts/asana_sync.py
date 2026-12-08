@@ -38,7 +38,8 @@ Each run:
      validator's `members` command writes from production /v1/meta, and git is not read; a missing or unreadable
      file, or one with no view member, stops the run before any change. Validation does not gate done. A row blocks only on the stage or addition that
      builds its own member: a cut belongs on its dimension row, so the report lists rows whose members are on main
-     but a blocker is open. Every other done row is unticked, with the reason in the report.
+     but a blocker is open. Every other done row is unticked, with the reason in the report. Each row under a
+     work issue that is not live is listed under "Not live yet under a work issue" with the members it misses.
   3. Gives each open row at most one status tag; done rows carry none:
        an open mart stage or column addition -> needs-data
        otherwise an open cube / view stage   -> needs-cube
@@ -92,6 +93,7 @@ NEEDS = re.compile(r"^\s*Needs:\s*(cube|data)\b", re.M | re.I)
 # Run state. main() sets these; the helpers below read them.
 APPLY = False
 ONLY = None
+WHERE = "on main"  # where the run reads shipped members: "in production" with --members
 s = None
 changes = []
 validation = None
@@ -100,7 +102,7 @@ status_gid, kind_gid, old_gid = {}, {}, {}
 validated_gid = None
 stage_map = {}
 report_ticked, report_untick, report_unverified = [], [], []
-report_blocked_on_main, report_gaps = [], []
+report_blocked_on_main, report_gaps, report_not_live = [], [], []
 
 
 # ---------------------------------------------------------------- pure helpers
@@ -305,21 +307,40 @@ def members_named(notes):
 
 
 def shipped_from_members(path):
-    """Member names on views in production, from the validator's members.json.
+    """(member names on views in production, every Cube member part), from the validator's members.json.
 
-    Exits naming the file when it is missing, unreadable or lists no view member:
-    an empty set would untick every done row.
+    Counts what the origin/main read counts. A `prefix: true` join lists only `<view>.<cube>_<member>`, and notes
+    may name the cube's own `<cube>.<member>`, so that counts too when the cube's entries list it. A measure Cube
+    could not compile sits under `skipped`, not `members`; on a view it is still shipped.
+    Exits naming the file when it is missing, unreadable or lists no view member: an empty set would untick every
+    done row.
     """
     try:
-        entries = json.loads(Path(path).read_text(encoding="utf-8"))["members"]
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        entries = data["members"]
         views = [m["name"] for m in entries if m.get("view") is True]
-    except (OSError, ValueError, KeyError, TypeError) as e:
+        on_view = {n.split(".", 1)[0] for n in views}
+        skipped = [x["name"] for x in data.get("skipped") or []]
+        cubes = {}  # cube -> its own member parts
+        for m in entries:
+            if m.get("view") is not True:
+                owner, _, part = m["name"].partition(".")
+                cubes.setdefault(owner, set()).add(part)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         sys.exit(f"Cannot read members file {path} ({e}): stopping before any change.")
     if not views:
         sys.exit(
             f"Members file {path} lists no view members: stopping before any change."
         )
-    return {n for name in views for n in (name, name.split(".", 1)[-1])}
+    shipped = set()
+    for name in views + [n for n in skipped if n.split(".", 1)[0] in on_view]:
+        part = name.split(".", 1)[-1]
+        shipped |= {name, part}
+        for c, parts in cubes.items():
+            if part.startswith(f"{c}_") and (rest := part[len(c) + 1 :]) in parts:
+                shipped |= {rest, f"{c}.{rest}"}
+    known = {member(m["name"]) for m in entries} | {member(n) for n in skipped}
+    return shipped, known
 
 
 def member(x):
@@ -427,6 +448,12 @@ def sync_row(r, kind, parent=None, parent_blockers=()):
     }  # only real Cube measure/dimension names
     on_main = bool(cube_named) and all(member(x) in shipped for x in cube_named)
     live = on_main and not open_blockers
+    gone = sorted(x for x in cube_named if member(x) not in shipped)
+    missing = (
+        f"not {WHERE}: {', '.join(gone)}"
+        if gone
+        else f"its notes name no member Cube defines {WHERE}"
+    )
     # 5. validation results from the cube-dashboard skill; skipped with no validation file
     if validation is not None:
         verdict = validation.get(rid, {}).get("verdict")
@@ -462,12 +489,7 @@ def sync_row(r, kind, parent=None, parent_blockers=()):
                 f"open blocker: {'; '.join(b['name'][:60] for b in open_blockers)}"
             )
         if not on_main:
-            gone = sorted(x for x in cube_named if member(x) not in shipped)
-            why.append(
-                f"not on main: {', '.join(gone)}"
-                if gone
-                else "its notes name no member Cube defines on main"
-            )
+            why.append(missing)
         write(
             f"{name}: {'; '.join(why)} -> untick",
             "PUT",
@@ -481,8 +503,18 @@ def sync_row(r, kind, parent=None, parent_blockers=()):
         )
     if blockers and not open_blockers and not on_main:
         report_unverified.append(
-            f"{name} ({rid}): blockers done, but Cube member(s) not found on main: {', '.join(sorted(cube_named)) or 'none named'}"
+            f"{name} ({rid}): blockers done, but Cube member(s) not found {WHERE}: {', '.join(sorted(cube_named)) or 'none named'}"
         )
+    if parent is not None and not live:
+        # what the analyst closes out next: the members still missing, else the open blocker
+        why = (
+            f"open blocker: {'; '.join(b['name'][:60] for b in open_blockers)}"
+            if on_main
+            else f"missing {', '.join(gone)}"
+            if gone
+            else missing
+        )
+        report_not_live.append(f"{name} ({rid}) under {parent['name'][:60]}: {why}")
     # 3. status tag: what an open row still needs; a blocker outranks the notes' `Needs:` line
     needs = NEEDS.search(notes)
     if parent is not None and not blockers:
@@ -522,7 +554,7 @@ def sync_row(r, kind, parent=None, parent_blockers=()):
 
 # ---------------------------------------------------------------- the run
 def main(argv):
-    global APPLY, ONLY, validation, validated_gid
+    global APPLY, ONLY, WHERE, validation, validated_gid
 
     APPLY = "--apply" in argv
     ONLY = argv[argv.index("--only") + 1] if "--only" in argv[:-1] else None
@@ -531,8 +563,10 @@ def main(argv):
     )
     if ONLY and section_name:
         sys.exit("Pass --only or --section, not both.")
+    if argv[-1:] == ["--members"]:
+        sys.exit("--members needs the path of the members.json to read.")
     members_path = (
-        Path(argv[argv.index("--members") + 1]) if "--members" in argv[:-1] else None
+        Path(argv[argv.index("--members") + 1]) if "--members" in argv else None
     )
 
     validation = load_validation(LATEST)
@@ -546,12 +580,12 @@ def main(argv):
 
     # ------------------------------------------------------------ shipped Cube members on main, or in production with --members
     if members_path:
-        shipped.update(shipped_from_members(members_path))
+        WHERE = "in production"
+        on_views, known = shipped_from_members(members_path)
+        shipped.update(on_views)
+        cube_members.update(known)
         print(
             f"Cube members on views (production, {members_path}): {len([x for x in shipped if '.' in x])}"
-        )
-        cube_members.update(
-            member(m["name"]) for m in json.loads(members_path.read_text())["members"]
         )
     else:
         git("fetch", "origin", "main", "-q")
@@ -750,8 +784,13 @@ def main(argv):
         print(f"\n`Used by:` names a task that is not tagged '{DASHBOARD_TAG}':")
         print("\n".join("  " + x for x in report_unknown_used_by))
     if report_unverified:
-        print("\nBlockers done but not verified on main (left open):")
+        print(f"\nBlockers done but not verified {WHERE} (left open):")
         print("\n".join("  " + x for x in report_unverified))
+    if report_not_live:
+        print(
+            f"\nNot live yet under a work issue (the members each row misses {WHERE}) ({len(report_not_live)}):"
+        )
+        print("\n".join("  " + x for x in report_not_live))
     if report_gaps:
         print(
             f"\nLatest validation did not pass (give each gap a subtask under the row; see ~/asana-sync/validation/) ({len(report_gaps)}):"
