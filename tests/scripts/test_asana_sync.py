@@ -602,3 +602,51 @@ def test_row_under_a_completed_dbt_work_issue_needs_cube(mod):
     assert (
         mod.want_status_pr(live=False, parent=work, parent_blockers=[]) == "needs-cube"
     )
+
+
+def test_members_file_gives_view_members_only(mod, tmp_path):
+    p = tmp_path / "members.json"
+    p.write_text(
+        json.dumps(
+            {
+                "members": [
+                    {"name": "scores_view.pct_tier", "view": True},
+                    {"name": "fct_scores.pct_tier", "view": False},
+                ]
+            }
+        )
+    )
+    assert mod.shipped_from_members(p) == {"scores_view.pct_tier", "pct_tier"}
+
+
+@pytest.mark.parametrize("text", [None, "not json", '{"members": []}'])
+def test_unusable_members_file_stops_before_any_write(mod, monkeypatch, tmp_path, text):
+    writes = _stub_main(mod, monkeypatch, row_done=True)
+    p = tmp_path / "members.json"
+    if text is not None:
+        p.write_text(text)
+    with pytest.raises(SystemExit, match="members.json"):
+        mod.main(["--only", D, "--members", str(p), "--apply"])
+    assert writes == []
+
+
+def test_members_file_replaces_the_origin_main_read(mod, monkeypatch, tmp_path):
+    writes = _stub_main(mod, monkeypatch)
+
+    def no_git(*args):
+        raise AssertionError(f"git {args} called with --members")
+
+    monkeypatch.setattr(mod, "git", no_git)
+    p = tmp_path / "members.json"
+    p.write_text(
+        json.dumps(
+            {
+                "members": [
+                    {"name": "v.pct_proficient", "view": True},
+                    {"name": "student_assessment_scores.pct_proficient", "view": False},
+                ]
+            }
+        )
+    )
+    assert mod.main(["--only", D, "--members", str(p), "--apply"]) == 0
+    assert any("done" in w.lower() or "complet" in w.lower() for w in writes)

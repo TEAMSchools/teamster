@@ -6,6 +6,7 @@
   uv run --with requests python scripts/asana_sync.py --only <dashboard task gid>          # preview, changes nothing
   uv run --with requests python scripts/asana_sync.py --only <dashboard task gid> --apply  # make the changes
   uv run --with requests python scripts/asana_sync.py --section "1 · Assessments"          # one project section
+  uv run --with requests python scripts/asana_sync.py --only <gid> --members members.json  # tick from production Cube
 
 --only limits the run to one dashboard task's measure and dimension rows and skips step 1, so a validation
 changes nothing else; the cube builder uses it, one dashboard at a time. --section does the same for every
@@ -33,7 +34,9 @@ Each run:
   1. Chains stages inside every table task: `mart:` blocks `cube:`, `cube:` blocks `view:` (adds only missing links).
      It never links table tasks to dashboards: a dashboard is blocked by its own PR tasks.
   2. Ticks a row done when it is live in Cube: every Cube member its notes name is on a public view on main, and
-     no blocker on the row is open. Validation does not gate done. A row blocks only on the stage or addition that
+     no blocker on the row is open. With --members <path>, "on a public view" is read from the members.json the
+     validator's `members` command writes from production /v1/meta, and git is not read; a missing or unreadable
+     file, or one with no view member, stops the run before any change. Validation does not gate done. A row blocks only on the stage or addition that
      builds its own member: a cut belongs on its dimension row, so the report lists rows whose members are on main
      but a blocker is open. Every other done row is unticked, with the reason in the report.
   3. Gives each open row at most one status tag; done rows carry none:
@@ -55,6 +58,7 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 API = "https://app.asana.com/api/1.0"
 PROJECT = "1213735218595734"
@@ -300,6 +304,24 @@ def members_named(notes):
     }
 
 
+def shipped_from_members(path):
+    """Member names on views in production, from the validator's members.json.
+
+    Exits naming the file when it is missing, unreadable or lists no view member:
+    an empty set would untick every done row.
+    """
+    try:
+        entries = json.loads(Path(path).read_text(encoding="utf-8"))["members"]
+        views = [m["name"] for m in entries if m.get("view") is True]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        sys.exit(f"Cannot read members file {path} ({e}): stopping before any change.")
+    if not views:
+        sys.exit(
+            f"Members file {path} lists no view members: stopping before any change."
+        )
+    return {n for name in views for n in (name, name.split(".", 1)[-1])}
+
+
 def member(x):
     """Notes name members by cube or by view; compare the member part."""
     return x.split(".")[-1]
@@ -509,6 +531,9 @@ def main(argv):
     )
     if ONLY and section_name:
         sys.exit("Pass --only or --section, not both.")
+    members_path = (
+        Path(argv[argv.index("--members") + 1]) if "--members" in argv[:-1] else None
+    )
 
     validation = load_validation(LATEST)
     if validation is None:
@@ -519,42 +544,51 @@ def main(argv):
         sys.exit("Set ASANA_PAT first: read -rs ASANA_PAT && export ASANA_PAT")
     connect(token)
 
-    # ------------------------------------------------------------ shipped Cube members on main
-    git("fetch", "origin", "main", "-q")
-    views = git(
-        "ls-tree", "-r", "--name-only", "origin/main", "src/cube/model/views"
-    ).split()
-    exposed = set()
-    for v in views:
-        if v.endswith(".yml"):
-            y = git("show", f"origin/main:{v}")
-            vname = os.path.basename(v)[:-4]
-            for raw, name in view_includes(y):
-                shipped.update({raw, f"{vname}.{raw}", name, f"{vname}.{name}"})
-                exposed.add(name)
-    if not shipped:
-        # an empty read would untick every done row as "not on main"
-        sys.exit(
-            "Read no Cube view files on origin/main (src/cube/model/views): stopping before any change."
+    # ------------------------------------------------------------ shipped Cube members on main, or in production with --members
+    if members_path:
+        shipped.update(shipped_from_members(members_path))
+        print(
+            f"Cube members on views (production, {members_path}): {len([x for x in shipped if '.' in x])}"
         )
-    print(
-        f"Cube members on public views (origin/main): {len([x for x in shipped if '.' in x])}"
-    )
-    # every measure / dimension name defined in any cube (public or not): a word only counts as a Cube member if it's here
-    for c in git(
-        "ls-tree", "-r", "--name-only", "origin/main", "src/cube/model/cubes"
-    ).split():
-        if c.endswith(".yml"):
-            section = None
-            for line in git("show", f"origin/main:{c}").splitlines():
-                if re.match(r"^\s{4}[a-z_]+:\s*$", line):
-                    section = line.strip()[:-1]
-                m = re.match(r"^\s{6}-\s+name:\s*([a-z][a-z0-9_]*)\s*$", line)
-                if m and section in ("measures", "dimensions"):
-                    cube_members.add(m.group(1))
-    cube_members.update(
-        exposed  # a prefixed view name (`locations_location_name`) is a member too
-    )
+        cube_members.update(
+            member(m["name"]) for m in json.loads(members_path.read_text())["members"]
+        )
+    else:
+        git("fetch", "origin", "main", "-q")
+        views = git(
+            "ls-tree", "-r", "--name-only", "origin/main", "src/cube/model/views"
+        ).split()
+        exposed = set()
+        for v in views:
+            if v.endswith(".yml"):
+                y = git("show", f"origin/main:{v}")
+                vname = os.path.basename(v)[:-4]
+                for raw, name in view_includes(y):
+                    shipped.update({raw, f"{vname}.{raw}", name, f"{vname}.{name}"})
+                    exposed.add(name)
+        if not shipped:
+            # an empty read would untick every done row as "not on main"
+            sys.exit(
+                "Read no Cube view files on origin/main (src/cube/model/views): stopping before any change."
+            )
+        print(
+            f"Cube members on public views (origin/main): {len([x for x in shipped if '.' in x])}"
+        )
+        # every measure / dimension name defined in any cube (public or not): a word only counts as a Cube member if it's here
+        for c in git(
+            "ls-tree", "-r", "--name-only", "origin/main", "src/cube/model/cubes"
+        ).split():
+            if c.endswith(".yml"):
+                section = None
+                for line in git("show", f"origin/main:{c}").splitlines():
+                    if re.match(r"^\s{4}[a-z_]+:\s*$", line):
+                        section = line.strip()[:-1]
+                    m = re.match(r"^\s{6}-\s+name:\s*([a-z][a-z0-9_]*)\s*$", line)
+                    if m and section in ("measures", "dimensions"):
+                        cube_members.add(m.group(1))
+        cube_members.update(
+            exposed  # a prefixed view name (`locations_location_name`) is a member too
+        )
 
     # ------------------------------------------------------------ tags by name
     tags = {}
