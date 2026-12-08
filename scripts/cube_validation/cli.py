@@ -46,6 +46,7 @@ from . import (
     sort,
     tableau,
     trace,
+    verdicts,
 )
 from .bq import CostCapError, ViewHistoryError, Warehouse
 from .config import (
@@ -533,6 +534,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             comparisons=args.comparison,
             now=utcnow(),
         )
+        verdicts.write(cfg, cache_root(), args.view.parent, utcnow())
         return 0
 
     if args.command == "explain":
@@ -554,7 +556,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return _decide(cfg, args.view, args.approved)
 
     if args.command == "reapply":
-        _reapply(cfg)
+        _reapply(cfg, args.view)
         return 0
 
     if args.command == "read-sheet":
@@ -619,8 +621,9 @@ RUN_AGAIN = (
 )
 
 
-def _reapply(cfg: ViewConfig) -> None:
-    """Re-apply a file's decisions to its saved run and say what is open."""
+def _reapply(cfg: ViewConfig, path: Path) -> None:
+    """Re-apply a file's decisions to its saved run, say what is open, and
+    rewrite its verdicts, which a decision can change without a new sort."""
     run = results.reapply(cfg, cache_root())
     counts = (
         f"{len(run.applied.open)} open groups, {len(run.applied.open_gaps)} open "
@@ -632,6 +635,7 @@ def _reapply(cfg: ViewConfig) -> None:
         f"Re-applied decisions to the saved run of "
         f"{run.moment.end:%Y-%m-%d %H:%M} UTC: {counts}"
     )
+    verdicts.write(cfg, cache_root(), path.parent, utcnow())
 
 
 def _reapply_written(paths: list[Path]) -> None:
@@ -643,7 +647,7 @@ def _reapply_written(paths: list[Path]) -> None:
     refused = False
     for path in paths:
         try:
-            _reapply(_load(path))
+            _reapply(_load(path), path)
         except pipeline.Refusal as exc:
             print(f"{path}: not re-applied: {exc}", file=sys.stderr)
             refused = True

@@ -1074,6 +1074,25 @@ def test_tasks_block_values_must_be_links(tmp_path):
         load_view_config(path)
 
 
+def test_asana_dashboard_is_optional(tmp_path):
+    assert load_view_config(_write(tmp_path, EXAMPLE)).asana_dashboard is None
+
+
+@pytest.mark.parametrize("value", ["120987654321", "'120987654321'"])
+def test_asana_dashboard_is_read_as_text(tmp_path, value):
+    path = _write(tmp_path, EXAMPLE + f"asana_dashboard: {value}\n")
+
+    assert load_view_config(path).asana_dashboard == "120987654321"
+
+
+@pytest.mark.parametrize("value", ["see Asana", "'12-34'", "true", "[1]"])
+def test_asana_dashboard_must_be_a_gid(tmp_path, value):
+    path = _write(tmp_path, EXAMPLE + f"asana_dashboard: {value}\n")
+
+    with pytest.raises(ConfigError, match=r"asana_dashboard.*digits"):
+        load_view_config(path)
+
+
 def test_write_decision_replaces_by_id_and_keeps_comments(tmp_path):
     text = EXAMPLE.replace("decisions:\n", "# why each call was made\ndecisions:\n")
     path = _write(tmp_path, text + "# tasks follow\n")
