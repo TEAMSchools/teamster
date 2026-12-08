@@ -1,7 +1,5 @@
 import time
-from collections import defaultdict
-from collections.abc import Callable, Iterator
-from itertools import zip_longest
+from collections.abc import Callable
 
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
 from dagster._utils.backoff import backoff, exponential_delay_generator
@@ -80,44 +78,6 @@ def _retryable_execute(request) -> Callable[[], dict]:
             raise
 
     return execute
-
-
-def _batch_by_distinct_org_unit(
-    role_assignments: list[dict], size: int
-) -> Iterator[list[dict]]:
-    """Yield batches in which no two role assignments share an ``orgUnitId``.
-
-    The Directory API serializes writes against a single org unit, so two
-    inserts scoped to the same org unit inside one ``BatchHttpRequest`` race each
-    other and one comes back ``409 Conflicting requests. Please try again``.
-    Dealing at most one item per org unit into each batch removes that
-    contention: batches execute sequentially, so no two writes to the same org
-    unit are ever in flight together.
-
-    A batch therefore holds at most ``size`` items AND at most one per distinct
-    org unit, so a payload targeting few org units yields more, smaller batches:
-    the batch count equals the largest single org unit's row count. An item
-    without an ``orgUnitId`` (a customer-scoped assignment) is keyed on its
-    position instead, so those still pack to ``size``.
-
-    Args:
-        role_assignments: Role assignment resource dicts.
-        size: Maximum items per batch.
-
-    Yields:
-        Batches of role assignment dicts, preserving input order within each
-        org unit.
-    """
-    by_org_unit = defaultdict[str | int, list[dict]](list)
-
-    for i, role_assignment in enumerate(role_assignments):
-        by_org_unit[role_assignment.get("orgUnitId") or i].append(role_assignment)
-
-    # One "round" takes at most one item per org unit, so a round already
-    # satisfies the distinctness rule; chunk() only caps it at ``size`` for the
-    # case where the org units outnumber a single batch.
-    for round_ in zip_longest(*by_org_unit.values()):
-        yield from chunk(obj=[item for item in round_ if item is not None], size=size)
 
 
 def _user_error(user: dict, exception: Exception) -> dict:
@@ -443,56 +403,6 @@ class GoogleDirectoryResource(ConfigurableResource):
             if not page_token:
                 return memberships
 
-    def list_roles(self, **kwargs) -> list[dict]:
-        """Retrieves a paginated list of all the roles in a domain.
-
-        [API reference](https://developers.google.com/admin-sdk/directory/reference/rest/v1/roles/list)
-
-        Args:
-            **kwargs: Forwarded to ``_list``. ``customer`` defaults to
-                ``self.customer_id``. Page size defaults to 100 (API maximum).
-
-        Returns:
-            List of role resource dicts.
-
-        Raises:
-            HttpError: If all retry attempts are exhausted.
-        """
-        customer = kwargs.pop("customer", self.customer_id)
-        max_results = kwargs.pop("max_results", 100)
-        return self._list(
-            api_name="roles",
-            customer=customer,
-            max_results=max_results,
-            response_data_key="items",
-            **kwargs,
-        )
-
-    def list_role_assignments(self, **kwargs) -> list[dict]:
-        """Retrieves a paginated list of all role assignments.
-
-        [API reference](https://developers.google.com/admin-sdk/directory/reference/rest/v1/roleAssignments/list)
-
-        Args:
-            **kwargs: Forwarded to ``_list``. ``customer`` defaults to
-                ``self.customer_id``. Page size defaults to 200.
-
-        Returns:
-            List of role assignment resource dicts.
-
-        Raises:
-            HttpError: If all retry attempts are exhausted.
-        """
-        customer = kwargs.pop("customer", self.customer_id)
-        max_results = kwargs.pop("max_results", 200)
-        return self._list(
-            api_name="roleAssignments",
-            customer=customer,
-            max_results=max_results,
-            response_data_key="items",
-            **kwargs,
-        )
-
     def insert_user(self, body: dict) -> dict:
         """Creates a user.
 
@@ -633,8 +543,8 @@ class GoogleDirectoryResource(ConfigurableResource):
         each individual sub-request within it — is retried on transient errors
         (5xx, 429) with backoff.
 
-        Like :meth:`batch_update_users`, and unlike ``batch_insert_members`` /
-        ``batch_insert_role_assignments`` (which return error strings), this
+        Like :meth:`batch_update_users`, and unlike ``batch_insert_members``
+        (which returns error strings), this
         returns structured per-user errors. Callers use the returned emails to
         skip follow-on group membership for users that were not created (see
         ``members_for_created_users``), and the structured form keeps the create
@@ -833,54 +743,6 @@ class GoogleDirectoryResource(ConfigurableResource):
                     self._identity.groups().memberships().delete(name=member["name"])
                 ),
                 service=self._identity,
-            )
-
-            exceptions.extend(f"{item} {e}" for item, e in failures)
-
-            if i < len(batches) - 1:
-                time.sleep(1)
-
-        return exceptions
-
-    def batch_insert_role_assignments(
-        self, role_assignments: list[dict], customer: str | None = None
-    ) -> list[str]:
-        """Create multiple role assignments in batches of at most 10.
-
-        Batches are built so that no two assignments in one batch target the
-        same org unit — see :func:`_batch_by_distinct_org_unit`, which exists
-        because concurrent writes to one org unit return ``409 Conflicting
-        requests``, a status the batch retry layer does not treat as transient.
-
-        Each batch — and each individual sub-request within it — is retried on
-        transient errors (5xx, 429) with exponential backoff to handle quota
-        exhaustion gracefully.
-
-        Args:
-            role_assignments: Role assignment resource dicts.
-            customer: Defaults to ``self.customer_id``.
-
-        Returns:
-            Error strings for any failed requests.
-        """
-        exceptions = []
-
-        batches = list(
-            _batch_by_distinct_org_unit(role_assignments=role_assignments, size=10)
-        )
-
-        for i, batch in enumerate(batches):
-            self._log.info(msg=f"Processing batch {i + 1}")
-
-            failures = self._execute_batch_with_retry(
-                items=batch,
-                request_factory=lambda role_assignment: (
-                    # trunk-ignore(pyright/reportAttributeAccessIssue)
-                    self._resource.roleAssignments().insert(
-                        customer=(customer or self.customer_id),
-                        body=role_assignment,
-                    )
-                ),
             )
 
             exceptions.extend(f"{item} {e}" for item, e in failures)

@@ -15,8 +15,6 @@ from teamster.code_locations.kipptaf import CODE_LOCATION
 from teamster.code_locations.kipptaf.google.directory.schema import (
     GROUPS_SCHEMA,
     ORGUNITS_SCHEMA,
-    ROLE_ASSIGNMENTS_SCHEMA,
-    ROLES_SCHEMA,
     USERS_SCHEMA,
 )
 from teamster.core.asset_checks import (
@@ -80,44 +78,6 @@ def users(context: AssetExecutionContext, google_directory: GoogleDirectoryResou
 
     yield check_avro_schema_valid(
         asset_key=context.asset_key, records=data, schema=USERS_SCHEMA
-    )
-
-
-@asset(
-    key=[*key_prefix, "roles"],
-    check_specs=[build_check_spec_avro_schema_valid([*key_prefix, "roles"])],
-    io_manager_key="io_manager_gcs_avro",
-    group_name="google_directory",
-    kinds={"python"},
-)
-def roles(context: AssetExecutionContext, google_directory: GoogleDirectoryResource):
-    data = google_directory.list_roles()
-
-    yield Output(value=(data, ROLES_SCHEMA), metadata={"record_count": len(data)})
-
-    yield check_avro_schema_valid(
-        asset_key=context.asset_key, records=data, schema=ROLES_SCHEMA
-    )
-
-
-@asset(
-    key=[*key_prefix, "role_assignments"],
-    check_specs=[build_check_spec_avro_schema_valid([*key_prefix, "role_assignments"])],
-    io_manager_key="io_manager_gcs_avro",
-    group_name="google_directory",
-    kinds={"python"},
-)
-def role_assignments(
-    context: AssetExecutionContext, google_directory: GoogleDirectoryResource
-):
-    data = google_directory.list_role_assignments()
-
-    yield Output(
-        value=(data, ROLE_ASSIGNMENTS_SCHEMA), metadata={"record_count": len(data)}
-    )
-
-    yield check_avro_schema_valid(
-        asset_key=context.asset_key, records=data, schema=ROLE_ASSIGNMENTS_SCHEMA
     )
 
 
@@ -311,8 +271,6 @@ assets = [
     google_directory_user_update,
     groups,
     orgunits,
-    role_assignments,
-    roles,
     users,
 ]
 
