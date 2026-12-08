@@ -45,6 +45,8 @@ select
     phones,
     relations,
 
+    lower(primaryemail) as primary_email_lower,
+
     {{
         dbt_utils.generate_surrogate_key(
             ["name.givenname", "name.familyname", "suspended", "orgunitpath"]

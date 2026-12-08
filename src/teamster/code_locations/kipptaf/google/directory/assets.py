@@ -4,6 +4,7 @@ from dagster import (
     AssetCheckSpec,
     AssetExecutionContext,
     AssetKey,
+    Config,
     Output,
     asset,
 )
@@ -13,8 +14,6 @@ from teamster.code_locations.kipptaf import CODE_LOCATION
 from teamster.code_locations.kipptaf.google.directory.schema import (
     GROUPS_SCHEMA,
     ORGUNITS_SCHEMA,
-    ROLE_ASSIGNMENTS_SCHEMA,
-    ROLES_SCHEMA,
     USERS_SCHEMA,
 )
 from teamster.core.asset_checks import (
@@ -23,7 +22,10 @@ from teamster.core.asset_checks import (
 )
 from teamster.libraries.google.directory.resources import (
     GoogleDirectoryResource,
+    desired_members_from_rows,
     members_for_created_users,
+    sync_group_members,
+    unsynced_groups,
 )
 
 key_prefix = [CODE_LOCATION, "google", "directory"]
@@ -80,87 +82,73 @@ def users(context: AssetExecutionContext, google_directory: GoogleDirectoryResou
     )
 
 
-@asset(
-    key=[*key_prefix, "roles"],
-    check_specs=[build_check_spec_avro_schema_valid([*key_prefix, "roles"])],
-    io_manager_key="io_manager_gcs_avro",
-    group_name="google_directory",
-    kinds={"python"},
-)
-def roles(context: AssetExecutionContext, google_directory: GoogleDirectoryResource):
-    data = google_directory.list_roles()
-
-    yield Output(value=(data, ROLES_SCHEMA), metadata={"record_count": len(data)})
-
-    yield check_avro_schema_valid(
-        asset_key=context.asset_key, records=data, schema=ROLES_SCHEMA
-    )
+class RspwMembersSyncConfig(Config):
+    # Raise for one run, after reviewing the groups the limit error names.
+    max_remove_fraction: float = 0.25
 
 
 @asset(
-    key=[*key_prefix, "role_assignments"],
-    check_specs=[build_check_spec_avro_schema_valid([*key_prefix, "role_assignments"])],
-    io_manager_key="io_manager_gcs_avro",
-    group_name="google_directory",
-    kinds={"python"},
-)
-def role_assignments(
-    context: AssetExecutionContext, google_directory: GoogleDirectoryResource
-):
-    data = google_directory.list_role_assignments()
-
-    yield Output(
-        value=(data, ROLE_ASSIGNMENTS_SCHEMA), metadata={"record_count": len(data)}
-    )
-
-    yield check_avro_schema_valid(
-        asset_key=context.asset_key, records=data, schema=ROLE_ASSIGNMENTS_SCHEMA
-    )
-
-
-@asset(
-    key=[*key_prefix, "role_assignments_create"],
+    key=[*key_prefix, "rspw_members_sync"],
     deps=[AssetKey(["kipptaf", "extracts", "rpt_google_directory__admin_import"])],
     check_specs=[
         AssetCheckSpec(
-            name="zero_api_errors", asset=[*key_prefix, "role_assignments_create"]
-        )
+            name="zero_api_errors", asset=[*key_prefix, "rspw_members_sync"]
+        ),
+        AssetCheckSpec(
+            name="no_unsynced_groups", asset=[*key_prefix, "rspw_members_sync"]
+        ),
     ],
     group_name="google_directory",
     kinds={"python", "task"},
 )
-def google_directory_role_assignments_create(
+def google_directory_rspw_members_sync(
     context: AssetExecutionContext,
+    config: RspwMembersSyncConfig,
     db_bigquery: BigQueryResource,
     google_directory: GoogleDirectoryResource,
 ):
-    query = "select * from kipptaf_extracts.rpt_google_directory__admin_import"
-    errors = []
+    """Sync the rspw-* security groups' members with the staff roster."""
+    query = (
+        "select group_key, email, org_unit_path "
+        "from kipptaf_extracts.rpt_google_directory__admin_import"
+    )
 
     context.log.info(msg=query)
     with db_bigquery.get_client() as bq:
         query_job = bq.query(query=query, project=db_bigquery.project)
 
-    arrow = query_job.to_arrow()
+    desired = desired_members_from_rows(query_job.to_arrow().to_pylist())
 
-    context.log.info(msg=f"Retrieved {arrow.num_rows} rows")
+    context.log.info(msg=f"Retrieved {len(desired)} groups")
 
-    if arrow.num_rows > 0:
-        role_assignments_data = arrow.to_pylist()
+    adds, removes, errors = sync_group_members(
+        google_directory=google_directory,
+        desired=desired,
+        max_remove_fraction=config.max_remove_fraction,
+    )
 
-        errors = google_directory.batch_insert_role_assignments(
-            role_assignments=role_assignments_data
-        )
+    for e in errors:
+        context.log.error(msg=e)
 
-        for e in errors:
-            context.log.error(msg=e)
-
-    yield Output(value=None)
+    yield Output(value=None, metadata={"adds": len(adds), "removes": len(removes)})
     yield AssetCheckResult(
         passed=(len(errors) == 0),
         asset_key=context.asset_key,
         check_name="zero_api_errors",
         metadata={"errors": errors},
+        # ERROR: a failed write leaves staff with or without admin access.
+        severity=AssetCheckSeverity.ERROR,
+    )
+
+    unsynced = unsynced_groups(
+        [g["email"] for g in google_directory.list_groups()], desired
+    )
+    yield AssetCheckResult(
+        passed=(len(unsynced) == 0),
+        asset_key=context.asset_key,
+        check_name="no_unsynced_groups",
+        description="rspw-* groups the roster no longer feeds; clear them by hand.",
+        metadata={"groups": unsynced},
         severity=AssetCheckSeverity.WARN,
     )
 
@@ -303,13 +291,11 @@ def google_directory_user_update(
 
 
 assets = [
-    google_directory_role_assignments_create,
+    google_directory_rspw_members_sync,
     google_directory_user_create,
     google_directory_user_update,
     groups,
     orgunits,
-    role_assignments,
-    roles,
     users,
 ]
 
