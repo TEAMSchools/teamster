@@ -833,6 +833,13 @@ What the gap does on the dashboard, until the spine's next rebuild:
   (`measure_standard_round_verdicts`, the round statuses) on that student's
   other rows shift too, because a round left the set they are worked out over.
 
+The teacher lags by a build too. `int_assessments__score_anchors` and the
+resolver build at 00:30, 10:30, 13:30, 15:30 and 17:30, so the 05:00 dashboard
+refresh joins the 04:00 expected rows to anchors built from the previous day's
+expected tables. A newly expected student or round has a null teacher until the
+next day's refresh, and an overnight probe moves the PM anchor only at 10:30.
+Benchmark and PM behave the same way.
+
 When the roster or the intermediate and the dashboard disagree for a handful of
 students, treat it as refresh timing until shown otherwise, and check that
 before reading any logic. Compare each student's stints (`entrydate`,

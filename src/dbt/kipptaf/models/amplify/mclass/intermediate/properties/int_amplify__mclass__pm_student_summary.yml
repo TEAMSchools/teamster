@@ -7,14 +7,14 @@ models:
       code location through the location crosswalk on school_name, and puts
       Miami's pre-Focus student ids onto the network student number. Carries
       Amplify's aimline fields from the SFTP aimline file, left-joined on the
-      probe key, the raw student id and the code location, so both PM methods
-      read this one model. Aimline-file rows that share their key with another
-      row of that file are ignored in the join. Drops every row that shares its
-      natural key with another row from the same file. These are Amplify filing
-      errors, usually 2 children on one account, and neither row can be trusted,
-      so the probe shows as not taken until the result is moved in mCLASS. The
-      staging warn test lists them. A double across 2 files is not dropped and
-      fails the uniqueness test here.
+      probe key, the raw student id and the region, so both PM methods read this
+      one model. Aimline-file rows that share their key with another row of that
+      file are ignored in the join. Drops every row that shares its natural key
+      with another row from the same file. These are Amplify filing errors,
+      usually 2 children on one account, and neither row can be trusted, so the
+      probe shows as not taken until the result is moved in mCLASS. The staging
+      warn test lists them. A double across 2 files is not dropped and fails the
+      uniqueness test here.
     config:
       # table, not view: as a view, the DIBELS dashboard's plan re-expands this
       # union and its crosswalk join and passes BigQuery's query-planning limit
