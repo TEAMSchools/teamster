@@ -891,6 +891,9 @@ rebased onto `main`:
    `<key>/` may already exist as cube-builder's working folder, and a bare `mv`
    would nest the view's folder inside it.
 3. Commit the moves as a validation-file change, apart from tool changes.
+4. Run `compare` again before `explain` or `sort`: scratch tables saved before
+   the rename carry the old name and label, and their label mismatch reads like
+   SQL drift.
 
 ## Gotchas
 

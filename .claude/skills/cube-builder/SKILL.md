@@ -302,8 +302,10 @@ runs _Close-out_.
    `uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members ~/.cache/cube-validation/members.json`,
    show them its report, then run it again with `--apply`. It ticks a row done
    when every member its notes name is on a view in that list, and unticks a
-   done row that is not. Never tick a row through the Asana MCP: the tick rule
-   lives only in `asana_sync.py`.
+   done row that is not. It stops on a `members.json` that `members` wrote
+   against any other Cube, or before it recorded the host: rerun step 1. Never
+   tick a row through the Asana MCP: the tick rule lives only in
+   `asana_sync.py`.
 3. Propose completing each work issue task whose GitHub issue is closed and
    whose rows are all done; complete it after approval. Relay the report's "Not
    live yet under a work issue" section, each row with the members it misses:
