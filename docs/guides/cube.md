@@ -108,7 +108,8 @@ scope** ([#4526](https://github.com/TEAMSchools/teamster/issues/4526)).
 
 If every view is hidden and you see only source tables, that enrichment did not
 run — check the deployment log for `resolveAccess failed for`, and confirm the
-BigQuery connection variables are set on _that_ environment (branch environments
+BigQuery connection variables (`GCP_POOL_AUDIENCE` and
+`GCP_SERVICE_ACCOUNT_EMAIL`) are set on _that_ environment (branch environments
 do not inherit them from production).
 
 Check:
@@ -255,26 +256,35 @@ predates the ADC fallback — see the warning under [Local Dev](#local-dev).
 **Testing a change to `dim_staff_cube_access` itself.** The identity read is a
 `SELECT *` against `kipptaf_marts`, so a column the deployed view does not have
 yet comes back undefined rather than erroring — a local run then looks green
-while exercising none of the new logic. Build the mart into your dev schema and
-point the identity read at it:
+while exercising none of the new logic. Build the mart into your dev schema,
+then resolve test viewers against it with the opt-in live test, from `src/cube`:
 
 ```bash
-CUBE_ACCESS_DATASET=zz_<you>_kipptaf_marts NODE_ENV=production CUBEJS_DEV_MODE=false npm run dev
+CUBE_LIVE_ACCESS_DATASET=zz_<you>_kipptaf_marts \
+CUBE_LIVE_EMAILS=a@apps.teamschools.org,b@apps.teamschools.org \
+node --test identity.live.js
 ```
 
-Two gates govern it, and both must hold. The value must match `^zz_[a-z0-9_]+$`,
-and `CUBEJS_DB_BQ_CREDENTIALS` must be unset — the local ADC path. Every working
-deployment sets that variable, so the override cannot take effect on one,
-whatever the value. That matters because `zz_` is the prefix of every
-developer's own writable schema: honored in prod, it would let anyone resolve
-their own identity row. At startup, an honored override logs
-`cube_access_dataset_override`; a set but ignored one logs
-`cube_access_dataset_ignored` with the reason.
+It prints each viewer's resolved security context (groups and allow-lists), one
+JSON line per email, using your own ADC login. Keep that output in your
+terminal: it holds staff emails and scopes. The dataset must match
+`^zz_[a-z0-9_]+$`; anything else fails before BigQuery is touched. Its file name
+is not `*.test.js`, so `npm test` and CI never run it.
 
-It redirects the two `dim_staff_cube_access` reads only. `dim_locations` stays
-on prod deliberately — a dev copy of the location universe would change every
-viewer's resolved abbreviations, and a matrix that passed against it would prove
-nothing.
+It checks the resolved scope, not view queries. That is the part an access-table
+change affects: view access policies read only that context. To test a change to
+the view policies themselves, run the local server against the prod table, using
+any surface in the table at the top of this section. The server reads
+`kipptaf_marts` only, so no configuration of the deployed `main` code can point
+identity reads at a developer-writable `zz_` copy. That guarantee covers
+reviewed code only: Dev Mode and staging environments run a branch's own
+`cube.js` under the deployment's BigQuery identity, so whoever can push a branch
+to Cube Cloud can run any code against BigQuery as that service account.
+
+The live test points only the two `dim_staff_cube_access` reads at your copy.
+`dim_locations` and `dim_staff_reporting_chain` stay on prod deliberately — a
+dev copy of the location universe would change every viewer's resolved
+abbreviations, and a result computed against it would prove nothing.
 
 **The SQL API is ground truth.** It is the surface Superset/BI actually use, and
 identity resolves per connection, so one script covers every viewer. Tesseract
@@ -814,7 +824,12 @@ Performed in the Cube Cloud UI by an admin:
 5. Set the following environment variables in Cube Cloud:
    - `CUBEJS_DB_TYPE=bigquery`
    - `CUBEJS_DB_BQ_PROJECT_ID=teamster-332318`
-   - `CUBEJS_DB_BQ_CREDENTIALS` — service account JSON (base64-encoded)
+   - `GCP_POOL_AUDIENCE` and `GCP_SERVICE_ACCOUNT_EMAIL` — keyless BigQuery
+     auth, see step 8. Do not set `CUBEJS_DB_BQ_CREDENTIALS`: a key file works
+     from any computer, which is what keyless auth removes. A deployment that
+     already has the key keeps using it while it is set, even with the `GCP_*`
+     variables added. Remove the key only after a query on every view, a scoped
+     viewer's access check, and a pre-aggregation build all pass without it.
    - `CUBEJS_SQL_SUPER_USER=cube-superset-service` — SQL API super-user for
      Superset user impersonation (follow-up integration)
    - `CUBEJS_DB_EXPORT_BUCKET=teamster-cube-exports` and
@@ -860,3 +875,63 @@ Performed in the Cube Cloud UI by an admin:
    files. Keep the bucket for Cube exports only — the rule deletes anything else
    in it — and separate from Cube Store's own storage bucket. Removing the two
    `CUBEJS_DB_EXPORT_BUCKET*` variables falls back to the slower paged load.
+   Cube Store downloads the exports through links the BigQuery driver signs.
+   With no key, signing goes through the IAM `signBlob` API as the service
+   account, so that account needs `roles/iam.serviceAccountTokenCreator` on
+   itself (step 8), and `GCP_SERVICE_ACCOUNT_EMAIL` must be set.
+
+8. Keyless BigQuery auth
+   ([Cube's guide](https://docs.cube.dev/admin/deployment/oidc/gcp)). Google
+   trusts the deployment's own signed identity instead of a key file. Bind each
+   deployment to its own service account, and only that deployment's `cube_api`
+   component: Cube's guide accepts every deployment in the tenant, which would
+   let the sandbox act as the prod account. Run in a terminal with project IAM
+   admin rights, filling in the project number
+   (`gcloud projects describe <PROJECT_ID> --format='value(projectNumber)'`) and
+   the deployment id (Admin → Deployments):
+
+   ```bash
+   project_id=teamster-332318
+   project_number=<PROJECT_NUMBER>
+   deployment_id=<DEPLOYMENT_ID>
+   sa=cube-cloud@teamster-332318.iam.gserviceaccount.com
+   subject="cube:deployment:${deployment_id}:component:cube_api"
+
+   gcloud iam workload-identity-pools create cube-pool \
+     --project="${project_id}" --location=global --display-name="Cube Cloud"
+
+   gcloud iam workload-identity-pools providers create-oidc cube \
+     --project="${project_id}" --location=global \
+     --workload-identity-pool=cube-pool \
+     --issuer-uri="https://kipptaf.cubecloud.dev" \
+     --attribute-mapping="google.subject=assertion.sub,attribute.issuer=assertion.iss" \
+     --attribute-condition="assertion.sub == '${subject}'"
+
+   gcloud iam service-accounts add-iam-policy-binding "${sa}" \
+     --project="${project_id}" --role=roles/iam.workloadIdentityUser \
+     --member="principal://iam.googleapis.com/projects/${project_number}/locations/global/workloadIdentityPools/cube-pool/subject/${subject}"
+
+   gcloud iam service-accounts add-iam-policy-binding "${sa}" \
+     --project="${project_id}" --role=roles/iam.serviceAccountTokenCreator \
+     --member="serviceAccount:${sa}"
+   ```
+
+   Then in Cube Cloud:
+   - **Admin → OIDC:** add a GCP token config. Audience:
+     `//iam.googleapis.com/projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/cube-pool/providers/cube`.
+     Subject claim format:
+     `cube:deployment:{deployment_id}:component:{component}`. A format change
+     can take up to 1 hour to reach running deployments.
+   - **Deployment → Settings → Environment Variables:** `GCP_POOL_AUDIENCE` set
+     to the same audience, character for character, and
+     `GCP_SERVICE_ACCOUNT_EMAIL` set to the service account. Staging
+     environments do not inherit them; set them on each one that must reach
+     BigQuery.
+   - **Production branch settings:** turn off "Allow direct commits" and "Allow
+     merging", so every change to `main` goes through GitHub review.
+
+   Errors that name the broken piece: `invalid_grant` (audience mismatch),
+   `attribute condition ... evaluated to false` (wrong deployment id, or the
+   subject format has not propagated), `iam.serviceAccounts.getAccessToken`
+   denied (missing `workloadIdentityUser` binding), and a `signBlob` permission
+   error on a pre-aggregation build (missing `serviceAccountTokenCreator`).
