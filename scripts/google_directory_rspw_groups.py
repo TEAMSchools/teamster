@@ -81,6 +81,25 @@ def lookup_or_none(request) -> dict | None:
         raise
 
 
+def wait_for(make_request, what: str, email: str) -> dict:
+    """Retry a lookup for 2 minutes while a new group propagates.
+
+    A missing group answers 403 or 404, so a real permission error looks the
+    same; the exit message carries the last error to tell them apart.
+    """
+    last_error = None
+    for attempt in range(12):
+        try:
+            return make_request().execute()
+        except errors.HttpError as e:
+            if e.resp.status not in (403, 404):
+                raise
+            last_error = e
+        print(f"  waiting for {what} to see the group ({attempt + 1}/12)")
+        time.sleep(10)
+    raise SystemExit(f"{what} still cannot see {email} after 2 min: {last_error}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--client-file", required=True, help="Desktop OAuth client JSON")
@@ -126,27 +145,16 @@ def main() -> None:
                     },
                 },
             ).execute()
-            # lookup returns 403 until the new group propagates
-            for attempt in range(12):
-                found = lookup_or_none(ci.groups().lookup(groupKey_id=email))
-                if found:
-                    break
-                print(
-                    f"  waiting for Cloud Identity to see the group ({attempt + 1}/12)"
-                )
-                time.sleep(10)
-            else:
-                raise SystemExit(f"Cloud Identity still cannot see {email} after 2 min")
+            found = wait_for(
+                lambda e=email: ci.groups().lookup(groupKey_id=e),
+                "Cloud Identity",
+                email,
+            )
         group_name = found["name"]  # groups/<id>
 
-        for attempt in range(12):  # a new group takes a while to reach Directory
-            dir_group = lookup_or_none(di.groups().get(groupKey=email))
-            if dir_group:
-                break
-            print(f"  waiting for Directory to see the group ({attempt + 1}/12)")
-            time.sleep(10)
-        else:
-            raise SystemExit(f"Directory still cannot see {email} after 2 min")
+        dir_group = wait_for(
+            lambda e=email: di.groups().get(groupKey=e), "Directory", email
+        )
         dir_id = dir_group["id"]
 
         sa_membership = lookup_or_none(

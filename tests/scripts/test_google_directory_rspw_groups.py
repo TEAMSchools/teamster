@@ -38,3 +38,39 @@ def test_groups_from_rows_refuses_slug_collision():
     ]
     with pytest.raises(ValueError, match="rspw-a@x"):
         mod.groups_from_rows(rows)
+
+
+def _http_error(status: int):
+    import httplib2
+    from googleapiclient.errors import HttpError
+
+    return HttpError(resp=httplib2.Response({"status": str(status)}), content=b"no")
+
+
+class _Request:
+    def __init__(self, outcomes: list):
+        self.outcomes = outcomes
+
+    def execute(self):
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+def test_wait_for_returns_once_the_group_appears(monkeypatch):
+    monkeypatch.setattr(mod.time, "sleep", lambda _: None)
+    outcomes = [_http_error(403), _http_error(404), {"name": "groups/1"}]
+
+    found = mod.wait_for(lambda: _Request(outcomes), "Cloud Identity", "g@x")
+
+    assert found == {"name": "groups/1"}
+    assert outcomes == []
+
+
+def test_wait_for_exits_with_the_last_error_after_12_misses(monkeypatch):
+    monkeypatch.setattr(mod.time, "sleep", lambda _: None)
+    outcomes = [_http_error(403)] * 12
+
+    with pytest.raises(SystemExit, match="g@x.*403"):
+        mod.wait_for(lambda: _Request(outcomes), "Cloud Identity", "g@x")
