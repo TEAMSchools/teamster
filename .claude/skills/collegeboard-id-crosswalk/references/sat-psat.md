@@ -13,9 +13,16 @@ into Salesforce: see _Step 6_. Tell the user which one a paste affects.
 
 College Board sends score files only to the staff member with College Board
 score-reporting access, who covers every NJ and FL high school. That person
-downloads each file and uploads it to Couchdrop under
-`/data-team/kipptaf/collegeboard/sat` or `/psat`. The Couchdrop sensor then
-materializes the raw asset with no manual step.
+downloads each file and hands it to the data team, who upload it to Couchdrop
+under `/data-team/kipptaf/collegeboard/sat` or `/psat`. The Couchdrop sensor
+then materializes the raw asset with no manual step.
+
+Couchdrop paths are folders in a shared Google Drive: the sensor lists the Drive
+folder whose ID is `folder_id` in
+`src/teamster/code_locations/kipptaf/couchdrop/sensors.py`, which is
+`/data-team/kipptaf`. Uploading means dragging the CSV into that Drive
+subfolder. When the person who downloads the files asks how to upload, point
+them to the data team.
 
 The filename must match the asset's `remote_file_regex` in
 `src/teamster/code_locations/kipptaf/collegeboard/assets.py`, and for PSAT the

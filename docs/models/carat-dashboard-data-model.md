@@ -99,8 +99,8 @@ the dashboard comes from kippadb only. The files reach kippadb by a round trip
 run by hand:
 
 1. The staff member with College Board score-reporting access downloads the SAT
-   files and uploads them to Couchdrop. They are matched to students through the
-   SAT/PSAT crosswalk (`int_collegeboard__sat_unpivot`).
+   files, and the data team uploads them to Couchdrop. They are matched to
+   students through the SAT/PSAT crosswalk (`int_collegeboard__sat_unpivot`).
 2. Two extracts, `rpt_gsheets__kippfwd_sfsat` and `rpt_gsheets__kippfwd_ogsat`,
    list every College Board SAT score that kippadb doesn't have yet, matching on
    student, score type, and exact test date. They feed the Unified KFWD
