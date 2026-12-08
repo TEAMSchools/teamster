@@ -32,7 +32,6 @@ def google_directory_user_create_op(
         {
             "groupKey": u["groupKey"],
             "email": u["primaryEmail"],
-            "delivery_settings": "DISABLED",
         }
         for u in create_users
     ]
