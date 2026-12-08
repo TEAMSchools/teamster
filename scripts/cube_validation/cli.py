@@ -818,7 +818,11 @@ def _record_answers(views: list[Path], comment: Path, author: str, yes: bool) ->
 
 
 def _members(cube: Cube) -> int:
-    """Write `members.json` under the cache root; print measures sharing SQL."""
+    """Write `members.json` under the cache root; print measures sharing SQL.
+
+    The file records the Cube host it was read from: `asana_sync.py
+    --members` reads only one written against production.
+    """
     skipped: list[dict] = []
     found = builder.members(cube, skipped)
 
@@ -829,7 +833,11 @@ def _members(cube: Cube) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
-            {"members": [dataclasses.asdict(m) for m in found], "skipped": skipped},
+            {
+                "members": [dataclasses.asdict(m) for m in found],
+                "skipped": skipped,
+                "cube_host": _cube_host(),
+            },
             indent=2,
         )
     )

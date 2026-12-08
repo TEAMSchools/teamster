@@ -541,7 +541,8 @@ def merged_reproduce(
         the posted JSON leaves out). `blob`: the branch link `<blob>/<path>`
         opens an explanation file at, or None. `cube`: per
         comparison with an example cell (only those in `examples`, as
-        `(view, comparison)`, when given), its `view`, `comparison` and
+        `(key, comparison)` with a part's validation file `key`, which
+        defaults to its `view`, when given), its `view`, `comparison` and
         `query`; the question's hand check for that comparison says where to
         read the dashboard's number. `expires`, and `after` (the commands once
         it has passed, per validation file).
@@ -550,7 +551,9 @@ def merged_reproduce(
     explanations: dict[tuple, dict] = {}
     cube, after, expires, blob = [], [], None, None
     for part in parts:
-        shown = examples is None or (part["view"], part["comparison"]) in examples
+        # By file, not view: 2 files on one view can share a comparison id.
+        key = part.get("key", part["view"])
+        shown = examples is None or (key, part["comparison"]) in examples
         if part["cube"] and shown:
             cube.append(
                 {
@@ -759,19 +762,22 @@ def questions_json(
         if "asks" in q:
             extra["reproduce"] = merged_reproduce(
                 [
-                    reproduce_json(
-                        by_run[view].view,
-                        ask,
-                        by_run[view],
-                        by_cfg[view],
-                        (sources or {}).get(view),
-                        now,
-                        cells_of(view, ask.decision.comparison),
-                    )
+                    {
+                        **reproduce_json(
+                            by_run[view].view,
+                            ask,
+                            by_run[view],
+                            by_cfg[view],
+                            (sources or {}).get(view),
+                            now,
+                            cells_of(view, ask.decision.comparison),
+                        ),
+                        "key": view,
+                    }
                     for view, ask in q["asks"]
                     if view in by_cfg
                 ],
-                {(c["view"], c["comparison"]) for c in checks if "none" not in c},
+                {(key, check.comparison) for key, check in found},
             )
         # Only a merged question with differing reasons gets the list; a JSON
         # read without it still has the one `reason` string.

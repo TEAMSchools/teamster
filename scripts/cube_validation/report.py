@@ -850,13 +850,24 @@ class _Bucket:
         return out
 
 
-def _buckets(items: list[Unsettled]) -> list[_Bucket]:
+def _file_note(key: str, names: dict[str, str]) -> str:
+    """` (<key>)` when another validation file in `names` (key to view)
+    shares this file's view, so the owner can tell the 2 apart; else empty."""
+    view = names.get(key, key)
+    shared = sum(1 for v in names.values() if v == view) > 1
+    return f" ({key})" if shared else ""
+
+
+def _buckets(
+    items: list[Unsettled], names: dict[str, str] | None = None
+) -> list[_Bucket]:
     by: dict[tuple[str, str, str], list[Unsettled]] = {}
     for u in items:
         what = f"{u.what}, explained, not decided" if u.explained else u.what
         by.setdefault((u.key, u.comparison, what), []).append(u)
+    names = {u.key: u.view for u in items} | (names or {})
     out = []
-    for (_, comparison, what), us in by.items():
+    for (key, comparison, what), us in by.items():
         view = us[0].view
         shown: dict[int, str] = {}
         totals = []
@@ -875,7 +886,7 @@ def _buckets(items: list[Unsettled]) -> list[_Bucket]:
             )
         out.append(
             _Bucket(
-                f"`{comparison}` in `{view}` ({what})",
+                f"`{comparison}` in `{view}`{_file_note(key, names)} ({what})",
                 [(u, shown.get(i)) for i, u in enumerate(us)],
                 totals,
             )
@@ -965,12 +976,17 @@ def still_with_analyst(
     by one go to `unsettled_detail`'s file, since a view can hold thousands.
     Then one line per comparison in `waiting` (per view, id to why: missing,
     stale or skipped, `sort.comparisons_waiting`). No stub value and no SQL.
-    `names` maps each validation file's key to the view the owner reads.
+    `names` maps each validation file's key to the view the owner reads; a
+    view 2 files share also names the file (`_file_note`).
     What the run left unchecked is no difference to settle: `analyst_notes`.
     """
-    out = [f"{b.head}: " + ", ".join([b.count, *b.totals]) for b in _buckets(items)]
+    names = {u.key: u.view for u in items} | (names or {})
+    out = [
+        f"{b.head}: " + ", ".join([b.count, *b.totals]) for b in _buckets(items, names)
+    ]
     out += [
-        f"`{cid}` in `{(names or {}).get(key, key)}`: {_posted_why(why)}"
+        f"`{cid}` in `{names.get(key, key)}`{_file_note(key, names)}: "
+        f"{_posted_why(why)}"
         for key, whys in waiting.items()
         for cid, why in whys.items()
     ]
@@ -990,19 +1006,22 @@ def analyst_notes(
         totals: Per key and comparison, the export's total rows its rebuild
             check skipped (`totals_skipped`, None when it records no count).
             A comparison that skipped none is left out.
-        names: Each key's view, which the lines name; a key without one is
+        names: Each key's view, which the lines name, with the key when 2
+            files share that view (`_file_note`); a key without one is
             named as it is.
     """
     names = names or {}
     out = [
-        f"`{cid}` in `{names.get(key, key)}`: formulas not compared: "
+        f"`{cid}` in `{names.get(key, key)}`{_file_note(key, names)}: "
+        "formulas not compared: "
         f"{safe_reason(reason, [])}; {mask(cells)} cells closed by coverage only"
         for key, comparisons in sorted(unchecked.items())
         for cid, reasons in sorted(comparisons.items())
         for reason, cells in sorted(reasons.items())
     ]
     out += [
-        f"`{cid}` in `{names.get(key, key)}`: total rows not checked: "
+        f"`{cid}` in `{names.get(key, key)}`{_file_note(key, names)}: "
+        "total rows not checked: "
         + (
             "unknown (its rebuild check records no count)"
             if skipped is None
@@ -1535,15 +1554,17 @@ def render_review_issue(
 def _review_moments(runs: list[RunResult]) -> list[str]:
     """When each comparison's rows were read: 1 line when they share a
     moment, else 1 per comparison, named with its view when there are
-    several."""
+    several, and with its file when 2 share that view (`_file_note`)."""
     # Keyed by validation file, so 2 files on one view keep their own lines.
+    names = {run.key: run.view for run in runs}
     by: dict[tuple[str, str], tuple[str, Build]] = {}
     for run in runs:
+        note = _file_note(run.key, names)
         if not run.moments:  # saved before each comparison kept its own
-            by[run.key, ""] = (run.view, run.moment)
+            by[run.key, ""] = (f"{run.view}{note}", run.moment)
         for cid, m in run.moments.items():
             by[run.key, cid] = (
-                cid if len(runs) == 1 else f"{cid} in {run.view}",
+                cid if len(runs) == 1 else f"{cid} in {run.view}{note}",
                 m,
             )
     moments = {m for _, m in by.values()}
