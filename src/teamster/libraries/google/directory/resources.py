@@ -128,8 +128,9 @@ def _user_error(user: dict, exception: Exception) -> dict:
 class GoogleDirectoryResource(ConfigurableResource):
     """Google Admin SDK Directory API resource.
 
-    Authenticates via service account with domain-wide delegation or Workload
-    Identity on GCE. Wraps the Admin SDK Directory API v1 with paginated list
+    Authenticates as the service account itself, from a key file or Workload
+    Identity, with no domain-wide delegation: the service account holds its own
+    Workspace admin roles, so it cannot act as any other user. Wraps the Admin SDK Directory API v1 with paginated list
     helpers and batch mutation methods.
 
     Attributes:
@@ -140,8 +141,6 @@ class GoogleDirectoryResource(ConfigurableResource):
         scopes: OAuth 2.0 scopes requested during authentication.
         service_account_file_path: Path to a service account JSON key file.
             If ``None``, Workload Identity (GCE/Cloud Run) is used instead.
-        delegated_account: Email of the Google Workspace admin to impersonate
-            via domain-wide delegation.
     """
 
     customer_id: str
@@ -154,7 +153,6 @@ class GoogleDirectoryResource(ConfigurableResource):
         "https://www.googleapis.com/auth/admin.directory.orgunit",
     ]
     service_account_file_path: str | None = None
-    delegated_account: str | None = None
 
     _resource: discovery.Resource = PrivateAttr()
     _log: DagsterLogManager = PrivateAttr()
@@ -166,10 +164,10 @@ class GoogleDirectoryResource(ConfigurableResource):
         Selects one of two credential paths based on ``service_account_file_path``:
 
         - **Service account key file** (local dev): loads credentials from the
-          JSON key file and impersonates ``delegated_account``.
+          JSON key file.
         - **Workload Identity** (GCE/Cloud Run): uses the instance's default
-          service account with IAM-based signing to obtain impersonated
-          credentials without a key file on disk.
+          service account with IAM-based signing to obtain scoped credentials
+          without a key file on disk.
 
         Args:
             context: Dagster resource init context; provides the logger.
@@ -180,10 +178,6 @@ class GoogleDirectoryResource(ConfigurableResource):
             credentials, _ = load_credentials_from_file(
                 filename=self.service_account_file_path, scopes=self.scopes
             )
-
-            credentials = check.inst(
-                credentials, service_account.Credentials
-            ).with_subject(self.delegated_account)
         else:
             # https://stackoverflow.com/a/57092533
             # https://github.com/GoogleCloudPlatform/professional-services/tree/main/examples/gce-to-adminsdk
@@ -208,7 +202,6 @@ class GoogleDirectoryResource(ConfigurableResource):
                 # trunk-ignore(bandit/B106)
                 token_uri="https://accounts.google.com/o/oauth2/token",
                 scopes=self.scopes,
-                subject=self.delegated_account,
             )
 
         self._resource = discovery.build(

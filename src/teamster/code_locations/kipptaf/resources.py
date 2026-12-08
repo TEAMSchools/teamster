@@ -34,7 +34,6 @@ COUPA_RESOURCE = CoupaResource(
 
 GOOGLE_DIRECTORY_RESOURCE = GoogleDirectoryResource(
     customer_id=EnvVar("GOOGLE_WORKSPACE_CUSTOMER_ID"),
-    delegated_account=EnvVar("GOOGLE_DIRECTORY_DELEGATED_ACCOUNT"),
 )
 
 KNOWBE4_RESOURCE = KnowBe4Resource(
