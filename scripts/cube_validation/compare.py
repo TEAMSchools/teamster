@@ -422,8 +422,8 @@ def _execute(
     """Run a plan's queries; return its comparison's slice of the run.
 
     The rows are reconciled in one job that also saves the unmatched ones to
-    the scratch dataset (`save_script`), labelled with the view, the moment,
-    the comparison and its `checkpoint_fingerprint`.
+    the scratch dataset (`save_script`), labelled with the validation file, the
+    moment, the comparison and its `checkpoint_fingerprint`.
 
     Args:
         prices: Each of `plan.queries()`'s dry-run prices, in its order; a

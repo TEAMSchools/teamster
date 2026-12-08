@@ -8,7 +8,7 @@ END = datetime(2026, 10, 28, 21, 35, tzinfo=timezone.utc)
 BUILD = Build(END - timedelta(minutes=1), END, "job")
 
 
-def test_a_table_is_named_by_view_moment_and_comparison():
+def test_a_table_is_named_by_validation_file_moment_and_comparison():
     sha = hashlib.sha256(b"ada-region").hexdigest()[:8]
 
     assert saved.table_id("v", BUILD, "ada-region") == (

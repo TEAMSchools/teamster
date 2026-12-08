@@ -632,8 +632,8 @@ def questions_json(
         and whether it has `expired`; a cause question also has `reproduce`
         (`merged_reproduce` over the comparisons it covers).
     """
-    by_run = {r.view: r for r in runs}
-    by_cfg = {c.view: c for c in configs}
+    by_run = {r.key: r for r in runs}
+    by_cfg = {c.key: c for c in configs}
     held: dict[tuple[str, str], list] = {}
 
     def cells_of(view: str, cid: str) -> list:
@@ -677,16 +677,20 @@ def questions_json(
 
     out = []
     for n, q in enumerate(owner_questions(runs, causes), start=1):
-        views = list(dict.fromkeys(view for view, _ in q["decisions"]))
+        # The first element of each pair is a validation file's key; the
+        # owner reads the view's name.
+        keys = list(dict.fromkeys(key for key, _ in q["decisions"]))
+        views = list(dict.fromkeys(by_run[k].view for k in keys))
 
         defs: dict[str, list[str]] = {"dashboard": [], "cube": []}
-        for view in views:
-            shown = defined_comparisons([q], view)
-            for cid, sides in sorted(definitions.get(view, {}).items()):
+        for key in keys:
+            shown = defined_comparisons([q], key)
+            for cid, sides in sorted(definitions.get(key, {}).items()):
                 if cid in shown:
                     for side in defs:
                         defs[side].append(
-                            f"`{cid}` in `{view}`: {definition_text(sides[side])}"
+                            f"`{cid}` in `{by_run[key].view}`: "
+                            f"{definition_text(sides[side])}"
                         )
 
         lines = (
@@ -731,7 +735,7 @@ def questions_json(
             # rows alone if any comparison has one, then the widest gap.
             found = [min(found, key=lambda vc: _rank(vc[1]))]
             none = {}
-        checks = [_check_json(view, check) for view, check in found]
+        checks = [_check_json(by_run[key].view, check) for key, check in found]
         checks = [
             without_sql(c)
             if max(len(c["dashboard_sql"]), len(c["cube_sql"])) > MAX_POSTED_SQL
@@ -739,15 +743,15 @@ def questions_json(
             for c in checks
         ]
         checks += [
-            {"none": NO_EXAMPLE, "view": view, "comparisons": cids}
-            for view, cids in none.items()
+            {"none": NO_EXAMPLE, "view": by_run[key].view, "comparisons": cids}
+            for key, cids in none.items()
         ]
 
         # Each comparison's rows were read at its own moment; a question with
         # no comparison (a missing cut or filter) reads its views'.
         moment = min(
             [by_run[v].moment_of(cid) for v, cid, _ in q["comparisons"] if v in by_run]
-            or [by_run[v].moment for v in views],
+            or [by_run[k].moment for k in keys],
             key=lambda m: m.start,
         )
         expires = moment.start + timedelta(days=TIME_TRAVEL_DAYS)
@@ -756,7 +760,7 @@ def questions_json(
             extra["reproduce"] = merged_reproduce(
                 [
                     reproduce_json(
-                        view,
+                        by_run[view].view,
                         ask,
                         by_run[view],
                         by_cfg[view],

@@ -721,7 +721,7 @@ def question_parts(q: dict) -> list[str]:
     and names each comparison's view only when it spans several."""
     if not q.get("head"):
         return list(q["parts"])
-    views = {v for v, _, _ in q["comparisons"]}
+    views = {q["names"][k] for k, _, _ in q["comparisons"]}
     parts = q["parts"]
     if len(views) == 1:
         (view,) = views
@@ -1008,7 +1008,7 @@ def owner_questions(
 
     One question per reason and task, across decision kinds and files: each
     kind and view adds a part to its bullet, and the reason prints once. A
-    cause in `causes` (per view, `sort.cause_asks`) is its own question,
+    cause in `causes` (per key, `sort.cause_asks`) is its own question,
     whatever its reason: one per side, words and task, never one per school
     or comparison, with a part per comparison it covers. Every count a part
     posts is a bound (`bounded`), never exact (`_group_part`).
@@ -1017,10 +1017,11 @@ def owner_questions(
         In the order the issue asks them, dicts of `reason`, `task`, `parts`
         (the bounded count text per kind and view; a cause question's per
         comparison, after its `head`), `kinds`, `hidden` (values
-        the reason and any evidence must lose), `decisions` as (view,
-        Decision) pairs and `comparisons` as (view, comparison id, kind)
-        triples, each listed once per kind; a cause question also has `asks`, (view,
-        `CauseAsk`) pairs.
+        the reason and any evidence must lose), `decisions` as (key,
+        Decision) pairs and `comparisons` as (key, comparison id, kind)
+        triples, each listed once per kind, where `key` is the validation
+        file's; a cause question also has `asks`, (key, `CauseAsk`) pairs,
+        and every question has `names`, each key's view.
     """
     questions: dict[tuple, dict] = {}
 
@@ -1054,25 +1055,25 @@ def owner_questions(
         for decisions, groups in _by_reason(run.applied.quiet):
             part, hidden = _group_part(run.view, decisions, groups)
             add(
-                run.view,
+                run.key,
                 "group",
                 decisions,
                 part,
                 hidden,
                 [g.comparison_id for g in groups],
             )
-        for ask in (causes or {}).get(run.view, []):
+        for ask in (causes or {}).get(run.key, []):
             part, hidden = _cause_part(run.view, ask)
             d = ask.decision
             # One rule explained on several comparisons is one question.
             key = ("cause", d.cause.get("side"), d.cause.get("label"), d.task)
-            add(run.view, "cause", [d], part, hidden, [d.comparison], key=key)
-            questions[key].setdefault("asks", []).append((run.view, ask))
+            add(run.key, "cause", [d], part, hidden, [d.comparison], key=key)
+            questions[key].setdefault("asks", []).append((run.key, ask))
             questions[key]["head"] = _cause_head(ask)
         # Only a `formula` decision quiets cells: a formula difference.
         for decisions, diffs in _by_reason(run.applied.quiet_cells):
             add(
-                run.view,
+                run.key,
                 "formula",
                 decisions,
                 f"{', '.join(f'`{c.comparison_id}`' for c in diffs)} in `{run.view}`: "
@@ -1083,13 +1084,17 @@ def owner_questions(
             )
         for decisions, gaps in _by_reason(run.applied.quiet_gaps):
             add(
-                run.view,
+                run.key,
                 "gap",
                 decisions,
                 _gap_part(run.view, gaps),
                 [],
                 [c for g in gaps for c in g.comparisons],
             )
+    # The parts name views; the pairs name validation files.
+    names = {run.key: run.view for run in runs}
+    for q in questions.values():
+        q["names"] = names
     return list(questions.values())
 
 
@@ -1123,7 +1128,7 @@ def also_decided(
         entry["hidden"] += hidden
 
     for run in runs:
-        for ask in (decided or {}).get(run.view, []):
+        for ask in (decided or {}).get(run.key, []):
             d = ask.decision
             _, hidden = _cause_part(run.view, ask)
             key = ("cause", d.cause.get("side"), d.cause.get("label"), d.call,
@@ -1195,8 +1200,8 @@ def question_reason(q: dict) -> str:
     return " ".join(_ended(r) for r in reasons)
 
 
-def defined_comparisons(questions: list[dict], view: str) -> set[str]:
-    """The view's comparisons whose definitions the issue shows.
+def defined_comparisons(questions: list[dict], key: str) -> set[str]:
+    """The validation file's comparisons whose definitions the issue shows.
 
     Those are the comparisons with a domain-owner row group, cause or
     formula difference.
@@ -1205,7 +1210,7 @@ def defined_comparisons(questions: list[dict], view: str) -> set[str]:
         cid
         for q in questions
         for v, cid, kind in q["comparisons"]
-        if v == view and kind in ("group", "cause", "formula")
+        if v == key and kind in ("group", "cause", "formula")
     }
 
 
@@ -1427,8 +1432,8 @@ def render_review_issue(
     asked_ids = [d.id for q in asked for _, d in q["decisions"]]
     definition_lines = []
     for run in runs:
-        shown = defined_comparisons(asked, run.view)
-        for cid, sides in sorted((definitions or {}).get(run.view, {}).items()):
+        shown = defined_comparisons(asked, run.key)
+        for cid, sides in sorted((definitions or {}).get(run.key, {}).items()):
             if cid in shown:
                 definition_lines.append(
                     f"`{cid}` in `{run.view}`. "

@@ -528,7 +528,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             explanations=(
                 None
                 if args.no_explanations
-                else explain.explanations_dir(args.view, cfg.view)
+                else explain.explanations_dir(args.view, cfg.key)
             ),
             comparisons=args.comparison,
             now=utcnow(),

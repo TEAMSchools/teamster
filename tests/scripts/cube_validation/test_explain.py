@@ -2680,3 +2680,9 @@ def test_unmatched_without_group_by_dims_has_no_moved_or_dashboard_cell(duck):
     _, select = explain.unmatched_sql(ungrouped, "cube_only", [], "saved_t")
 
     assert "__moved" not in select and "__d_" not in select
+
+
+def test_explanations_live_under_the_file_key(tmp_path):
+    assert explain.explanations_dir(
+        tmp_path / "lit_dashboard.yml", "lit_dashboard"
+    ) == (tmp_path / "explanations" / "lit_dashboard")

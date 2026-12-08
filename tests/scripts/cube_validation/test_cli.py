@@ -36,7 +36,12 @@ from cube_validation import (
 from cube_validation.bq import CostCapError, Warehouse
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.config import ColumnPair, Comparison, load_view_config
+from cube_validation.config import (
+    ColumnPair,
+    Comparison,
+    ViewConfig,
+    load_view_config,
+)
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.cube_client import Compiled, CubeError
@@ -7381,3 +7386,36 @@ def test_skip_lines_never_end_in_a_doubled_period(capsys):
     compare._say_skips([pipeline.Skip("a", "why.")])
 
     assert capsys.readouterr().out == "Skipping a: why.\n"
+
+
+def test_review_of_one_dashboards_two_files_is_named_for_the_dashboard(tmp_path):
+    files = [
+        tmp_path / "lit_dashboard__expectations.yml",
+        tmp_path / "lit_dashboard__goals.yml",
+    ]
+    cfgs = [
+        ViewConfig(
+            view="a", fact="f", comparisons=[], key="lit_dashboard__expectations"
+        ),
+        ViewConfig(view="b", fact="f", comparisons=[], key="lit_dashboard__goals"),
+    ]
+
+    assert review.review_file(files, cfgs, "Assessments").name == "lit_dashboard.json"
+
+
+def test_review_across_two_dashboards_falls_back_to_the_domain(tmp_path):
+    files = [tmp_path / "ddi_suite.yml", tmp_path / "lit_dashboard.yml"]
+    cfgs = [
+        ViewConfig(view="v", fact="f", comparisons=[], key="ddi_suite"),
+        ViewConfig(view="v", fact="f", comparisons=[], key="lit_dashboard"),
+    ]
+
+    assert review.review_file(files, cfgs, "Assessments").name == "assessments.json"
+
+
+def test_a_single_file_review_is_named_for_its_key_not_its_view(tmp_path):
+    cfg = ViewConfig(view="v", fact="f", comparisons=[], key="lit_dashboard")
+
+    path = review.review_file([tmp_path / "lit_dashboard.yml"], [cfg], "Assessments")
+
+    assert path.name == "lit_dashboard.json"

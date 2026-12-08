@@ -102,16 +102,17 @@ _STRINGS = (
 )
 
 
-def explanations_dir(view_file: Path, view: str) -> Path:
-    """Where a view's explanations live: beside its validation file.
+def explanations_dir(view_file: Path, key: str) -> Path:
+    """Where a validation file's explanations live: beside it, in a folder
+    named for its key (the file's name without its extension).
 
     Raises:
-        pipeline.Refusal: The view's explanations are still in the old
-            `proofs/<view>` folder and `explanations/<view>` does not exist;
+        pipeline.Refusal: The explanations are still in the old
+            `proofs/<key>` folder and `explanations/<key>` does not exist;
             reading neither would silently skip them.
     """
-    found = view_file.parent / "explanations" / view
-    old = view_file.parent / "proofs" / view
+    found = view_file.parent / "explanations" / key
+    old = view_file.parent / "proofs" / key
     if old.exists() and not found.exists():
         raise pipeline.Refusal(
             f"rename {old} to {found} (git mv); stored explanations moved"
@@ -2244,7 +2245,7 @@ def explain(
 
     if bucket not in EXPLAINABLE:
         raise pipeline.Refusal(f"--bucket must be one of {', '.join(EXPLAINABLE)}")
-    stored = explanation_path(explanations_dir(view_file, cfg.view), comparison, bucket)
+    stored = explanation_path(explanations_dir(view_file, cfg.key), comparison, bucket)
     source = sql or stored
     if not source.is_file():
         raise pipeline.Refusal(f"{source}: no such explanation; pass --sql <file>")
