@@ -1,5 +1,9 @@
+import dataclasses
+import importlib.util
 import json
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -28,11 +32,18 @@ from cube_validation.reconcile import CellDiff, Gap, Group
 from cube_validation.report import RunResult
 
 from .test_cli import (  # noqa: F401 (`fakes` is a fixture the tests use)
+    TASKS,
     YML,
+    _answer,
     _approved,
+    _comment,
     _file,
     _latest_run,
+    _miami_differs,
+    _record,
     _saved_fingerprints,
+    _sorted_items,
+    _with_decision,
     fakes,
 )
 
@@ -249,6 +260,30 @@ def test_a_cell_set_the_sort_marks_decided_is_covered():
     assert verdicts.outcomes(_cfg(_comparison("a")), run, loaded)["a"] == ("pass", "")
 
 
+@pytest.mark.parametrize("sort_decided", [False, True])
+def test_a_cell_set_the_formula_check_left_to_coverage_fails(sort_decided):
+    # Its groups are settled, but its cells may still differ on matched rows.
+    g = Group("a", (("d", "x"),), "dashboard_only", 3, 3, cut_rows=(("{}", 0, 3),))
+    d = _decision("x", "a", "deliberate", group={"column": "d", "values": ["x"]})
+    run, diff = _cells_run([], quiet=[(d, g)])
+    cfg = _cfg(_comparison("a", rows=ROWS), decisions=[d])
+    extra = (
+        {"explanation": {"kind": "cells", "groups": []}, "decided": True}
+        if sort_decided
+        else {}
+    )
+    pile = "cause" if sort_decided else "investigate"
+    loaded = {
+        "items": [_item(diff, pile, kind="cells", **extra)],
+        "formulas_not_compared": {"a": {"no rows": 1}},
+    }
+
+    assert verdicts.outcomes(cfg, run, loaded)["a"] == (
+        "fail",
+        "cells the formula check left to coverage",
+    )
+
+
 def test_a_missing_cut_fails_its_comparisons_until_decided():
     gap = Gap("cut", "Team", ("s",), ("a",))
     cfg = _cfg(_comparison("a"), _comparison("b"))
@@ -423,3 +458,70 @@ def test_no_verdicts_are_written_for_a_stale_or_missing_sort(tmp_path, capsys):
 
     assert "verdicts not written" in capsys.readouterr().err
     assert _verdicts_file(tmp_path).read_text() == before
+
+
+def test_record_answers_rewrites_the_verdicts(tmp_path, request):
+    deps = request.getfixturevalue("fakes")
+    # The Miami group is decided; its cells still differ on matched rows, so
+    # the comparison's formula difference is the open item.
+    _miami_differs(deps, tmp_path)
+    path = _with_decision(
+        _saved_fingerprints(tmp_path), tmp_path, call="deliberate", text=YML + TASKS
+    )
+    assert cli.main(["reapply", str(path)]) == 0
+    deps.bq.formula = {
+        "dashboard": [{"region": "Newark", "value": 0.9123},
+                      {"region": "Miami", "value": 0.6}],
+        "cube": [{"regions_region_name": "Newark", "value": 0.91234},
+                 {"regions_region_name": "Miami", "value": 0.95}],
+    }  # fmt: skip
+    assert "ada-region:formula" in _sorted_items(path, tmp_path)
+    approved = _approved(tmp_path, [{"id": "which-rate", "call": "domain_owner",
+                                     "reason": "Which rate is right?",
+                                     "item": "ada-region:formula"}])  # fmt: skip
+    assert cli.main(["decide", str(path), str(approved)]) == 0
+    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    assert members["v.avg_daily_attendance"]["why"] == (
+        "ada-region: decided domain_owner"
+    )
+
+    comment = _comment(
+        tmp_path, [_answer(["which-rate"], "fix_dashboard", "the sheet rounds early")]
+    )
+    assert _record([path], comment, "--yes") == 0
+
+    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    assert {m["verdict"] for m in members.values()} == {"pass"}
+
+
+def _asana_sync():
+    script = Path(__file__).resolve().parents[3] / "scripts" / "asana_sync.py"
+    spec = importlib.util.spec_from_file_location("asana_sync_contract", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["asana_sync_contract"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_asana_sync_reads_what_build_writes(tmp_path):
+    cfg = dataclasses.replace(
+        _cfg(
+            _comparison("a", measure="m", dims=("d",)),
+            _comparison("b", measure="n", dims=("d",)),
+        ),
+        asana_dashboard=GID,
+    )
+    run = _run(Applied(open=[_group("b")]))
+    written = verdicts.build(cfg, run, {"items": [_item(_group("b"))]}, BUILD.end)
+    folder = tmp_path / written["key"]
+    folder.mkdir()
+    (folder / verdicts.FILE).write_text(json.dumps(written))
+    sync = _asana_sync()
+
+    by_dash, unlinked, malformed, stale = sync.read_verdicts(tmp_path)
+
+    assert (unlinked, malformed, stale) == ([], [], [])
+    assert sync.want_validated({"v.m"}, [GID], by_dash) == (True, [])
+    assert sync.want_validated({"m", "d"}, [GID], by_dash) == (False, [(GID, ["d"])])
+    assert sync.want_validated({"v.n"}, [GID], by_dash) == (False, [(GID, ["v.n"])])

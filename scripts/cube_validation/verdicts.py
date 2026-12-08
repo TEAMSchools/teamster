@@ -84,7 +84,9 @@ def outcomes(
         by cause decisions, takes their calls; a formula difference or a
         missing cut or filter takes its decision's call. A cell set is settled
         by its groups when the sort marks it decided or each of its cells
-        holds a group; else it fails, as does anything open.
+        holds a group, unless the formula check left some of the
+        comparison's cells to coverage (`sort.formulas_not_compared`); else
+        it fails, as does anything open.
     """
     waiting = sort.comparisons_waiting(cfg, run, loaded)
     found: dict[str, list[str]] = {
@@ -92,6 +94,7 @@ def outcomes(
     }
     calls = {d.id: d.call for d in cfg.decisions}
     items = {i.get("key", ""): i for i in loaded.get("items", [])}
+    unchecked = sort.formulas_not_compared(loaded)
 
     def fail(comparison_id: str, why: str) -> None:
         if why and comparison_id in found:
@@ -119,6 +122,11 @@ def outcomes(
         cid = diff.comparison_id
         if diff.kind == "formula":
             fail(cid, "formula difference not decided")
+            continue
+        # A cell the formula check could not compare may still differ on its
+        # matched rows, which no decision on its groups speaks to.
+        if unchecked.get(cid):
+            fail(cid, "cells the formula check left to coverage")
             continue
         item = items.get(sort.open_key(diff)) or {}
         if item.get("decided") is not True and not _cells_held(cfg, run, cid):
