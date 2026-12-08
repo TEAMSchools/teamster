@@ -568,7 +568,7 @@ def test_compare_saves_each_comparison_s_unmatched_rows_to_a_labelled_table(
 
 def _four(tmp_path):
     """The view file with its comparison repeated as `ada-region-1` to `-4`."""
-    head, rest = YML.split("  - id: ada-region\n", 1)
+    head, rest = DEFINED.split("  - id: ada-region\n", 1)
     blocks = "".join(f"  - id: ada-region-{i}\n" + rest for i in range(1, 5))
     return _file(tmp_path, head + blocks)
 
@@ -7439,3 +7439,134 @@ def test_ask_owner_names_the_view_not_the_file_in_its_notes(fakes, tmp_path, cap
     body = capsys.readouterr().out
     assert "- `ada-region` in `v`: formulas not compared" in body
     assert "in `ddi_suite`" not in body
+
+
+def _decisions_for(fp, why):
+    """`c1` for the domain owner and `c2` as a Cube fix; `why` is the file's
+    own wording, free of its key."""
+    return "decisions:\n" + "".join(
+        f"""\
+  - id: {cid}-{call}
+    comparison: {cid}
+    group: {{ column: regions_region_name, values: [Miami] }}
+    call: {call}
+    reason: {why} keeps the Miami rows of {cid}.
+    task: https://github.com/example/issues/{n}
+    fingerprints: {{ cube: {fp["cube"]}, dashboard: {fp["dashboard"]} }}
+"""
+        for n, (cid, call) in enumerate(
+            [("c1", "domain_owner"), ("c2", "fix_cube")], start=1
+        )
+    )
+
+
+WHY = {"ddi_suite": "The DDI suite", "lit_dashboard": "The literacy dashboard"}
+
+
+def _of_key(tmp_path, key):
+    (run_json,) = (tmp_path / "cache" / key).glob("*/run.json")
+    return run_json
+
+
+def test_two_files_on_one_view_keep_their_state_apart_through_the_whole_cycle(
+    fakes, tmp_path, monkeypatch, capsys
+):
+    head, rest = DEFINED.split("  - id: ada-region\n", 1)
+    text = head + f"  - id: c1\n{rest}  - id: c2\n{rest}"
+    keys = ("ddi_suite", "lit_dashboard")
+    for key in keys:
+        assert cli.main(["compare", str(_file(tmp_path, text, key))]) == 0
+    fp = json.loads(_of_key(tmp_path, "ddi_suite").read_text())["fingerprints"]["c1"]
+
+    # One hand-written explanation, for ddi_suite's c1 only.
+    stored_sql = tmp_path / "explanations" / "ddi_suite" / "c1__dashboard_only.sql"
+    stored_sql.parent.mkdir(parents=True)
+    stored_sql.write_text(EXPLANATION_TEXT)
+    folders = []
+
+    def stored(cfg, run_, d, **k):
+        folders.append(d)
+        if not (d / stored_sql.name).exists():
+            return []
+        items = explain._bucket_items(run_, "c1", "dashboard_only")
+        found = {i: explain.Outcome(g.n_rows, Counter({"x": g.n_rows}))
+                 for i, g in items}  # fmt: skip
+        explanation = explain.Explanation(
+            d / stored_sql.name, "c1", "dashboard_only",
+            {"x": ("dashboard", "x")}, "SELECT 1",
+        )  # fmt: skip
+        return [explain.Ran(explanation, items, found)]
+
+    monkeypatch.setattr(explain, "run_stored", stored)
+    paths = {k: tmp_path / f"{k}.yml" for k in keys}
+    for key in keys:
+        assert cli.main(["sort", str(paths[key]), "--no-trace"]) == 0
+    assert folders == [tmp_path / "explanations" / key for key in keys]
+
+    # The cache holds one folder per file; nothing is kept under the view.
+    for key in keys:
+        saved = json.loads(_of_key(tmp_path, key).read_text())
+        assert saved["key"] == key
+        assert results._run_from_json(saved).key == key
+        assert list((tmp_path / "cache" / key / "latest").glob("*"))
+        assert (_of_key(tmp_path, key).parent / "sort.json").exists()
+    assert not (tmp_path / "cache" / "v").exists()
+
+    def explained(key):
+        loaded = json.loads((_of_key(tmp_path, key).parent / "sort.json").read_text())
+        return [i["explanation"] for i in loaded["items"] if i.get("explanation")]
+
+    assert [e["path"] for e in explained("ddi_suite")] == [
+        "explanations/ddi_suite/c1__dashboard_only.sql"
+    ]
+    assert explained("lit_dashboard") == []
+
+    # Each file decides its own groups: c1 for the owner, c2 as a Cube fix.
+    for key in keys:
+        paths[key] = _file(tmp_path, text + _decisions_for(fp, WHY[key]), key)
+        assert cli.main(["compare", str(paths[key]), "--all"]) == 0
+        assert cli.main(["sort", str(paths[key]), "--no-trace"]) == 0
+    capsys.readouterr()
+
+    for key in keys:
+        assert cli.main(["ask-owner", str(paths[key]), "--domain", "Assessments"]) == 0
+        body = capsys.readouterr().out
+        review_json = tmp_path / "reviews" / f"{key}.json"
+        questions = json.loads(review_json.read_text())
+        # The owner reads the view's name, never the file's.
+        assert {v for q in questions for v in q["views"]} == {"v"}
+        sides = [
+            t for q in questions for lines in q["definitions"].values() for t in lines
+        ]
+        assert sides and all("in `v`:" in t for t in sides)
+        views = [c["view"] for q in questions for c in q["hand_checks"] if "view" in c]
+        assert views and set(views) == {"v"}
+        assert f"`{key}`" not in body and key not in review_json.read_text()
+
+    # Each file's review is its own; neither reads the view's folder.
+    reviews = [(tmp_path / "reviews" / f"{key}.json").read_text() for key in keys]
+    assert reviews[0] != reviews[1]
+    assert not (tmp_path / "cache" / "v").exists()
+
+    # Reviewed together, each file's decided group is its own line.
+    capsys.readouterr()
+    assert (
+        cli.main(["ask-owner", *map(str, paths.values()), "--domain", "Assessments"])
+        == 0
+    )
+    also = (
+        capsys.readouterr().out.split("Also decided", 1)[1].split("Definitions", 1)[0]
+    )
+    lines = [line for line in also.splitlines() if "`fix_cube`" in line]
+    assert len(lines) == 2
+    assert [WHY[key] in line for line, key in zip(lines, keys, strict=True)] == [
+        True,
+        True,
+    ]
+
+    # Every saved unmatched-rows table is named, and labelled, for its file.
+    assert fakes.bq.saved
+    for table, labels in fakes.bq.saved.items():
+        name = table.rsplit(".", 1)[-1]
+        assert name.startswith(tuple(f"{key}__" for key in keys))
+        assert name.startswith(f"{labels['validation_file']}__")
