@@ -945,7 +945,9 @@ def nothing_unsettled(name: str) -> str:
 
 
 def still_with_analyst(
-    items: list[Unsettled], waiting: dict[str, dict[str, str]]
+    items: list[Unsettled],
+    waiting: dict[str, dict[str, str]],
+    names: dict[str, str] | None = None,
 ) -> list[str]:
     """The review's lines for what is not settled yet, never asked as questions.
 
@@ -955,12 +957,13 @@ def still_with_analyst(
     by one go to `unsettled_detail`'s file, since a view can hold thousands.
     Then one line per comparison in `waiting` (per view, id to why: missing,
     stale or skipped, `sort.comparisons_waiting`). No stub value and no SQL.
+    `names` maps each validation file's key to the view the owner reads.
     What the run left unchecked is no difference to settle: `analyst_notes`.
     """
     out = [f"{b.head}: " + ", ".join([b.count, *b.totals]) for b in _buckets(items)]
     out += [
-        f"`{cid}` in `{view}`: {_posted_why(why)}"
-        for view, whys in waiting.items()
+        f"`{cid}` in `{(names or {}).get(key, key)}`: {_posted_why(why)}"
+        for key, whys in waiting.items()
         for cid, why in whys.items()
     ]
     return out
@@ -969,31 +972,35 @@ def still_with_analyst(
 def analyst_notes(
     unchecked: dict[str, dict[str, dict[str, int]]],
     totals: dict[str, dict[str, int | None]] | None = None,
+    names: dict[str, str] | None = None,
 ) -> list[str]:
     """The review's notes on what the run did not check, sorted and masked.
 
     Args:
-        unchecked: Per view, comparison and reason, the cells the formula
-            check left to coverage (`sort.formulas_not_compared`).
-        totals: Per view and comparison, the export's total rows its rebuild
+        unchecked: Per validation file's key, comparison and reason, the cells
+            the formula check left to coverage (`sort.formulas_not_compared`).
+        totals: Per key and comparison, the export's total rows its rebuild
             check skipped (`totals_skipped`, None when it records no count).
             A comparison that skipped none is left out.
+        names: Each key's view, which the lines name; a key without one is
+            named as it is.
     """
+    names = names or {}
     out = [
-        f"`{cid}` in `{view}`: formulas not compared: {safe_reason(reason, [])}; "
-        f"{mask(cells)} cells closed by coverage only"
-        for view, comparisons in sorted(unchecked.items())
+        f"`{cid}` in `{names.get(key, key)}`: formulas not compared: "
+        f"{safe_reason(reason, [])}; {mask(cells)} cells closed by coverage only"
+        for key, comparisons in sorted(unchecked.items())
         for cid, reasons in sorted(comparisons.items())
         for reason, cells in sorted(reasons.items())
     ]
     out += [
-        f"`{cid}` in `{view}`: total rows not checked: "
+        f"`{cid}` in `{names.get(key, key)}`: total rows not checked: "
         + (
             "unknown (its rebuild check records no count)"
             if skipped is None
             else f"{mask(skipped)} rows"
         )
-        for view, comparisons in sorted((totals or {}).items())
+        for key, comparisons in sorted((totals or {}).items())
         for cid, skipped in sorted(comparisons.items())
         if skipped is None or skipped > 0
     ]

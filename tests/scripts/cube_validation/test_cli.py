@@ -7419,3 +7419,21 @@ def test_a_single_file_review_is_named_for_its_key_not_its_view(tmp_path):
     path = review.review_file([tmp_path / "lit_dashboard.yml"], [cfg], "Assessments")
 
     assert path.name == "lit_dashboard.json"
+
+
+def test_ask_owner_names_the_view_not_the_file_in_its_notes(fakes, tmp_path, capsys):
+    path = _file(tmp_path, name="ddi_suite")
+    assert cli.main(["compare", str(path)]) == 0
+    for run_json in (tmp_path / "cache" / "ddi_suite").glob("*/run.json"):
+        _write_sorted(run_json, [_sorted_item("e")])
+        sort_file = run_json.parent / "sort.json"
+        loaded = json.loads(sort_file.read_text())
+        loaded["formulas_not_compared"] = {"ada-region": {"no rows both sides hold": 3}}
+        sort_file.write_text(json.dumps(loaded))
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    body = capsys.readouterr().out
+    assert "- `ada-region` in `v`: formulas not compared" in body
+    assert "in `ddi_suite`" not in body

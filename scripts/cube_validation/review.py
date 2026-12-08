@@ -80,7 +80,9 @@ def ask_owner(
             for cid, why in sort.comparisons_waiting(cfg, run, sorts[run.key]).items()
             if cid not in whole
         }
-    still = report.still_with_analyst(unsettled, waiting)
+    # The issue names views; the dicts here are keyed by validation file.
+    names = {run.key: run.view for run in runs}
+    still = report.still_with_analyst(unsettled, waiting, names)
     # What the run left unchecked: no difference, so never "with the analyst".
     notes = report.analyst_notes(
         {run.key: sort.formulas_not_compared(sorts[run.key]) for run in runs},
@@ -92,6 +94,7 @@ def ask_owner(
             }
             for cfg in configs
         },
+        names,
     )
     # One question per unanswered owner cause, over the groups it decides.
     causes = {
