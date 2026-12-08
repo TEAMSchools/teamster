@@ -19,11 +19,14 @@ developer console (app.asana.com/0/my-apps), then load it without echoing it or 
 Dashboards are the project's top-level tasks tagged `dashboard`. Rows are:
   - a dashboard task's measure subtasks (tagged `measure`, or notes carrying a `Status:` line);
   - an untagged subtask of a dashboard task whose notes carry a `Used by:` line (a deferred row): a dimension;
-  - rows tagged `measure` or `dimension` under a dashboard's PR tasks (`PR (dbt|Cube): <what> · <table>`, or a synced
-    `#NNNN | <type>(<scope>): ...` task). With no stage blockers left, such a row's status comes from its
-    parent: needs-data while the parent is an open dbt PR or an open dbt PR blocks it, needs-cube otherwise.
-    An untagged subtask there whose notes carry a `Used by:` line is tagged `dimension`; any other untagged
-    subtask there is a work item, not a row;
+  - rows tagged `measure` or `dimension` at any depth below a dashboard: under its hub issue (`#NNNN | feat(cube):
+    build <dashboard> in Cube`) and the work issues under that (`#NNNN | feat(dbt|cube): <what> · <table>`), or
+    under a legacy PR task (`PR (dbt|Cube): <what> · <table>`, or a synced `#NNNN |` task directly below the
+    dashboard). A row's parent is its nearest work item; hub and validate tasks are not work items. With no stage
+    blockers left, a row with a parent takes its status from it: needs-data while the parent is an open dbt PR
+    or an open dbt PR blocks it, needs-cube otherwise. A row with no work item above it takes the `Needs:` line.
+    An untagged task below the top level whose notes carry a `Used by:` line is tagged `dimension`; any other
+    untagged task under a PR task is a work item, not a row;
   - dimension rows: subtasks of table tasks, other than `mart:` / `cube:` / `view:` stages, whose notes carry
     a `Used by:` line of dashboard task links. One dimension row lives on the table its column comes from.
 Each run:
@@ -174,28 +177,46 @@ def pr_type(name):
     return None
 
 
-def rows_under(dashboard, children, grandchildren):
-    """Rows under one dashboard task, each with its parent, and the untagged tasks that look like rows.
+SYNCED = re.compile(r"^#\d+\s*\|\s*(?:\w+\([^)]*\):\s*)?")
+HUB_OR_VALIDATE = re.compile(r"(?i)\b(build|validate) .+ in cube$")
+LEGACY_PR = re.compile(r"(?i)^PR\b[^:]*\((dbt|cube)\):")
 
-    A row is a task tagged `measure` or `dimension`: a direct subtask of the dashboard (parent None) or a
-    subtask of a PR task or other work item under it (parent = that subtask). An untagged subtask
-    there whose notes carry a `Used by:` line is a row too, a dimension, as on a table task. Table tasks
-    under a dashboard keep their own path. Any other untagged subtask of a PR task is reported: without
-    its kind tag it drops off the status page.
+
+def is_work_item(task):
+    """A task that does the work a row waits on: a synced `#NNNN |` task, or a legacy `PR (dbt|Cube):` placeholder.
+
+    The hub (`build <dashboard> in Cube`) and validate tasks only group their subtasks, so they are not work items.
+    """
+    name = task.get("name") or ""
+    if m := SYNCED.match(name):
+        return not HUB_OR_VALIDATE.search(name[m.end() :].strip())
+    return bool(LEGACY_PR.match(name))
+
+
+def rows_under(dashboard, tree):
+    """Rows below one dashboard task at any depth, each with its parent, and the untagged tasks that look like rows.
+
+    `tree` maps a task gid to its subtasks. A row is a task tagged `measure` or `dimension`; its parent is the
+    nearest ancestor that is a work item (a hub or validate task is not), or None. Below the dashboard's own
+    subtasks, an untagged task whose notes carry a `Used by:` line is a row too, a dimension, as on a table task.
+    Table tasks keep their own path. Any other untagged task whose nearest work item is a PR task is
+    reported: without its kind tag it drops off the status page.
     """
     rows, untagged = [], []
-    for c in children:
-        if TABLE.match(c["name"]):
-            continue
-        if row_kind(c):
-            rows.append((c, None))
-            continue
-        kids = grandchildren.get(c["gid"], [])
-        for g in kids:
-            if row_kind(g) or USED_BY.search(g.get("notes") or ""):
-                rows.append((g, c))
-            elif pr_type(c["name"]):
-                untagged.append(g)
+
+    def walk(gid, parent, top):
+        for c in tree.get(gid, []):
+            if TABLE.match(c["name"]):
+                continue
+            if row_kind(c) or (not top and USED_BY.search(c.get("notes") or "")):
+                rows.append((c, parent))
+                continue
+            work = is_work_item(c)
+            if not top and not work and parent and pr_type(parent["name"]):
+                untagged.append(c)
+            walk(c["gid"], c if work else parent, False)
+
+    walk(dashboard["gid"], None, True)
     return rows, untagged
 
 
@@ -613,16 +634,21 @@ def main(argv):
     for dash in dashboards:
         if scope is not None and dash not in scope:
             continue
-        children = get_all(
-            f"/tasks/{dash}/subtasks", {"opt_fields": ROWF + ",num_subtasks"}
-        )
-        # rows under the dashboard's PR tasks
-        grandchildren = {
-            c["gid"]: get_all(f"/tasks/{c['gid']}/subtasks", {"opt_fields": ROWF})
-            for c in children
-            if c.get("num_subtasks") and not TABLE.match(c["name"])
-        }
-        nested, _ = rows_under({"gid": dash}, children, grandchildren)
+        tree = {}
+
+        def fetch(gid, tree=tree):
+            tree[gid] = get_all(
+                f"/tasks/{gid}/subtasks", {"opt_fields": ROWF + ",num_subtasks"}
+            )
+            for c in tree[gid]:
+                if c.get("num_subtasks") and not (
+                    TABLE.match(c["name"]) or row_kind(c)
+                ):
+                    fetch(c["gid"], tree)
+
+        fetch(dash)
+        children = tree[dash]
+        nested, _ = rows_under({"gid": dash}, tree)
         # an untagged row under a PR task is there by its `Used by:` line: a dimension
         plan = [
             (r, row_kind(r) or "dimension", parent)

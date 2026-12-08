@@ -90,6 +90,71 @@ def _tags(*names):
     return [{"name": n} for n in names]
 
 
+_gids = iter(range(1, 10**6))
+
+
+def task(name, tags=(), notes="", completed=False):
+    return {
+        "gid": f"t{next(_gids)}",
+        "name": name,
+        "tags": _tags(*tags),
+        "notes": notes,
+        "completed": completed,
+    }
+
+
+def test_row_under_a_work_issue_under_the_hub_takes_the_issue_status(mod):
+    hub = task("#6461 | feat(cube): build Literacy Dashboard in Cube")
+    work = task("#7001 | feat(dbt): add tier · fct_x", completed=False)
+    row = task("pct_tier", tags=["measure"])
+    rows, _ = mod.rows_under(
+        {"gid": "D"}, {"D": [hub], hub["gid"]: [work], work["gid"]: [row]}
+    )
+    assert rows == [(row, work)]
+    assert (
+        mod.want_status_pr(live=False, parent=work, parent_blockers=[]) == "needs-data"
+    )
+
+
+def test_row_directly_under_the_hub_has_no_work_parent(mod):
+    hub = task("#6461 | feat(cube): build Literacy Dashboard in Cube")
+    row = task("pct_tier", tags=["measure"], notes="Needs: cube")
+    rows, _ = mod.rows_under({"gid": "D"}, {"D": [hub], hub["gid"]: [row]})
+    assert rows == [(row, None)]
+
+
+def test_validate_task_is_not_a_work_item_but_an_owner_review_is(mod):
+    assert not mod.is_work_item(task("#6641 | test(cube): validate CARAT in Cube"))
+    assert mod.is_work_item(
+        task("#7100 | Validate CARAT in Cube: owner review 2026-12-08")
+    )
+
+
+def test_legacy_layouts_keep_their_status(mod):
+    placeholder = task("PR (dbt): add tier · fct_x")
+    promoted = task("#6280 | feat(cube): add bucket")
+    r1, r2 = task("a", tags=["measure"]), task("b", tags=["dimension"])
+    rows, _ = mod.rows_under(
+        {"gid": "D"},
+        {
+            "D": [placeholder, promoted],
+            placeholder["gid"]: [r1],
+            promoted["gid"]: [r2],
+        },
+    )
+    assert rows == [(r1, placeholder), (r2, promoted)]
+
+
+def test_untagged_subtask_of_a_pr_under_the_hub_is_reported(mod):
+    hub = task("#6461 | feat(cube): build Literacy Dashboard in Cube")
+    work = task("#7002 | feat(cube): add bucket · fct_x")
+    loose = task("check the sheet")
+    _, untagged = mod.rows_under(
+        {"gid": "D"}, {"D": [hub], hub["gid"]: [work], work["gid"]: [loose]}
+    )
+    assert untagged == [loose]
+
+
 def test_pr_type_from_bracket(mod):
     assert mod.pr_type("PR SW1 (dbt): fct_sight_words") == "dbt"
     assert mod.pr_type("PR SW2 (Cube): sight_words cube and sight_words_view") == "cube"
@@ -111,7 +176,7 @@ def test_rows_under_finds_both_depths(mod):
     pr = {"gid": "P", "name": "PR L1 (Cube): percentile", "tags": []}
     work = {"gid": "w", "name": "PM design: answer", "tags": []}
     dim = {"gid": "d1", "name": "national_percentile", "tags": _tags("dimension")}
-    rows, untagged = mod.rows_under(dash, [direct, pr, work], {"P": [dim]})
+    rows, untagged = mod.rows_under(dash, {"D": [direct, pr, work], "P": [dim]})
     assert rows == [(direct, None), (dim, pr)]
     assert untagged == []
 
@@ -119,7 +184,7 @@ def test_rows_under_finds_both_depths(mod):
 def test_rows_under_skips_table_tasks(mod):
     table = {"gid": "T", "name": "fct_sight_words", "tags": []}
     row = {"gid": "r", "name": "Sight word", "tags": _tags("dimension")}
-    rows, untagged = mod.rows_under({"gid": "D"}, [table], {"T": [row]})
+    rows, untagged = mod.rows_under({"gid": "D"}, {"D": [table], "T": [row]})
     assert rows == [] and untagged == []
 
 
@@ -128,7 +193,7 @@ def test_untagged_subtask_of_a_pr_is_reported_and_of_a_work_item_is_not(mod):
     item = {"gid": "H", "name": "Already in Cube", "tags": []}
     a = {"gid": "a", "name": "quiz number", "tags": []}
     b = {"gid": "b", "name": "value group", "tags": []}
-    rows, untagged = mod.rows_under({"gid": "D"}, [pr, item], {"P": [a], "H": [b]})
+    rows, untagged = mod.rows_under({"gid": "D"}, {"D": [pr, item], "P": [a], "H": [b]})
     assert rows == []
     assert untagged == [a]
 
@@ -353,7 +418,7 @@ def test_untagged_row_with_used_by_under_pr_is_a_dimension(mod):
         "notes": "Used by: https://app.asana.com/0/0/1213823922716082/f",
     }
     loose = {"gid": "x", "name": "check the sheet", "tags": [], "notes": ""}
-    rows, untagged = mod.rows_under({"gid": "D"}, [pr], {"P": [field, loose]})
+    rows, untagged = mod.rows_under({"gid": "D"}, {"D": [pr], "P": [field, loose]})
     assert rows == [(field, pr)]
     assert untagged == [loose]
 
