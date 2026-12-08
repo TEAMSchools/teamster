@@ -31,7 +31,6 @@ def _test_asset(asset: AssetsDefinition):
             ),
             "google_directory": GoogleDirectoryResource(
                 customer_id=EnvVar("GOOGLE_WORKSPACE_CUSTOMER_ID"),
-                delegated_account=EnvVar("GOOGLE_DIRECTORY_DELEGATED_ACCOUNT"),
             ),
         },
     )
@@ -93,7 +92,6 @@ def test_asset_google_directory_role_assignments_create():
         resources={
             "google_directory": GoogleDirectoryResource(
                 customer_id=EnvVar("GOOGLE_WORKSPACE_CUSTOMER_ID"),
-                delegated_account=EnvVar("GOOGLE_DIRECTORY_DELEGATED_ACCOUNT"),
                 service_account_file_path=(
                     "/workspaces/teamster/env/teamster-332318-48bf4ca46803.json"
                 ),
