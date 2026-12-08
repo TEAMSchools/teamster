@@ -95,7 +95,9 @@ def main() -> None:
 
     roles = di.roles().list(customer="my_customer").execute().get("items", [])
     # shortcut: first page only (100 roles); page through if the role is not found.
-    role_id = next(r["roleId"] for r in roles if r["roleName"] == ROLE_NAME)
+    role_id = next((r["roleId"] for r in roles if r["roleName"] == ROLE_NAME), None)
+    if role_id is None:
+        raise SystemExit(f"Role {ROLE_NAME!r} not found on the first page of roles.")
     print(f"role {ROLE_NAME!r} = {role_id}")
 
     for email, ou_path in groups:

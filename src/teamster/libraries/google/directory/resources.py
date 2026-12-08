@@ -932,6 +932,29 @@ def desired_members_from_rows(rows: list[dict]) -> dict[str, set[str]]:
     return desired
 
 
+def unsynced_groups(group_emails: list[str], desired: dict[str, set[str]]) -> list[str]:
+    """List ``rspw-*`` groups that the roster no longer feeds.
+
+    The sync only visits groups in ``desired``, so a group whose slug changed
+    or whose school left the roster keeps its members, and their admin role,
+    until someone removes them.
+
+    Args:
+        group_emails: Email of every group in the domain.
+        desired: Group key to the member emails it should hold.
+
+    Returns:
+        Sorted lowercased emails of ``rspw-*`` groups absent from ``desired``.
+    """
+    synced = {k.lower() for k in desired}
+
+    return sorted(
+        e.lower()
+        for e in group_emails
+        if e.lower().startswith("rspw-") and e.lower() not in synced
+    )
+
+
 def sync_group_members(
     google_directory: GoogleDirectoryResource,
     desired: dict[str, set[str]],

@@ -12,6 +12,7 @@ from teamster.libraries.google.directory.resources import (
     desired_members_from_rows,
     plan_member_changes,
     sync_group_members,
+    unsynced_groups,
 )
 
 
@@ -225,3 +226,12 @@ def test_desired_members_from_rows_refuses_a_group_spanning_two_org_units():
 
     with pytest.raises(ValueError, match="g@x"):
         desired_members_from_rows(rows)
+
+
+def test_unsynced_groups_lists_rspw_groups_missing_from_the_roster():
+    group_emails = ["rspw-old@x", "RSPW-Kept@x", "group-staff-a@x", "rspw-new@x"]
+
+    assert unsynced_groups(group_emails, {"rspw-kept@x": {"a@b.com"}}) == [
+        "rspw-new@x",
+        "rspw-old@x",
+    ]

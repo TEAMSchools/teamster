@@ -14,6 +14,16 @@ models:
           config:
             severity: error
     columns:
+      - name: group_key
+        data_type: string
+        description:
+          Email address of the school's rspw-* group, built from the last
+          segment of org_unit_path, lowercased, with each run of other
+          characters replaced by a hyphen.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
       - name: email
         data_type: string
         description: Staff member's Google work email address.
@@ -25,9 +35,56 @@ models:
         description:
           Student org unit of the staff member's home location; the group's
           Reset Student PW role is scoped to it.
-      - name: group_key
-        data_type: string
-        description:
-          Email address of the school's rspw-* group, built from the last
-          segment of org_unit_path, lowercased, with each run of other
-          characters replaced by a hyphen.
+
+unit_tests:
+  - name: test_admin_import_builds_group_key_from_org_unit
+    description:
+      Locks the group address the setup script creates. The last org unit
+      segment is lowercased, each run of other characters becomes one hyphen,
+      and leading or trailing hyphens are trimmed. The roster joins Google on
+      the lowercased primary email. Staff without a student org unit and
+      inactive staff are left out.
+    model: rpt_google_directory__admin_import
+    given:
+      - input: ref('int_people__staff_roster')
+        format: sql
+        rows: |
+          select
+            'staff_a@example.org' as google_email,
+            'Rise' as home_work_location_name,
+            'staff_a' as user_principal_name,
+            'Active' as assignment_status
+          union all
+          select 'staff_b@example.org', 'Hope', 'staff_b', 'Active'
+          union all
+          select 'staff_c@example.org', 'Office', 'staff_c', 'Active'
+          union all
+          select 'staff_d@example.org', 'Rise', 'staff_d', 'Terminated'
+      - input: ref('stg_google_directory__users')
+        format: sql
+        rows: |
+          select 'staff_a@example.org' as primary_email_lower
+          union all
+          select 'staff_b@example.org'
+          union all
+          select 'staff_c@example.org'
+          union all
+          select 'staff_d@example.org'
+      - input: ref('int_people__location_crosswalk')
+        format: sql
+        rows: |
+          select
+            'Rise' as location_name,
+            '/Students/KIPP Rise Academy' as location_google_student_org_unit_path
+          union all
+          select 'Hope', '/Students/(Hope) Lab!'
+          union all
+          select 'Office', cast(null as string)
+    expect:
+      rows:
+        - email: staff_a@example.org
+          org_unit_path: /Students/KIPP Rise Academy
+          group_key: rspw-kipp-rise-academy@apps.teamschools.org
+        - email: staff_b@example.org
+          org_unit_path: /Students/(Hope) Lab!
+          group_key: rspw-hope-lab@apps.teamschools.org

@@ -25,6 +25,7 @@ from teamster.libraries.google.directory.resources import (
     desired_members_from_rows,
     members_for_created_users,
     sync_group_members,
+    unsynced_groups,
 )
 
 key_prefix = [CODE_LOCATION, "google", "directory"]
@@ -90,7 +91,12 @@ class RspwMembersSyncConfig(Config):
     key=[*key_prefix, "rspw_members_sync"],
     deps=[AssetKey(["kipptaf", "extracts", "rpt_google_directory__admin_import"])],
     check_specs=[
-        AssetCheckSpec(name="zero_api_errors", asset=[*key_prefix, "rspw_members_sync"])
+        AssetCheckSpec(
+            name="zero_api_errors", asset=[*key_prefix, "rspw_members_sync"]
+        ),
+        AssetCheckSpec(
+            name="no_unsynced_groups", asset=[*key_prefix, "rspw_members_sync"]
+        ),
     ],
     group_name="google_directory",
     kinds={"python", "task"},
@@ -130,6 +136,18 @@ def google_directory_rspw_members_sync(
         asset_key=context.asset_key,
         check_name="zero_api_errors",
         metadata={"errors": errors},
+        severity=AssetCheckSeverity.WARN,
+    )
+
+    unsynced = unsynced_groups(
+        [g["email"] for g in google_directory.list_groups()], desired
+    )
+    yield AssetCheckResult(
+        passed=(len(unsynced) == 0),
+        asset_key=context.asset_key,
+        check_name="no_unsynced_groups",
+        description="rspw-* groups the roster no longer feeds; clear them by hand.",
+        metadata={"groups": unsynced},
         severity=AssetCheckSeverity.WARN,
     )
 
