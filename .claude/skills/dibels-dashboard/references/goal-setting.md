@@ -423,8 +423,9 @@ the row itself is the assignment error in `diagnosing.md`.
 Useful when building or reviewing the aimline sibling, because it says exactly
 how much transfers.
 
-The Internal branch of `int_assessments__dibels_pm_expected` (formerly
-`int_assessments__dibels_pm_met_criteria`) asks, per measure, in order:
+The Internal branch of `int_assessments__dibels_pm_expected` (its
+`internal_results` CTE; formerly `int_assessments__dibels_pm_met_criteria`)
+asks, per measure, in order:
 
 1. Did the score reach this round's running level? (`cumulative_growth_words`)
 2. Did every measure standard under the `measure_name_code` pass -- so met ORF

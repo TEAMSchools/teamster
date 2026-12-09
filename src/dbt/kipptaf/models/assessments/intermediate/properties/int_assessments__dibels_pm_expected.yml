@@ -60,6 +60,23 @@ models:
           config:
             severity: error
     columns:
+      - name: benchmark_goal
+        description:
+          "Internal rows: Amplify's published grade-level standard for the
+          season, unpadded, from the frozen PM goals sheet. The same for every
+          student in the grade. Aimline rows: Score that meets the next
+          benchmark's standard for the measure, from the expectations sheet. The
+          same for every student in the grade. The by-levels sheet holds null
+          standards for measure and grade pairs DIBELS 8 sets no goal for. On a
+          sat Aimline row a null would read as a benchmark miss rather than as
+          missing, because the benchmark rollups test for a 1, so the test below
+          fails the day such a pair becomes score-eligible. Unsat rows are left
+          out, since they carry no verdict."
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+                where: model_type = 'Aimline' and measure_standard is not null
       - name: model_type
         description:
           "Which PM method the row belongs to -- Internal (our cohort goal) or
@@ -150,13 +167,6 @@ models:
         description:
           In-session school days across the season's PM rounds, from the frozen
           PM goals sheet. Null on Aimline rows.
-      - name: benchmark_goal
-        description:
-          "Internal rows: Amplify's published grade-level standard for the
-          season, unpadded, from the frozen PM goals sheet. The same for every
-          student in the grade. Aimline rows: Score that meets the next
-          benchmark's standard for the measure, from the expectations sheet. The
-          same for every student in the grade."
       - name: benchmark_goal_padded
         description:
           The published standard plus academics' 3-word planning buffer. The bar
