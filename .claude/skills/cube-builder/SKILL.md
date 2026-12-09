@@ -197,7 +197,10 @@ _Build_ step 4.
    earliest-due dashboard that needs it (tie: the hub opened first). An adopted
    issue that is already a sub-issue of another hub stays there, since GitHub
    allows 1 parent: this plan names that work issue instead of planning it
-   again, and its rows' `Used by:` lines gain this dashboard.
+   again, and its rows' `Used by:` lines gain this dashboard. An adopted issue
+   with any other GitHub parent (a slice of a cross-dashboard epic, say) also
+   stays under it: the plan lists it as a work issue by reference, not as a
+   sub-issue of the hub, and its Asana task still goes under the hub task.
 
 3. Group the sheet map's rows into waves. A wave is one validation file (one
    view) and the sheets whose blockers are the same; wave 1 is usually the
@@ -215,8 +218,8 @@ _Build_ step 4.
 5. After approval, open each new work issue as a GitHub sub-issue of the hub
    (`issue_write` with `parent_issue_number`), assigned to its owner, with
    `Refs #<hub>` in its body, and add each adopted issue as a sub-issue of the
-   hub (`sub_issue_write`) unless another hub holds it. Open each wave issue as
-   a sub-issue of the validate issue.
+   hub (`sub_issue_write`) unless it already has a parent (step 2). Open each
+   wave issue as a sub-issue of the validate issue.
 6. Once _Sweep_ has put the work issue tasks under the hub task, set each one's
    Asana assignee and due date, add a blocked-by link from each Cube work issue
    task to its dbt work issue task, and give it its rows. A row goes under the
@@ -294,9 +297,14 @@ is the `scripts/cube_validation` of that branch's checkout.
    `rebuild-sheet`, then `compare --comparison <id>`.
 7. The PR description says what was checked, the moment, the branch, and the
    `Cube:` and `Fact:` lines `compare` printed.
-8. After a dbt PR merges and its production build lands, run
-   `compare --comparison <id>` for the Cube PR without `--fact-dataset` and
-   update its description.
+8. After the PR merges and production has built it (the dbt production build, or
+   the Cube Cloud deploy), run the same comparison against production:
+   `compare --comparison <id>` against production Cube, without
+   `--fact-dataset`, then `sort`. Commit the updated
+   `src/cube/validation/verdicts/<key>.json` on the dashboard's validation
+   branch and update the PR description. That run writes verdicts for the
+   piece's members right away; the waves in _Finish_ still validate whole
+   sheets.
 
 ## Sweep
 
@@ -305,10 +313,12 @@ step (_Kickoff_, plan approval, each PR opened or merged). It goes through the
 Asana and GitHub MCPs and needs no token.
 
 1. List, open, closed or merged: the hub and validate issues themselves; their
-   sub-issues; the wave issues' sub-issues (owner review issues); for each work
-   issue, the PRs that close or ref it; and any other issue or PR whose body
-   refs the hub or the validate issue. Closed items are listed so a PR merged
-   between sessions is still placed and a closed work issue reaches _Close-out_.
+   sub-issues; the work issues the hub's plan names by reference, whose bodies
+   may not ref the hub; the wave issues' sub-issues (owner review issues); for
+   each work issue, the PRs that close or ref it; and any other issue or PR
+   whose body refs the hub or the validate issue. Closed items are listed so a
+   PR merged between sessions is still placed and a closed work issue reaches
+   _Close-out_.
 2. Find each one's synced `#NNNN |` task in TEAMster. Its Type field tells a PR
    task (`Pull Request`) from an issue task (`Issue`); the title's type and
    scope never do, since the hub, `#H | feat(cube): …`, is an issue. For a task
@@ -353,9 +363,9 @@ runs _Close-out_.
    this step again once the validation work has merged to `main`: the sync reads
    the committed verdicts from `origin/main` and tags each row `validated` or
    removes the tag (`cube-validation` runbook step 6 says how verdicts are
-   written). A Cube PR's verdicts come from a fresh production `compare` and
-   `sort` after it merges, not from the local-Cube check in _Build_. A shared
-   row stays untagged while any of its dashboards' comparisons on it fail
+   written). A PR's verdicts come from _Build_ step 8's production `compare` and
+   `sort` after it merges, never from the local check before it. A shared row
+   stays untagged while any of its dashboards' comparisons on it fail
    (`cube-validation` step 6 has the measure-first rule).
 3. Propose completing each work issue task whose GitHub issue is closed and
    whose rows are all done; complete it after approval. Recreate the dashboard

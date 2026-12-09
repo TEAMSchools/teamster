@@ -6,6 +6,9 @@ a validation, and the dashboard owner who answers its questions. It explains
 what each step does and why. The step-by-step runbooks are linked under
 [Where to go next](#where-to-go-next).
 
+For the whole process of moving a dashboard to Cube, from kickoff to the last
+validated row, see [Moving a dashboard to Cube](cube-dashboard-build.md).
+
 **Jump to:** [Who does what](#who-does-what) ·
 [What a validation checks](#what-a-validation-checks) · [The steps](#the-steps)
 · [Reading a result](#reading-a-result) · [Decisions](#decisions) ·
