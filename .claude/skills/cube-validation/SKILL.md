@@ -867,19 +867,19 @@ every command of the check) for each `also_facts` table read in production.
    `sort` that view and render again before posting. The footnote promises that
    identifiers of students and staff are hidden, which holds only if no reason
    or definition names a person: read them first. Show the draft to the analyst,
-   then post it with `mcp__github__issue_write` as a new issue for each wave's
-   questions, a sub-issue of that wave's issue (`parent_issue_number`;
-   cube-builder _Plan_ opens the wave issues under the validate issue), titled
-   `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`, using the repo's
-   issue template, with `Refs #<validate>` in its body. Run cube-builder's
-   _Sweep_ for the validate task before the run starts and after it posts. Then
-   write `task: "#<issue>"` into each decision stderr lists; filling in a task
-   needs no new `compare`. As more items settle, render `ask-owner` again and
-   update the issue body. Tell the analyst the owner answers in their own Claude
-   Code session by saying "walk me through issue #N" (the
-   `cube-validation-answers` skill). When that session reports the pinned SQL
-   expired, `compare --all`, `sort`, render `ask-owner` again, and update the
-   issue body.
+   then post it with `mcp__github__issue_write` as a new issue for each run's
+   questions, a sub-issue (`parent_issue_number`) of its wave's issue, or of the
+   validate issue when the dashboard has no waves (cube-builder _Plan_ step 3),
+   titled `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`, using the
+   repo's issue template, with `Refs #<validate>` in its body. Run
+   cube-builder's _Sweep_ for the validate task before the run starts and after
+   it posts. Then write `task: "#<issue>"` into each decision stderr lists;
+   filling in a task needs no new `compare`. As more items settle, render
+   `ask-owner` again and update the issue body. Tell the analyst the owner
+   answers in their own Claude Code session by saying "walk me through issue #N"
+   (the `cube-validation-answers` skill). When that session reports the pinned
+   SQL expired, `compare --all`, `sort`, render `ask-owner` again, and update
+   the issue body.
 9. On "pick up the answers on #N", read only the comment the analyst names; if
    they name none, ask which, never take the latest. Save its body to a file in
    the session scratchpad and show the analyst its author's login. Check its
@@ -892,11 +892,12 @@ every command of the check) for each `also_facts` table read in production.
    whole comment (stdout ends `Nothing written.`; the reason is on stderr): tell
    the analyst why and ask the owner for a corrected comment; never edit the
    saved body to make it pass. An owner review issue closes when its answers are
-   recorded, and its wave issue closes with it. A wave issue with no owner
-   questions closes once every comparison in it passes or is settled by a
-   decision. The validate issue closes when every wave issue is closed: every
-   question has a decision, every fix has its issue, PR or Asana task, and
-   nothing is left with the analyst.
+   recorded. A wave issue closes once every comparison in it passes or is
+   settled by a decision and its owner reviews are closed; wave 2 runs in groups
+   as their blockers close, so it can hold several owner reviews. The validate
+   issue closes when every wave issue is closed, or, with no waves, when every
+   comparison passes or is settled: every question has a decision, every fix has
+   its issue, PR or Asana task, and nothing is left with the analyst.
 10. Tell Cube's users why a number differs on purpose. Run `describe <files>`
     (no credentials, writes nothing): per measure, every `deliberate` decision
     (the analyst's, or an owner's answer) as what differs and its reason, and a
