@@ -200,6 +200,8 @@ def serve(
         "NODE_ENV": "production",
         "CUBEJS_DEV_MODE": "false",
         "CUBEJS_REFRESH_WORKER": "false",
+        # No Cube Store locally; production mode otherwise fails every /load.
+        "CUBEJS_CACHE_AND_QUEUE_DRIVER": "memory",
         "CUBEJS_API_SECRET": secret,
         "PORT": str(port),
     }

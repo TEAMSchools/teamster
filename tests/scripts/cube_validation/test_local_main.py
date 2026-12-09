@@ -139,6 +139,7 @@ def test_serve_starts_with_settings_and_yields_url(tmp_path, source):
         assert fake.env["NODE_ENV"] == "production"
         assert fake.env["CUBEJS_DEV_MODE"] == "false"
         assert fake.env["CUBEJS_REFRESH_WORKER"] == "false"
+        assert fake.env["CUBEJS_CACHE_AND_QUEUE_DRIVER"] == "memory"
         assert "CUBEJS_PG_SQL_PORT" not in fake.env
         assert fake.args == ["npx", "cubejs-server"]
         assert fake.cwd == tmp_path
