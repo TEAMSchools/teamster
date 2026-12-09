@@ -7,9 +7,7 @@ models:
       copy because Amplify exports one network account into Newark's bucket, so
       that file already carries Camden, Miami and Paterson schools. Paterson has
       no aimline file of its own. device_date falls back to sync_date, which is
-      dropped. _dbt_source_relation is rewritten to the school's
-      dagster_code_location, so it routes by school rather than by the district
-      file it came from.
+      dropped.
 
       One row per probe, keyed by region, student, school year, PM period,
       measure, assessment grade and probe number. When Amplify files more than
@@ -33,23 +31,19 @@ models:
           config:
             severity: error
     columns:
-      - name: school_name
-        data_type: string
-        description: School name as provided in the vendor file.
-      - name: _dbt_source_relation
+      - name: region
         data_type: string
         description: >-
-          Source relation with its kipp region prefix replaced by the school's
-          dagster_code_location from the location crosswalk. Null when the
-          school name has no crosswalk match, which fails the not_null test. To
-          fix, add the vendor's school name to the locations Google Sheet.
+          Region from the location crosswalk. Null when the school name has no
+          crosswalk match, which fails the not_null test. To fix, add the
+          vendor's school name to the locations Google Sheet.
         data_tests:
           - not_null:
               config:
                 severity: error
-      - name: region
+      - name: school_name
         data_type: string
-        description: Region derived from the location crosswalk.
+        description: School name as provided in the vendor file.
       - name: school
         data_type: string
         description: School abbreviation from the location crosswalk.
