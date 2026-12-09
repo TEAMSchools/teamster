@@ -101,6 +101,7 @@
  "dashboard_filters": [],
  "cube_host": "h",
  "fact": "m.fct",
+ "also_facts": [],
  "diff_cells": [
   {
    "comparison": "mastery",

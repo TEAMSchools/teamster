@@ -3,18 +3,22 @@ name: cube-builder
 description:
   'Use when asked to build a dashboard in Cube, add a dashboard field, measure
   or dimension to Cube, or find what Cube lacks for a dashboard: "build
-  <dashboard> in Cube", "add <field> to Cube", "what''s missing from Cube for
-  <dashboard>", or a gap catalog row marked `mart-ready`, `mart-missing` or
-  `workbook-only`.'
+  <dashboard> in Cube", "recreate <dashboard> in Cube", "add <field> to Cube",
+  "what''s missing from Cube for <dashboard>", or a gap catalog row marked
+  `mart-ready`, `mart-missing` or `workbook-only`.'
 ---
 
 # cube-builder
 
 The builder inventories what a dashboard needs from Cube, plans the missing
 pieces in tiers, and builds them as pull requests, each checked against the
-dashboard (a rebuild check, then `compare`) before it merges. One GitHub issue
-per dashboard, titled "Build <dashboard> in Cube", is the hub: it holds the
-inventory, the disagreements and the plan, and every builder PR refs it.
+dashboard (a rebuild check, then `compare`) before it merges. Each dashboard has
+2 GitHub issues: the hub, `feat(cube): build <dashboard> in Cube`, which holds
+the inventory, the sheet map, the disagreements and the plan; and the validate
+issue, `test(cube): validate <dashboard> in Cube`, for the validation. Each
+planned PR is a work issue, a sub-issue of the hub, and each validation wave a
+wave issue, a sub-issue of the validate issue, so each piece of work has 1 issue
+and 1 synced Asana task.
 
 The commands live in `scripts/cube_validation/`. `members`, `rebuild-sheet` and
 `compare` need credentials: run them through the `cube-validation` skill's
@@ -25,18 +29,69 @@ holds the package. Keep the builder's working files in
 
 ## Rules
 
-- Claude posts and edits only what the analyst approved: the build issue, Asana
-  edits, pull requests.
-- Asana changes only for a miss: a measure no field subtask names, or a
-  dependency the blocked-by list lacks. Show each in the build issue first; make
-  it after the analyst approves.
-- GitHub text carries field and member names and counts, never a student's or
-  staff member's name, number or row; counts under 10 read `<10`.
+- Claude posts and edits only what the analyst approved: the hub, validate, work
+  and wave issues, Asana edits, pull requests.
+- Asana mirrors the approved plan. Under the dashboard's task in "Data Marts +
+  Semantic Layer" (`1213735218595734`) sit the hub and validate tasks; under the
+  hub task, the work issue tasks (a shared one: _Items shared across
+  dashboards_); under each work issue task, the rows its PR ships; under the
+  validate task, the wave tasks; under each wave task, its owner review task.
+  `Already in Cube` and deferred rows stay where they are. Show each change
+  first (the plan's in the hub draft, a sweep's in its report) and make it after
+  the analyst approves. Asana MCP mechanics:
+  `.claude/context/claude_ai_Asana.md`.
+- Never create `PR (dbt|Cube): …` placeholder tasks or "Confirm" tasks: each
+  planned PR is a work issue.
+- Claude never runs `scripts/asana_sync.py`. The analyst runs it in their own
+  terminal with their own `ASANA_PAT`.
+- GitHub and Asana text carries field and member names and counts, never a
+  student's or staff member's name, number or row; counts under 10 read `<10`.
 - A new student-level column (a tier, a bucket, a flag) is PII: tag it
   `config.meta.contains_pii: true` in its dbt YAML
   (`.claude/rules/ferpa-pii.md`).
 - Tableau calls share one token with other sessions: make one Tableau call at a
   time, never in parallel.
+
+## Items shared across dashboards
+
+An Asana subtask has 1 parent and a GitHub issue 1 parent, so each item has 1
+home and every other dashboard references it.
+
+- A row: 1 per Cube member, under the work issue task that builds it, or under
+  the `Already in Cube` task of the first dashboard that needed it. Its
+  `Used by:` line names every dashboard it serves; `asana_sync.py` and the
+  status page count it for each.
+- A work issue several dashboards need: its task goes under the hub task of the
+  earliest-due dashboard that needs it (tie: the hub opened first). Each other
+  dashboard's plan lists it by reference, and its rows' `Used by:` lines gain
+  that dashboard. On GitHub it keeps any parent it already has (another hub, a
+  cross-dashboard epic); otherwise it is a sub-issue of its home hub. _Sweep_
+  step 3 links each waiting wave task of every dashboard to its task.
+- A cross-dashboard epic: its task stays top-level in TEAMster, under no
+  dashboard. Each slice is a work issue placed by the rule above.
+- A deferral is per dashboard. A row no other dashboard needs sits directly
+  under the deferring dashboard's task with a `Deferred:` line. A row another
+  dashboard needs stays with that dashboard's work: drop the deferring dashboard
+  from its `Used by:` line and note the deferral in the deferring hub's plan.
+
+## Kickoff
+
+Run when a build starts, before _Inventory_.
+
+1. Find the dashboard's task: a top-level task tagged `dashboard` in "Data
+   Marts + Semantic Layer". Its gid is the `<dashboard gid>` that
+   `asana_sync.py --only` takes.
+2. Search open issues for "build <dashboard> in Cube" and "validate <dashboard>
+   in Cube"; reuse the hub or validate issue if one exists. A
+   `Validate <dashboard> in Cube: wave …` or `…: owner review <YYYY-MM-DD>`
+   issue is a sub-issue of the validate issue (an owner review, of a wave issue
+   under it), not the validate issue itself.
+3. Draft each missing issue with the title from the intro and show the drafts;
+   open them after approval. The hub body starts as a stub: the dashboard, a
+   link to its Asana task, and what comes next (inventory, then plan). _Plan_
+   adds the rest.
+4. Run _Sweep_: it puts the synced hub and validate tasks under the dashboard's
+   task. They stay in TEAMster.
 
 ## Inventory
 
@@ -63,10 +118,14 @@ holds the package. Keep the builder's working files in
    Add the fields it found to `review.json` with the same keys, and show the
    analyst where it and the command disagree.
 
-6. Read the dashboard's task in the Asana project "Data Marts + Semantic Layer":
-   its blocked-by builds, their open field subtasks, and its deferred and
-   retired notes. Write `asana.json` as `[{"field": ..., "status": ...}]` with
-   status `open` or `deferred`; leave retired items out.
+6. Read the rows at any depth below the dashboard's task: under work issue
+   tasks, under the hub task, under `Already in Cube`, and the deferred rows
+   directly under the dashboard, plus its retired notes. A dashboard not laid
+   out yet (no work issue tasks under a hub) also has rows on table tasks whose
+   `Used by:` line links it and under its blocked-by builds: read those too.
+   Write `asana.json` as `[{"field": ..., "status": ...}]` with status
+   `deferred` for a deferred row and `open` for every other row; leave retired
+   items out.
 7. Find the catalog file holding the dashboard's section:
    `rg -l '<slug>' docs/superpowers/plans -g '2026-10-02-cube-gap-catalog-*.md'`
    (the glob skips the index file, which names every slug) (DDI Suite:
@@ -75,6 +134,25 @@ holds the package. Keep the builder's working files in
    prints a markdown table (field, kind, member, sources, disagreement), then
    JSON. The member column is today's Cube; a catalog status is only where the
    catalog stood. The analyst decides every row with a disagreement.
+
+## Sheet map
+
+Build it right after _Inventory_. It decides the waves (_Plan_ step 3) and goes
+in the hub draft (_Plan_ step 4).
+
+1. List every sheet on the dashboard's published dashboards. Sheets of the
+   workbook's unpublished dashboards get one line naming them, as out of scope.
+2. Write one row per sheet, grouped by dashboard:
+   `| Sheet | Measure needed | View | Validation file | State |`. View is each
+   Cube view the sheet reads; validation file follows the `cube-validation`
+   naming rule. State is one of:
+   - `comparable now`: one view carries the sheet's measure, dims and
+     restricting filters. It means the comparison can be written, not that it
+     will match.
+   - `blocked by #<work issue>`: before _Plan_ opens the work issues, name the
+     missing piece; the plan swaps in the issue number.
+   - `needs a decision`: the question, for the analyst or domain owner.
+3. _Close-out_ keeps the map current as work issues land.
 
 ## No duplicates
 
@@ -101,7 +179,8 @@ _Build_ step 4.
 ## Plan
 
 1. Put each missing piece in the shallowest tier that builds it. Deferred Asana
-   items are listed, not planned.
+   items are listed, not planned (deferral is per dashboard: _Items shared
+   across dashboards_).
 
    | Tier | What it needs                                           |
    | ---- | ------------------------------------------------------- |
@@ -124,25 +203,75 @@ _Build_ step 4.
    The catalog's `mart-missing` `nj_student_tier`, for one, is in the marts as
    `ela_bucket` and `math_bucket` on `dim_student_enrollment_status`.
 
-2. Search open issues for "Build <dashboard> in Cube"; reuse one that exists.
-   Otherwise draft it: the `inventory` table, each disagreement with the
-   analyst's decision, each duplicate verdict, the plan by tier, and the Asana
-   misses to fix. Show the draft; post only after approval.
-3. Make the approved Asana edits.
+2. Split the plan into work issues, 1 per PR type and table or view. A dbt PR's
+   work issue is titled `feat(dbt): <what> · <table or view>`; a YAML or Cube
+   PR's, `feat(cube): <what> · <table or view>`, and a Cube PR that changes only
+   a view names the view. A dbt work issue comes before the Cube work issue that
+   reads its columns. Give each a suggested owner, a due date that fits the
+   dashboard task's due date, and the fields it ships.
+
+   First search open issues and PRs for each planned piece: by table, view and
+   member name, and every issue or PR the hub body references. Each one that
+   builds a piece is adopted as its work issue (a PR through the issue it
+   closes; for a PR that closes none, draft a work issue and add
+   `Closes #<work issue>` to the PR body). Plan new work issues only for pieces
+   nothing covers.
+
+   A build several dashboards need is planned once; _Items shared across
+   dashboards_ says where it lives. When another dashboard's hub or an epic
+   already holds it, this plan lists it by reference instead of planning it
+   again.
+
+3. Group the sheet map's rows into waves. A wave is one validation file (one
+   view) and the sheets whose blockers are the same; wave 1 is usually the
+   `comparable now` sheets, and runs before any build. Each wave is a wave
+   issue, titled
+   `Validate <dashboard> in Cube: wave <N>, <view short name>: <sheet group>`,
+   whose body lists its sheets, the comparisons it will add, and one
+   `Blocked by #<work issue>` line per blocker.
+4. Draft the hub body: the `inventory` table, the sheet map, each disagreement
+   with the analyst's decision, each duplicate verdict, the plan by tier, the
+   work issues (title, owner, due date, fields, blocked-by; adopted ones
+   marked), the wave issues, and the Asana changes that step 6 makes. Show the
+   draft; update the hub only after approval. The analyst approves owners and
+   due dates with the plan.
+5. After approval, open each new work issue as a GitHub sub-issue of the hub
+   (`issue_write` with `parent_issue_number`), assigned to its owner, with
+   `Refs #<hub>` in its body, and add each adopted issue as a sub-issue of the
+   hub (`sub_issue_write`) unless it already has a parent. Open each wave issue
+   as a sub-issue of the validate issue.
+6. Once _Sweep_ has put the work issue tasks under the hub task, set each one's
+   Asana assignee and due date, add a blocked-by link from each Cube work issue
+   task to its dbt work issue task, and give it its rows. A row goes under the
+   work issue whose PR ships it (the Cube one when a dbt one comes first) and
+   stays there when the PR opens.
+   - A row is moved, never copied: 1 field has 1 row. A row that already exists
+     (on a table task, directly under the dashboard, under a blocked-by build)
+     moves, keeping its `measure` or `dimension` tag, `Use:` and `Used by:`
+     lines and member names.
+   - A row moved off a table task gets a `Needs: data` or `Needs: cube` line
+     matching the status its table's open stages gave it, and loses its links to
+     the `mart:`, `cube:` and `view:` stages. Close a table task with no rows
+     left.
+   - A field with no row anywhere gets a new row under its work issue task.
+
+   Then ask for the `asana_sync.py --apply` run in _Sweep_ step 4.
 
 ## Build
 
-Build shallowest tier first, one PR type at a time. Each PR takes the root
-CLAUDE.md no-issue branch form
-(`git worktree add -b <branch> <path> origin/main`) and carries
-`Refs #<build issue>`: a branch linked with `gh issue develop` closes the build
-issue when its PR merges.
+Build shallowest tier first, one PR type at a time. A planned PR's body says
+`Closes #<work issue>`. A PR or issue no work issue covers says `Refs #<hub>`
+and takes the root CLAUDE.md no-issue branch form
+(`git worktree add -b <branch> <path> origin/main`): a branch linked to the hub
+with `gh issue develop` closes the hub when its PR merges. Run _Sweep_ after
+each PR opens or merges.
 
-Comparisons, explanations and decisions go in the validation file
-`src/cube/validation/<view>.yml` on the dashboard's own validation branch, never
-in a builder PR. Base that branch on the branch that carries the validator:
-`origin/main` once the validator has merged, else the validator's branch. The
-runner's `PKG` is the `scripts/cube_validation` of that branch's checkout.
+Comparisons, explanations and decisions go in the dashboard's validation file
+for the view the sheet reads (the sheet map's validation file column; naming in
+`cube-validation`), on the dashboard's own validation branch, never in a builder
+PR. Base that branch on the branch that carries the validator: `origin/main`
+once the validator has merged, else the validator's branch. The runner's `PKG`
+is the `scripts/cube_validation` of that branch's checkout.
 
 | PR type | What it changes                           | Reviewer           |
 | ------- | ----------------------------------------- | ------------------ |
@@ -188,14 +317,100 @@ runner's `PKG` is the `scripts/cube_validation` of that branch's checkout.
    `rebuild-sheet`, then `compare --comparison <id>`.
 7. The PR description says what was checked, the moment, the branch, and the
    `Cube:` and `Fact:` lines `compare` printed.
-8. After a dbt PR merges and its production build lands, run
-   `compare --comparison <id>` for the Cube PR without `--fact-dataset` and
-   update its description.
+8. After the PR merges and production has built it (the dbt production build, or
+   the Cube Cloud deploy), run the same comparison against production:
+   `compare --comparison <id>` against production Cube, without
+   `--fact-dataset`, then `sort`. Commit the updated
+   `src/cube/validation/verdicts/<key>.json` on the dashboard's validation
+   branch and update the PR description. That run writes verdicts for the
+   piece's members right away; the waves in _Finish_ still validate whole
+   sheets.
+
+## Sweep
+
+Run at the start of each builder session for a dashboard and at the end of each
+step (_Kickoff_, plan approval, each PR opened or merged). It goes through the
+Asana and GitHub MCPs and needs no token.
+
+1. List, open, closed or merged: the hub and validate issues themselves; their
+   sub-issues; the work issues the hub's plan names by reference, whose bodies
+   may not ref the hub; the wave issues' sub-issues (owner review issues); for
+   each work issue, the PRs that close or ref it; and any other issue or PR
+   whose body refs the hub or the validate issue. Closed items are listed so a
+   PR merged between sessions is still placed and a closed work issue reaches
+   _Close-out_.
+2. Find each one's synced `#NNNN |` task in TEAMster. Its Type field tells a PR
+   task (`Pull Request`) from an issue task (`Issue`); the title's type and
+   scope never do, since the hub, `#H | feat(cube): …`, is an issue. For a task
+   with no parent, propose one:
+   - the hub or validate task: the dashboard's task;
+   - a PR that closes or refs a work issue: that work issue's task;
+   - a wave issue: the validate task;
+   - an owner review issue: its wave issue's task;
+   - a work issue: its home hub's task (_Items shared across dashboards_), which
+     for a work issue this plan names by reference may be another dashboard's
+     hub; a cross-dashboard epic: none;
+   - anything else: the hub (or validate) task.
+
+   A task that already has a parent is never moved, so a hand move is never
+   undone. A synced task that does not exist yet: retry within the session, then
+   report it.
+
+3. Report the placements, what could not be placed, and each blocked-by link a
+   wave task lacks: one to the task of each work issue its body's
+   `Blocked by #<work issue>` lines name, a shared one under another dashboard's
+   hub included. Set the parents and add the links after the analyst approves.
+4. When rows were created or moved (plan approval, a hand fix), ask the analyst
+   to run
+   `uv run --with requests python scripts/asana_sync.py --only <dashboard gid>`
+   to preview, then again with `--apply`. The status page reads each row's
+   status tag, and only that run resets it from the row's new parent; until it
+   runs, a moved row shows its old status.
+
+When step 1 lists a closed work issue whose task is not complete, the sweep also
+runs _Close-out_.
+
+## Close-out
+
+1. Run `members` through the runner against production Cube, never a local one:
+   it refreshes `~/.cache/cube-validation/members.json` from production
+   `/v1/meta`.
+2. Ask the analyst to preview
+   `uv run --with requests python scripts/asana_sync.py --only <dashboard gid> --members ~/.cache/cube-validation/members.json`,
+   show them its report, then run it again with `--apply`. It ticks a row done
+   when every member its notes name is on a view in that list, and unticks a
+   done row that is not. It stops on a `members.json` that `members` wrote
+   against any other Cube, or before it recorded the host: rerun step 1. Never
+   tick a row through the Asana MCP: the tick rule lives only in
+   `asana_sync.py`. After a wave's `sort`, or after its recorded answers, run
+   this step again once the validation work has merged to `main`: the sync reads
+   the committed verdicts from `origin/main` and tags each row `validated` or
+   removes the tag (`cube-validation` runbook step 6 says how verdicts are
+   written). A PR's verdicts come from _Build_ step 8's production `compare` and
+   `sort` after it merges, never from the local check before it. A shared row
+   stays untagged while any of its dashboards' comparisons on it fail
+   (`want_validated` in `scripts/asana_sync.py`).
+3. Propose completing each work issue task whose GitHub issue is closed and
+   whose rows are all done; complete it after approval. The dashboard is
+   recreated when every Cube-bound row (every row neither deferred nor staying
+   in Tableau) is ticked done and `validated`: report it then. Relay the
+   report's "Not live yet under a work issue" section, each row with the members
+   it misses: merged on `main` but not in production means the Cube Cloud deploy
+   has not caught up or failed.
+4. For each closed work issue, draft the sheet map edit in the hub body: its
+   `blocked by` rows turn `comparable now` when no other blocker is left. Report
+   each wave issue whose blockers are now all closed as ready to run. Update the
+   hub after approval.
+5. When every work issue task under the hub is complete, report the dashboard
+   ready for _Finish_.
 
 ## Finish
 
-1. When every tier has merged, open "Validate <dashboard> in Cube" and run the
-   whole dashboard through the `cube-validation` runbook, `sort` included; the
-   owner answers with the `cube-validation-answers` skill.
-2. With the analyst's approval, record the validation result on the dashboard's
-   task in the Asana project "Data Marts + Semantic Layer".
+1. Run each wave through the `cube-validation` runbook, `sort` included, once
+   its blockers are closed: wave 1 usually before any build, the rest as
+   _Close-out_ reports them ready (`cube-validation` runbook step 9 says which
+   issue closes when); the owner answers with the `cube-validation-answers`
+   skill.
+2. When the validate issue closes, with the analyst's approval, record the
+   validation result on the dashboard's task in the Asana project "Data Marts +
+   Semantic Layer".

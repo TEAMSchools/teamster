@@ -492,6 +492,7 @@ def compose_run(
     skipped: Iterable[Skip] = (),
     compared: Iterable[str] = (),
     echo: bool = True,
+    recomposing: RunResult | None = None,
 ) -> RunResult:
     """Compose, print and save `run.json` in `folder` from every confirmed
     comparison's latest result, in config order; `build` and `cost` are the
@@ -501,7 +502,9 @@ def compose_run(
     Cube cannot compile their measure; the rest compose their older cells.
     A result's formula check (`latest.add_formula_check`) files its cells
     only when it checked that very result. `echo` False saves without
-    printing.
+    printing. `recomposing` is the saved run composed again, whose recorded
+    `also_facts` the new one keeps, unrecorded ones included; else they are
+    `cfg`'s.
 
     Raises:
         Refusal: Two decisions claim one item (`decisions.apply`).
@@ -548,9 +551,13 @@ def compose_run(
     clauses = {c.id: _clauses(c, applied.open, sides) for c in comparisons}
     result = RunResult(
         view=cfg.view,
+        key=cfg.key,
         moment=build,
         cube_host=cube_host,
         fact=cfg.fact,
+        also_facts=(
+            recomposing.also_facts if recomposing is not None else list(cfg.also_facts)
+        ),
         measures=_unvalidated(
             _measures(
                 comparisons,
@@ -624,7 +631,8 @@ def recompose(
     """Compose the saved run again from the same latest results, quietly.
 
     For a formula check just kept beside them: the run keeps its moment,
-    host, caveats, cost and skips, and compares nothing.
+    host, recorded `also_facts`, caveats, cost and skips, and compares
+    nothing.
 
     Raises:
         Refusal: `run_json` is not composed from exactly the latest results,
@@ -632,7 +640,7 @@ def recompose(
             decisions claim one item (`decisions.apply`).
     """
     confirmed = [c for c in cfg.comparisons if c.confirmed]
-    results_dir = latest.folder(cache_root / cfg.view, cfg.fact)
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
     if not composed_from(
         json.loads(run_json.read_text()),
         confirmed,
@@ -654,6 +662,7 @@ def recompose(
         skipped=[Skip(**s) for s in run.skipped],
         compared=(),
         echo=False,
+        recomposing=run,
     )
 
 
@@ -703,8 +712,11 @@ def _diff_cells(sides: Sides, formula: dict[Cell, bool]) -> list[dict]:
 def _run_json(result: RunResult) -> str:
     """`run.json`'s text. A cell difference's `matched_only` is left out at 0,
     so a run no formula check filed a cell in saves as it did before the
-    check; `_cell_diff` reads it back as 0."""
+    check; `_cell_diff` reads it back as 0. `key` is left out when it is the
+    view, which `_run_from_json` reads back."""
     data = dataclasses.asdict(result)
+    if data["key"] == data["view"]:
+        del data["key"]
     applied = data["applied"]
     for diff in [*applied["open_cells"], *(d for _, d in applied["quiet_cells"])]:
         if not diff["matched_only"]:
@@ -739,6 +751,7 @@ def _run_from_json(data: dict) -> RunResult:
     applied = data["applied"]
     return RunResult(
         view=data["view"],
+        key=data.get("key", data["view"]),
         moment=Build.from_json(data["moment"]),
         measures=[MeasureResult(**m) for m in data["measures"]],
         applied=Applied(
@@ -778,6 +791,7 @@ def _run_from_json(data: dict) -> RunResult:
         cell_sql_usd=data.get("cell_sql_usd", {}),
         cube_host=data.get("cube_host", ""),
         fact=data.get("fact", ""),
+        also_facts=data.get("also_facts"),
         moments={k: Build.from_json(v) for k, v in data.get("moments", {}).items()},
         entries=data.get("entries", {}),
         missing=data.get("missing", []),
@@ -811,7 +825,7 @@ def _saved_run(cfg: ViewConfig, cache_root: Path) -> tuple[dict, Path]:
             run is an older validator's.
     """
     saved = sorted(
-        (cache_root / cfg.view).glob("*/run.json"),
+        (cache_root / cfg.key).glob("*/run.json"),
         key=lambda p: (p.stat().st_mtime, p),
         reverse=True,
     )
@@ -837,6 +851,15 @@ def _saved_run(cfg: ViewConfig, cache_root: Path) -> tuple[dict, Path]:
     if legacy:
         raise _older(cfg, legacy)
     raise Refusal(f"{cfg.view}: no saved run; `compare` it first")
+
+
+def _run_of(cfg: ViewConfig, data: dict) -> RunResult:
+    """`cfg`'s saved run `data` (`_saved_run`) as a `RunResult`.
+
+    The folder it was read from decides its `key`: a renamed file's runs,
+    moved to the new name's folder, saved the old name or none.
+    """
+    return dataclasses.replace(_run_from_json(data), key=cfg.key)
 
 
 def _older(cfg: ViewConfig, run_json: Path) -> Refusal:
@@ -870,7 +893,7 @@ def _reapplicable(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
     ):
         raise _older(cfg, run_json)
     try:
-        return _run_from_json(data), run_json
+        return _run_of(cfg, data), run_json
     except (KeyError, TypeError) as exc:
         raise _older(cfg, run_json) from exc
 
@@ -995,7 +1018,7 @@ def latest_run(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
     """
     data, run_json = _saved_run(cfg, cache_root)
     try:
-        run_result = _run_from_json(data)
+        run_result = _run_of(cfg, data)
     except (KeyError, TypeError) as exc:
         raise _older(cfg, run_json) from exc
     _require_nulls(data)

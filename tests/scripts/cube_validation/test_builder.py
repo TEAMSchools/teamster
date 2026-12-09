@@ -177,6 +177,8 @@ def test_members_command_writes_json_and_prints_groups(monkeypatch, tmp_path, ca
     written = json.loads((tmp_path / "cache" / "members.json").read_text())
     assert sorted(m["name"] for m in written["members"]) == ["a.m", "b.n"]
     assert written["skipped"] == [{"name": "a.bad", "reason": "cannot compile a.bad"}]
+    # asana_sync.py --members reads only a file written against production.
+    assert written["cube_host"] == "cube.test"
     captured = capsys.readouterr()
     assert "a.m" in captured.out and "b.n" in captured.out
     assert "skipped a.bad: cannot compile a.bad" in captured.err

@@ -1707,3 +1707,63 @@ def test_a_query_too_complex_for_bigquery_says_retrying_will_not_help():
         "more than BigQuery gives one query, such as a model read too many times; "
         "comparing it again will not help"
     )
+
+
+def test_two_files_on_one_view_keep_their_own_buckets_and_moments():
+    first = report.Unsettled(
+        "v", "c1", "c1:a", "value_differs", rows=40, key="ddi_suite__a"
+    )
+    second = report.Unsettled(
+        "v", "c1", "c1:b", "value_differs", rows=50, key="ddi_suite__b"
+    )
+
+    names = {"ddi_suite__a": "v", "ddi_suite__b": "v"}
+    waiting = {"ddi_suite__a": {"c2": "no result yet"}}
+    lines = report.still_with_analyst([first, second], waiting, names)
+    moments = report._review_moments(
+        [
+            _run(moments={"c1": EARLIER}, key="ddi_suite__a", view="v"),
+            _run(moments={"c1": Build(START, END, "j")}, key="ddi_suite__b", view="v"),
+        ]
+    )
+
+    # The owner reads the view; the file's key in parentheses tells the 2 apart.
+    assert [line.split(":")[0] for line in lines] == [
+        "`c1` in `v` (ddi_suite__a) (value_differs)",
+        "`c1` in `v` (ddi_suite__b) (value_differs)",
+        "`c2` in `v` (ddi_suite__a)",
+    ]
+    assert [m for m in moments if m.startswith("- c1 in v")] == [
+        "- c1 in v (ddi_suite__a): 2026-10-24 06:00 to 2026-10-24 06:05 UTC",
+        "- c1 in v (ddi_suite__b): 2026-10-27 06:00 to 2026-10-27 06:05 UTC",
+    ]
+    detail = report.unsettled_detail([first, second], "ddi_suite")
+    assert "## `c1` in `v` (ddi_suite__a) (value_differs)" in detail
+    assert "## `c1` in `v` (ddi_suite__b) (value_differs)" in detail
+    (note,) = report.analyst_notes({"ddi_suite__b": {"c1": {"r": 12}}}, None, names)
+    assert note.startswith("`c1` in `v` (ddi_suite__b): formulas not compared")
+
+
+def test_one_file_on_a_view_shows_no_key():
+    item = report.Unsettled(
+        "v", "c1", "c1:a", "value_differs", rows=40, key="ddi_suite__a"
+    )
+    other = report.Unsettled("w", "c1", "c1:b", "value_differs", rows=50, key="w")
+    names = {"ddi_suite__a": "v", "w": "w"}
+
+    lines = report.still_with_analyst(
+        [item, other], {"ddi_suite__a": {"c2": "no result yet"}}, names
+    )
+    moments = report._review_moments(
+        [
+            _run(moments={"c1": EARLIER}, key="ddi_suite__a", view="v"),
+            _run(moments={"c1": Build(START, END, "j")}, key="w", view="w"),
+        ]
+    )
+
+    assert [line.split(":")[0] for line in lines] == [
+        "`c1` in `v` (value_differs)",
+        "`c1` in `w` (value_differs)",
+        "`c2` in `v`",
+    ]
+    assert "- c1 in v: 2026-10-24 06:00 to 2026-10-24 06:05 UTC" in moments
