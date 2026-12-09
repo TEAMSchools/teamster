@@ -88,6 +88,14 @@ def test_ephemeral_parent_is_inlined():
     assert required(m) == {"rpt": {"kipptaf_focus"}}
 
 
+def test_source_parent_in_another_dataset_is_required():
+    m = manifest(
+        model("rpt", "kipptaf_tableau", parents=["source.kipptaf.src"]),
+        source("src", "kippnewark_powerschool"),
+    )
+    assert required(m) == {"rpt": {"kippnewark_powerschool"}}
+
+
 def test_same_dataset_parent_needs_no_entry():
     m = manifest(
         model("rpt", "kipptaf_tableau", parents=["model.kipptaf.tbl"]),

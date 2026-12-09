@@ -56,7 +56,9 @@ models:
   # Each +grant_access_to lists the datasets that folder's views read for
   # Tableau: when a view builds in prod, dbt authorizes it on each one, so the
   # Tableau account reads through the view without access to the data under it.
-  # Gated to prod so dev and CI builds leave dataset access alone.
+  # Gated to prod so dev and CI builds leave dataset access alone. Dagster does
+  # not rebuild a view on a config change, so after adding a dataset to a list,
+  # rematerialize the views in that folder that read it.
   # scripts/check_view_authorizations.py fails CI on a missing dataset;
   # --suggest prints the lists.
   kipptaf:
@@ -171,7 +173,7 @@ models:
         enforced: true
       tableau:
         +schema: tableau
-        +grant_access_to: >-
+        +grant_access_to: &tableau_datasets >-
           {{ [ {'project': 'teamster-332318', 'dataset':
           'kipptaf_adp_workforce_now'}, {'project': 'teamster-332318',
           'dataset': 'kipptaf_assessments'}, {'project': 'teamster-332318',
@@ -454,36 +456,7 @@ models:
         target.name == 'prod' else [] }}
     tableau:
       +schema: tableau
-      +grant_access_to: >-
-        {{ [ {'project': 'teamster-332318', 'dataset':
-        'kipptaf_adp_workforce_now'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_assessments'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_deanslist'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_extracts'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_finalsite'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_finance'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_focus'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_google_appsheet'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_google_forms'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_google_sheets'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_gpa'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_illuminate'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_iready'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_kippadb'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_knowbe4'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_marts'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_overgrad'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_pearson'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_people'}, {'project': 'teamster-332318', 'dataset':
-        'kipptaf_performance_management'}, {'project': 'teamster-332318',
-        'dataset': 'kipptaf_powerschool'}, {'project': 'teamster-332318',
-        'dataset': 'kipptaf_powerschool_enrollment'}, {'project':
-        'teamster-332318', 'dataset': 'kipptaf_smartrecruiters'}, {'project':
-        'teamster-332318', 'dataset': 'kipptaf_students'}, {'project':
-        'teamster-332318', 'dataset': 'kipptaf_surveys'}, {'project':
-        'teamster-332318', 'dataset': 'kipptaf_topline'}, {'project':
-        'teamster-332318', 'dataset': 'kipptaf_zendesk'}, ] if target.name ==
-        'prod' else [] }}
+      +grant_access_to: *tableau_datasets
       staging:
         +materialized: table
         +contract:

@@ -119,7 +119,9 @@ def main(argv: list[str] | None = None) -> int:
             f"\n{len(errors)} view(s) Tableau reaches would fail with Access Denied. "
             "Add the datasets to the folder's +grant_access_to in dbt_project.yml "
             "(run with --suggest for the full lists). A model that sets its own "
-            "schema needs its own grant_access_to in its properties yml."
+            "schema needs its own grant_access_to in its properties yml. After "
+            "merge, rematerialize each listed view: a config change alone does "
+            "not rebuild it, and dbt writes the entry only on a build."
         )
     return 1 if errors else 0
 
