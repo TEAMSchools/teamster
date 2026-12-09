@@ -349,15 +349,16 @@ def shipped_from_members(path, *, main_tree=None):
     if not host:
         sys.exit(
             f"Members file {path} records no Cube host, so it may not be production's: "
-            "rerun `members` against production Cube. Stopping before any change."
+            "rerun `members` against production Cube, or with --local-main. "
+            "Stopping before any change."
         )
     if host != PRODUCTION_CUBE_HOST:
         source = data.get("cube_source")
         if not (isinstance(source, dict) and main_tree):
             sys.exit(
                 f"Members file {path} was written from Cube at {host}, not production "
-                f"({PRODUCTION_CUBE_HOST}): rerun `members` against production Cube. "
-                "Stopping before any change; rerun members with --local-main"
+                f"({PRODUCTION_CUBE_HOST}): rerun `members` against production Cube, "
+                "or with --local-main. Stopping before any change."
             )
         if source.get("tree") != main_tree():
             sys.exit(

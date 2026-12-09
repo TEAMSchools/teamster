@@ -799,7 +799,8 @@ def test_a_members_file_not_from_production_stops_before_any_write(
         mod.main(["--only", D, "--members", str(p), "--apply"])
     message = str(stopped.value)
     assert str(p) in message and match in message
-    assert "rerun `members`" in message
+    assert "rerun `members` against production Cube, or with --local-main." in message
+    assert message.endswith("Stopping before any change.")
     assert writes == []
 
 
