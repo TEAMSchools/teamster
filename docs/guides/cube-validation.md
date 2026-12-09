@@ -133,9 +133,31 @@ A verdict is a pass or fail for a Cube member. `sort`, `decide`,
 `src/cube/validation/verdicts/<key>.json`, beside the validation file. Commit it
 with the decisions. It holds member names, comparison ids and the decision calls
 only, never rows. It is written only from a production run, against production
-Cube and the production marts. A trial build or a local Cube neither writes it
-nor changes it. A validation file whose last run predates verdict files needs a
-fresh production `compare` and `sort` before its verdicts can be written.
+Cube and the production marts, or from a `--local-main` run (below) while
+`main`'s `src/cube` is unchanged. A trial build neither writes it nor changes
+it. A validation file whose last run predates verdict files needs a fresh
+production `compare` and `sort` before its verdicts can be written.
+
+### Running without Cube Cloud
+
+`members`, `compare`, `sort`, `explain` and `find-field` take `--local-main`
+(`rebuild-sheet` never talks to Cube). The command fetches origin main, refuses
+unless the main checkout's `src/cube/package-lock.json` matches main's, and
+exports `origin/main`'s `src/cube` into the validator cache. It runs
+`cubejs-server` there on a free port with login checks on, uses it, and stops it
+when the command ends. It needs neither `CUBE_REST_URL` nor `CUBE_API_SECRET`.
+BigQuery auth is the machine's Application Default Credentials, and Claude's
+runner still goes through the pytest secrets fixture, for Tableau. BigQuery
+spend is priced and capped as before. Rollups are never built, so a query Cube
+would answer from a pre-aggregation is refused.
+
+Runs and `members.json` record `cube_source` (`commit` and `tree`). Verdicts are
+written from a local run only while its `tree` equals `origin/main:src/cube`; a
+fetch runs at write time. Otherwise the reason is printed and verdicts are left
+as they are. `asana_sync.py --members` applies the same rule.
+
+Not checked: that Cube Cloud deployed the validated commit. That is a follow-up
+to #6701, for when Cube Cloud access returns.
 
 A comparison passes when every difference is explained and accepted, or fixed on
 the dashboard. It fails on any difference still open, any that needs a fix to

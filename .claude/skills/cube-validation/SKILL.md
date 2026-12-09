@@ -101,6 +101,19 @@ must not replace another's between commands.
    `uv run --project <worktree> pytest tests/test_zz_cube_validation_<dashboard>.py -s --tb=short`.
    Then delete the file.
 
+**Without Cube Cloud**, add `--local-main` to `members`, `compare`, `sort`,
+`explain` or `find-field` (not `rebuild-sheet`, which never talks to Cube). It
+fetches origin main, refuses unless the main checkout's
+`src/cube/package-lock.json` matches main's, exports `origin/main`'s `src/cube`
+into the validator cache, runs `cubejs-server` there on a free port with login
+checks on, and stops it when the command ends. Leave `CUBE_REST_URL` out of the
+runner; `CUBE_API_SECRET` is not needed. BigQuery auth is the machine's
+Application Default Credentials. The runner still goes through the pytest
+secrets fixture, for Tableau. Spend is priced and capped as usual; rollups are
+never built, so a query Cube would answer from a pre-aggregation is refused.
+Never kill another session's Cube server: yours has its own port. It does not
+check that Cube Cloud deployed the commit (a follow-up to #6701).
+
 `ask-owner`, `decide`, `reapply`, `record-answers`, `read-sheet` and `describe`
 need no credentials: run them from the checkout that holds the validation files
 with `uv run python -m scripts.cube_validation <command> ...`. Exit 0 is done, 1
@@ -384,26 +397,29 @@ every command of the check) for each `also_facts` table read in production.
    it with the decisions. It holds member names, roles, comparison ids, decision
    call names and fixed reason codes only. It is written only from a production
    run: the run's fact and `also_facts` equal the file's own, the file's fact is
-   in the production marts dataset, and the run was against production Cube. A
-   dev build (`--fact-dataset`, `--keep-also-fact`, a local Cube) neither writes
-   it nor marks it stale. A run saved before verdict files existed does not
-   record `also_facts`, so a file whose last run predates them needs a fresh
-   production `compare` and `sort` before its verdicts can be written. A
-   production `compare` marks the file stale, a later write clears that, and a
-   refused write marks it stale; a stale file fails all its members, and the
-   refusal on stderr says so. A comparison passes when every difference is
-   settled by `deliberate` or `fix_dashboard`; it fails on an unsettled
-   difference, `fix_cube`, `fix_source`, an unanswered `domain_owner`, or a cell
-   the formula check could not compare, except a cell where no rows both sides
-   hold (it passes once its row groups are settled). The rewrite differs, a join
-   fans out and rows bypass `rows` need a code or config change; every other
-   reason clears on `compare` or `sort` again, or on a higher `--max-usd` when a
-   cost cap stopped it. A comparison's measure(s) and its `rows.values` columns
-   take its outcome: a member fails if any comparison covering it fails, and
-   passes when every one passes. Dimensions and filters pass only through a
-   passing comparison and otherwise have no verdict, never a fail. A member in
-   both roles fails if its measure role fails. The Asana sync reads the file
-   from `origin/main`, so a verdict counts once it merges.
+   in the production marts dataset, and the run was against production Cube or a
+   `--local-main` run whose recorded `cube_source.tree` equals
+   `origin/main:src/cube` (a fetch runs at write time; otherwise the reason is
+   printed and verdicts stay as they are). A dev build (`--fact-dataset`,
+   `--keep-also-fact`) neither writes it nor marks it stale. A run saved before
+   verdict files existed does not record `also_facts`, so a file whose last run
+   predates them needs a fresh production `compare` and `sort` before its
+   verdicts can be written. A production `compare` marks the file stale, a later
+   write clears that, and a refused write marks it stale; a stale file fails all
+   its members, and the refusal on stderr says so. A comparison passes when
+   every difference is settled by `deliberate` or `fix_dashboard`; it fails on
+   an unsettled difference, `fix_cube`, `fix_source`, an unanswered
+   `domain_owner`, or a cell the formula check could not compare, except a cell
+   where no rows both sides hold (it passes once its row groups are settled).
+   The rewrite differs, a join fans out and rows bypass `rows` need a code or
+   config change; every other reason clears on `compare` or `sort` again, or on
+   a higher `--max-usd` when a cost cap stopped it. A comparison's measure(s)
+   and its `rows.values` columns take its outcome: a member fails if any
+   comparison covering it fails, and passes when every one passes. Dimensions
+   and filters pass only through a passing comparison and otherwise have no
+   verdict, never a fail. A member in both roles fails if its measure role
+   fails. The Asana sync reads the file from `origin/main`, so a verdict counts
+   once it merges.
 
    Nothing goes to the owner as a question without a cause explained row by row.
    A row group reaches `cause` only through a stored explanation (below),
