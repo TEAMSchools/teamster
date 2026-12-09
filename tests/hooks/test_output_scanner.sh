@@ -352,4 +352,15 @@ check_output "full token under tokenPrefix is redacted" deny "${gcp_tool}" "$(gc
 check_output "full token beside an audit entry is redacted" deny "${gcp_tool}" "$(gcp_entry "${gcp_pfx}") ${gcp_tok}"
 # trunk-ignore-end(shellcheck/SC2312)
 
+# The GCP resource-name exemption caps each segment, so a blob inside one trips.
+check_output "opaque blob inside a GCP resource path still redacted" deny mcp__gcp-observability__list_log_entries \
+	"projects/p/secrets/s/versions/$(printf 'gG%.0s' {1..65})"
+
+# The dbt Cloud S3-key exemption needs both /account=<id>/ and run=<uuid>.
+gg60=$(printf 'gG%.0s' {1..30})
+check_output "blob with /account= but no run uuid still redacted" deny mcp__dbt__get_job_run_details \
+	"${gg60}/account=x/${gg60}${gg60}"
+check_output "blob with a run uuid but no /account= still redacted" deny mcp__dbt__get_job_run_details \
+	"${gg60}${gg60}/run=0f3a9c2e-7b1d-4e8a-9c6f-2d5b8e1a7c40/${gg60}"
+
 print_summary "Output Scanner"

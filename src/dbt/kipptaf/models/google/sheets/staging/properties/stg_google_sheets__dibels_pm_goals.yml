@@ -1,5 +1,12 @@
 models:
   - name: stg_google_sheets__dibels_pm_goals
+    config:
+      # A Tableau workbook queries this table directly. Gated to prod so dev and
+      # CI builds leave IAM alone.
+      grants: >-
+        {{ {'roles/bigquery.dataViewer':
+        ['serviceAccount:tableau@teamster-332318.iam.gserviceaccount.com']} if
+        target.name == 'prod' else {} }}
     description: >-
       The frozen snapshot of the internal method's progress-monitoring goals,
       and the copy every evaluation reads.
