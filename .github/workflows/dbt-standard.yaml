@@ -7,8 +7,10 @@ on:
       - src/dbt/**
       - scripts/check_dbt_standard.py
       - scripts/check_sql_banned_syntax.py
+      - scripts/check_view_authorizations.py
       - tests/scripts/test_check_dbt_standard.py
       - tests/scripts/test_check_sql_banned_syntax.py
+      - tests/scripts/test_check_view_authorizations.py
       - .github/workflows/dbt-standard.yaml
 
 concurrency:
@@ -48,7 +50,8 @@ jobs:
         if: matrix.project == 'kipptaf'
         run: >-
           uv run pytest tests/scripts/test_check_dbt_standard.py
-          tests/scripts/test_check_sql_banned_syntax.py -q
+          tests/scripts/test_check_sql_banned_syntax.py
+          tests/scripts/test_check_view_authorizations.py -q
 
       # --no-renames: a renamed model must show as added, or A3 and A4 skip it.
       - name: Diff against the base branch
@@ -69,3 +72,11 @@ jobs:
         run: >-
           uv run python scripts/check_dbt_standard.py --project-dir
           "${project_dir}" --diff "${RUNNER_TEMP}/pr.diff" --check-issues
+
+      # The shipped profile's default target is prod, so the parse above
+      # renders the prod-gated grant_access_to lists this reads.
+      - name: Check Tableau view authorizations
+        if: matrix.project == 'kipptaf'
+        run: >-
+          uv run python scripts/check_view_authorizations.py --project-dir
+          "${project_dir}"
