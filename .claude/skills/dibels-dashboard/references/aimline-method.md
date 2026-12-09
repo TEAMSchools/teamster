@@ -283,9 +283,9 @@ one grain with a flag from the other.
 
 T&L's canonical definitions live in the "Definitions Needed" table of "SY26 -
 KIPP NJ - DIBELS PM Rounds + Goals" (owner mtambawala). The model matches it
-everywhere except two places, both settled by the dashboard owner on 2026-09-19
-after reading the doc against the model. **Do not "correct" either one back to
-the doc.**
+everywhere except two places, both settled by the dashboard owner (Anthony
+Walters) on 2026-09-19 after reading the doc against the model. **Do not
+"correct" either one back to the doc.**
 
 - **`Meeting Aimline, Meeting Benchmark`** -- the doc says "On Track and Meeting
   Aimline". Academics chose this wording on 2026-09-24; it read
@@ -329,8 +329,8 @@ and keeping the multiplier -- which is what `if(period = 'BOY', 5, 0)` already
 does. Implemented, seasonal, and matching the note.
 
 So the PM `+3` is correct as shipped and that block never referred to it.
-Confirmed by the owner 2026-09-19. Do not re-open it from the doc text, and do
-not read "double padded" as a PM instruction.
+Confirmed by Anthony Walters 2026-09-19. Do not re-open it from the doc text,
+and do not read "double padded" as a PM instruction.
 
 ## Regions are not on the same round, and round numbers are not unique
 
@@ -348,14 +348,15 @@ Two consequences. `expected_round_selection` exists so a view can say "wherever
 each cohort actually is" instead of hard-coding a number -- it reads `Current`
 on the latest round whose window has OPENED, partitioned by year, region and
 grade, and carries that round's label on every other row. Benchmark rows are
-`Current` only while their window is open (owner decision, 2026-09-29): a closed
-BOY left tagged `Current` blended its near-100% completion into the landing
-page's PM-round participation. A string, not a boolean, so one filter selection
-follows each region; the cost is that a round that is current somewhere is no
-longer selectable by number on this field, so "everyone's round 3" comes from
-`expected_round_number` or `expected_round_label`. And `expected_round_label` is
-load-bearing, NOT cosmetic: a filter on the bare round number silently mixes NJ
-students mid-first-half with Miami students in their second half.
+`Current` only while their window is open (Anthony Walters's decision,
+2026-09-29): a closed BOY left tagged `Current` blended its near-100% completion
+into the landing page's PM-round participation. A string, not a boolean, so one
+filter selection follows each region; the cost is that a round that is current
+somewhere is no longer selectable by number on this field, so "everyone's round
+3" comes from `expected_round_number` or `expected_round_label`. And
+`expected_round_label` is load-bearing, NOT cosmetic: a filter on the bare round
+number silently mixes NJ students mid-first-half with Miami students in their
+second half.
 
 This is live: Miami produces rows in the extract. Do not "simplify" the label
 away on the grounds that round numbers look unique -- they only look unique in a
@@ -398,8 +399,8 @@ in ⏳ and in the tile for their verdict, so the tiles can add to more than 100%
 and on a closed round that lasts for every student who never finished it. At
 Round they do not overlap: the unfinished round reads `Round Incomplete` in
 `aimline_round_category`. Academics asked on 2026-11-24 to keep the Round
-Incomplete headline as is; the dashboard owner then chose this overlap, to keep
-the still-testing count on the default view. Do not repoint the tile at
+Incomplete headline as is; Anthony Walters then chose this overlap, to keep the
+still-testing count on the default view. Do not repoint the tile at
 `BAN Category`, and do not read a total over 100% at Measure Standard or Measure
 as a defect. The tile's calc reads no aimline column, so it relies on its
 sheet's `model_type = 'Aimline'` filter; both ⏳ sheets carry one, and a copy
@@ -415,8 +416,8 @@ the season.
 `<grain>_<lens>_status`; the four older ones do not. Aligning all nine was
 considered and DEFERRED on the day, because three of the older names are shared
 with Internal and renaming them forces a rebind of the internal Tableau tabs
-too. It is recorded in the reference document as a follow-up. Additive was the
-owner's explicit choice for timing.
+too. It is recorded in the reference document as a follow-up. Additive was
+Anthony Walters's explicit choice for timing.
 
 **Coarser grains are strictly stricter.** AY2025 Aimline benchmark: 8,731 met at
 measure standard, 5,197 at name code, 3,004 at round, zero rows where a coarser

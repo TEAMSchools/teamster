@@ -508,9 +508,9 @@ Also safe: `expected_round_number`, `expected_measure_name`,
 `measure_standard`, `measure_standard_level`, `client_date`, `start_date`,
 `mclass_student_number`.
 
-This is the owner's deliberate design -- the spine exists to force the nulls to
-show -- so a view reaching for a scores-side dimension is a mistake to correct,
-not a style choice.
+This is the data model owner's deliberate design -- the spine exists to force
+the nulls to show -- so a view reaching for a scores-side dimension is a mistake
+to correct, not a style choice.
 
 ## A code's standards are sat together, and a warn test guards the rollup
 

@@ -96,16 +96,19 @@ edit. Tableau shows the change after its next daily refresh.
 
 College Board also sends SAT files, but CARAT never reads them. Official SAT on
 the dashboard comes from kippadb only. The files reach kippadb by a round trip
-the data team runs:
+run by hand:
 
-1. The SAT files land and are matched to students through the SAT/PSAT crosswalk
-   (`int_collegeboard__sat_unpivot`).
+1. The staff member with College Board score-reporting access downloads the SAT
+   files, and the data team uploads them to Couchdrop. They are matched to
+   students through the SAT/PSAT crosswalk (`int_collegeboard__sat_unpivot`).
 2. Two extracts, `rpt_gsheets__kippfwd_sfsat` and `rpt_gsheets__kippfwd_ogsat`,
    list every College Board SAT score that kippadb doesn't have yet, matching on
    student, score type, and exact test date. They feed the Unified KFWD
-   Processes Document, a Google Sheet.
-3. The data team loads those rows into Salesforce. Once a score is in kippadb it
-   drops off the sheet, and it reaches CARAT through the official model.
+   Processes Document, a Google Sheet. Both leave out Miami, so FL scores have
+   no path through this round trip yet.
+3. The `_ogsat` rows are uploaded to Overgrad and the `_sfsat` rows are loaded
+   into Salesforce with Dataloader, Overgrad first: once a score is in kippadb
+   it drops off both tabs. It then reaches CARAT through the official model.
 
 So for years with College Board files, which start in spring 2022 and are nearly
 complete from school year 2024-25, kippadb and the College Board tables should

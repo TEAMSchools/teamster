@@ -2,7 +2,7 @@
 name: cube-validation
 description:
   'Use when asked to validate Cube, check whether Cube matches the dashboard,
-  sort (triage) a validation run, pick up the answers on a validation issue
+  sort (triage) a validation run, pick up the answers on an owner review issue
   ("pick up the answers on #N"), or when working in `src/cube/validation/` or
   `scripts/cube_validation/`.'
 ---
@@ -11,9 +11,27 @@ description:
 
 The validator compares a Cube view's measures with the dashboards that show
 them: rebuild the sheet in SQL, compare it with Cube, explain each difference,
-ask the owner. Each view's validation file is `src/cube/validation/<view>.yml`;
-the code is `scripts/cube_validation/`. Cube loads only `src/cube/model/`, so
-these files never reach the semantic layer.
+ask the owner. A dashboard has one validation file in `src/cube/validation/` per
+Cube view it reads (naming below); the code is `scripts/cube_validation/`. Cube
+loads only `src/cube/model/`, so these files never reach the semantic layer.
+
+**Naming.** A validation file is named for its dashboard's gap-catalog slug
+(`ddi_suite`, `lit_dashboard`, `college_admission_readiness_assessment_tracker`,
+`state_testing_analysis_tool`). A dashboard that reads one Cube view has one
+file, `<dashboard>.yml`. A dashboard that reads several has one file per view,
+`<dashboard>__<view short name>.yml`, the short name being the view name less a
+prefix like `student_assessment_` and the `_view` suffix:
+`lit_dashboard__scores`, `lit_dashboard__expectations`, `lit_dashboard__goals`;
+`state_testing_analysis_tool__scores`,
+`state_testing_analysis_tool__comparisons`. The file's name is its key. The key
+names everything the validator keeps for the file: the run cache
+`~/.cache/cube-validation/<key>/`, `explanations/<key>/` and the review files.
+The file's `view:` says only which Cube view to query, so 2 dashboards can
+validate against 1 view. A file named for its view still loads. Review files are
+`reviews/<key>.json` for a single file; for 2 or more files of 1 dashboard (keys
+sharing the text before `__`), `reviews/<dashboard>.json`; for files of
+different dashboards, the domain slug. The "Still with the analyst" file follows
+the review's name. Text the owner reads still names the Cube view.
 
 ## Rules
 
@@ -26,11 +44,11 @@ these files never reach the semantic layer.
   Claude posts, and only what the analyst approved.
 - Row-level output stays local. Never paste rows into an issue, a comment or a
   commit. The terminal and local files (`sort.json`, the cache) show exact
-  counts. Text bound for GitHub or a commit (the review issue, decision YAML,
-  the result you post) shows row, cell and student counts under 10 as `<10`, and
-  hides any count that would give one away: a total beside a hidden part reads
-  `10+` (`<10` under 10), never exact. Mask a terminal count the same way before
-  posting it.
+  counts. Text bound for GitHub or a commit (the owner review issue, decision
+  YAML, the result you post) shows row, cell and student counts under 10 as
+  `<10`, and hides any count that would give one away: a total beside a hidden
+  part reads `10+` (`<10` under 10), never exact. Mask a terminal count the same
+  way before posting it.
 - Nothing committed names a person or holds an email. Pass `--email` (a
   network-grant address) or set `CUBE_VALIDATION_EMAIL`.
 - **Check every decision reason for a student's or staff member's name before
@@ -48,10 +66,10 @@ these files never reach the semantic layer.
 Tableau and `CUBE_API_SECRET` come only from the pytest secrets fixture, and
 only the MAIN checkout's devcontainer template holds the Cube secret. So
 `find-field`, `rebuild-sheet`, `compare`, `sort`, `explain` and `members` go
-through a throwaway `tests/test_zz_cube_validation_<view>.py` in
-`/workspaces/teamster`, never a worktree copy. Name it for the view: sessions
-validating other views share that folder, and one session's runner must not
-replace another's between commands.
+through a throwaway `tests/test_zz_cube_validation_<dashboard>.py` in
+`/workspaces/teamster`, never a worktree copy. Name it for the dashboard:
+sessions validating other dashboards share that folder, and one session's runner
+must not replace another's between commands.
 
 1. Write the runner, filling in the worktree path, the URL (the Cube Cloud REST
    base ending `/cubejs-api/v1`; never commit it) and the arguments:
@@ -74,13 +92,13 @@ replace another's between commands.
        spec.loader.exec_module(module)
        from cube_validation import cli
 
-       assert cli.main(["rebuild-sheet", "<worktree>/src/cube/validation/<view>.yml",
+       assert cli.main(["rebuild-sheet", "<worktree>/src/cube/validation/<dashboard>.yml",
                         "--comparison", "<id>"]) == 0
    ```
 
 2. Run it from `/workspaces/teamster`, where the secrets load, with the
    validator worktree's environment, so the branch's sqlglot is used:
-   `uv run --project <worktree> pytest tests/test_zz_cube_validation_<view>.py -s --tb=short`.
+   `uv run --project <worktree> pytest tests/test_zz_cube_validation_<dashboard>.py -s --tb=short`.
    Then delete the file.
 
 `ask-owner`, `decide`, `reapply`, `record-answers`, `read-sheet` and `describe`
@@ -218,10 +236,13 @@ every command of the check) for each `also_facts` table read in production.
      them needs the analyst's call. `clear_filters: [<caption>]` resets that
      sheet's filter on each caption to every member (the analyst's call to
      validate past it, such as every member instead of one).
+   - `asana_dashboard: <gid>` (top level, not per comparison): the dashboard's
+     task in "Data Marts + Semantic Layer" (16 digits). The verdict file carries
+     it, and `asana_sync.py` tags rows `validated` only from files that have it.
    - `definitions: {dashboard: ..., cube: ...}`: what each side counts, in a
-     sentence or a code list. The review issue shows both for a comparison with
-     a domain-owner question, a formula difference included. It goes to GitHub:
-     never name a person.
+     sentence or a code list. The owner review issue shows both for a comparison
+     with a domain-owner question, a formula difference included. It goes to
+     GitHub: never name a person.
 
    Comparisons that repeat a block (one sheet, several fields) take it from a
    YAML anchor under a top-level `shared:` key: `<<: *roster`, then the keys
@@ -330,16 +351,17 @@ every command of the check) for each `also_facts` table read in production.
    `compare` saves each comparison's unmatched rows to a table in
    `teamster-332318.cube_validation_scratch` (Data Team only; each table expires
    on its own) for `explain` and `sort` to classify; the rows never reach the
-   cache. It checkpoints each comparison in the run folder as it finishes, so a
-   stopped `compare` loses at most the comparison in progress. Started again, it
-   resumes on its own when the last checkpoint is under 24 hours old ("Resuming
-   the unfinished run of ..."); from 24 hours to 7 days it refuses until you
-   pass `--resume` (finish at the old moment) or `--restart` (start fresh); past
-   7 days only `--restart` works. A plain `compare --comparison <id>` also
-   resumes an unfinished run folder, at its old moment. `--moment` resumes that
-   moment's unfinished run whatever its age. A comparison whose entry or SQL
-   changed since its checkpoint is compared again. `cost_usd` adds every
-   process's spend.
+   cache. Each table is named `<key>__<stamp>__<comparison>` and labeled
+   `validation_file`. It checkpoints each comparison in the run folder as it
+   finishes, so a stopped `compare` loses at most the comparison in progress.
+   Started again, it resumes on its own when the last checkpoint is under 24
+   hours old ("Resuming the unfinished run of ..."); from 24 hours to 7 days it
+   refuses until you pass `--resume` (finish at the old moment) or `--restart`
+   (start fresh); past 7 days only `--restart` works. A plain
+   `compare --comparison <id>` also resumes an unfinished run folder, at its old
+   moment. `--moment` resumes that moment's unfinished run whatever its age. A
+   comparison whose entry or SQL changed since its checkpoint is compared again.
+   `cost_usd` adds every process's spend.
 
 6. `sort <file>` reads the latest run and writes `sort.json` beside its
    `run.json`. It first names each confirmed comparison that was never compared,
@@ -356,6 +378,32 @@ every command of the check) for each `also_facts` table read in production.
    one missing any of the run's open items, or one whose explanation changed
    since. Items in `investigate` do not block the rest: `decide` writes the
    others, and `ask-owner` asks what is ready.
+
+   `sort`, `decide`, `record-answers` and `reapply` write the file's verdicts to
+   `src/cube/validation/verdicts/<key>.json`, beside the validation file: commit
+   it with the decisions. It holds member names, roles, comparison ids, decision
+   call names and fixed reason codes only. It is written only from a production
+   run: the run's fact and `also_facts` equal the file's own, the file's fact is
+   in the production marts dataset, and the run was against production Cube. A
+   dev build (`--fact-dataset`, `--keep-also-fact`, a local Cube) neither writes
+   it nor marks it stale. A run saved before verdict files existed does not
+   record `also_facts`, so a file whose last run predates them needs a fresh
+   production `compare` and `sort` before its verdicts can be written. A
+   production `compare` marks the file stale, a later write clears that, and a
+   refused write marks it stale; a stale file fails all its members, and the
+   refusal on stderr says so. A comparison passes when every difference is
+   settled by `deliberate` or `fix_dashboard`; it fails on an unsettled
+   difference, `fix_cube`, `fix_source`, an unanswered `domain_owner`, or a cell
+   the formula check could not compare, except a cell where no rows both sides
+   hold (it passes once its row groups are settled). The rewrite differs, a join
+   fans out and rows bypass `rows` need a code or config change; every other
+   reason clears on `compare` or `sort` again, or on a higher `--max-usd` when a
+   cost cap stopped it. A comparison's measure(s) and its `rows.values` columns
+   take its outcome: a member fails if any comparison covering it fails, and
+   passes when every one passes. Dimensions and filters pass only through a
+   passing comparison and otherwise have no verdict, never a fail. A member in
+   both roles fails if its measure role fails. The Asana sync reads the file
+   from `origin/main`, so a verdict counts once it merges.
 
    Nothing goes to the owner as a question without a cause explained row by row.
    A row group reaches `cause` only through a stored explanation (below),
@@ -504,15 +552,15 @@ every command of the check) for each `also_facts` table read in production.
       ID-like number or email in a comment or string. These checks catch the
       common mistakes, not every one: read the explanation yourself. It is
       priced and capped like any query. It saves the explanation to
-      `src/cube/validation/explanations/<view>/<comparison>__<bucket>.sql`,
-      under lint opt-outs and its `-- cause <bucket> = <side>: <words>` block,
-      and moves each item it fully explains (no `UNEXPLAINED`) to `cause`. The
-      rest stay, with "explanation <file> leaves N rows unexplained". It then
-      links the comparison's cells again and prints each cell left open, with
-      why; those lines are unmasked: keep them out of GitHub. `--items <ids>`
-      narrows the printout only. To edit a saved explanation, copy it to a
-      draft, edit the draft and pass `--sql <draft>`; never edit the stored file
-      (step 7 says why). Run it without `--sql` only to re-run it unchanged. An
+      `src/cube/validation/explanations/<key>/<comparison>__<bucket>.sql`, under
+      lint opt-outs and its `-- cause <bucket> = <side>: <words>` block, and
+      moves each item it fully explains (no `UNEXPLAINED`) to `cause`. The rest
+      stay, with "explanation <file> leaves N rows unexplained". It then links
+      the comparison's cells again and prints each cell left open, with why;
+      those lines are unmasked: keep them out of GitHub. `--items <ids>` narrows
+      the printout only. To edit a saved explanation, copy it to a draft, edit
+      the draft and pass `--sql <draft>`; never edit the stored file (step 7
+      says why). Run it without `--sql` only to re-run it unchanged. An
       explanation reads its comparison's unmatched rows from the table `compare`
       saved, so it never rebuilds both sides. A missing table, or one whose
       labels name another run or SQL, refuses and names the next step:
@@ -627,8 +675,13 @@ every command of the check) for each `also_facts` table read in production.
    - `fix_source`: the source data is wrong. Task: the GitHub issue for that
      data's owner. The tool does not read GitHub: when that issue closes,
      `compare --all` again.
-   - `domain_owner`: the owner decides what is right. Task: the validation issue
-     from step 8, filled in after it is posted.
+   - `domain_owner`: the owner decides what is right. Task: the owner review
+     issue from step 8, filled in after it is posted.
+
+   An issue opened for a call (a `fix_source` issue, a new Cube-fix issue) says
+   `Refs #<validate>`, the validate issue, never the owner review issue:
+   cube-builder's _Sweep_ lists what refs the validate issue, so its task lands
+   under the validate task.
 
    Draft a reason for every item, so the analyst edits rather than writes: a
    close quotes the item's `evidence_posted` in `sort.json` (masked), never the
@@ -746,11 +799,11 @@ every command of the check) for each `also_facts` table read in production.
    `sort` classified, so run `sort` after `explain` saves a new explanation and
    before the next `decide`.
 
-8. `ask-owner <files> --domain <domain>` prints the validation issue's body: the
-   numbered questions ready for the owner, each with the owner's hand checks,
-   and a link to the questions JSON the owner's session reads. Items still in
-   `investigate`, and explained items with no decision yet ("explained, not
-   decided"), are counted under "Still with the analyst", one line per
+8. `ask-owner <files> --domain <domain>` prints the owner review issue's body:
+   the numbered questions ready for the owner, each with the owner's hand
+   checks, and a link to the questions JSON the owner's session reads. Items
+   still in `investigate`, and explained items with no decision yet ("explained,
+   not decided"), are counted under "Still with the analyst", one line per
    comparison and bucket (the items listed, those left out, and row and cell
    totals, exact only when every part is posted exact, else `10+`, or `<10`
    under 10), and comparisons never compared, stale or skipped are listed there,
@@ -759,7 +812,7 @@ every command of the check) for each `also_facts` table read in production.
    total rows the rebuild check skipped) goes under "Notes", which reads
    "nothing left to explain" when nothing else is open. The items one by one,
    with the trace's lead (its scope, and its counts only beside an exact count),
-   go to `reviews/<view>-still-with-analyst.md` beside the JSON, which the
+   go to `reviews/<key>-still-with-analyst.md` beside the JSON, which the
    section links; it is posted, so it is masked, and an item under 10 rows or
    cells is not listed. The file and the section give the number left out only
    when it is 10 or more, else "fewer than 10", and never a total of all items,
@@ -770,10 +823,11 @@ every command of the check) for each `also_facts` table read in production.
    points to `To re-confirm` in the view's result; re-decide each as step 7
    says, then render again. Each comparison's moment shows in the issue; a
    question's moment is the earliest of its comparisons'. It runs twice. The
-   first run writes the JSON to `reviews/<view>.json` beside the validation file
-   (`reviews/<domain>.json` across views), and the open items' file beside it
-   (rewritten to "Nothing is with the analyst." when an earlier one exists and
-   nothing is open), and stops: commit both as a validation-file change and
+   first run writes the JSON to `reviews/<key>.json` beside the validation file
+   (`reviews/<dashboard>.json` for 2 or more files of 1 dashboard,
+   `reviews/<domain>.json` across dashboards), and the open items' file beside
+   it (rewritten to "Nothing is with the analyst." when an earlier one exists
+   and nothing is open), and stops: commit both as a validation-file change and
    push. The next run links them at that commit and prints the body; it stops
    again whenever either changed or is not pushed as it stands. Both are masked
    like the body: read them before committing, as git keeps them. A hand check
@@ -813,15 +867,19 @@ every command of the check) for each `also_facts` table read in production.
    `sort` that view and render again before posting. The footnote promises that
    identifiers of students and staff are hidden, which holds only if no reason
    or definition names a person: read them first. Show the draft to the analyst,
-   then post it with `mcp__github__issue_write`, titled "Validate <dashboard> in
-   Cube", using the repo's issue template. That issue is the validation's hub.
-   Then write `task: "#<issue>"` into each decision stderr lists; filling in a
-   task needs no new `compare`. As more items settle, render `ask-owner` again
-   and update the issue body. Tell the analyst the owner answers in their own
-   Claude Code session by saying "walk me through issue #N" (the
-   `cube-validation-answers` skill). When that session reports the pinned SQL
-   expired, `compare --all`, `sort`, render `ask-owner` again, and update the
-   issue body.
+   then post it with `mcp__github__issue_write` as a new issue for each run's
+   questions, a sub-issue (`parent_issue_number`) of its wave's issue, or of the
+   validate issue when the dashboard has no waves (cube-builder _Plan_ step 3),
+   titled `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`, using the
+   repo's issue template, with `Refs #<validate>` in its body. Run
+   cube-builder's _Sweep_ for the validate task before the run starts and after
+   it posts. Then write `task: "#<issue>"` into each decision stderr lists;
+   filling in a task needs no new `compare`. As more items settle, render
+   `ask-owner` again and update the issue body. Tell the analyst the owner
+   answers in their own Claude Code session by saying "walk me through issue #N"
+   (the `cube-validation-answers` skill). When that session reports the pinned
+   SQL expired, `compare --all`, `sort`, render `ask-owner` again, and update
+   the issue body.
 9. On "pick up the answers on #N", read only the comment the analyst names; if
    they name none, ask which, never take the latest. Save its body to a file in
    the session scratchpad and show the analyst its author's login. Check its
@@ -833,9 +891,13 @@ every command of the check) for each `also_facts` table read in production.
    file it prints as "not re-applied" needs `compare`. A refusal refuses the
    whole comment (stdout ends `Nothing written.`; the reason is on stderr): tell
    the analyst why and ask the owner for a corrected comment; never edit the
-   saved body to make it pass. The validation issue closes when every question
-   has a decision, every fix has its issue, PR or Asana task, and nothing is
-   left with the analyst.
+   saved body to make it pass. An owner review issue closes when its answers are
+   recorded. A wave issue closes once every comparison in it passes or is
+   settled by a decision and its owner reviews are closed; wave 2 runs in groups
+   as their blockers close, so it can hold several owner reviews. The validate
+   issue closes when every wave issue is closed, or, with no waves, when every
+   comparison passes or is settled: every question has a decision, every fix has
+   its issue, PR or Asana task, and nothing is left with the analyst.
 10. Tell Cube's users why a number differs on purpose. Run `describe <files>`
     (no credentials, writes nothing): per measure, every `deliberate` decision
     (the analyst's, or an owner's answer) as what differs and its reason, and a
@@ -848,8 +910,27 @@ every command of the check) for each `also_facts` table read in production.
     `ai_context` (the view's, for a note on reading the whole view; a view
     override restates the member's own), keeping any text already there.
     `description:` takes it only when it defines the raw column. Run
-    `uv run pytest tests/cube/`, open the PR (`Refs` the validation issue), and
-    merge it with the validation PR or after it.
+    `uv run pytest tests/cube/`, open the PR (`Refs #<validate>`), and merge it
+    with the validation PR or after it.
+
+## Renaming an existing validation file
+
+To give a file named for its view its dashboard key, run this once, on a branch
+rebased onto `main`:
+
+1. `git mv` the validation file to `src/cube/validation/<key>.yml`, its
+   `explanations/<view>/` folder to `explanations/<key>/`, and each
+   `reviews/<view>*` file to the new key's name; a review spanning several of
+   one dashboard's files moves to `reviews/<dashboard>.json`, not `<key>.json`.
+2. Move the run cache with the file:
+   `mkdir -p ~/.cache/cube-validation/<key> && mv ~/.cache/cube-validation/<view>/* ~/.cache/cube-validation/<key>/ && rmdir ~/.cache/cube-validation/<view>`.
+   `<key>/` may already exist as cube-builder's working folder, and a bare `mv`
+   would nest the view's folder inside it.
+3. Commit the moves as a validation-file change, apart from tool changes.
+4. Run `compare` again before `explain` or `sort`: scratch tables saved before
+   the rename carry the old name and label, and their label mismatch reads like
+   SQL drift. That production `compare` and `sort` also write the key's verdict
+   file (step 6); commit it.
 
 ## Gotchas
 
@@ -881,4 +962,4 @@ What `read-sheet` cannot check:
   the check) is evaluated by the matched sheet query and listed under "Cuts to
   check in the browser".
 - Sources read as they are now (Google Sheets externals) are named in the
-  result; carry that caveat into the review issue.
+  result; carry that caveat into the owner review issue.

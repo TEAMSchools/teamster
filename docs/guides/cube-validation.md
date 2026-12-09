@@ -6,6 +6,9 @@ a validation, and the dashboard owner who answers its questions. It explains
 what each step does and why. The step-by-step runbooks are linked under
 [Where to go next](#where-to-go-next).
 
+For the whole process of moving a dashboard to Cube, from kickoff to the last
+validated row, see [Moving a dashboard to Cube](cube-dashboard-build.md).
+
 **Jump to:** [Who does what](#who-does-what) ·
 [What a validation checks](#what-a-validation-checks) · [The steps](#the-steps)
 · [Reading a result](#reading-a-result) · [Decisions](#decisions) ·
@@ -24,14 +27,24 @@ what each step does and why. The step-by-step runbooks are linked under
   anything to GitHub, Slack, or Asana. Claude posts only what the analyst
   approved, or, in the owner's session, what the owner confirmed.
 
-To start, ask Claude Code to "validate `<view>` in Cube". The `cube-validation`
-skill runs each command for you. Commands that need Tableau or Cube credentials
-run through a short test file that Claude writes and deletes, so you do not run
-them by hand.
+To start, ask Claude Code to "validate `<dashboard>` in Cube". The
+`cube-validation` skill runs each command for you. Commands that need Tableau or
+Cube credentials run through a short test file that Claude writes and deletes,
+so you do not run them by hand.
 
-Each Cube view has 1 validation file, `src/cube/validation/<view>.yml`. It holds
-the comparisons (1 sheet and 1 measure each), the decisions, and the links to
-the review issue. Cube never loads these files.
+Each dashboard has 1 validation file per Cube view it reads,
+`src/cube/validation/<dashboard>.yml` for a dashboard on 1 view (the
+`cube-validation` skill has the naming rule). A dashboard that reads several
+views has 1 file per view, such as `lit_dashboard__scores.yml`. It holds the
+comparisons (1 sheet and 1 measure each), the decisions, and the links to the
+owner review issue. Cube never loads these files.
+
+A dashboard is validated in at most 2 waves, each a GitHub issue under the
+validate issue, `test(cube): validate <dashboard> in Cube`. Wave 1 holds every
+sheet Cube can already answer; wave 2 holds every sheet that waits on a build,
+grouped by what it waits on, and each group runs once that work lands. A
+dashboard whose sheets are all of one kind has no wave issues: the validate
+issue holds them.
 
 ## What a validation checks
 
@@ -95,9 +108,11 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
    `explain` saves a new explanation, run `sort` before the next `decide`.
 8. Decide: `decide` writes the batch of decisions the analyst approved into the
    validation file. See [Decisions](#decisions).
-9. Ask the owner: `ask-owner` drafts the body of the review issue, "Validate
-   `<dashboard>` in Cube". It runs twice. The first run writes the questions
-   file, `reviews/<view>.json`, and the "Still with the analyst" file, then
+9. Ask the owner: `ask-owner` drafts the body of the owner review issue,
+   "Validate `<dashboard>` in Cube: owner review `<date>`", one per round of
+   questions, a sub-issue of the wave's issue (or of the validate issue, when
+   there are no waves). It runs twice. The first run writes the questions file,
+   `reviews/<dashboard>.json`, and the "Still with the analyst" file, then
    stops. Read both, then commit and push them with the explanations. The second
    run prints the body. Claude posts it after the analyst reads it, then writes
    the issue number into each `domain_owner` decision's `task`.
@@ -112,6 +127,37 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
 
 After a hand edit to the decisions in a validation file, `reapply` applies them
 to the saved run again, with no new `compare`.
+
+A verdict is a pass or fail for a Cube member. `sort`, `decide`,
+`record-answers` and `reapply` also write each file's verdicts to
+`src/cube/validation/verdicts/<key>.json`, beside the validation file. Commit it
+with the decisions. It holds member names, comparison ids and the decision calls
+only, never rows. It is written only from a production run, against production
+Cube and the production marts. A trial build or a local Cube neither writes it
+nor changes it. A validation file whose last run predates verdict files needs a
+fresh production `compare` and `sort` before its verdicts can be written.
+
+A comparison passes when every difference is explained and accepted, or fixed on
+the dashboard. It fails on any difference still open, any that needs a fix to
+Cube or the source data, any the owner has not answered, and any cell the
+formula check could not compare, except where no rows both sides hold. Most of
+those clear on running `compare` or `sort` again.
+
+Failures land on measures. A measure, and each column a comparison's rows hold
+as values, fails if any comparison covering it fails. A dimension or filter
+passes when a comparison covering it passes. Otherwise it has no verdict, and it
+never fails. A member that is a measure in 1 comparison and a dimension in
+another fails if its measure side fails.
+
+A production `compare` marks the committed file as out of date until the next
+`sort`, and a file out of date fails all its members. A file with an
+`asana_dashboard` key (its dashboard's task in "Data Marts + Semantic Layer")
+decides which Asana rows get the `validated` tag. The sync reads the files from
+`main`, so the tags change once the validation work merges, and every machine
+gets the same answer. A row gets the tag when at least one of its dashboards has
+a verdict for every member the row names and none of its dashboards fails;
+otherwise the sync removes it. It reports any verdict file that names a gid
+which is not a dashboard task.
 
 ### Example
 
@@ -181,20 +227,21 @@ another `sort`.
 
 ### "Still with the analyst"
 
-This section of the review issue counts what the analyst has not settled yet,
-per comparison: items not explained yet, and items explained but not decided
-yet. It also lists comparisons that were never compared, are stale, or were
-skipped, unless the analyst decided the whole comparison and its entry has not
-changed since the run. Its items are not questions, and the owner does not
+This section of the owner review issue counts what the analyst has not settled
+yet, per comparison: items not explained yet, and items explained but not
+decided yet. It also lists comparisons that were never compared, are stale, or
+were skipped, unless the analyst decided the whole comparison and its entry has
+not changed since the run. Its items are not questions, and the owner does not
 answer them. The owner can still say if one looks familiar. The items, one by
-one, are in `reviews/<view>-still-with-analyst.md`, which the section links.
+one, are in `reviews/<dashboard>-still-with-analyst.md`, which the section
+links.
 
 ### "Notes"
 
-This section of the review issue lists what the run did not check: formulas not
-compared, and total rows that the rebuild check skipped. A measure that reads
-"validated" covers its cells, not its total rows. When nothing else is open, the
-heading reads "Notes (nothing left to explain)".
+This section of the owner review issue lists what the run did not check:
+formulas not compared, and total rows that the rebuild check skipped. A measure
+that reads "validated" covers its cells, not its total rows. When nothing else
+is open, the heading reads "Notes (nothing left to explain)".
 
 ## Decisions
 
@@ -209,10 +256,10 @@ none either: it closes once the row groups in its cells close.
 | `fix_dashboard` | The workbook or its view is wrong          | The domain's Asana dashboard-fix task |
 | `fix_cube`      | The Cube model is wrong                    | The domain's GitHub Cube-fix issue    |
 | `fix_source`    | The source data is wrong                   | A GitHub issue for the data's owner   |
-| `domain_owner`  | Only the owner can say which side is right | The review issue                      |
+| `domain_owner`  | Only the owner can say which side is right | The owner review issue                |
 
 Only `domain_owner` decisions become questions for the owner. The other calls
-are listed in the review issue under "Also decided (no answer needed)".
+are listed in the owner review issue under "Also decided (no answer needed)".
 
 A decision holds while the SQL on both sides stays the same. When either side's
 SQL or the explanation changes, the decision waits to be confirmed again. When
@@ -224,7 +271,7 @@ the analyst decides a whole comparison is not worth explaining further, 1
 `compare` checks every comparison before it spends anything, and skips a few
 more while it runs. A comparison with a problem prints `Skipping <id>: <why>.`
 and keeps its previous result. The rest are compared. Then `sort` names it as
-`not compared: <why>`, and the review issue lists it under "Still with the
+`not compared: <why>`, and the owner review issue lists it under "Still with the
 analyst".
 
 | The reason says                                                   | What to do                                                                            |
@@ -248,7 +295,7 @@ The owner answers in their own Claude Code session. They say "walk me through
 issue #N", and the `cube-validation-answers` skill takes over. The owner needs
 no code.
 
-1. Claude reads the questions from the file the review issue links.
+1. Claude reads the questions from the file the owner review issue links.
 2. Claude asks 1 question at a time, in policy words, such as "Should archived
    records count as books read?"
 3. For each question, Claude shows both definitions side by side, who differs
@@ -258,7 +305,7 @@ no code.
    Claude.
 5. The owner picks an answer.
 6. At the end, the owner reads a summary of the answers. Claude posts it as 1
-   comment on the review issue only after the owner confirms the text.
+   comment on the owner review issue only after the owner confirms the text.
 
 | The owner says            | The call it records |
 | ------------------------- | ------------------- |
@@ -274,9 +321,12 @@ cause question also carries reproduce queries on today's data, which keep
 working. The owner can use those, or ask the analyst to run the validation
 again.
 
-The analyst then runs `record-answers` on the owner's comment. The review issue
-closes when every question has a decision, every fix has its issue or task, and
-nothing is left with the analyst.
+The analyst then runs `record-answers` on the owner's comment. An owner review
+issue closes when its answers are recorded. A wave issue closes when every
+comparison in it passes or is settled and its owner reviews are closed. The
+validate issue closes when every wave issue is closed (with no waves, when every
+comparison passes or is settled): every question has a decision, every fix has
+its issue or task, and nothing is left with the analyst.
 
 ## What it costs
 
@@ -322,12 +372,12 @@ every shared surface.
   Unmatched rows wait in a BigQuery dataset that only the Data Team can read,
   and each table there expires.
 - Every count of students or rows the validator writes for posting or committing
-  shows a count under 10 as `<10`: the review issue, the questions file, the
-  "Still with the analyst" file, and the masked evidence in `sort.json`. A total
-  that would give away a hidden count reads `10+`. Small counts can single out a
-  student, so the owner's questions show every count as a bound. The one exact
-  count `decide` commits is how many dashboard cells a formula decision covers,
-  which names no one.
+  shows a count under 10 as `<10`: the owner review issue, the questions file,
+  the "Still with the analyst" file, and the masked evidence in `sort.json`. A
+  total that would give away a hidden count reads `10+`. Small counts can single
+  out a student, so the owner's questions show every count as a bound. The one
+  exact count `decide` commits is how many dashboard cells a formula decision
+  covers, which names no one.
 - A sheet filter on a field outside the reviewed reference columns prints
   "chosen values hidden". The validator never prints or saves those values,
   because a filter's chosen values can name a student or a small group.

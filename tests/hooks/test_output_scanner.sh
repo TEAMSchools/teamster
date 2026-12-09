@@ -331,4 +331,36 @@ check_output "named secret inside a Google pageToken is redacted" deny "${g_tool
 	"$(g_failure "${g_url}?" "gh""p_$(printf 'A1b2C3d4E5f6%.0s' {1..3})")"
 # trunk-ignore-end(shellcheck/SC2312)
 
+echo -e "${YELLOW}PostToolUse: GCP audit-log tokenPrefix + service_account resource${NC}"
+# iamcredentials audit entries carry a truncated caller-token prefix under
+# tokenPrefix and resource.type "service_account". Both must come through; a
+# full token, under that key or beside it, must not. Fixtures are built at run
+# time so this file carries no token shape.
+# trunk-ignore-begin(shellcheck/SC2312)
+gcp_tool="mcp__gcp-observability__list_log_entries"
+gcp_pfx="ya""29.c.c0ASRK0Gb$(printf 'Ab9_%.0s' {1..5})x"
+gcp_tok="ya""29.a0AfB_$(printf 'xY7zQ2pL-%.0s' {1..12})"
+gcp_entry() { # $1 tokenPrefix value
+	jq -cn --arg p "$1" '[{protoPayload:{authenticationInfo:{loggableShortLivedCredential:{oauthToken:{tokenPrefix:$p}}}},
+	  resource:{labels:{project_id:"p"}, type:"service_account"}}]'
+}
+check_output "GCP audit entry (compact) is clean" clean "${gcp_tool}" "$(gcp_entry "${gcp_pfx}")"
+check_output "GCP audit entry (pretty) is clean" clean "${gcp_tool}" "$(gcp_entry "${gcp_pfx}" | jq .)"
+check_output "GCP audit entry (type before labels) is clean" clean "${gcp_tool}" \
+	"$(gcp_entry "${gcp_pfx}" | jq -c '.[0].resource = {type: "service_account", labels: {project_id: "p"}}')"
+check_output "full token under tokenPrefix is redacted" deny "${gcp_tool}" "$(gcp_entry "${gcp_tok}")"
+check_output "full token beside an audit entry is redacted" deny "${gcp_tool}" "$(gcp_entry "${gcp_pfx}") ${gcp_tok}"
+# trunk-ignore-end(shellcheck/SC2312)
+
+# The GCP resource-name exemption caps each segment, so a blob inside one trips.
+check_output "opaque blob inside a GCP resource path still redacted" deny mcp__gcp-observability__list_log_entries \
+	"projects/p/secrets/s/versions/$(printf 'gG%.0s' {1..65})"
+
+# The dbt Cloud S3-key exemption needs both /account=<id>/ and run=<uuid>.
+gg60=$(printf 'gG%.0s' {1..30})
+check_output "blob with /account= but no run uuid still redacted" deny mcp__dbt__get_job_run_details \
+	"${gg60}/account=x/${gg60}${gg60}"
+check_output "blob with a run uuid but no /account= still redacted" deny mcp__dbt__get_job_run_details \
+	"${gg60}${gg60}/run=0f3a9c2e-7b1d-4e8a-9c6f-2d5b8e1a7c40/${gg60}"
+
 print_summary "Output Scanner"
