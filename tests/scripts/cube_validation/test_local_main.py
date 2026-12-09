@@ -308,9 +308,14 @@ def test_serve_drops_inherited_cube_settings(export_dir, source, monkeypatch):
     monkeypatch.setenv("CUBEJS_PG_SQL_PORT", "15432")
     monkeypatch.setenv("CUBESTORE_PORT", "3030")
     monkeypatch.setenv("PORT", "4000")
+    # Node reads these too: they could preload code into the server.
+    monkeypatch.setenv("NODE_OPTIONS", "--require /elsewhere/hook.js")
+    monkeypatch.setenv("NODE_PATH", "/elsewhere/node_modules")
     monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "kept")
     fake = FakePopen(lines=["is listening on {port}"])
     with local_main.serve(export_dir, source, popen=fake):
+        assert "NODE_OPTIONS" not in fake.env
+        assert "NODE_PATH" not in fake.env
         assert "CUBEJS_SCHEMA_PATH" not in fake.env
         assert "CUBEJS_PG_SQL_PORT" not in fake.env
         assert "CUBESTORE_PORT" not in fake.env

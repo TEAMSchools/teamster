@@ -34,9 +34,10 @@ BQ_PROJECT = "teamster-332318"
 SERVER_PACKAGE = "@cubejs-backend/server"
 SERVER_BIN = Path("node_modules/.bin/cubejs-server")
 # Settings the server reads from the process; inherited ones could serve
-# another model (`CUBEJS_SCHEMA_PATH`) or open other ports, so none pass.
+# another model (`CUBEJS_SCHEMA_PATH`), open other ports, or have Node load
+# code from outside the export (`NODE_OPTIONS`, `NODE_PATH`), so none pass.
 CUBE_SETTING_PREFIXES = ("CUBEJS_", "CUBESTORE_")
-CUBE_SETTING_NAMES = ("PORT",)
+CUBE_SETTING_NAMES = ("PORT", "NODE_OPTIONS", "NODE_PATH")
 PR_SET_PDEATHSIG = 1
 
 
@@ -294,7 +295,8 @@ def _detacher(parent: int) -> Callable[[], None]:
 
 
 def _server_settings() -> dict[str, str]:
-    """The validator's process settings without any Cube setting."""
+    """The validator's process settings without any Cube or Node loader setting
+    (`CUBE_SETTING_PREFIXES`, `CUBE_SETTING_NAMES`)."""
     return {
         k: v
         for k, v in os.environ.items()

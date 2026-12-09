@@ -150,13 +150,13 @@ and its `node_modules` was installed from it (run `npm ci` in `src/cube` when it
 says so). It exports `origin/main`'s `src/cube` into a new folder in the
 validator cache, and runs that checkout's own `cubejs-server` there on a free
 port with login checks on, never through `npx`. The server takes no Cube setting
-from your shell, only the validator's. The command uses it, then stops it and
-deletes the folder when it ends, also when it is stopped with SIGTERM or SIGHUP.
-It needs neither `CUBE_REST_URL` nor `CUBE_API_SECRET`. BigQuery auth is the
-machine's Application Default Credentials, and Claude's runner still goes
-through the pytest secrets fixture, for Tableau. BigQuery spend is priced and
-capped as before. Rollups are never built, so a query Cube would answer from a
-pre-aggregation is refused.
+from your shell, nor `NODE_OPTIONS` or `NODE_PATH`, only the validator's. The
+command uses it, then stops it and deletes the folder when it ends, also when it
+is stopped with SIGTERM or SIGHUP. It needs neither `CUBE_REST_URL` nor
+`CUBE_API_SECRET`. BigQuery auth is the machine's Application Default
+Credentials, and Claude's runner still goes through the pytest secrets fixture,
+for Tableau. BigQuery spend is priced and capped as before. Rollups are never
+built, so a query Cube would answer from a pre-aggregation is refused.
 
 Runs and `members.json` record `cube_source` (`commit` and `tree`). Verdicts are
 written from a local run only while its `tree` equals `origin/main:src/cube`; a
