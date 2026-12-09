@@ -278,11 +278,26 @@ def from_production(cfg: ViewConfig, own: ViewConfig) -> bool:
     )
 
 
-def main_tree_of(base: Path) -> Callable[[], str]:
-    """Reads `origin/main`'s `src/cube` tree, fetched, from the repository
-    holding the validation file in `base`. Nothing runs until it is called,
-    so a run against production Cube never calls git."""
-    return lambda: local_main.main_tree(local_main.repo_root(base))
+def main_tree_of(base: Path, known: dict[Path, str] | None = None) -> Callable[[], str]:
+    """Reads the fingerprint of `origin/main`'s served `src/cube`
+    (`local_main.main_tree`), fetched, from the repository holding the
+    validation file in `base`. Nothing runs until it is called, so a run
+    against production Cube never calls git.
+
+    `known` is one command's memo, by repository: main's fingerprint is
+    fetched at most once per command, and a `--local-main` session puts in
+    the one it just fetched (`cli._cube_session`). It is never shared between
+    commands, since `main` moves. Without one, each callable fetches once.
+    """
+    memo: dict[Path, str] = {} if known is None else known
+
+    def read() -> str:
+        repo = local_main.repo_root(base)
+        if repo not in memo:
+            memo[repo] = local_main.main_tree(repo)
+        return memo[repo]
+
+    return read
 
 
 def not_production(
@@ -472,6 +487,7 @@ def write(
     *,
     queried_cube: bool = False,
     served: dict | None = None,
+    main_tree: Callable[[], str] | None = None,
 ) -> Path | None:
     """Rewrite the file's verdicts from its latest run and sort.
 
@@ -485,6 +501,8 @@ def write(
         queried_cube: The command queried Cube before this write (`sort`),
             so its own session must have served the run's tree.
         served: That session's `cube_source`; None for a deployed Cube.
+        main_tree: Reads main's fingerprint for the command (`main_tree_of`
+            with its memo); None reads it once for this write.
 
     Returns:
         The path written, or None. A run of a dev build, or against a Cube
@@ -503,7 +521,7 @@ def write(
     if not from_production(cfg, own):
         say_dev_build(cfg)
         return None
-    main_tree = main_tree_of(base)
+    main_tree = main_tree or main_tree_of(base)
     try:
         run, run_json = results.latest_run(cfg, cache_root)
         if why := not_production(run, own, main_tree=main_tree):

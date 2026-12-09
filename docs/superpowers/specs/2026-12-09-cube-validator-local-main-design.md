@@ -156,3 +156,7 @@ The whole-branch review changed the design in these places:
   makes every other local run and `members.json` stale. The key stays `tree`;
   `--local-main`, the verdict check and `asana_sync.py --members` read the same
   fingerprint. The export still copies the whole of `src/cube`.
+- Main's fingerprint is fetched at most once per command and never reused across
+  commands; a `--local-main` command takes it from its own session's fetch.
+- `sort --local-main` of a local run checks the run's tree against main's right
+  after the fetch, before the export and the server.

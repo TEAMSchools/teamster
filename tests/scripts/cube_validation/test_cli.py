@@ -7846,6 +7846,7 @@ def test_sort_of_a_local_main_run_against_another_cube_refuses(
 def test_sort_local_main_of_another_tree_refuses(fakes_local, tmp_path, capsys):
     path = _file(tmp_path)
     assert cli.main(["compare", str(path), "--local-main"]) == 0
+    served = fakes_local.served
     # Main moved on between compare and sort.
     fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="u" * 40)
     capsys.readouterr()
@@ -7854,6 +7855,31 @@ def test_sort_local_main_of_another_tree_refuses(fakes_local, tmp_path, capsys):
 
     assert "rerun sort with --local-main" in capsys.readouterr().err
     assert not _sort_json(tmp_path).exists()
+    # Refused right after the fetch: no server started for it.
+    assert fakes_local.served == served
+
+
+def test_a_command_reads_mains_fingerprint_once_and_never_the_last_ones(
+    fakes_local, tmp_path, monkeypatch
+):
+    fetched = []
+
+    def main_tree(repo):
+        fetched.append(repo)
+        return LOCAL_SOURCE.tree
+
+    monkeypatch.setattr(cli.local_main, "main_tree", main_tree)
+    path = _file(tmp_path)
+
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    # Each took main's from its own session's fetch.
+    assert fetched == []
+
+    assert cli.main(["reapply", str(path)]) == 0
+    assert cli.main(["reapply", str(path)]) == 0
+    # Read again for each command: main may have moved between them.
+    assert fetched == [tmp_path, tmp_path]
 
 
 def test_sort_local_main_of_the_runs_tree_writes_verdicts(

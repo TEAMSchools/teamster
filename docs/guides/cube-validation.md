@@ -164,12 +164,13 @@ Runs and `members.json` record `cube_source` (`commit` and `tree`). `tree` is a
 fingerprint of the files under `src/cube` the server may read: everything but
 `validation/`, `mcp/`, `*.test.js`, `*.live.js` and `*.md`, so merging a
 validation file leaves it as it is. Verdicts are written from a local run only
-while its `tree` equals `origin/main`'s; a fetch runs at write time. Otherwise
-the reason is printed and verdicts are left as they are. After `main`'s
-`src/cube` changes, `compare --local-main` records the new tree even when no
-comparison needs comparing again. `sort` of a local run refuses unless it runs
-with `--local-main` too, on the same tree, since it queries Cube again.
-`asana_sync.py --members` applies the same rule.
+while its `tree` equals `origin/main`'s, fetched once per command (a
+`--local-main` command uses its own fetch). Otherwise the reason is printed and
+verdicts are left as they are. After `main`'s `src/cube` changes,
+`compare --local-main` records the new tree even when no comparison needs
+comparing again. `sort` of a local run refuses unless it runs with
+`--local-main` too, on the same tree, since it queries Cube again; it refuses
+before starting the server. `asana_sync.py --members` applies the same rule.
 
 Not checked: that Cube Cloud deployed the validated commit. That is a follow-up
 to #6701, for when Cube Cloud access returns.

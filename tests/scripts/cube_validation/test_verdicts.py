@@ -505,6 +505,26 @@ def test_local_run_whose_main_tree_cannot_be_read_says_why():
     assert "git fetch origin main failed: offline" in why
 
 
+def test_main_tree_of_reads_main_once_per_memo(tmp_path, monkeypatch):
+    fetched = []
+
+    def main_tree(repo):
+        fetched.append(repo)
+        return TREE
+
+    monkeypatch.setattr(local_main, "repo_root", lambda base: tmp_path)
+    monkeypatch.setattr(local_main, "main_tree", main_tree)
+    known: dict = {}
+    first = verdicts.main_tree_of(tmp_path / "a", known)
+    second = verdicts.main_tree_of(tmp_path / "b", known)
+
+    assert first() == second() == first() == TREE
+    assert fetched == [tmp_path]
+    # A new command's memo reads main again.
+    assert verdicts.main_tree_of(tmp_path, {})() == TREE
+    assert fetched == [tmp_path, tmp_path]
+
+
 def test_a_validation_file_in_no_repository_has_no_main_tree(tmp_path):
     run = _run(cube_host="localhost:4123", cube_source=LOCAL_SOURCE)
     why = verdicts.not_production(run, OWN, main_tree=verdicts.main_tree_of(tmp_path))
@@ -971,8 +991,10 @@ def _local_main(monkeypatch, tree):
     real = cli._cube_session
 
     @contextlib.contextmanager
-    def serving(args):
-        with real(args) as (cube, host, _):
+    def serving(args, known=None, check=None):
+        if check is not None:
+            check(LOCAL_SOURCE["tree"])
+        with real(args, known) as (cube, host, _):
             yield cube, host, LOCAL_SOURCE
 
     monkeypatch.setattr(cli, "_cube_session", serving)
