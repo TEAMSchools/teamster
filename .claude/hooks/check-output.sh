@@ -184,6 +184,12 @@ fi
 # 16 chars is a path or slug: GitHub blob URLs for claude-* branches run
 # 129-169 chars past `github.com`, mixed case from the org name. Random url-safe
 # base64 passes that test at 2e-5 (120 chars), 0 in 200k at 160.
+# A run with Hive-style /account=<id>/.../run=<uuid> segments is a dbt Cloud
+# S3 object key (artifact_s3_path, run_steps[].log_path, debug_log_path from
+# get_job_run_details): the opaque account id defeats the separator test. It
+# is a bare key, not a signed URL, so it grants nothing without AWS creds.
+# shortcut: a secret inside the same run as such a key skips this heuristic
+# (named patterns still apply); scope it by tool name if that ever matters.
 # ponytail: case-mix + separator-spacing tests, not Shannon entropy; an
 # entropy floor would stop flagging the 1-bit/char gG fixture in the scanner
 # suite, so revisit that fixture before switching.
@@ -195,8 +201,12 @@ done
 # Connector output skips this heuristic: claude.ai connector and Context7 ids and
 # cursors (Outlook, Drive) are long opaque runs. Named patterns above still scan
 # it. Project MCP servers (logs, file contents) keep the heuristic.
+# A run shaped like a GCP resource name (projects|organizations|folders/<id>/...,
+# optionally after a URL tail such as com/v1/) is an identifier: Cloud Logging
+# operation names pass 120 chars, mixed case from collection names such as
+# workloadIdentityPools. Segments cap at 64 chars, so a blob inside one still trips.
 long_runs=$(echo "${entropy_input}" | grep -oE '[A-Za-z0-9+/=_-]{120,}' || true)
 if [[ ${tool_name} != mcp__claude_ai_* && ${tool_name} != mcp__context7__* &&
-	${tool_name} != mcp__plugin_context7_* && -n ${long_runs} ]] && echo "${long_runs}" | grep -qvE '^[0-9a-fA-F]+$|^[^a-z]*$|^[^A-Z]*$|^([^_]{0,23}_+)*[^_]{0,23}$|^([^_/-]{0,15}[_/-]+)*[^_/-]{0,15}$'; then
+	${tool_name} != mcp__plugin_context7_* && -n ${long_runs} ]] && echo "${long_runs}" | grep -qvE '^[0-9a-fA-F]+$|^[^a-z]*$|^[^A-Z]*$|^([^_]{0,23}_+)*[^_]{0,23}$|^([^_/-]{0,15}[_/-]+)*[^_/-]{0,15}$|/account=[A-Za-z0-9_]+/(.+/)?run=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(/|$)|^([a-z0-9]{1,8}/)*(projects|organizations|folders)/([A-Za-z0-9_-]{1,64}/)*[A-Za-z0-9_-]{1,64}$'; then
 	emit_redacted "⛔ Tool output contained a high-entropy string (possible encoded secret) — redacted by check-output.sh"
 fi
