@@ -51,6 +51,28 @@ holds the package. Keep the builder's working files in
 - Tableau calls share one token with other sessions: make one Tableau call at a
   time, never in parallel.
 
+## Items shared across dashboards
+
+An Asana subtask has 1 parent and a GitHub issue 1 parent, so each item has 1
+home and every other dashboard references it.
+
+- A row: 1 per Cube member, under the work issue task that builds it, or under
+  the `Already in Cube` task of the first dashboard that needed it. Its
+  `Used by:` line names every dashboard it serves; `asana_sync.py` and the
+  status page already count it for each.
+- A work issue several dashboards need: its task goes under the hub task of the
+  earliest-due dashboard that needs it (tie: the hub opened first). Each other
+  dashboard's plan lists it by reference, and its rows' `Used by:` lines gain
+  that dashboard. On GitHub it keeps any parent it already has (another hub, a
+  cross-dashboard epic); otherwise it is a sub-issue of its home hub. _Sweep_
+  step 3 links each waiting wave task of every dashboard to its task.
+- A cross-dashboard epic: its task stays top-level in TEAMster, under no
+  dashboard. Each slice is a work issue placed by the rule above.
+- A deferral is per dashboard. A row no other dashboard needs sits directly
+  under the deferring dashboard's task with a `Deferred:` line. A row another
+  dashboard needs stays with that dashboard's work: drop the deferring dashboard
+  from its `Used by:` line and note the deferral in the deferring hub's plan.
+
 ## Kickoff
 
 Run when a build starts, before _Inventory_.
@@ -156,7 +178,8 @@ _Build_ step 4.
 ## Plan
 
 1. Put each missing piece in the shallowest tier that builds it. Deferred Asana
-   items are listed, not planned.
+   items are listed, not planned (deferral is per dashboard: _Items shared
+   across dashboards_).
 
    | Tier | What it needs                                           |
    | ---- | ------------------------------------------------------- |
@@ -193,14 +216,10 @@ _Build_ step 4.
    `Closes #<work issue>` to the PR body). Plan new work issues only for pieces
    nothing covers.
 
-   A build several dashboards need is planned once, under the hub of the
-   earliest-due dashboard that needs it (tie: the hub opened first). An adopted
-   issue that is already a sub-issue of another hub stays there, since GitHub
-   allows 1 parent: this plan names that work issue instead of planning it
-   again, and its rows' `Used by:` lines gain this dashboard. An adopted issue
-   with any other GitHub parent (a slice of a cross-dashboard epic, say) also
-   stays under it: the plan lists it as a work issue by reference, not as a
-   sub-issue of the hub, and its Asana task still goes under the hub task.
+   A build several dashboards need is planned once; _Items shared across
+   dashboards_ says where it lives. When another dashboard's hub or an epic
+   already holds it, this plan lists it by reference instead of planning it
+   again.
 
 3. Group the sheet map's rows into waves. A wave is one validation file (one
    view) and the sheets whose blockers are the same; wave 1 is usually the
@@ -218,8 +237,8 @@ _Build_ step 4.
 5. After approval, open each new work issue as a GitHub sub-issue of the hub
    (`issue_write` with `parent_issue_number`), assigned to its owner, with
    `Refs #<hub>` in its body, and add each adopted issue as a sub-issue of the
-   hub (`sub_issue_write`) unless it already has a parent (step 2). Open each
-   wave issue as a sub-issue of the validate issue.
+   hub (`sub_issue_write`) unless it already has a parent. Open each wave issue
+   as a sub-issue of the validate issue.
 6. Once _Sweep_ has put the work issue tasks under the hub task, set each one's
    Asana assignee and due date, add a blocked-by link from each Cube work issue
    task to its dbt work issue task, and give it its rows. A row goes under the
@@ -327,6 +346,9 @@ Asana and GitHub MCPs and needs no token.
    - a PR that closes or refs a work issue: that work issue's task;
    - a wave issue: the validate task;
    - an owner review issue: its wave issue's task;
+   - a work issue: its home hub's task (_Items shared across dashboards_), which
+     for a work issue this plan names by reference may be another dashboard's
+     hub; a cross-dashboard epic: none;
    - anything else: the hub (or validate) task.
 
    A task that already has a parent is never moved, so a hand move is never
@@ -335,8 +357,8 @@ Asana and GitHub MCPs and needs no token.
 
 3. Report the placements, what could not be placed, and each blocked-by link a
    wave task lacks: one to the task of each work issue its body's
-   `Blocked by #<work issue>` lines name. Set the parents and add the links
-   after the analyst approves.
+   `Blocked by #<work issue>` lines name, a shared one under another dashboard's
+   hub included. Set the parents and add the links after the analyst approves.
 4. When rows were created or moved (plan approval, a hand fix), ask the analyst
    to run
    `uv run --with requests python scripts/asana_sync.py --only <dashboard gid>`

@@ -173,8 +173,8 @@ Then Claude:
 - splits the rest into work issues, 1 per PR type and table or view, each with a
   suggested owner, a due date that fits the dashboard's due date, and the fields
   it ships;
-- plans a build that several dashboards need once, under the hub of the
-  dashboard due first;
+- plans a build that several dashboards need once (see
+  [Items shared across dashboards](#items-shared-across-dashboards));
 - groups the sheet map's rows into waves. A wave is 1 validation file and the
   sheets with the same blockers. Wave 1 is usually the `comparable now` sheets,
   and it runs before any build.
@@ -387,9 +387,8 @@ They nest as GitHub sub-issues:
 └── #W2 Validate <dashboard> in Cube: wave 2, <view short name>: <sheets>
 ```
 
-A work issue that already has another GitHub parent, such as a cross-dashboard
-epic, stays there and is not a sub-issue of the hub. The hub's plan lists it by
-reference.
+A work issue that already has another GitHub parent stays there. See
+[Items shared across dashboards](#items-shared-across-dashboards).
 
 Each body links back with 1 of these lines:
 
@@ -426,14 +425,33 @@ Layer" looks like this:
 
 - A row is 1 measure or dimension the dashboard needs. It sits under the work
   issue task whose PR ships it, and it stays there when the PR opens.
-- "Already in Cube" holds the rows Cube already has. Deferred rows stay directly
-  under the dashboard task and are not planned.
+- "Already in Cube" holds the rows Cube already has. A deferred row sits
+  directly under the dashboard task and is not planned.
 - An open row takes the tag `needs-data` or `needs-cube` from the work above it.
 - A ticked row is "ready": every Cube member it names is live. The status page
   counts these as "ready in Cube".
 - A row tagged `validated` matches the dashboard: the committed verdicts pass
   every member it names. The status page counts these as "Matches the
   dashboard".
+
+## Items shared across dashboards
+
+An Asana task has 1 parent, and so does a GitHub issue. So each shared item has
+1 home, and every other dashboard points to it.
+
+- A shared row: there is 1 row per Cube member. It sits under the work issue
+  task that builds it, or under "Already in Cube" on the first dashboard that
+  needed it. Its `Used by:` line names every dashboard it serves, and the sync
+  and the status page count it for each one.
+- A shared work issue: its task sits under the hub task of the dashboard due
+  first. Each other dashboard's plan lists it by reference. The sweep links each
+  of their waiting wave tasks to it as blocked by it, after you approve.
+- A cross-dashboard epic: its task stays at the top of TEAMster, under no
+  dashboard. Each slice of it is a shared work issue.
+- A deferral counts for 1 dashboard only. A row no other dashboard needs sits
+  under the deferring dashboard's task with a `Deferred:` line. A row another
+  dashboard needs stays with that dashboard's work. The deferring dashboard
+  leaves its `Used by:` line, and its hub's plan notes the deferral.
 
 ## Commands you run yourself
 
@@ -470,11 +488,9 @@ Cube other than production. Ask Claude to run `members` again.
   an owner review issue is a sub-issue, not the validate issue.
 - Existing issues and PRs that build a planned piece: the plan adopts each one
   as a work issue. A PR that closes no issue gets a new work issue, and Claude
-  adds `Closes #<work issue>` to its body. An issue already under another
-  dashboard's hub stays there, and the plan names it. An issue with any other
-  GitHub parent, such as a slice of a cross-dashboard epic, also stays under
-  that parent: the plan lists it as a work issue by reference, and its Asana
-  task still goes under the hub task.
+  adds `Closes #<work issue>` to its body. An issue that already has a GitHub
+  parent, such as another dashboard's hub or a cross-dashboard epic, stays
+  there, and the plan lists it by reference.
 - A validation file named for its Cube view: rename it once to the dashboard's
   name, with its explanations, review files and run cache. Follow _Renaming an
   existing validation file_ in the
