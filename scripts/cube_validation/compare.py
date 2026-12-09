@@ -359,7 +359,7 @@ def _plan_one(
     rows, unmatched_sql, students_sql = None, None, None
     shared: list[str] = []
     if comparison.rows is not None:
-        cube_at = at(cube_sql(row_query(cfg.view, comparison), rows=True), build.end)
+        cube_at = at(cube_sql(row_query(cfg.view, comparison)), build.end)
         dash_at = at(dashboard_rows_sql(cfg, comparison), build.start)
         cube_tables |= cube_at.tables
         live |= cube_at.live | dash_at.live

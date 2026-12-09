@@ -1002,7 +1002,7 @@ def _job_sql(
     ex = pipeline.Expand(cfg, cube, schools, wh)
     members = [p.cube for p in pipeline.rows_of(comparison).grain]
     grain = fact_grain(
-        ex.cube_sql(pipeline.row_query(cfg.view, comparison), rows=True),
+        ex.cube_sql(pipeline.row_query(cfg.view, comparison)),
         cfg.view,
         members,
         [cfg.fact, *cfg.also_facts],

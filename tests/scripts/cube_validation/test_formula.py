@@ -1020,7 +1020,7 @@ class _Ex:
     """`pipeline.Expand` over a toy Cube: `AVG(score_c)` from `cube_t` by the
     query's dims, under its equals filters, expanded as of a moment."""
 
-    def cube_sql(self, query, rows=False):
+    def cube_sql(self, query):
         dims = [m.split(".", 1)[1] for m in query["dimensions"]]
         where = " AND ".join(
             f"`c`.{f['member'].split('.', 1)[1]} = {pipeline.lit(f['values'][0])}"
@@ -1192,10 +1192,11 @@ class _JoinEx:
     def __init__(self, **kw):
         self.__dict__.update(kw)
 
-    def cube_sql(self, query, rows=False):
+    def cube_sql(self, query):
         members = [m.split(".", 1)[1] for m in query["dimensions"]]
         select = [f"{_MEMBER[m]} `v__{m}`" for m in members]
-        if rows:
+        # A row query (`pipeline.row_query`) is the ungrouped one.
+        if query.get("ungrouped"):
             return f"SELECT {', '.join(select)} FROM  m.fct_s  AS `scores`\n{_JOINS}"
         where = " AND ".join(
             f"{_MEMBER[f['member'].split('.', 1)[1]]} = {pipeline.lit(f['values'][0])}"
@@ -1238,7 +1239,7 @@ def _joined_sides(cfg, comparison, shared) -> pipeline.RowSides:
     """The row SQL `compare` reconciles over the toy DDI, pinned as
     `pipeline.row_sides` pins it; the dashboard's rows read `shared`."""
     ex = _JoinEx()
-    cube = ex.at(ex.cube_sql(pipeline.row_query("v", comparison), rows=True), BUILD.end)
+    cube = ex.at(ex.cube_sql(pipeline.row_query("v", comparison)), BUILD.end)
     return pipeline.RowSides(
         cube=cube,
         dashboard=AsOf(pipeline.dashboard_rows_sql(cfg, comparison), shared,
@@ -1260,7 +1261,7 @@ def _joined_cells(
     _save(duck, cfg, sides)
     ex = ex or _JoinEx()
     grain = formula.fact_grain(
-        ex.cube_sql(pipeline.row_query("v", comparison), rows=True),
+        ex.cube_sql(pipeline.row_query("v", comparison)),
         "v",
         [p.cube for p in comparison.rows.grain],
         [cfg.fact],
@@ -1353,7 +1354,7 @@ def test_cube_side_through_joins_reads_each_table_at_one_moment(duck):
 
 def _joined_grain(comparison=JOINED, cfg=JOINED_CFG):
     return formula.fact_grain(
-        _JoinEx().cube_sql(pipeline.row_query("v", comparison), rows=True),
+        _JoinEx().cube_sql(pipeline.row_query("v", comparison)),
         "v",
         [p.cube for p in comparison.rows.grain],
         [cfg.fact, *cfg.also_facts],
@@ -1916,8 +1917,8 @@ class _RowsEx(_Ex):
 
     lea = "`c`.lea"
 
-    def cube_sql(self, query, rows=False):
-        if not rows:
+    def cube_sql(self, query):
+        if not query.get("ungrouped"):
             return super().cube_sql(query)
         columns = [m.split(".", 1)[1] for m in query["dimensions"]]
         select = ", ".join(
@@ -2094,7 +2095,7 @@ def test_plan_refuses_a_join_that_repeats_fact_rows_a_measure_hides(duck, monkey
 
 
 def test_plan_says_cube_refused_when_cube_refuses_its_sql(duck, offline, monkeypatch):
-    def refused(query, rows=False):
+    def refused(query):
         raise CubeRefusal("the compiled query reads another fact")
 
     monkeypatch.setattr(offline, "cube_sql", refused)
@@ -2107,7 +2108,7 @@ def test_plan_says_cube_refused_when_cube_refuses_its_sql(duck, offline, monkeyp
 def test_plan_says_unbuilt_on_an_error_no_reason_names(
     duck, offline, monkeypatch, capsys
 ):
-    def broken(query, rows=False):
+    def broken(query):
         raise RuntimeError("a bug in the SQL builder")
 
     monkeypatch.setattr(offline, "cube_sql", broken)

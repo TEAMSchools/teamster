@@ -689,9 +689,7 @@ class Expand:
         self._compiled: dict[tuple[str, bool], str] = {}
         self._expanded: dict[tuple[str, datetime], AsOf] = {}
 
-    def cube_sql(
-        self, query: dict, rows: bool = False, *, keep_limit: bool = False
-    ) -> str:
+    def cube_sql(self, query: dict, *, keep_limit: bool = False) -> str:
         """Cube's SQL for a query, as it runs: without Cube's default limit.
 
         `keep_limit` is for fingerprints only, which hash the SQL as Cube
@@ -731,9 +729,7 @@ def expanded_fingerprints(
     if comparison.rows is not None:
         cube_parts.append(
             _masked(
-                ex.at(
-                    ex.cube_sql(row_query(cfg.view, comparison), rows=True), build.end
-                ),
+                ex.at(ex.cube_sql(row_query(cfg.view, comparison)), build.end),
                 build.end,
             )
         )
@@ -866,7 +862,7 @@ def row_sides(
     rows_of(comparison, "trace")
 
     ex = Expand(cfg, cube, schools, wh)
-    cube_at = ex.at(ex.cube_sql(row_query(cfg.view, comparison), rows=True), build.end)
+    cube_at = ex.at(ex.cube_sql(row_query(cfg.view, comparison)), build.end)
     dash_at = ex.at(dashboard_rows_sql(cfg, comparison), build.start)
     now = expanded_fingerprints(cfg, comparison, ex, build)
     changed = sorted(k for k in now if now[k] != fingerprints.get(k))

@@ -213,7 +213,7 @@ def test_cell_sql_drops_cubes_default_limit(monkeypatch):
 
     assert pipeline._cube_sql(cfg, FakeCube(), {}, set()) == "SELECT 1"
     assert ex.cube_sql({"cell": 1}) == "SELECT 1"
-    assert ex.cube_sql({"row": 1}, rows=True) == "SELECT 1"
+    assert ex.cube_sql({"row": 1}) == "SELECT 1"
 
 
 def test_cube_fingerprint_unchanged_by_limit_drop(monkeypatch):
