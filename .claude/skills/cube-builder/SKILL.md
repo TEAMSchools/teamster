@@ -33,11 +33,12 @@ holds the package. Keep the builder's working files in
   and wave issues, Asana edits, pull requests.
 - Asana mirrors the approved plan. Under the dashboard's task in "Data Marts +
   Semantic Layer" (`1213735218595734`) sit the hub and validate tasks; under the
-  hub task, the work issue tasks; under each work issue task, the rows its PR
-  ships; under the validate task, the wave tasks; under each wave task, its
-  owner review task. `Already in Cube` and deferred rows stay where they are.
-  Show each change first (the plan's in the hub draft, a sweep's in its report)
-  and make it after the analyst approves. Asana MCP mechanics:
+  hub task, the work issue tasks (a shared one: _Items shared across
+  dashboards_); under each work issue task, the rows its PR ships; under the
+  validate task, the wave tasks; under each wave task, its owner review task.
+  `Already in Cube` and deferred rows stay where they are. Show each change
+  first (the plan's in the hub draft, a sweep's in its report) and make it after
+  the analyst approves. Asana MCP mechanics:
   `.claude/context/claude_ai_Asana.md`.
 - Never create `PR (dbt|Cube): …` placeholder tasks or "Confirm" tasks: each
   planned PR is a work issue.
@@ -59,7 +60,7 @@ home and every other dashboard references it.
 - A row: 1 per Cube member, under the work issue task that builds it, or under
   the `Already in Cube` task of the first dashboard that needed it. Its
   `Used by:` line names every dashboard it serves; `asana_sync.py` and the
-  status page already count it for each.
+  status page count it for each.
 - A work issue several dashboards need: its task goes under the hub task of the
   earliest-due dashboard that needs it (tie: the hub opened first). Each other
   dashboard's plan lists it by reference, and its rows' `Used by:` lines gain
@@ -387,8 +388,8 @@ runs _Close-out_.
    removes the tag (`cube-validation` runbook step 6 says how verdicts are
    written). A PR's verdicts come from _Build_ step 8's production `compare` and
    `sort` after it merges, never from the local check before it. A shared row
-   stays untagged while any of its dashboards' comparisons on it fail
-   (`cube-validation` step 6 has the measure-first rule).
+   stays untagged while any of its dashboards' comparisons on it fail (step 5 of
+   `scripts/asana_sync.py`).
 3. Propose completing each work issue task whose GitHub issue is closed and
    whose rows are all done; complete it after approval. The dashboard is
    recreated when every Cube-bound row (every row neither deferred nor staying

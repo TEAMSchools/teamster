@@ -179,9 +179,16 @@ Then Claude:
   sheets with the same blockers. Wave 1 is usually the `comparable now` sheets,
   and it runs before any build.
 
-What you approve: the hub draft. It holds the inventory table, the sheet map,
-your decisions, the plan by tier, the work issues with owners and due dates, the
-wave issues, and the Asana changes. Claude posts nothing until you approve.
+What you approve: the hub draft. Claude posts nothing until you approve. The
+draft holds:
+
+- the inventory table;
+- the sheet map;
+- your decisions;
+- the plan by tier;
+- the work issues, with owners and due dates;
+- the wave issues;
+- the Asana changes.
 
 After you approve, Claude:
 
@@ -242,22 +249,29 @@ merges it.
 
 The sweep keeps Asana in step with GitHub. Claude runs it at the start of each
 builder session and at the end of each step: kickoff, plan approval, and each PR
-opened or merged. It also runs before and after each owner review posts. It uses
-no token of yours.
+opened or merged. It also runs before `ask-owner` runs and after the owner
+review posts. It uses no token of yours.
 
-Claude lists the hub and validate issues, their sub-issues, the owner review
-issues, the PRs that close or ref each work issue, and anything else that refs
-the hub or the validate issue. It lists open, closed and merged items. Then it
-finds each one's synced `#NNNN |` task in TEAMster and proposes a parent for any
-task that has none.
+Claude lists these items, open, closed and merged:
 
-| Synced task                         | Proposed parent                |
-| ----------------------------------- | ------------------------------ |
-| Hub or validate issue               | The dashboard task             |
-| A PR that closes or refs work issue | That work issue's task         |
-| Wave issue                          | The validate task              |
-| Owner review issue                  | Its wave issue's task          |
-| Anything else                       | The hub or validate issue task |
+- the hub and validate issues, and their sub-issues;
+- the work issues the hub's plan names by reference;
+- the owner review issues;
+- the PRs that close or ref each work issue;
+- anything else that refs the hub or the validate issue.
+
+Then it finds each one's synced `#NNNN |` task in TEAMster and proposes a parent
+for any task that has none.
+
+| Synced task                           | Proposed parent                                           |
+| ------------------------------------- | --------------------------------------------------------- |
+| Hub issue or validate issue           | The dashboard task                                        |
+| Work issue                            | Its home hub's task, which can be another dashboard's hub |
+| A PR that closes or refs a work issue | That work issue's task                                    |
+| Wave issue                            | The validate task                                         |
+| Owner review issue                    | Its wave issue's task                                     |
+| Cross-dashboard epic                  | None: it stays at the top of TEAMster                     |
+| Anything else                         | The hub task or the validate task                         |
 
 Claude never moves a task that already has a parent, so a move you made by hand
 stays. It also reports each blocked-by link that a wave task lacks.
@@ -302,8 +316,9 @@ differs on purpose, and its PR also says `Refs #<validate>`.
 
 Runbook step 9 of the
 [`cube-validation` skill](https://github.com/TEAMSchools/teamster/blob/main/.claude/skills/cube-validation/SKILL.md)
-says when each owner review, wave and validate issue closes, including a wave
-with no owner questions.
+says when each owner review, wave and validate issue closes. A wave with no
+owner questions closes when every comparison in it passes or is settled by a
+decision.
 
 Commands that need Tableau or Cube credentials run through a short test file
 that Claude writes in the main checkout and deletes. You do not run them.
@@ -447,11 +462,12 @@ An Asana task has 1 parent, and so does a GitHub issue. So each shared item has
   first. Each other dashboard's plan lists it by reference. The sweep links each
   of their waiting wave tasks to it as blocked by it, after you approve.
 - A cross-dashboard epic: its task stays at the top of TEAMster, under no
-  dashboard. Each slice of it is a shared work issue.
+  dashboard. Each slice of it is a work issue, placed by the rule above.
 - A deferral counts for 1 dashboard only. A row no other dashboard needs sits
   under the deferring dashboard's task with a `Deferred:` line. A row another
-  dashboard needs stays with that dashboard's work. The deferring dashboard
-  leaves its `Used by:` line, and its hub's plan notes the deferral.
+  dashboard needs stays with that dashboard's work. Claude removes the deferring
+  dashboard from the row's `Used by:` line, and the deferring hub's plan notes
+  the deferral.
 
 ## Commands you run yourself
 
