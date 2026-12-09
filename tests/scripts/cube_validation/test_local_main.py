@@ -5,6 +5,7 @@ import signal
 import socket
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -169,6 +170,44 @@ def test_export_refuses_without_node_modules(repo, tmp_path):
     with pytest.raises(pipeline.Refusal, match="npm ci"):
         with local_main.export(repo, s, tmp_path / "cache"):
             pass
+
+
+def _aged(path: Path, days: float) -> Path:
+    stamp = time.time() - days * 86400
+    os.utime(path, (stamp, stamp), follow_symlinks=False)
+    return path
+
+
+def test_export_sweeps_leftovers_older_than_a_day(repo, tmp_path):
+    parent = tmp_path / "cache" / "local-main"
+    parent.mkdir(parents=True)
+    tree = "a" * 40
+
+    def left(name: str, days: float, folder: bool) -> Path:
+        path = parent / name
+        if folder:
+            path.mkdir()
+            # As a stopped export left it: the link is removed, never followed.
+            (path / "node_modules").symlink_to(repo / "src/cube/node_modules")
+        else:
+            path.write_text("log")
+        return _aged(path, days)
+
+    old_export = left(f"{tree[:12]}-x1", 2, True)
+    old_log = left(f"{tree}-4123.log", 2, False)
+    # Another session may be using these.
+    new_export = left(f"{tree[:12]}-x2", 0.5, True)
+    new_log = left(f"{tree}-4124.log", 0.5, False)
+    # Not the validator's: never swept, however old.
+    other = left("notes.txt", 5, False)
+
+    s = local_main.main_source(repo)
+    with local_main.export(repo, s, tmp_path / "cache"):
+        pass
+
+    assert not old_export.exists() and not old_log.exists()
+    assert new_export.is_dir() and new_log.is_file() and other.is_file()
+    assert (repo / "src/cube/node_modules/.keep").is_file()
 
 
 def test_source_json_round_trip():

@@ -13,6 +13,7 @@ import ctypes
 import io
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -39,6 +40,12 @@ SERVER_BIN = Path("node_modules/.bin/cubejs-server")
 CUBE_SETTING_PREFIXES = ("CUBEJS_", "CUBESTORE_")
 CUBE_SETTING_NAMES = ("PORT", "NODE_OPTIONS", "NODE_PATH")
 PR_SET_PDEATHSIG = 1
+# What `export` and `serve` leave in the cache's `local-main/`: export
+# folders (`<tree[:12]>-<random>`) and server logs (`<tree>-<port>.log`).
+LEFTOVER = re.compile(r"[0-9a-f]{12}-[^/]+|[0-9a-f]+-[0-9]+\.log")
+# Older than this, a leftover belongs to no running command: a stop that
+# skipped its cleanup (SIGTERM before `serve` handles it) or a finished log.
+LEFTOVER_AGE_S = 86400.0
 
 
 @dataclass(frozen=True)
@@ -194,6 +201,25 @@ def check_lockfile(repo: Path) -> None:
         )
 
 
+def _sweep(parent: Path, max_age_s: float = LEFTOVER_AGE_S) -> None:
+    """Remove the export folders and server logs in `parent` older than
+    `max_age_s`; a newer one may be another session's, in use. Links are
+    removed, never followed; a name this module does not write is left."""
+    cutoff = time.time() - max_age_s
+    for path in parent.iterdir():
+        if not LEFTOVER.fullmatch(path.name):
+            continue
+        try:
+            if path.lstat().st_mtime >= cutoff:
+                continue
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path, ignore_errors=True)
+            elif path.name.endswith(".log"):
+                path.unlink()
+        except OSError:
+            continue
+
+
 @contextlib.contextmanager
 def export(repo: Path, source: Source, cache_root: Path) -> Generator[Path, None, None]:
     """Extract `source`'s `src/cube` into a new directory under the cache for
@@ -202,6 +228,8 @@ def export(repo: Path, source: Source, cache_root: Path) -> Generator[Path, None
     Exported again for every command and removed after it: a directory kept
     between commands could be edited and then served under `main`'s tree.
     Only the link to `node_modules` is removed, never what it points to.
+    Leftovers of earlier commands older than a day are removed first
+    (`_sweep`).
 
     Raises:
         Refusal: The main checkout has no `node_modules`, or git could not
@@ -213,6 +241,7 @@ def export(repo: Path, source: Source, cache_root: Path) -> Generator[Path, None
 
     parent = cache_root / "local-main"
     parent.mkdir(parents=True, exist_ok=True)
+    _sweep(parent)
     dest = Path(tempfile.mkdtemp(prefix=f"{source.tree[:12]}-", dir=parent))
     try:
         archive = _git(
