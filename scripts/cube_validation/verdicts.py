@@ -1,28 +1,37 @@
 """Say, per Cube member, whether the validator showed Cube matches the dashboard.
 
 Read from the view's latest run and its sort under the file's current
-decisions, and written to `verdicts.json` in the file's cache folder, beside
-its runs, for `scripts/asana_sync.py`. A comparison passes when nothing
-differs or every difference is decided with a call that leaves Cube correct
-(`PASSING_CALLS`); any other call, or a difference no decision settles,
-fails it. A comparison not compared (unconfirmed, skipped, stale, or changed
-since its result: `sort.comparisons_waiting`) says nothing. A member passes
-when a comparison covers it and every comparison covering it passes.
+decisions, and written to `verdicts/<key>.json` beside the validation file,
+committed with it for `scripts/asana_sync.py`, which reads them from
+`origin/main`. A comparison passes when nothing differs or every difference is
+decided with a call that leaves Cube correct (`PASSING_CALLS`); any other
+call, or a difference no decision settles, fails it. A comparison not
+compared (unconfirmed, skipped, stale, or changed since its result:
+`sort.comparisons_waiting`) says nothing. A failure lands on the comparison's
+measure, not on the dims it cuts by (`member_verdicts`).
+
+The file holds no row values and no decision's own words: only member names,
+comparison ids, calls and this module's fixed reasons.
 """
 
 from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from . import checkpoints, coverage, pipeline, results, sort
 from .config import Comparison, ViewConfig
 from .formula import NO_ROWS
+from .moment import Build
 from .report import RunResult, run_stamp
 
-FILE = "verdicts.json"
+# Beside the validation file: `<its folder>/verdicts/<key>.json`.
+FOLDER = "verdicts"
+# The line width the commit hook's prettier wraps JSON at (`dumps`).
+WIDTH = 80
+UNTIL_SORT = "the Asana sync counts {what} as failing until `sort` runs"
 # The calls that leave Cube correct: the difference is intended, or the
 # dashboard is the side to fix.
 PASSING_CALLS = ("deliberate", "fix_dashboard")
@@ -36,18 +45,28 @@ def call_failure(call: str) -> str:
     return f"decided {call}" if call else "no decision"
 
 
-def comparison_members(view: str, comparison: Comparison) -> list[str]:
-    """The members a comparison checks: its measure, its dims, and the columns
-    its row SQL selects (`pipeline.row_pairs`). Scope and filter members only
-    narrow the rows; no value of theirs is compared."""
-    return pipeline.unique(
-        pipeline.member_name(view, name)
-        for name in [
-            comparison.measure,
-            *(d.cube for d in comparison.dims),
-            *(p.cube for p in pipeline.row_pairs(comparison)),
-        ]
+def comparison_roles(view: str, comparison: Comparison) -> dict[str, str]:
+    """The members a comparison checks, each `measure` or `dimension`.
+
+    Its measure is the one measure. Its dims, the filters it applies (a
+    default or a cut sets them), and the columns its row SQL selects
+    (`pipeline.row_pairs`) are dimensions. A filter no default or cut sets,
+    and a scope member, check nothing.
+    """
+    applied = dict.fromkeys(
+        caption
+        for cut in pipeline.comparison_cuts(comparison)
+        for caption in {**comparison.defaults, **cut}
+        if caption in comparison.filters
     )
+    roles = {pipeline.member_name(view, comparison.measure): "measure"}
+    for name in [
+        *(d.cube for d in comparison.dims),
+        *(comparison.filters[c].cube for c in applied),
+        *(p.cube for p in pipeline.row_pairs(comparison)),
+    ]:
+        roles.setdefault(pipeline.member_name(view, name), "dimension")
+    return roles
 
 
 def _cells_held(cfg: ViewConfig, run: RunResult, comparison_id: str) -> bool:
@@ -144,66 +163,163 @@ def outcomes(
 def member_verdicts(
     cfg: ViewConfig, outcome: dict[str, tuple[str, str]]
 ) -> dict[str, dict]:
-    """Each member some compared comparison covers, and its verdict.
+    """Each member a compared comparison speaks for, and its verdict.
+
+    A comparison's outcome lands on its measure: a measure fails when any
+    comparison it is the measure of fails, and passes when all of them pass.
+    A dimension passes when a comparison covering it passes, and has no
+    verdict when only failing ones cover it: a measure's failure never fails
+    the dims it is cut by. A member that is one comparison's measure and
+    another's dimension takes its measure role's failure, else passes when
+    either role passes.
 
     Returns:
-        `{member: {verdict, comparisons, why}}`: `pass` with every covering
-        comparison when all of them pass, else `fail` with the failing ones
-        and `<id>: <why>` for each. A member no comparison with an outcome
-        covers is left out.
+        `{member: {verdict, role, comparisons, why}}` in member order. A fail
+        names the failing comparisons and `<id>: <why>` for each; a pass names
+        the passing comparisons covering it and an empty `why`. `role` is
+        `measure` when the member is any compared comparison's measure. A
+        member with no verdict is left out.
     """
-    covering: dict[str, list[str]] = {}
+    measure_of: dict[str, list[str]] = {}
+    covered_by: dict[str, list[str]] = {}
     for c in cfg.comparisons:
-        if c.id in outcome:
-            for member in comparison_members(cfg.view, c):
-                covering.setdefault(member, []).append(c.id)
+        if c.id not in outcome:
+            continue
+        for member, role in comparison_roles(cfg.view, c).items():
+            covered_by.setdefault(member, []).append(c.id)
+            if role == "measure":
+                measure_of.setdefault(member, []).append(c.id)
     out: dict[str, dict] = {}
-    for member, ids in covering.items():
-        failed = [cid for cid in ids if outcome[cid][0] == "fail"]
+    for member in sorted(covered_by):
+        role = "measure" if member in measure_of else "dimension"
+        failed = [
+            cid for cid in measure_of.get(member, []) if outcome[cid][0] == "fail"
+        ]
+        passed = [cid for cid in covered_by[member] if outcome[cid][0] == "pass"]
         if failed:
-            out[member] = {
-                "verdict": "fail",
-                "comparisons": failed,
-                "why": "; ".join(f"{cid}: {outcome[cid][1]}" for cid in failed),
-            }
+            verdict, ids = "fail", failed
+            why = "; ".join(f"{cid}: {outcome[cid][1]}" for cid in failed)
+        elif passed:
+            verdict, ids, why = "pass", passed, ""
         else:
-            out[member] = {"verdict": "pass", "comparisons": ids}
+            continue
+        out[member] = {"verdict": verdict, "role": role, "comparisons": ids, "why": why}
     return out
 
 
-def build(cfg: ViewConfig, run: RunResult, loaded: dict, now: datetime) -> dict:
-    """The verdicts file's contents; `moment` names the sorted run's folder."""
+def build(cfg: ViewConfig, run: RunResult, loaded: dict) -> dict:
+    """The verdicts file's contents; `moment` names the sorted run's folder.
+
+    No write time: a rewrite with the same verdicts changes nothing to commit.
+    """
     return {
         "key": cfg.key,
         "view": cfg.view,
         "asana_dashboard": cfg.asana_dashboard,
         "moment": run_stamp(run.moment),
-        "written_at": now.astimezone(timezone.utc).isoformat(),
+        "stale": False,
         "members": member_verdicts(cfg, outcomes(cfg, run, loaded)),
     }
 
 
-def write(cfg: ViewConfig, cache_root: Path, base: Path, now: datetime) -> Path | None:
-    """Rewrite the file's `verdicts.json` from its latest run and sort.
+def _lines(value: Any, indent: int, head: str, tail: str) -> list[str]:
+    pad = " " * indent
+    if isinstance(value, dict) and value:
+        items = list(value.items())
+        lines = [f"{pad}{head}{{"]
+        for n, (k, v) in enumerate(items):
+            more = "," if n < len(items) - 1 else ""
+            lines += _lines(v, indent + 2, f"{json.dumps(k)}: ", more)
+        return [*lines, f"{pad}}}{tail}"]
+    if isinstance(value, list) and value:
+        flat = f"{pad}{head}{json.dumps(value)}{tail}"
+        if len(flat) <= WIDTH and not any(isinstance(v, (dict, list)) for v in value):
+            return [flat]
+        lines = [f"{pad}{head}["]
+        for n, v in enumerate(value):
+            lines += _lines(v, indent + 2, "", "," if n < len(value) - 1 else "")
+        return [*lines, f"{pad}]{tail}"]
+    return [f"{pad}{head}{json.dumps(value)}{tail}"]
+
+
+def dumps(data: dict) -> str:
+    """`data` as the commit hook's prettier prints JSON: 2-space indent, and a
+    list of plain values on one line when it fits in `WIDTH`. A file written
+    this way is no diff after the hook formats it."""
+    return "\n".join(_lines(data, 0, "", "")) + "\n"
+
+
+def path(cfg: ViewConfig, base: Path) -> Path:
+    """Where the verdicts of the validation file in `base` are committed."""
+    return base / FOLDER / f"{cfg.key}.json"
+
+
+def mark_stale(cfg: ViewConfig, base: Path, moment: Build | None = None) -> Path | None:
+    """Mark the file's verdicts stale, keeping its members, so the Asana sync
+    counts each one as failing until `sort` writes them again.
 
     Args:
         cfg: The validation file.
-        cache_root: The local cache.
-        base: The validation file's directory, which stored explanation paths
-            are relative to.
-        now: When it is written.
+        base: The validation file's directory.
+        moment: The run its verdicts no longer speak for, recorded as the
+            file's `moment`; None keeps the moment it has.
+
+    Returns:
+        The path marked, or None when it has no verdicts file or one that
+        cannot be read, which is left as it is.
+    """
+    target = path(cfg, base)
+    try:
+        data = json.loads(target.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    data["stale"] = True
+    if moment is not None:
+        data["moment"] = run_stamp(moment)
+    checkpoints.write_text(target, dumps(data))
+    return target
+
+
+def mark_compared(cfg: ViewConfig, base: Path, moment: Build) -> Path | None:
+    """After `compare` saved a run: mark the verdicts stale and say so."""
+    marked = mark_stale(cfg, base, moment)
+    if marked is not None:
+        print(
+            f"{cfg.key}: verdicts marked stale ({marked}); "
+            + UNTIL_SORT.format(what="them"),
+            file=sys.stderr,
+        )
+    return marked
+
+
+def write(cfg: ViewConfig, cache_root: Path, base: Path) -> Path | None:
+    """Rewrite the file's verdicts from its latest run and sort.
+
+    Args:
+        cfg: The validation file.
+        cache_root: The local cache, which holds the runs and sorts.
+        base: The validation file's directory: stored explanation paths are
+            relative to it, and the verdicts are written beside it (`path`).
 
     Returns:
         The path written, or None when the run has no usable sort
-        (`sort.checked_sort` refuses): the old file is left as it was and
-        stderr says why.
+        (`sort.checked_sort` refuses): the old file is marked stale
+        (`mark_stale`), since the change that asked for the write may change
+        its verdicts, and stderr says why.
     """
     try:
         run, run_json = results.latest_run(cfg, cache_root)
         loaded = sort.checked_sort(run, run_json, cfg.decisions, base)
     except pipeline.Refusal as exc:
-        print(f"{cfg.key}: verdicts not written: {exc}", file=sys.stderr)
+        marked = mark_stale(cfg, base)
+        what = f"{marked}, marked stale," if marked else "the file"
+        print(
+            f"{cfg.key}: verdicts not written: {exc}; " + UNTIL_SORT.format(what=what),
+            file=sys.stderr,
+        )
         return None
-    path = cache_root / cfg.key / FILE
-    checkpoints.write_text(path, json.dumps(build(cfg, run, loaded, now), indent=1))
-    return path
+    target = path(cfg, base)
+    checkpoints.write_text(target, dumps(build(cfg, run, loaded)))
+    return target

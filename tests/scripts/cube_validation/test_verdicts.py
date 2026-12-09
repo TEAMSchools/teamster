@@ -325,74 +325,151 @@ def test_a_comparison_not_compared_or_unconfirmed_has_no_outcome():
 # --- members -----------------------------------------------------------------
 
 
-def test_a_comparison_covers_its_measure_dims_and_row_columns():
-    c = _comparison("a", measure="m", dims=("d", "other.e"), rows=ROWS)
+def test_a_comparison_covers_its_measure_and_its_dims_filters_and_row_columns():
+    c = dataclasses.replace(
+        _comparison("a", measure="m", dims=("d", "other.e"), rows=ROWS),
+        filters={
+            "Year": ColumnPair("year", "f_year"),
+            "School": ColumnPair("school", "f_school"),
+            "Unused": ColumnPair("unused", "f_unused"),
+        },
+        defaults={"Year": "2026"},
+        cuts=[{}, {"School": "A"}],
+    )
 
-    assert verdicts.comparison_members("v", c) == [
-        "v.m",
-        "v.d",
-        "other.e",
-        "v.lea",
-        "v.val",
-    ]
+    # A filter no default or cut sets is not applied, so it covers nothing.
+    assert verdicts.comparison_roles("v", c) == {
+        "v.m": "measure",
+        "v.d": "dimension",
+        "other.e": "dimension",
+        "v.f_year": "dimension",
+        "v.f_school": "dimension",
+        "v.lea": "dimension",
+        "v.val": "dimension",
+    }
 
 
-def test_a_member_passes_only_when_every_comparison_covering_it_passes():
+def _member(verdict, role, comparisons, why=""):
+    return {"verdict": verdict, "role": role, "comparisons": comparisons, "why": why}
+
+
+FIX_CUBE = ("fail", "decided fix_cube")
+
+
+def test_a_failing_comparison_fails_its_measure_and_not_its_dimensions():
+    cfg = _cfg(_comparison("a", measure="m", dims=("d",)))
+
+    out = verdicts.member_verdicts(cfg, {"a": FIX_CUBE})
+
+    # `v.d` is only in a failing comparison: no verdict.
+    assert out == {"v.m": _member("fail", "measure", ["a"], "a: decided fix_cube")}
+
+
+def test_a_measure_fails_when_any_comparison_covering_it_fails():
     cfg = _cfg(
         _comparison("a", measure="m", dims=("d",)),
         _comparison("b", measure="m", dims=("e",)),
-        _comparison("c", measure="n", dims=("d",)),
     )
 
-    out = verdicts.member_verdicts(
-        cfg, {"a": ("pass", ""), "b": ("fail", "decided fix_cube")}
+    out = verdicts.member_verdicts(cfg, {"a": ("pass", ""), "b": FIX_CUBE})
+
+    assert out["v.m"] == _member("fail", "measure", ["b"], "b: decided fix_cube")
+
+
+def test_a_dimension_passes_when_one_comparison_covering_it_passes():
+    cfg = _cfg(
+        _comparison("a", measure="m", dims=("d",)),
+        _comparison("b", measure="n", dims=("d",)),
+        _comparison("c", measure="p", dims=("d",)),
     )
+
+    out = verdicts.member_verdicts(cfg, {"a": FIX_CUBE, "b": ("pass", "")})
 
     assert out == {
-        "v.m": {"verdict": "fail", "comparisons": ["b"], "why": "b: decided fix_cube"},
-        "v.d": {"verdict": "pass", "comparisons": ["a"]},
-        "v.e": {"verdict": "fail", "comparisons": ["b"], "why": "b: decided fix_cube"},
+        "v.m": _member("fail", "measure", ["a"], "a: decided fix_cube"),
+        "v.n": _member("pass", "measure", ["b"]),
+        "v.d": _member("pass", "dimension", ["b"]),
     }
-    # `c` has no outcome, so `v.n` is not covered.
+    # `c` has no outcome, so `v.p` is not covered.
+
+
+def test_a_member_in_both_roles_fails_only_when_its_measure_role_fails():
+    # `m` is `a`'s measure and `b`'s dim; `d` the other way round.
+    cfg = _cfg(
+        _comparison("a", measure="m", dims=("d",)),
+        _comparison("b", measure="d", dims=("m",)),
+    )
+
+    out = verdicts.member_verdicts(cfg, {"a": FIX_CUBE, "b": ("pass", "")})
+
+    assert out == {
+        "v.m": _member("fail", "measure", ["a"], "a: decided fix_cube"),
+        "v.d": _member("pass", "measure", ["b"]),
+    }
 
 
 # --- written by the commands ---------------------------------------------------
 
 
 def _verdicts_file(tmp_path):
-    return tmp_path / "cache" / "v" / "verdicts.json"
+    """The verdicts committed beside the validation file `_file` writes."""
+    return tmp_path / "verdicts" / "v.json"
 
 
 def _sort(path):
     assert cli.main(["sort", str(path), "--no-trace", "--no-explanations"]) == 0
 
 
+# Every member `ada-region` covers, in the order the file lists them.
 MEMBERS = [
-    "v.avg_daily_attendance",
-    "v.regions_region_name",
-    "v.lea_student_identifier",
     "v.attendance_date",
     "v.attendance_value",
+    "v.avg_daily_attendance",
+    "v.dates_academic_year",
+    "v.lea_student_identifier",
+    "v.regions_region_name",
 ]
+REASON = "The dashboard keeps rows the fact drops."
+MIAMI_OPEN = {
+    "v.avg_daily_attendance": {
+        "verdict": "fail",
+        "role": "measure",
+        "comparisons": ["ada-region"],
+        "why": "ada-region: row group not decided",
+    }
+}
 
 
 @pytest.mark.usefixtures("fakes")
-def test_sort_writes_the_files_verdicts_in_its_keys_folder(tmp_path):
+def test_sort_writes_the_verdicts_beside_the_validation_file(tmp_path):
     path = _file(tmp_path, YML + f"asana_dashboard: '{GID}'\n")
     assert cli.main(["compare", str(path)]) == 0
     assert not _verdicts_file(tmp_path).exists()
 
     _sort(path)
 
-    written = json.loads(_verdicts_file(tmp_path).read_text())
+    text = _verdicts_file(tmp_path).read_text()
+    written = json.loads(text)
+    assert list(written) == [
+        "key",
+        "view",
+        "asana_dashboard",
+        "moment",
+        "stale",
+        "members",
+    ]
     assert written["key"] == "v" and written["view"] == "v"
     assert written["asana_dashboard"] == GID
     assert written["moment"] == _latest_run(tmp_path).parent.name
-    assert written["written_at"].endswith("+00:00")
-    assert list(written["members"]) == MEMBERS
-    # The Miami group is still in `investigate`.
-    assert {m["verdict"] for m in written["members"].values()} == {"fail"}
-    assert written["members"]["v.avg_daily_attendance"]["comparisons"] == ["ada-region"]
+    assert written["stale"] is False
+    # The Miami group is still in `investigate`: the measure fails, and the
+    # dims, in no passing comparison, have no verdict.
+    assert written["members"] == MIAMI_OPEN
+    # Shaped as the commit hook's prettier leaves it, so a rewrite with the
+    # same verdicts is no diff.
+    assert '"comparisons": ["ada-region"],' in text and text.endswith("}\n")
+    # Never the local cache.
+    assert not (tmp_path / "cache" / "v" / "verdicts.json").exists()
 
 
 @pytest.mark.usefixtures("fakes")
@@ -412,23 +489,43 @@ decisions:
     comparison: ada-region
     all_groups: true
     call: deliberate
-    reason: The dashboard keeps rows the fact drops.
+    reason: {REASON}
     fingerprints: {{ cube: {fp["cube"]}, dashboard: {fp["dashboard"]} }}
 """,
     )
     assert cli.main(["reapply", str(path)]) == 0
-    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    text = _verdicts_file(tmp_path).read_text()
+    members = json.loads(text)["members"]
+    assert list(members) == MEMBERS
     assert {m["verdict"] for m in members.values()} == {"pass"}
+    assert members["v.regions_region_name"]["role"] == "dimension"
+    # A decision's own words never reach the committed file.
+    assert REASON not in text and "whole" not in text
 
     # The decision deleted, the Miami group is open again.
     path = _file(tmp_path)
     assert cli.main(["reapply", str(path)]) == 0
-    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
-    assert members["v.avg_daily_attendance"] == {
-        "verdict": "fail",
-        "comparisons": ["ada-region"],
-        "why": "ada-region: row group not decided",
-    }
+    assert json.loads(_verdicts_file(tmp_path).read_text())["members"] == MIAMI_OPEN
+
+
+@pytest.mark.usefixtures("fakes")
+def test_compare_marks_the_verdicts_stale_until_the_next_sort(tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = json.loads(_verdicts_file(tmp_path).read_text())
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+
+    after = json.loads(_verdicts_file(tmp_path).read_text())
+    assert after["stale"] is True
+    assert after["moment"] == _latest_run(tmp_path).parent.name
+    assert after["members"] == before["members"]
+    assert "until `sort`" in capsys.readouterr().err
+
+    _sort(path)
+
+    assert json.loads(_verdicts_file(tmp_path).read_text())["stale"] is False
 
 
 @pytest.mark.usefixtures("fakes")
@@ -455,15 +552,19 @@ def test_decide_rewrites_the_verdicts(tmp_path):
 
 
 @pytest.mark.usefixtures("fakes")
-def test_no_verdicts_are_written_for_a_stale_or_missing_sort(tmp_path, capsys):
+def test_a_stale_or_missing_sort_writes_no_verdicts_and_marks_old_ones_stale(
+    tmp_path, capsys
+):
     path = _file(tmp_path)
     assert cli.main(["compare", str(path)]) == 0
     assert cli.main(["reapply", str(path)]) == 0
-    assert "verdicts not written" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "verdicts not written" in err
+    assert "Asana sync" in err and "until `sort` runs" in err
     assert not _verdicts_file(tmp_path).exists()
 
     _sort(path)
-    before = _verdicts_file(tmp_path).read_text()
+    before = json.loads(_verdicts_file(tmp_path).read_text())
     sorted_ = _latest_run(tmp_path).parent / "sort.json"
     loaded = json.loads(sorted_.read_text())
     loaded["moment"]["end"] = "2026-01-01T00:00:00+00:00"
@@ -471,8 +572,13 @@ def test_no_verdicts_are_written_for_a_stale_or_missing_sort(tmp_path, capsys):
 
     assert cli.main(["reapply", str(path)]) == 0
 
-    assert "verdicts not written" in capsys.readouterr().err
-    assert _verdicts_file(tmp_path).read_text() == before
+    err = capsys.readouterr().err
+    assert "verdicts not written" in err and "until `sort` runs" in err
+    # The old verdicts may not hold now: the sync counts them as failing.
+    assert json.loads(_verdicts_file(tmp_path).read_text()) == {
+        **before,
+        "stale": True,
+    }
 
 
 def test_record_answers_rewrites_the_verdicts(tmp_path, request):
@@ -519,7 +625,7 @@ def _asana_sync():
     return module
 
 
-def test_the_asana_sync_reads_what_build_writes(tmp_path):
+def test_the_asana_sync_reads_what_build_writes():
     cfg = dataclasses.replace(
         _cfg(
             _comparison("a", measure="m", dims=("d",)),
@@ -528,15 +634,22 @@ def test_the_asana_sync_reads_what_build_writes(tmp_path):
         asana_dashboard=GID,
     )
     run = _run(Applied(open=[_group("b")]))
-    written = verdicts.build(cfg, run, {"items": [_item(_group("b"))]}, BUILD.end)
-    folder = tmp_path / written["key"]
-    folder.mkdir()
-    (folder / verdicts.FILE).write_text(json.dumps(written))
+    written = verdicts.build(cfg, run, {"items": [_item(_group("b"))]})
+    name = f"src/cube/validation/verdicts/{written['key']}.json"
     sync = _asana_sync()
 
-    by_dash, unlinked, malformed, stale = sync.read_verdicts(tmp_path)
+    by_dash, unlinked, malformed, stale, named = sync.read_verdicts(
+        [(name, verdicts.dumps(written))]
+    )
 
-    assert (unlinked, malformed, stale) == ([], [], [])
-    assert sync.want_validated({"v.m"}, [GID], by_dash) == (True, [])
-    assert sync.want_validated({"m", "d"}, [GID], by_dash) == (False, [(GID, ["d"])])
+    assert (unlinked, malformed, stale, named) == ([], [], [], [("v", GID)])
+    # `d` passes through `a`; `b`'s failure lands on its measure only.
+    assert sync.want_validated({"v.m", "d"}, [GID], by_dash) == (True, [])
     assert sync.want_validated({"v.n"}, [GID], by_dash) == (False, [(GID, ["v.n"])])
+
+    # Compared since the sort: every member fails.
+    by_dash, _, _, stale, _ = sync.read_verdicts(
+        [(name, verdicts.dumps({**written, "stale": True}))]
+    )
+    assert stale == ["v"]
+    assert sync.want_validated({"v.m"}, [GID], by_dash) == (False, [(GID, ["v.m"])])

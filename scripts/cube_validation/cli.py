@@ -497,7 +497,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         wh = _warehouse(args)
         # Tableau, for the workbook check before any query.
         with tableau_session() as tbl:
-            compare.compare(
+            run = compare.compare(
                 cfg,
                 wh=wh,
                 cube=cube,
@@ -514,6 +514,9 @@ def _dispatch(args: argparse.Namespace) -> int:
                 only=args.only,
                 every=args.every,
             )
+        if run is not None:
+            # Its verdicts speak for the run before: failing until `sort`.
+            verdicts.mark_compared(cfg, args.view.parent, run.moment)
         return 0
 
     if args.command == "sort":
@@ -534,7 +537,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             comparisons=args.comparison,
             now=utcnow(),
         )
-        verdicts.write(cfg, cache_root(), args.view.parent, utcnow())
+        verdicts.write(cfg, cache_root(), args.view.parent)
         return 0
 
     if args.command == "explain":
@@ -635,7 +638,7 @@ def _reapply(cfg: ViewConfig, path: Path) -> None:
         f"Re-applied decisions to the saved run of "
         f"{run.moment.end:%Y-%m-%d %H:%M} UTC: {counts}"
     )
-    verdicts.write(cfg, cache_root(), path.parent, utcnow())
+    verdicts.write(cfg, cache_root(), path.parent)
 
 
 def _reapply_written(paths: list[Path]) -> None:
