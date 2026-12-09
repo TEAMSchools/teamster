@@ -275,7 +275,7 @@ def _stub_main(
     writes = []
     verdicts = verdicts or {}
 
-    def git(*args):
+    def git(*args, check=False):
         if git_calls is not None:
             git_calls.append(args)
         if args[0] == "ls-tree" and args[-1] == mod.VERDICTS_PATH:
@@ -699,6 +699,34 @@ def test_members_file_replaces_the_origin_main_read_of_views_only(
     assert _validated_writes(writes) == ["[measure] % Proficient: add 'validated'"]
 
 
+def test_a_failed_fetch_stops_before_any_write(mod, monkeypatch):
+    writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
+    stubbed = mod.git
+
+    def git(*args, check=False):
+        if args[0] == "fetch":
+            assert check, "the fetch must be checked"
+            raise SystemExit("git fetch origin main failed")
+        return stubbed(*args)
+
+    monkeypatch.setattr(mod, "git", git)
+    with pytest.raises(SystemExit, match="fetch"):
+        mod.main(["--only", D, "--apply"])
+    assert writes == []
+
+
+def test_git_with_check_exits_on_a_failed_command(mod, monkeypatch):
+    class Done:
+        returncode = 128
+        stdout = ""
+        stderr = "fatal: unable to access the remote"
+
+    monkeypatch.setattr(mod.subprocess, "run", lambda *a, **k: Done())
+    assert mod.git("status") == ""
+    with pytest.raises(SystemExit, match="unable to access"):
+        mod.git("fetch", "origin", "main", "-q", check=True)
+
+
 def _members(tmp_path, members, skipped=(), host=PROD):
     p = tmp_path / "members.json"
     body = {"members": members, "skipped": list(skipped)}
@@ -805,7 +833,7 @@ def test_open_rows_under_a_work_issue_list_the_members_they_miss(
     _stub_main(mod, monkeypatch, notes="Where it lives: pct_proficient, pct_tier")
     inner_git = mod.git
 
-    def git(*args):
+    def git(*args, check=False):
         if args[0] == "show" and not args[1].endswith("v.yml"):
             return CUBE_YML + "      - name: pct_tier\n"
         return inner_git(*args)
@@ -999,7 +1027,7 @@ def _with_pct_tier(mod, monkeypatch):
     monkeypatch.setattr(
         mod,
         "git",
-        lambda *a: (
+        lambda *a, check=False: (
             CUBE_YML + "      - name: pct_tier\n"
             if a[0] == "show" and a[1].endswith("c.yml")
             else inner_git(*a)

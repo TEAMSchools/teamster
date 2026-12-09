@@ -499,11 +499,18 @@ def write(desc, method, path, data):
         time.sleep(0.1)
 
 
-def git(*args):
+def git(*args, check=False):
+    """A git command's stdout; with `check`, exit on failure instead of reading stale refs."""
     # trunk-ignore(bandit/B603,bandit/B607): hardcoded git command, no user input
-    return subprocess.run(
+    done = subprocess.run(
         ["git", "-C", REPO, *args], capture_output=True, text=True, check=False
-    ).stdout
+    )
+    if check and done.returncode:
+        sys.exit(
+            f"git {' '.join(args)} failed ({done.stderr.strip() or done.returncode}): "
+            "stopping before any change, so nothing is set from an old origin/main."
+        )
+    return done.stdout
 
 
 def ensure_tag(name):
@@ -695,7 +702,7 @@ def main(argv):
     connect(token)
 
     # every mode reads the verdicts on origin/main (step 5)
-    git("fetch", "origin", "main", "-q")
+    git("fetch", "origin", "main", "-q", check=True)
 
     # ------------------------------------------------------------ shipped Cube members on main, or in production with --members
     if members_path:
