@@ -19,7 +19,7 @@ import subprocess
 import tarfile
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -182,7 +182,7 @@ def serve(
     popen=subprocess.Popen,
     timeout_s: float = 180.0,
     poll_s: float = 0.5,
-) -> Iterator[LocalCube]:
+) -> Generator[LocalCube, None, None]:
     """Run `cubejs-server` on `export_dir` for the length of the block.
 
     Production mode with no Cube Store installed spawns none, so only the API
