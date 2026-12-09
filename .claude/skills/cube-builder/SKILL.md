@@ -388,8 +388,8 @@ runs _Close-out_.
    removes the tag (`cube-validation` runbook step 6 says how verdicts are
    written). A PR's verdicts come from _Build_ step 8's production `compare` and
    `sort` after it merges, never from the local check before it. A shared row
-   stays untagged while any of its dashboards' comparisons on it fail (step 5 of
-   `scripts/asana_sync.py`).
+   stays untagged while any of its dashboards' comparisons on it fail
+   (`want_validated` in `scripts/asana_sync.py`).
 3. Propose completing each work issue task whose GitHub issue is closed and
    whose rows are all done; complete it after approval. The dashboard is
    recreated when every Cube-bound row (every row neither deferred nor staying
