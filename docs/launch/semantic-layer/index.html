@@ -1200,13 +1200,16 @@
         function tally(items) {
           const c = {};
           ORDER.forEach((k) => (c[k] = 0));
-          let total = 0;
+          let total = 0,
+            matches = 0;
           items.forEach((it) => {
             if (it.status === "tableau_only") return;
             c[it.status] = (c[it.status] || 0) + 1;
             total++;
+            // an older data.js has no `validated` field: that counts as no
+            if (it.validated === true) matches++;
           });
-          return { c, total, ready: c.ready };
+          return { c, total, ready: c.ready, matches };
         }
         // steps follow STEPS: Building in Cube, Verified, Security
         // review, Pilot run, Launched.
@@ -1240,7 +1243,7 @@
         function countText(t, noun) {
           if (!t.total)
             return `<span class="count muted">No ${noun} listed</span>`;
-          return `<span class="count"><b>${t.ready}</b> of ${t.total} ${noun}</span>`;
+          return `<span class="count"><b>${t.ready}</b> of ${t.total} ${noun}</span><span class="count muted">Matches the dashboard: ${t.matches} of ${t.total}</span>`;
         }
         // The domain's 5 steps with due dates, across the domain header row.
         function domainStage(dom) {
@@ -1328,10 +1331,12 @@
               <div class="kpi-foot">${launched} launched · ${started} in progress · ${DOMAINS.length - verified - started} not started</div></div>
             <div class="kpi"><span class="eyebrow">Metrics ready in Cube</span>
               <div class="kpi-value">${m.ready} <small>of ${m.total}</small></div>
-              ${bar(m, "metrics")}<div class="kpi-foot">A number a dashboard calculates, like attendance rate or % proficient. Counted once, however many dashboards use it.</div></div>
+              ${bar(m, "metrics")}<div class="kpi-foot">A number a dashboard calculates, like attendance rate or % proficient. Counted once, however many dashboards use it.</div>
+              <div class="kpi-foot">Matches the dashboard: ${m.matches} of ${m.total}</div></div>
             <div class="kpi"><span class="eyebrow">Dimensions ready in Cube</span>
               <div class="kpi-value">${dm.ready} <small>of ${dm.total}</small></div>
-              ${bar(dm, "dimensions")}<div class="kpi-foot">What you filter or slice a metric by, like school or grade level. Counted once, however many dashboards use it.</div></div>
+              ${bar(dm, "dimensions")}<div class="kpi-foot">What you filter or slice a metric by, like school or grade level. Counted once, however many dashboards use it.</div>
+              <div class="kpi-foot">Matches the dashboard: ${dm.matches} of ${dm.total}</div></div>
             <div class="kpi"><span class="eyebrow">Next milestone</span>
               ${next ? `<div class="kpi-ms">${esc(msName(next))}</div><div class="kpi-foot">Due ${fmtDate(next.due)}</div>` : `<div class="kpi-ms muted">None scheduled</div>`}
               <div class="kpi-foot">${unsched} open milestones have no due date yet</div></div>`;
@@ -1375,7 +1380,7 @@
             if (!rows.length) return;
             shown += rows.length;
             const m = tally(uniq(all.flatMap((d) => d.measures)));
-            html += `<tr class="domain"><th colspan="4">${esc(dom)}<span class="dom-sum">${all.length} dashboard${all.length > 1 ? "s" : ""} · ${m.ready} of ${m.total} metrics ready</span>${rec ? domainStage(rec) : ""}</th></tr>`;
+            html += `<tr class="domain"><th colspan="4">${esc(dom)}<span class="dom-sum">${all.length} dashboard${all.length > 1 ? "s" : ""} · ${m.ready} of ${m.total} metrics ready · ${m.matches} of ${m.total} match the dashboard</span>${rec ? domainStage(rec) : ""}</th></tr>`;
             html += rows.map(({ d, mh }) => row(d, mh.hint)).join("");
           });
           $("#dash-body").innerHTML = html;

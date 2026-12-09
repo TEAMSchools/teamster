@@ -422,8 +422,8 @@ def _execute(
     """Run a plan's queries; return its comparison's slice of the run.
 
     The rows are reconciled in one job that also saves the unmatched ones to
-    the scratch dataset (`save_script`), labelled with the view, the moment,
-    the comparison and its `checkpoint_fingerprint`.
+    the scratch dataset (`save_script`), labelled with the validation file, the
+    moment, the comparison and its `checkpoint_fingerprint`.
 
     Args:
         prices: Each of `plan.queries()`'s dry-run prices, in its order; a
@@ -463,9 +463,9 @@ def _execute(
                 cfg,
                 comparison,
                 plan.rows,
-                saved.table_sql(saved.table_id(cfg.view, build, comparison.id)),
+                saved.table_sql(saved.table_id(cfg.key, build, comparison.id)),
                 saved.labels(
-                    cfg.view,
+                    cfg.key,
                     build,
                     comparison.id,
                     checkpoint_fingerprint(comparison, plan.fingerprints),
@@ -714,7 +714,7 @@ def _run_folder(
         build = pick_moment(
             fact_builds(wh, cfg.fact, since=now - WINDOW), now, requested, cfg.fact
         )
-        folder = report.run_dir(cache_root, cfg.view, build)
+        folder = report.run_dir(cache_root, cfg.key, build)
         there = checkpoints.unfinished(folder)
         if restart or there is None or there.fact != cfg.fact:
             checkpoints.clear(folder, keep_spend_of=None if restart else cfg.fact)
@@ -722,7 +722,7 @@ def _run_folder(
             resuming(there, build)
         return folder, build
 
-    unfinished = checkpoints.find_unfinished(cache_root, cfg.view, cfg.fact)
+    unfinished = checkpoints.find_unfinished(cache_root, cfg.key, cfg.fact)
     if unfinished is not None and restart:
         checkpoints.clear(unfinished.folder)
         unfinished = None
@@ -755,7 +755,7 @@ def _run_folder(
     build = pick_moment(
         fact_builds(wh, cfg.fact, since=now - WINDOW), now, None, cfg.fact
     )
-    folder = report.run_dir(cache_root, cfg.view, build)
+    folder = report.run_dir(cache_root, cfg.key, build)
     checkpoints.clear(folder, keep_spend_of=None if restart else cfg.fact)
     return folder, build
 
@@ -858,7 +858,7 @@ def compare(
                 f"{comparison.rebuild_check.matched_at}."
             )
 
-    results_dir = latest.folder(cache_root / cfg.view, cfg.fact)
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
 
     def compose(**kwargs) -> RunResult:
         return compose_run(
@@ -941,7 +941,7 @@ def compare(
                 print(OTHERS_CURRENT if skips else ALL_CURRENT)
                 return None
             newest = max((r.moment for r in results.values()), key=lambda m: m.end)
-            folder = report.run_dir(cache_root, cfg.view, newest)
+            folder = report.run_dir(cache_root, cfg.key, newest)
             return compose(
                 build=newest,
                 folder=folder,

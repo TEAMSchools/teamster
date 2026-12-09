@@ -1849,6 +1849,30 @@ def test_recompose_refuses_when_the_latest_results_moved_on(tmp_path):
         results.recompose(FILED_CFG, cache, run, run_json, cube=_MeasureCube())
 
 
+@pytest.mark.parametrize("recorded", [None, ["m.fct_other"]])
+def test_recompose_keeps_the_runs_recorded_also_facts(tmp_path, recorded):
+    # None: a run saved before runs recorded their also_facts, which stays
+    # unrecorded, so `verdicts` never reads it as the file's production run.
+    cache = tmp_path / "cache"
+    held = _keep_result(cache)
+    run, run_json = _compose(cache, held)
+    data = json.loads(run_json.read_text())
+    data["also_facts"] = recorded
+    run_json.write_text(json.dumps(data))
+    latest.add_formula_check(held, "mastery", _checked())
+
+    again = results.recompose(
+        FILED_CFG,
+        cache,
+        replace(run, also_facts=recorded),
+        run_json,
+        cube=_MeasureCube(),
+    )
+
+    assert again.also_facts == recorded
+    assert json.loads(run_json.read_text())["also_facts"] == recorded
+
+
 # --- planning and running the check in `sort` ---------------------------------
 
 PLANNED = replace(SIDE, confirmed=True, decimals=2)

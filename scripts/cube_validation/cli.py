@@ -46,6 +46,7 @@ from . import (
     sort,
     tableau,
     trace,
+    verdicts,
 )
 from .bq import CostCapError, ViewHistoryError, Warehouse
 from .config import (
@@ -455,7 +456,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             )
         )
         if comments:
-            folder = cache_root() / configs[0].view
+            folder = cache_root() / configs[0].key
             folder.mkdir(parents=True, exist_ok=True)
             paths = []
             for n, text in enumerate(comments, start=1):
@@ -486,7 +487,7 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "inventory":
         return _inventory(args.catalog, args.slug, args.review, args.asana)
 
-    cfg = _load(args.view)
+    own = cfg = _load(args.view)
     # Without the flag the file's `fact:` is used exactly as written.
     if getattr(args, "fact_dataset", None) is not None:
         cfg = with_fact_dataset(cfg, args.fact_dataset, args.keep_also_fact)
@@ -496,7 +497,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         wh = _warehouse(args)
         # Tableau, for the workbook check before any query.
         with tableau_session() as tbl:
-            compare.compare(
+            run = compare.compare(
                 cfg,
                 wh=wh,
                 cube=cube,
@@ -513,6 +514,15 @@ def _dispatch(args: argparse.Namespace) -> int:
                 only=args.only,
                 every=args.every,
             )
+        if run is None:
+            return 0
+        if not verdicts.from_production(cfg, own):
+            verdicts.say_dev_build(cfg)
+        elif why := verdicts.not_production(run, own):
+            verdicts.say_not_production(cfg, why)
+        else:
+            # Its verdicts speak for the run before: failing until `sort`.
+            verdicts.mark_compared(cfg, args.view.parent, run.moment)
         return 0
 
     if args.command == "sort":
@@ -528,11 +538,12 @@ def _dispatch(args: argparse.Namespace) -> int:
             explanations=(
                 None
                 if args.no_explanations
-                else explain.explanations_dir(args.view, cfg.view)
+                else explain.explanations_dir(args.view, cfg.key)
             ),
             comparisons=args.comparison,
             now=utcnow(),
         )
+        verdicts.write(cfg, cache_root(), args.view.parent, own)
         return 0
 
     if args.command == "explain":
@@ -554,7 +565,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return _decide(cfg, args.view, args.approved)
 
     if args.command == "reapply":
-        _reapply(cfg)
+        _reapply(cfg, args.view)
         return 0
 
     if args.command == "read-sheet":
@@ -607,7 +618,7 @@ def _dispatch(args: argparse.Namespace) -> int:
                     now=utcnow(),
                     max_usd=args.max_usd,
                     captures=captures,
-                    failures_dir=cache_root() / cfg.view,
+                    failures_dir=cache_root() / cfg.key,
                 ),
             )
     return 1 if refused else 0
@@ -619,8 +630,9 @@ RUN_AGAIN = (
 )
 
 
-def _reapply(cfg: ViewConfig) -> None:
-    """Re-apply a file's decisions to its saved run and say what is open."""
+def _reapply(cfg: ViewConfig, path: Path) -> None:
+    """Re-apply a file's decisions to its saved run, say what is open, and
+    rewrite its verdicts, which a decision can change without a new sort."""
     run = results.reapply(cfg, cache_root())
     counts = (
         f"{len(run.applied.open)} open groups, {len(run.applied.open_gaps)} open "
@@ -632,6 +644,7 @@ def _reapply(cfg: ViewConfig) -> None:
         f"Re-applied decisions to the saved run of "
         f"{run.moment.end:%Y-%m-%d %H:%M} UTC: {counts}"
     )
+    verdicts.write(cfg, cache_root(), path.parent)
 
 
 def _reapply_written(paths: list[Path]) -> None:
@@ -643,7 +656,7 @@ def _reapply_written(paths: list[Path]) -> None:
     refused = False
     for path in paths:
         try:
-            _reapply(_load(path))
+            _reapply(_load(path), path)
         except pipeline.Refusal as exc:
             print(f"{path}: not re-applied: {exc}", file=sys.stderr)
             refused = True
@@ -818,7 +831,11 @@ def _record_answers(views: list[Path], comment: Path, author: str, yes: bool) ->
 
 
 def _members(cube: Cube) -> int:
-    """Write `members.json` under the cache root; print measures sharing SQL."""
+    """Write `members.json` under the cache root; print measures sharing SQL.
+
+    The file records the Cube host it was read from: `asana_sync.py
+    --members` reads only one written against production.
+    """
     skipped: list[dict] = []
     found = builder.members(cube, skipped)
 
@@ -829,7 +846,11 @@ def _members(cube: Cube) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
-            {"members": [dataclasses.asdict(m) for m in found], "skipped": skipped},
+            {
+                "members": [dataclasses.asdict(m) for m in found],
+                "skipped": skipped,
+                "cube_host": _cube_host(),
+            },
             indent=2,
         )
     )
