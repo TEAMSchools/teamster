@@ -11,36 +11,6 @@ with
         }}
     ),
 
-    aimline as (
-        select
-            student_primary_id,
-            school_year,
-            pm_period,
-            measure,
-            probe_number,
-            device_date,
-            assessment_grade,
-            aimline_status,
-            aimline_value_by_date,
-            goal,
-            region,
-
-            -- the wrapper's _dbt_source_relation is region-coded, so a
-            -- pre-Focus Miami id never collides with an NJ id
-            count(*) over (
-                partition by
-                    _dbt_source_relation,
-                    student_primary_id,
-                    school_year,
-                    pm_period,
-                    measure,
-                    probe_number,
-                    device_date,
-                    assessment_grade
-            ) as n_aimline_collisions,
-        from {{ ref("stg_amplify__mclass__sftp__pm_student_summary_aimline") }}
-    ),
-
     location_xref as (
         select
             ur.* except (school_primary_id, aimline_status, aimline_value_by_date),
@@ -89,16 +59,14 @@ with
             on ur.school_name = x.location_name
         -- matches on the raw id, before the Focus offset below
         left join
-            aimline as a
+            {{ ref("stg_amplify__mclass__sftp__pm_student_summary_aimline") }} as a
             on ur.student_primary_id_studentnumber = a.student_primary_id
             and ur.school_year = a.school_year
             and ur.pm_period = a.pm_period
             and ur.measure = a.measure
-            and ur.probe_number = a.probe_number
-            and ur.device_date = a.device_date
             and ur.assessment_grade = a.assessment_grade
+            and ur.probe_number = a.probe_number
             and x.location_region = a.region
-            and a.n_aimline_collisions = 1
     )
 
 select

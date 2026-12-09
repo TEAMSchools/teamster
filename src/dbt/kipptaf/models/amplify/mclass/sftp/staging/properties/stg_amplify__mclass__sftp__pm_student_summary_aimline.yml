@@ -7,27 +7,28 @@ models:
       Newark file only. device_date falls back to sync_date, which is dropped.
       _dbt_source_relation is rewritten to the school's dagster_code_location,
       so it routes by school rather than by the district file it came from.
+
+      One row per probe, keyed by region, student, school year, PM period,
+      measure, assessment grade and probe number. When Amplify files more than
+      one row under that key (2 children sharing an account), every row of the
+      probe is dropped, so it carries no aimline downstream. The amplify
+      package's copy of this model warns on those rows.
     config:
       meta:
         contains_pii: true
     data_tests:
       - dbt_utils.unique_combination_of_columns:
-          description: >-
-            Amplify mCLASS filed more than one aimline row under one student ID
-            for the same probe, day and grade. The kipptaf aimline intermediate
-            ignores every colliding aimline row. Fix it in mCLASS by moving the
-            result to the right student.
           arguments:
             combination_of_columns:
+              - region
               - student_primary_id
               - school_year
               - pm_period
               - measure
-              - probe_number
-              - device_date
               - assessment_grade
+              - probe_number
           config:
-            severity: warn
+            severity: error
     columns:
       - name: school_name
         data_type: string
