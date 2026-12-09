@@ -1,9 +1,10 @@
-"""Check that every view Tableau reaches is authorized on the datasets it reads.
+"""Check that every view Tableau or Cube reaches is authorized on the datasets it reads.
 
 The Tableau service account reads BigQuery only through `kipptaf_tableau` and the
-models that grant it access by name. A view it reaches that reads another
-dataset needs that dataset in its `grant_access_to` config, or BigQuery denies
-the query. dbt writes those entries when the view builds in prod.
+models that grant it access by name; Cube reads only `kipptaf_marts`. A view
+either reaches that reads another dataset needs that dataset in its
+`grant_access_to` config, or BigQuery denies the query. dbt writes those entries
+when the view builds in prod.
 
 Usage: uv run scripts/check_view_authorizations.py --project-dir src/dbt/kipptaf
     [--manifest <path>] [--suggest]
@@ -19,7 +20,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-ROOT_SCHEMA = "kipptaf_tableau"
+ROOT_SCHEMAS = ("kipptaf_tableau", "kipptaf_marts")  # Tableau, Cube
 TABLEAU_SA = "serviceAccount:tableau@teamster-332318.iam.gserviceaccount.com"
 
 
@@ -35,13 +36,13 @@ def _is_root(node: dict) -> bool:
     if node["resource_type"] != "model":
         return False
     grants = node["config"].get("grants") or {}
-    return node["schema"] == ROOT_SCHEMA or any(
+    return node["schema"] in ROOT_SCHEMAS or any(
         TABLEAU_SA in grantees for grantees in grants.values()
     )
 
 
 def required_datasets(manifest: dict) -> dict[str, set[tuple[str, str]]]:
-    """Map each view Tableau reaches to the datasets outside its own that it reads."""
+    """Map each view Tableau or Cube reaches to the datasets outside its own that it reads."""
     nodes = {**manifest["nodes"], **manifest["sources"]}
 
     def parents(unique_id: str) -> set[str]:
@@ -116,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
         print(error)
     if errors:
         print(
-            f"\n{len(errors)} view(s) Tableau reaches would fail with Access Denied. "
+            f"\n{len(errors)} view(s) Tableau or Cube reaches would fail with Access Denied. "
             "Add the datasets to the folder's +grant_access_to in dbt_project.yml "
             "(run with --suggest for the full lists). A model that sets its own "
             "schema needs its own grant_access_to in its properties yml. After "

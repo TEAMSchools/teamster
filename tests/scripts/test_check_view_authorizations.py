@@ -104,6 +104,14 @@ def test_same_dataset_parent_needs_no_entry():
     assert required(m) == {}
 
 
+def test_marts_views_are_roots_for_cube():
+    m = manifest(
+        model("dim", "kipptaf_marts", parents=["model.kipptaf.t"]),
+        model("t", "kipptaf_powerschool", "table"),
+    )
+    assert required(m) == {"dim": {"kipptaf_powerschool"}}
+
+
 def test_tableau_grant_makes_a_root():
     grants = {"roles/bigquery.dataViewer": [mod.TABLEAU_SA]}
     m = manifest(
