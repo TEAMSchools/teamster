@@ -10,10 +10,12 @@ models:
       Enrolled or Enrollment In Progress; each such student appears under their
       own enrollment_type and again under "All". Goal rows (row_type "Goal")
       carry the Enrollment targets from
-      int_google_sheets__finalsite__goals_pivot for the current recruitment
-      cycle. A spine row with no match keeps null row_type and null student and
-      goal columns, so every school and grade still shows. Students with no
-      assigned school (schoolid = 0) do not match the spine and drop out.
+      int_google_sheets__finalsite__goals_pivot for both FRESH window years (the
+      finalsite_recruitment_year variable and the year after it). A spine row
+      with no match keeps null row_type and null student and goal columns, so
+      every school and grade still shows, including next-year rows before the
+      goals sheet has next-year goals. Students with no assigned school
+      (schoolid = 0) do not match the spine and drop out.
     config:
       enabled: true
       contract:
@@ -36,9 +38,9 @@ models:
       - name: academic_year
         data_type: int64
         description: >
-          The Finalsite recruitment cycle in start-year form (AY2026-2027 =
-          2026). Renamed from the scaffold's enrollment_academic_year for
-          Tableau.
+          The enrollment year in start-year form (AY2026-2027 = 2026), one of
+          the two FRESH window years. Renamed from the scaffold's
+          enrollment_academic_year for Tableau.
       - name: org
         data_type: string
         description: >

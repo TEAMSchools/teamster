@@ -12,6 +12,7 @@ import os
 import re
 import tempfile
 import textwrap
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -278,6 +279,16 @@ class ViewConfig:
     # Facts other than `fact` that the view's members read. Cube reads them at
     # the build end like `fact`; `compare` refuses one that changed during the build.
     also_facts: list[str] = field(default_factory=list)
+    # Names this file's saved state. Several files can share one `view`, so the
+    # file name, not the view, tells them apart; defaults to `view`.
+    key: str = ""
+    # The gid of the dashboard's task in the Asana project "Data Marts +
+    # Semantic Layer", copied into the file's verdicts for `asana_sync.py`.
+    asana_dashboard: str | None = None
+
+    def __post_init__(self):
+        if not self.key:
+            object.__setattr__(self, "key", self.view)
 
 
 class _Reader:
@@ -325,12 +336,22 @@ def _identifier(reader: _Reader, key: str, *, required=False) -> str | None:
     return value
 
 
-def with_fact_dataset(cfg: ViewConfig, dataset: str) -> ViewConfig:
+def with_fact_dataset(
+    cfg: ViewConfig, dataset: str, keep: Iterable[str] = ()
+) -> ViewConfig:
     """Point `cfg.fact` and each of `cfg.also_facts` at `dataset`, keeping its table.
+
+    Args:
+        cfg: The view's config.
+        dataset: `kipptaf_marts`, or a dev build's `zz_<user>_kipptaf_marts`.
+        keep: Table names of `also_facts` to leave in the file's dataset: a
+            dev build of 1 fact that Cube joins to another fact read in
+            production.
 
     Raises:
         ConfigError: `dataset` is neither `kipptaf_marts` nor a dev build's
             `zz_<user>_kipptaf_marts`. It reaches SQL, so nothing else passes.
+            Or a name in `keep` is not the table of an `also_facts` entry.
     """
     if not _FACT_DATASET.fullmatch(dataset):
         raise ConfigError(
@@ -339,10 +360,22 @@ def with_fact_dataset(cfg: ViewConfig, dataset: str) -> ViewConfig:
             f"got {dataset!r}"
         )
 
+    keep = set(keep)
+    tables = [f.split(".", 1)[1] for f in cfg.also_facts]
+    for name in sorted(keep):
+        if name not in tables:
+            raise ConfigError(
+                f"{name} is not one of also_facts ({', '.join(tables) or 'none'}); "
+                "--keep-also-fact takes the table name of one"
+            )
+
     return replace(
         cfg,
         fact=f"{dataset}.{cfg.fact.split('.', 1)[1]}",
-        also_facts=[f"{dataset}.{f.split('.', 1)[1]}" for f in cfg.also_facts],
+        also_facts=[
+            f if t in keep else f"{dataset}.{t}"
+            for f, t in zip(cfg.also_facts, tables, strict=True)
+        ],
     )
 
 
@@ -840,11 +873,23 @@ def _tasks(root: _Reader) -> dict[str, str]:
     return tasks
 
 
+def _asana_gid(root: _Reader, key: str) -> str | None:
+    """A gid, all digits; YAML reads an unquoted one as an int."""
+    value = root.data.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not (
+        isinstance(value, (str, int)) and str(value).isdigit()
+    ):
+        root.fail(key, f"must be an Asana task gid, all digits; got {value!r}")
+    return str(value)
+
+
 def load_view_config(path: Path) -> ViewConfig:
     """Read and validate one validation file.
 
     Args:
-        path: A `src/cube/validation/<view>.yml` file.
+        path: A `src/cube/validation/<dashboard>.yml` file.
 
     Returns:
         The parsed config.
@@ -909,6 +954,8 @@ def load_view_config(path: Path) -> ViewConfig:
         ],
         tasks=_tasks(root),
         also_facts=_table_refs(root, "also_facts"),
+        key=path.stem,
+        asana_dashboard=_asana_gid(root, "asana_dashboard"),
     )
 
 

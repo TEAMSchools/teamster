@@ -30,7 +30,7 @@ with
 
         from {{ ref("stg_google_sheets__dibels_pm_goals") }} as g
         inner join
-            {{ ref("int_amplify__all_assessments") }} as a
+            {{ ref("int_assessments__dibels_all_assessments") }} as a
             on g.academic_year = a.academic_year
             and g.region = a.region
             and g.assessment_grade_int = a.assessment_grade_int

@@ -11,7 +11,7 @@ with
             sc.canonical_assessment_id,
 
             a.module_code,
-            a.academic_year,
+            a.academic_year_clean as academic_year,
 
             c.administered_date as canonical_administered_at,
 
@@ -38,6 +38,28 @@ with
             and sc.region = rt.region
             and rt.type = 'RT'
         where sc.is_internal_assessment and (sc.is_replacement or sc.cc_dcid is null)
+    ),
+
+    dibels_windows as (
+        select student_number, academic_year, _dbt_source_project, expected_test,
+        from {{ ref("int_assessments__benchmark_expected_tests") }}
+        where rn_student_window = 1
+    ),
+
+    -- windows the resolver finds no section for; the enrollment-scoped bridge
+    -- holds the rest
+    dibels_expectations as (
+        select
+            w.student_number, w.academic_year, w._dbt_source_project, w.expected_test,
+        from dibels_windows as w
+        left join
+            {{ ref("int_assessments__resolved_section_enrollments") }} as rs
+            on w.student_number = rs.student_number
+            and w.academic_year = rs.academic_year
+            and w.expected_test = rs.administration_period
+            and w._dbt_source_project = rs._dbt_source_project
+            and rs.source_type = 'dibels'
+        where rs.student_number is null
     )
 
 select
@@ -80,3 +102,36 @@ select
         cast(null as string)
     ) as term_key,
 from expectations
+
+union all
+
+select
+    {{
+        dbt_utils.generate_surrogate_key(
+            [
+                "'dibels'",
+                "student_number",
+                "academic_year",
+                "_dbt_source_project",
+                "expected_test",
+            ]
+        )
+    }} as assessment_expectation_key,
+
+    {{ student_key("student_number") }} as student_key,
+
+    {{
+        assessment_administration_key(
+            "'dibels'",
+            "'Composite'",
+            "null",
+            "academic_year",
+            "_dbt_source_project",
+            "expected_test",
+            "null",
+            "null",
+        )
+    }} as assessment_administration_key,
+
+    cast(null as string) as term_key,
+from dibels_expectations

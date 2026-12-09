@@ -4,9 +4,12 @@ models:
       - name: school_specific_id
         data_type: int64
         description: >-
-          Student number. KIPP Miami contacts hold either the bare pre-Focus
-          number or the 8400-prefixed Focus id; the bare form gets the prefix
-          here, so the value matches the Miami student number.
+          Student number, for contacts in a KTAF region (Newark, Camden,
+          Paterson, Miami) only. KIPP ADB is shared by every KIPP region, and
+          other regions' school-specific ids reuse KTAF student numbers, so
+          their contacts get null here. KIPP Miami contacts hold either the bare
+          pre-Focus number or the 8400-prefixed Focus id; the bare form gets the
+          prefix here, so the value matches the Miami student number.
         data_tests:
           - unique:
               config:
@@ -142,3 +145,51 @@ models:
         data_type: boolean
       - name: cte_military_interest
         data_type: string
+      - name: is_ktaf_region
+        data_type: boolean
+        description: >-
+          True when the contact's KIPP region is Newark, Camden, Paterson, or
+          Miami. KIPP ADB is shared by every KIPP region; downstream KIPP
+          Forward models keep only these contacts. False for other regions and
+          for contacts with no region (parents, staff).
+
+unit_tests:
+  - name: test_stg_kippadb__contact_ktaf_region_ids
+    description:
+      A contact in a KTAF region keeps its school-specific id. A contact in
+      another KIPP region or with no region gets a null id. A bare KIPP Miami id
+      gets the 8400 Focus prefix.
+    model: stg_kippadb__contact
+    given:
+      - input: source('kippadb', 'contact')
+        rows:
+          - id: c1
+            isdeleted: false
+            kipp_region_name__c: KIPP New Jersey - Newark
+            school_specific_id__c: "1001"
+          - id: c2
+            isdeleted: false
+            kipp_region_name__c: KIPP Indy
+            school_specific_id__c: "1001"
+          - id: c3
+            isdeleted: false
+            kipp_region_name__c: null
+            school_specific_id__c: "1003"
+          - id: c4
+            isdeleted: false
+            kipp_region_name__c: KIPP Miami
+            school_specific_id__c: "123"
+    expect:
+      rows:
+        - id: c1
+          school_specific_id: 1001
+          is_ktaf_region: true
+        - id: c2
+          school_specific_id: null
+          is_ktaf_region: false
+        - id: c3
+          school_specific_id: null
+          is_ktaf_region: false
+        - id: c4
+          school_specific_id: 8400000123
+          is_ktaf_region: true

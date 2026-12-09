@@ -10,6 +10,7 @@ from cube_validation import decisions, latest, pipeline
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
     ConfigError,
+    ViewConfig,
     comparison_item,
     find_comparison,
     load_view_config,
@@ -384,6 +385,38 @@ def test_fact_dataset_moves_also_facts_with_the_fact(tmp_path):
     )
 
     assert cfg.also_facts == ["zz_a_kipptaf_marts.fct_g"]
+
+
+def test_fact_dataset_leaves_a_kept_also_fact_where_the_file_reads_it(tmp_path):
+    text = EXAMPLE.replace(
+        "time_dimension: attendance_date\n",
+        "time_dimension: attendance_date\n"
+        "also_facts: [kipptaf_marts.fct_g, kipptaf_marts.fct_h]\n",
+    )
+
+    cfg = with_fact_dataset(
+        load_view_config(_write(tmp_path, text)),
+        "zz_a_kipptaf_marts",
+        keep=(t for t in ["fct_h"]),
+    )
+
+    assert cfg.fact == "zz_a_kipptaf_marts.fct_student_attendance_enrollment_daily"
+    assert cfg.also_facts == ["zz_a_kipptaf_marts.fct_g", "kipptaf_marts.fct_h"]
+
+
+@pytest.mark.parametrize(
+    "keep", ["fct_nope", "fct_student_attendance_enrollment_daily"]
+)
+def test_keeping_a_table_that_is_not_an_also_fact_is_refused(tmp_path, keep):
+    text = EXAMPLE.replace(
+        "time_dimension: attendance_date\n",
+        "time_dimension: attendance_date\nalso_facts: [kipptaf_marts.fct_g]\n",
+    )
+
+    with pytest.raises(ConfigError, match=f"{keep} is not one of also_facts"):
+        with_fact_dataset(
+            load_view_config(_write(tmp_path, text)), "zz_a_kipptaf_marts", keep=[keep]
+        )
 
 
 @pytest.mark.parametrize(
@@ -1038,6 +1071,25 @@ def test_tasks_block_values_must_be_links(tmp_path):
     path = _write(tmp_path, EXAMPLE + "tasks:\n  cube_fix: see Asana\n")
 
     with pytest.raises(ConfigError, match=r"tasks\.cube_fix.*https://"):
+        load_view_config(path)
+
+
+def test_asana_dashboard_is_optional(tmp_path):
+    assert load_view_config(_write(tmp_path, EXAMPLE)).asana_dashboard is None
+
+
+@pytest.mark.parametrize("value", ["120987654321", "'120987654321'"])
+def test_asana_dashboard_is_read_as_text(tmp_path, value):
+    path = _write(tmp_path, EXAMPLE + f"asana_dashboard: {value}\n")
+
+    assert load_view_config(path).asana_dashboard == "120987654321"
+
+
+@pytest.mark.parametrize("value", ["see Asana", "'12-34'", "true", "[1]"])
+def test_asana_dashboard_must_be_a_gid(tmp_path, value):
+    path = _write(tmp_path, EXAMPLE + f"asana_dashboard: {value}\n")
+
+    with pytest.raises(ConfigError, match=r"asana_dashboard.*digits"):
         load_view_config(path)
 
 
@@ -1721,3 +1773,25 @@ def test_unpublished_and_published_load(tmp_path):
 def test_unpublished_and_published_refuse_a_non_boolean(tmp_path, old, new, where):
     with pytest.raises(ConfigError, match=rf"{where}: must be bool"):
         load_view_config(_write(tmp_path, FINGERPRINT_FIXTURE.replace(old, new)))
+
+
+def test_key_is_the_file_stem(tmp_path):
+    path = _write(tmp_path, EXAMPLE, name="lit_dashboard.yml")
+
+    cfg = load_view_config(path)
+
+    assert cfg.key == "lit_dashboard"
+    assert cfg.view == "student_attendance_enrollment_daily_view"
+
+
+def test_key_defaults_to_the_view_when_built_directly():
+    cfg = ViewConfig(view="v", fact="f", comparisons=[])
+
+    assert cfg.key == "v"
+
+
+def test_a_file_named_for_its_view_keeps_the_view_as_key(tmp_path):
+    view = "student_attendance_enrollment_daily_view"
+    path = _write(tmp_path, EXAMPLE, name=f"{view}.yml")
+
+    assert load_view_config(path).key == view

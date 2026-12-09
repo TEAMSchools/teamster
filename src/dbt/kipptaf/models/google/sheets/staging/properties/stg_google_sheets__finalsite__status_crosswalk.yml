@@ -19,9 +19,12 @@ models:
       - name: _dagster_partition_key
         data_type: string
         description: >
-          Recruitment cycle the row applies to, entered in the sheet. Must match
-          the Finalsite status report's partition key, which downstream models
-          join on.
+          Recruitment cycle the row applies to, entered in the sheet in the
+          Finalsite status report's partition-key form (e.g. 2026_27). Must name
+          the finalsite_recruitment_year cycle, because
+          test_int_finalsite__status_order_matches_crosswalk_ranking reads only
+          that year's rows. The FRESH models join the crosswalk on
+          enrollment_type and detailed_status, not on this key.
       - name: enrollment_type
         data_type: string
         description: Finalsite enrollment type (new or returning).

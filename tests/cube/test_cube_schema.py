@@ -268,7 +268,16 @@ AI_CONTEXT_MAX = 2000
 
 # (cube, member) -> (dbt model, column). A Cube member that reads one column
 # directly carries the same description as that column in dbt.
-TWINS: dict[tuple[str, str], tuple[str, str]] = {}
+TWINS: dict[tuple[str, str], tuple[str, str]] = {
+    ("student_school_enrollments", "last_enrolled_date"): (
+        "dim_student_enrollments",
+        "last_enrolled_date_key",
+    ),
+    ("student_section_enrollments", "last_enrolled_date"): (
+        "dim_student_section_enrollments",
+        "last_enrolled_date",
+    ),
+}
 
 # "<cube>.<member>" or "<view>" -> phrases that must appear in that member's
 # description or ai_context (case-insensitive, whitespace-collapsed), so a later
@@ -382,7 +391,11 @@ def test_moved_facts_keep_their_key_phrases() -> None:
     assert not missing, "moved facts missing:\n" + "\n".join(missing)
 
 
-_ONE_COLUMN = re.compile(r"^\s*(?:\{CUBE\}\.)?`?(\w+)`?\s*$")
+# A time member reads its date column through CAST(... AS TIMESTAMP).
+_ONE_COLUMN = re.compile(
+    r"^\s*(?:CAST\(\s*)?(?:\{CUBE\}\.)?`?(\w+)`?(?:\s+AS\s+TIMESTAMP\s*\))?\s*$",
+    re.IGNORECASE,
+)
 
 
 def test_twinned_members_match_their_dbt_description() -> None:
@@ -632,7 +645,31 @@ TWINS.update(
                 "academic_subject",
                 "grade_level_tested",
                 "bucket_subject",
+                "category",
             ]
+        },
+        **{
+            (cube, c): ("dim_student_enrollments", c)
+            for cube, cols in [
+                (
+                    "student_latest_enrollments",
+                    [
+                        "student_enrollment_key",
+                        "student_key",
+                        "is_latest_enrollment",
+                    ],
+                ),
+                (
+                    "student_latest_middle_school_enrollments",
+                    [
+                        "student_enrollment_key",
+                        "student_key",
+                        "location_key",
+                        "is_latest_middle_school_enrollment",
+                    ],
+                ),
+            ]
+            for c in cols
         },
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
@@ -687,6 +724,7 @@ TWINS.update(
                 "is_sipps",
                 "is_tutoring",
                 "is_self_contained",
+                "is_out_of_district",
                 "homeroom_name",
                 "homeroom_section_number",
             ]
@@ -712,11 +750,53 @@ TWINS.update(
             "fct_student_attendance_enrollment_daily",
             "n_absent_days_rolling_90",
         ),
+        ("student_assessment_administrations", "academic_year"): (
+            "dim_assessment_administrations",
+            "academic_year",
+        ),
+        ("student_assessment_expectations", "assessment_expectation_key"): (
+            "bridge_assessment_expectations_enrollment_scoped",
+            "assessment_expectation_key",
+        ),
+        **{
+            ("student_assessment_goal_counts", c): ("fct_assessment_goals", c)
+            for c in [
+                "assessment_goal_key",
+                "goal_level",
+                "student_group",
+                "grade_level",
+                "goal_type",
+            ]
+        },
     }
 )
 
 PHRASES.update(
     {
+        # DIBELS Benchmark participation and goals
+        "student_assessment_expectations.round_status": [
+            "The dashboard's Fully Tested instead needs every measure",
+            "Use it to list students",
+        ],
+        "student_assessment_expectations.pct_tested": [
+            "DIBELS % participation",
+            "has not opened yet reads 0%",
+        ],
+        "student_assessment_expectations_view": [
+            "reads all not tested until it opens",
+            "data quality flag",
+            "A scores-side grade drops the students who never tested",
+        ],
+        "student_assessment_goal_counts.sum_students_needed": [
+            "not summed from its schools",
+        ],
+        "student_assessment_goals_view": [
+            "region_name is set on region goals only",
+            "The gap pairs the goal with results from its administration_period",
+            "never add up school goals",
+            "BOY goals are for MOY",
+            "a school-scoped viewer cannot get a region's gap",
+        ],
         # Scores cube dimensions
         "student_assessment_scores.response_type": [
             "not_taken",
@@ -977,3 +1057,70 @@ def test_staff_pii_members_are_only_exposed_behind_staff_pii_groups() -> None:
     assert exposed_somewhere == members, (
         f"registered but exposed by no view: {sorted(members - exposed_somewhere)}"
     )
+
+
+# Refs #6417, #6415: the DDI Suite owner decided unscored assessments do not
+# count, and the goal measures cover internal assessments only.
+@pytest.mark.parametrize(
+    "helper",
+    [
+        "_max_grade_goal_differentiated",
+        "_max_school_goal_differentiated",
+        "_max_region_goal_differentiated",
+        "_sum_proficient_internal",
+        "_count_scored_internal",
+    ],
+)
+def test_goal_helpers_read_scored_internal_rows(helper: str) -> None:
+    """Every goal-measure helper reads only scored internal-assessment rows.
+
+    Goal and rate come from the same rows: count_scored's rows, narrowed to
+    internal assessments. An unscored assessment cannot set the goal, and a
+    state test or vendor diagnostic in the slice moves neither goal nor rate.
+    """
+    members = _members(_cube_docs()["student_assessment_scores"])
+
+    def filter_set(name: str) -> set[str]:
+        return {_norm(f["sql"]) for f in members[name].get("filters", [])}
+
+    scored = filter_set("count_scored")
+    assert "{CUBE}.is_mastery IS NOT NULL" in scored
+    internal = _norm("{student_assessments.is_internal_assessment} IS TRUE")
+    assert filter_set(helper) == scored | {internal}
+
+
+def test_goal_measures_use_internal_rate() -> None:
+    """No goal measure compares its goal with the all-source pct_proficient."""
+    members = _members(_cube_docs()["student_assessment_scores"])
+    goal_measures = [
+        "grade_goal_distance",
+        "school_goal_distance",
+        "region_goal_distance",
+        "grade_goal_status",
+    ]
+    for name in goal_measures:
+        sql = members[name]["sql"]
+        assert "{_pct_proficient_internal}" in sql, name
+        assert "{pct_proficient}" not in sql, name
+
+
+# Refs #6415: the owner's internal-assessment scope applies to every query.
+def test_assessment_view_filters_every_query_to_reporting_scope() -> None:
+    """Every student-group query on the scores view drops out-of-scope rows.
+
+    The scope lives in the row-level filter, not in guidance, so no caller can
+    skip it. test_pre_aggregation_covers_row_level_scoping_members keeps the
+    rollup carrying the member.
+    """
+    path = (
+        CUBE_MODEL_DIR / "views/student_assessments/student_assessment_scores_view.yml"
+    )
+    view = yaml.safe_load(path.read_text())["views"][0]
+    policies = view.get("access_policy", []) or []
+    assert policies, "student_assessment_scores_view has no access_policy"
+    for policy in policies:
+        filters = policy.get("row_level", {}).get("filters", []) or []
+        scope = [f for f in filters if f.get("member") == "is_in_reporting_scope"]
+        assert scope, f"group {policy.get('group')!r} lacks the scope filter"
+        assert scope[0].get("operator") == "equals"
+        assert [str(v).lower() for v in scope[0].get("values", [])] == ["true"]

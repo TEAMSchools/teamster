@@ -54,6 +54,7 @@ nav:
       - SFTP Integration: guides/sftp-integration.md
       - Claude Code & Superpowers: guides/superpowers.md
       - Cube: guides/cube.md
+      - Moving a Dashboard to Cube: guides/cube-dashboard-build.md
       - Cube Validation: guides/cube-validation.md
       - Claude + Cube Connector: guides/claude-cube-connector.md
       - Cube Access - Individual Exceptions:

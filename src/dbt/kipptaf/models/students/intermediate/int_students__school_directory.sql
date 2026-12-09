@@ -11,7 +11,7 @@ with
 
             'sis' as school_source,
 
-        from {{ ref("int_students__student_enrollment_union") }}
+        from {{ ref("int_students__student_enrollments") }}
         -- 999999 is the graduated-students placeholder
         where schoolid != 999999 and grade_level is not null
 

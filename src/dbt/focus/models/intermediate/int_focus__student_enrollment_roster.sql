@@ -1,5 +1,4 @@
 with
-    -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
     enrollment as (
         select
             s.first_name as student_first_name,
@@ -89,6 +88,16 @@ with
         where e.second_school is null
     ),
 
+    -- Ahead of every window function, so no-shows never take a rank or trim a
+    -- real stint.
+    -- DNE: did not enter, a no-show
+    -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
+    stints as (
+        select *,
+        from enrollment
+        where exitcode is distinct from 'DNE' and exitdate >= startdate
+    ),
+
     -- Focus permits two open stints for the same student, year, and start
     -- date. Collapse them to one, ahead of with_flags so rn_year stays
     -- contiguous -- consumers filter on rn_year = 1 and would lose a student
@@ -111,7 +120,7 @@ with
     deduplicate as (
         {{
             dbt_utils.deduplicate(
-                relation="enrollment",
+                relation="stints",
                 partition_by="student_number, academic_year, startdate",
                 order_by="""
                     (schoolid is null) asc,

@@ -11,7 +11,7 @@ import pytest
 from cube_validation import compare, formula, latest, pipeline, report, results
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.bq import JOB_ID, CostCapError
+from cube_validation.bq import JOB_ID, CostCapError, QueryTooLarge
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import ColumnPair, Comparison, RowSpec, ViewConfig
@@ -1849,6 +1849,30 @@ def test_recompose_refuses_when_the_latest_results_moved_on(tmp_path):
         results.recompose(FILED_CFG, cache, run, run_json, cube=_MeasureCube())
 
 
+@pytest.mark.parametrize("recorded", [None, ["m.fct_other"]])
+def test_recompose_keeps_the_runs_recorded_also_facts(tmp_path, recorded):
+    # None: a run saved before runs recorded their also_facts, which stays
+    # unrecorded, so `verdicts` never reads it as the file's production run.
+    cache = tmp_path / "cache"
+    held = _keep_result(cache)
+    run, run_json = _compose(cache, held)
+    data = json.loads(run_json.read_text())
+    data["also_facts"] = recorded
+    run_json.write_text(json.dumps(data))
+    latest.add_formula_check(held, "mastery", _checked())
+
+    again = results.recompose(
+        FILED_CFG,
+        cache,
+        replace(run, also_facts=recorded),
+        run_json,
+        cube=_MeasureCube(),
+    )
+
+    assert again.also_facts == recorded
+    assert json.loads(run_json.read_text())["also_facts"] == recorded
+
+
 # --- planning and running the check in `sort` ---------------------------------
 
 PLANNED = replace(SIDE, confirmed=True, decimals=2)
@@ -2105,6 +2129,42 @@ def test_run_job_falls_back_on_a_bigquery_error_with_its_job_only():
     assert formula.run_job(_job(), DECIMALS, Capped()).not_compared == {
         "a cap stopped it; sort again with a higher --max-usd": [REF]
     }
+
+
+@pytest.mark.parametrize(
+    ("exc", "why"),
+    [
+        (
+            BadRequest(
+                "query is too complex", errors=[{"reason": "resourcesExceeded"}]
+            ),
+            "BigQuery refused it (job ?, resourcesExceeded): the query needs more "
+            "than BigQuery gives one query, such as a model read too many times; "
+            "sorting again will not help",
+        ),
+        (
+            QueryTooLarge(2_000_000),
+            "BigQuery refused it (job ?, queryTooLarge): the SQL passes BigQuery's "
+            "1024K-character query limit; sorting again will not help",
+        ),
+    ],
+)
+def test_a_refusal_retrying_cannot_fix_says_so(exc, why):
+    assert formula.bigquery_refused(exc) == why
+
+
+def test_a_view_hop_read_from_a_with_clause_is_not_compared():
+    hop = formula.Hop("schools", "kipptaf_marts.dim_schools", "LEFT JOIN", "TRUE")
+    sql = (
+        "WITH `__as_of__kipptaf_marts__dim_schools` AS (select 1 as a)\n"
+        "select * from f LEFT JOIN `__as_of__kipptaf_marts__dim_schools` "
+        "AS `schools` ON TRUE"
+    )
+
+    with pytest.raises(formula.NotCompared, match="in a form the rewrite does not"):
+        formula.path_joins(
+            formula.Grain("kipptaf_marts.fct_f", "f", (("schools", "a"),), (hop,)), sql
+        )
 
 
 def test_run_job_falls_back_when_its_warehouse_fails_outside_bigquery(capsys):

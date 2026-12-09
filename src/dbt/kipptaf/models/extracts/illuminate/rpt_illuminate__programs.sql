@@ -16,7 +16,7 @@ select
     null as `09 Eligibility End Date`,
 
     entrydate as `10 Program Start Date`,
-    exitdate as `11 Program End Date`,
+    last_enrolled_date as `11 Program End Date`,
 
     concat(academic_year, '-', academic_year + 1) as `12 Academic Year`,
 
@@ -52,7 +52,7 @@ select
     null as `09 Eligibility End Date`,
 
     entrydate as `10 Program Start Date`,
-    exitdate as `11 Program End Date`,
+    last_enrolled_date as `11 Program End Date`,
 
     concat(academic_year, '-', academic_year + 1) as `12 Academic Year`,
 
@@ -106,7 +106,7 @@ select
     null as `09 Eligibility End Date`,
 
     entrydate as `10 Program Start Date`,
-    exitdate as `11 Program End Date`,
+    last_enrolled_date as `11 Program End Date`,
 
     concat(academic_year, '-', academic_year + 1) as `12 Academic Year`,
 
@@ -141,7 +141,7 @@ select
     null as `09 Eligibility End Date`,
 
     entrydate as `10 Program Start Date`,
-    exitdate as `11 Program End Date`,
+    last_enrolled_date as `11 Program End Date`,
 
     concat(academic_year, '-', academic_year + 1) as `12 Academic Year`,
 

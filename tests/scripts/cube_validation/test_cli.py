@@ -36,7 +36,12 @@ from cube_validation import (
 from cube_validation.bq import CostCapError, Warehouse
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.config import ColumnPair, Comparison, load_view_config
+from cube_validation.config import (
+    ColumnPair,
+    Comparison,
+    ViewConfig,
+    load_view_config,
+)
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.cube_client import Compiled, CubeError
@@ -427,10 +432,10 @@ def fakes(monkeypatch, tmp_path):
     return deps
 
 
-def _file(tmp_path, text=YML):
+def _file(tmp_path, text=YML, name="v"):
     """Write a validation file, filling in each comparison's real probe
     fingerprint."""
-    path = tmp_path / "v.yml"
+    path = tmp_path / f"{name}.yml"
     path.write_text(text)
     if "PROBE_FP" in text:
         cfg = load_view_config(path)
@@ -444,6 +449,21 @@ def _file(tmp_path, text=YML):
         ]
         path.write_text("\n  - id: ".join([head, *entries]))
     return path
+
+
+def test_two_files_on_one_view_keep_their_own_runs(fakes, tmp_path):
+    a = _file(tmp_path, name="ddi_suite")
+    b = _file(tmp_path, name="lit_dashboard")
+    assert cli.main(["compare", str(a)]) == 0
+    assert cli.main(["compare", str(b)]) == 0
+    assert list((tmp_path / "cache" / "ddi_suite").glob("*/run.json"))
+    assert list((tmp_path / "cache" / "lit_dashboard").glob("*/run.json"))
+    assert not (tmp_path / "cache" / "v").exists()
+
+
+def test_a_file_named_for_its_view_keeps_its_run_under_the_view(fakes, tmp_path):
+    assert cli.main(["compare", str(_file(tmp_path))]) == 0
+    assert _latest_run(tmp_path).parent.parent.name == "v"
 
 
 def _first(pattern, text):
@@ -548,7 +568,7 @@ def test_compare_saves_each_comparison_s_unmatched_rows_to_a_labelled_table(
 
 def _four(tmp_path):
     """The view file with its comparison repeated as `ada-region-1` to `-4`."""
-    head, rest = YML.split("  - id: ada-region\n", 1)
+    head, rest = DEFINED.split("  - id: ada-region\n", 1)
     blocks = "".join(f"  - id: ada-region-{i}\n" + rest for i in range(1, 5))
     return _file(tmp_path, head + blocks)
 
@@ -1466,6 +1486,33 @@ def test_a_failed_dry_run_skips_only_its_comparison(fakes, tmp_path, capsys):
     assert [s["comparison"] for s in saved["skipped"]] == ["c2"]
 
 
+def test_a_dry_run_too_long_for_bigquery_says_so(fakes, tmp_path, capsys):
+    path = _two(tmp_path, _reads_membership)
+    assert cli.main(["compare", str(path)]) == 0
+    fakes.bq.build = LATER
+    capsys.readouterr()
+    query = fakes.bq.query
+
+    def refusing(sql, job_config=None):
+        if "`v__membership_value`" in sql and job_config and job_config.dry_run:
+            raise BadRequest(
+                "The query is too large (1616.97K characters, 607201 characters "
+                "over the limit).",
+                errors=[{"reason": "invalid"}],
+            )
+        return query(sql, job_config)
+
+    fakes.bq.query = refusing
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+
+    assert (
+        "Skipping c2: its dry run failed in BigQuery (job ?, queryTooLarge): the "
+        "SQL passes BigQuery's 1024K-character query limit; comparing it again "
+        "will not help."
+    ) in capsys.readouterr().out
+
+
 def _says_nothing_of_c2(out, tmp_path):
     """No uncoverable-cells line for skipped `c2`, but its totals line stays,
     printed and in run.json: the latest result it keeps has the same gap."""
@@ -1888,7 +1935,7 @@ def test_sort_neither_checks_nor_traces_a_skipped_comparison_s_groups(
     monkeypatch.setattr(trace, "check_ready", ready)
     monkeypatch.setattr(trace, "trace_run", traced)
 
-    assert cli.main(["sort", str(path), "--no-explanations"]) == 0
+    assert cli.main(["sort", str(path), "--no-explanations", "--trace"]) == 0
 
     keys = {
         cid: {trace.item_key(g) for g in run.applied.open if g.comparison_id == cid}
@@ -1917,7 +1964,7 @@ def test_sort_gives_the_explanations_and_the_trace_one_ticker(
     monkeypatch.setattr(explain, "run_stored", stored)
     monkeypatch.setattr(trace, "trace_run", traced)
 
-    assert cli.main(["sort", str(path)]) == 0
+    assert cli.main(["sort", str(path), "--trace"]) == 0
 
     assert len(seen) == 2 and seen[0] is seen[1]
     assert isinstance(seen[0], report.Ticker)
@@ -2390,6 +2437,37 @@ def test_fact_dataset_outside_allowed_names_is_refused(
     assert fakes.bq.ran == []
     assert fakes.cube.compiled_queries == []
     assert fakes.signed_in == 0
+
+
+@pytest.mark.parametrize(
+    ("command", "extra"),
+    [
+        ("compare", []),
+        ("rebuild-sheet", ["--comparison", "ada-region"]),
+        ("sort", []),
+        ("explain", ["--comparison", "ada-region", "--bucket", "cube_only"]),
+    ],
+)
+def test_keep_also_fact_without_fact_dataset_is_a_usage_error(
+    fakes, tmp_path, capsys, command, extra
+):
+    argv = [command, str(_file(tmp_path)), *extra]
+
+    code = cli.main([*argv, "--keep-also-fact", "fct_g"])
+
+    assert code == 2
+    assert "--keep-also-fact needs --fact-dataset" in capsys.readouterr().err
+    assert fakes.bq.ran == []
+
+
+def test_keep_also_fact_naming_no_also_fact_is_refused(fakes, tmp_path, capsys):
+    argv = ["compare", str(_file(tmp_path)), "--fact-dataset", "zz_a_kipptaf_marts"]
+
+    code = cli.main([*argv, "--keep-also-fact", "fct_g"])
+
+    assert code == 1
+    assert "fct_g is not one of also_facts" in capsys.readouterr().err
+    assert fakes.bq.ran == []
 
 
 def test_compare_without_the_flag_uses_the_files_fact_as_written(
@@ -3224,6 +3302,37 @@ def test_ask_owner_carries_sort_evidence_in_its_json(fakes, tmp_path, capsys):
     assert '"stub"' not in out + block
 
 
+def test_a_renamed_file_s_moved_runs_read_as_its_new_name(fakes, tmp_path, capsys):
+    # Runs saved under `v.yml` keep no key in run.json; the folder they moved to
+    # names them after the rename.
+    assert cli.main(["compare", str(_file(tmp_path, DEFINED))]) == 0
+    old = _with_decision(_saved_fingerprints(tmp_path), tmp_path, text=DEFINED)
+    assert cli.main(["compare", str(old), "--all"]) == 0
+    _write_sorted_everywhere(tmp_path, [_sorted_item("the fact drops them")])
+    assert all(
+        "key" not in json.loads(p.read_text())
+        for p in (tmp_path / "cache" / "v").glob("*/run.json")
+    )
+    capsys.readouterr()
+    assert cli.main(["ask-owner", str(old), "--domain", "Registrar"]) == 0
+    before = capsys.readouterr().out
+    (asked,) = json.loads((tmp_path / "reviews" / "v.json").read_text())
+    assert asked["definitions"]["dashboard"] and asked["definitions"]["cube"]
+
+    path = tmp_path / "k.yml"
+    old.rename(path)
+    (tmp_path / "cache" / "v").rename(tmp_path / "cache" / "k")
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    # The same review: definitions, hand checks and notes all carried over.
+    assert capsys.readouterr().out == before.replace("v.json", "k.json")
+    assert json.loads((tmp_path / "reviews" / "k.json").read_text()) == [asked]
+    # Re-applying rewrites the moved run in its new folder.
+    assert cli.main(["reapply", str(path)]) == 0
+    assert not (tmp_path / "cache" / "v").exists()
+
+
 def test_ask_owner_quotes_the_masked_copy_of_exact_sort_evidence(
     fakes, tmp_path, capsys
 ):
@@ -3395,8 +3504,11 @@ def test_a_sort_saved_as_triage_json_is_refused_until_sort_runs_again(
 def test_ask_owner_leaves_no_stale_open_items_file_when_nothing_is_open(
     fakes, tmp_path, capsys, stale
 ):
-    path = _file(tmp_path)
-    assert cli.main(["compare", str(path)]) == 0
+    assert cli.main(["compare", str(_file(tmp_path))]) == 0
+    # Decided, so nothing is open: an explained group with no decision is
+    # still with the analyst.
+    path = _with_decision(_saved_fingerprints(tmp_path), tmp_path)
+    assert cli.main(["compare", str(path), "--all"]) == 0
     _write_sorted_everywhere(tmp_path, [_sorted_item("e")])
     old = tmp_path / "reviews" / "v-still-with-analyst.md"
     if stale:
@@ -3414,6 +3526,20 @@ def test_ask_owner_leaves_no_stale_open_items_file_when_nothing_is_open(
         )
     else:
         assert not old.exists()
+
+
+def test_ask_owner_counts_an_explained_cause_with_no_decision(fakes, tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _write_sorted_everywhere(tmp_path, [_sorted_item("e")])
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    body = capsys.readouterr().out
+    assert "Q1." not in body
+    section = body.split("## Still with the analyst", 1)[1]
+    assert "- `ada-region` in `v` (dashboard_only, explained, not decided): " in section
 
 
 def test_ask_owner_lists_items_in_investigate_still_with_the_analyst(
@@ -5289,7 +5415,7 @@ def test_sort_explains_first_and_traces_only_what_no_explanation_explains(
     monkeypatch.setattr(trace, "trace_run", traced)
     monkeypatch.setattr(trace, "check_ready", lambda *a, **k: order.append("ready"))
 
-    assert cli.main(["sort", str(path)]) == 0
+    assert cli.main(["sort", str(path), "--trace"]) == 0
 
     # The trace's own refusals come before any explanation spends.
     assert order == ["ready", "explanations", "trace"]
@@ -5467,7 +5593,19 @@ def test_sort_no_trace_skips_the_trace(fakes, tmp_path, capsys, monkeypatch):
     assert group["evidence"][0] == sort.NOT_TRACED
 
 
-def test_sort_traces_the_rows_by_default(fakes, tmp_path, capsys, monkeypatch):
+@pytest.mark.parametrize("flags", [[], ["--no-trace"]])
+def test_sort_traces_nothing_without_trace(fakes, tmp_path, monkeypatch, flags):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    monkeypatch.setattr(trace, "trace_run", lambda *a, **k: pytest.fail("traced"))
+    monkeypatch.setattr(
+        trace, "check_ready", lambda *a, **k: pytest.fail("read the manifest")
+    )
+
+    assert cli.main(["sort", str(path), *flags]) == 0
+
+
+def test_sort_traces_the_rows_with_trace(fakes, tmp_path, capsys, monkeypatch):
     path = _file(tmp_path)
     assert cli.main(["compare", str(path)]) == 0
     (saved,) = (tmp_path / "cache" / "v").glob("*/run.json")
@@ -5495,6 +5633,7 @@ def test_sort_traces_the_rows_by_default(fakes, tmp_path, capsys, monkeypatch):
         cli.main(
             [
                 "sort",
+                "--trace",
                 str(path),
                 "--manifest",
                 str(manifest),
@@ -5561,7 +5700,7 @@ def test_sort_writes_its_batch_when_the_trace_stops(
         lambda *a, **k: trace.TraceResult({trace.item_key(open_group): stopped}),
     )
 
-    assert cli.main(["sort", str(path)]) == 0
+    assert cli.main(["sort", str(path), "--trace"]) == 0
 
     items = json.loads((saved.parent / "sort.json").read_text())["items"]
     (group,) = [i for i in items if i["kind"] == "group"]
@@ -6579,6 +6718,38 @@ def test_decide_closes_a_whole_comparison_and_ask_owner_lists_it(
     assert MIAMI not in body
 
 
+@pytest.mark.parametrize("changed", [False, True])
+def test_ask_owner_lists_a_comparison_decided_whole_only_once_its_entry_changed(
+    fakes, tmp_path, capsys, changed
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _write_sorted_everywhere(tmp_path, [_sorted_item("e", "investigate")])
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, [WHOLE_ENTRY]))]) == 0
+    # Waiting either way: the sort found its result stale.
+    (sort_json,) = (tmp_path / "cache" / "v").glob("*/sort.json")
+    loaded = json.loads(sort_json.read_text())
+    sort_json.write_text(json.dumps({**loaded, "stale": {"ada-region": "stale"}}))
+    if changed:  # after the run, so the decision's fingerprints still hold
+        text = path.read_text()
+        path.write_text(
+            text.replace("cells: 2\n", "cells: 2\n      totals_skipped: 25\n")
+        )
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    body = capsys.readouterr().out
+    if changed:
+        still = _section(body, "## Still with the analyst", "## Notes")
+        assert "`ada-region` in `v`: stale" in still
+        notes = body.split("## Notes", 1)[1]
+        assert "`ada-region` in `v`: total rows not checked: 25 rows" in notes
+    else:
+        assert "## Still with the analyst" not in body
+        assert "(nothing left to explain)" in body
+
+
 def test_decide_refuses_a_whole_comparison_disagreeing_with_a_cause_decision(
     fakes, tmp_path, capsys
 ):
@@ -7170,7 +7341,7 @@ def test_a_trace_refusal_comes_before_any_explanation_runs(
         explain, "run_stored", lambda *a, **k: pytest.fail("an explanation ran first")
     )
 
-    assert cli.main(["sort", str(path)]) == 1
+    assert cli.main(["sort", str(path), "--trace"]) == 1
     assert "no dbt manifest" in capsys.readouterr().err
 
 
@@ -7246,3 +7417,187 @@ def test_skip_lines_never_end_in_a_doubled_period(capsys):
     compare._say_skips([pipeline.Skip("a", "why.")])
 
     assert capsys.readouterr().out == "Skipping a: why.\n"
+
+
+def test_review_of_one_dashboards_two_files_is_named_for_the_dashboard(tmp_path):
+    files = [
+        tmp_path / "lit_dashboard__expectations.yml",
+        tmp_path / "lit_dashboard__goals.yml",
+    ]
+    cfgs = [
+        ViewConfig(
+            view="a", fact="f", comparisons=[], key="lit_dashboard__expectations"
+        ),
+        ViewConfig(view="b", fact="f", comparisons=[], key="lit_dashboard__goals"),
+    ]
+
+    assert review.review_file(files, cfgs, "Assessments").name == "lit_dashboard.json"
+
+
+def test_review_across_two_dashboards_falls_back_to_the_domain(tmp_path):
+    files = [tmp_path / "ddi_suite.yml", tmp_path / "lit_dashboard.yml"]
+    cfgs = [
+        ViewConfig(view="v", fact="f", comparisons=[], key="ddi_suite"),
+        ViewConfig(view="v", fact="f", comparisons=[], key="lit_dashboard"),
+    ]
+
+    assert review.review_file(files, cfgs, "Assessments").name == "assessments.json"
+
+
+def test_a_single_file_review_is_named_for_its_key_not_its_view(tmp_path):
+    cfg = ViewConfig(view="v", fact="f", comparisons=[], key="lit_dashboard__goals")
+
+    path = review.review_file(
+        [tmp_path / "lit_dashboard__goals.yml"], [cfg], "Assessments"
+    )
+
+    assert path.name == "lit_dashboard__goals.json"
+
+
+def test_ask_owner_names_the_view_not_the_file_in_its_notes(fakes, tmp_path, capsys):
+    path = _file(tmp_path, name="ddi_suite")
+    assert cli.main(["compare", str(path)]) == 0
+    for run_json in (tmp_path / "cache" / "ddi_suite").glob("*/run.json"):
+        _write_sorted(run_json, [_sorted_item("e")])
+        sort_file = run_json.parent / "sort.json"
+        loaded = json.loads(sort_file.read_text())
+        loaded["formulas_not_compared"] = {"ada-region": {"no rows both sides hold": 3}}
+        sort_file.write_text(json.dumps(loaded))
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    body = capsys.readouterr().out
+    assert "- `ada-region` in `v`: formulas not compared" in body
+    assert "in `ddi_suite`" not in body
+
+
+def _decisions_for(fp, why):
+    """`c1` for the domain owner and `c2` as a Cube fix; `why` is the file's
+    own wording, free of its key."""
+    return "decisions:\n" + "".join(
+        f"""\
+  - id: {cid}-{call}
+    comparison: {cid}
+    group: {{ column: regions_region_name, values: [Miami] }}
+    call: {call}
+    reason: {why} keeps the Miami rows of {cid}.
+    task: https://github.com/example/issues/{n}
+    fingerprints: {{ cube: {fp["cube"]}, dashboard: {fp["dashboard"]} }}
+"""
+        for n, (cid, call) in enumerate(
+            [("c1", "domain_owner"), ("c2", "fix_cube")], start=1
+        )
+    )
+
+
+WHY = {"ddi_suite": "The DDI suite", "lit_dashboard": "The literacy dashboard"}
+
+
+def _of_key(tmp_path, key):
+    (run_json,) = (tmp_path / "cache" / key).glob("*/run.json")
+    return run_json
+
+
+def test_two_files_on_one_view_keep_their_state_apart_through_the_whole_cycle(
+    fakes, tmp_path, monkeypatch, capsys
+):
+    head, rest = DEFINED.split("  - id: ada-region\n", 1)
+    text = head + f"  - id: c1\n{rest}  - id: c2\n{rest}"
+    keys = ("ddi_suite", "lit_dashboard")
+    for key in keys:
+        assert cli.main(["compare", str(_file(tmp_path, text, key))]) == 0
+    fp = json.loads(_of_key(tmp_path, "ddi_suite").read_text())["fingerprints"]["c1"]
+
+    # One hand-written explanation, for ddi_suite's c1 only.
+    stored_sql = tmp_path / "explanations" / "ddi_suite" / "c1__dashboard_only.sql"
+    stored_sql.parent.mkdir(parents=True)
+    stored_sql.write_text(EXPLANATION_TEXT)
+    folders = []
+
+    def stored(cfg, run_, d, **k):
+        folders.append(d)
+        if not (d / stored_sql.name).exists():
+            return []
+        items = explain._bucket_items(run_, "c1", "dashboard_only")
+        found = {i: explain.Outcome(g.n_rows, Counter({"x": g.n_rows}))
+                 for i, g in items}  # fmt: skip
+        explanation = explain.Explanation(
+            d / stored_sql.name, "c1", "dashboard_only",
+            {"x": ("dashboard", "x")}, "SELECT 1",
+        )  # fmt: skip
+        return [explain.Ran(explanation, items, found)]
+
+    monkeypatch.setattr(explain, "run_stored", stored)
+    paths = {k: tmp_path / f"{k}.yml" for k in keys}
+    for key in keys:
+        assert cli.main(["sort", str(paths[key]), "--no-trace"]) == 0
+    assert folders == [tmp_path / "explanations" / key for key in keys]
+
+    # The cache holds one folder per file; nothing is kept under the view.
+    for key in keys:
+        saved = json.loads(_of_key(tmp_path, key).read_text())
+        assert saved["key"] == key
+        assert results._run_from_json(saved).key == key
+        assert list((tmp_path / "cache" / key / "latest").glob("*"))
+        assert (_of_key(tmp_path, key).parent / "sort.json").exists()
+    assert not (tmp_path / "cache" / "v").exists()
+
+    def explained(key):
+        loaded = json.loads((_of_key(tmp_path, key).parent / "sort.json").read_text())
+        return [i["explanation"] for i in loaded["items"] if i.get("explanation")]
+
+    assert [e["path"] for e in explained("ddi_suite")] == [
+        "explanations/ddi_suite/c1__dashboard_only.sql"
+    ]
+    assert explained("lit_dashboard") == []
+
+    # Each file decides its own groups: c1 for the owner, c2 as a Cube fix.
+    for key in keys:
+        paths[key] = _file(tmp_path, text + _decisions_for(fp, WHY[key]), key)
+        assert cli.main(["compare", str(paths[key]), "--all"]) == 0
+        assert cli.main(["sort", str(paths[key]), "--no-trace"]) == 0
+    capsys.readouterr()
+
+    for key in keys:
+        assert cli.main(["ask-owner", str(paths[key]), "--domain", "Assessments"]) == 0
+        body = capsys.readouterr().out
+        review_json = tmp_path / "reviews" / f"{key}.json"
+        questions = json.loads(review_json.read_text())
+        # The owner reads the view's name, never the file's.
+        assert {v for q in questions for v in q["views"]} == {"v"}
+        sides = [
+            t for q in questions for lines in q["definitions"].values() for t in lines
+        ]
+        assert sides and all("in `v`:" in t for t in sides)
+        views = [c["view"] for q in questions for c in q["hand_checks"] if "view" in c]
+        assert views and set(views) == {"v"}
+        assert f"`{key}`" not in body and key not in review_json.read_text()
+
+    # Each file's review is its own; neither reads the view's folder.
+    reviews = [(tmp_path / "reviews" / f"{key}.json").read_text() for key in keys]
+    assert reviews[0] != reviews[1]
+    assert not (tmp_path / "cache" / "v").exists()
+
+    # Reviewed together, each file's decided group is its own line.
+    capsys.readouterr()
+    assert (
+        cli.main(["ask-owner", *map(str, paths.values()), "--domain", "Assessments"])
+        == 0
+    )
+    also = (
+        capsys.readouterr().out.split("Also decided", 1)[1].split("Definitions", 1)[0]
+    )
+    lines = [line for line in also.splitlines() if "`fix_cube`" in line]
+    assert len(lines) == 2
+    assert [WHY[key] in line for line, key in zip(lines, keys, strict=True)] == [
+        True,
+        True,
+    ]
+
+    # Every saved unmatched-rows table is named, and labelled, for its file.
+    assert fakes.bq.saved
+    for table, labels in fakes.bq.saved.items():
+        name = table.rsplit(".", 1)[-1]
+        assert name.startswith(tuple(f"{key}__" for key in keys))
+        assert name.startswith(f"{labels['validation_file']}__")

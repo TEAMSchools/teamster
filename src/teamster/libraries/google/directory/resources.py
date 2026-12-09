@@ -1,7 +1,5 @@
 import time
-from collections import defaultdict
-from collections.abc import Callable, Iterator
-from itertools import zip_longest
+from collections.abc import Callable
 
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
 from dagster._utils.backoff import backoff, exponential_delay_generator
@@ -82,44 +80,6 @@ def _retryable_execute(request) -> Callable[[], dict]:
     return execute
 
 
-def _batch_by_distinct_org_unit(
-    role_assignments: list[dict], size: int
-) -> Iterator[list[dict]]:
-    """Yield batches in which no two role assignments share an ``orgUnitId``.
-
-    The Directory API serializes writes against a single org unit, so two
-    inserts scoped to the same org unit inside one ``BatchHttpRequest`` race each
-    other and one comes back ``409 Conflicting requests. Please try again``.
-    Dealing at most one item per org unit into each batch removes that
-    contention: batches execute sequentially, so no two writes to the same org
-    unit are ever in flight together.
-
-    A batch therefore holds at most ``size`` items AND at most one per distinct
-    org unit, so a payload targeting few org units yields more, smaller batches:
-    the batch count equals the largest single org unit's row count. An item
-    without an ``orgUnitId`` (a customer-scoped assignment) is keyed on its
-    position instead, so those still pack to ``size``.
-
-    Args:
-        role_assignments: Role assignment resource dicts.
-        size: Maximum items per batch.
-
-    Yields:
-        Batches of role assignment dicts, preserving input order within each
-        org unit.
-    """
-    by_org_unit = defaultdict[str | int, list[dict]](list)
-
-    for i, role_assignment in enumerate(role_assignments):
-        by_org_unit[role_assignment.get("orgUnitId") or i].append(role_assignment)
-
-    # One "round" takes at most one item per org unit, so a round already
-    # satisfies the distinctness rule; chunk() only caps it at ``size`` for the
-    # case where the org units outnumber a single batch.
-    for round_ in zip_longest(*by_org_unit.values()):
-        yield from chunk(obj=[item for item in round_ if item is not None], size=size)
-
-
 def _user_error(user: dict, exception: Exception) -> dict:
     """Redacted per-user error: primaryEmail plus the API message, never the payload."""
     return {"primaryEmail": user["primaryEmail"], "error": str(exception)}
@@ -128,9 +88,10 @@ def _user_error(user: dict, exception: Exception) -> dict:
 class GoogleDirectoryResource(ConfigurableResource):
     """Google Admin SDK Directory API resource.
 
-    Authenticates via service account with domain-wide delegation or Workload
-    Identity on GCE. Wraps the Admin SDK Directory API v1 with paginated list
-    helpers and batch mutation methods.
+    Authenticates as the service account itself, from a key file or Workload
+    Identity, with no domain-wide delegation: the service account holds its own
+    Workspace admin roles, so it cannot act as any other user. Wraps the Admin
+    SDK Directory API v1 with paginated list helpers and batch mutation methods.
 
     Attributes:
         customer_id: Google Workspace customer ID (use ``"my_customer"`` for
@@ -140,8 +101,6 @@ class GoogleDirectoryResource(ConfigurableResource):
         scopes: OAuth 2.0 scopes requested during authentication.
         service_account_file_path: Path to a service account JSON key file.
             If ``None``, Workload Identity (GCE/Cloud Run) is used instead.
-        delegated_account: Email of the Google Workspace admin to impersonate
-            via domain-wide delegation.
     """
 
     customer_id: str
@@ -152,11 +111,12 @@ class GoogleDirectoryResource(ConfigurableResource):
         "https://www.googleapis.com/auth/admin.directory.group",
         "https://www.googleapis.com/auth/admin.directory.rolemanagement",
         "https://www.googleapis.com/auth/admin.directory.orgunit",
+        "https://www.googleapis.com/auth/cloud-identity.groups",
     ]
     service_account_file_path: str | None = None
-    delegated_account: str | None = None
 
     _resource: discovery.Resource = PrivateAttr()
+    _identity: discovery.Resource = PrivateAttr()
     _log: DagsterLogManager = PrivateAttr()
     _exceptions: list[tuple] = PrivateAttr(default_factory=list)
 
@@ -166,10 +126,10 @@ class GoogleDirectoryResource(ConfigurableResource):
         Selects one of two credential paths based on ``service_account_file_path``:
 
         - **Service account key file** (local dev): loads credentials from the
-          JSON key file and impersonates ``delegated_account``.
+          JSON key file.
         - **Workload Identity** (GCE/Cloud Run): uses the instance's default
-          service account with IAM-based signing to obtain impersonated
-          credentials without a key file on disk.
+          service account with IAM-based signing to obtain scoped credentials
+          without a key file on disk.
 
         Args:
             context: Dagster resource init context; provides the logger.
@@ -180,10 +140,6 @@ class GoogleDirectoryResource(ConfigurableResource):
             credentials, _ = load_credentials_from_file(
                 filename=self.service_account_file_path, scopes=self.scopes
             )
-
-            credentials = check.inst(
-                credentials, service_account.Credentials
-            ).with_subject(self.delegated_account)
         else:
             # https://stackoverflow.com/a/57092533
             # https://github.com/GoogleCloudPlatform/professional-services/tree/main/examples/gce-to-adminsdk
@@ -208,13 +164,17 @@ class GoogleDirectoryResource(ConfigurableResource):
                 # trunk-ignore(bandit/B106)
                 token_uri="https://accounts.google.com/o/oauth2/token",
                 scopes=self.scopes,
-                subject=self.delegated_account,
             )
 
         self._resource = discovery.build(
             serviceName="admin",
             version=f"directory_{self.version}",
             credentials=credentials,
+        )
+        # Group memberships go through Cloud Identity: the service account is a
+        # Manager of the groups it fills, so it needs no Groups admin privilege.
+        self._identity = discovery.build(
+            serviceName="cloudidentity", version="v1", credentials=credentials
         )
 
     def _list(self, api_name: str, **kwargs) -> list[dict]:
@@ -400,55 +360,48 @@ class GoogleDirectoryResource(ConfigurableResource):
         """
         return self._list(api_name="members", groupKey=group_key, **kwargs)
 
-    def list_roles(self, **kwargs) -> list[dict]:
-        """Retrieves a paginated list of all the roles in a domain.
+    def list_group_memberships(self, group_key: str) -> list[dict]:
+        """List every membership of a group through the Cloud Identity Groups API.
 
-        [API reference](https://developers.google.com/admin-sdk/directory/reference/rest/v1/roles/list)
+        Uses Cloud Identity rather than Directory ``members.list`` because the
+        service account is a Manager of the group, not a Groups admin.
 
-        Args:
-            **kwargs: Forwarded to ``_list``. ``customer`` defaults to
-                ``self.customer_id``. Page size defaults to 100 (API maximum).
-
-        Returns:
-            List of role resource dicts.
-
-        Raises:
-            HttpError: If all retry attempts are exhausted.
-        """
-        customer = kwargs.pop("customer", self.customer_id)
-        max_results = kwargs.pop("max_results", 100)
-        return self._list(
-            api_name="roles",
-            customer=customer,
-            max_results=max_results,
-            response_data_key="items",
-            **kwargs,
-        )
-
-    def list_role_assignments(self, **kwargs) -> list[dict]:
-        """Retrieves a paginated list of all role assignments.
-
-        [API reference](https://developers.google.com/admin-sdk/directory/reference/rest/v1/roleAssignments/list)
+        https://cloud.google.com/identity/docs/reference/rest/v1/groups.memberships/list
 
         Args:
-            **kwargs: Forwarded to ``_list``. ``customer`` defaults to
-                ``self.customer_id``. Page size defaults to 200.
+            group_key: Group email address.
 
         Returns:
-            List of role assignment resource dicts.
+            Membership dicts with ``name``, ``preferredMemberKey``, and
+            ``roles``.
 
         Raises:
-            HttpError: If all retry attempts are exhausted.
+            HttpError: If the group lookup or a page fails after retries.
         """
-        customer = kwargs.pop("customer", self.customer_id)
-        max_results = kwargs.pop("max_results", 200)
-        return self._list(
-            api_name="roleAssignments",
-            customer=customer,
-            max_results=max_results,
-            response_data_key="items",
-            **kwargs,
-        )
+        parent = _backoff(
+            _retryable_execute(
+                # trunk-ignore(pyright/reportAttributeAccessIssue)
+                self._identity.groups().lookup(groupKey_id=group_key)
+            )
+        )["name"]
+
+        memberships: list[dict] = []
+        page_token = None
+
+        while True:
+            response = _backoff(
+                _retryable_execute(
+                    # trunk-ignore(pyright/reportAttributeAccessIssue)
+                    self._identity.groups()
+                    .memberships()
+                    .list(parent=parent, pageSize=200, pageToken=page_token)
+                )
+            )
+            memberships.extend(response.get("memberships", []))
+            page_token = response.get("nextPageToken")
+
+            if not page_token:
+                return memberships
 
     def insert_user(self, body: dict) -> dict:
         """Creates a user.
@@ -517,6 +470,7 @@ class GoogleDirectoryResource(ConfigurableResource):
         self,
         items: list[dict],
         request_factory: Callable[[dict], object],
+        service: discovery.Resource | None = None,
     ) -> list[tuple[dict, Exception]]:
         """Execute one batch, retrying only sub-requests that fail transiently.
 
@@ -532,6 +486,8 @@ class GoogleDirectoryResource(ConfigurableResource):
         Args:
             items: Resource dicts for the batch.
             request_factory: Builds the API request object for a single item.
+            service: Root API client that builds the batch; it must be the
+                client the requests come from. Defaults to the Directory client.
 
         Returns:
             ``(item, exception)`` for each sub-request that ultimately failed —
@@ -545,7 +501,7 @@ class GoogleDirectoryResource(ConfigurableResource):
             self._exceptions = []
 
             # trunk-ignore(pyright/reportAttributeAccessIssue)
-            batch_request = self._resource.new_batch_http_request(
+            batch_request = (service or self._resource).new_batch_http_request(
                 callback=self.callback
             )
 
@@ -587,8 +543,8 @@ class GoogleDirectoryResource(ConfigurableResource):
         each individual sub-request within it — is retried on transient errors
         (5xx, 429) with backoff.
 
-        Like :meth:`batch_update_users`, and unlike ``batch_insert_members`` /
-        ``batch_insert_role_assignments`` (which return error strings), this
+        Like :meth:`batch_update_users`, and unlike ``batch_insert_members``
+        (which returns error strings), this
         returns structured per-user errors. Callers use the returned emails to
         skip follow-on group membership for users that were not created (see
         ``members_for_created_users``), and the structured form keeps the create
@@ -694,17 +650,40 @@ class GoogleDirectoryResource(ConfigurableResource):
     def batch_insert_members(self, members: list[dict]) -> list[str]:
         """Add multiple members to groups in batches of 40.
 
-        Each batch — and each individual sub-request within it — is retried on
-        transient errors (5xx, 429) with backoff.
+        Calls the Cloud Identity Groups API (``groups.memberships.create``), not
+        the Directory API, so the service account needs only to be a Manager of
+        each group, not a Groups admin privilege. Each group's resource name is
+        looked up once by email first. Each batch — and each individual
+        sub-request within it — is retried on transient errors (5xx, 429) with
+        backoff.
+
+        https://cloud.google.com/identity/docs/reference/rest/v1/groups.memberships/create
 
         Args:
             members: Member resource dicts; each must include ``groupKey`` and
                 ``email``.
 
         Returns:
-            Error strings for any failed requests.
+            Error strings for any failed requests, including every member of a
+            group whose lookup failed.
         """
         exceptions = []
+        group_names = {}
+
+        for group_key in {m["groupKey"] for m in members}:
+            try:
+                group_names[group_key] = _backoff(
+                    _retryable_execute(
+                        # trunk-ignore(pyright/reportAttributeAccessIssue)
+                        self._identity.groups().lookup(groupKey_id=group_key)
+                    )
+                )["name"]
+            except errors.HttpError as e:
+                exceptions.extend(
+                    f"{m} {e}" for m in members if m["groupKey"] == group_key
+                )
+
+        members = [m for m in members if m["groupKey"] in group_names]
 
         # Queries per minute per user == 2400 (40/sec)
         batches = list(chunk(obj=members, size=40))
@@ -716,10 +695,17 @@ class GoogleDirectoryResource(ConfigurableResource):
                 items=batch,
                 request_factory=lambda member: (
                     # trunk-ignore(pyright/reportAttributeAccessIssue)
-                    self._resource.members().insert(
-                        groupKey=member["groupKey"], body=member
+                    self._identity.groups()
+                    .memberships()
+                    .create(
+                        parent=group_names[member["groupKey"]],
+                        body={
+                            "preferredMemberKey": {"id": member["email"]},
+                            "roles": [{"name": "MEMBER"}],
+                        },
                     )
                 ),
+                service=self._identity,
             )
 
             exceptions.extend(f"{item} {e}" for item, e in failures)
@@ -729,45 +715,34 @@ class GoogleDirectoryResource(ConfigurableResource):
 
         return exceptions
 
-    def batch_insert_role_assignments(
-        self, role_assignments: list[dict], customer: str | None = None
-    ) -> list[str]:
-        """Create multiple role assignments in batches of at most 10.
+    def batch_delete_members(self, members: list[dict]) -> list[str]:
+        """Remove group memberships in batches of 40.
 
-        Batches are built so that no two assignments in one batch target the
-        same org unit — see :func:`_batch_by_distinct_org_unit`, which exists
-        because concurrent writes to one org unit return ``409 Conflicting
-        requests``, a status the batch retry layer does not treat as transient.
+        Calls the Cloud Identity Groups API (``groups.memberships.delete``),
+        which a group Manager may call. Each batch, and each sub-request in it,
+        is retried on transient errors.
 
-        Each batch — and each individual sub-request within it — is retried on
-        transient errors (5xx, 429) with exponential backoff to handle quota
-        exhaustion gracefully.
+        https://cloud.google.com/identity/docs/reference/rest/v1/groups.memberships/delete
 
         Args:
-            role_assignments: Role assignment resource dicts.
-            customer: Defaults to ``self.customer_id``.
+            members: Dicts carrying the membership resource ``name``.
 
         Returns:
             Error strings for any failed requests.
         """
         exceptions = []
-
-        batches = list(
-            _batch_by_distinct_org_unit(role_assignments=role_assignments, size=10)
-        )
+        batches = list(chunk(obj=members, size=40))
 
         for i, batch in enumerate(batches):
             self._log.info(msg=f"Processing batch {i + 1}")
 
             failures = self._execute_batch_with_retry(
                 items=batch,
-                request_factory=lambda role_assignment: (
+                request_factory=lambda member: (
                     # trunk-ignore(pyright/reportAttributeAccessIssue)
-                    self._resource.roleAssignments().insert(
-                        customer=(customer or self.customer_id),
-                        body=role_assignment,
-                    )
+                    self._identity.groups().memberships().delete(name=member["name"])
                 ),
+                service=self._identity,
             )
 
             exceptions.extend(f"{item} {e}" for item, e in failures)
@@ -802,7 +777,7 @@ def members_for_created_users(
     Returns:
         A two-tuple. The first element holds
         :meth:`GoogleDirectoryResource.batch_insert_members` payloads
-        (``groupKey`` / ``email`` / ``delivery_settings``) for created users
+        (``groupKey`` / ``email``) for created users
         whose ``groupKey`` resolved. The second holds at most one aggregated
         ``{"error", "count", "orgUnitPaths"}`` dict describing the created users
         whose group could not be resolved, and is empty when every group
@@ -816,7 +791,6 @@ def members_for_created_users(
         {
             "groupKey": u["groupKey"],
             "email": u["primaryEmail"],
-            "delivery_settings": "DISABLED",
         }
         for u in created
         if u["groupKey"] is not None
@@ -839,3 +813,188 @@ def members_for_created_users(
             "orgUnitPaths": sorted({u["orgUnitPath"] for u in unresolved}),
         }
     ]
+
+
+class MemberRemovalLimitError(Exception):
+    """A membership sync would remove too large a share of a group's members."""
+
+
+def _is_removable(membership: dict) -> bool:
+    """Return False for Owners, Managers, and service accounts.
+
+    Removing the Dagster service account (a Manager) would lock the sync out of
+    the group.
+    """
+    roles = {r["name"] for r in membership.get("roles", [])}
+    email = membership["preferredMemberKey"]["id"].lower()
+    return not (roles & {"OWNER", "MANAGER"}) and not email.endswith(
+        ".gserviceaccount.com"
+    )
+
+
+def plan_member_changes(
+    desired: dict[str, set[str]],
+    current: dict[str, list[dict]],
+    max_remove_fraction: float = 0.25,
+) -> tuple[list[dict], list[dict]]:
+    """Work out the membership adds and removes that make each group match.
+
+    Emails compare case-insensitively. A group whose desired set is empty gets
+    no removals: an empty set more likely means an upstream failure than a
+    school with no staff. Owners, Managers, and service accounts are never
+    removed.
+
+    Args:
+        desired: Group key to the member emails it should hold.
+        current: Group key to its Cloud Identity membership dicts
+            (``name``, ``preferredMemberKey.id``, ``roles``).
+        max_remove_fraction: Largest share of a group's removable members one
+            run may remove.
+
+    Returns:
+        A two-tuple ``(adds, removes)``. ``adds`` holds
+        :meth:`GoogleDirectoryResource.batch_insert_members` payloads
+        (``groupKey`` / ``email``); ``removes`` holds ``groupKey`` / ``email`` /
+        ``name`` dicts. Both are sorted by group key, then email.
+
+    Raises:
+        MemberRemovalLimitError: If any group would lose more than
+            ``max_remove_fraction`` of its removable members. Raised before the
+            caller writes anything.
+    """
+    adds: list[dict] = []
+    removes: list[dict] = []
+    over_limit: list[str] = []
+
+    for group_key, emails in desired.items():
+        memberships = current.get(group_key, [])
+        wanted = {e.lower() for e in emails}
+        present = {mb["preferredMemberKey"]["id"].lower() for mb in memberships}
+
+        adds.extend({"groupKey": group_key, "email": e} for e in wanted - present)
+
+        if not wanted:
+            continue
+
+        removable = [mb for mb in memberships if _is_removable(mb)]
+        group_removes = [
+            {
+                "groupKey": group_key,
+                "email": mb["preferredMemberKey"]["id"].lower(),
+                "name": mb["name"],
+            }
+            for mb in removable
+            if mb["preferredMemberKey"]["id"].lower() not in wanted
+        ]
+
+        if group_removes and len(group_removes) > max_remove_fraction * len(removable):
+            over_limit.append(f"{group_key} ({len(group_removes)}/{len(removable)})")
+
+        removes.extend(group_removes)
+
+    if over_limit:
+        raise MemberRemovalLimitError(
+            "Refusing to sync: removals over the limit for " + ", ".join(over_limit)
+        )
+
+    def by_group_email(d: dict) -> tuple[str, str]:
+        return d["groupKey"], d["email"]
+
+    return sorted(adds, key=by_group_email), sorted(removes, key=by_group_email)
+
+
+def desired_members_from_rows(rows: list[dict]) -> dict[str, set[str]]:
+    """Group roster rows into each group's desired member emails.
+
+    Each group's role is scoped to one org unit, so a group key fed by two org
+    units would give one school's staff access to another school's students.
+
+    Args:
+        rows: Dicts with ``group_key``, ``email`` and ``org_unit_path``.
+
+    Returns:
+        Group key to the member emails it should hold.
+
+    Raises:
+        ValueError: If a group key maps to more than one org unit path.
+    """
+    desired: dict[str, set[str]] = {}
+    org_units: dict[str, set[str]] = {}
+
+    for row in rows:
+        desired.setdefault(row["group_key"], set()).add(row["email"])
+        org_units.setdefault(row["group_key"], set()).add(row["org_unit_path"])
+
+    collisions = sorted(k for k, v in org_units.items() if len(v) > 1)
+    if collisions:
+        raise ValueError(f"Group keys span more than one org unit: {collisions}")
+
+    return desired
+
+
+def unsynced_groups(group_emails: list[str], desired: dict[str, set[str]]) -> list[str]:
+    """List ``rspw-*`` groups that the roster no longer feeds.
+
+    The sync only visits groups in ``desired``, so a group whose slug changed
+    or whose school left the roster keeps its members, and their admin role,
+    until someone removes them.
+
+    Args:
+        group_emails: Email of every group in the domain.
+        desired: Group key to the member emails it should hold.
+
+    Returns:
+        Sorted lowercased emails of ``rspw-*`` groups absent from ``desired``.
+    """
+    synced = {k.lower() for k in desired}
+
+    return sorted(
+        e.lower()
+        for e in group_emails
+        if e.lower().startswith("rspw-") and e.lower() not in synced
+    )
+
+
+def sync_group_members(
+    google_directory: GoogleDirectoryResource,
+    desired: dict[str, set[str]],
+    max_remove_fraction: float = 0.25,
+) -> tuple[list[dict], list[dict], list[str]]:
+    """Make each group's members match ``desired``.
+
+    A group whose memberships cannot be listed (for example, one not created
+    yet) is reported and left alone; the other groups still sync. The removal
+    limit is checked for every group before anything is written.
+
+    Args:
+        google_directory: Initialized resource.
+        desired: Group key to the member emails it should hold.
+        max_remove_fraction: Forwarded to :func:`plan_member_changes`.
+
+    Returns:
+        A three-tuple ``(adds, removes, errors)``.
+
+    Raises:
+        MemberRemovalLimitError: Propagated from :func:`plan_member_changes`.
+    """
+    errors_: list[str] = []
+    current: dict[str, list[dict]] = {}
+
+    for group_key in desired:
+        try:
+            current[group_key] = google_directory.list_group_memberships(group_key)
+        except errors.HttpError as e:
+            errors_.append(f"{group_key} {e}")
+
+    adds, removes = plan_member_changes(
+        {k: v for k, v in desired.items() if k in current},
+        current,
+        max_remove_fraction=max_remove_fraction,
+    )
+
+    if adds:
+        errors_.extend(google_directory.batch_insert_members(adds))
+    if removes:
+        errors_.extend(google_directory.batch_delete_members(removes))
+
+    return adds, removes, errors_

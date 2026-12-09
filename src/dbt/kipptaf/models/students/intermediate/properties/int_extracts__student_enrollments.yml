@@ -115,18 +115,6 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: entrydate
-      - name: exitdate
-        data_type: date
-        description:
-          The date the student exited for the current/last enrollment. This is
-          the day after a student-attended class. For example, if the last day
-          the student is in school is a Wednesday, Thursdayis the exit day.
-          Indexed.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: exitdate
       - name: last_enrolled_date
         data_type: date
         description:
@@ -137,8 +125,8 @@ models:
           (exitdate_clipped in the PowerSchool package); Focus trims each stint
           to the day before the next one starts, so Focus stints use exitdate
           unchanged. Null for graduate placeholder rows, which carry no exit
-          date. Use this column, not exitdate, for any "enrolled on date X"
-          test.
+          date. A date-range test is inclusive on both ends — `d between
+          entrydate and last_enrolled_date`.
       - name: entrycode
         data_type: string
         description:
@@ -1028,10 +1016,11 @@ models:
       - name: is_pre_year_withdrawal
         data_type: boolean
         description: >
-          True when the student's exitdate falls before August 1st of the
-          academic year — a registration that was cancelled before the school
-          year began (summer melt or pre-year transfer). These stints have no
-          course enrollments and should be excluded from course-level reporting.
+          True when the student's last enrolled day falls before the school's
+          first day of the academic year — a registration that was cancelled
+          before the school year began (summer melt or pre-year transfer). These
+          stints have no course enrollments and should be excluded from
+          course-level reporting.
       - name: is_current_academic_year
         data_type: boolean
         description: >

@@ -187,7 +187,10 @@ A re-run with a NARROWER `--select` invalidates a prior parity comparison:
 changed earlier silently reverts to its prod definition and the dev-vs-prod
 counts diverge for reasons unrelated to your edit. Re-validate with the SAME
 full selection, or the delta is an artifact. Confirm which schema a dev view
-actually reads via `INFORMATION_SCHEMA.VIEWS.view_definition`.
+actually reads via `INFORMATION_SCHEMA.VIEWS.view_definition`. The same holds
+for tests: `dbt test --select <test>` with `--favor-state` runs against the prod
+relation of a model you did not select, so it tests main's SQL. Select the model
+too.
 
 Also manifests as false row-count / row-presence deltas (not just
 `relationships`/PK tests): a stale dev `int_people__staff_roster` missing recent

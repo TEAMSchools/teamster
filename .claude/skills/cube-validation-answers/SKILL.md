@@ -3,17 +3,18 @@ name: cube-validation-answers
 description:
   'Use when someone asks to answer a Cube validation review or its questions:
   "answer the attendance review", "walk me through issue #N", "answer the
-  validation questions", or a "Validate <dashboard> in Cube" issue waiting on
-  the owner''s answers.'
+  validation questions", or a "Validate <dashboard> in Cube: owner review" issue
+  waiting on the owner''s answers.'
 ---
 
 # cube-validation-answers
 
 This runs in the owner's session. The owner knows the policy, is not a coder,
-and answers here in chat. A "Validate <dashboard> in Cube" issue in
-`TEAMSchools/teamster` holds the owner's questions; one comment from the owner
-carries the answers, and the analyst records them. The owner never edits
-validation files or runs the validator, and neither does this session.
+and answers here in chat. The owner review issue, "Validate <dashboard> in Cube:
+owner review <date>" in `TEAMSchools/teamster`, a sub-issue of a validation wave
+issue, holds the owner's questions; one comment from the owner carries the
+answers, and the analyst records them. The owner never edits validation files or
+runs the validator, and neither does this session.
 
 ## Rules
 
@@ -32,7 +33,7 @@ validation files or runs the validator, and neither does this session.
 ## Steps
 
 1. Find the issue: the number the owner gave, else an open issue titled
-   "Validate <dashboard> in Cube" for the dashboard they named
+   "Validate <dashboard> in Cube: owner review" for the dashboard they named
    (`mcp__github__search_issues`); if several match, ask which. Read it with
    `mcp__github__issue_read`. Its "Questions for Claude (JSON)" line links a
    file at a commit (`https://github.com/<owner>/<repo>/blob/<sha>/<path>`):
@@ -43,10 +44,12 @@ validation files or runs the validator, and neither does this session.
    `hand_checks`, `moment`, `expires` and `expired`; a cause question also has
    `reproduce`. `moment` is the earliest of its comparisons' moments, and
    `expires` follows from it. A section "Still with the analyst" in the issue
-   counts differences not explained yet per comparison, links a file listing
-   them one by one, and lists comparisons never compared, stale or skipped: they
-   are not questions, so never ask them or answer them in the comment. Neither
-   is "Also decided (no answer needed)": the analyst's own calls. A line there
+   counts differences not explained yet, or explained but not decided yet, per
+   comparison, links a file listing them one by one, and lists comparisons never
+   compared, stale or skipped: they are not questions, so never ask them or
+   answer them in the comment. Neither is "Notes", which lists what the run did
+   not check (formulas not compared, total rows the rebuild check skipped), nor
+   "Also decided (no answer needed)": the analyst's own calls. A line there
    reading "every open row group of `<comparison>`" means the analyst decided
    that whole comparison's remaining differences are intended (`deliberate`),
    with the reason given, including differences new data adds later while the
@@ -59,7 +62,7 @@ validation files or runs the validator, and neither does this session.
    SQL that no longer runs: the owner can answer without the checks, check a
    cause through its `reproduce` entries (which never expire), or wait for the
    analyst to re-run so they work. For the wait, offer to draft a short comment
-   on the validation issue asking the analyst to re-run, posted only on the
+   on the owner review issue asking the analyst to re-run, posted only on the
    owner's confirmation. When `expires` is within 1 day, say when the checks
    stop working, so the owner runs them first.
 3. Ask one question at a time, with everything up front, in this order:
@@ -127,12 +130,13 @@ validation files or runs the validator, and neither does this session.
 5. For "the source data is wrong", draft a GitHub issue for that data's owner in
    the shape of `.github/ISSUE_TEMPLATE/bug_report.md`: the question, both
    definitions, the counts, the owner's note and what this session found, as
-   counts and codes, with `Refs #<validation issue>`. Leave out every student
-   and staff detail, including ones the owner looked at here. Ask the owner whom
-   to assign; the data's owner is named only as the GitHub assignee, never in
-   the body. Show the owner the full text and open it with
-   `mcp__github__issue_write` on their confirmation. Its `#<number>` is that
-   answer's `task`.
+   counts and codes, with `Refs #<validate>`: the validate issue the owner
+   review issue's body refs, so the issue is filed under the validate task.
+   Leave out every student and staff detail, including ones the owner looked at
+   here. Ask the owner whom to assign; the data's owner is named only as the
+   GitHub assignee, never in the body. Show the owner the full text and open it
+   with `mcp__github__issue_write` on their confirmation. Its `#<number>` is
+   that answer's `task`.
 6. At the end, show a summary of the answers: each question, the choice, the
    note. Notes become decision reasons in git, so check each for a student's or
    staff member's name, an email, or an ID or phone number, and ask the owner to

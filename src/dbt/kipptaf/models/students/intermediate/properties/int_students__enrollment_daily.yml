@@ -140,13 +140,13 @@ unit_tests:
   - name: test_int_students__enrollment_daily_stint_windows
     description:
       Two back-to-back stints for one student. The first opens on the 1 July
-      rollover and is clamped to the year's first in-session day; its exitdate
-      is exclusive, so its last row is the day before the second stint's
-      entrydate. The open second stint runs to the year's last in-session day,
-      and a second student's stint that exits after that day is capped there
-      too. A calendar holiday and an uncarried weekend both get rows that are
-      not in session and carry zero membership. Calendar, week and term rows for
-      the same school number in another region must not match.
+      rollover and is clamped to the year's first in-session day; its last row
+      is its last_enrolled_date, the day before the second stint's entrydate.
+      The open second stint runs to the year's last in-session day, and a second
+      student's stint that exits after that day is capped there too. A calendar
+      holiday and an uncarried weekend both get rows that are not in session and
+      carry zero membership. Calendar, week and term rows for the same school
+      number in another region must not match.
     model: int_students__enrollment_daily
     given:
       - input: ref('int_extracts__student_enrollments')
@@ -155,7 +155,6 @@ unit_tests:
             _dbt_source_project: kippnewark
             academic_year: 2024
             entrydate: 2024-07-01
-            exitdate: 2024-09-06
             last_enrolled_date: 2024-09-05
             schoolid: 101
             grade_level: 5
@@ -164,7 +163,6 @@ unit_tests:
             _dbt_source_project: kippnewark
             academic_year: 2024
             entrydate: 2024-09-06
-            exitdate: null
             last_enrolled_date: null
             schoolid: 101
             grade_level: 5
@@ -173,7 +171,6 @@ unit_tests:
             _dbt_source_project: kippnewark
             academic_year: 2024
             entrydate: 2024-09-09
-            exitdate: 2024-09-20
             last_enrolled_date: 2024-09-19
             schoolid: 101
             grade_level: 6
@@ -350,7 +347,6 @@ unit_tests:
             _dbt_source_project: kippmiami
             academic_year: 2024
             entrydate: 2024-09-03
-            exitdate: 2024-09-04
             last_enrolled_date: 2024-09-04
             schoolid: 201
             grade_level: 5
@@ -359,7 +355,6 @@ unit_tests:
             _dbt_source_project: kippmiami
             academic_year: 2024
             entrydate: 2024-09-05
-            exitdate: 2024-09-05
             last_enrolled_date: 2024-09-05
             schoolid: 201
             grade_level: 6

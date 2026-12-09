@@ -12,10 +12,25 @@ BigQuery operations and return row dicts. Used in extract pipelines.
 
 Google Admin SDK Directory API integration for user and group management.
 
-**`resources.py`** (`GoogleDirectoryResource`): Authenticates via service
-account with domain-wide delegation. Provides batch methods:
-`batch_insert_users()`, `batch_update_users()`, `batch_insert_members()`,
-`batch_insert_role_assignments()`.
+**`resources.py`** (`GoogleDirectoryResource`): Authenticates as the service
+account itself, with no domain-wide delegation: the agent service account holds
+its own custom Workspace admin roles. Do not add a `subject` back; delegation
+lets the service account act as any user, Super Admins included. A key file must
+belong to that same service account; any other account's key gets 403s. Provides
+batch methods: `batch_insert_users()`, `batch_update_users()`,
+`batch_insert_members()`, `batch_delete_members()`.
+
+`batch_insert_members()` calls the Cloud Identity Groups API
+(`groups.memberships.create`), not Directory `members.insert`. The service
+account is a Manager of each student group, so it needs no Groups > Update admin
+privilege. A new target group needs the service account added as its Manager
+first, or every add to it fails. `batch_delete_members()` removes memberships by
+their Cloud Identity `name`, which `list_group_memberships()` returns. Cloud
+Identity cannot set a member's `deliverySetting` (it is read-only), so new
+members get the group's default mail delivery; the student groups restrict who
+can post instead. Batches built from that client go through
+`_execute_batch_with_retry(service=self._identity)`; a batch must come from the
+same root client as its requests.
 
 **Retry pattern**: All `.execute()` calls (both `_list` and batch methods) are
 wrapped via the module-level `_retryable_execute(request)` factory +
@@ -28,17 +43,17 @@ wrapped via the module-level `_retryable_execute(request)` factory +
 **Batch sub-request retry**: `BatchHttpRequest.execute()` never raises for an
 individual sub-request failure — it delivers the error to the `callback`, so the
 `backoff` wrapper alone only retries a failure of the whole batch envelope, not
-a per-sub-request 5xx. All four batch methods route through
+a per-sub-request 5xx. Every batch method routes through
 `_execute_batch_with_retry`, which re-submits only the transiently-failed
 (429/5xx) sub-requests in follow-up batches (bounded by `_MAX_BATCH_ATTEMPTS`);
 already-succeeded sub-requests are not re-sent (re-sending would 409).
 
 **`batch_insert_users` and `batch_update_users` return `list[dict]`**
-(`{"primaryEmail", "error"}`), NOT `list[str]` like the other two batch methods
-— the dict form keeps the user payload (which includes the password hash on
-create and update rows alike) out of logs and asset-check metadata. The create
-asset additionally needs the failed emails to skip group membership for
-uncreated users (via `members_for_created_users`).
+(`{"primaryEmail", "error"}`), NOT `list[str]` like the member batch methods —
+the dict form keeps the user payload (which includes the password hash on create
+and update rows alike) out of logs and asset-check metadata. The create asset
+additionally needs the failed emails to skip group membership for uncreated
+users (via `members_for_created_users`).
 
 **409 conflict handling**: 409 is deliberately excluded from
 `_TRANSIENT_HTTP_CODES`, so no batch method retries one. Read the `reason` code
@@ -47,21 +62,17 @@ permanent, `conflict` ("conflicting requests, please try again") is Google
 serializing two writes against one resource and is transient. User update 409s
 are retried individually via `_retry_update_user()` after a 1-second cooldown.
 
-**Role assignment batches are serialized per org unit**: the Directory API
-serializes writes against a single org unit, so two `roleAssignments.insert`
-sub-requests scoped to the same org unit inside one batch race and one returns
-409 `conflict` — which nothing retries, so it fails the `zero_api_errors` check.
-`_batch_by_distinct_org_unit` deals at most one item per org unit into each
-batch, and batches run sequentially, so two writes to one org unit are never in
-flight together. The batch count therefore equals the largest single org unit's
-row count, NOT `len(rows) / size`.
+**`MemberRemovalLimitError` stops the whole `rspw_members_sync` run**, adds
+included, when any group would lose more than 25% of its members. Check the
+named groups against the roster; if the removals are right, rerun the asset with
+run config `max_remove_fraction` raised for that one run.
 
 **Batch callback signature**: Google's batch executor calls
 `callback(id, response, exception)` with exactly one of `response`/`exception`
 as `None`. Type both as `X | None`.
 
 **Unit testing**: To mock the API without live credentials, set
-`resource._resource = MagicMock()` and target
+`resource._resource = MagicMock()` (`resource._identity` for members) and target
 `mock_resource.<api>.return_value.list.return_value.execute`. Patch
 `dagster._utils.backoff.time.sleep` to suppress retry delays in `_list`. To test
 batch methods, set `mock_api.new_batch_http_request.side_effect` to a factory
@@ -78,19 +89,17 @@ path) to suppress inter-batch delays.
 **`groups.list` and `members.list` cap `maxResults` at 200, but their discovery
 entries carry no `maximum` key** — `googleapiclient` does not validate, so the
 resource-wide default of 500 reaches the server. Both need an explicit
-`max_results` pop (`roles`=100 and `roleAssignments`=200 already have one).
-`list_groups` is now capped; `list_members` is NOT — cap it when the `members`
-asset is revived.
+`max_results` pop. `list_groups` is now capped; `list_members` is NOT — cap it
+when the `members` asset is revived.
 
 **Directory resolves a `groupKey` by alias and case-insensitively.** Validating
 a constructed address against a staged mirror instead (the `groupKey` guard in
 `rpt_google_directory__users_import`) narrows that, so the staging model
 lowercases `email`; an alias-only address still resolves to null.
 
-**`schema.py`**: Pydantic models (`User`, `OrgUnits`, `Role`, `RoleAssignment`,
-`Group`, `Member`) mirroring the Google Directory API response shapes. Code
-locations consume these via `py_avro_schema.generate()` to produce Avro schemas
-for IO manager output.
+**`schema.py`**: Pydantic models (`User`, `OrgUnits`, `Group`, `Member`)
+mirroring the Google Directory API response shapes. Code locations consume these
+via `py_avro_schema.generate()` to produce Avro schemas for IO manager output.
 
 **`ops.py`**: Legacy — use `kipptaf/google/directory/assets.py` instead.
 

@@ -1,28 +1,33 @@
+# Autopilot bills pods by their requests, so requests sit just above its per-pod
+# minimums and limits leave room to burst. Minimums and CPU:memory ratio:
+# https://docs.cloud.google.com/kubernetes-engine/docs/concepts/autopilot-resource-requests
+#
+# No spot nodeSelector: when the operator restarts, it syncs changed secrets
+# without restarting the code servers that read them, so any restart can strand
+# a rotated credential until someone reloads the code location. Spot reclaims
+# would add restarts.
+
 # This section of values is for 1Password Connect API and Sync Configuration
 connect:
   # The 1Password Connect API Specific Values
   api:
     resources:
       requests:
-        cpu: 250m
-        memory: 0.5Gi
+        cpu: 40m
+        memory: 128Mi
       limits:
-        cpu: 500m
-        memory: 1.0Gi
+        cpu: 250m
+        memory: 256Mi
 
   # The 1Password Connect Sync Specific Values
   sync:
     resources:
       requests:
-        cpu: 250m
-        memory: 0.5Gi
+        cpu: 10m
+        memory: 32Mi
       limits:
-        cpu: 500m
-        memory: 1.0Gi
-
-  # Node selector stanza for the Connect pod
-  nodeSelector:
-    cloud.google.com/gke-spot: "true"
+        cpu: 100m
+        memory: 128Mi
 
 # This section of values is for 1Password Operator Configuration
 operator:
@@ -36,12 +41,8 @@ operator:
   # The resources requests/limits for the 1Password Operator pod
   resources:
     requests:
-      cpu: 250m
-      memory: 0.5Gi
+      cpu: 50m
+      memory: 64Mi
     limits:
-      cpu: 500m
-      memory: 1.0Gi
-
-  # Node selector stanza for the Operator pod
-  nodeSelector:
-    cloud.google.com/gke-spot: "true"
+      cpu: 250m
+      memory: 256Mi

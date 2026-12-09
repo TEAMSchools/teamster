@@ -8,6 +8,7 @@ anyone trusts it.
 - Explain a gap before reporting it
 - A whole region missing: read Amplify's file before tracing any join
 - Not Tested here, but Amplify shows a score: check the collision warn tests
+- Two Benchmark sittings in one window: the SIS-grade one wins
 - In the extract but not on the dashboard: three causes outside the SQL
 - The dashboard's BANs against the extract: a QA baseline
 - SY2026-2027 header rename: null ids are a column move, not missing data
@@ -18,6 +19,8 @@ anyone trusts it.
 - The PM branches cannot match prod's row count, and should not
 - A student's two grade columns can disagree -- known, and not fixable
 - A stale dev relation will hide a filter you removed
+- Comparing two builds: one roster row can flip, and one query cannot hold both
+- The expectation bridges against the dashboard: a QA baseline
 
 ## Explain a gap before reporting it
 
@@ -56,6 +59,15 @@ rows in SQL or pick one of them. The fix is in mCLASS: Amplify or the school
 moves the result to the right student, and the next load brings it back. The
 rule is the data team's, awaiting T&L's confirmation. It covers same-day
 sittings at 2 grades too, which the data team treats as mistakes.
+
+## Two Benchmark sittings in one window: the SIS-grade one wins
+
+When a student has 2 sittings in one Benchmark window, the models keep the one
+at the student's SIS grade, even if the other has more scores. Only when neither
+matches does the later one win. This is academics' rule (approved under #6508,
+built in #6606), not a bug: do not switch `rn_sitting` back to "latest". The
+SIS-grade sitting can hold fewer scores than the other, such as Maze only. Then
+the student shows no composite for that window and gets no PM rows from it.
 
 ## A whole region missing: read Amplify's file before tracing any join
 
@@ -159,11 +171,26 @@ After any publish, render the dashboard with no `viewFilters` and read the
 filter bar. Desktop saves the filter state at publish time; a Region filter left
 on one region shipped as the default once on 2026-09-28.
 
+- **Rendering the Aimline pages at Measure or Round needs a filter too.**
+  Setting `Aimline Granularity Parameter` through the render API leaves the
+  `Granularity Options` filter on its Measure Standard value, so every tile
+  renders blank, and two blank renders compare equal. Pass
+  `vf("Granularity Options", ...)` as well: a measure code such as `NWF` at
+  Measure, `Select from Admin Window (Current)` at Round.
+- **Make a calc-only change in web authoring on the production workbook,** not a
+  REST API publish. An API publish drops embedded credentials (the
+  `tableau-workbook-xml` skill, `references/build-workflow.md`), and this
+  workbook's three BigQuery connections carry them, so its extract refresh would
+  fail. Verify a web-authoring change afterwards by downloading and rendering.
+
 ## The dashboard's BANs against the extract: a QA baseline
 
-The Aimline BAN tiles count `aimline_category`, whatever the Comparison Item is
-set to (see `aimline-method.md` -> The switcher grid). To QA them, run the same
-filters as the Region Overview - Aimline sheets and compare with a render:
+The Aimline BAN tiles follow the Granularity selector, whatever the Comparison
+Item is set to (see `aimline-method.md` -> The switcher grid). At the default,
+Measure Standard, they count `aimline_category`, except the ⏳ tile, which
+counts students still testing from `round_test_status` and
+`measure_test_status`. To QA them at that granularity, run the same filters as
+the Region Overview - Aimline sheets and compare with a render:
 
 ```sql
 select
@@ -172,7 +199,7 @@ select
     count(distinct if(aimline_category = 'Below Aimline', student_number, null)) as ban2_below,
     count(distinct if(missed_aimline_consecutive = 1, student_number, null)) as ban3_missed_twice,
     count(distinct if(aimline_category = 'Meeting Aimline, Not Yet at Benchmark', student_number, null)) as ban4_hidden_risk,
-    count(distinct if(aimline_category = 'Round Incomplete', student_number, null)) as ban5_incomplete,
+    count(distinct if(round_test_status = 'Round Incomplete' and measure_test_status = 'Tested', student_number, null)) as ban5_incomplete,
     count(distinct if(aimline_category = 'Not Tested', student_number, null)) as ban7_not_tested,
 from `teamster-332318`.kipptaf_tableau.rpt_tableau__dibels_dashboard
 where
@@ -187,8 +214,9 @@ where
 Measured 2026-09-28, all regions: 336 students; 86, 192, 152, 60, 36 and 22. The
 render matched every tile. These counts drift without any code change, because
 `enroll_status` is the student's current status. #5607 also moved Miami's AY2025
-students to their current status, so re-measure before comparing with this
-baseline.
+students to their current status, and the baseline predates scoring the measures
+of partial rounds, which moves students still testing into tiles 1, 2 and 4.
+Re-measure before comparing with this baseline.
 
 ## SY2026-2027 header rename: null ids are a column move, not missing data
 
@@ -286,19 +314,20 @@ AY2026: grades K-5 carry both MOY and EOY foundation goals, grades 6-8 carry EOY
 alone. This is academics' intent, not a truncated paste -- confirm the shape
 before reporting a gap.
 
-The BM calculation fills the gap from EOY. `int_amplify__all_assessments` sets
-`benchmark_goal_season` to the goal season a row is measured AGAINST, which is
-the NEXT one: a BOY row carries `MOY`, an MOY row carries `EOY`, an EOY row
-carries null. `rpt_gsheets__dibels_bm_goals_calculations` joins
+The BM calculation fills the gap from EOY.
+`int_assessments__dibels_all_assessments` sets `benchmark_goal_season` to the
+goal season a row is measured AGAINST, which is the NEXT one: a BOY row carries
+`MOY`, an MOY row carries `EOY`, an EOY row carries null.
+`rpt_gsheets__dibels_bm_goals_calculations` joins
 `a.benchmark_goal_season = f.period`, so a BOY row needs an MOY foundation goal.
-Its `foundation_goals_by_season` CTE adds an MOY copy of the EOY goal for every
-(year, region, grade, population, goal type) that has no MOY row of its own, so
-grades 6-8 at BOY are measured against their EOY goal. K-5 are untouched: they
-carry a real MOY goal.
+It reads `int_assessments__benchmark_goals`, which adds an MOY copy of the EOY
+goal for every (year, region, grade, population, goal type) that has no MOY row
+of its own, so grades 6-8 at BOY are measured against their EOY goal. K-5 are
+untouched: they carry a real MOY goal.
 
 Consequence for the rollover: a year's first BM Goals paste covers K-8. Before
-that CTE (commit `b9c2f814fc`, 2026-09-14) it covered K-5 only, so compare a
-region's paste date with that date. The AY2026 rows were replaced in full on
+that fallback (commit `b9c2f814fc`, 2026-09-14) it covered K-5 only, so compare
+a region's paste date with that date. The AY2026 rows were replaced in full on
 2026-09-15, after the change (`goal-setting.md` records why) (measured
 2026-09-14: 49 rows, BOY, grades 0-5, 16 schools), so a BOY paste taken before
 the change is missing 6-8 by design, not from a broken foundation paste.
@@ -531,3 +560,49 @@ Watch for orphaned relations from renames too -- `__dibels__` (double
 underscore) renames left single-underscore copies of both by-levels models in
 the dev and PR schemas. They resolve, they hold stale data, and nothing points
 at them.
+
+## Comparing two builds: one roster row can flip, and one query cannot hold both
+
+Two things look like a regression in a dev-versus-prod comparison and are not.
+
+One roster row can differ between two reads of the same data. The roster keeps
+one row per round with a pick ordered by exit date only, and its join to
+`int_assessments__dibels_all_assessments` is at measure grain. When that model
+carries two different `actual_row_count` values inside one round, the surviving
+value is arbitrary. Before tracing a lone `actual_row_count` or
+`round_test_status` difference, run the query under _The roster's actual count
+is arbitrary_ in the reference document's _Known issues_. A student it returns
+is this case.
+
+A query that references `rpt_tableau__dibels_dashboard` twice fails with "query
+is too complex", so a full join or `except` between two builds will not run. Run
+one query per build and compare a row fingerprint by `model_type` and
+`academic_year`: `sum(cast(farm_fingerprint(to_json_string(t)) as bignumeric))`.
+Equal sums with equal row counts mean identical rows. To narrow a difference,
+repeat it with the suspect students filtered out of both builds.
+
+## The expectation bridges against the dashboard: a QA baseline
+
+Measured on a dev build, 2026-12-03, all years and regions. Rerun it after any
+change to the bridges, the resolver or the Benchmark intermediate, and explain
+any change in these numbers before reporting.
+
+- Every dashboard Benchmark student-window matches exactly 1 DIBELS row on one
+  of the two bridges, at the same grade, with no duplicate keys.
+- Fewer than 10 student-windows are on the bridges only: AY2026 Miami MOY and
+  EOY, grades 6 and 8, at 1 school. Those students have no Reading row in
+  `int_extracts__student_enrollments_subjects`, so the dashboard's inner join
+  drops them, in prod as well. That is a difference for the domain owner, not a
+  bridge bug.
+- Students whose teacher changes when the dashboard moved to the resolver's
+  section, AY2026: Camden 24, Miami 20, Newark 136, Paterson 16 (196). Across
+  all years, 1,362 student-windows changed teacher.
+- Scored DIBELS student-windows with no section, after the dropped-section fix
+  in `base_powerschool__course_enrollments`: AY2023 14, AY2024 32, AY2025 23,
+  AY2026 0 (69). Before the fix, prod had 214. The rest are mid-year section
+  ends and Miami.
+
+The dashboard has no `_dbt_source_project` column. To reproduce a bridge
+`assessment_expectation_key` from it, use `concat('kipp', lower(region))` as the
+project. Read the dashboard once in a CTE and aggregate: several scalar
+subqueries over the view run out of memory in the BigQuery MCP.

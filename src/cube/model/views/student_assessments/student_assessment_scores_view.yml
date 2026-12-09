@@ -5,20 +5,23 @@ views:
       Assessments), NJ and FL state tests, and vendor diagnostics (i-Ready,
       DIBELS, STAR), one row per student x assessment x administration x
       response type. Enrollment-scoped: a score appears only if it resolves to a
-      section enrollment. pct_proficient is the headline, on a common scale
-      across sources, though the mastery bar behind it differs by source;
-      scale_score is null for Illuminate and Focus Assessments rows and
-      percent_correct is null for every other source. response_type splits
-      scores into overall, standard and group rows: standard covers Illuminate
-      and Focus Assessments, and group covers Illuminate, i-Ready and DIBELS.
-      There is no growth measure. The Date members resolve for every source but
-      read different dates: the administration date for Illuminate, Focus
-      Assessments and college, the test date for state tests and vendor
-      diagnostics, so a cross-source date cut mixes the two. Filter
-      assessment_date, not date_day, for a single date or a date range: it reads
-      only the matching months of the fact, while date_day reads every month.
-      Use academic_year_label for school-year filters. Contains direct student
-      identifiers; see access_policy for PII gating.
+      section enrollment. Internal assessments cover tagged assessments only
+      (those with a module type), and leave out students in an out-of-district
+      placement, whose state and vendor scores stay. pct_proficient is the
+      headline, on a common scale across sources, though the mastery bar behind
+      it differs by source; scale_score is null for Illuminate and Focus
+      Assessments rows and percent_correct is null for every other source.
+      response_type splits scores into overall, standard and group rows:
+      standard covers Illuminate and Focus Assessments, and group covers
+      Illuminate, i-Ready and DIBELS. There is no growth measure. The Date
+      members resolve for every source but read different dates: the
+      administration date for Illuminate, Focus Assessments and college, the
+      test date for state tests and vendor diagnostics, so a cross-source date
+      cut mixes the two. Filter assessment_date, not date_day, for a single date
+      or a date range: it reads only the matching months of the fact, while
+      date_day reads every month. Use academic_year_label for school-year
+      filters. Contains direct student identifiers; see access_policy for PII
+      gating.
 
     cubes:
       - join_path: student_assessment_scores
@@ -62,6 +65,7 @@ views:
           - response_type_description
           - response_type_root_description
           - is_replacement
+          - is_in_reporting_scope
           - bucket
           - is_low_25
           - state_test_proficiency
@@ -130,7 +134,7 @@ views:
           - student_section_enrollment_key
           - student_enrollment_key
           - entry_date
-          - exit_date
+          - last_enrolled_date
           - is_dropped_section
           - is_dropped_course
           - lead_teacher_staff_key
@@ -169,6 +173,7 @@ views:
           - is_sipps
           - is_tutoring
           - is_self_contained
+          - is_out_of_district
           - homeroom_name
           - homeroom_section_number
 
@@ -186,6 +191,17 @@ views:
           - race
           - enrollment_status
           - is_gifted
+
+      - join_path: >-
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.students.student_latest_enrollments
+        includes:
+          - most_recent_grade_level
+
+      - join_path: >-
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.students.student_latest_middle_school_enrollments.student_middle_schools
+        includes:
+          - middle_school_name
+          - middle_school_abbreviation
 
       - join_path: >-
           student_assessment_scores.student_section_enrollments.student_school_enrollments.locations
@@ -350,6 +366,9 @@ views:
             - race
             - enrollment_status
             - is_gifted
+            - most_recent_grade_level
+            - middle_school_name
+            - middle_school_abbreviation
         - name: Status
           members:
             - is_ell
@@ -365,6 +384,7 @@ views:
             - is_sipps
             - is_tutoring
             - is_self_contained
+            - is_out_of_district
             - homeroom_name
             - homeroom_section_number
             - is_low_25
@@ -375,7 +395,7 @@ views:
             - student_section_enrollment_key
             - student_enrollment_key
             - entry_date
-            - exit_date
+            - last_enrolled_date
             - grade_level
             - graduation_year
             - year_in_network
@@ -403,6 +423,9 @@ views:
       # unprefixed (prefix: false above).
       # Teacher fields (staff_lead_teacher_* names, lead_teacher_staff_key) ride
       # the wildcard include — staff-directory-tier info, not student PII.
+      # The second filter is not access control: it applies the DDI Suite
+      # owner's internal-assessment scope (Refs #6415) to every query, so no
+      # caller can skip it. Row-level filters are ANDed.
       - group: student
         member_level:
           includes: "*"
@@ -411,3 +434,6 @@ views:
             - member: abbreviation
               operator: equals
               values: "{ securityContext.allowed_student_abbreviations }"
+            - member: is_in_reporting_scope
+              operator: equals
+              values: ["true"]

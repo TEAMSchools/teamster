@@ -12,6 +12,9 @@ from cube_validation import compare, pipeline, report
 from cube_validation.answers import questions_json
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.bq import QueryTooLarge
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import ColumnPair, Comparison, Decision, ViewConfig
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
@@ -1395,10 +1398,111 @@ def test_a_posted_lead_shows_its_counts_only_beside_an_exact_count():
     assert "- `c1:gone`; lead: relaxing a step in main\n" in detail
 
 
-def test_still_with_the_analyst_lists_formulas_not_compared_masked():
-    lines = report.still_with_analyst(
-        [], {}, {"v": {"c1": {"no rows both sides hold": 3}}}
+def _explained(run, decided):
+    """`compare`'s open row group explained by a cause, as `sort` files it,
+    with or without a decision on that cause."""
+    loaded = _left_in_investigate(run, "lead: relaxing main: x = 1")
+    for item in loaded["items"]:
+        item.update(
+            suggestion="cause",
+            cause=[{"side": "cube", "label": "Cube keeps archived rows"}],
+            explanation={"kind": "query", "fingerprint": "f"},
+            decided=decided,
+        )
+    return loaded
+
+
+def test_an_explained_cause_with_no_decision_stays_with_the_analyst():
+    run = _run()
+
+    (left,) = sort.unsettled(run, _explained(run, decided=False))
+
+    # Neither a question nor an open item until it is decided: counted here.
+    assert left.explained and left.rows == 40
+    assert report.still_with_analyst([left], {}) == [
+        "`enrollment` in `enrollment_view` (value_differs, explained, not "
+        "decided): 1 listed item, 40 rows"
+    ]
+    assert "; explained, not decided yet\n" in report.unsettled_detail([left], "v")
+    assert sort.unsettled(run, _explained(run, decided=True)) == []
+
+
+@pytest.mark.parametrize("kind", ["formula", "gap"])
+def test_an_undecided_formula_or_gap_in_cause_stays_with_the_analyst(kind):
+    # Both stay open in the run until their decision; a cell set closes by
+    # coverage instead, so its groups already stand for it.
+    source = (
+        CellDiff("enrollment", {"differs": 12}, kind="formula")
+        if kind == "formula"
+        else Gap("filter", "Region", ("Sheet",), ("enrollment",))
     )
+    run = _run(
+        applied=Applied(
+            open_cells=[source] if kind == "formula" else [],
+            open_gaps=[source] if kind == "gap" else [],
+        )
+    )
+    loaded = {
+        "items": [
+            {
+                **dataclasses.asdict(item),
+                "suggestion": "cause",
+                "explanation": {"kind": kind if kind == "formula" else "workbook"},
+            }
+            for item in sort.open_items(run)
+        ]
+    }
+
+    (left,) = sort.unsettled(run, loaded)
+
+    assert left.explained
+
+
+def test_a_comparison_decided_whole_waits_only_while_its_decision_is_stale():
+    whole = Decision("w1", "c1", "deliberate", "old sheet", all_groups=True)
+    stale = dataclasses.replace(whole, id="w2", comparison="c2")
+    cfg = ViewConfig(view="v", fact="m.f", comparisons=[], decisions=[whole, stale])
+
+    assert sort.decided_whole(cfg, _run(applied=Applied(reconfirm=[stale]))) == {"c1"}
+
+
+def test_analyst_notes_name_total_rows_no_check_matched():
+    lines = report.analyst_notes(
+        {}, {"v": {"c1": 19_933, "c2": 3, "c3": None, "c4": 0}}
+    )
+
+    assert lines == [
+        "`c1` in `v`: total rows not checked: 19933 rows",
+        "`c2` in `v`: total rows not checked: <10 rows",
+        "`c3` in `v`: total rows not checked: unknown (its rebuild check "
+        "records no count)",
+    ]
+
+
+def test_notes_alone_say_nothing_is_left_to_explain():
+    body = render_review_issue("Registrar", [_run()], notes=["`c1` in `v`: x"])
+
+    assert "## Still with the analyst" not in body
+    assert "not explained yet" not in body
+    section = body.split("## Notes (nothing left to explain)\n\n", 1)[1]
+    assert section.startswith("Every difference is explained.")
+    assert "- `c1` in `v`: x\n" in section
+
+
+def test_open_items_and_notes_take_their_own_headings():
+    body = render_review_issue(
+        "Registrar", [_run()],
+        still=["`c1` in `v` (cube_only): 1 listed item, 40 rows"],
+        notes=["`c2` in `v`: x"],
+    )  # fmt: skip
+
+    still = body.split("## Still with the analyst\n", 1)[1].split("## Notes\n")[0]
+    assert "`c1`" in still and "`c2`" not in still
+    assert "- `c2` in `v`: x\n" in body.split("## Notes\n", 1)[1]
+
+
+def test_analyst_notes_list_formulas_not_compared_masked():
+    lines = report.analyst_notes({"v": {"c1": {"no rows both sides hold": 3}}})
 
     assert lines == [
         "`c1` in `v`: formulas not compared: no rows both sides hold; "
@@ -1406,10 +1510,8 @@ def test_still_with_the_analyst_lists_formulas_not_compared_masked():
     ]
 
 
-def test_still_with_the_analyst_sorts_formulas_not_compared():
-    lines = report.still_with_analyst(
-        [], {}, {"v": {"c2": {"b": 12, "a": 1}, "c1": {"z": 10}}}
-    )
+def test_analyst_notes_sort_formulas_not_compared():
+    lines = report.analyst_notes({"v": {"c2": {"b": 12, "a": 1}, "c1": {"z": 10}}})
 
     assert [line.split(":")[0] for line in lines] == ["`c1` in `v`"] + [
         "`c2` in `v`"
@@ -1431,9 +1533,9 @@ def test_formulas_not_compared_reads_the_key_or_nothing():
         assert sort.formulas_not_compared(held) == {"d": {"r": 2}}, n
 
 
-def test_still_with_the_analyst_redacts_a_long_digit_run_in_a_reason():
-    lines = report.still_with_analyst(
-        [], {}, {"v": {"c1": {"dry run failed for student 1234567": 12}}}
+def test_analyst_notes_redact_a_long_digit_run_in_a_reason():
+    lines = report.analyst_notes(
+        {"v": {"c1": {"dry run failed for student 1234567": 12}}}
     )
 
     assert lines == [
@@ -1462,7 +1564,7 @@ def test_review_posts_ready_questions_and_lists_unsettled_items():
     head, section = body.split("## Still with the analyst\n", 1)
     assert "Q1. " in head
     section = section.split("Also decided")[0]
-    assert "not explained yet" in section and "comment" in section
+    assert "not compared, explained or decided" in section and "comment" in section
     assert (
         "- `enrollment` in `enrollment_view` (value_differs): 1 listed item, 40 rows\n"
     ) in section
@@ -1578,3 +1680,90 @@ def test_a_bigquery_skip_posts_its_fixed_words_and_no_message():
     assert report._posted_why(skip.why) == (
         "a query failed in BigQuery (job job_x, invalidQuery); compare it again later"
     )
+
+
+def test_a_query_too_long_for_bigquery_names_the_limit_and_no_retry():
+    skip = compare._bigquery_skip("c2", "its dry run", QueryTooLarge(1_655_529))
+
+    assert report._posted_why(skip.why) == (
+        "its dry run failed in BigQuery (job ?, queryTooLarge): the SQL passes "
+        "BigQuery's 1024K-character query limit; comparing it again will not help"
+    )
+
+
+def test_a_query_too_complex_for_bigquery_says_retrying_will_not_help():
+    from google.api_core.exceptions import BadRequest
+
+    exc = BadRequest(
+        "Resources exceeded during query execution: Not enough resources for "
+        "query planning - query is too complex.",
+        errors=[{"reason": "resourcesExceeded"}],
+    )
+
+    skip = compare._bigquery_skip("c2", "its dry run", exc)
+
+    assert report._posted_why(skip.why) == (
+        "its dry run failed in BigQuery (job ?, resourcesExceeded): the query needs "
+        "more than BigQuery gives one query, such as a model read too many times; "
+        "comparing it again will not help"
+    )
+
+
+def test_two_files_on_one_view_keep_their_own_buckets_and_moments():
+    first = report.Unsettled(
+        "v", "c1", "c1:a", "value_differs", rows=40, key="ddi_suite__a"
+    )
+    second = report.Unsettled(
+        "v", "c1", "c1:b", "value_differs", rows=50, key="ddi_suite__b"
+    )
+
+    names = {"ddi_suite__a": "v", "ddi_suite__b": "v"}
+    waiting = {"ddi_suite__a": {"c2": "no result yet"}}
+    lines = report.still_with_analyst([first, second], waiting, names)
+    moments = report._review_moments(
+        [
+            _run(moments={"c1": EARLIER}, key="ddi_suite__a", view="v"),
+            _run(moments={"c1": Build(START, END, "j")}, key="ddi_suite__b", view="v"),
+        ]
+    )
+
+    # The owner reads the view; the file's key in parentheses tells the 2 apart.
+    assert [line.split(":")[0] for line in lines] == [
+        "`c1` in `v` (ddi_suite__a) (value_differs)",
+        "`c1` in `v` (ddi_suite__b) (value_differs)",
+        "`c2` in `v` (ddi_suite__a)",
+    ]
+    assert [m for m in moments if m.startswith("- c1 in v")] == [
+        "- c1 in v (ddi_suite__a): 2026-10-24 06:00 to 2026-10-24 06:05 UTC",
+        "- c1 in v (ddi_suite__b): 2026-10-27 06:00 to 2026-10-27 06:05 UTC",
+    ]
+    detail = report.unsettled_detail([first, second], "ddi_suite")
+    assert "## `c1` in `v` (ddi_suite__a) (value_differs)" in detail
+    assert "## `c1` in `v` (ddi_suite__b) (value_differs)" in detail
+    (note,) = report.analyst_notes({"ddi_suite__b": {"c1": {"r": 12}}}, None, names)
+    assert note.startswith("`c1` in `v` (ddi_suite__b): formulas not compared")
+
+
+def test_one_file_on_a_view_shows_no_key():
+    item = report.Unsettled(
+        "v", "c1", "c1:a", "value_differs", rows=40, key="ddi_suite__a"
+    )
+    other = report.Unsettled("w", "c1", "c1:b", "value_differs", rows=50, key="w")
+    names = {"ddi_suite__a": "v", "w": "w"}
+
+    lines = report.still_with_analyst(
+        [item, other], {"ddi_suite__a": {"c2": "no result yet"}}, names
+    )
+    moments = report._review_moments(
+        [
+            _run(moments={"c1": EARLIER}, key="ddi_suite__a", view="v"),
+            _run(moments={"c1": Build(START, END, "j")}, key="w", view="w"),
+        ]
+    )
+
+    assert [line.split(":")[0] for line in lines] == [
+        "`c1` in `v` (value_differs)",
+        "`c1` in `w` (value_differs)",
+        "`c2` in `v`",
+    ]
+    assert "- c1 in v: 2026-10-24 06:00 to 2026-10-24 06:05 UTC" in moments
