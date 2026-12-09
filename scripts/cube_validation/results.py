@@ -492,6 +492,7 @@ def compose_run(
     skipped: Iterable[Skip] = (),
     compared: Iterable[str] = (),
     echo: bool = True,
+    recomposing: RunResult | None = None,
 ) -> RunResult:
     """Compose, print and save `run.json` in `folder` from every confirmed
     comparison's latest result, in config order; `build` and `cost` are the
@@ -501,7 +502,9 @@ def compose_run(
     Cube cannot compile their measure; the rest compose their older cells.
     A result's formula check (`latest.add_formula_check`) files its cells
     only when it checked that very result. `echo` False saves without
-    printing.
+    printing. `recomposing` is the saved run composed again, whose recorded
+    `also_facts` the new one keeps, unrecorded ones included; else they are
+    `cfg`'s.
 
     Raises:
         Refusal: Two decisions claim one item (`decisions.apply`).
@@ -552,7 +555,9 @@ def compose_run(
         moment=build,
         cube_host=cube_host,
         fact=cfg.fact,
-        also_facts=list(cfg.also_facts),
+        also_facts=(
+            recomposing.also_facts if recomposing is not None else list(cfg.also_facts)
+        ),
         measures=_unvalidated(
             _measures(
                 comparisons,
@@ -626,7 +631,8 @@ def recompose(
     """Compose the saved run again from the same latest results, quietly.
 
     For a formula check just kept beside them: the run keeps its moment,
-    host, caveats, cost and skips, and compares nothing.
+    host, recorded `also_facts`, caveats, cost and skips, and compares
+    nothing.
 
     Raises:
         Refusal: `run_json` is not composed from exactly the latest results,
@@ -656,6 +662,7 @@ def recompose(
         skipped=[Skip(**s) for s in run.skipped],
         compared=(),
         echo=False,
+        recomposing=run,
     )
 
 

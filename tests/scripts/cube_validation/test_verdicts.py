@@ -17,6 +17,8 @@ from cube_validation.config import (
     Decision,
     RowSpec,
     ViewConfig,
+    load_view_config,
+    with_fact_dataset,
 )
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
@@ -658,6 +660,28 @@ def test_a_run_not_recording_the_files_also_facts_writes_no_verdicts(
     assert cli.main(["reapply", str(path)]) == 0
 
     assert not _verdicts_file(tmp_path).exists()
+    assert "only from production runs" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("fakes")
+def test_a_dev_config_with_no_saved_run_leaves_the_production_verdicts(
+    tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = _verdicts_file(tmp_path).read_text()
+    own = load_view_config(path)
+    capsys.readouterr()
+
+    # The dev build has no saved run: its refusal must not mark production's
+    # verdicts stale.
+    written = verdicts.write(
+        with_fact_dataset(own, DEV), tmp_path / "cache", tmp_path, own
+    )
+
+    assert written is None
+    assert _verdicts_file(tmp_path).read_text() == before
     assert "only from production runs" in capsys.readouterr().err
 
 
