@@ -689,10 +689,19 @@ class Expand:
         self._compiled: dict[tuple[str, bool], str] = {}
         self._expanded: dict[tuple[str, datetime], AsOf] = {}
 
-    def cube_sql(self, query: dict, rows: bool = False) -> str:
-        key = (json.dumps(query, sort_keys=True), rows)
+    def cube_sql(
+        self, query: dict, rows: bool = False, *, keep_limit: bool = False
+    ) -> str:
+        """Cube's SQL for a query, as it runs: without Cube's default limit.
+
+        `keep_limit` is for fingerprints only, which hash the SQL as Cube
+        compiles it so saved fingerprints stay valid; never run that SQL.
+        """
+        key = (json.dumps(query, sort_keys=True), keep_limit)
         if key not in self._compiled:
-            self._compiled[key] = _cube_sql(self._cfg, self._cube, query, self._schools)
+            self._compiled[key] = _cube_sql(
+                self._cfg, self._cube, query, self._schools, keep_limit=keep_limit
+            )
         return self._compiled[key]
 
     def at(self, sql: str, ts: datetime) -> AsOf:
@@ -709,7 +718,10 @@ def expanded_fingerprints(
     or member edit changes them and a new moment does not."""
     cube_parts = [
         _masked(
-            ex.at(ex.cube_sql(cell_query(cfg.view, comparison, {})), build.end),
+            ex.at(
+                ex.cube_sql(cell_query(cfg.view, comparison, {}), keep_limit=True),
+                build.end,
+            ),
             build.end,
         )
     ]
@@ -795,6 +807,8 @@ def _cube_sql(
     cube: Cube,
     query: dict,
     schools: set[str],
+    *,
+    keep_limit: bool = False,
 ) -> str:
     compiled = cube.compiled(query)
     refuse_unless_safe(
@@ -803,8 +817,10 @@ def _cube_sql(
         network_schools=schools,
         also_facts=cfg.also_facts,
     )
+    bound = bind(compiled)
+
     # Cube's default limit would drop the lowest-ranked cells.
-    return drop_limit(bind(compiled))
+    return bound if keep_limit else drop_limit(bound)
 
 
 @dataclasses.dataclass(frozen=True)
