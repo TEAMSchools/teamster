@@ -1,0 +1,702 @@
+models:
+  - name: int_assessments__dibels_pm_expected
+    description: >-
+      Every progress monitoring measure a student was expected to sit under each
+      PM method, whether or not they sat it. One row per student, academic year,
+      PM season, round, expected measure standard and method (model_type).
+      Students in scope are enrolled students (enroll_status 0, 2 or 3) who are
+      not self-contained and not out of district, in a stint that overlaps the
+      round's window.
+
+      Each method decides who and what is expected. Internal rows come from the
+      PM expectations sheet by region and grade, need a goal row on the frozen
+      PM goals sheet, and need a probe-eligible Benchmark composite. Aimline
+      rows come from the by-levels expectations sheet, for students whose
+      composite for the season was Below or Well Below Benchmark, at their
+      cohort level.
+
+      Each method's scores are the PM probe rows of
+      int_assessments__dibels_all_assessments through that method's gate: the
+      round's best probe per measure, on a measure the method's expectation
+      sheet lists at the probe's region, grade, season and round, for a student
+      the method covers (is_internal_gate_probe for Internal; the by-levels row
+      for overall_aimline_composite_level for Aimline). The Internal method
+      scores each measure standard against its cohort growth target, from the
+      frozen PM goals sheet. The Aimline method reads Amplify's own per-student
+      verdict. Both then run the same rollup -- measure standards into a measure
+      code, codes into a round by pm_goal_criteria (AND needs every code, null
+      needs one), gated on round completion. The met and status logic belongs to
+      academics and is copied unchanged from the per-method models this
+      replaced.
+
+      The row belongs to one enrollment stint -- the latest stint holding the
+      test date, or the window's last day when the student did not test, else
+      the latest stint overlapping the window. The expected columns are filled
+      on every row. The score columns are null when the measure was not sat, and
+      the status columns read Not Tested. A column only one method has is null
+      on the other method's rows.
+
+      The PM rows of rpt_tableau__dibels_dashboard read this model.
+    config:
+      materialized: table
+      meta:
+        dagster:
+          # A nightly build ahead of the Literacy Dashboard's refresh, whose
+          # schedule lives in models/exposures/tableau.yml. Not ahead of
+          # int_students__course_enrollments' own tick either, or is_scheduled
+          # lags the dashboard by a build.
+          automation_condition:
+            cron_schedule: 0 4 * * *
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - academic_year
+              - student_number
+              - expected_test
+              - expected_round_number
+              - expected_measure_standard
+              - model_type
+          config:
+            severity: error
+    columns:
+      - name: benchmark_goal
+        description:
+          "Internal rows: Amplify's published grade-level standard for the
+          season, unpadded, from the frozen PM goals sheet. The same for every
+          student in the grade. Aimline rows: Score that meets the next
+          benchmark's standard for the measure, from the expectations sheet. The
+          same for every student in the grade. The by-levels sheet holds null
+          standards for measure and grade pairs DIBELS 8 sets no goal for. On a
+          sat Aimline row a null would read as a benchmark miss rather than as
+          missing, because the benchmark rollups test for a 1, so the test below
+          fails the day such a pair becomes score-eligible. Unsat rows are left
+          out, since they carry no verdict."
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+                where: model_type = 'Aimline' and measure_standard is not null
+      - name: model_type
+        description:
+          "Which PM method the row belongs to -- Internal (our cohort goal) or
+          Aimline (Amplify's per-student aimline). Part of the grain: a student
+          both methods expect has a row for each."
+      - name: academic_year
+        description:
+          Starting calendar year of the school year. Part of the grain.
+      - name: student_number
+        description: The student's network student number. Part of the grain.
+        config:
+          meta:
+            contains_pii: true
+      - name: _dbt_source_project
+        description: District code location of the student's enrollment.
+      - name: entrydate
+        description: First day of the enrollment stint the row belongs to.
+        config:
+          meta:
+            contains_pii: true
+      - name: region
+        description:
+          The city form of the region, Newark, Camden, Miami or Paterson.
+        config:
+          meta:
+            contains_pii: true
+      - name: schoolid
+        description: School number of the enrollment stint.
+        config:
+          meta:
+            contains_pii: true
+      - name: school
+        description: Short name of the stint's school.
+        config:
+          meta:
+            contains_pii: true
+      - name: grade_level
+        description: Grade the student is enrolled in for the stint.
+        config:
+          meta:
+            contains_pii: true
+      - name: expected_grade_level_int
+        description: Expected grade as a number, K as 0.
+      - name: expected_test
+        description:
+          The PM season the measure was expected in, such as BOY->MOY. Part of
+          the grain.
+      - name: expected_round_number
+        description:
+          Round number within the season on the expectations sheet. Part of the
+          grain.
+      - name: expected_measure_standard
+        description:
+          The measure standard the student was expected to sit. Part of the
+          grain.
+      - name: expected_measure_name_code
+        description: Code of the expected measure, such as NWF or ORF.
+      - name: expected_measure_name
+        description: Name of the expected measure.
+      - name: expected_grade_level
+        description:
+          "Internal rows: Expected grade as text, as the PM goals sheet labels
+          it. Aimline rows: Expected grade as text, as the expectations sheet
+          labels it."
+      - name: expected_month_round
+        description:
+          Hand-written month and round label from the expectations sheet. It can
+          disagree with expected_start_date.
+      - name: expected_start_date
+        description: First day of the round's window.
+      - name: expected_end_date
+        description: Last day of the round's window.
+      - name: expected_round_label
+        description: The season and round as one label, such as BOY->MOY R2.
+      - name: expected_round_selection
+        description:
+          Current for the latest round that has started for the region and grade
+          on the day the model builds, otherwise the round label.
+      - name: average_starting_words
+        description:
+          The cohort's starting average for the measure, from the frozen PM
+          goals sheet. Null on Aimline rows.
+      - name: pm_round_days
+        description:
+          In-session school days in the round's window, from the frozen PM goals
+          sheet. Null on Aimline rows.
+      - name: pm_days
+        description:
+          In-session school days across the season's PM rounds, from the frozen
+          PM goals sheet. Null on Aimline rows.
+      - name: benchmark_goal_padded
+        description:
+          The published standard plus academics' 3-word planning buffer. The bar
+          the benchmark verdict compares against. Null on Aimline rows.
+      - name: required_growth_words
+        description:
+          Words the cohort owes for the season -- benchmark_goal_padded minus
+          the starting average. Null on Aimline rows.
+      - name: daily_growth_rate
+        description: Words of growth owed per school day. Null on Aimline rows.
+      - name: round_growth_words_goal
+        description:
+          The round's share of the season's growth, by its school days. Null on
+          Aimline rows.
+      - name: goal
+        description:
+          "Internal rows: The cohort's running target for the round, from the
+          frozen PM goals sheet. The score is compared against it. The same for
+          every student in the region, grade, measure and round. Aimline rows:
+          The student's own aimline value on the date the measure was sat. Null
+          when not sat or when Amplify published no aimline."
+        config:
+          meta:
+            contains_pii: true
+      - name: aimline_season_student_goal
+        description:
+          The student's own aimline goal for the end of the season. Null when
+          not sat or when Amplify published no aimline. Null on Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: aimline_season_student_goal_gap
+        description:
+          The score minus aimline_season_student_goal. Null on Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: benchmark_goal_gap
+        description: The score minus benchmark_goal.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_grade
+        description: Grade the measure was sat at. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: client_date
+        description: Date the measure was sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name
+        description: Name of the measure sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name_code
+        description: Code of the measure sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard
+        description: Measure standard sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_score
+        description: Score on the measure standard. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level
+        description:
+          Benchmark level of the score. PM carries none, so NA when sat and null
+          when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level_int
+        description: Benchmark level as a number. PM carries none, so null.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_percentile
+        description: National percentile. PM carries none, so null.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_semester_growth
+        description:
+          Semester growth label. PM carries none, so NA when sat and null when
+          not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_year_growth
+        description:
+          Year growth label. PM carries none, so NA when sat and null when not
+          sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_start_date
+        description:
+          First day of the round's window on the score row. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_end_date
+        description:
+          Last day of the round's window on the score row. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: boy_composite
+        description: The student's BOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
+      - name: moy_composite
+        description: The student's MOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
+      - name: eoy_composite
+        description: The student's EOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
+      - name: aimline_cohort_level
+        description:
+          The student's composite level at the benchmark that opens the season,
+          Below Benchmark or Well Below Benchmark, which decides the measures
+          they are expected to sit. Null on Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: met_measure_standard_goal
+        description:
+          "Internal rows: 1 when the score is at or above the round's goal, 0
+          when below. Null when not sat. Aimline rows: 1 when the score is at or
+          above the student's aimline on the test date, 0 when below. Null when
+          not sat or no aimline exists."
+        config:
+          meta:
+            contains_pii: true
+      - name: met_admin_benchmark_goal
+        description:
+          "Internal rows: 1 when the score meets the padded benchmark standard,
+          otherwise 0. Null when not sat. Aimline rows: 1 when the score meets
+          the next benchmark's standard, otherwise 0. Null when not sat or when
+          the expectations sheet holds no standard for the measure."
+        config:
+          meta:
+            contains_pii: true
+      - name: met_admin_benchmark_goal_unpadded
+        description:
+          1 when the score meets the published standard with no planning buffer,
+          otherwise 0. Null when not sat. Null on Aimline rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: met_measure_name_code_goal
+        description:
+          "Internal rows: 1 when every measure standard sat under the measure
+          code met its goal, 0 when any missed. Null when not sat. Aimline rows:
+          1 when every measure standard sat under the measure code met its
+          aimline, 0 when any missed. Null when not sat, or when none missed and
+          at least one has no aimline."
+        config:
+          meta:
+            contains_pii: true
+      - name: met_pm_round_criteria
+        description:
+          "Internal rows: The round's result across its measure codes -- every
+          code must meet its goal under the AND rule, any one under the OR rule,
+          which the goals sheet spells as a blank. Null when not sat. Aimline
+          rows: The round's result across its measure codes -- every code must
+          meet its aimline under the AND rule, any one under the OR rule. Null
+          when not sat or when the result cannot be settled from the aimlines
+          published."
+        config:
+          meta:
+            contains_pii: true
+      - name: met_pm_round_overall_criteria
+        description:
+          1 when the student met the round's overall criteria, otherwise 0. Null
+          when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: missed_aimline_consecutive
+        description:
+          1 when the student sat the measure standard below their aimline in
+          this round and in the previous round they were expected to sit,
+          otherwise 0. Null when not sat. Null on Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_goal_status
+        description:
+          "Internal rows: Verdict on the measure standard against the round's
+          goal. Not Tested when not sat. Aimline rows: Aimline verdict on the
+          measure standard. Not Tested when not sat."
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name_code_goal_status
+        description:
+          "Internal rows: Verdict on the measure code against the round's goal.
+          Not Tested when not sat. Aimline rows: Aimline verdict on the measure
+          code. Not Tested when not sat."
+        config:
+          meta:
+            contains_pii: true
+      - name: admin_benchmark_goal_status
+        description:
+          "Internal rows: Verdict on the measure standard against the padded
+          benchmark standard. Not Tested when not sat. Aimline rows: Verdict on
+          the measure standard against the next benchmark's standard. Not Tested
+          when not sat."
+        config:
+          meta:
+            contains_pii: true
+      - name: pm_round_status
+        description:
+          "Internal rows: Verdict on the round against its goals, the same on
+          every row of the student's round. Not Tested when nothing in the round
+          was sat. Aimline rows: Aimline verdict on the round, the same on every
+          row of the student's round. Not Tested when nothing in the round was
+          sat."
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name_code_benchmark_status
+        description:
+          "Internal rows: Verdict on the measure code against the padded
+          benchmark standard. Not Tested when not sat. Aimline rows: Verdict on
+          the measure code against the next benchmark's standard. Not Tested
+          when not sat."
+        config:
+          meta:
+            contains_pii: true
+      - name: round_benchmark_status
+        description:
+          "Internal rows: Verdict on the round against the padded benchmark
+          standard, the same on every row of the student's round. Not Tested
+          when nothing in the round was sat. Aimline rows: Verdict on the round
+          against the next benchmark's standard, the same on every row of the
+          student's round. Not Tested when nothing in the round was sat."
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name_code_aimline_benchmark_status
+        description:
+          Combined aimline and benchmark verdict on the measure code. Not Tested
+          when not sat. Null on Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name_code_trajectory_status
+        description:
+          Trajectory verdict on the measure code. Not Tested when not sat. Null
+          on Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: round_trajectory_status
+        description:
+          Trajectory verdict on the round, the same on every row of the
+          student's round. Not Tested when nothing in the round was sat. Null on
+          Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: aimline_category
+        description:
+          Teaching and Learning's category for the measure standard, where
+          meeting the benchmark standard outranks the aimline. Not Tested when
+          not sat. Null on Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: aimline_trajectory_category
+        description:
+          Reporting bucket for the row from its own two verdicts, ignoring
+          whether the round is complete -- Not Tested, No Aimline Data, Below
+          Aimline, On Track to Benchmark, or On Aimline, Below Benchmark.
+          Ignoring round completeness is academics' choice, because their legend
+          has no Round Incomplete slice. It reads the two met flags and not
+          aimline_category, whose benchmark-wins rule from Teaching and Learning
+          would report a below-aimline row as meeting the aimline. Null on
+          Internal rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_round_verdicts
+        description:
+          "Internal rows: The student's verdicts on the measure standard across
+          the season's rounds in round order, joined by hyphens -- A at or above
+          the goal, B below, a period when not sat, a question mark when sat
+          with no verdict. Aimline rows: The student's verdicts on the measure
+          standard across the season's rounds in round order, joined by hyphens
+          -- A at or above the aimline, B below, a period when not sat, a
+          question mark when sat with no aimline."
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_test_status
+        description: Tested when the measure was sat, otherwise Not Tested.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_scheduled
+        description: True when the student has a primary ELA section.
+        config:
+          meta:
+            contains_pii: true
+      - name: aimline_round_category
+        description:
+          Reporting bucket for the round. Not Tested or Round Incomplete from
+          round_test_status, otherwise the round's aimline category. Null on
+          Internal rows.
+        config:
+          meta:
+            contains_pii: true
+unit_tests:
+  - name: int_assessments__dibels_pm_expected__aimline_partial_round_scores_sat_measures
+    description: >-
+      A measure the student sat carries its verdict even when the round is
+      unfinished, and only the round grain holds the student out. 1001 sat both
+      ORF standards but not Maze, below on one and meeting on the other. 1002
+      sat only Maze, which has no published aimline verdict. 1003 finished the
+      round. A measure not sat reads Not Tested.
+    model: int_assessments__dibels_pm_expected
+    given:
+      # the Internal method's inputs match nothing, so only Aimline rows return
+      - input: ref("stg_google_sheets__dibels_pm_goals")
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as academic_year,
+              cast(null as string) as region,
+              cast(null as string) as admin_season,
+              cast(null as string) as assessment_grade,
+              cast(null as int64) as assessment_grade_int,
+              cast(null as string) as measure_standard,
+              cast(null as int64) as round_number,
+              cast(null as int64) as starting_words,
+              cast(null as int64) as pm_round_days,
+              cast(null as int64) as pm_days,
+              cast(null as float64) as benchmark_goal,
+              cast(null as float64) as benchmark_goal_padded,
+              cast(null as int64) as required_growth_words,
+              cast(null as float64) as daily_growth_rate,
+              cast(null as int64) as round_growth_words_goal,
+              cast(null as float64) as cumulative_growth_words,
+              cast(null as string) as pm_goal_criteria,
+              cast(null as bool) as pm_goal_include,
+          from unnest([1])
+          where false
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        rows:
+          - academic_year: 1999
+      - input: ref("int_google_sheets__dibels_pm_expectations")
+        rows:
+          - academic_year: 1999
+      - input: ref("int_students__course_enrollments")
+        rows:
+          - cc_academic_year: 1999
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - &enrollment
+            academic_year: 2026
+            student_number: 1001
+            _dbt_source_project: kippnewark
+            entrydate: 2026-08-01
+            last_enrolled_date: 2027-06-30
+            region: Newark
+            schoolid: 1
+            school_abbreviation: School A
+            grade_level: 3
+            enroll_status: 0
+            is_self_contained: false
+            is_out_of_district: false
+          - { <<: *enrollment, student_number: 1002 }
+          - { <<: *enrollment, student_number: 1003 }
+      - input: ref("int_assessments__dibels_benchmark_student_summary")
+        rows:
+          - &summary
+            academic_year: 2026
+            student_number: 1001
+            assessment_grade_int: 3
+            matching_season: BOY->MOY
+            overall_aimline_composite_level: Below Benchmark
+            rn_pm_eligibility: 1
+          - { <<: *summary, student_number: 1002 }
+          - { <<: *summary, student_number: 1003 }
+      - input: ref("int_google_sheets__dibels__expected_assessments_by_levels")
+        rows:
+          - &expected
+            academic_year: 2026
+            region: Newark
+            grade: 3
+            admin_season: BOY->MOY
+            round_number: 2
+            measure_standard_level: Below Benchmark
+            expected_measure_standard: Reading Fluency (ORF)
+            benchmark_goal: 70
+            pm_goal_criteria: AND
+            assessment_include: null
+            pm_goal_include: null
+            start_date: 2026-10-19
+            end_date: 2026-10-26
+          - <<: *expected
+            expected_measure_standard: Reading Accuracy (ORF-Accu)
+            benchmark_goal: 95
+          - <<: *expected
+            expected_measure_standard: Maze
+            benchmark_goal: 10
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows:
+          - &score
+            academic_year: 2026
+            region: Newark
+            assessment_grade: 3
+            assessment_grade_int: 3
+            period: BOY->MOY
+            round_number: 2
+            overall_aimline_composite_level: Below Benchmark
+            assessment_type: PM
+            model_type: PM
+            rn_highest: 1
+            is_internal_gate_probe: false
+            student_number: 1001
+            measure_standard: Reading Fluency (ORF)
+            measure_name_code: ORF
+            measure_standard_score: 40
+            met_measure_standard_goal: 0
+          - <<: *score
+            measure_standard: Reading Accuracy (ORF-Accu)
+            measure_standard_score: 96
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1002
+            measure_standard: Maze
+            measure_name_code: Comprehension
+            measure_standard_score: 12
+            met_measure_standard_goal: null
+          - <<: *score
+            student_number: 1003
+            measure_standard_score: 75
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1003
+            measure_standard: Reading Accuracy (ORF-Accu)
+            measure_standard_score: 90
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1003
+            measure_standard: Maze
+            measure_name_code: Comprehension
+            measure_standard_score: 5
+            met_measure_standard_goal: 0
+      - input: ref("int_students__dibels_participation_roster")
+        rows:
+          - &roster
+            academic_year: 2026
+            region: Newark
+            grade_level: 3
+            admin_season: BOY->MOY
+            round_number: 2
+            model_type: Aimline
+            student_number: 1001
+            completed_test_round: false
+            completed_test_round_int: 0
+            round_test_status: Round Incomplete
+          - { <<: *roster, student_number: 1002 }
+          - <<: *roster
+            student_number: 1003
+            completed_test_round: true
+            completed_test_round_int: 1
+            round_test_status: Fully Tested
+    expect:
+      rows:
+        - student_number: 1001
+          expected_measure_standard: Reading Fluency (ORF)
+          aimline_category: Below Aimline
+          measure_name_code_aimline_benchmark_status: Below Aimline
+          aimline_round_category: Round Incomplete
+        - student_number: 1001
+          expected_measure_standard: Reading Accuracy (ORF-Accu)
+          aimline_category: Meeting Aimline, Meeting Benchmark
+          measure_name_code_aimline_benchmark_status: Below Aimline
+          aimline_round_category: Round Incomplete
+        - student_number: 1001
+          expected_measure_standard: Maze
+          aimline_category: Not Tested
+          measure_name_code_aimline_benchmark_status: Not Tested
+          aimline_round_category: Round Incomplete
+        - student_number: 1002
+          expected_measure_standard: Reading Fluency (ORF)
+          aimline_category: Not Tested
+          measure_name_code_aimline_benchmark_status: Not Tested
+          aimline_round_category: Round Incomplete
+        - student_number: 1002
+          expected_measure_standard: Reading Accuracy (ORF-Accu)
+          aimline_category: Not Tested
+          measure_name_code_aimline_benchmark_status: Not Tested
+          aimline_round_category: Round Incomplete
+        - student_number: 1002
+          expected_measure_standard: Maze
+          aimline_category: No Aimline Data, Meeting Benchmark
+          measure_name_code_aimline_benchmark_status: No Aimline Data
+          aimline_round_category: Round Incomplete
+        - student_number: 1003
+          expected_measure_standard: Reading Fluency (ORF)
+          aimline_category: Meeting Aimline, Meeting Benchmark
+          measure_name_code_aimline_benchmark_status:
+            Meeting Aimline, Not Yet at Benchmark
+          aimline_round_category: Below Aimline
+        - student_number: 1003
+          expected_measure_standard: Reading Accuracy (ORF-Accu)
+          aimline_category: Meeting Aimline, Not Yet at Benchmark
+          measure_name_code_aimline_benchmark_status:
+            Meeting Aimline, Not Yet at Benchmark
+          aimline_round_category: Below Aimline
+        - student_number: 1003
+          expected_measure_standard: Maze
+          aimline_category: Below Aimline
+          measure_name_code_aimline_benchmark_status: Below Aimline
+          aimline_round_category: Below Aimline

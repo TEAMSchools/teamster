@@ -61,6 +61,19 @@ select
         partition by m.academic_year, m.region, m.grade, m.admin_season, m.round_number
     ) as expected_row_count,
 
+    -- the sheet repeats each round's window on every expected measure; 1 marks
+    -- one row per round
+    row_number() over (
+        partition by
+            m.academic_year,
+            m.region,
+            m.grade,
+            m.assessment_type,
+            m.admin_season,
+            m.round_number
+        order by m.expected_measure_standard, m.measure_standard
+    ) as rn_round_window,
+
 from {{ ref("stg_google_sheets__dibels_expected_assessments") }} as m
 left join
     terms as t

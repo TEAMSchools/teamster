@@ -17,6 +17,7 @@ anyone trusts it.
 - Check the paste before anyone trusts it
 - Every field change runs this check sequence before you report it
 - The PM branches cannot match prod's row count, and should not
+- PM probe rows: a baseline, and what an ungated count looks like
 - A student's two grade columns can disagree -- known, and not fixable
 - A stale dev relation will hide a filter you removed
 - Comparing two builds: one roster row can flip, and one query cannot hold both
@@ -51,11 +52,13 @@ state mid-rollover, not a defect.
 ## Not Tested here, but Amplify shows a score: check the collision warn tests
 
 Before tracing any join, check the uniqueness warn tests on
-`stg_amplify__mclass__sftp__benchmark_student_summary` and
-`stg_amplify__mclass__sftp__pm_student_summary`. A collision there means Amplify
-filed 2 results under 1 student ID, or 2 benchmark sittings on 1 day, and the
-mCLASS intermediates dropped every row in it on purpose. Do not "restore" the
-rows in SQL or pick one of them. The fix is in mCLASS: Amplify or the school
+`stg_amplify__mclass__sftp__benchmark_student_summary`,
+`stg_amplify__mclass__sftp__pm_student_summary` and
+`stg_amplify__mclass__sftp__pm_student_summary_aimline` in the amplify package.
+A collision there means Amplify filed 2 results under 1 student ID, or 2
+benchmark sittings on 1 day, and the mCLASS intermediates (for the aimline file,
+its kipptaf staging model) dropped every row in it on purpose. Do not "restore"
+the rows in SQL or pick one of them. The fix is in mCLASS: Amplify or the school
 moves the result to the right student, and the next load brings it back. The
 drop changes reported counts, so it is a business rule: Anthony Walters confirms
 it with T&L or replaces it. It covers same-day sittings at 2 grades too, which
@@ -503,6 +506,63 @@ the dashboard each re-derive eligibility independently, and both return zero
 rows for them. Verify that before accepting the drop, then treat the change as
 consolidating one gate from three places to one.
 
+## PM probe rows: a baseline, and what an ungated count looks like
+
+Measured 2026-12-07 on the probe-grain build (#6611), PM rows of
+`int_assessments__dibels_all_assessments` by academic year:
+
+| Year | Probes | No round | Best in a round (`rn_highest = 1`) |
+| ---- | -----: | -------: | ---------------------------------: |
+| 2022 |     22 |       22 |                                  0 |
+| 2023 | 23,956 |   23,956 |                                  0 |
+| 2024 | 40,018 |   14,081 |                             25,396 |
+| 2025 | 67,984 |    9,020 |                             56,949 |
+| 2026 | 38,716 |    4,886 |                             32,800 |
+
+AY2024 probes do get rounds: the Expected Assessments sheet holds AY2024 rows,
+but every one is switched off with `assessment_include`, so neither gate keeps
+an AY2024 probe. No round means `After EOY` or a day outside every window.
+
+Probes that tie on the pick's order (same student, measure, day and score): 88
+groups in AY2025, 47 in AY2026. Tied probes never differ in `aimline_status` or
+`sync_date`, so the `probe_number desc` tie-break changes no verdict. Before it,
+64 gated rows (36 Internal, 28 Aimline) flipped between builds on
+`probe_number`, `total_number_of_probes` and `sync_date` only; exclude those 3
+columns when comparing against a build from before #6611.
+
+The same build matched prod on every reported number: each gated method's probes
+against prod's per-method rows (Internal 63,853, Aimline 61,778), the results
+union against the 2 models it replaced, the roster (170,330), and both PM
+expected intermediates by fingerprint. The dashboard matched too: 654,042 rows,
+0 differing, at 22:40 UTC.
+
+Getting that dashboard match took 2 corrections, and the next comparison needs
+both. A plain dev-against-prod diff showed 67 and 39 differing Benchmark rows,
+and none of them came from the change. Prod's
+`int_assessments__benchmark_expected_tests` and
+`int_extracts__student_enrollments_subjects` are tables that were built before
+their upstreams refreshed, while the dev build read the fresh upstreams.
+
+- Compare against prod's stored view SQL
+  (`INFORMATION_SCHEMA.VIEWS.view_definition` of
+  `rpt_tableau__dibels_dashboard`) instead of the prod view's rows. Replace each
+  stale table in that SQL with the model's own compiled SQL, its refs pointed at
+  prod schemas, so both sides read the same live upstreams.
+- Rebuild dev and run the comparison in 1 command. Prod rebuilt the benchmark
+  summary 2 minutes after a dev build, and that alone moved 14 rows.
+
+Select from `int_amplify__mclass__pm_student_summary` down, not from
+`all_assessments`. With `--favor-state`, an unselected changed upstream resolves
+to prod's old copy, and the build fails on a missing column.
+
+A PM count well above the best-in-round column above means the reader skipped
+its method gate (`model-architecture.md` -> PM rows are 1 per probe).
+
+When you test the probe-key grain test locally, run `dbt test` without
+`--favor-state` after a dev build. With it, the test reads the prod relation,
+which until #6611 merges holds a row per method, and reports about 62,000
+duplicates that are not there.
+
 ## A student's two grade columns can disagree -- known, and not fixable
 
 On a PM row, `assessment_grade` comes from the score side (the grade the probe
@@ -549,13 +609,14 @@ What _must_ match prod is the Benchmark half. That was verified byte-for-byte:
 ## A stale dev relation will hide a filter you removed
 
 After the `assessment_grade_int >= 3` floor was removed from
-`int_amplify__mclass__pm_student_summary_aimline`, downstream queries still
-returned grades 3-8 only. The SQL was correct; the dev relation was not rebuilt,
-and dbt prefers an existing dev relation over the deferred prod one. Rebuild the
-edited model before reading anything downstream of it, and reach for
-`--favor-state` when deferring. Same trap with the Google Sheets externals: the
-external reads the sheet live, but `stg_*` is frozen at its last build, so a
-fresh paste is invisible until you rebuild the staging model.
+`int_amplify__mclass__pm_student_summary_aimline` (since merged into
+`int_amplify__mclass__pm_student_summary`), downstream queries still returned
+grades 3-8 only. The SQL was correct; the dev relation was not rebuilt, and dbt
+prefers an existing dev relation over the deferred prod one. Rebuild the edited
+model before reading anything downstream of it, and reach for `--favor-state`
+when deferring. Same trap with the Google Sheets externals: the external reads
+the sheet live, but `stg_*` is frozen at its last build, so a fresh paste is
+invisible until you rebuild the staging model.
 
 Watch for orphaned relations from renames too -- `__dibels__` (double
 underscore) renames left single-underscore copies of both by-levels models in

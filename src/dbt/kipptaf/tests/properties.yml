@@ -547,6 +547,19 @@ data_tests:
           ref:
             name: int_assessments__resolved_section_enrollments
 
+  - name: stg_amplify__mclass__sftp__pm_student_summary_aimline__drops_colliding_probes
+    description: >-
+      Asserts that no probe Amplify filed more than once (same region, student,
+      school year, PM period, measure, assessment grade and probe number)
+      reaches stg_amplify__mclass__sftp__pm_student_summary_aimline. Returns one
+      row per colliding probe key that got through the model's drop.
+    config:
+      severity: error
+      meta:
+        dagster:
+          ref:
+            name: stg_amplify__mclass__sftp__pm_student_summary_aimline
+
   - name: fct_assessment_scores_enrollment_scoped__term_covers_assessment_date
     description: >-
       Asserts that each score's resolved reporting quarter contains the date the
