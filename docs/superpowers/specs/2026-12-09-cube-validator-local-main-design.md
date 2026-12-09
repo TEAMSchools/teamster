@@ -123,3 +123,25 @@ anything loads, so the local server never builds a rollup.
   longer matches `main`, is refused with its reason.
 - A lockfile mismatch refuses before any server starts.
 - Tests cover the 3 refusals and the accepted case. The server start is mocked.
+
+## Revision 2026-12-09: final review
+
+The whole-branch review changed the design in these places:
+
+- Step 2 also refuses when the main checkout's `node_modules` was not installed
+  from that lockfile: npm's `node_modules/.package-lock.json` must pin the same
+  version of `@cubejs-backend/server` and every other direct dependency.
+- Step 3 exports into a new folder for every command and deletes it when the
+  command ends. A folder reused by `tree` could be edited between commands and
+  then served under `main`'s tree.
+- Step 4 execs the export's `node_modules/.bin/cubejs-server` instead of
+  `npx cubejs-server`, so nothing comes from the registry. The server inherits
+  no `CUBEJS_*`, `CUBESTORE_*` or `PORT` setting from the validator. It runs in
+  its own session with a parent-death signal on Linux, and SIGTERM or SIGHUP to
+  the validator stops it.
+- `compare --local-main` with nothing to compare composes `run.json` again when
+  the tree it served differs from the run's, so a run of an older tree of `main`
+  does not refuse its verdicts for good.
+- `sort` of a run with `cube_source` writes verdicts only when its own session
+  served the same tree, since it queries Cube again. `decide`, `reapply` and
+  `record-answers` query no Cube and keep the rule above.

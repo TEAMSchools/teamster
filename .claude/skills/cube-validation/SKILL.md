@@ -104,15 +104,21 @@ must not replace another's between commands.
 **Without Cube Cloud**, add `--local-main` to `members`, `compare`, `sort`,
 `explain` or `find-field` (not `rebuild-sheet`, which never talks to Cube). It
 fetches origin main, refuses unless the main checkout's
-`src/cube/package-lock.json` matches main's, exports `origin/main`'s `src/cube`
-into the validator cache, runs `cubejs-server` there on a free port with login
-checks on, and stops it when the command ends. Leave `CUBE_REST_URL` out of the
-runner; `CUBE_API_SECRET` is not needed. BigQuery auth is the machine's
-Application Default Credentials. The runner still goes through the pytest
-secrets fixture, for Tableau. Spend is priced and capped as usual; rollups are
-never built, so a query Cube would answer from a pre-aggregation is refused.
-Never kill another session's Cube server: yours has its own port. It does not
-check that Cube Cloud deployed the commit (a follow-up to #6701).
+`src/cube/package-lock.json` matches main's and its `node_modules` was installed
+from it (the fix is `npm ci` there, the user's call), exports `origin/main`'s
+`src/cube` into a new folder in the validator cache, execs that checkout's own
+`node_modules/.bin/cubejs-server` (never `npx`) on a free port with login checks
+on and no inherited `CUBEJS_*` setting, and stops it and deletes the folder when
+the command ends or is sent SIGTERM or SIGHUP. Use `--local-main` on `sort` too:
+a `sort` of a `--local-main` run against any other Cube leaves verdicts as they
+are. After `main`'s `src/cube` changes, `compare --local-main` records the new
+tree even with nothing to compare. Leave `CUBE_REST_URL` out of the runner;
+`CUBE_API_SECRET` is not needed. BigQuery auth is the machine's Application
+Default Credentials. The runner still goes through the pytest secrets fixture,
+for Tableau. Spend is priced and capped as usual; rollups are never built, so a
+query Cube would answer from a pre-aggregation is refused. Never kill another
+session's Cube server: yours has its own port. It does not check that Cube Cloud
+deployed the commit (a follow-up to #6701).
 
 `ask-owner`, `decide`, `reapply`, `record-answers`, `read-sheet` and `describe`
 need no credentials: run them from the checkout that holds the validation files
@@ -401,7 +407,8 @@ every command of the check) for each `also_facts` table read in production.
    `--local-main` run whose recorded `cube_source.tree` equals
    `origin/main:src/cube` (a fetch runs at write time; otherwise the reason is
    printed and verdicts stay as they are). A dev build (`--fact-dataset`,
-   `--keep-also-fact`) neither writes it nor marks it stale. A run saved before
+   `--keep-also-fact`) or a hand-started local Cube (one not started by
+   `--local-main`) neither writes it nor marks it stale. A run saved before
    verdict files existed does not record `also_facts`, so a file whose last run
    predates them needs a fresh production `compare` and `sort` before its
    verdicts can be written. A production `compare` marks the file stale, a later

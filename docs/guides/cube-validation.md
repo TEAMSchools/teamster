@@ -141,20 +141,27 @@ production `compare` and `sort` before its verdicts can be written.
 ### Running without Cube Cloud
 
 `members`, `compare`, `sort`, `explain` and `find-field` take `--local-main`
-(`rebuild-sheet` never talks to Cube). The command fetches origin main, refuses
-unless the main checkout's `src/cube/package-lock.json` matches main's, and
-exports `origin/main`'s `src/cube` into the validator cache. It runs
-`cubejs-server` there on a free port with login checks on, uses it, and stops it
-when the command ends. It needs neither `CUBE_REST_URL` nor `CUBE_API_SECRET`.
-BigQuery auth is the machine's Application Default Credentials, and Claude's
-runner still goes through the pytest secrets fixture, for Tableau. BigQuery
-spend is priced and capped as before. Rollups are never built, so a query Cube
-would answer from a pre-aggregation is refused.
+(`rebuild-sheet` never talks to Cube). The command fetches origin main, and
+refuses unless the main checkout's `src/cube/package-lock.json` matches main's
+and its `node_modules` was installed from it (run `npm ci` in `src/cube` when it
+says so). It exports `origin/main`'s `src/cube` into a new folder in the
+validator cache, and runs that checkout's own `cubejs-server` there on a free
+port with login checks on, never through `npx`. The server takes no Cube setting
+from your shell, only the validator's. The command uses it, then stops it and
+deletes the folder when it ends, also when it is stopped with SIGTERM or SIGHUP.
+It needs neither `CUBE_REST_URL` nor `CUBE_API_SECRET`. BigQuery auth is the
+machine's Application Default Credentials, and Claude's runner still goes
+through the pytest secrets fixture, for Tableau. BigQuery spend is priced and
+capped as before. Rollups are never built, so a query Cube would answer from a
+pre-aggregation is refused.
 
 Runs and `members.json` record `cube_source` (`commit` and `tree`). Verdicts are
 written from a local run only while its `tree` equals `origin/main:src/cube`; a
 fetch runs at write time. Otherwise the reason is printed and verdicts are left
-as they are. `asana_sync.py --members` applies the same rule.
+as they are. After `main`'s `src/cube` changes, `compare --local-main` records
+the new tree even when no comparison needs comparing again. `sort` of a local
+run writes verdicts only when it runs with `--local-main` too, since it queries
+Cube again. `asana_sync.py --members` applies the same rule.
 
 Not checked: that Cube Cloud deployed the validated commit. That is a follow-up
 to #6701, for when Cube Cloud access returns.
