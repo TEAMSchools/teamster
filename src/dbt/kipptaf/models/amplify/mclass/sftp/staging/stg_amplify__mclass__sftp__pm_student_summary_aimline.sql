@@ -1,153 +1,46 @@
 with
+    union_relations as (
+        {{
+            dbt_utils.union_relations(
+                relations=[
+                    source(
+                        "kippnewark_amplify",
+                        "stg_amplify__mclass__sftp__pm_student_summary_aimline",
+                    ),
+                ]
+            )
+        }}
+    ),
+
     located as (
+        -- trunk-ignore(sqlfluff/AM04): union_relations produces dynamic columns
         select
-            a.school_name,
-            a.source_file_name,
-            a.school_year,
-            a.state,
-            a.multi_district_organization_name,
-            a.reporting_group_name,
-            a.district_name,
-            a.district_primary_id,
-            a.school_primary_id,
-            a.student_last_name,
-            a.student_first_name,
-            a.student_primary_id,
-            a.enrollment_teacher_name,
-            a.enrollment_teacher_staff_id,
-            a.enrollment_class_name,
-            a.enrollment_class_id,
-            a.enrollment_grade,
-            a.assessing_teacher_name,
-            a.assessing_teacher_staff_id,
-            a.assessment_class_name,
-            a.assessment_class_id,
-            a.assessment,
-            a.assessment_edition,
-            a.assessment_grade,
-            a.pm_period,
-            a.measure,
-            a.probe_number,
-            a.total_number_of_probes,
-            a.date_of_birth,
-            a.gender,
-            a.race,
-            a.hispanic_or_latino_ethnicity,
-            a.special_education,
-            a.disability,
-            a.specific_disability,
-            a.section_504,
-            a.iep_status,
-            a.economically_disadvantaged,
-            a.meal_status,
-            a.title_i,
-            a.migrant,
-            a.ell_status,
-            a.home_language,
-            a.secondary_student_id,
-            a.additional_student_id,
-            a.readingretained,
-            a.aimline_status,
-            a.aimline_value_by_date,
-            a.goal,
-            a._dagster_partition_key,
-            a.measure_standard_score,
-            a.academic_year,
-            a.assessment_grade_int,
-            a.enrollment_grade_int,
-            a.measure_name_code,
-            a.measure_name,
+            u.* except (_dbt_source_relation, sync_date) replace (
+                coalesce(u.device_date, u.sync_date) as device_date
+            ),
 
             lc.location_region as region,
             lc.location_abbreviation as school,
             lc.location_powerschool_school_id as schoolid,
-
-            coalesce(a.device_date, a.sync_date) as device_date,
 
             -- Amplify files 2 children under one id now and then; every row of
             -- a colliding probe is dropped rather than guessed between
             count(*) over (
                 partition by
                     lc.location_region,
-                    a.student_primary_id,
-                    a.school_year,
-                    a.pm_period,
-                    a.measure,
-                    a.assessment_grade,
-                    a.probe_number
+                    u.student_primary_id,
+                    u.school_year,
+                    u.pm_period,
+                    u.measure,
+                    u.assessment_grade,
+                    u.probe_number
             ) as n_probe_rows,
-        from
-            {{
-                source(
-                    "kippnewark_amplify",
-                    "stg_amplify__mclass__sftp__pm_student_summary_aimline",
-                )
-            }} as a
+        from union_relations as u
         left join
             {{ ref("int_people__location_crosswalk") }} as lc
-            on a.school_name = lc.location_name
+            on u.school_name = lc.location_name
     )
 
-select
-    school_name,
-    region,
-    school,
-    schoolid,
-    source_file_name,
-    school_year,
-    state,
-    multi_district_organization_name,
-    reporting_group_name,
-    district_name,
-    district_primary_id,
-    school_primary_id,
-    student_last_name,
-    student_first_name,
-    student_primary_id,
-    enrollment_teacher_name,
-    enrollment_teacher_staff_id,
-    enrollment_class_name,
-    enrollment_class_id,
-    enrollment_grade,
-    assessing_teacher_name,
-    assessing_teacher_staff_id,
-    assessment_class_name,
-    assessment_class_id,
-    assessment,
-    assessment_edition,
-    assessment_grade,
-    pm_period,
-    device_date,
-    measure,
-    probe_number,
-    total_number_of_probes,
-    date_of_birth,
-    gender,
-    race,
-    hispanic_or_latino_ethnicity,
-    special_education,
-    disability,
-    specific_disability,
-    section_504,
-    iep_status,
-    economically_disadvantaged,
-    meal_status,
-    title_i,
-    migrant,
-    ell_status,
-    home_language,
-    secondary_student_id,
-    additional_student_id,
-    readingretained,
-    aimline_status,
-    aimline_value_by_date,
-    goal,
-    _dagster_partition_key,
-    measure_standard_score,
-    academic_year,
-    assessment_grade_int,
-    enrollment_grade_int,
-    measure_name_code,
-    measure_name,
+select * except (n_probe_rows),
 from located
 where n_probe_rows = 1
