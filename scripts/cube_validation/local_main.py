@@ -308,32 +308,42 @@ def _signals_stop_the_block() -> Generator[Callable[[], None], None, None]:
     so the block's `finally` stops the server instead of Python exiting past
     it; the previous handlers come back after.
 
-    Yields the call that makes later signals wait, for the cleanup itself.
-    Python sets signal handlers only from the main thread; elsewhere none is
-    installed, and the kernel's parent-death signal is left to stop the
-    server.
+    Yields the call that holds later signals, for the cleanup itself: one
+    that lands after it is recorded, not raised, so it cannot interrupt the
+    stop, and becomes `SystemExit` once the previous handlers are back. A
+    signal whose previous disposition is to ignore it (SIGHUP under `nohup`)
+    keeps it. Python sets signal handlers only from the main thread;
+    elsewhere none is installed, and the kernel's parent-death signal is left
+    to stop the server.
     """
     if threading.current_thread() is not threading.main_thread():
         yield lambda: None
         return
     stopping = False
+    held: list[int] = []
 
     def handle(signum, frame):
-        if not stopping:
-            raise SystemExit(128 + signum)
+        if stopping:
+            held.append(signum)
+            return
+        raise SystemExit(128 + signum)
 
     def hold() -> None:
         nonlocal stopping
         stopping = True
 
     previous = {
-        sig: signal.signal(sig, handle) for sig in (signal.SIGTERM, signal.SIGHUP)
+        sig: signal.signal(sig, handle)
+        for sig in (signal.SIGTERM, signal.SIGHUP)
+        if signal.getsignal(sig) != signal.SIG_IGN
     }
     try:
         yield hold
     finally:
         for sig, handler in previous.items():
             signal.signal(sig, handler)
+        if held:
+            raise SystemExit(128 + held[0])
 
 
 @contextlib.contextmanager
@@ -409,7 +419,7 @@ def serve(
                 source=source,
             )
         finally:
-            # A second signal waits until the group is stopped.
+            # A signal from here on is held until the group is stopped.
             hold()
             if proc is not None:
                 _stop(proc)

@@ -365,6 +365,53 @@ def test_handlers_are_restored_after_a_normal_block(export_dir, source):
     assert _handlers() == before
 
 
+class SignalledWhileStopping(FakePopen):
+    """A server whose stop is interrupted by `sig`, as a second Ctrl-C or
+    `kill` would."""
+
+    def __init__(self, lines, sig):
+        super().__init__(lines)
+        self.sig = sig
+        self.waited = 0
+
+    def wait(self, timeout=None):
+        self.waited += 1
+        signal.raise_signal(self.sig)
+        return self.returncode
+
+
+@pytest.mark.parametrize("first", [None, signal.SIGTERM])
+def test_a_signal_during_cleanup_raises_after_the_stop_and_restore(
+    export_dir, source, killed, first
+):
+    before = _handlers()
+    fake = SignalledWhileStopping(["is listening on {port}"], signal.SIGHUP)
+    with pytest.raises(SystemExit) as caught:
+        with local_main.serve(export_dir, source, popen=fake):
+            if first is not None:
+                signal.raise_signal(first)
+    # The stop ran to its end, then the held signal exited, handlers back.
+    assert fake.waited == 1 and killed == [fake.pid]
+    assert caught.value.code == 128 + signal.SIGHUP
+    assert _handlers() == before
+
+
+def test_a_signal_ignored_before_the_block_stays_ignored(export_dir, source):
+    real = signal.getsignal(signal.SIGHUP)
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    try:
+        before = _handlers()
+        fake = FakePopen(lines=["is listening on {port}"])
+        with local_main.serve(export_dir, source, popen=fake):
+            assert signal.getsignal(signal.SIGHUP) == signal.SIG_IGN
+            assert signal.getsignal(signal.SIGTERM) is not before[signal.SIGTERM]
+            # Ignored, as under `nohup`: the block carries on.
+            signal.raise_signal(signal.SIGHUP)
+        assert _handlers() == before
+    finally:
+        signal.signal(signal.SIGHUP, real)
+
+
 def test_serve_off_the_main_thread_installs_no_handler(export_dir, source, killed):
     before = signal.getsignal(signal.SIGTERM)
     seen = []
