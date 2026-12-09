@@ -53,14 +53,14 @@ models:
       - name: grade_level
         data_type: int64
         description: >-
-          The grade level the student was in for this enrollment or if EOY, the
-          next grade level unless thestudent is being demoted.
-
+          Grade level the goal applies to (0 is kindergarten). Null on goal rows
+          that apply to every grade at the school.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__reenrollments
+            source_system: Google Sheets
+            source_model: stg_google_sheets__assessments__academic_goals
             source_column: grade_level
+
       - name: grade_goal
         data_type: float64
         description: >-

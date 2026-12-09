@@ -371,7 +371,8 @@ cubes:
       # The DDI Suite's differentiated goals, computed as rpt_tableau__ddi_dashboard
       # does from the Module Goal Rules sheet (student_assessment_module_goal_rules,
       # matched to each score in dbt). The 3 members differ only in the base
-      # goal column.
+      # goal column. The fact's is_quarterly_assessment_goal_module flag decides
+      # which scores take the quarterly assessment goal, so the rule lives in dbt.
       - name: grade_goal_differentiated
         description: >-
           Grade-level goal adjusted by the DDI goal rule for the score's module
@@ -382,9 +383,7 @@ cubes:
         sql: >
           COALESCE(
             {student_assessment_module_goal_rules.goal},
-            IF({student_assessments.module_type} IN ('QA', 'CRQ')
-                OR ({student_assessments.module_type} = 'MQQ'
-                  AND {student_school_enrollments.grade_level} BETWEEN 0 AND 2),
+            IF({CUBE}.is_quarterly_assessment_goal_module,
               {student_assessment_goals.quarterly_assessment_goal}, NULL),
             {student_assessment_goals.grade_goal}
               + COALESCE({student_assessment_module_goal_rules.goal_offset}, 0)
@@ -410,9 +409,7 @@ cubes:
         sql: >
           COALESCE(
             {student_assessment_module_goal_rules.goal},
-            IF({student_assessments.module_type} IN ('QA', 'CRQ')
-                OR ({student_assessments.module_type} = 'MQQ'
-                  AND {student_school_enrollments.grade_level} BETWEEN 0 AND 2),
+            IF({CUBE}.is_quarterly_assessment_goal_module,
               {student_assessment_goals.quarterly_assessment_goal}, NULL),
             {student_assessment_goals.school_goal}
               + COALESCE({student_assessment_module_goal_rules.goal_offset}, 0)
@@ -436,9 +433,7 @@ cubes:
         sql: >
           COALESCE(
             {student_assessment_module_goal_rules.goal},
-            IF({student_assessments.module_type} IN ('QA', 'CRQ')
-                OR ({student_assessments.module_type} = 'MQQ'
-                  AND {student_school_enrollments.grade_level} BETWEEN 0 AND 2),
+            IF({CUBE}.is_quarterly_assessment_goal_module,
               {student_assessment_goals.quarterly_assessment_goal}, NULL),
             {student_assessment_goals.region_goal}
               + COALESCE({student_assessment_module_goal_rules.goal_offset}, 0)

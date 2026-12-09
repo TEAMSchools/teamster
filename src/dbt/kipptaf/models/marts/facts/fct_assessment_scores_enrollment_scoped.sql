@@ -448,6 +448,9 @@ select
     ia.is_far_below,
 
     sr.resolution_type as enrollment_resolution,
+
+    {{ is_quarterly_assessment_goal_module("ia.module_type", "sr.grade_level") }}
+    as is_quarterly_assessment_goal_module,
 from internal_assessments as ia
 -- ia.assessment_id is canonical-grain: int_assessments__response_rollup aliases
 -- canonical_assessment_id as assessment_id, so it matches the resolver's
@@ -571,6 +574,8 @@ select
     cast(null as bool) as is_far_below,
 
     sr.resolution_type as enrollment_resolution,
+
+    cast(null as bool) as is_quarterly_assessment_goal_module,
 from state_union as su
 -- the resolver keys state scores on illuminate_subject (the crosswalk's
 -- state->Illuminate subject mapping), not the raw subject_area the
@@ -675,6 +680,8 @@ select
     cast(null as bool) as is_far_below,
 
     sr.resolution_type as enrollment_resolution,
+
+    cast(null as bool) as is_quarterly_assessment_goal_module,
 from vendor_all as va
 -- the resolver keys vendor scores on illuminate_subject (the crosswalk's
 -- vendor->Illuminate subject mapping), not the raw vendor subject the
