@@ -55,6 +55,14 @@ BUILD = Build(
     job_id="j",
 )
 GID = "1209876543210123"
+# Read before `_fake_cube_is_production` patches it.
+REAL_PRODUCTION_HOST = getattr(verdicts, "PRODUCTION_CUBE_HOST", None)
+
+
+@pytest.fixture(autouse=True)
+def _fake_cube_is_production(monkeypatch):
+    """The fakes' Cube (`CUBE_REST_URL` http://cube.test) stands in for production."""
+    monkeypatch.setattr(verdicts, "PRODUCTION_CUBE_HOST", "cube.test", raising=False)
 
 
 def _comparison(cid, measure="m", dims=("d",), confirmed=True, rows=None):
@@ -347,7 +355,7 @@ def test_a_comparison_covers_its_measure_and_its_dims_filters_and_row_columns():
         "v.f_year": "dimension",
         "v.f_school": "dimension",
         "v.lea": "dimension",
-        "v.val": "dimension",
+        "v.val": "measure",
     }
 
 
@@ -395,6 +403,35 @@ def test_a_dimension_passes_when_one_comparison_covering_it_passes():
     # `c` has no outcome, so `v.p` is not covered.
 
 
+def test_a_row_value_its_comparison_fails_on_fails_though_a_dim_elsewhere():
+    # `x`'s values differ in `a`; `b` only cuts by it.
+    a = _comparison(
+        "a",
+        measure="m",
+        dims=(),
+        rows=RowSpec(grain=[ColumnPair("s", "lea")], values=[ColumnPair("v", "x")]),
+    )
+    b = _comparison("b", measure="n", dims=("x",))
+
+    out = verdicts.member_verdicts(_cfg(a, b), {"a": FIX_CUBE, "b": ("pass", "")})
+
+    assert out["v.x"] == _member("fail", "measure", ["a"], "a: decided fix_cube")
+
+
+def test_a_validation_file_reading_a_dev_build_is_not_production():
+    prod = _cfg(_comparison("a"))
+    dev = dataclasses.replace(prod, fact="zz_x_kipptaf_marts.fct_f")
+    dev_also = dataclasses.replace(prod, also_facts=["zz_x_kipptaf_marts.fct_g"])
+
+    assert verdicts.from_production(prod, prod)
+    assert not verdicts.from_production(dev, dev)
+    assert not verdicts.from_production(dev_also, dev_also)
+
+
+def test_the_production_cube_host_is_the_asana_syncs():
+    assert REAL_PRODUCTION_HOST == _asana_sync().PRODUCTION_CUBE_HOST
+
+
 def test_a_member_in_both_roles_fails_only_when_its_measure_role_fails():
     # `m` is `a`'s measure and `b`'s dim; `d` the other way round.
     cfg = _cfg(
@@ -433,12 +470,13 @@ MEMBERS = [
 ]
 REASON = "The dashboard keeps rows the fact drops."
 MIAMI_OPEN = {
-    "v.avg_daily_attendance": {
+    member: {
         "verdict": "fail",
         "role": "measure",
         "comparisons": ["ada-region"],
         "why": "ada-region: row group not decided",
     }
+    for member in ("v.attendance_value", "v.avg_daily_attendance")
 }
 
 
@@ -574,6 +612,52 @@ def test_a_dev_build_run_leaves_the_committed_verdicts_untouched(
     dev_sort = ["sort", str(path), "--no-trace", "--no-explanations"]
     assert cli.main([*dev_sort, "--fact-dataset", DEV]) == 0
     assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from production runs" in capsys.readouterr().err
+
+
+def test_a_run_against_another_cube_leaves_the_committed_verdicts_untouched(
+    tmp_path, capsys, monkeypatch, request
+):
+    request.getfixturevalue("fakes")
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = _verdicts_file(tmp_path).read_text()
+    # A builder's local Cube, its model not merged.
+    monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4000/cubejs-api/v1")
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from runs against production Cube" in capsys.readouterr().err
+
+    _sort(path)
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from runs against production Cube" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("fakes")
+@pytest.mark.parametrize("also_facts", [None, ["kipptaf_marts.fct_other"]])
+def test_a_run_not_recording_the_files_also_facts_writes_no_verdicts(
+    tmp_path, capsys, also_facts
+):
+    # None: a run saved before runs recorded their also_facts.
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    run_json = _latest_run(tmp_path)
+    data = json.loads(run_json.read_text())
+    if also_facts is None:
+        data.pop("also_facts", None)
+    else:
+        data["also_facts"] = also_facts
+    run_json.write_text(json.dumps(data))
+    _verdicts_file(tmp_path).unlink()
+    capsys.readouterr()
+
+    assert cli.main(["reapply", str(path)]) == 0
+
+    assert not _verdicts_file(tmp_path).exists()
     assert "only from production runs" in capsys.readouterr().err
 
 

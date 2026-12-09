@@ -101,6 +101,9 @@ class RunResult:
     # `dataset.table` fact, so an analyst can say so in a PR description.
     cube_host: str = ""
     fact: str = ""
+    # The `also_facts` the run read; None for a run saved before runs recorded
+    # them, which `verdicts` never writes from.
+    also_facts: list[str] | None = None
     # What an owner's hand check needs, kept in run.json and never printed:
     # each cell that neither passes nor is dashboard-filtered (`comparison`,
     # `cut`, `key`, `dims` as Cube name and value pairs, `dashboard`, `cube`,

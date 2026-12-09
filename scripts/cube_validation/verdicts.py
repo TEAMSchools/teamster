@@ -16,13 +16,14 @@ comparison ids, calls and this module's fixed reasons.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 from pathlib import Path
 from typing import Any
 
 from . import checkpoints, coverage, pipeline, results, sort
-from .config import Comparison, ViewConfig
+from .config import DEFAULT_FACT_DATASET, Comparison, ViewConfig
 from .formula import NO_ROWS
 from .moment import Build
 from .report import RunResult, run_stamp
@@ -32,6 +33,10 @@ FOLDER = "verdicts"
 # The line width the commit hook's prettier wraps JSON at (`dumps`).
 WIDTH = 80
 UNTIL_SORT = "the Asana sync counts {what} as failing until `sort` runs"
+# Production Cube Cloud's REST host. Verdicts are written only from runs
+# against it: a local Cube serves a model not merged. `scripts/asana_sync.py`
+# keeps its own copy, a test holds the two equal.
+PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
 # The calls that leave Cube correct: the difference is intended, or the
 # dashboard is the side to fix.
 PASSING_CALLS = ("deliberate", "fix_dashboard")
@@ -48,8 +53,9 @@ def call_failure(call: str) -> str:
 def comparison_roles(view: str, comparison: Comparison) -> dict[str, str]:
     """The members a comparison checks, each `measure` or `dimension`.
 
-    Its measure is the one measure. Its dims, the filters it applies (a
-    default or a cut sets them), and the columns its row SQL selects
+    Its measure and its row values (`rows.values`), whose differences its
+    outcome speaks to, are measures. Its dims, the filters it applies (a
+    default or a cut sets them), and the other columns its row SQL selects
     (`pipeline.row_pairs`) are dimensions. A filter no default or cut sets,
     and a scope member, check nothing.
     """
@@ -59,7 +65,11 @@ def comparison_roles(view: str, comparison: Comparison) -> dict[str, str]:
         for caption in {**comparison.defaults, **cut}
         if caption in comparison.filters
     )
-    roles = {pipeline.member_name(view, comparison.measure): "measure"}
+    values = comparison.rows.values if comparison.rows else []
+    roles = {
+        pipeline.member_name(view, name): "measure"
+        for name in [comparison.measure, *(p.cube for p in values)]
+    }
     for name in [
         *(d.cube for d in comparison.dims),
         *(comparison.filters[c].cube for c in applied),
@@ -250,21 +260,53 @@ def dumps(data: dict) -> str:
 
 
 def from_production(cfg: ViewConfig, own: ViewConfig) -> bool:
-    """Whether a run of `cfg` reads the facts the validation file `own` names.
+    """Whether a run of `cfg` reads the production facts the validation file
+    `own` names.
 
-    A `--fact-dataset` run of a dev build reads a model not in production, so
-    its verdicts would tag rows for a Cube that has not shipped: the committed
-    file is neither written nor marked stale from it (`say_not_production`).
-    `--fact-dataset` naming the file's own dataset is a production run.
+    A `--fact-dataset` run of a dev build, or a file whose own facts are a dev
+    build's, reads a model not in production, so its verdicts would tag rows
+    for a Cube that has not shipped: the committed file is neither written nor
+    marked stale from it. `--fact-dataset` naming the file's own dataset is a
+    production run.
     """
-    return (cfg.fact, cfg.also_facts) == (own.fact, own.also_facts)
+    facts = [own.fact, *own.also_facts]
+    return (cfg.fact, cfg.also_facts) == (own.fact, own.also_facts) and all(
+        f.split(".", 1)[0] == DEFAULT_FACT_DATASET for f in facts
+    )
 
 
-def say_not_production(cfg: ViewConfig) -> None:
-    print(
-        f"{cfg.key}: verdicts left as they are: they are written only from "
-        f"production runs, and this one read {cfg.fact}",
-        file=sys.stderr,
+def not_production(run: RunResult, own: ViewConfig) -> str:
+    """Why `run`'s verdicts may not be committed for the validation file `own`;
+    empty when they may.
+
+    A run against any Cube but production's (`PRODUCTION_CUBE_HOST`) checked a
+    model that may not be merged. A run of facts other than `own`'s production
+    ones (`from_production`), or one saved before runs recorded their
+    `also_facts`, may have read a dev build.
+    """
+    if run.cube_host != PRODUCTION_CUBE_HOST:
+        return (
+            "they are written only from runs against production Cube, and this "
+            f"one ran against {run.cube_host or 'an unrecorded Cube'}"
+        )
+    read = dataclasses.replace(
+        own, fact=run.fact, also_facts=list(run.also_facts or [])
+    )
+    if run.also_facts is None or not from_production(read, own):
+        return (
+            f"they are written only from production runs, and this one read {run.fact}"
+        )
+    return ""
+
+
+def say_not_production(cfg: ViewConfig, why: str) -> None:
+    print(f"{cfg.key}: verdicts left as they are: {why}", file=sys.stderr)
+
+
+def say_dev_build(cfg: ViewConfig) -> None:
+    say_not_production(
+        cfg,
+        f"they are written only from production runs, and this one read {cfg.fact}",
     )
 
 
@@ -313,23 +355,35 @@ def mark_compared(cfg: ViewConfig, base: Path, moment: Build) -> Path | None:
     return marked
 
 
-def write(cfg: ViewConfig, cache_root: Path, base: Path) -> Path | None:
+def write(
+    cfg: ViewConfig, cache_root: Path, base: Path, own: ViewConfig | None = None
+) -> Path | None:
     """Rewrite the file's verdicts from its latest run and sort.
 
     Args:
-        cfg: The validation file.
+        cfg: The validation file, as the command read it (`--fact-dataset`
+            applied).
         cache_root: The local cache, which holds the runs and sorts.
         base: The validation file's directory: stored explanation paths are
             relative to it, and the verdicts are written beside it (`path`).
+        own: The validation file as written; `cfg` when None.
 
     Returns:
-        The path written, or None when the run has no usable sort
-        (`sort.checked_sort` refuses): the old file is marked stale
-        (`mark_stale`), since the change that asked for the write may change
-        its verdicts, and stderr says why.
+        The path written, or None. A run of a dev build or against a Cube but
+        production's leaves the file as it is (`from_production`,
+        `not_production`). A run with no usable sort (`sort.checked_sort`
+        refuses) marks the old file stale (`mark_stale`), since the change
+        that asked for the write may change its verdicts. Stderr says why.
     """
+    own = own or cfg
+    if not from_production(cfg, own):
+        say_dev_build(cfg)
+        return None
     try:
         run, run_json = results.latest_run(cfg, cache_root)
+        if why := not_production(run, own):
+            say_not_production(cfg, why)
+            return None
         loaded = sort.checked_sort(run, run_json, cfg.decisions, base)
     except pipeline.Refusal as exc:
         marked = mark_stale(cfg, base)

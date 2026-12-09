@@ -491,7 +491,6 @@ def _dispatch(args: argparse.Namespace) -> int:
     # Without the flag the file's `fact:` is used exactly as written.
     if getattr(args, "fact_dataset", None) is not None:
         cfg = with_fact_dataset(cfg, args.fact_dataset, args.keep_also_fact)
-    production = verdicts.from_production(cfg, own)
 
     if args.command == "compare":
         cube = _cube(args)
@@ -515,9 +514,13 @@ def _dispatch(args: argparse.Namespace) -> int:
                 only=args.only,
                 every=args.every,
             )
-        if run is not None and not production:
-            verdicts.say_not_production(cfg)
-        elif run is not None:
+        if run is None:
+            return 0
+        if not verdicts.from_production(cfg, own):
+            verdicts.say_dev_build(cfg)
+        elif why := verdicts.not_production(run, own):
+            verdicts.say_not_production(cfg, why)
+        else:
             # Its verdicts speak for the run before: failing until `sort`.
             verdicts.mark_compared(cfg, args.view.parent, run.moment)
         return 0
@@ -540,10 +543,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             comparisons=args.comparison,
             now=utcnow(),
         )
-        if production:
-            verdicts.write(cfg, cache_root(), args.view.parent)
-        else:
-            verdicts.say_not_production(cfg)
+        verdicts.write(cfg, cache_root(), args.view.parent, own)
         return 0
 
     if args.command == "explain":

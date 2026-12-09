@@ -552,6 +552,7 @@ def compose_run(
         moment=build,
         cube_host=cube_host,
         fact=cfg.fact,
+        also_facts=list(cfg.also_facts),
         measures=_unvalidated(
             _measures(
                 comparisons,
@@ -783,6 +784,7 @@ def _run_from_json(data: dict) -> RunResult:
         cell_sql_usd=data.get("cell_sql_usd", {}),
         cube_host=data.get("cube_host", ""),
         fact=data.get("fact", ""),
+        also_facts=data.get("also_facts"),
         moments={k: Build.from_json(v) for k, v in data.get("moments", {}).items()},
         entries=data.get("entries", {}),
         missing=data.get("missing", []),
