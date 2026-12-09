@@ -310,7 +310,8 @@ def _signals_stop_the_block() -> Generator[Callable[[], None], None, None]:
 
     Yields the call that holds later signals, for the cleanup itself: one
     that lands after it is recorded, not raised, so it cannot interrupt the
-    stop, and becomes `SystemExit` once the previous handlers are back. A
+    stop, and becomes `SystemExit` once the previous handlers are back, after
+    a stderr line naming any error the block was raising. A
     signal whose previous disposition is to ignore it (SIGHUP under `nohup`)
     keeps it. Python sets signal handlers only from the main thread;
     elsewhere none is installed, and the kernel's parent-death signal is left
@@ -337,12 +338,28 @@ def _signals_stop_the_block() -> Generator[Callable[[], None], None, None]:
         for sig in (signal.SIGTERM, signal.SIGHUP)
         if signal.getsignal(sig) != signal.SIG_IGN
     }
+    raising: BaseException | None = None
     try:
         yield hold
+    except BaseException as exc:
+        raising = exc
+        raise
     finally:
         for sig, handler in previous.items():
             signal.signal(sig, handler)
         if held:
+            # The held signal's exit replaces what the block was raising; a
+            # real error (a Refusal, a crash) is named so it is not lost. A
+            # first signal's own exit needs no line.
+            if raising is not None and not isinstance(
+                raising, (SystemExit, GeneratorExit)
+            ):
+                lines = str(raising).splitlines()
+                print(
+                    f"Stopped by signal {held[0]} while raising "
+                    f"{type(raising).__name__}: {lines[0] if lines else ''}",
+                    file=sys.stderr,
+                )
             raise SystemExit(128 + held[0])
 
 

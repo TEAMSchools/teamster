@@ -396,6 +396,38 @@ def test_a_signal_during_cleanup_raises_after_the_stop_and_restore(
     assert _handlers() == before
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        pipeline.Refusal("cubejs-server exited (1) before listening; log x:\ntail"),
+        RuntimeError("Cube timed out"),
+    ],
+)
+def test_a_signal_during_cleanup_names_the_error_it_replaces(
+    export_dir, source, capsys, error
+):
+    fake = SignalledWhileStopping(["is listening on {port}"], signal.SIGHUP)
+    with pytest.raises(SystemExit) as caught:
+        with local_main.serve(export_dir, source, popen=fake):
+            raise error
+    assert caught.value.code == 128 + signal.SIGHUP
+    err = capsys.readouterr().err
+    first = str(error).splitlines()[0]
+    assert f"{type(error).__name__}: {first}" in err
+    # One line, never the traceback or the rest of the message.
+    assert len(err.strip().splitlines()) == 1 and "tail" not in err
+
+
+def test_a_second_signal_during_cleanup_prints_nothing_for_the_first(
+    export_dir, source, capsys
+):
+    fake = SignalledWhileStopping(["is listening on {port}"], signal.SIGHUP)
+    with pytest.raises(SystemExit):
+        with local_main.serve(export_dir, source, popen=fake):
+            signal.raise_signal(signal.SIGTERM)
+    assert capsys.readouterr().err == ""
+
+
 def test_a_signal_ignored_before_the_block_stays_ignored(export_dir, source):
     real = signal.getsignal(signal.SIGHUP)
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
