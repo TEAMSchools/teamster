@@ -501,3 +501,42 @@ whose recorded tree equals the current `origin/main:src/cube`.
 
 - [ ] **Step 4: Commit**, message
       `docs(cube-validation): document --local-main`.
+
+## Revision 2026-12-09: cell queries keep Cube's row limit
+
+Added at the analyst's request. The DDI prep found that `_cube_sql`
+(`scripts/cube_validation/pipeline.py:811`) drops Cube's trailing `LIMIT 10000`
+only for row queries, and `cell_query` (`pipeline.py:267`) sets no limit. A
+comparison with more than 10,000 cells silently loses its lowest-ranked cells on
+the Cube side; `pct_students_at_level__dki_standards_bars` has 14,691.
+
+### Task 8: Drop Cube's row limit from cell queries
+
+**Files:**
+
+- Modify: `scripts/cube_validation/pipeline.py:811` (`_cube_sql`)
+- Test: the test file that already covers `_cube_sql` or `cell_query` (find it
+  with `grep -rn "_cube_sql\|cell_query" tests/scripts/cube_validation/`)
+
+**Interfaces:**
+
+- Consumes: `cube_client.drop_limit` (unchanged).
+- Produces: `_cube_sql(...)` returns SQL with no trailing `LIMIT <n>` for cell
+  and row queries alike.
+
+- [ ] **Step 1: Write the failing test**
+      `test_cell_sql_drops_cubes_default_limit`: a fake Cube whose `compiled`
+      returns SQL ending in `LIMIT 10000`;
+      `_cube_sql(cfg, cube, cell_query(...), schools)` (no `rows=True`) returns
+      SQL that does not end in `LIMIT 10000`, and the row path still drops it.
+- [ ] **Step 2: Run it to verify it fails.** Expected: the returned SQL ends in
+      `LIMIT 10000`.
+- [ ] **Step 3: Implement.** `_cube_sql` returns `drop_limit(bound)` on both
+      paths; remove the `rows` branch only if nothing else reads it. A comment
+      says why: Cube's default limit would drop the lowest-ranked cells.
+- [ ] **Step 4: Run the package tests.**
+      `uv run pytest tests/scripts/cube_validation/ -q`. Expected: all pass. A
+      test that pinned the limit on cell SQL is updated, and the commit body
+      names it.
+- [ ] **Step 5: Commit**, message
+      `fix(cube-validation): drop Cube's row limit from cell queries`.
