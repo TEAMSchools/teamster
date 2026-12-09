@@ -438,6 +438,32 @@ def sorted_elsewhere(
     return ""
 
 
+def sort_may_keep(run: RunResult, sorted_on: dict | None) -> bool:
+    """Whether a sort on the Cube `sorted_on` (`sort.sort_run`) may rewrite
+    `run`'s `run.json` and keep formula checks beside its latest results.
+
+    Both outlive the sort: a later verdict write reads `run.json`, and a later
+    sort on the same Cube reuses a kept check. So a run whose verdicts may be
+    committed, of production facts against production Cube or `main`'s Cube
+    source, takes them only from a sort that may vouch for it
+    (`sorted_elsewhere`): against production Cube or a local server of
+    `main`'s `src/cube` for a run against production Cube (a sort records a
+    tree only with `--local-main`, which serves `main`'s), and of the run's
+    own tree for a run against `main`'s source. A sort recording no Cube may
+    not. Any other run, a dev build's included, takes them from any sort: no
+    verdict is written from it.
+    """
+    facts = [run.fact, *(run.also_facts or [])]
+    if not all(f.split(".", 1)[0] == DEFAULT_FACT_DATASET for f in facts):
+        return True
+    on = sorted_on if isinstance(sorted_on, dict) else {}
+    if run.cube_source:
+        return bool(on.get("tree")) and on.get("tree") == run.cube_source["tree"]
+    if run.cube_host == PRODUCTION_CUBE_HOST:
+        return on.get("cube_host") == PRODUCTION_CUBE_HOST or bool(on.get("tree"))
+    return True
+
+
 def write(
     cfg: ViewConfig,
     cache_root: Path,

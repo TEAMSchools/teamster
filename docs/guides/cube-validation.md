@@ -135,9 +135,11 @@ with the decisions. It holds member names, comparison ids and the decision calls
 only, never rows. It is written only from a production run, against production
 Cube and the production marts, or from a `--local-main` run (below) while
 `main`'s `src/cube` is unchanged. The `sort` must run on the same Cube as the
-`compare`, or verdicts are left as they are. A trial build neither writes it nor
-changes it. A validation file whose last run predates verdict files needs a
-fresh production `compare` and `sort` before its verdicts can be written.
+`compare`, or verdicts are left as they are. A `sort` of such a run on any other
+Cube leaves `run.json` as it is and keeps no formula check. A trial build
+neither writes it nor changes it. A validation file whose last run predates
+verdict files needs a fresh production `compare` and `sort` before its verdicts
+can be written.
 
 ### Running without Cube Cloud
 
@@ -385,8 +387,8 @@ Some work costs nothing:
 
 - Work that already ran is reused, not paid for again. `sort` keeps finished
   explanations in `sort-progress.json`, a formula check that ran is kept while
-  its result stands, and a plain `compare` runs only the comparisons that are
-  new or changed.
+  its result stands and reused by a `sort` on the same Cube, and a plain
+  `compare` runs only the comparisons that are new or changed.
 - `find-field`, `read-sheet`, `decide`, `reapply`, `ask-owner`,
   `record-answers`, and `describe` run no BigQuery query.
 

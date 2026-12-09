@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
-from cube_validation import cli, formula, local_main, pipeline, sort, verdicts
+from cube_validation import cli, formula, latest, local_main, pipeline, sort, verdicts
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
@@ -44,6 +44,7 @@ from .test_cli import (  # noqa: F401 (`fakes` is a fixture the tests use)
     _approved,
     _comment,
     _file,
+    _formula_runs,
     _latest_run,
     _miami_differs,
     _record,
@@ -789,6 +790,116 @@ def test_a_production_runs_sort_from_an_older_validator_still_writes(tmp_path):
     assert cli.main(["reapply", str(path)]) == 0
 
     assert _verdicts_file(tmp_path).read_text() == before
+
+
+def _formula_differs(fx, tmp_path):
+    """A production run whose Miami cells still differ on matched rows, so
+    each sort's formula check files them and composes the run again."""
+    path = _miami_differs(fx, tmp_path)
+    fx.bq.formula = {
+        "dashboard": [{"region": "Newark", "value": 0.9123},
+                      {"region": "Miami", "value": 0.6}],
+        "cube": [{"regions_region_name": "Newark", "value": 0.91234},
+                 {"regions_region_name": "Miami", "value": 0.95}],
+    }  # fmt: skip
+    return path
+
+
+def _kept_check(tmp_path) -> dict:
+    """The formula check kept beside ada-region's latest result; {} for none."""
+    held = latest.folder(tmp_path / "cache" / "v", "kipptaf_marts.fct_f")
+    data = latest.read_all(held, "kipptaf_marts.fct_f")["ada-region"].data
+    return data.get("formula_check") or {}
+
+
+def test_a_production_run_sorted_on_a_hand_started_cube_keeps_nothing(
+    tmp_path, monkeypatch, request
+):
+    fx = request.getfixturevalue("fakes")
+    path = _formula_differs(fx, tmp_path)
+    run_json = _latest_run(tmp_path)
+    before = run_json.read_bytes()
+    monkeypatch.setenv("CUBE_REST_URL", HAND_STARTED_URL)
+    since = len(fx.bq.log)
+
+    _sort(path)
+
+    # The check ran and its cells reach the sort's own output, but neither
+    # the run nor the latest results keep anything from that Cube.
+    assert len(_formula_runs(fx.bq, since)) == 4
+    items = json.loads(_sort_json(tmp_path).read_text())["items"]
+    assert "ada-region:formula" in {i["id"] for i in items}
+    assert run_json.read_bytes() == before
+    assert _kept_check(tmp_path) == {}
+
+    # A later production sort checks again rather than reuse anything.
+    monkeypatch.setenv("CUBE_REST_URL", PRODUCTION_URL)
+    since = len(fx.bq.log)
+    _sort(path)
+    assert len(_formula_runs(fx.bq, since)) == 4
+    assert run_json.read_bytes() != before
+    assert _kept_check(tmp_path)["computed_on"] == {
+        "cube_host": "cube.test",
+        "tree": None,
+    }
+
+
+def test_a_check_kept_on_another_cube_is_checked_again(tmp_path, monkeypatch, request):
+    fx = request.getfixturevalue("fakes")
+    _in_a_repo(tmp_path)
+    # The sides agree on matched rows: coverage decides, so the cells keep
+    # their row groups and stay checkable.
+    path = _miami_differs(fx, tmp_path)
+    real = cli._cube_session
+    _local_main(monkeypatch, TREE)
+    _sort(path)
+    assert _kept_check(tmp_path)["computed_on"] == {
+        "cube_host": "localhost:4123",
+        "tree": TREE,
+    }
+    since = len(fx.bq.log)
+    _sort(path)
+    # The same tree of main's Cube source: reused.
+    assert _formula_runs(fx.bq, since) == []
+
+    monkeypatch.setattr(cli, "_cube_session", real)
+    monkeypatch.setenv("CUBE_REST_URL", PRODUCTION_URL)
+    since = len(fx.bq.log)
+    _sort(path)
+
+    assert len(_formula_runs(fx.bq, since)) == 4
+    assert _kept_check(tmp_path)["computed_on"] == {
+        "cube_host": "cube.test",
+        "tree": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("run", "sorted_on", "keeps"),
+    [
+        ({}, {"cube_host": "cube.test", "tree": None}, True),
+        ({}, {"cube_host": "localhost:4123", "tree": TREE}, True),
+        ({}, {"cube_host": "localhost:4000", "tree": None}, False),
+        ({}, None, False),
+        ({"cube_source": LOCAL_SOURCE}, {"cube_host": "l:1", "tree": TREE}, True),
+        ({"cube_source": LOCAL_SOURCE}, {"cube_host": "l:1", "tree": "u" * 40}, False),
+        (
+            {"cube_source": LOCAL_SOURCE},
+            {"cube_host": "cube.test", "tree": None},
+            False,
+        ),
+        # No verdict is written from these: a dev build's run, another Cube's.
+        ({"fact": f"{DEV}.fct_f"}, {"cube_host": "localhost:4000", "tree": None}, True),
+        (
+            {"cube_host": "localhost:4000"},
+            {"cube_host": "localhost:9", "tree": None},
+            True,
+        ),
+    ],
+)
+def test_sort_may_keep_only_what_may_vouch_for_the_run(run, sorted_on, keeps):
+    run = _run(**{"cube_host": "cube.test", **run})
+    assert verdicts.sort_may_keep(run, sorted_on) is keeps
 
 
 @pytest.mark.usefixtures("fakes")

@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import checkpoints, coverage, decisions, latest, reconcile, report, sort
 from .bq import Warehouse
@@ -42,6 +42,10 @@ from .pipeline import (
 from .rebuild import reshape_text
 from .reconcile import CellDiff, Gap, Group
 from .report import MeasureResult, RunResult
+
+if TYPE_CHECKING:
+    # `formula` imports this module.
+    from .formula import Check
 
 # How a run result names each Cube scope operator.
 _SCOPE_WORDS = {"equals": "in", "notEquals": "not in", **SQL_COMPARE}
@@ -494,6 +498,8 @@ def compose_run(
     compared: Iterable[str] = (),
     echo: bool = True,
     recomposing: RunResult | None = None,
+    formula_checks: dict[str, Check] | None = None,
+    save: bool = True,
 ) -> RunResult:
     """Compose, print and save `run.json` in `folder` from every confirmed
     comparison's latest result, in config order; `build` and `cost` are the
@@ -505,7 +511,8 @@ def compose_run(
     only when it checked that very result. `echo` False saves without
     printing. `recomposing` is the saved run composed again, whose recorded
     `also_facts` the new one keeps, unrecorded ones included; else they are
-    `cfg`'s.
+    `cfg`'s. `formula_checks`, by comparison, stand in for the kept ones, and
+    `save` False composes the run in memory only, writing nothing.
 
     Raises:
         Refusal: Two decisions claim one item (`decisions.apply`).
@@ -528,6 +535,9 @@ def compose_run(
         for cid, held in results.items()
         if (cells := _formula_cells(held)) is not None
     }
+    for cid, check in (formula_checks or {}).items():
+        if cid in results and check.fingerprint == results[cid].fingerprint:
+            checks[cid] = set(check.formula)
     cell_diffs, formula_cells = _cell_diffs(
         cfg,
         comparisons,
@@ -608,6 +618,8 @@ def compose_run(
         missing=left_out,
         skipped=[dataclasses.asdict(s) for s in skipped],
     )
+    if not save:
+        return result
     text = report.render_local(result) + "\n" + _extra_sections(sides.cells)
     if echo:
         print(text)
@@ -628,11 +640,19 @@ def _formula_cells(held: latest.Latest) -> set[tuple[str, str]] | None:
 
 
 def recompose(
-    cfg: ViewConfig, cache_root: Path, run: RunResult, run_json: Path, *, cube: Cube
+    cfg: ViewConfig,
+    cache_root: Path,
+    run: RunResult,
+    run_json: Path,
+    *,
+    cube: Cube,
+    formula_checks: dict[str, Check] | None = None,
+    save: bool = True,
 ) -> RunResult:
     """Compose the saved run again from the same latest results, quietly.
 
-    For a formula check just kept beside them: the run keeps its moment,
+    For a formula check just kept beside them, or given (`formula_checks`,
+    with `save` False to compose in memory only): the run keeps its moment,
     host, recorded `also_facts`, caveats, cost and skips, and compares
     nothing.
 
@@ -666,6 +686,8 @@ def recompose(
         compared=(),
         echo=False,
         recomposing=run,
+        formula_checks=formula_checks,
+        save=save,
     )
 
 
