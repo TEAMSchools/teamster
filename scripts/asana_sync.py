@@ -64,6 +64,8 @@ The report also lists each untagged task under a PR task that is not a work item
 off the status page.
 """
 
+import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -97,6 +99,11 @@ OLD_TAGS = [
 # command wrote against it, or from a local Cube serving main's `src/cube` while that tree is still origin/main's;
 # any other local Cube would tick rows that are not live. A test holds this equal to the validator's copy.
 PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
+# What the Cube server never reads under src/cube, so `--members`' check ignores it: a copy of the validator's
+# `local_main.UNSERVED_DIRS`/`UNSERVED_NAMES`, and `main_cube_tree` of its `served_tree`; a test holds them equal.
+CUBE_DIR = "src/cube"
+UNSERVED_DIRS = ("validation/", "mcp/")
+UNSERVED_NAMES = ("*.test.js", "*.live.js", "*.md")
 # Where the validator commits each validation file's verdicts, `<key>.json` (scripts/cube_validation/verdicts.py),
 # read on origin/main.
 VERDICTS_PATH = "src/cube/validation/verdicts"
@@ -316,9 +323,45 @@ def members_named(notes):
     }
 
 
+def served_fingerprint(listing):
+    """The sha1 of the mode, object id and path of each file the Cube server reads in `listing`, the output of
+    `git ls-tree -r -z --full-tree <commit> -- src/cube/`, one line each, sorted; empty when it holds none."""
+    lines = []
+    for record in listing.split("\0"):
+        if not record:
+            continue
+        meta, path = record.split("\t", 1)
+        mode, _, oid = meta.split(" ")
+        inner = path.removeprefix(f"{CUBE_DIR}/")
+        name = inner.rsplit("/", 1)[-1]
+        if (
+            path.startswith(f"{CUBE_DIR}/")
+            and not inner.startswith(UNSERVED_DIRS)
+            and not any(fnmatch.fnmatchcase(name, p) for p in UNSERVED_NAMES)
+        ):
+            lines.append(f"{mode} {oid} {path}")
+    if not lines:
+        return ""
+    return hashlib.sha1(
+        "\n".join(sorted(lines)).encode(), usedforsecurity=False
+    ).hexdigest()
+
+
 def main_cube_tree():
-    """The tree id of `src/cube` on origin/main; exits with the git error when it cannot be read."""
-    return git("rev-parse", "origin/main:src/cube", check=True).strip()
+    """The fingerprint of what the Cube server reads in origin/main's `src/cube`, as the validator records it in
+    `cube_source.tree`; exits with the git error when it cannot be read."""
+    return served_fingerprint(
+        git(
+            "ls-tree",
+            "-r",
+            "-z",
+            "--full-tree",
+            "origin/main",
+            "--",
+            f"{CUBE_DIR}/",
+            check=True,
+        )
+    )
 
 
 def shipped_from_members(path, *, main_tree=None):

@@ -404,32 +404,32 @@ every command of the check) for each `also_facts` table read in production.
    call names and fixed reason codes only. It is written only from a production
    run: the run's fact and `also_facts` equal the file's own, the file's fact is
    in the production marts dataset, and the run was against production Cube or a
-   `--local-main` run whose recorded `cube_source.tree` equals
-   `origin/main:src/cube` (a fetch runs at write time; otherwise the reason is
-   printed and verdicts stay as they are). The `sort` must have run on the same
-   Cube as the compare (`sorted_on` in `sort.json`; a `--local-main` sort of
-   main's current tree also serves a production run), or every writer leaves the
-   verdicts as they are and names the Cube. A dev build (`--fact-dataset`,
-   `--keep-also-fact`) or a hand-started local Cube (one not started by
-   `--local-main`) neither writes it nor marks it stale. A run saved before
-   verdict files existed does not record `also_facts`, so a file whose last run
-   predates them needs a fresh production `compare` and `sort` before its
-   verdicts can be written. A production `compare` marks the file stale, a later
-   write clears that, and a refused write marks it stale; a stale file fails all
-   its members, and the refusal on stderr says so. A comparison passes when
-   every difference is settled by `deliberate` or `fix_dashboard`; it fails on
-   an unsettled difference, `fix_cube`, `fix_source`, an unanswered
-   `domain_owner`, or a cell the formula check could not compare, except a cell
-   where no rows both sides hold (it passes once its row groups are settled).
-   The rewrite differs, a join fans out and rows bypass `rows` need a code or
-   config change; every other reason clears on `compare` or `sort` again, or on
-   a higher `--max-usd` when a cost cap stopped it. A comparison's measure(s)
-   and its `rows.values` columns take its outcome: a member fails if any
-   comparison covering it fails, and passes when every one passes. Dimensions
-   and filters pass only through a passing comparison and otherwise have no
-   verdict, never a fail. A member in both roles fails if its measure role
-   fails. The Asana sync reads the file from `origin/main`, so a verdict counts
-   once it merges.
+   `--local-main` run whose recorded `cube_source.tree` equals `origin/main`'s
+   (the fingerprint of the `src/cube` files the server may read; a fetch runs at
+   write time; otherwise the reason is printed and verdicts stay as they are).
+   The `sort` must have run on the same Cube as the compare (`sorted_on` in
+   `sort.json`; a `--local-main` sort of main's current tree also serves a
+   production run), or every writer leaves the verdicts as they are and names
+   the Cube. A dev build (`--fact-dataset`, `--keep-also-fact`) or a
+   hand-started local Cube (one not started by `--local-main`) neither writes it
+   nor marks it stale. A run saved before verdict files existed does not record
+   `also_facts`, so a file whose last run predates them needs a fresh production
+   `compare` and `sort` before its verdicts can be written. A production
+   `compare` marks the file stale, a later write clears that, and a refused
+   write marks it stale; a stale file fails all its members, and the refusal on
+   stderr says so. A comparison passes when every difference is settled by
+   `deliberate` or `fix_dashboard`; it fails on an unsettled difference,
+   `fix_cube`, `fix_source`, an unanswered `domain_owner`, or a cell the formula
+   check could not compare, except a cell where no rows both sides hold (it
+   passes once its row groups are settled). The rewrite differs, a join fans out
+   and rows bypass `rows` need a code or config change; every other reason
+   clears on `compare` or `sort` again, or on a higher `--max-usd` when a cost
+   cap stopped it. A comparison's measure(s) and its `rows.values` columns take
+   its outcome: a member fails if any comparison covering it fails, and passes
+   when every one passes. Dimensions and filters pass only through a passing
+   comparison and otherwise have no verdict, never a fail. A member in both
+   roles fails if its measure role fails. The Asana sync reads the file from
+   `origin/main`, so a verdict counts once it merges.
 
    Nothing goes to the owner as a question without a cause explained row by row.
    A row group reaches `cause` only through a stored explanation (below),

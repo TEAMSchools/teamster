@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
+import fnmatch
+import hashlib
 import io
 import json
 import os
@@ -31,6 +33,12 @@ from pathlib import Path
 from .pipeline import Refusal
 
 CUBE_DIR = "src/cube"
+# Under `src/cube`, what the server never reads: the validator's files and
+# committed verdicts, the MCP server, tests and docs. Listed by exclusion, so
+# a file added anywhere else is in the fingerprint (`served_tree`) at once.
+# `scripts/asana_sync.py` keeps its own copy; a test holds the two equal.
+UNSERVED_DIRS = ("validation/", "mcp/")
+UNSERVED_NAMES = ("*.test.js", "*.live.js", "*.md")
 BQ_PROJECT = "teamster-332318"
 SERVER_PACKAGE = "@cubejs-backend/server"
 SERVER_BIN = Path("node_modules/.bin/cubejs-server")
@@ -50,19 +58,15 @@ LEFTOVER_AGE_S = 86400.0
 
 @dataclass(frozen=True)
 class Source:
-    """`origin/main`'s commit and the tree hash of its `src/cube`."""
+    """`origin/main`'s commit and the fingerprint of what the Cube server
+    reads in its `src/cube` (`served_tree`), kept as `tree` in the JSON that
+    runs and `members.json` record."""
 
     commit: str
     tree: str
 
     def to_json(self) -> dict:
         return {"commit": self.commit, "tree": self.tree}
-
-    @classmethod
-    def from_json(cls, data: dict | None) -> Source | None:
-        if not data:
-            return None
-        return cls(commit=data["commit"], tree=data["tree"])
 
 
 class _GitFailed(Refusal):
@@ -107,11 +111,56 @@ def _rev(repo: Path, rev: str) -> str:
     return _git(repo, "rev-parse", rev).stdout.strip()
 
 
+def served(path: str) -> bool:
+    """Whether the Cube server may read `path`, a file under `src/cube` named
+    from the repository root (`UNSERVED_DIRS`, `UNSERVED_NAMES`)."""
+    inner = path.removeprefix(f"{CUBE_DIR}/")
+    name = inner.rsplit("/", 1)[-1]
+    return not inner.startswith(UNSERVED_DIRS) and not any(
+        fnmatch.fnmatchcase(name, pattern) for pattern in UNSERVED_NAMES
+    )
+
+
+def served_fingerprint(listing: str) -> str:
+    """The sha1 of the mode, object id and path of each served file (`served`)
+    in `listing`, the output of `git ls-tree -r -z --full-tree <commit> --
+    src/cube/`, one line each, sorted; empty when it holds none.
+
+    Unlike the tree id of `src/cube`, it does not move when only a file the
+    server never reads changes: a merged validation file, say, leaves every
+    local run's verdicts standing.
+    """
+    lines = []
+    for record in listing.split("\0"):
+        if not record:
+            continue
+        meta, path = record.split("\t", 1)
+        mode, _, oid = meta.split(" ")
+        if path.startswith(f"{CUBE_DIR}/") and served(path):
+            lines.append(f"{mode} {oid} {path}")
+    if not lines:
+        return ""
+    return hashlib.sha1(
+        "\n".join(sorted(lines)).encode(), usedforsecurity=False
+    ).hexdigest()
+
+
+def served_tree(repo: Path, commit: str) -> str:
+    """The fingerprint of what the Cube server reads in `commit`'s `src/cube`
+    (`served_fingerprint`); empty when it has none."""
+    listing = _git(
+        repo, "ls-tree", "-r", "-z", "--full-tree", commit, "--", f"{CUBE_DIR}/"
+    ).stdout
+    return served_fingerprint(listing)
+
+
 def main_source(repo: Path, *, fetch: bool = True) -> Source:
-    """The commit and `src/cube` tree of `origin/main`, fetched first.
+    """The commit of `origin/main`, fetched first, and the fingerprint of
+    what the Cube server reads in its `src/cube` (`served_tree`).
 
     Raises:
-        Refusal: The fetch failed, or `origin/main` has no `src/cube`.
+        Refusal: The fetch failed, or `origin/main` has no `src/cube` file
+            the server reads.
     """
     if fetch:
         try:
@@ -121,14 +170,15 @@ def main_source(repo: Path, *, fetch: bool = True) -> Source:
                 f"git fetch origin main failed: {e.reason}; "
                 "local-main needs a current origin/main"
             ) from e
-    return Source(
-        commit=_rev(repo, "origin/main"),
-        tree=_rev(repo, f"origin/main:{CUBE_DIR}"),
-    )
+    commit = _rev(repo, "origin/main")
+    if not (tree := served_tree(repo, commit)):
+        raise Refusal(f"origin/main:{CUBE_DIR} holds no file the Cube server reads")
+    return Source(commit=commit, tree=tree)
 
 
 def main_tree(repo: Path, *, fetch: bool = True) -> str:
-    """The tree hash of `origin/main`'s `src/cube`."""
+    """The fingerprint of what the Cube server reads in `origin/main`'s
+    `src/cube` (`served_tree`)."""
     return main_source(repo, fetch=fetch).tree
 
 

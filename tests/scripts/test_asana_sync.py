@@ -776,11 +776,19 @@ def test_a_production_file_never_reads_main_tree(mod, tmp_path):
 
 def test_main_tree_is_read_from_origin_main(mod, monkeypatch):
     seen = []
-    monkeypatch.setattr(
-        mod, "git", lambda *a, **k: seen.append((a, k)) or "t" * 40 + "\n"
+    listing = (
+        "100644 blob " + "a" * 40 + "\tsrc/cube/cube.js\0"
+        "100644 blob " + "b" * 40 + "\tsrc/cube/validation/v.yml\0"
     )
-    assert mod.main_cube_tree() == "t" * 40
-    assert seen == [(("rev-parse", "origin/main:src/cube"), {"check": True})]
+    monkeypatch.setattr(mod, "git", lambda *a, **k: seen.append((a, k)) or listing)
+    served = mod.served_fingerprint("100644 blob " + "a" * 40 + "\tsrc/cube/cube.js\0")
+    assert mod.main_cube_tree() == served and len(served) == 40
+    assert seen == [
+        (
+            ("ls-tree", "-r", "-z", "--full-tree", "origin/main", "--", "src/cube/"),
+            {"check": True},
+        )
+    ]
 
 
 @pytest.mark.parametrize(

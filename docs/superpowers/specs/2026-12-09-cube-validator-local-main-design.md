@@ -145,3 +145,14 @@ The whole-branch review changed the design in these places:
 - `sort` of a run with `cube_source` writes verdicts only when its own session
   served the same tree, since it queries Cube again. `decide`, `reapply` and
   `record-answers` query no Cube and keep the rule above.
+
+## Revision 2026-12-09: PR review
+
+- `tree` is no longer the tree id of `origin/main:src/cube`. It is the sha1 of
+  the mode, blob id and path of every file under `src/cube` the server may read,
+  sorted, from `git ls-tree -r <commit> src/cube`. Files are left out by
+  exclusion: `validation/`, `mcp/`, `*.test.js`, `*.live.js` and `*.md`, so a
+  new file anywhere else is covered at once. Merging a validation file no longer
+  makes every other local run and `members.json` stale. The key stays `tree`;
+  `--local-main`, the verdict check and `asana_sync.py --members` read the same
+  fingerprint. The export still copies the whole of `src/cube`.

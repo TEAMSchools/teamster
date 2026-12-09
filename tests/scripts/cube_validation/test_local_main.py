@@ -1,9 +1,11 @@
+import importlib.util
 import json
 import os
 import shutil
 import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -79,7 +81,69 @@ def repo(tmp_path):
 def test_main_source_reads_commit_and_tree(repo):
     s = local_main.main_source(repo)
     assert s.commit == _git(repo, "rev-parse", "origin/main")
-    assert s.tree == _git(repo, "rev-parse", "origin/main:src/cube")
+    assert s.tree == local_main.served_tree(repo, s.commit)
+    assert len(s.tree) == 40
+
+
+def _pushed(repo: Path, path: str, text: str) -> None:
+    file = repo / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text)
+    _git(repo, "add", path)
+    _git(repo, "commit", "-qm", f"edit {path}")
+    _git(repo, "push", "-q", "origin", "main")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/cube/validation/attendance.yml",
+        "src/cube/validation/verdicts/attendance.json",
+        "src/cube/mcp/server.py",
+        "src/cube/model/cubes/c.test.js",
+        "src/cube/tests/q.live.js",
+        "src/cube/README.md",
+        "src/cube/model/views/NOTES.md",
+        "docs/elsewhere.md",
+    ],
+)
+def test_a_file_the_server_never_reads_keeps_the_fingerprint(repo, path):
+    before = local_main.main_source(repo)
+    _pushed(repo, path, "changed")
+    after = local_main.main_source(repo)
+    assert after.commit != before.commit
+    assert after.tree == before.tree
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/cube/model/views/v.yml",
+        "src/cube/cube.js",
+        "src/cube/foo.js",
+        "src/cube/package-lock.json",
+        "src/cube/model/cubes/new.yml",
+    ],
+)
+def test_a_file_the_server_may_read_moves_the_fingerprint(repo, path):
+    before = local_main.main_source(repo)
+    _pushed(repo, path, "changed")
+    assert local_main.main_source(repo).tree != before.tree
+
+
+def test_the_fingerprint_is_the_asana_syncs(repo, monkeypatch):
+    script = Path(__file__).resolve().parents[3] / "scripts" / "asana_sync.py"
+    spec = importlib.util.spec_from_file_location("asana_sync_fingerprint", script)
+    assert spec is not None and spec.loader is not None
+    asana = importlib.util.module_from_spec(spec)
+    sys.modules["asana_sync_fingerprint"] = asana
+    spec.loader.exec_module(asana)
+    assert asana.UNSERVED_DIRS == local_main.UNSERVED_DIRS
+    assert asana.UNSERVED_NAMES == local_main.UNSERVED_NAMES
+    _pushed(repo, "src/cube/validation/v.yml", "not served")
+    _pushed(repo, "src/cube/mcp/README.md", "not served")
+    monkeypatch.setattr(asana, "REPO", str(repo))
+    assert asana.main_cube_tree() == local_main.main_source(repo).tree
 
 
 def test_main_source_refuses_when_fetch_fails(repo):
@@ -208,12 +272,6 @@ def test_export_sweeps_leftovers_older_than_a_day(repo, tmp_path):
     assert not old_export.exists() and not old_log.exists()
     assert new_export.is_dir() and new_log.is_file() and other.is_file()
     assert (repo / "src/cube/node_modules/.keep").is_file()
-
-
-def test_source_json_round_trip():
-    s = local_main.Source(commit="a", tree="b")
-    assert local_main.Source.from_json(s.to_json()) == s
-    assert local_main.Source.from_json(None) is None
 
 
 def test_main_source_refuses_when_main_has_no_cube_dir(repo):
