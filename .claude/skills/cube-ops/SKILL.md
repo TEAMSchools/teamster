@@ -54,8 +54,8 @@ compute-bound (#4464 moved the assessment star to tables for this).
   panel — staging has no log UI. Debug `cube.js` code paths on Dev Mode.
 - **Branch staging configuration doesn't fully inherit from production.** Before
   diagnosing API errors on a branch staging env, verify the BigQuery connection
-  variables (`CUBEJS_DB_TYPE`, `CUBEJS_DB_BQ_PROJECT_ID`,
-  `CUBEJS_DB_BQ_CREDENTIALS`) are set on that environment. Also verify
+  variables (`CUBEJS_DB_TYPE`, `CUBEJS_DB_BQ_PROJECT_ID`, `GCP_POOL_AUDIENCE`,
+  `GCP_SERVICE_ACCOUNT_EMAIL`) are set on that environment. Also verify
   `dim_staff_cube_access` and `dim_staff_reporting_chain` exist in prod
   `kipptaf_marts` — branch staging reads prod, so identity resolution fails
   silently (default deny) if those models haven't been deployed yet.
@@ -174,9 +174,8 @@ exercise it; a plain dev server silently default-denies every gated view.
   into its Security Context editor and `resolveAccess` enriches it. Two gotchas:
   (1) `TokenExpiredError: maxAge exceeded` is a stale cached Playground token —
   clear `localhost` local storage / re-save the context to re-mint a fresh
-  token; (2) `resolveAccess` fail-closes to deny-all locally unless
-  `CUBEJS_DB_BQ_CREDENTIALS` is set or the ADC fallback is present (a bare
-  `JSON.parse("")` throws on the unset var). See #4526.
+  token; (2) `resolveAccess` fail-closes to deny-all locally when your ADC login
+  is stale, since locally it runs on ADC. Refresh it and retry.
 - **Dev mode downgrades an out-of-tier DENIAL to a quiet 0 rows — run the
   sign-off with auth ON**
   (`NODE_ENV=production CUBEJS_DEV_MODE=false npm run dev`). With auth on, a
