@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -22,13 +21,10 @@ def _load() -> ModuleType:
 
 
 @pytest.fixture
-def mod(monkeypatch, tmp_path):
+def mod(monkeypatch):
     # No token: importing must still do nothing.
     monkeypatch.delenv("ASANA_PAT", raising=False)
-    module = _load()
-    # Never the analyst's own cache: a test reads verdicts only where it writes them.
-    monkeypatch.setattr(module, "VERDICTS_DIR", tmp_path / "no-verdicts")
-    return module
+    return _load()
 
 
 def test_import_has_no_side_effects(mod):
@@ -271,10 +267,21 @@ def _stub_main(
     row_done=False,
     notes="Where it lives: pct_proficient",
     extra_tags=(),
+    verdicts=None,
+    git_calls=None,
 ):
+    """Stub git and Asana for main(); `verdicts` is `{path: text}` of the verdict
+    files on origin/main, and `git_calls` collects each git call's args."""
     writes = []
+    verdicts = verdicts or {}
 
     def git(*args):
+        if git_calls is not None:
+            git_calls.append(args)
+        if args[0] == "ls-tree" and args[-1] == mod.VERDICTS_PATH:
+            return "".join(f"{p}\n" for p in verdicts)
+        if args[0] == "show" and args[1].startswith("origin/main:" + mod.VERDICTS_PATH):
+            return verdicts.get(args[1].split(":", 1)[1], "")
         if args[0] == "ls-tree":
             if args[-1].endswith("views"):
                 return "src/cube/model/views/v.yml\n" if views else ""
@@ -660,13 +667,16 @@ def test_unusable_members_file_stops_before_any_write(mod, monkeypatch, tmp_path
     assert writes == []
 
 
-def test_members_file_replaces_the_origin_main_read(mod, monkeypatch, tmp_path):
-    writes = _stub_main(mod, monkeypatch)
-
-    def no_git(*args):
-        raise AssertionError(f"git {args} called with --members")
-
-    monkeypatch.setattr(mod, "git", no_git)
+def test_members_file_replaces_the_origin_main_read_of_views_only(
+    mod, monkeypatch, tmp_path
+):
+    calls = []
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}),
+        git_calls=calls,
+    )
     p = tmp_path / "members.json"
     p.write_text(
         json.dumps(
@@ -681,6 +691,12 @@ def test_members_file_replaces_the_origin_main_read(mod, monkeypatch, tmp_path):
     )
     assert mod.main(["--only", D, "--members", str(p), "--apply"]) == 0
     assert any("done" in w.lower() or "complet" in w.lower() for w in writes)
+    # Verdicts still come from origin/main; no view or cube file is read.
+    assert ("fetch", "origin", "main", "-q") in calls
+    assert all(
+        mod.VERDICTS_PATH in " ".join(c) for c in calls if c[0] in ("ls-tree", "show")
+    )
+    assert _validated_writes(writes) == ["[measure] % Proficient: add 'validated'"]
 
 
 def _members(tmp_path, members, skipped=(), host=PROD):
@@ -804,43 +820,44 @@ def test_open_rows_under_a_work_issue_list_the_members_they_miss(
 
 # ---------------------------------------------------------------- 5. validated
 D2 = "1213823922716099"
+VERDICTS = "src/cube/validation/verdicts"
 
 
-def _verdicts(root, key, dashboard, members, view="v"):
-    """A validator `verdicts.json` for one validation file."""
-    p = root / key / "verdicts.json"
-    p.parent.mkdir(parents=True, exist_ok=True)
+def _verdicts(key, dashboard, members, view="v", stale=False):
+    """A committed validator verdicts file, as `{path on origin/main: text}`."""
     body = {
         "key": key,
         "view": view,
         "asana_dashboard": dashboard,
+        "moment": "2026-12-08T120000Z",
+        "stale": stale,
         "members": {
-            f"{view}.{m}": {"verdict": v, "comparisons": ["c"]}
+            f"{view}.{m}": {
+                "verdict": v,
+                "role": "measure",
+                "comparisons": ["c"],
+                "why": "",
+            }
             for m, v in members.items()
         },
     }
-    p.write_text(json.dumps(body))
-    return root
+    return {f"{VERDICTS}/{key}.json": json.dumps(body)}
 
 
-def _compared_since(root, key):
-    """A run `compare` saved after the file's verdicts were written."""
-    run = root / key / "2026-12-08T120000Z" / "run.json"
-    run.parent.mkdir(parents=True, exist_ok=True)
-    run.write_text("{}")
-    written = (root / key / "verdicts.json").stat().st_mtime
-    os.utime(run, (written + 60, written + 60))
+def _files(*verdicts):
+    return [pair for v in verdicts for pair in v.items()]
 
 
-def test_read_verdicts_unions_files_per_dashboard_by_member_and_view(mod, tmp_path):
-    _verdicts(tmp_path, "a", D, {"pct_proficient": "pass", "pct_tier": "pass"})
-    _verdicts(tmp_path, "b", D, {"pct_tier": "fail", "n_students": "pass"})
-    _verdicts(tmp_path, "b2", D, {"pct_tier": "pass"}, view="w")
-    _verdicts(tmp_path, "c", None, {"pct_tier": "pass"})
-    (tmp_path / "d").mkdir()
-    (tmp_path / "d" / "verdicts.json").write_text("not json")
-
-    by_dash, unlinked, malformed, stale = mod.read_verdicts(tmp_path)
+def test_read_verdicts_unions_files_per_dashboard_by_member_and_view(mod):
+    by_dash, unlinked, malformed, stale, named = mod.read_verdicts(
+        _files(
+            _verdicts("a", D, {"pct_proficient": "pass", "pct_tier": "pass"}),
+            _verdicts("b", D, {"pct_tier": "fail", "n_students": "pass"}),
+            _verdicts("b2", D, {"pct_tier": "pass"}, view="w"),
+            _verdicts("c", None, {"pct_tier": "pass"}),
+            {f"{VERDICTS}/d.json": "not json"},
+        )
+    )
 
     assert by_dash == {
         D: {
@@ -850,21 +867,34 @@ def test_read_verdicts_unions_files_per_dashboard_by_member_and_view(mod, tmp_pa
         }
     }
     assert unlinked == ["c"]
-    assert len(malformed) == 1 and "d/verdicts.json" in malformed[0]
+    assert len(malformed) == 1 and f"{VERDICTS}/d.json" in malformed[0]
     assert stale == []
+    assert named == [("a", D), ("b", D), ("b2", D)]
 
 
-def test_a_verdict_file_compared_since_its_sort_fails_every_member(mod, tmp_path):
-    _verdicts(tmp_path, "a", D, {"pct_proficient": "pass"})
-    _verdicts(tmp_path, "b", D, {"n_students": "pass"})
-    _compared_since(tmp_path, "a")
-
-    by_dash, _, _, stale = mod.read_verdicts(tmp_path)
+def test_a_verdict_file_marked_stale_fails_every_member(mod):
+    by_dash, _, _, stale, _ = mod.read_verdicts(
+        _files(
+            _verdicts("a", D, {"pct_proficient": "pass"}, stale=True),
+            _verdicts("b", D, {"n_students": "pass"}),
+        )
+    )
 
     assert by_dash == {
         D: {"pct_proficient": {"v": "fail"}, "n_students": {"v": "pass"}}
     }
     assert stale == ["a"]
+
+
+@pytest.mark.parametrize("stale", ["yes", None])
+def test_a_verdict_file_whose_stale_flag_is_not_true_or_false_is_unreadable(mod, stale):
+    ((name, text),) = _verdicts("a", D, {"pct_proficient": "pass"}).items()
+    body = json.loads(text)
+    body["stale"] = stale
+
+    by_dash, _, malformed, _, _ = mod.read_verdicts([(name, json.dumps(body))])
+
+    assert by_dash == {} and len(malformed) == 1
 
 
 def test_want_validated_needs_one_dashboard_covering_every_member_and_no_fail(mod):
@@ -903,138 +933,177 @@ def _validated_writes(writes):
     return [w for w in writes if "'validated'" in w]
 
 
-def test_a_row_every_dashboard_matches_is_tagged_validated(mod, monkeypatch, tmp_path):
-    writes = _stub_main(mod, monkeypatch)
-    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
+def test_main_reads_the_verdicts_committed_on_origin_main(mod, monkeypatch):
+    calls = []
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}),
+        git_calls=calls,
+    )
 
-    assert mod.main(["--only", D, "--verdicts", str(root), "--apply"]) == 0
+    assert mod.main(["--only", D, "--apply"]) == 0
 
     assert _validated_writes(writes) == ["[measure] % Proficient: add 'validated'"]
+    assert ("ls-tree", "-r", "--name-only", "origin/main", VERDICTS) in calls
+    assert ("show", f"origin/main:{VERDICTS}/a.json") in calls
 
 
-def test_a_validated_row_writes_nothing_while_it_still_matches(
-    mod, monkeypatch, tmp_path
-):
-    writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
-    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
+def test_a_json_file_outside_the_verdicts_folder_is_not_read(mod, monkeypatch):
+    nested = {
+        f"{VERDICTS}/old/a.json": text
+        for text in _verdicts("a", D, {"pct_proficient": "pass"}).values()
+    }
+    writes = _stub_main(mod, monkeypatch, verdicts=nested, extra_tags=["validated"])
 
-    assert mod.main(["--only", D, "--verdicts", str(root), "--apply"]) == 0
+    assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == []
 
 
-def test_a_fail_on_another_used_by_dashboard_removes_the_tag(
-    mod, monkeypatch, tmp_path, capsys
-):
-    notes = f"Where it lives: pct_proficient\nUsed by: https://app.asana.com/0/0/{D2}/f"
-    writes = _stub_main(mod, monkeypatch, notes=notes, extra_tags=["validated"])
-    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
-    _verdicts(root, "b", D2, {"pct_proficient": "fail"})
+def test_a_validated_row_writes_nothing_while_it_still_matches(mod, monkeypatch):
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        extra_tags=["validated"],
+        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}),
+    )
 
-    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+    assert mod.main(["--only", D, "--apply"]) == 0
+
+    assert _validated_writes(writes) == []
+
+
+def test_a_fail_on_another_used_by_dashboard_removes_the_tag(mod, monkeypatch, capsys):
+    notes = f"Where it lives: pct_proficient\nUsed by: https://app.asana.com/0/0/{D2}/f"
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        notes=notes,
+        extra_tags=["validated"],
+        verdicts={
+            **_verdicts("a", D, {"pct_proficient": "pass"}),
+            **_verdicts("b", D2, {"pct_proficient": "fail"}),
+        },
+    )
+
+    assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == ["[measure] % Proficient: remove 'validated'"]
     section = capsys.readouterr().out.split("Not validated: Cube differs")[1]
     assert f"% Proficient ({ROW}): {D2}: pct_proficient" in section.split("\n\n")[0]
 
 
-def test_a_row_no_dashboard_covers_whole_loses_the_tag(mod, monkeypatch, tmp_path):
+def _with_pct_tier(mod, monkeypatch):
+    inner_git = mod.git
+    monkeypatch.setattr(
+        mod,
+        "git",
+        lambda *a: (
+            CUBE_YML + "      - name: pct_tier\n"
+            if a[0] == "show" and a[1].endswith("c.yml")
+            else inner_git(*a)
+        ),
+    )
+
+
+def test_a_row_no_dashboard_covers_whole_loses_the_tag(mod, monkeypatch):
     writes = _stub_main(
         mod,
         monkeypatch,
         notes="Where it lives: pct_proficient, pct_tier",
         extra_tags=["validated"],
+        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}),
     )
-    inner_git = mod.git
-    monkeypatch.setattr(
-        mod,
-        "git",
-        lambda *a: (
-            CUBE_YML + "      - name: pct_tier\n"
-            if a[0] == "show" and not a[1].endswith("v.yml")
-            else inner_git(*a)
-        ),
-    )
-    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
+    _with_pct_tier(mod, monkeypatch)
 
-    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+    assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == ["[measure] % Proficient: remove 'validated'"]
 
 
 def test_with_no_verdict_files_the_step_is_skipped_and_tags_stay(
-    mod, monkeypatch, tmp_path, capsys
+    mod, monkeypatch, capsys
 ):
     writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
-    (tmp_path / "empty").mkdir()
 
-    assert mod.main(["--only", D, "--verdicts", str(tmp_path / "empty")]) == 0
+    assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == []
     assert "no verdict file names a dashboard" in capsys.readouterr().out
 
 
-def test_a_row_naming_no_member_is_left_alone(mod, monkeypatch, tmp_path):
-    writes = _stub_main(mod, monkeypatch, notes="", extra_tags=["validated"])
-    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "fail"})
+def test_a_row_naming_no_member_is_left_alone(mod, monkeypatch):
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        notes="",
+        extra_tags=["validated"],
+        verdicts=_verdicts("a", D, {"pct_proficient": "fail"}),
+    )
 
-    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+    assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == []
 
 
-def test_a_validated_row_not_live_is_a_warning(mod, monkeypatch, tmp_path, capsys):
-    _stub_main(mod, monkeypatch, notes="Where it lives: pct_tier")
-    inner_git = mod.git
-    monkeypatch.setattr(
+def test_a_validated_row_not_live_is_a_warning(mod, monkeypatch, capsys):
+    _stub_main(
         mod,
-        "git",
-        lambda *a: (
-            CUBE_YML + "      - name: pct_tier\n"
-            if a[0] == "show" and not a[1].endswith("v.yml")
-            else inner_git(*a)
-        ),
+        monkeypatch,
+        notes="Where it lives: pct_tier",
+        verdicts=_verdicts("a", D, {"pct_tier": "pass"}),
     )
-    root = _verdicts(tmp_path / "cache", "a", D, {"pct_tier": "pass"})
+    _with_pct_tier(mod, monkeypatch)
 
-    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+    assert mod.main(["--only", D]) == 0
 
     out = capsys.readouterr().out
     section = out.split("Validated but not done")[1].split("\n\n")[0]
     assert f"% Proficient ({ROW})" in section
 
 
-def test_unlinked_and_malformed_verdict_files_are_reported(
-    mod, monkeypatch, tmp_path, capsys
+def test_unlinked_unknown_and_malformed_verdict_files_are_reported(
+    mod, monkeypatch, capsys
 ):
-    _stub_main(mod, monkeypatch)
-    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
-    _verdicts(root, "loose", None, {"pct_proficient": "pass"})
-    (root / "bad").mkdir()
-    (root / "bad" / "verdicts.json").write_text("[]")
+    other = "1213823922716777"
+    _stub_main(
+        mod,
+        monkeypatch,
+        verdicts={
+            **_verdicts("a", D, {"pct_proficient": "pass"}),
+            **_verdicts("loose", None, {"pct_proficient": "pass"}),
+            **_verdicts("elsewhere", other, {"pct_proficient": "pass"}),
+            f"{VERDICTS}/bad.json": "[]",
+        },
+    )
 
-    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+    assert mod.main(["--only", D]) == 0
 
     out = capsys.readouterr().out
     assert "loose" in out.split("Verdict files with no asana_dashboard")[1]
-    assert "bad/verdicts.json" in out.split("Unreadable verdict files")[1]
+    unknown = out.split("Verdict files whose asana_dashboard is not a task tagged")[1]
+    assert f"elsewhere: {other}" in unknown.split("\n\n")[0]
+    assert "a:" not in unknown.split("\n\n")[0]
+    assert f"{VERDICTS}/bad.json" in out.split("Unreadable verdict files")[1]
 
 
-def test_verdicts_without_a_path_stops(mod, monkeypatch):
+def test_the_verdicts_flag_is_gone(mod, monkeypatch):
     writes = _stub_main(mod, monkeypatch)
-    with pytest.raises(SystemExit, match="--verdicts"):
-        mod.main(["--only", D, "--verdicts"])
+    with pytest.raises(SystemExit, match="origin/main"):
+        mod.main(["--only", D, "--verdicts", "/tmp/cache"])
     assert writes == []
 
 
-def test_a_file_compared_since_its_sort_removes_the_tag_and_is_reported(
-    mod, monkeypatch, tmp_path, capsys
-):
-    writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
-    root = _verdicts(tmp_path / "cache", "a", D, {"pct_proficient": "pass"})
-    _compared_since(root, "a")
+def test_a_stale_file_removes_the_tag_and_is_reported(mod, monkeypatch, capsys):
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        extra_tags=["validated"],
+        verdicts=_verdicts("a", D, {"pct_proficient": "pass"}, stale=True),
+    )
 
-    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+    assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == ["[measure] % Proficient: remove 'validated'"]
     section = capsys.readouterr().out.split("Stale verdict files")[1]
@@ -1042,12 +1111,16 @@ def test_a_file_compared_since_its_sort_removes_the_tag_and_is_reported(
 
 
 def test_with_no_verdict_file_naming_a_dashboard_the_step_is_skipped(
-    mod, monkeypatch, tmp_path, capsys
+    mod, monkeypatch, capsys
 ):
-    writes = _stub_main(mod, monkeypatch, extra_tags=["validated"])
-    root = _verdicts(tmp_path / "cache", "a", None, {"pct_proficient": "fail"})
+    writes = _stub_main(
+        mod,
+        monkeypatch,
+        extra_tags=["validated"],
+        verdicts=_verdicts("a", None, {"pct_proficient": "fail"}),
+    )
 
-    assert mod.main(["--only", D, "--verdicts", str(root)]) == 0
+    assert mod.main(["--only", D]) == 0
 
     assert _validated_writes(writes) == []
     assert "no verdict file names a dashboard" in capsys.readouterr().out

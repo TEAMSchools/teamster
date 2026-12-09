@@ -7,12 +7,11 @@
   uv run --with requests python scripts/asana_sync.py --only <dashboard task gid> --apply  # make the changes
   uv run --with requests python scripts/asana_sync.py --section "1 · Assessments"          # one project section
   uv run --with requests python scripts/asana_sync.py --only <gid> --members members.json  # tick from production Cube
-  uv run --with requests python scripts/asana_sync.py --verdicts <dir>                     # verdicts from another cache
 
 --only limits the run to one dashboard task's measure and dimension rows and skips step 1, so a validation
 changes nothing else; the cube builder uses it, one dashboard at a time. --section does the same for every
 dashboard in one project section. With neither, the run covers every dashboard. Run it from a teamster
-checkout: it runs `git fetch` and reads src/cube/model on origin/main.
+checkout: it runs `git fetch` and reads src/cube/model and the validator's verdicts on origin/main.
 
 Needs ASANA_PAT, your own personal access token, in the environment for both modes. Create one in Asana's
 developer console (app.asana.com/0/my-apps), then load it without echoing it or saving it to history:
@@ -36,7 +35,7 @@ Each run:
      It never links table tasks to dashboards: a dashboard is blocked by its own PR tasks.
   2. Ticks a row done when it is live in Cube: every Cube member its notes name is on a public view on main, and
      no blocker on the row is open. With --members <path>, "on a public view" is read from the members.json the
-     validator's `members` command writes from production /v1/meta, and git is not read; a missing or unreadable
+     validator's `members` command writes from production /v1/meta, and no view or cube file is read; a missing or unreadable
      file, one with no view member, or one `members` wrote from any Cube but production stops the run before any
      change. Validation does not gate done. A row blocks only on the stage or addition that
      builds its own member: a cut belongs on its dimension row, so the report lists rows whose members are on main
@@ -49,15 +48,16 @@ Each run:
        otherwise                              -> none (nobody has worked out what it needs yet)
   4. Tags every row `measure` or `dimension` (drops the duplicate workspace `measure` tag).
   5. Tags a row `validated` when the validator showed Cube matches every dashboard it serves, and removes the tag
-     otherwise. It reads each `*/verdicts.json` under --verdicts <dir> (default VERDICTS_DIR, the validator's
-     cache): per Cube member and view, `pass` or `fail`, for the dashboard task its file names
-     (`asana_dashboard`). A file older than a run `compare` saved under its folder since is stale: each of its
-     members counts as `fail`. A row's dashboards are the dashboard it sits under (none for a table-task row) and
+     otherwise. It reads each `<VERDICTS_PATH>/*.json` the validator commits beside the validation files, from
+     origin/main in every mode, `--members` included: per Cube member and view, `pass` or `fail`, for the dashboard
+     task its file names (`asana_dashboard`). A file with `"stale": true` (`compare` ran since its `sort`) counts
+     each of its members as `fail`. A row's dashboards are the dashboard it sits under (none for a table-task row) and
      each one its `Used by:` line links; its members are the Cube members its notes name, as for step 2. A
      member named by its view takes that view's verdict; a bare one, or one named by its cube, takes every view's.
      It is validated when one of its dashboards has a verdict for every member and none has a `fail` for any. A
-     row naming no member is left alone. With no verdict file that names a dashboard, the step is skipped and every tag stays, so a missing
-     cache never strips them. A file with no `asana_dashboard`, and one that cannot be read, is reported.
+     row naming no member is left alone. With no verdict file that names a dashboard, the step is skipped and every
+     tag stays; otherwise a row whose dashboards have no verdicts loses the tag. A file with no `asana_dashboard`,
+     one naming a task not tagged `dashboard`, one marked stale, and one that cannot be read, is reported.
   6. Strips the tags in OLD_TAGS from every row.
 The report also lists each untagged task under a PR task that is not a work item: without a kind tag it drops
 off the status page.
@@ -96,8 +96,9 @@ OLD_TAGS = [
 # command wrote against it; a file from a local Cube would tick rows that are not live. Rerun `members` against
 # production to refresh the file.
 PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
-# Where the validator writes each validation file's verdicts.json (scripts/cube_validation/verdicts.py).
-VERDICTS_DIR = Path.home() / ".cache" / "cube-validation"
+# Where the validator commits each validation file's verdicts, `<key>.json` (scripts/cube_validation/verdicts.py),
+# read on origin/main.
+VERDICTS_PATH = "src/cube/validation/verdicts"
 VALIDATED = "validated"
 TABLE = re.compile(r"^(dim|fct|bridge)_[a-z0-9_]+$")
 FIELDS = "name,completed,notes,tags.name,tags.gid,dependencies.gid,parent.name"
@@ -374,45 +375,54 @@ def used_by_gids(notes):
     return set(TASK_GID.findall(m.group(1))) if m else set()
 
 
-def read_verdicts(root):
+def read_verdicts(files):
     """(per dashboard gid {member part: {view: verdict}}, keys of files naming no dashboard, unreadable files,
-    keys of stale files).
+    keys of stale files, [(key, dashboard gid)] of files naming one).
 
-    Reads every `<root>/<key>/verdicts.json`. A member is filed under its part (`member`) and the view its verdict
-    names; across files on one dashboard a `fail` wins. A file is stale when a `run.json` under its key's folder
-    is newer, the latest run as the validator picks it (by mtime): `compare` ran since the sort, and the verdicts
-    may not hold for it, so each of its members counts as `fail` until the next sort writes the file again.
+    `files` is `(path, text)` of each verdicts file. A member is filed under its part (`member`) and the view its
+    verdict names; across files on one dashboard a `fail` wins. A file marked `"stale": true` (`compare` ran since
+    its sort, so its verdicts may not hold) counts each of its members as `fail` until `sort` writes it again.
     """
-    by_dash, unlinked, malformed, stale = {}, [], [], []
-    for path in sorted(Path(root).glob("*/verdicts.json")):
+    by_dash, unlinked, malformed, stale, named = {}, [], [], [], []
+    for path, text in files:
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(text)
             found = [
                 (n.rpartition(".")[0] or data.get("view"), member(n), v["verdict"])
                 for n, v in data["members"].items()
             ]
             if bad := sorted({v for *_, v in found} - {"pass", "fail"}):
                 raise ValueError(f"verdicts must be pass or fail, not {bad}")
+            is_stale = data.get("stale", False)
+            if not isinstance(is_stale, bool):
+                raise ValueError(f"stale must be true or false, not {is_stale!r}")
             dash = data.get("asana_dashboard")
-            written = path.stat().st_mtime
-            newer = any(
-                r.stat().st_mtime > written for r in path.parent.glob("*/run.json")
-            )
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
             malformed.append(f"{path} ({e})")
             continue
-        key = data.get("key") or path.parent.name
+        key = data.get("key") or os.path.basename(path).removesuffix(".json")
         if not dash:
             unlinked.append(key)
             continue
-        if newer:
+        named.append((key, str(dash)))
+        if is_stale:
             stale.append(key)
         got = by_dash.setdefault(str(dash), {})
         for view, m, verdict in found:
             views = got.setdefault(m, {})
             if views.get(view) != "fail":
-                views[view] = "fail" if newer else verdict
-    return by_dash, unlinked, malformed, stale
+                views[view] = "fail" if is_stale else verdict
+    return by_dash, unlinked, malformed, stale, named
+
+
+def verdict_files_on_main():
+    """(path, text) of each verdicts file committed directly under VERDICTS_PATH on origin/main."""
+    paths = git("ls-tree", "-r", "--name-only", "origin/main", VERDICTS_PATH).split()
+    return [
+        (p, git("show", f"origin/main:{p}"))
+        for p in paths
+        if os.path.dirname(p) == VERDICTS_PATH and p.endswith(".json")
+    ]
 
 
 def want_validated(names, dashboards, by_dash):
@@ -673,18 +683,19 @@ def main(argv):
     members_path = (
         Path(argv[argv.index("--members") + 1]) if "--members" in argv else None
     )
-    if argv[-1:] == ["--verdicts"]:
-        sys.exit("--verdicts needs the folder of the validator's verdicts.json files.")
-    verdicts_dir = (
-        Path(argv[argv.index("--verdicts") + 1])
-        if "--verdicts" in argv
-        else VERDICTS_DIR
-    )
+    if "--verdicts" in argv:
+        sys.exit(
+            f"--verdicts is gone: the verdicts are read from {VERDICTS_PATH} on origin/main, where the validator's "
+            "verdict files count once merged."
+        )
 
     token = (os.environ.get("ASANA_PAT") or "").strip()
     if not token:
         sys.exit("Set ASANA_PAT first: read -rs ASANA_PAT && export ASANA_PAT")
     connect(token)
+
+    # every mode reads the verdicts on origin/main (step 5)
+    git("fetch", "origin", "main", "-q")
 
     # ------------------------------------------------------------ shipped Cube members on main, or in production with --members
     if members_path:
@@ -696,7 +707,6 @@ def main(argv):
             f"Cube members on views (production, {members_path}): {len([x for x in shipped if '.' in x])}"
         )
     else:
-        git("fetch", "origin", "main", "-q")
         views = git(
             "ls-tree", "-r", "--name-only", "origin/main", "src/cube/model/views"
         ).split()
@@ -746,16 +756,20 @@ def main(argv):
     old_gid.update({gid: name for name in OLD_TAGS for gid in tags.get(name, [])})
 
     # ------------------------------------------------------------ 5. the validator's verdicts
-    by_dash, verdicts_unlinked, verdicts_malformed, verdicts_stale = read_verdicts(
-        verdicts_dir
-    )
+    (
+        by_dash,
+        verdicts_unlinked,
+        verdicts_malformed,
+        verdicts_stale,
+        verdicts_named,
+    ) = read_verdicts(verdict_files_on_main())
     if by_dash:
         verdicts = by_dash
         validated_gid = (tags.get(VALIDATED) or [None])[0] or ensure_tag(VALIDATED)
-        print(f"Verdicts ({verdicts_dir}): {len(by_dash)} dashboard(s)")
+        print(f"Verdicts ({VERDICTS_PATH} on origin/main): {len(by_dash)} dashboard(s)")
     else:
         print(
-            f"Verdicts: no verdict file names a dashboard under {verdicts_dir}; "
+            f"Verdicts: no verdict file names a dashboard in {VERDICTS_PATH} on origin/main; "
             f"'{VALIDATED}' tags are left as they are."
         )
 
@@ -874,6 +888,9 @@ def main(argv):
     for r in only_dim_rows:
         # a table-task row keeps its own kind tag; an untagged one is a dimension
         sync_row(r, row_kind(r) or "dimension")
+    report_unknown_verdicts = sorted(
+        f"{key}: {gid}" for key, gid in verdicts_named if gid not in dashboards
+    )
     report_unknown_used_by = sorted(
         f"{r['name'][:60]} ({r['gid']}): {g}"
         for r in dim_rows
@@ -926,9 +943,14 @@ def main(argv):
             "\nVerdict files with no asana_dashboard (add it to the validation file to count them):"
         )
         print("\n".join("  " + x for x in verdicts_unlinked))
+    if report_unknown_verdicts:
+        print(
+            f"\nVerdict files whose asana_dashboard is not a task tagged '{DASHBOARD_TAG}' (fix it in the validation file):"
+        )
+        print("\n".join("  " + x for x in report_unknown_verdicts))
     if verdicts_stale:
         print(
-            "\nStale verdict files: compared since the sort, so every member counts as a fail (run `sort`):"
+            "\nStale verdict files: compared since the sort, so every member counts as a fail (run `sort` and merge):"
         )
         print("\n".join("  " + x for x in verdicts_stale))
     if verdicts_malformed:
