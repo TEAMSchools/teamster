@@ -3,10 +3,13 @@ models:
     description: >-
       Amplify mCLASS DIBELS progress monitoring aimline data, one row per probe,
       enriched with region, school abbreviation, and PowerSchool school ID from
-      the location crosswalk (left join on school name). Currently sources the
-      Newark file only. device_date falls back to sync_date, which is dropped.
-      _dbt_source_relation is rewritten to the school's dagster_code_location,
-      so it routes by school rather than by the district file it came from.
+      the location crosswalk (left join on school name). Reads only Newark's
+      copy because Amplify exports one network account into Newark's bucket, so
+      that file already carries Camden, Miami and Paterson schools. Paterson has
+      no aimline file of its own. device_date falls back to sync_date, which is
+      dropped. _dbt_source_relation is rewritten to the school's
+      dagster_code_location, so it routes by school rather than by the district
+      file it came from.
 
       One row per probe, keyed by region, student, school year, PM period,
       measure, assessment grade and probe number. When Amplify files more than

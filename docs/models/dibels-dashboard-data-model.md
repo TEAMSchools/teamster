@@ -321,9 +321,11 @@ tests list the collisions to fix. A row that arrives through both the network
 file and Paterson's archive file is not dropped. It fails the intermediates'
 uniqueness tests instead, because that double is ours to fix, not Amplify's.
 
-The aimline file is only unioned from the Newark account. The aimline model also
-reads `aimline_status` and `aimline_value_by_date` from the base PM file and
-takes whichever file carries them, because Amplify has moved those columns
+The aimline file is read only from Newark's copy. Amplify exports one network
+account into Newark's bucket, so that file already carries Camden, Miami and
+Paterson schools; Paterson has no aimline file of its own. The aimline model
+also reads `aimline_status` and `aimline_value_by_date` from the base PM file
+and takes whichever file carries them, because Amplify has moved those columns
 between files before.
 
 ## Dashboard: Literacy Dashboard

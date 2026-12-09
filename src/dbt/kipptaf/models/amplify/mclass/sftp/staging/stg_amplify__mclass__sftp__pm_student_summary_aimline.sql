@@ -1,4 +1,3 @@
--- TODO: add kipppaterson source once the file is available on their SFTP
 with
     union_relations as (
         {{
