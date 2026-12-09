@@ -101,6 +101,9 @@ class RunResult:
     # `dataset.table` fact, so an analyst can say so in a PR description.
     cube_host: str = ""
     fact: str = ""
+    # The `local_main.Source` (`commit`, `tree`) of the Cube source a
+    # `--local-main` run served; None for a run against a deployed Cube.
+    cube_source: dict | None = None
     # The `also_facts` the run read; None for a run saved before runs recorded
     # them, which `verdicts` never writes from.
     also_facts: list[str] | None = None

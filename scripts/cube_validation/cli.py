@@ -830,7 +830,7 @@ def _record_answers(views: list[Path], comment: Path, author: str, yes: bool) ->
     return 0
 
 
-def _members(cube: Cube) -> int:
+def _members(cube: Cube, cube_source: dict | None = None) -> int:
     """Write `members.json` under the cache root; print measures sharing SQL.
 
     The file records the Cube host it was read from: `asana_sync.py
@@ -850,6 +850,7 @@ def _members(cube: Cube) -> int:
                 "members": [dataclasses.asdict(m) for m in found],
                 "skipped": skipped,
                 "cube_host": _cube_host(),
+                **({"cube_source": cube_source} if cube_source else {}),
             },
             indent=2,
         )

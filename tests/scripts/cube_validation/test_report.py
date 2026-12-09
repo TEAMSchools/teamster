@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import pytest
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation import compare, pipeline, report
+from cube_validation import compare, pipeline, report, results
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.answers import questions_json
@@ -95,6 +95,22 @@ def _run(**overrides):
     )
     base.update(overrides)
     return RunResult(**base)
+
+
+def test_run_json_round_trips_cube_source():
+    src = {"commit": "a" * 40, "tree": "b" * 40}
+    run = _run(cube_source=src)
+
+    loaded = results._run_from_json(json.loads(results._run_json(run)))
+
+    assert loaded.cube_source == src
+
+
+def test_run_json_without_cube_source_loads_none():
+    data = json.loads(results._run_json(_run()))
+
+    assert "cube_source" not in data
+    assert results._run_from_json(data).cube_source is None
 
 
 def test_mask_small_counts():

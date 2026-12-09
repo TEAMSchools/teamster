@@ -484,6 +484,7 @@ def compose_run(
     *,
     cube: Cube,
     cube_host: str,
+    cube_source: dict | None = None,
     totals: list[str],
     cache_root: Path,
     build: Build,
@@ -554,6 +555,7 @@ def compose_run(
         key=cfg.key,
         moment=build,
         cube_host=cube_host,
+        cube_source=cube_source,
         fact=cfg.fact,
         also_facts=(
             recomposing.also_facts if recomposing is not None else list(cfg.also_facts)
@@ -654,6 +656,7 @@ def recompose(
         results_dir,
         cube=cube,
         cube_host=run.cube_host,
+        cube_source=run.cube_source,
         totals=run.totals,
         cache_root=cache_root,
         build=run.moment,
@@ -713,10 +716,13 @@ def _run_json(result: RunResult) -> str:
     """`run.json`'s text. A cell difference's `matched_only` is left out at 0,
     so a run no formula check filed a cell in saves as it did before the
     check; `_cell_diff` reads it back as 0. `key` is left out when it is the
-    view, which `_run_from_json` reads back."""
+    view, and `cube_source` when None (a run against a deployed Cube), which
+    `_run_from_json` reads back."""
     data = dataclasses.asdict(result)
     if data["key"] == data["view"]:
         del data["key"]
+    if data["cube_source"] is None:
+        del data["cube_source"]
     applied = data["applied"]
     for diff in [*applied["open_cells"], *(d for _, d in applied["quiet_cells"])]:
         if not diff["matched_only"]:
@@ -790,6 +796,7 @@ def _run_from_json(data: dict) -> RunResult:
         cell_sql=data.get("cell_sql", {}),
         cell_sql_usd=data.get("cell_sql_usd", {}),
         cube_host=data.get("cube_host", ""),
+        cube_source=data.get("cube_source"),
         fact=data.get("fact", ""),
         also_facts=data.get("also_facts"),
         moments={k: Build.from_json(v) for k, v in data.get("moments", {}).items()},
