@@ -892,9 +892,11 @@ every command of the check) for each `also_facts` table read in production.
    whole comment (stdout ends `Nothing written.`; the reason is on stderr): tell
    the analyst why and ask the owner for a corrected comment; never edit the
    saved body to make it pass. An owner review issue closes when its answers are
-   recorded, and its wave issue closes with it. The validate issue closes when
-   every wave issue is closed: every question has a decision, every fix has its
-   issue, PR or Asana task, and nothing is left with the analyst.
+   recorded, and its wave issue closes with it. A wave issue with no owner
+   questions closes once every comparison in it passes or is settled by a
+   decision. The validate issue closes when every wave issue is closed: every
+   question has a decision, every fix has its issue, PR or Asana task, and
+   nothing is left with the analyst.
 10. Tell Cube's users why a number differs on purpose. Run `describe <files>`
     (no credentials, writes nothing): per measure, every `deliberate` decision
     (the analyst's, or an owner's answer) as what differs and its reason, and a

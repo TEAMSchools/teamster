@@ -368,10 +368,11 @@ runs _Close-out_.
    stays untagged while any of its dashboards' comparisons on it fail
    (`cube-validation` step 6 has the measure-first rule).
 3. Propose completing each work issue task whose GitHub issue is closed and
-   whose rows are all done; complete it after approval. Recreate the dashboard
-   when every Cube-bound row is ticked done and `validated`. Relay the report's
-   "Not live yet under a work issue" section, each row with the members it
-   misses: merged on `main` but not in production means the Cube Cloud deploy
+   whose rows are all done; complete it after approval. The dashboard is
+   recreated when every Cube-bound row (every row neither deferred nor staying
+   in Tableau) is ticked done and `validated`: report it then. Relay the
+   report's "Not live yet under a work issue" section, each row with the members
+   it misses: merged on `main` but not in production means the Cube Cloud deploy
    has not caught up or failed.
 4. For each closed work issue, draft the sheet map edit in the hub body: its
    `blocked by` rows turn `comparable now` when no other blocker is left. Report

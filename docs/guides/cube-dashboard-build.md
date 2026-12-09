@@ -300,8 +300,10 @@ An issue opened for a fix, such as a source data issue or a Cube fix, says
 `Refs #<validate>`. The `describe` step drafts a sentence for each measure that
 differs on purpose, and its PR also says `Refs #<validate>`.
 
-An owner review issue closes when its answers are recorded, and its wave issue
-closes with it. The validate issue closes when every wave issue is closed.
+Runbook step 9 of the
+[`cube-validation` skill](https://github.com/TEAMSchools/teamster/blob/main/.claude/skills/cube-validation/SKILL.md)
+says when each owner review, wave and validate issue closes, including a wave
+with no owner questions.
 
 Commands that need Tableau or Cube credentials run through a short test file
 that Claude writes in the main checkout and deletes. You do not run them.
@@ -355,9 +357,10 @@ Claude:
 6. reports the dashboard ready to finish when every work issue task under the
    hub is complete.
 
-To finish, Claude runs each remaining wave as its blockers close. When every row
-bound for Cube is ticked done and tagged `validated`, the dashboard is ready to
-rebuild on Cube. When the validate issue closes, Claude records the result on
+To finish, Claude runs each remaining wave as its blockers close. The dashboard
+is recreated in Cube when every row bound for Cube is ticked done and tagged
+`validated`. A row bound for Cube is any row that is not deferred and not
+staying in Tableau. When the validate issue closes, Claude records the result on
 the dashboard's Asana task after you approve.
 
 What you approve: each completion, each hub edit, and the final result.
