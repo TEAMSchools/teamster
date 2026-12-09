@@ -39,10 +39,12 @@ views has 1 file per view, such as `lit_dashboard__scores.yml`. It holds the
 comparisons (1 sheet and 1 measure each), the decisions, and the links to the
 owner review issue. Cube never loads these files.
 
-A dashboard is validated in waves. A wave is a group of sheets checked in 1
-validation file once the same Cube work has landed; the first wave is usually
-the sheets Cube can already answer. Each wave has its own GitHub issue under the
-validate issue, `test(cube): validate <dashboard> in Cube`.
+A dashboard is validated in at most 2 waves, each a GitHub issue under the
+validate issue, `test(cube): validate <dashboard> in Cube`. Wave 1 holds every
+sheet Cube can already answer; wave 2 holds every sheet that waits on a build,
+grouped by what it waits on, and each group runs once that work lands. A
+dashboard whose sheets are all of one kind has no wave issues: the validate
+issue holds them.
 
 ## What a validation checks
 
@@ -108,12 +110,12 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
    validation file. See [Decisions](#decisions).
 9. Ask the owner: `ask-owner` drafts the body of the owner review issue,
    "Validate `<dashboard>` in Cube: owner review `<date>`", one per round of
-   questions, a sub-issue of the wave's issue. It runs twice. The first run
-   writes the questions file, `reviews/<dashboard>.json`, and the "Still with
-   the analyst" file, then stops. Read both, then commit and push them with the
-   explanations. The second run prints the body. Claude posts it after the
-   analyst reads it, then writes the issue number into each `domain_owner`
-   decision's `task`.
+   questions, a sub-issue of the wave's issue (or of the validate issue, when
+   there are no waves). It runs twice. The first run writes the questions file,
+   `reviews/<dashboard>.json`, and the "Still with the analyst" file, then
+   stops. Read both, then commit and push them with the explanations. The second
+   run prints the body. Claude posts it after the analyst reads it, then writes
+   the issue number into each `domain_owner` decision's `task`.
 10. The owner answers in 1 comment on that issue. See
     [The owner's side](#the-owners-side).
 11. Record the answers: `record-answers` reads that comment and writes each
@@ -320,9 +322,11 @@ working. The owner can use those, or ask the analyst to run the validation
 again.
 
 The analyst then runs `record-answers` on the owner's comment. An owner review
-issue closes when its answers are recorded, and its wave issue with it. The
-validate issue closes when every wave issue is closed: every question has a
-decision, every fix has its issue or task, and nothing is left with the analyst.
+issue closes when its answers are recorded. A wave issue closes when every
+comparison in it passes or is settled and its owner reviews are closed. The
+validate issue closes when every wave issue is closed (with no waves, when every
+comparison passes or is settled): every question has a decision, every fix has
+its issue or task, and nothing is left with the analyst.
 
 ## What it costs
 
