@@ -287,6 +287,10 @@ def _stop(proc, grace_s: float = 10.0) -> None:
             proc.wait(timeout=grace_s)
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL)
+            # Reap it, so it leaves no zombie; one SIGKILL cannot end yet
+            # (stuck in the kernel) is left to the parent-death signal.
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.wait(timeout=5)
     except ProcessLookupError:
         pass
 

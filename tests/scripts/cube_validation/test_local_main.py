@@ -376,6 +376,37 @@ def test_serve_picks_free_ports(export_dir, source):
     held.close()
 
 
+class Lingering:
+    """A server that outlives SIGTERM's grace; `hang_after_kill` keeps it
+    past the wait after SIGKILL too."""
+
+    pid = 525252
+
+    def __init__(self, hang_after_kill=False):
+        self.hang_after_kill = hang_after_kill
+        self.waits = []
+
+    def wait(self, timeout=None):
+        self.waits.append(timeout)
+        if len(self.waits) == 1 or self.hang_after_kill:
+            raise subprocess.TimeoutExpired("cubejs-server", timeout or 0)
+        return -9
+
+
+@pytest.mark.parametrize("hang_after_kill", [False, True])
+def test_stop_reaps_the_server_after_sigkill(monkeypatch, hang_after_kill):
+    sent = []
+    monkeypatch.setattr(local_main.os, "killpg", lambda pgid, sig: sent.append(sig))
+    proc = Lingering(hang_after_kill)
+
+    local_main._stop(proc, grace_s=0.01)
+
+    assert sent == [signal.SIGTERM, signal.SIGKILL]
+    # Waited again after the kill, so no zombie is left; a timeout there is
+    # not an error.
+    assert proc.waits == [0.01, 5]
+
+
 def test_serve_stops_group_when_body_raises(export_dir, source, killed):
     fake = FakePopen(lines=["is listening on {port}"])
     with pytest.raises(RuntimeError):
