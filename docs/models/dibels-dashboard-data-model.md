@@ -11,7 +11,8 @@ Literacy Dashboard, the goal sheets academics set targets from, and the NJDOE
 universal screener extract. School and regional leaders use the dashboard to see
 who tested, who is on track, and who needs intervention.
 
-The Data Team owns the models, with Anthony Walters as owner. Teaching and
+Charlie Bini, the data model owner, owns the DIBELS intermediates and how they
+are modeled. Anthony Walters owns the DIBELS business rules. Teaching and
 Learning (T&L), through Marya Tambawala, decides the definitions and labels. For
 the procedures behind anything on this page, see the `dibels-dashboard` skill in
 `.claude/skills/dibels-dashboard/`.
@@ -307,14 +308,15 @@ Amplify sometimes files results for 2 children under 1 student ID, or files 2
 benchmark sittings for 1 ID on the same day. The mCLASS intermediates
 (`int_amplify__mclass__benchmark_student_summary`,
 `int_amplify__mclass__pm_student_summary` and its `_aimline`) drop every row in
-such a collision, since neither row can be trusted. This is a data-team defense,
-awaiting T&L's confirmation. The student shows as Not Tested until Amplify or
-the school moves the result to the right student in mCLASS. When the collision
-is only in the aimline file, the probe stays, and its aimline status comes from
-the base PM file alone. The mCLASS staging warn tests list the collisions to
-fix. A row that arrives through both the network file and Paterson's archive
-file is not dropped. It fails the intermediates' uniqueness tests instead,
-because that double is ours to fix, not Amplify's.
+such a collision, since neither row can be trusted. The drop changes reported
+counts, so it is a business rule: Anthony Walters confirms it with T&L or
+replaces it. The student shows as Not Tested until Amplify or the school moves
+the result to the right student in mCLASS. When the collision is only in the
+aimline file, the probe stays, and its aimline status comes from the base PM
+file alone. The mCLASS staging warn tests list the collisions to fix. A row that
+arrives through both the network file and Paterson's archive file is not
+dropped. It fails the intermediates' uniqueness tests instead, because that
+double is ours to fix, not Amplify's.
 
 The aimline file is only unioned from the Newark account. The aimline model also
 reads `aimline_status` and `aimline_value_by_date` from the base PM file and
@@ -430,7 +432,10 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   Goals paste lands); the resolved section for the teacher (left join).
 - Worth knowing: PM columns are null here. The goal columns come only from the
   frozen BM Goals sheet; nothing on the dashboard reads the foundation goals
-  sheet, which is why the BM goals process has two pastes.
+  sheet, which is why the BM goals process has two pastes. The direct read of
+  the goals `stg_` model is a legacy edge, tracked in
+  `src/dbt/kipptaf/standard-baseline.tsv`; a new goal read goes through
+  `fct_assessment_goals`.
 
 #### Internal branch
 
@@ -564,7 +569,9 @@ days, which is why round 3, the first round it was tested, already sits at 14.
 `stg_google_sheets__dibels_pm_goals`, read by
 `int_assessments__dibels_pm_met_criteria` (which compares each score to
 `cumulative_growth_words`), by the dashboard's Internal branch, and by the
-workbook directly.
+workbook directly. The dashboard and workbook reads are legacy edges, tracked in
+`src/dbt/kipptaf/standard-baseline.tsv`; a new goal read goes through
+`fct_assessment_goals`.
 
 ### Who runs it and when
 
@@ -687,8 +694,9 @@ which drive off the gates, supply Not Tested.
 The dashboard's Benchmark rows read `int_assessments__benchmark_expected_tests`.
 It holds the enrollment filter, the gate join, the stint pick, the score and the
 roster join. The dashboard adds student attributes from the enrollment spine,
-the BM Goals sheet's columns, and the resolved section's teacher. A Benchmark
-fact can read the same model without reading an `rpt_`.
+the BM Goals sheet's columns, and the resolved section's teacher. The
+expectation bridges and `fct_assessment_scores_enrollment_scoped` read the same
+model, not an `rpt_`.
 
 A student holds one Benchmark sitting per window. When mCLASS holds sittings at
 two grades in one window, `int_assessments__dibels_benchmark_student_summary`
@@ -793,6 +801,17 @@ expected measures. A full round with no Composite would read Round Incomplete.
 A student-scoped row has no score in any scores fact today; see _Sectionless
 DIBELS scores are in no scores fact_ under _Known issues_.
 
+### Progress monitoring goes into the same marts
+
+Progress monitoring (PM) gets no fact of its own
+([#6625](https://github.com/TEAMSchools/teamster/issues/6625)). PM probes and
+round results are rows in `fct_assessment_scores_enrollment_scoped`, PM rounds
+are rows in `dim_assessment_administrations`, and the expectation bridges list
+who owed each round. A goal set for a group, such as an internal PM cut score
+for a grade, is a row in `fct_assessment_goals`. A target set for 1 student,
+such as the aimline value on the test date, is a column on that student's score
+row. No goal dimension and no PM goal fact are built.
+
 ## Inputs
 
 All of these are Google Sheets. For access or a link, ask the data team. Every
@@ -839,8 +858,8 @@ edits; adding a new year's rows can be an append.
   is the roster's and the dashboard's job, because they already drive off the
   gates.
 - The dashboard drives off the expectation gate so untested students keep their
-  row. That is the owner's design, so a view that binds a score-side dimension
-  is a mistake to correct.
+  row. That is the data model owner's design, so a view that binds a score-side
+  dimension is a mistake to correct.
 - `assessment_include` and `pm_goal_include` are filtered by consumers, never in
   the gates. Filtering in the gate would change the season's first and last
   round.
@@ -1285,5 +1304,6 @@ for editing the sheets safely.
 
 ## Owner
 
-The Data Team, with Anthony Walters as owner. T&L (Marya Tambawala) decides
+Charlie Bini (data model owner) owns the intermediates and the modeling. Anthony
+Walters owns the DIBELS business rules. T&L (Marya Tambawala) decides
 definitions and labels.
