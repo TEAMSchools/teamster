@@ -98,15 +98,16 @@ comparisons:
         AVG(is_mastery_int), 1 when is_mastery is true and 0 when false.
       cube: Proficient scores over scores carrying a verdict (count_scored).
     rebuild_check:
-      fingerprint: 3c570b06fff00569956ab30062ec5971502aa895511df28e3e73d894b00496c6
-      cells: 1508
-      matched_at: "2026-11-15T23:25:15.027952+00:00"
-      workbook_updated_at: "2026-11-15T06:43:02+00:00"
+      fingerprint: 4eba5cd929ca2caa28c2b377dc64b2e52cedf52a5ce80864f086d6dfda869aa2
+      cells: 1963
+      matched_at: "2026-12-09T21:01:40.681257+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
       sheet_query_fingerprint: f3685fe7924bda3addac247857aa8060b6d9b1bef450363a8d92404878f5f0bb
-      source_fingerprint: d9ff221cb778a49a9bbdfcf16e8dbfe368b7b1640fb68fa44caad7c655e18817
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
       cuts:
         - "{}"
-      totals_skipped: 7980
+      totals_skipped: 10608
       shelves:
         drop:
           - Grade/Subject
@@ -138,17 +139,17 @@ comparisons:
       filter_notes: {}
       missing_columns:
         state_test_proficiency: state_test_proficiency
-        Region: region
-        Ml Status: ml_status
-        Dibels Most Recent Composite: dibels_most_recent_composite
-        Student Tier: nj_student_tier
         is_sipps: is_sipps
         gifted_and_talented: gifted_and_talented
-        Head Of School: head_of_school
-        is_low_25_fl: is_low_25_fl
-        Term: term
+        Student Tier: nj_student_tier
         IEP Status: iep_status
+        Region: region
+        Dibels Most Recent Composite: dibels_most_recent_composite
         School Level: school_level
+        Term: term
+        is_low_25_fl: is_low_25_fl
+        Head Of School: head_of_school
+        Ml Status: ml_status
 
   - id: pct_proficient__dki_standards_grid
     <<: *ddi_standard
@@ -176,14 +177,15 @@ comparisons:
         standard rows.
     rebuild_check:
       fingerprint: b4a7b64517ef44a003b7ff638e1cbcfbc13ab082122ff2481e5bcd1194f68b4d
-      cells: 5436
-      matched_at: "2026-11-15T23:27:03.148589+00:00"
-      workbook_updated_at: "2026-11-15T06:43:02+00:00"
+      cells: 7106
+      matched_at: "2026-12-09T21:04:31.219374+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
       sheet_query_fingerprint: 0a3c897b71d52e1df31d74b935d8ceb5e5921ac1856e5e178d01581f2ec0e03c
-      source_fingerprint: d9ff221cb778a49a9bbdfcf16e8dbfe368b7b1640fb68fa44caad7c655e18817
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
       cuts:
         - "{}"
-      totals_skipped: 19933
+      totals_skipped: 29390
       shelves:
         drop:
           - View by - O3 Standards
@@ -214,20 +216,20 @@ comparisons:
       restricting_filters: []
       filter_notes: {}
       missing_columns:
-        Subject Area: subject_area
-        Ml Status: ml_status
         is_sipps: is_sipps
-        is_low_25_fl: is_low_25_fl
-        state_test_proficiency: state_test_proficiency
-        Region: region
-        Dibels Most Recent Composite: dibels_most_recent_composite
-        Grade Level: grade_level
-        Student Tier: nj_student_tier
         gifted_and_talented: gifted_and_talented
-        Head Of School: head_of_school
-        Term: term
         IEP Status: iep_status
+        Dibels Most Recent Composite: dibels_most_recent_composite
+        Term: term
+        Region: region
+        Ml Status: ml_status
+        state_test_proficiency: state_test_proficiency
+        Grade Level: grade_level
+        Subject Area: subject_area
         School Level: school_level
+        is_low_25_fl: is_low_25_fl
+        Head Of School: head_of_school
+        Student Tier: nj_student_tier
 
   # Off until the validator compares text values: rebuild-sheet reads every
   # export value as a number. grade_goal_distance carries the same goal logic.
@@ -432,12 +434,13 @@ comparisons:
         The highest grade_goal_differentiated (the dbt goal rules) minus
         pct_proficient.
     rebuild_check:
-      fingerprint: 850efa37cd41ddb56e07256baa62dcfe687856c9134c32c66f61d3038f9463c0
-      cells: 483
-      matched_at: "2026-11-16T00:10:47.795513+00:00"
-      workbook_updated_at: "2026-11-15T23:42:43+00:00"
+      fingerprint: 8c6ad9a024daa2227c5ed996b921d1cb3f691f0400a3b4ec3955f515f2cb615e
+      cells: 613
+      matched_at: "2026-12-09T21:07:10.122286+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
       sheet_query_fingerprint: fdaa819181ecc489e04c9e873e999ff4e1842cd0eff9bbcd4e887d374b387ec0
-      source_fingerprint: d9ff221cb778a49a9bbdfcf16e8dbfe368b7b1640fb68fa44caad7c655e18817
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
       cuts:
         - "{}"
       totals_skipped: 0
@@ -474,22 +477,23 @@ comparisons:
         - is_low_25_fl
         - is_sipps
         - state_test_proficiency
-      restricting_filters: []
+      restricting_filters:
+        - Is Mastery Int - Custom
       filter_notes:
         Select Chart Type: display switch on Chart Type
       missing_columns:
-        Module Code: module_code
-        is_low_25_fl: is_low_25_fl
-        IEP Status: iep_status
         is_sipps: is_sipps
-        Course Teacher Name: course_teacher_name
-        state_test_proficiency: state_test_proficiency
-        Student Tier: nj_student_tier
-        Module Type: module_type
+        Module Code: module_code
+        IEP Status: iep_status
         Dibels Most Recent Composite: dibels_most_recent_composite
-        Ml Status: ml_status
         Term: term
+        Ml Status: ml_status
+        state_test_proficiency: state_test_proficiency
         School: school
+        Module Type: module_type
+        is_low_25_fl: is_low_25_fl
+        Course Teacher Name: course_teacher_name
+        Student Tier: nj_student_tier
 
   - id: school_goal_distance__lines_all
     <<: *ddi
@@ -591,12 +595,13 @@ comparisons:
         The highest school_goal_differentiated (the dbt goal rules) minus
         pct_proficient.
     rebuild_check:
-      fingerprint: 49bbceb9d81f6b5910909bf37a139844fad19d0b4e436beeae8e0fcede8725a7
-      cells: 230
-      matched_at: "2026-11-16T00:12:33.281511+00:00"
-      workbook_updated_at: "2026-11-15T23:42:43+00:00"
+      fingerprint: 292ed402545c1d067f58b66994acab8a4d3d5dfd30e243eac3c0e0013db67929
+      cells: 312
+      matched_at: "2026-12-09T21:08:54.486485+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
       sheet_query_fingerprint: 71b8b569d1a3d52fc5b9be59b526ca279ef80f688b7cfe4bbc1a4de6404ddcb9
-      source_fingerprint: d9ff221cb778a49a9bbdfcf16e8dbfe368b7b1640fb68fa44caad7c655e18817
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
       cuts:
         - "{}"
       totals_skipped: 0
@@ -626,22 +631,23 @@ comparisons:
         - is_low_25_fl
         - is_sipps
         - state_test_proficiency
-      restricting_filters: []
+      restricting_filters:
+        - Is Mastery Int - Custom
       filter_notes:
         Select Chart Type: display switch on Chart Type
       missing_columns:
-        Module Code: module_code
-        is_low_25_fl: is_low_25_fl
-        IEP Status: iep_status
         is_sipps: is_sipps
-        Course Teacher Name: course_teacher_name
-        state_test_proficiency: state_test_proficiency
-        Student Tier: nj_student_tier
-        Module Type: module_type
+        Module Code: module_code
+        IEP Status: iep_status
         Dibels Most Recent Composite: dibels_most_recent_composite
-        Ml Status: ml_status
         Term: term
+        Ml Status: ml_status
+        state_test_proficiency: state_test_proficiency
         Grade Level: grade_level
+        Module Type: module_type
+        is_low_25_fl: is_low_25_fl
+        Course Teacher Name: course_teacher_name
+        Student Tier: nj_student_tier
 
   - id: region_goal_distance__lines_all
     <<: *ddi
@@ -742,12 +748,13 @@ comparisons:
         The highest region_goal_differentiated (the dbt goal rules) minus
         pct_proficient.
     rebuild_check:
-      fingerprint: b5b6b8f4fa9282b4fc8dc804f82f58b818e44bb943b18bc275309b0429037bcb
-      cells: 49
-      matched_at: "2026-11-16T00:14:00.945780+00:00"
-      workbook_updated_at: "2026-11-15T23:42:43+00:00"
+      fingerprint: 3b6f5744d4356631a536e2ee88347e5ee4a207e686a78103f0fe14fdcdb56f54
+      cells: 63
+      matched_at: "2026-12-09T21:10:44.936853+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
       sheet_query_fingerprint: 8db177a08be10fd19fbfd73de84a502e638a5bdbdd5a91dbfd83b5a244006353
-      source_fingerprint: d9ff221cb778a49a9bbdfcf16e8dbfe368b7b1640fb68fa44caad7c655e18817
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
       cuts:
         - "{}"
       totals_skipped: 0
@@ -773,24 +780,28 @@ comparisons:
         - is_low_25_fl
         - is_sipps
         - state_test_proficiency
-      restricting_filters: []
+      restricting_filters:
+        - Is Mastery Int - Custom
       filter_notes: {}
       missing_columns:
-        Head Of School: head_of_school
-        Module Code: module_code
         state_test_proficiency: state_test_proficiency
-        is_low_25_fl: is_low_25_fl
-        School Level: school_level
+        is_sipps: is_sipps
+        Grade Level: grade_level
+        IEP Status: iep_status
+        Module Code: module_code
         Module Type: module_type
         Dibels Most Recent Composite: dibels_most_recent_composite
-        IEP Status: iep_status
+        Head Of School: head_of_school
+        School Level: school_level
+        is_low_25_fl: is_low_25_fl
         Ml Status: ml_status
-        Grade Level: grade_level
-        is_sipps: is_sipps
 
   # count_assessments and avg_percent_correct share one export.
   - id: count_assessments__standards_over_time
     <<: *sot
+    # Standards Over Time and Module Score Distribution are hidden on purpose
+    # (owner, 2026-12-09); not validated.
+    confirmed: false
     measure: count_assessments
     sheet_field: "# Asmt"
     decimals: 0
@@ -856,6 +867,9 @@ comparisons:
 
   - id: avg_percent_correct__standards_over_time
     <<: *sot
+    # Standards Over Time and Module Score Distribution are hidden on purpose
+    # (owner, 2026-12-09); not validated.
+    confirmed: false
     measure: avg_percent_correct
     sheet_field: Avg. Percent Correct
     decimals: 0
@@ -921,6 +935,9 @@ comparisons:
 
   - id: count_students__score_distribution
     <<: *asmt
+    # Standards Over Time and Module Score Distribution are hidden on purpose
+    # (owner, 2026-12-09); not validated.
+    confirmed: false
     measure: count_students
     sheet: Score Distribution - Bar Chart
     sheet_field: Distinct count of Student Number
@@ -981,40 +998,32 @@ comparisons:
     scope:
       - { cube: assessment_score_key, operator: set }
     sheet: Module - Overall - Assessments Over Time
-    sheet_field: Avg. % Completion
+    sheet_field: "% Completion (Pooled)"
     decimals: 2
     dims:
       - { dashboard: module_type, cube: module_type }
       - { dashboard: module_number, cube: module_code }
       - { dashboard: grade_level, cube: grade_level }
-    # % Completion sums fixed-grain counts, so its >= 0.75 filter needs nested
-    # windows, which no dashboard_columns expression can hold. Tableau averages
-    # it once per fixed group, not per row.
+    # % Completion (Pooled) sums fixed-grain counts of student-assessment pairs
+    # given on or before today, then divides the sums. Its fixed grain holds
+    # Heatmap Column, which reads grade_level while the Heatmap Columns
+    # parameter stays "Grade Level", so grade_level stands in for it here.
+    # CURRENT_DATE() is UTC; Tableau's TODAY() is the server's day.
     sheet_query_sql: >-
-      WITH base AS (SELECT * FROM ({rows}) WHERE {where}), fixed_in AS (SELECT
-      *,
+      WITH base AS (SELECT * FROM ({rows}) WHERE {where}), g AS (SELECT
+      academic_year, schoolid, subject_area, module_type,
+        module_number, is_replacement, grade_level,
         COUNT(DISTINCT IF(response_type = 'overall' AND percent_correct IS NOT
-      NULL,
-          student_number, NULL)) OVER (PARTITION BY academic_year, subject_area,
-          module_type, module_number, schoolid, grade_level, is_pathways) AS
-      n_complete,
-        COUNT(DISTINCT IF(response_type = 'overall', student_number, NULL)) OVER
-          (PARTITION BY academic_year, subject_area, module_type, module_number,
-          schoolid, grade_level, is_pathways) AS n_possible
-        FROM base),
-      fixed_out AS (SELECT *,
-        SAFE_DIVIDE(
-          SUM(n_complete) OVER (PARTITION BY academic_year, subject_area,
-            module_type, module_number, schoolid, grade_level, is_replacement),
-          SUM(n_possible) OVER (PARTITION BY academic_year, subject_area,
-            module_type, module_number, schoolid, grade_level, is_replacement))
-          AS pct_completion
-        FROM fixed_in),
-      fixed_groups AS (SELECT DISTINCT academic_year, subject_area, module_type,
-        module_number, schoolid, grade_level, is_replacement, pct_completion
-        FROM fixed_out WHERE pct_completion >= 0.75)
-      SELECT {dims}, AVG(pct_completion) AS value FROM fixed_groups GROUP BY
-      {dims}
+          NULL AND DATE(administered_at) <= CURRENT_DATE(),
+          CONCAT(CAST(student_number AS STRING), '|', CAST(assessment_id AS
+          STRING)), NULL)) AS n_complete,
+        COUNT(DISTINCT IF((response_type IS NULL OR response_type = 'overall')
+          AND DATE(administered_at) <= CURRENT_DATE(),
+          CONCAT(CAST(student_number AS STRING), '|', CAST(assessment_id AS
+          STRING)), NULL)) AS n_possible
+        FROM base GROUP BY 1, 2, 3, 4, 5, 6, 7)
+      SELECT {dims}, SAFE_DIVIDE(SUM(n_complete), SUM(n_possible)) AS value FROM
+      g GROUP BY {dims}
     # The sheet keeps only normed assessments; the dashboard model sets
     # is_normed_scope from is_internal_assessment.
     filters:
@@ -1025,33 +1034,43 @@ comparisons:
     defaults:
       Academic Year: 2026
       Is Normed Scope: true
+    # Heatmap Column is grade_level only while the Heatmap Columns parameter
+    # stays "Grade Level"; if the sheet's default switches it, this swap no
+    # longer reproduces the sheet.
     shelves:
+      drop: [Heatmap Column]
+      add: { cols: [Grade Level] }
       clear_filters:
         [Subject Area (group), Dashboard View Filter, Response Type]
     definitions:
       dashboard: >-
-        AVG(% Completion), the average across school, subject and replacement
-        groups of # Students Complete over # Students Possible (distinct
-        students with an overall row, with and without a percent_correct),
-        showing only groups at 75% completion or more.
+        Pooled completion: student-assessment pairs given by today with an
+        overall percent correct, over all such pairs with an overall row, each
+        summed across school, subject and replacement groups before dividing.
       cube:
         Assessments sat (count_taken) over assessments assigned
         (count_assigned), Illuminate only.
     rebuild_check:
-      fingerprint: 61f22060602a79ac904c20d0bdc1b9285b20664dae760a8684edb5e59c5c84bf
-      cells: 148
-      matched_at: "2026-11-16T12:45:40.649485+00:00"
-      workbook_updated_at: "2026-11-16T06:40:53+00:00"
-      sheet_query_fingerprint: 847a006422c422390637ace2fc786b15a355b9aad45411b33799098e3ab79f8d
-      source_fingerprint: 04be9335ed594489d483384947c2521c87f3d1b070ec97d8f4ea38c63f69f74a
+      fingerprint: 1e31afc3fd38ab5bf6d5f77073c4ab6283bb7fb831f5feb8b04de8280de35e4e
+      cells: 214
+      matched_at: "2026-12-09T22:03:39.285628+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
+      sheet_query_fingerprint: 202deeecc8fa1819c2a981f9738db86116a47d2dd46dddf2ee316507dbc61616
+      source_fingerprint: d8ed1bee6779bdf7e9e0cd233052838ba06a9325c2d4fcadca2648cc028cf804
+      published: true
       cuts:
         - "{}"
-      totals_skipped: 22
+      totals_skipped: 29
       shelves:
+        drop:
+          - Heatmap Column
         clear_filters:
           - Subject Area (group)
           - Dashboard View Filter
           - Response Type
+        add:
+          cols:
+            - Grade Level
       missing_cuts: []
       missing_filters:
         - "% Completion"
@@ -1075,30 +1094,33 @@ comparisons:
         - is_sipps
         - nj_student_tier
         - state_test_proficiency
-      restricting_filters:
-        - "% Completion"
+      restricting_filters: []
       filter_notes:
         Dashboard View Filter: display switch on Dashboard View
       missing_columns:
-        Lep Status: lep_status
-        Is Foundations: is_foundations
+        nj_student_tier: nj_student_tier
+        Response Type: response_type
+        dibels_most_recent_composite: dibels_most_recent_composite
         head_of_school: head_of_school
         state_test_proficiency: state_test_proficiency
-        Territory: territory
-        Schoolid: schoolid
-        C 504 Status: c_504_status
-        is_low_25_fl: is_low_25_fl
-        nj_student_tier: nj_student_tier
-        Region: region
-        is_sipps: is_sipps
-        Team: team
-        Response Type: response_type
         Subject Area: subject_area
         Is Replacement: is_replacement
-        dibels_most_recent_composite: dibels_most_recent_composite
+        Schoolid: schoolid
+        Territory: territory
+        Is Foundations: is_foundations
+        is_sipps: is_sipps
+        Team: team
+        C 504 Status: c_504_status
+        is_low_25_fl: is_low_25_fl
+        Lep Status: lep_status
+        Region: region
 
   - id: pct_students_at_level__dki_bars
     <<: *ddi
+    # BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
+    # these dims, so the comparison cannot run. The sheet exports only the
+    # percent, no student count to compare count_students_banded against.
+    confirmed: false
     measure: pct_students_at_level
     sheet: DKI - Assessment Mastery Bars
     sheet_field: "% of Total Student Count"
@@ -1202,6 +1224,10 @@ comparisons:
 
   - id: pct_students_at_level__dki_standards_bars
     <<: *ddi_standard
+    # BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
+    # these dims, so the comparison cannot run. The sheet exports only the
+    # percent, no student count to compare count_students_banded against.
+    confirmed: false
     measure: pct_students_at_level
     sheet: DKI - Standards Mastery Bars
     sheet_field: "% of Total Student Count"
