@@ -53,6 +53,12 @@ vars:
   finalsite_recruitment_year: 2026
 
 models:
+  # Each +grant_access_to lists the datasets that folder's views read for
+  # Tableau: when a view builds in prod, dbt authorizes it on each one, so the
+  # Tableau account reads through the view without access to the data under it.
+  # Gated to prod so dev and CI builds leave dataset access alone.
+  # scripts/check_view_authorizations.py fails CI on a missing dataset;
+  # --suggest prints the lists.
   kipptaf:
     act:
       +enabled: false
@@ -96,6 +102,15 @@ models:
         +enabled: false
     assessments:
       +schema: assessments
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_amplify'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_collegeboard'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_extracts'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_kippadb'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_renlearn'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_students'}, ] if
+        target.name == 'prod' else [] }}
     branchingminds:
       +schema: branchingminds
       staging:
@@ -124,6 +139,14 @@ models:
       +schema: dayforce
     deanslist:
       +schema: deanslist
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippcamden_deanslist'},
+        {'project': 'teamster-332318', 'dataset': 'kippmiami_deanslist'},
+        {'project': 'teamster-332318', 'dataset': 'kippnewark_deanslist'},
+        {'project': 'teamster-332318', 'dataset': 'kipppaterson_deanslist'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_people'}, ] if
+        target.name == 'prod' else [] }}
       sftp:
         staging:
           +materialized: table
@@ -131,26 +154,88 @@ models:
             enforced: true
     edplan:
       +schema: edplan
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippcamden_edplan'},
+        {'project': 'teamster-332318', 'dataset': 'kippnewark_edplan'},
+        {'project': 'teamster-332318', 'dataset': 'kipppaterson_edplan'}, ] if
+        target.name == 'prod' else [] }}
     extracts:
       +schema: extracts
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_kippadb'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_people'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_powerschool'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_students'}, ] if target.name ==
+        'prod' else [] }}
       +contract:
         enforced: true
       tableau:
         +schema: tableau
+        +grant_access_to: >-
+          {{ [ {'project': 'teamster-332318', 'dataset':
+          'kipptaf_adp_workforce_now'}, {'project': 'teamster-332318',
+          'dataset': 'kipptaf_assessments'}, {'project': 'teamster-332318',
+          'dataset': 'kipptaf_deanslist'}, {'project': 'teamster-332318',
+          'dataset': 'kipptaf_extracts'}, {'project': 'teamster-332318',
+          'dataset': 'kipptaf_finalsite'}, {'project': 'teamster-332318',
+          'dataset': 'kipptaf_finance'}, {'project': 'teamster-332318',
+          'dataset': 'kipptaf_focus'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_google_appsheet'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_google_forms'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_google_sheets'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_gpa'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_illuminate'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_iready'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_kippadb'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_knowbe4'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_marts'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_overgrad'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_pearson'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_people'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_performance_management'}, {'project': 'teamster-332318',
+          'dataset': 'kipptaf_powerschool'}, {'project': 'teamster-332318',
+          'dataset': 'kipptaf_powerschool_enrollment'}, {'project':
+          'teamster-332318', 'dataset': 'kipptaf_smartrecruiters'}, {'project':
+          'teamster-332318', 'dataset': 'kipptaf_students'}, {'project':
+          'teamster-332318', 'dataset': 'kipptaf_surveys'}, {'project':
+          'teamster-332318', 'dataset': 'kipptaf_topline'}, {'project':
+          'teamster-332318', 'dataset': 'kipptaf_zendesk'}, ] if target.name ==
+          'prod' else [] }}
     facebook:
       +enabled: false
       +schema: facebook
     finalsite:
       +schema: finalsite
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippcamden_finalsite'},
+        {'project': 'teamster-332318', 'dataset': 'kippmiami_finalsite'},
+        {'project': 'teamster-332318', 'dataset': 'kippnewark_finalsite'},
+        {'project': 'teamster-332318', 'dataset': 'kipppaterson_finalsite'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_people'}, ] if
+        target.name == 'prod' else [] }}
     finance:
       +schema: finance
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_students'}, ] if
+        target.name == 'prod' else [] }}
     fldoe:
       +schema: fldoe
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippmiami_fldoe'}, ] if
+        target.name == 'prod' else [] }}
     focus:
       +schema: focus
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippmiami_focus'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'}, ] if
+        target.name == 'prod' else [] }}
     google:
       appsheet:
         +schema: google_appsheet
+        +grant_access_to: >-
+          {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_people'}, ] if
+          target.name == 'prod' else [] }}
         +meta:
           dagster:
             group: google_appsheet
@@ -178,6 +263,9 @@ models:
             enforced: true
       sheets:
         +schema: google_sheets
+        +grant_access_to: >-
+          {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_students'}, ]
+          if target.name == 'prod' else [] }}
         +meta:
           dagster:
             group: google_sheets
@@ -191,6 +279,11 @@ models:
               tags: google_sheet
     gpa:
       +schema: gpa
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_extracts'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_powerschool'}, ] if
+        target.name == 'prod' else [] }}
     illuminate:
       +schema: illuminate
       dlt:
@@ -209,8 +302,19 @@ models:
         +schema: instagram_business
     iready:
       +schema: iready
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippmiami_iready'},
+        {'project': 'teamster-332318', 'dataset': 'kippnewark_iready'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_people'}, ] if
+        target.name == 'prod' else [] }}
     kippadb:
       +schema: kippadb
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_extracts'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_overgrad'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_students'}, ] if
+        target.name == 'prod' else [] }}
       staging:
         +materialized: table
         +contract:
@@ -229,6 +333,12 @@ models:
           enforced: true
     marts:
       +schema: marts
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_people'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_performance_management'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_students'}, ] if
+        target.name == 'prod' else [] }}
       +contract:
         enforced: true
     nsc:
@@ -239,22 +349,52 @@ models:
           enforced: true
     overgrad:
       +schema: overgrad
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippcamden_overgrad'},
+        {'project': 'teamster-332318', 'dataset': 'kippnewark_overgrad'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_kippadb'}, ] if
+        target.name == 'prod' else [] }}
     pearson:
       +schema: pearson
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippcamden_pearson'},
+        {'project': 'teamster-332318', 'dataset': 'kippnewark_pearson'},
+        {'project': 'teamster-332318', 'dataset': 'kipppaterson_pearson'}, ] if
+        target.name == 'prod' else [] }}
     people:
       +schema: people
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset':
+        'kipptaf_adp_workforce_now'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_google_appsheet'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_google_sheets'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_performance_management'}, {'project': 'teamster-332318',
+        'dataset': 'kipptaf_students'}, ] if target.name == 'prod' else [] }}
       staging:
         +materialized: table
         +contract:
           enforced: true
     performance_management:
       +schema: performance_management
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset':
+        'kipptaf_google_appsheet'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_people'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_schoolmint_grow'}, ] if target.name == 'prod' else [] }}
       staging:
         +materialized: table
         +contract:
           enforced: true
     powerschool:
       +schema: powerschool
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset':
+        'kippcamden_powerschool'}, {'project': 'teamster-332318', 'dataset':
+        'kippmiami_powerschool'}, {'project': 'teamster-332318', 'dataset':
+        'kippnewark_powerschool'}, {'project': 'teamster-332318', 'dataset':
+        'kipppaterson_powerschool'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_people'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_students'}, ] if target.name == 'prod' else [] }}
     powerschool_enrollment:
       +schema: powerschool_enrollment
       staging:
@@ -263,6 +403,10 @@ models:
           enforced: true
     renlearn:
       +schema: renlearn
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippmiami_renlearn'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_people'}, ] if
+        target.name == 'prod' else [] }}
     reporting:
       +schema: reporting
     schoolmint:
@@ -280,20 +424,90 @@ models:
           enforced: true
     students:
       +schema: students
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset':
+        'kippcamden_powerschool'}, {'project': 'teamster-332318', 'dataset':
+        'kippnewark_powerschool'}, {'project': 'teamster-332318', 'dataset':
+        'kipppaterson_powerschool'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_assessments'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_deanslist'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_edplan'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_extracts'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_finalsite'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_fldoe'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_focus'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_google_sheets'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_illuminate'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_kippadb'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_people'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_powerschool'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_titan'}, ] if target.name == 'prod' else [] }}
     surveys:
       +schema: surveys
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_alchemer'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_appsheet'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_forms'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_kippadb'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_people'}, ] if
+        target.name == 'prod' else [] }}
     tableau:
       +schema: tableau
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset':
+        'kipptaf_adp_workforce_now'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_assessments'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_deanslist'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_extracts'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_finalsite'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_finance'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_focus'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_google_appsheet'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_google_forms'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_google_sheets'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_gpa'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_illuminate'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_iready'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_kippadb'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_knowbe4'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_marts'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_overgrad'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_pearson'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_people'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_performance_management'}, {'project': 'teamster-332318',
+        'dataset': 'kipptaf_powerschool'}, {'project': 'teamster-332318',
+        'dataset': 'kipptaf_powerschool_enrollment'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_smartrecruiters'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_students'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_surveys'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_topline'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_zendesk'}, ] if target.name ==
+        'prod' else [] }}
       staging:
         +materialized: table
         +contract:
           enforced: true
     titan:
       +schema: titan
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippcamden_titan'},
+        {'project': 'teamster-332318', 'dataset': 'kippnewark_titan'},
+        {'project': 'teamster-332318', 'dataset': 'kipppaterson_titan'}, ] if
+        target.name == 'prod' else [] }}
     topline:
       +schema: topline
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_deanslist'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_extracts'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_students'}, ] if
+        target.name == 'prod' else [] }}
     zendesk:
       +schema: zendesk
+      +grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_people'}, ] if
+        target.name == 'prod' else [] }}
       staging:
         +materialized: table
         +contract:
