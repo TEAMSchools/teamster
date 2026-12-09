@@ -596,7 +596,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "sort":
-        with _cube_session(args) as (cube, _, _):
+        with _cube_session(args) as (cube, _, served):
             sort.sort_run(
                 cfg,
                 wh=_warehouse(args),
@@ -614,7 +614,9 @@ def _dispatch(args: argparse.Namespace) -> int:
                 comparisons=args.comparison,
                 now=utcnow(),
             )
-        verdicts.write(cfg, cache_root(), args.view.parent, own)
+        verdicts.write(
+            cfg, cache_root(), args.view.parent, own, queried_cube=True, served=served
+        )
         return 0
 
     if args.command == "explain":

@@ -94,6 +94,15 @@ def _skip_keys(skips: Iterable[Skip]) -> list[tuple[str, str]]:
     ]
 
 
+def _served(cube_host: str, cube_source: dict | None) -> tuple[str, str]:
+    """What a run was checked against, as verdicts read it: the tree of a
+    local server of main's src/cube, else the host. A local server's port and
+    main's commit change on every run without changing the model served."""
+    if cube_source:
+        return ("tree", cube_source["tree"])
+    return ("host", cube_host)
+
+
 def _say_skips(skips: list[Skip]) -> None:
     for s in skips:
         print(f"Skipping {s.comparison}: {s.why.rstrip('.')}.")
@@ -937,6 +946,16 @@ def compare(
                 print(
                     "Composing run.json again to record the comparisons skipped. "
                     "Nothing is compared."
+                )
+            elif _served(
+                (last or {}).get("cube_host", ""), (last or {}).get("cube_source")
+            ) != _served(cube_host, cube_source):
+                # `stale_comparisons` just checked every result against this
+                # Cube; without this, a run of an older tree of main's
+                # src/cube keeps refusing its verdicts.
+                print(
+                    "Composing run.json again to record the Cube it was checked "
+                    "against. Nothing is compared."
                 )
             else:
                 _say_caveats(comparisons, skips)

@@ -7763,3 +7763,75 @@ def test_compare_local_main_of_mains_tree_may_write_verdicts(
 ):
     assert cli.main(["compare", str(_file(tmp_path)), "--local-main"]) == 0
     assert "verdicts left as they are" not in capsys.readouterr().err
+
+
+def _verdicts_file(tmp_path):
+    return tmp_path / "verdicts" / "v.json"
+
+
+def test_compare_local_main_records_a_new_tree_of_main_with_nothing_to_compare(
+    fakes_local, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="u" * 40)
+    fakes_local.bq.ran.clear()
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Composing run.json again to record the Cube it was checked against" in out
+    assert not _compared(fakes_local.bq)
+    run = json.loads(_latest_run(tmp_path).read_text())
+    assert run["cube_source"] == fakes_local.source.to_json()
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).is_file()
+
+
+def test_compare_local_main_of_the_same_tree_composes_nothing_again(
+    fakes_local, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    # A new commit to main that left src/cube alone serves the same model.
+    fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="t" * 40)
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Composing run.json again" not in out
+    assert compare.ALL_CURRENT in out
+
+
+def test_sort_of_a_local_main_run_against_another_cube_leaves_verdicts(
+    fakes_local, tmp_path, capsys, monkeypatch
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4000/cubejs-api/v1")
+    monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
+    capsys.readouterr()
+
+    assert cli.main(["sort", str(path), "--no-trace"]) == 0
+
+    err = capsys.readouterr().err
+    assert "verdicts left as they are" in err
+    assert "rerun sort with --local-main" in err
+    assert not _verdicts_file(tmp_path).exists()
+
+
+def test_sort_local_main_of_the_runs_tree_writes_verdicts(
+    fakes_local, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    capsys.readouterr()
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).is_file()

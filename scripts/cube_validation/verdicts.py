@@ -388,8 +388,20 @@ def mark_compared(cfg: ViewConfig, base: Path, moment: Build) -> Path | None:
     return marked
 
 
+SORT_ELSEWHERE = (
+    "this sort queried a Cube other than the local one of main's src/cube the "
+    "run was checked against; rerun sort with --local-main"
+)
+
+
 def write(
-    cfg: ViewConfig, cache_root: Path, base: Path, own: ViewConfig | None = None
+    cfg: ViewConfig,
+    cache_root: Path,
+    base: Path,
+    own: ViewConfig | None = None,
+    *,
+    queried_cube: bool = False,
+    served: dict | None = None,
 ) -> Path | None:
     """Rewrite the file's verdicts from its latest run and sort.
 
@@ -400,14 +412,20 @@ def write(
         base: The validation file's directory: stored explanation paths are
             relative to it, and the verdicts are written beside it (`path`).
         own: The validation file as written; `cfg` when None.
+        queried_cube: The command queried Cube before this write (`sort`),
+            so its own session must have served the run's tree.
+        served: That session's `cube_source`; None for a deployed Cube.
 
     Returns:
         The path written, or None. A run of a dev build, or against a Cube
         serving neither production's model nor `main`'s current one, leaves
-        the file as it is (`from_production`, `not_production`). A run with
-        no usable sort (`sort.checked_sort` refuses) marks the old file stale
-        (`mark_stale`), since the change that asked for the write may change
-        its verdicts. Stderr says why.
+        the file as it is (`from_production`, `not_production`); so does a
+        `sort` of a run against `main`'s Cube source whose own Cube served
+        another tree or a deployed Cube (`SORT_ELSEWHERE`), since its
+        explanations and checks queried that Cube. A run with no usable sort
+        (`sort.checked_sort` refuses) marks the old file stale (`mark_stale`),
+        since the change that asked for the write may change its verdicts.
+        Stderr says why.
     """
     own = own or cfg
     if not from_production(cfg, own):
@@ -417,6 +435,13 @@ def write(
         run, run_json = results.latest_run(cfg, cache_root)
         if why := not_production(run, own, main_tree=main_tree_of(base)):
             say_not_production(cfg, why)
+            return None
+        if (
+            queried_cube
+            and run.cube_source
+            and (served or {}).get("tree") != run.cube_source["tree"]
+        ):
+            say_not_production(cfg, SORT_ELSEWHERE)
             return None
         loaded = sort.checked_sort(run, run_json, cfg.decisions, base)
     except pipeline.Refusal as exc:

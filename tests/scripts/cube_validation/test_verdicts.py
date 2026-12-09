@@ -1,3 +1,4 @@
+import contextlib
 import dataclasses
 import importlib.util
 import json
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
-from cube_validation import cli, compare, formula, local_main, pipeline, sort, verdicts
+from cube_validation import cli, formula, local_main, pipeline, sort, verdicts
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
@@ -716,15 +717,18 @@ def test_a_run_against_another_cube_leaves_the_committed_verdicts_untouched(
 
 
 def _local_main(monkeypatch, tree):
-    """Runs from here on are of main's Cube source on a local server: compare
-    records `LOCAL_SOURCE`, and main's `src/cube` tree is `tree` (raised when
-    an exception). Returns the repositories main's tree is read from."""
-    real = compare.compare
-    monkeypatch.setattr(
-        compare,
-        "compare",
-        lambda *a, **kw: real(*a, **{**kw, "cube_source": LOCAL_SOURCE}),
-    )
+    """Commands from here on query a local server of main's Cube source: each
+    Cube session serves `LOCAL_SOURCE`, which compare records, and main's
+    `src/cube` tree is `tree` (raised when an exception). Returns the
+    repositories main's tree is read from."""
+    real = cli._cube_session
+
+    @contextlib.contextmanager
+    def serving(args):
+        with real(args) as (cube, host, _):
+            yield cube, host, LOCAL_SOURCE
+
+    monkeypatch.setattr(cli, "_cube_session", serving)
     monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4123/cubejs-api/v1")
     repos = []
 
