@@ -352,4 +352,8 @@ check_output "full token under tokenPrefix is redacted" deny "${gcp_tool}" "$(gc
 check_output "full token beside an audit entry is redacted" deny "${gcp_tool}" "$(gcp_entry "${gcp_pfx}") ${gcp_tok}"
 # trunk-ignore-end(shellcheck/SC2312)
 
+# The GCP resource-name exemption caps each segment, so a blob inside one trips.
+check_output "opaque blob inside a GCP resource path still redacted" deny mcp__gcp-observability__list_log_entries \
+	"projects/p/secrets/s/versions/$(printf 'gG%.0s' {1..65})"
+
 print_summary "Output Scanner"

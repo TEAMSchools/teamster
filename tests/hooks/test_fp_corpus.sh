@@ -108,4 +108,12 @@ check_output "Asana task URL with gids" clean mcp__asana__get_task \
 check_output "ratio then a git sha" clean "merged 1/2 files; head at 0123456789abcdef0123456789abcdef01234567"
 check_output "md5 digest after a key" clean "md5:0123456789abcdef0123456789abcdef"
 
+# A Cloud Logging long-running-operation name is one run of 120+ chars, mixed
+# case from collection names (workloadIdentityPools), with segments over 15 chars.
+gcp_op="projects/123456789012/locations/global/workloadIdentityPools/cube-pool/providers/cube-cloud/operations/bigarkmm4lmameeyrotioaq000000000"
+check_output "GCP workload identity provider operation name" clean mcp__gcp-observability__list_log_entries \
+	"{\"response\": {\"name\": \"${gcp_op}\"}}"
+check_output "GCP operation name after an API host" clean mcp__gcp-observability__list_log_entries \
+	"https://iam.googleapis.com/v1/${gcp_op}"
+
 print_summary "FP corpus"
