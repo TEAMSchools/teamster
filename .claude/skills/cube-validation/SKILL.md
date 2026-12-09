@@ -385,9 +385,10 @@ every command of the check) for each `also_facts` table read in production.
    unsettled difference, `fix_cube`, `fix_source`, an unanswered `domain_owner`,
    or cells the formula check could not compare (the rewrite differs, a join
    fans out, rows bypass `rows`), which keep it failing until the code or config
-   changes. A member passes when every comparison covering it passes. A verdict
-   file older than the key's newest `run.json` counts as failing, so run `sort`
-   after every `compare` before `asana_sync.py` reads it.
+   changes. A member passes when every comparison covering it passes; a failing
+   measure comparison also fails the dimensions it slices. A verdict file older
+   than the key's newest `run.json` counts as failing, so run `sort` after every
+   `compare` before `asana_sync.py` reads it.
 
    Nothing goes to the owner as a question without a cause explained row by row.
    A row group reaches `cause` only through a stored explanation (below),

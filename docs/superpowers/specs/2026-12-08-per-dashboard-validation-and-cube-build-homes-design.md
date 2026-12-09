@@ -441,7 +441,8 @@ Also changed in review:
 
 - `asana_sync.py`'s `validated` step, which read
   `~/asana-sync/validation/latest.json`, was removed: that file came from a
-  retired skill and is no longer written. The `validated` tag below replaces it.
+  retired skill and is no longer written. A per-row validation verdict is future
+  work.
 - Migration file names (Track A _Migration_): Literacy renames to 3 files,
   `lit_dashboard__scores`, `lit_dashboard__expectations` and
   `lit_dashboard__goals`; STAT has 2, `state_testing_analysis_tool__scores` and
@@ -474,5 +475,6 @@ shown that Cube matches a dashboard for every member the row names.
   named with its view must pass on that view; a bare name must pass on every
   view of the dashboard. The step is skipped when no verdict file names a
   dashboard.
-- **The page.** The status page shows "Matches the dashboard: N of M" from the
-  tag.
+- **The page.** The status page counts the tagged rows against the total, as the
+  per-dashboard tiles' "Matches the dashboard: N of M" and each domain's "N of M
+  match the dashboard". The tag replaces the step removed above.

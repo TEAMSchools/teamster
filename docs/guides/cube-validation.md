@@ -123,12 +123,20 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
 After a hand edit to the decisions in a validation file, `reapply` applies them
 to the saved run again, with no new `compare`.
 
-`sort`, `decide`, `record-answers` and `reapply` also write each file's verdicts
-to `verdicts.json` in its cache folder. A member passes when every comparison
-covering it passes, and a comparison passes when every difference is settled by
-`deliberate` or `fix_dashboard`. A file with an `asana_dashboard` key (its
-dashboard's task in "Data Marts + Semantic Layer") feeds the `validated` tag on
-the Asana rows. Run `sort` after a `compare` before the Asana sync reads it.
+`sort`, `decide`, `record-answers` and `reapply` also write each file's
+verdicts, a pass or fail for every Cube member, to `verdicts.json` in its cache
+folder. A comparison passes when every difference is explained and accepted, or
+fixed on the dashboard. It fails on any difference still open, any that needs a
+fix to Cube or the source data, any the owner has not answered, and any cell the
+formula check could not compare. A member passes when every comparison covering
+it passes. A failing measure comparison also fails the dimensions it slices.
+
+A file with an `asana_dashboard` key (its dashboard's task in "Data Marts +
+Semantic Layer") decides which Asana rows get the `validated` tag. A row gets it
+when at least one of its dashboards has a verdict for every member the row names
+and none of its dashboards fails; otherwise the sync removes the tag, rows with
+no verdict on the machine included. A verdict file older than the latest
+`compare` counts as failing, so run `sort` after every `compare`.
 
 ### Example
 
