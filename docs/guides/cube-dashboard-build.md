@@ -445,15 +445,14 @@ Layer" looks like this:
 │   │   └── #O | Validate <dashboard> in Cube: owner review <date>
 │   ├── #W2 | Validate <dashboard> in Cube: wave 2, after builds   blocked by its work issues
 │   └── #F | <fix issue title>                     an issue that refs #V
-├── Already in Cube
-│   └── <row>
+├── <row>                                          Cube already has it: ticked
 └── <deferred row>
 ```
 
 - A row is 1 measure or dimension the dashboard needs. It sits under the work
   issue task whose PR ships it, and it stays there when the PR opens.
-- "Already in Cube" holds the rows Cube already has. A deferred row sits
-  directly under the dashboard task and is not planned.
+- A row Cube already has sits directly under the dashboard task, ticked. So does
+  a deferred row, which is not planned.
 - An open row takes the tag `needs-data` or `needs-cube` from the work above it.
 - A ticked row is "ready": every Cube member it names is live. The status page
   counts these as "ready in Cube".
@@ -467,9 +466,9 @@ An Asana task has 1 parent, and so does a GitHub issue. So each shared item has
 1 home, and every other dashboard points to it.
 
 - A shared row: there is 1 row per Cube member. It sits under the work issue
-  task that builds it, or under "Already in Cube" on the first dashboard that
-  needed it. Its `Used by:` line names every dashboard it serves, and the sync
-  and the status page count it for each one.
+  task that builds it, or, when Cube already has it, directly under the first
+  dashboard that needed it. Its `Used by:` line names every dashboard it serves,
+  and the sync and the status page count it for each one.
 - A shared work issue: its task sits under the hub task of the dashboard due
   first. Each other dashboard's plan lists it by reference. The sweep links each
   of their waiting wave tasks to it as blocked by it, after you approve.

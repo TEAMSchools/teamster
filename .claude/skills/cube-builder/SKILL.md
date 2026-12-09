@@ -36,10 +36,10 @@ holds the package. Keep the builder's working files in
   hub task, the work issue tasks (a shared one: _Items shared across
   dashboards_); under each work issue task, the rows its PR ships; under the
   validate task, the wave tasks if any; under each wave task (the validate task
-  when there are none), its owner review task. `Already in Cube` and deferred
-  rows stay where they are. Show each change first (the plan's in the hub draft,
-  a sweep's in its report) and make it after the analyst approves. Asana MCP
-  mechanics: `.claude/context/claude_ai_Asana.md`.
+  when there are none), its owner review task. Rows Cube already has and
+  deferred rows sit directly under the dashboard's task. Show each change first
+  (the plan's in the hub draft, a sweep's in its report) and make it after the
+  analyst approves. Asana MCP mechanics: `.claude/context/claude_ai_Asana.md`.
 - Never create `PR (dbt|Cube): …` placeholder tasks or "Confirm" tasks: each
   planned PR is a work issue.
 - Claude never runs `scripts/asana_sync.py`. The analyst runs it in their own
@@ -57,10 +57,10 @@ holds the package. Keep the builder's working files in
 An Asana subtask has 1 parent and a GitHub issue 1 parent, so each item has 1
 home and every other dashboard references it.
 
-- A row: 1 per Cube member, under the work issue task that builds it, or under
-  the `Already in Cube` task of the first dashboard that needed it. Its
-  `Used by:` line names every dashboard it serves; `asana_sync.py` and the
-  status page count it for each.
+- A row: 1 per Cube member, under the work issue task that builds it, or, when
+  Cube already has it, directly under the task of the first dashboard that
+  needed it. Its `Used by:` line names every dashboard it serves;
+  `asana_sync.py` and the status page count it for each, wherever it sits.
 - A work issue several dashboards need: its task goes under the hub task of the
   earliest-due dashboard that needs it (tie: the hub opened first). Each other
   dashboard's plan lists it by reference, and its rows' `Used by:` lines gain
@@ -119,13 +119,14 @@ Run when a build starts, before _Inventory_.
    analyst where it and the command disagree.
 
 6. Read the rows at any depth below the dashboard's task: under work issue
-   tasks, under the hub task, under `Already in Cube`, and the deferred rows
-   directly under the dashboard, plus its retired notes. A dashboard not laid
-   out yet (no work issue tasks under a hub) also has rows on table tasks whose
-   `Used by:` line links it and under its blocked-by builds: read those too.
-   Write `asana.json` as `[{"field": ..., "status": ...}]` with status
-   `deferred` for a deferred row and `open` for every other row; leave retired
-   items out.
+   tasks, under the hub task, and directly under the dashboard (rows Cube
+   already has, and deferred rows), plus its retired notes. Rows another
+   dashboard holds whose `Used by:` line links this one are its rows too. A
+   dashboard not laid out yet (no work issue tasks under a hub) also has rows on
+   table tasks whose `Used by:` line links it and under its blocked-by builds:
+   read those too. Write `asana.json` as `[{"field": ..., "status": ...}]` with
+   status `deferred` for a deferred row and `open` for every other row; leave
+   retired items out.
 7. Find the catalog file holding the dashboard's section:
    `rg -l '<slug>' docs/superpowers/plans -g '2026-10-02-cube-gap-catalog-*.md'`
    (the glob skips the index file, which names every slug) (DDI Suite:
