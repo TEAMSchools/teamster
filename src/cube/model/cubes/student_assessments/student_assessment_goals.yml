@@ -69,10 +69,10 @@ cubes:
 
       - name: quarterly_assessment_goal
         description: >-
-          Target mastery rate on quarterly assessment (QA) and Constructed
-          Response Questions (CRQ) modules, and on K-2 MQQ modules, for this
-          grade and subject. Null where no quarterly assessment goal is set. A
-          row that carries only this goal has every other goal blank.
+          Target mastery rate on quarterly assessment (QA), Constructed Response
+          Questions (CRQ) and MQQ modules for this grade and subject. Null where
+          no quarterly assessment goal is set. A row that carries only this goal
+          has every other goal blank.
         sql: quarterly_assessment_goal
         type: number
         format: percent

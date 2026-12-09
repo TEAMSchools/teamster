@@ -371,19 +371,17 @@ cubes:
       # The DDI Suite's differentiated goals, computed as rpt_tableau__ddi_dashboard
       # does from the Module Goal Rules sheet (student_assessment_module_goal_rules,
       # matched to each score in dbt). The 3 members differ only in the base
-      # goal column. The fact's is_quarterly_assessment_goal_module flag decides
-      # which scores take the quarterly assessment goal, so the rule lives in dbt.
+      # goal column.
       - name: grade_goal_differentiated
         description: >-
           Grade-level goal adjusted by the DDI goal rule for the score's module
-          type: the rule's fixed goal; otherwise, on QA and CRQ modules and on
-          K-2 MQQ modules, the quarterly assessment goal; otherwise the grade
-          goal plus the rule's offset. A score no rule covers uses the grade
-          goal.
+          type: the rule's fixed goal; otherwise, on QA, CRQ and MQQ modules,
+          the quarterly assessment goal; otherwise the grade goal plus the
+          rule's offset. A score no rule covers uses the grade goal.
         sql: >
           COALESCE(
             {student_assessment_module_goal_rules.goal},
-            IF({CUBE}.is_quarterly_assessment_goal_module,
+            IF({student_assessments.module_type} IN ('QA', 'CRQ', 'MQQ'),
               {student_assessment_goals.quarterly_assessment_goal}, NULL),
             {student_assessment_goals.grade_goal}
               + COALESCE({student_assessment_module_goal_rules.goal_offset}, 0)
@@ -402,14 +400,13 @@ cubes:
       - name: school_goal_differentiated
         description: >-
           School-level goal adjusted by the DDI goal rule for the score's module
-          type: the rule's fixed goal; otherwise, on QA and CRQ modules and on
-          K-2 MQQ modules, the quarterly assessment goal; otherwise the school
-          goal plus the rule's offset. A score no rule covers uses the school
-          goal.
+          type: the rule's fixed goal; otherwise, on QA, CRQ and MQQ modules,
+          the quarterly assessment goal; otherwise the school goal plus the
+          rule's offset. A score no rule covers uses the school goal.
         sql: >
           COALESCE(
             {student_assessment_module_goal_rules.goal},
-            IF({CUBE}.is_quarterly_assessment_goal_module,
+            IF({student_assessments.module_type} IN ('QA', 'CRQ', 'MQQ'),
               {student_assessment_goals.quarterly_assessment_goal}, NULL),
             {student_assessment_goals.school_goal}
               + COALESCE({student_assessment_module_goal_rules.goal_offset}, 0)
@@ -426,14 +423,13 @@ cubes:
       - name: region_goal_differentiated
         description: >-
           Region-level goal adjusted by the DDI goal rule for the score's module
-          type: the rule's fixed goal; otherwise, on QA and CRQ modules and on
-          K-2 MQQ modules, the quarterly assessment goal; otherwise the region
-          goal plus the rule's offset. A score no rule covers uses the region
-          goal.
+          type: the rule's fixed goal; otherwise, on QA, CRQ and MQQ modules,
+          the quarterly assessment goal; otherwise the region goal plus the
+          rule's offset. A score no rule covers uses the region goal.
         sql: >
           COALESCE(
             {student_assessment_module_goal_rules.goal},
-            IF({CUBE}.is_quarterly_assessment_goal_module,
+            IF({student_assessments.module_type} IN ('QA', 'CRQ', 'MQQ'),
               {student_assessment_goals.quarterly_assessment_goal}, NULL),
             {student_assessment_goals.region_goal}
               + COALESCE({student_assessment_module_goal_rules.goal_offset}, 0)
