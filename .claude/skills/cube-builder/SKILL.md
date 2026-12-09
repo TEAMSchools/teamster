@@ -350,13 +350,13 @@ runs _Close-out_.
    against any other Cube, or before it recorded the host: rerun step 1. Never
    tick a row through the Asana MCP: the tick rule lives only in
    `asana_sync.py`. After a wave's `sort`, or after its recorded answers, run
-   this step again (`cube-validation` says to `sort` again after every
-   `compare`): the sync reads the validator's verdicts
-   (`~/.cache/cube-validation` by default) and tags each row `validated` or
-   removes the tag. Run it on the machine whose cache holds the verdicts: a row
-   whose dashboards have no verdict there loses the tag. A failing measure
-   comparison also fails the dimensions it slices, so a shared dimension row
-   stays untagged while any of its dashboards' comparisons on it fail.
+   this step again once the validation work has merged to `main`: the sync reads
+   the committed verdicts from `origin/main` and tags each row `validated` or
+   removes the tag (`cube-validation` runbook step 6 says how verdicts are
+   written). A Cube PR's verdicts come from a fresh production `compare` and
+   `sort` after it merges, not from the local-Cube check in _Build_. A failing
+   measure comparison fails its measures; a shared row stays untagged while any
+   of its dashboards' comparisons on it fail.
 3. Propose completing each work issue task whose GitHub issue is closed and
    whose rows are all done; complete it after approval. Recreate the dashboard
    when every Cube-bound row is ticked done and `validated`. Relay the report's

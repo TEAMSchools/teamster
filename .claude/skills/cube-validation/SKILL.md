@@ -237,7 +237,7 @@ every command of the check) for each `also_facts` table read in production.
      sheet's filter on each caption to every member (the analyst's call to
      validate past it, such as every member instead of one).
    - `asana_dashboard: <gid>` (top level, not per comparison): the dashboard's
-     task in "Data Marts + Semantic Layer" (16 digits). The verdicts below carry
+     task in "Data Marts + Semantic Layer" (16 digits). The verdict file carries
      it, and `asana_sync.py` tags rows `validated` only from files that have it.
    - `definitions: {dashboard: ..., cube: ...}`: what each side counts, in a
      sentence or a code list. The owner review issue shows both for a comparison
@@ -379,18 +379,29 @@ every command of the check) for each `also_facts` table read in production.
    since. Items in `investigate` do not block the rest: `decide` writes the
    others, and `ask-owner` asks what is ready.
 
-   `sort` writes `~/.cache/cube-validation/<key>/verdicts.json`, and `decide`,
-   `record-answers` and `reapply` rewrite it. A comparison passes when every
-   difference is settled by `deliberate` or `fix_dashboard`; it fails on an
-   unsettled difference, `fix_cube`, `fix_source`, an unanswered `domain_owner`,
-   or a cell the formula check could not compare, except a cell where no rows
-   both sides hold (it passes once its row groups are settled). The rewrite
-   differs, a join fans out and rows bypass `rows` need a code or config change;
-   every other reason clears on `compare` or `sort` again, or on a higher
-   `--max-usd` when a cost cap stopped it. A member passes when every comparison
-   covering it passes; a failing measure comparison also fails the dimensions it
-   slices. A verdict file older than the key's newest `run.json` counts as
-   failing, so run `sort` after every `compare` before `asana_sync.py` reads it.
+   `sort`, `decide`, `record-answers` and `reapply` write the file's verdicts to
+   `src/cube/validation/verdicts/<key>.json`, beside the validation file: commit
+   it with the decisions. It holds member names, roles, comparison ids, decision
+   call names and fixed reason codes only. It is written only from a production
+   run: the run's fact and `also_facts` equal the file's own, the file's fact is
+   in the production marts dataset, and the run was against production Cube. A
+   dev build (`--fact-dataset`, `--keep-also-fact`, a local Cube) neither writes
+   it nor marks it stale. A production `compare` marks the file stale, a later
+   write clears that, and a refused write marks it stale; a stale file fails all
+   its members, and the refusal on stderr says so. A comparison passes when
+   every difference is settled by `deliberate` or `fix_dashboard`; it fails on
+   an unsettled difference, `fix_cube`, `fix_source`, an unanswered
+   `domain_owner`, or a cell the formula check could not compare, except a cell
+   where no rows both sides hold (it passes once its row groups are settled).
+   The rewrite differs, a join fans out and rows bypass `rows` need a code or
+   config change; every other reason clears on `compare` or `sort` again, or on
+   a higher `--max-usd` when a cost cap stopped it. A comparison's measure(s)
+   and its `rows.values` columns take its outcome: a member fails if any
+   comparison covering it fails, and passes when every one passes. Dimensions
+   and filters pass only through a passing comparison and otherwise have no
+   verdict, never a fail. A member in both roles fails if its measure role
+   fails. The Asana sync reads the file from `origin/main`, so a verdict counts
+   once it merges; run `sort` after every `compare`.
 
    Nothing goes to the owner as a question without a cause explained row by row.
    A row group reaches `cause` only through a stored explanation (below),
@@ -913,7 +924,9 @@ rebased onto `main`:
 3. Commit the moves as a validation-file change, apart from tool changes.
 4. Run `compare` again before `explain` or `sort`: scratch tables saved before
    the rename carry the old name and label, and their label mismatch reads like
-   SQL drift.
+   SQL drift. Runs saved before verdicts were committed do not record
+   `also_facts`, so this production `compare` and `sort` also let the key's
+   verdict file be written; commit it.
 
 ## Gotchas
 

@@ -478,3 +478,35 @@ shown that Cube matches a dashboard for every member the row names.
 - **The page.** The status page counts the tagged rows against the total, as the
   per-dashboard tiles' "Matches the dashboard: N of M" and each domain's "N of M
   match the dashboard". The tag replaces the step removed above.
+
+### Revision 2026-12-09: verdicts shared through git
+
+Review found that verdicts in the analyst's local cache made each machine's sync
+see only its own, so a full run stripped the tag from dashboards validated
+elsewhere. This revision replaces the _Verdicts_, _Stale verdicts_ and _The
+sync_ bullets above where they differ.
+
+- **Where verdicts live.** `sort`, `decide`, `record-answers` and `reapply`
+  write `src/cube/validation/verdicts/<key>.json` beside the validation file, to
+  be committed with the decisions. It holds member names, roles, comparison ids,
+  decision call names and fixed reason codes only: no row values, no free-text
+  reason.
+- **Production runs only.** A file is written only when the run's fact and
+  `also_facts` equal the validation file's own, the file's fact is in the
+  production marts dataset, and the run was against production Cube. A dev build
+  (`--fact-dataset`, `--keep-also-fact`, a local Cube) neither writes nor marks
+  it stale. A run saved before this change does not record `also_facts`, so each
+  file needs a fresh production `compare` and `sort` before its verdicts can be
+  written.
+- **Stale.** A production `compare` marks the committed file stale; a later
+  write clears the mark; a refused write marks it stale. A stale file fails all
+  its members.
+- **Measure-first rule.** A comparison's measures and its `rows.values` columns
+  take its outcome: a member fails if any comparison covering it fails. A
+  dimension or filter passes only through a passing comparison and otherwise has
+  no verdict, so it never fails. A member in both roles fails if its measure
+  role fails.
+- **The sync.** Step 5 reads the verdict files from `origin/main` with git in
+  every mode, `--members` included, so tags change once the validation work
+  merges to `main`. `--verdicts` is removed. A verdict file whose
+  `asana_dashboard` is not a task tagged `dashboard` is reported.

@@ -124,21 +124,34 @@ After a hand edit to the decisions in a validation file, `reapply` applies them
 to the saved run again, with no new `compare`.
 
 `sort`, `decide`, `record-answers` and `reapply` also write each file's
-verdicts, a pass or fail for every Cube member, to `verdicts.json` in its cache
-folder. A comparison passes when every difference is explained and accepted, or
-fixed on the dashboard. It fails on any difference still open, any that needs a
-fix to Cube or the source data, any the owner has not answered, and any cell the
-formula check could not compare, except where no rows both sides hold. Most of
-those clear on running `compare` or `sort` again. A member passes when every
-comparison covering it passes. A failing measure comparison also fails the
-dimensions it slices.
+verdicts, a pass or fail for each Cube member, to
+`src/cube/validation/verdicts/<key>.json`, beside the validation file. Commit it
+with the decisions. It holds member names, comparison ids and the decision calls
+only, never rows. It is written only from a production run, against production
+Cube and the production marts. A trial build or a local Cube neither writes it
+nor changes it. A validation file saved before this change needs a fresh
+production `compare` and `sort` before its verdicts can be written.
 
-A file with an `asana_dashboard` key (its dashboard's task in "Data Marts +
-Semantic Layer") decides which Asana rows get the `validated` tag. A row gets it
-when at least one of its dashboards has a verdict for every member the row names
-and none of its dashboards fails; otherwise the sync removes the tag, rows with
-no verdict on the machine included. A verdict file older than the latest
-`compare` counts as failing, so run `sort` after every `compare`.
+A comparison passes when every difference is explained and accepted, or fixed on
+the dashboard. It fails on any difference still open, any that needs a fix to
+Cube or the source data, any the owner has not answered, and any cell the
+formula check could not compare, except where no rows both sides hold. Most of
+those clear on running `compare` or `sort` again.
+
+Failures land on measures. A measure, and each column a comparison's rows hold
+as values, fails if any comparison covering it fails. A dimension or filter
+passes when a comparison covering it passes. Otherwise it has no verdict, and it
+never fails. A member that is a measure in 1 comparison and a dimension in
+another fails if its measure side fails.
+
+A production `compare` marks the committed file as out of date until the next
+`sort`, and a file out of date fails all its members. A file with an
+`asana_dashboard` key (its dashboard's task in "Data Marts + Semantic Layer")
+decides which Asana rows get the `validated` tag. The sync reads the files from
+`main`, so the tags change once the validation work merges, and every machine
+gets the same answer. A row gets the tag when at least one of its dashboards has
+a verdict for every member the row names and none of its dashboards fails;
+otherwise the sync removes it.
 
 ### Example
 
