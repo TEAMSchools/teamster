@@ -57,8 +57,9 @@ filed 2 results under 1 student ID, or 2 benchmark sittings on 1 day, and the
 mCLASS intermediates dropped every row in it on purpose. Do not "restore" the
 rows in SQL or pick one of them. The fix is in mCLASS: Amplify or the school
 moves the result to the right student, and the next load brings it back. The
-rule is the data team's, awaiting T&L's confirmation. It covers same-day
-sittings at 2 grades too, which the data team treats as mistakes.
+drop changes reported counts, so it is a business rule: Anthony Walters confirms
+it with T&L or replaces it. It covers same-day sittings at 2 grades too, which
+the data team treats as mistakes.
 
 ## Two Benchmark sittings in one window: the SIS-grade one wins
 
@@ -441,10 +442,10 @@ records what the goals were.
 
 ## Every field change runs this check sequence before you report it
 
-Standing instruction from the dashboard owner, 2026-09-19, after a week in which
-unverified model changes made the Tableau build harder than the data warranted.
-Run ALL of it after ANY column add, rename, drop or logic change in the DIBELS
-chain. Do not report a change as done on a subset.
+Standing instruction from the dashboard owner (Anthony Walters), 2026-09-19,
+after a week in which unverified model changes made the Tableau build harder
+than the data warranted. Run ALL of it after ANY column add, rename, drop or
+logic change in the DIBELS chain. Do not report a change as done on a subset.
 
 1. **Read back what changed.** `git diff --name-only`, then `git diff` on the
    SQL. A scripted edit is not evidence it landed where intended.
