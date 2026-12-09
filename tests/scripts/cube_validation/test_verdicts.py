@@ -466,7 +466,12 @@ def test_local_run_refuses_when_main_tree_changed():
 
 def test_local_run_without_cube_source_refuses():
     run = _run(cube_host="localhost:4000", cube_source=None)
-    assert "localhost:4000" in verdicts.not_production(run, OWN, main_tree=lambda: TREE)
+    why = verdicts.not_production(run, OWN, main_tree=lambda: TREE)
+    assert why == (
+        "they are written only from runs against production Cube, and this one "
+        "ran against localhost:4000; run compare with --local-main to write "
+        "verdicts without Cube Cloud"
+    )
 
 
 def test_local_run_without_main_tree_refuses():
@@ -701,7 +706,9 @@ def test_a_run_against_another_cube_leaves_the_committed_verdicts_untouched(
 
     assert cli.main(["compare", str(path), "--all"]) == 0
     assert _verdicts_file(tmp_path).read_text() == before
-    assert "only from runs against production Cube" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "only from runs against production Cube" in err
+    assert "run compare with --local-main" in err
 
     _sort(path)
     assert _verdicts_file(tmp_path).read_text() == before

@@ -303,10 +303,16 @@ def not_production(
     """
     if run.cube_host != PRODUCTION_CUBE_HOST:
         if not (run.cube_source and main_tree):
-            return (
+            why = (
                 "they are written only from runs against production Cube, and "
                 f"this one ran against {run.cube_host or 'an unrecorded Cube'}"
             )
+            if not run.cube_source:
+                why += (
+                    "; run compare with --local-main to write verdicts without "
+                    "Cube Cloud"
+                )
+            return why
         try:
             tree = main_tree()
         except pipeline.Refusal as exc:

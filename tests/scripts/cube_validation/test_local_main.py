@@ -93,6 +93,45 @@ def test_source_json_round_trip():
     assert local_main.Source.from_json(None) is None
 
 
+def test_main_source_refuses_when_main_has_no_cube_dir(repo):
+    _git(repo, "rm", "-r", "-q", "src/cube")
+    _git(repo, "commit", "-m", "drop cube")
+    _git(repo, "push", "origin", "main")
+    with pytest.raises(pipeline.Refusal, match="origin/main:src/cube"):
+        local_main.main_source(repo)
+
+
+def test_check_lockfile_refuses_without_a_lockfile(repo):
+    (repo / "src/cube/package-lock.json").unlink()
+    with pytest.raises(pipeline.Refusal, match="package-lock.json"):
+        local_main.check_lockfile(repo)
+
+
+def test_export_refuses_a_commit_git_cannot_archive(repo, tmp_path):
+    bogus = local_main.Source(commit="f" * 40, tree="e" * 40)
+    with pytest.raises(pipeline.Refusal, match="git archive"):
+        local_main.export(repo, bogus, tmp_path / "cache")
+    assert not (tmp_path / "cache" / "local-main" / bogus.tree).exists()
+
+
+def test_a_missing_git_refuses(repo, monkeypatch):
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError(2, "No such file or directory", "git")
+
+    monkeypatch.setattr(local_main.subprocess, "run", no_git)
+    with pytest.raises(pipeline.Refusal, match="git"):
+        local_main.main_source(repo, fetch=False)
+
+
+def test_a_git_refusal_is_one_line(repo):
+    _git(repo, "rm", "-r", "-q", "src/cube")
+    _git(repo, "commit", "-m", "drop cube")
+    _git(repo, "push", "origin", "main")
+    with pytest.raises(pipeline.Refusal) as caught:
+        local_main.main_source(repo)
+    assert "\n" not in str(caught.value)
+
+
 class FakePopen:
     """Stands in for `subprocess.Popen`; records the call and writes the log."""
 

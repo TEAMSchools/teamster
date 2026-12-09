@@ -46,13 +46,42 @@ class Source:
         return cls(commit=data["commit"], tree=data["tree"])
 
 
+class _GitFailed(Refusal):
+    """A git command exited nonzero; `reason` is the last line it printed."""
+
+    def __init__(self, args: tuple[str, ...], reason: str):
+        super().__init__(f"git {' '.join(args)} failed: {reason}")
+        self.reason = reason
+
+
+def _last_line(stderr: str | bytes | None) -> str:
+    if isinstance(stderr, bytes):
+        stderr = stderr.decode(errors="replace")
+    lines = [line.strip() for line in (stderr or "").splitlines() if line.strip()]
+    return lines[-1] if lines else "no error output"
+
+
 def _git(repo: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        ["git", "-C", str(repo), *args],
-        check=True,
-        capture_output=True,
-        text=text,
-    )
+    """Run git in `repo`.
+
+    Raises:
+        Refusal: git is not installed, or the command failed (`_GitFailed`);
+            the message is one line, never a traceback.
+    """
+    try:
+        # trunk-ignore(bandit/B603,bandit/B607): git from PATH, arguments built in this module
+        return subprocess.run(
+            ["git", "-C", str(repo), *args],
+            check=True,
+            capture_output=True,
+            text=text,
+        )
+    except FileNotFoundError as e:
+        raise Refusal(
+            "git is not installed or not on PATH; --local-main needs it"
+        ) from e
+    except subprocess.CalledProcessError as e:
+        raise _GitFailed(args, _last_line(e.stderr)) from e
 
 
 def _rev(repo: Path, rev: str) -> str:
@@ -63,14 +92,14 @@ def main_source(repo: Path, *, fetch: bool = True) -> Source:
     """The commit and `src/cube` tree of `origin/main`, fetched first.
 
     Raises:
-        Refusal: The fetch failed.
+        Refusal: The fetch failed, or `origin/main` has no `src/cube`.
     """
     if fetch:
         try:
             _git(repo, "fetch", "origin", "main")
-        except subprocess.CalledProcessError as e:
+        except _GitFailed as e:
             raise Refusal(
-                f"git fetch origin main failed: {e.stderr.strip()}; "
+                f"git fetch origin main failed: {e.reason}; "
                 "local-main needs a current origin/main"
             ) from e
     return Source(
@@ -92,8 +121,8 @@ def repo_root(path: Path) -> Path:
     """
     try:
         top = _git(path, "rev-parse", "--show-toplevel").stdout.strip()
-    except subprocess.CalledProcessError as e:
-        raise Refusal(f"{path} is in no git repository: {e.stderr.strip()}") from e
+    except _GitFailed as e:
+        raise Refusal(f"{path} is in no git repository: {e.reason}") from e
     return Path(top)
 
 
@@ -109,9 +138,14 @@ def check_lockfile(repo: Path) -> None:
     """Refuse unless the main checkout's lockfile is `origin/main`'s.
 
     Raises:
-        Refusal: The lockfiles differ, so borrowed `node_modules` may not fit.
+        Refusal: The lockfile is missing or differs, so borrowed
+            `node_modules` may not fit.
     """
     lock = main_checkout(repo) / CUBE_DIR / "package-lock.json"
+    if not lock.is_file():
+        raise Refusal(
+            f"{lock} is missing; update the main checkout and run `npm ci` in src/cube"
+        )
     want = _rev(repo, f"origin/main:{CUBE_DIR}/package-lock.json")
     have = _git(repo, "hash-object", str(lock)).stdout.strip()
     if have != want:
@@ -127,7 +161,8 @@ def export(repo: Path, source: Source, cache_root: Path) -> Path:
     The directory is keyed by tree hash and reused when present.
 
     Raises:
-        Refusal: The main checkout has no `node_modules`.
+        Refusal: The main checkout has no `node_modules`, or git could not
+            archive `source.commit`.
     """
     modules = main_checkout(repo) / CUBE_DIR / "node_modules"
     if not modules.is_dir():
