@@ -1144,11 +1144,12 @@ comparisons:
         band set's mastery band.
     rebuild_check:
       fingerprint: 8be8411cbf75a6f2141e46e61238e18c998d4fcd1f58de2bdefc33d3cc0d6be5
-      cells: 3831
-      matched_at: "2026-11-15T23:36:36.177072+00:00"
-      workbook_updated_at: "2026-11-15T06:43:02+00:00"
+      cells: 4253
+      matched_at: "2026-12-01T22:27:36.732585+00:00"
+      workbook_updated_at: "2026-12-01T06:42:22+00:00"
       sheet_query_fingerprint: c69695c78db4dd393843cd75c5a45891c5b5bb2e0fa5c90b64e7b353a15cc3ba
-      source_fingerprint: d9ff221cb778a49a9bbdfcf16e8dbfe368b7b1640fb68fa44caad7c655e18817
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
       cuts:
         - "{}"
       totals_skipped: 0
@@ -1183,19 +1184,19 @@ comparisons:
       restricting_filters: []
       filter_notes: {}
       missing_columns:
-        state_test_proficiency: state_test_proficiency
-        Region: region
-        Week Start Monday: week_start_monday
-        Ml Status: ml_status
-        Dibels Most Recent Composite: dibels_most_recent_composite
         Student Tier: nj_student_tier
-        is_sipps: is_sipps
+        Ml Status: ml_status
         gifted_and_talented: gifted_and_talented
         Head Of School: head_of_school
+        Dibels Most Recent Composite: dibels_most_recent_composite
         is_low_25_fl: is_low_25_fl
-        Term: term
-        IEP Status: iep_status
+        is_sipps: is_sipps
         School Level: school_level
+        IEP Status: iep_status
+        Week Start Monday: week_start_monday
+        state_test_proficiency: state_test_proficiency
+        Region: region
+        Term: term
 
   - id: pct_students_at_level__dki_standards_bars
     <<: *ddi_standard
@@ -1246,11 +1247,12 @@ comparisons:
         relative to each band set's mastery band.
     rebuild_check:
       fingerprint: 78347b3b04aa2ee285f42dc974b9add4f6a22da850d4e37fe9e1b7598740bfab
-      cells: 13437
-      matched_at: "2026-11-15T23:38:38.243926+00:00"
-      workbook_updated_at: "2026-11-15T06:43:02+00:00"
+      cells: 14691
+      matched_at: "2026-12-01T22:29:38.183683+00:00"
+      workbook_updated_at: "2026-12-01T06:42:22+00:00"
       sheet_query_fingerprint: 85f2516b30289fc933574ce2624842b00a2f2b499c5cf5b0f0159d85a01fe4e0
-      source_fingerprint: d9ff221cb778a49a9bbdfcf16e8dbfe368b7b1640fb68fa44caad7c655e18817
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
       cuts:
         - "{}"
       totals_skipped: 0
@@ -1287,21 +1289,21 @@ comparisons:
       restricting_filters: []
       filter_notes: {}
       missing_columns:
-        Week Start Monday: week_start_monday
-        Subject Area: subject_area
-        Ml Status: ml_status
-        is_sipps: is_sipps
-        is_low_25_fl: is_low_25_fl
-        state_test_proficiency: state_test_proficiency
-        Region: region
-        Dibels Most Recent Composite: dibels_most_recent_composite
-        Grade Level: grade_level
         Student Tier: nj_student_tier
-        gifted_and_talented: gifted_and_talented
         Head Of School: head_of_school
+        is_sipps: is_sipps
+        Grade Level: grade_level
+        Region: region
         Term: term
-        IEP Status: iep_status
+        gifted_and_talented: gifted_and_talented
+        Dibels Most Recent Composite: dibels_most_recent_composite
+        Week Start Monday: week_start_monday
+        is_low_25_fl: is_low_25_fl
         School Level: school_level
+        Subject Area: subject_area
+        IEP Status: iep_status
+        Ml Status: ml_status
+        state_test_proficiency: state_test_proficiency
 decisions:
   - id: ddi-001
     missing_filter: "# Students Complete - Assessment ID"
