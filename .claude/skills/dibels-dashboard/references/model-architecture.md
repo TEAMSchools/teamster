@@ -164,7 +164,7 @@ Tempting and wrong: `assessment_include is null` is repeated across consumers
 (`int_students__dibels_participation_roster`, the method gates in every PM
 reader, both branches of `int_assessments__dibels_benchmark_student_summary`,
 the dashboard's BM branch, and the aimline branch of
-`int_assessments__dibels_pm_results_union`), so putting it once in
+`int_assessments__dibels_pm_expected`), so putting it once in
 `int_google_sheets__dibels_expected_assessments` looks like a cleanup. Two
 things break.
 
@@ -228,7 +228,7 @@ Three things about it are load-bearing:
   sitting wins even with fewer scores, so the student can read Not Tested and
   lose PM rows. Do not change it back to "latest". The SIS join is why this
   model and its readers (`int_assessments__dibels_all_assessments`,
-  `int_assessments__dibels_pm_results_union`) live in
+  `int_assessments__dibels_pm_expected`) live in
   `models/assessments/intermediate/`, dataset `kipptaf_assessments`, with
   `rn_sitting` declared an A5 business-rule pick. Its grain test, without
   `assessment_grade_int`, proves the pick held; the unit test
@@ -549,10 +549,10 @@ order by partial_groups desc
 ```
 
 Then make a partial group unknown rather than a pass. The internal rollup in the
-Internal branch of `int_assessments__dibels_pm_results_union` is
+Internal branch of `int_assessments__dibels_pm_expected` is
 `if(avg(met_measure_standard_goal) over (<code partition>) = 1, 1, 0)`, and the
-model cannot see a skipped standard: it holds scored rows only. Bring the
-expected standard count per code in from
+`pm_results` step cannot see a skipped standard: it holds scored rows only.
+Bring the expected standard count per code in from
 `int_google_sheets__dibels_pm_expectations`, count the verdicted standards over
 the same partition, and return null when verdicted is below expected. Do not
 invent a third shape: copy the aimline branch's `n_code_unpublished` /
@@ -684,15 +684,15 @@ The 2 gates, copied into every PM reader:
   filters) on year, region, grade, season, round, measure and
   `measure_standard_level = overall_aimline_composite_level`.
 
-The readers: `int_assessments__dibels_pm_results_union` (both branches),
+The readers: `int_assessments__dibels_pm_expected` (both methods) and
 `int_students__dibels_participation_roster` (which counts each method's gated
-probes per round), and `int_assessments__dibels_pm_expected`. Each gates in a
-CTE of its own (`internal_probes`, `aimline_probes`, `gated_probes`, `probes`),
-joined to the sheet at the **probe's** region and grade. Do not fold the gate
-into the PM expected model's left joins: those key on the enrolled student's
-grade and cohort, and a gate there drops or keeps different rows than today's
-counts rest on. The gate reads the probe row's own eligibility columns, never
-the roster's `eligibility_key`, for the same reason.
+probes per round). Each gates in a CTE of its own (`internal_probes`,
+`aimline_probes`, `gated_probes`; the expected model's `probes` reads the first
+two), joined to the sheet at the **probe's** region and grade. Do not fold the
+gate into the PM expected model's left joins: those key on the enrolled
+student's grade and cohort, and a gate there drops or keeps different rows than
+today's counts rest on. The gate reads the probe row's own eligibility columns,
+never the roster's `eligibility_key`, for the same reason.
 
 Why not 1 row per method, as before: both methods judge the same probes, and a
 row per method meant every consumer had to filter `model_type` or count twice.
@@ -704,8 +704,9 @@ That bug shipped 3 times on the aimline branch, all silent:
 | `int_assessments__dibels_pm_met_criteria` | nothing                   | 72,970 rows from 17,004 distinct score keys                       |
 | `rpt_gsheets__dibels_pm_goal_setting`     | `period in ('BOY','MOY')` | one coincidence from averaging PM into a benchmark starting score |
 
-(`int_assessments__dibels_pm_met_criteria` and its `_aimline` sibling are now
-the 2 branches of `int_assessments__dibels_pm_results_union`, both disabled.)
+(`int_assessments__dibels_pm_met_criteria` and its `_aimline` sibling are
+disabled. Their logic is now the 2 branches of the `pm_results` step in
+`int_assessments__dibels_pm_expected`.)
 
 **Every Benchmark consumer is safe for a reason it does not always state.** Each
 is one refactor from breaking:

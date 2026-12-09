@@ -39,7 +39,7 @@ flowchart LR
     gate_a["aimline gate\nint_google_sheets__dibels__expected_assessments_by_levels"]
     pmexp["int_google_sheets__dibels_pm_expectations"]
     roster["int_students__dibels_participation_roster"]
-    res["int_assessments__dibels_pm_results_union"]
+    pmx["int_assessments__dibels_pm_expected"]
 
     rpt["rpt_tableau__dibels_dashboard"]
     sw["rpt_tableau__sight_words_dashboard"]
@@ -69,11 +69,13 @@ flowchart LR
     all --> pmset
     pmexp --> pmset
     pmset -. "paste" .-> gs_pmg
-    gs_pmg --> res
-    all --> res
-    gate_i --> res
-    gate_a --> res
-    roster --> res
+    gs_pmg --> pmx
+    all --> pmx
+    bss --> pmx
+    pmexp --> pmx
+    gate_i --> pmx
+    gate_a --> pmx
+    roster --> pmx
     gs_found --> bmcalc
     all --> bmcalc
     bmcalc -. "paste" .-> gs_bmg
@@ -87,7 +89,7 @@ flowchart LR
     gs_pmg --> rpt
     gs_bmg --> rpt
     roster --> rpt
-    res --> rpt
+    pmx --> rpt
     ill --> sw
     gs_terms --> sw
     rpt --> tab
@@ -147,7 +149,7 @@ and results from both sit side by side in the dashboard.
 - `model_type`: which method a row belongs to, `BM`, `Internal` or `Aimline`.
   Every PM student appears once per method, so any PM count must filter
   `model_type`. `assessment_type = 'PM'` covers both methods. That holds for the
-  roster, the results union and the dashboard.
+  roster, the expected model and the dashboard.
   `int_assessments__dibels_all_assessments` PM rows are 1 per probe and carry
   `model_type = 'PM'`: apply a method's gate there instead of filtering
   `model_type`.
@@ -292,7 +294,7 @@ and results from both sit side by side in the dashboard.
 | `goals_long`                                    | Data Team (copy of UO's published goals)      | `benchmark_goal` on both methods                                                                                                                                      |
 | Foundation goals                                | T&L provides; Data Team enters                | `rpt_gsheets__dibels_bm_goals_calculations` only                                                                                                                      |
 | BM Goals (frozen)                               | Data Team pastes                              | Dashboard BM branch goal columns                                                                                                                                      |
-| PM goals (frozen)                               | Data Team pastes; T&L edits values            | The Internal branch of `int_assessments__dibels_pm_results_union` and the dashboard Internal branch; the workbook also reads it directly                              |
+| PM goals (frozen)                               | Data Team pastes; T&L edits values            | The Internal rows of `int_assessments__dibels_pm_expected` and the dashboard Internal branch; the workbook also reads it directly                                     |
 | Illuminate Sight Words Quiz repositories        | Schools enter in Illuminate                   | `rpt_tableau__sight_words_dashboard` only                                                                                                                             |
 | Enrollment, school calendar, location crosswalk | SIS (PowerSchool, Focus for Miami); Ops sheet | See _Supporting models_                                                                                                                                               |
 
@@ -436,15 +438,15 @@ The Tableau workbook is the `literacy_dashboard` exposure in
 
 - What it shows: each measure a probe-eligible student was expected to sit in
   each internal PM round, the score, the round's target (`goal`), and the
-  verdicts from the Internal rows of `int_assessments__dibels_pm_results_union`.
+  verdicts from the Internal rows of `int_assessments__dibels_pm_expected`.
 - Grain: student, expected measure standard, PM season, round.
 - Reads: `int_google_sheets__dibels_pm_expectations` (tested rounds only);
   `stg_google_sheets__dibels_pm_goals` (inner join, so a region and season with
   no pasted goals has no Internal rows); the student's composite row in
   `int_assessments__dibels_all_assessments` with
   `overall_probe_eligible = 'Yes'` (inner join); then left joins to the probes
-  the internal gate keeps, the roster's Internal rows and the Internal rows of
-  `int_assessments__dibels_pm_results_union`.
+  the internal gate keeps, the roster's Internal rows and the round results (the
+  expected model's `pm_results` step).
 - Worth knowing: `goal` is `cumulative_growth_words`. `benchmark_goal_gap` is
   the score minus the unpadded standard, so its sign follows
   `met_admin_benchmark_goal_unpadded`, not the padded `met_admin_benchmark_goal`
@@ -455,16 +457,15 @@ The Tableau workbook is the `literacy_dashboard` exposure in
 
 - What it shows: each measure an eligible student's cohort was expected to sit
   in each aimline PM round, the score, the aimline target, and the verdicts and
-  categories from the Aimline rows of
-  `int_assessments__dibels_pm_results_union`.
+  categories from the Aimline rows of `int_assessments__dibels_pm_expected`.
 - Grain: student, expected measure standard, PM season, round.
 - Reads: `int_assessments__dibels_benchmark_student_summary` (one row per
   measure, filtered to `rn_pm_eligibility = 1` for one row per student per
   benchmark administration) for eligibility and cohort;
   `int_google_sheets__dibels__expected_assessments_by_levels` matched on the
   student's own cohort (inner join); then left joins to the probes the aimline
-  gate keeps, the roster's Aimline rows and the Aimline rows of
-  `int_assessments__dibels_pm_results_union`.
+  gate keeps, the roster's Aimline rows and the round results (the expected
+  model's `pm_results` step).
 - Worth knowing: `goal` is `aimline_value_by_date`. The season goal and its gap
   (`aimline_season_student_goal`, `aimline_season_student_goal_gap`) stay in the
   extract but academics asked that they not be shown anywhere; the roster view
@@ -564,7 +565,7 @@ days, which is why round 3, the first round it was tested, already sits at 14.
 ### Outputs
 
 `stg_google_sheets__dibels_pm_goals`, read by the Internal branch of
-`int_assessments__dibels_pm_results_union` (which compares each score to
+`int_assessments__dibels_pm_expected` (which compares each score to
 `cumulative_growth_words`), by the dashboard's Internal branch, and by the
 workbook directly.
 
@@ -673,7 +674,7 @@ pull directly from Amplify. It has its own reference page,
 | `int_google_sheets__dibels_pm_expectations`                                                                   | Internal PM rounds with school days and `benchmark_goal`                              |
 | `stg_google_sheets__dibels_goals_long`, `_foundation_goals`, `_bm_goals`, `_pm_goals`                         | The goal sheets                                                                       |
 | `int_students__dibels_participation_roster`                                                                   | Did each student sit what they owed, per round and method                             |
-| `int_assessments__dibels_pm_results_union`                                                                    | The verdicts and labels for both PM methods, 1 row per method (`model_type`)          |
+| `int_assessments__dibels_pm_expected`                                                                         | Every PM measure expected under each method, sat or not, with the verdicts and labels |
 | `int_assessments__benchmark_expected_tests`                                                                   | Every Benchmark measure a student was expected to sit, tested or not                  |
 | `int_assessments__benchmark_goals`                                                                            | Foundation goals by administration, with grades 6-8's EOY goal at MOY                 |
 | `int_assessments__resolved_section_enrollments`                                                               | The one section each score and expectation is reported under; the dashboard's teacher |
@@ -697,9 +698,9 @@ number. Every reader applies a method gate before it counts:
   region, grade, season, round and the probe's
   `overall_aimline_composite_level`.
 
-The results union, the roster and `int_assessments__dibels_pm_expected` each
-apply these gates in a CTE of their own. A PM count without a gate counts every
-probe, including the ones no method kept.
+The roster and `int_assessments__dibels_pm_expected` each apply these gates in a
+CTE of their own. A PM count without a gate counts every probe, including the
+ones no method kept.
 
 ### Benchmark rows come from one intermediate
 
@@ -729,7 +730,7 @@ student is in mCLASS.
 Because the pick needs the SIS grade,
 `int_assessments__dibels_benchmark_student_summary`,
 `int_assessments__dibels_all_assessments` and
-`int_assessments__dibels_pm_results_union` are domain models in
+`int_assessments__dibels_pm_expected` are domain models in
 `models/assessments/intermediate/` (dataset `kipptaf_assessments`).
 
 ### PM rows come from one intermediate
@@ -900,9 +901,11 @@ edits; adding a new year's rows can be an append.
   filter on `model_type` or count twice. The data model owner's call, December
   2026 (#6611). The cost is that the gate is repeated in each reader; a reader
   that skips it counts probes no method kept.
-- `int_assessments__dibels_pm_results_union` holds both methods' round results,
-  1 row per method. Its 2 branches copy the met and status logic unchanged from
-  the 2 per-method models it replaced; that logic is academics', not ours.
+- `int_assessments__dibels_pm_expected` holds both methods' round results in its
+  `pm_results` step. The round results that used to be a separate model now live
+  in the expected model. The step's 2 branches copy the met and status logic
+  unchanged from the 2 per-method models it replaced; that logic is academics',
+  not ours.
 - The dashboard drives off the expectation gate so untested students keep their
   row. That is the owner's design, so a view that binds a score-side dimension
   is a mistake to correct.
@@ -1115,10 +1118,13 @@ natural key agreed first.
 
 ### Internal `pm_round_status` varies within a round
 
-In the Internal rows of `int_assessments__dibels_pm_results_union` a few dozen
-AY2025 student-rounds carry both `Met` and `Not Met`. The dashboard hides it by
-taking one value per round. The cause is not yet found; start from the
+In the Internal rows of `int_assessments__dibels_pm_expected` a few dozen AY2025
+student-rounds carry both `Met` and `Not Met`. The dashboard hides it by taking
+one value per round. The cause is not yet found; start from the
 `met_pm_round_criteria` window partitions, which omit region and grade.
+
+The query reads sat rows only (`measure_standard is not null`) and groups by the
+expected model's grain names, `expected_test` and `expected_round_number`.
 
 ```sql
 with
@@ -1126,13 +1132,14 @@ with
         select
             academic_year,
             student_number,
-            admin_season,
-            round_number,
+            expected_test,
+            expected_round_number,
             count(distinct pm_round_status) as n,
         from
-            `teamster-332318`.kipptaf_assessments.int_assessments__dibels_pm_results_union
-        where model_type = 'Internal'
-        group by academic_year, student_number, admin_season, round_number
+            `teamster-332318`.kipptaf_assessments.int_assessments__dibels_pm_expected
+        where model_type = 'Internal' and measure_standard is not null
+        group by
+            academic_year, student_number, expected_test, expected_round_number
     )
 
 select academic_year, count(*) as split_rounds,

@@ -353,7 +353,7 @@ int_google_sheets__dibels_pm_expectations        (internal chain)
 rpt_gsheets__dibels_pm_goal_setting
   -> e.benchmark_goal + 3        <- the padding is applied HERE, once
 frozen sheet -> stg_google_sheets__dibels_pm_goals
-int_assessments__dibels_pm_results_union (Internal branch)
+int_assessments__dibels_pm_expected (Internal branch, pm_results step)
   -> met_admin_benchmark_goal = score >= benchmark_goal_padded
   -> met_admin_benchmark_goal_unpadded = score >= benchmark_goal
 ```
@@ -407,10 +407,10 @@ Reach by surface:
 
 So the internal method never sees one, while the aimline sibling reads the
 by-levels gate directly and does. It already handles it: the Aimline branch of
-`int_assessments__dibels_pm_results_union` sets `met_admin_benchmark_goal` to
-null when `benchmark_goal` is null, and the code and round benchmark statuses
-read null while any standard in them has no goal. So such a student can never
-reach `Meeting Aimline, Meeting Benchmark`; they land in
+`int_assessments__dibels_pm_expected` sets `met_admin_benchmark_goal` to null
+when `benchmark_goal` is null, and the code and round benchmark statuses read
+null while any standard in them has no goal. So such a student can never reach
+`Meeting Aimline, Meeting Benchmark`; they land in
 `Meeting Aimline, Not Yet at Benchmark`, `Below Aimline` or
 `No Aimline Data, Not Yet at Benchmark` by their aimline verdict alone. AY2026
 is clean, so this year's data will not show it. Do not rewrite that comparison
@@ -423,7 +423,7 @@ the row itself is the assignment error in `diagnosing.md`.
 Useful when building or reviewing the aimline sibling, because it says exactly
 how much transfers.
 
-The Internal branch of `int_assessments__dibels_pm_results_union` (formerly
+The Internal branch of `int_assessments__dibels_pm_expected` (formerly
 `int_assessments__dibels_pm_met_criteria`) asks, per measure, in order:
 
 1. Did the score reach this round's running level? (`cumulative_growth_words`)
@@ -482,12 +482,11 @@ different situations, and they behave differently in the goal chain.
 **One measure not tested in a round -> `pm_goal_include`.** It exists on BOTH
 Expected Assessments (either range) and the frozen
 `src_google_sheets__dibels__pm_goals` sheet, and the two must agree. Nothing
-keeps them in sync: the Internal branch of
-`int_assessments__dibels_pm_results_union` drives from the frozen sheet and
-filters `g.pm_goal_include is null`, while the scores reaching it came through
-the gate's own filter. Disagree and a round is either evaluated when it was
-meant to be disabled or dropped when it was meant to count, with no error either
-way.
+keeps them in sync: the Internal branch of `int_assessments__dibels_pm_expected`
+drives from the frozen sheet and filters `g.pm_goal_include is null`, while the
+scores reaching it came through the gate's own filter. Disagree and a round is
+either evaluated when it was meant to be disabled or dropped when it was meant
+to count, with no error either way.
 
 **The whole round cancelled -> `assessment_include`.** This one is NOT on the
 goals sheet, and the goal chain cannot see it:

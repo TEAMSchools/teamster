@@ -13,8 +13,21 @@ models:
       PM goals sheet, and need a probe-eligible Benchmark composite. Aimline
       rows come from the by-levels expectations sheet, for students whose
       composite for the season was Below or Well Below Benchmark, at their
-      cohort level. Each method's scores come through its own gate, and its
-      verdicts from int_assessments__dibels_pm_results_union.
+      cohort level.
+
+      Each method's scores are the PM probe rows of
+      int_assessments__dibels_all_assessments through that method's gate: the
+      round's best probe per measure, on a measure the method's expectation
+      sheet lists at the probe's region, grade, season and round, for a student
+      the method covers (is_internal_gate_probe for Internal; the by-levels row
+      for overall_aimline_composite_level for Aimline). The Internal method
+      scores each measure standard against its cohort growth target, from the
+      frozen PM goals sheet. The Aimline method reads Amplify's own per-student
+      verdict. Both then run the same rollup -- measure standards into a measure
+      code, codes into a round by pm_goal_criteria (AND needs every code, null
+      needs one), gated on round completion. The met and status logic belongs to
+      academics and is copied unchanged from the per-method models this
+      replaced.
 
       The row belongs to one enrollment stint -- the latest stint holding the
       test date, or the window's last day when the student did not test, else
@@ -471,3 +484,209 @@ models:
         config:
           meta:
             contains_pii: true
+unit_tests:
+  - name: int_assessments__dibels_pm_expected__aimline_partial_round_scores_sat_measures
+    description: >-
+      A measure the student sat carries its verdict even when the round is
+      unfinished, and only the round grain holds the student out. 1001 sat both
+      ORF standards but not Maze, below on one and meeting on the other. 1002
+      sat only Maze, which has no published aimline verdict. 1003 finished the
+      round. A measure not sat reads Not Tested.
+    model: int_assessments__dibels_pm_expected
+    given:
+      # the Internal method's inputs match nothing, so only Aimline rows return
+      - input: ref("stg_google_sheets__dibels_pm_goals")
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as academic_year,
+              cast(null as string) as region,
+              cast(null as string) as admin_season,
+              cast(null as string) as assessment_grade,
+              cast(null as int64) as assessment_grade_int,
+              cast(null as string) as measure_standard,
+              cast(null as int64) as round_number,
+              cast(null as int64) as starting_words,
+              cast(null as int64) as pm_round_days,
+              cast(null as int64) as pm_days,
+              cast(null as float64) as benchmark_goal,
+              cast(null as float64) as benchmark_goal_padded,
+              cast(null as int64) as required_growth_words,
+              cast(null as float64) as daily_growth_rate,
+              cast(null as int64) as round_growth_words_goal,
+              cast(null as float64) as cumulative_growth_words,
+              cast(null as string) as pm_goal_criteria,
+              cast(null as bool) as pm_goal_include,
+          from unnest([1])
+          where false
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        rows:
+          - academic_year: 1999
+      - input: ref("int_google_sheets__dibels_pm_expectations")
+        rows:
+          - academic_year: 1999
+      - input: ref("int_students__course_enrollments")
+        rows:
+          - cc_academic_year: 1999
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - &enrollment
+            academic_year: 2026
+            student_number: 1001
+            _dbt_source_project: kippnewark
+            entrydate: 2026-08-01
+            last_enrolled_date: 2027-06-30
+            region: Newark
+            schoolid: 1
+            school_abbreviation: School A
+            grade_level: 3
+            enroll_status: 0
+            is_self_contained: false
+            is_out_of_district: false
+          - { <<: *enrollment, student_number: 1002 }
+          - { <<: *enrollment, student_number: 1003 }
+      - input: ref("int_assessments__dibels_benchmark_student_summary")
+        rows:
+          - &summary
+            academic_year: 2026
+            student_number: 1001
+            assessment_grade_int: 3
+            matching_season: BOY->MOY
+            overall_aimline_composite_level: Below Benchmark
+            rn_pm_eligibility: 1
+          - { <<: *summary, student_number: 1002 }
+          - { <<: *summary, student_number: 1003 }
+      - input: ref("int_google_sheets__dibels__expected_assessments_by_levels")
+        rows:
+          - &expected
+            academic_year: 2026
+            region: Newark
+            grade: 3
+            admin_season: BOY->MOY
+            round_number: 2
+            measure_standard_level: Below Benchmark
+            expected_measure_standard: Reading Fluency (ORF)
+            benchmark_goal: 70
+            pm_goal_criteria: AND
+            assessment_include: null
+            pm_goal_include: null
+            start_date: 2026-10-19
+            end_date: 2026-10-26
+          - <<: *expected
+            expected_measure_standard: Reading Accuracy (ORF-Accu)
+            benchmark_goal: 95
+          - <<: *expected
+            expected_measure_standard: Maze
+            benchmark_goal: 10
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows:
+          - &score
+            academic_year: 2026
+            region: Newark
+            assessment_grade: 3
+            assessment_grade_int: 3
+            period: BOY->MOY
+            round_number: 2
+            overall_aimline_composite_level: Below Benchmark
+            assessment_type: PM
+            model_type: PM
+            rn_highest: 1
+            is_internal_gate_probe: false
+            student_number: 1001
+            measure_standard: Reading Fluency (ORF)
+            measure_name_code: ORF
+            measure_standard_score: 40
+            met_measure_standard_goal: 0
+          - <<: *score
+            measure_standard: Reading Accuracy (ORF-Accu)
+            measure_standard_score: 96
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1002
+            measure_standard: Maze
+            measure_name_code: Comprehension
+            measure_standard_score: 12
+            met_measure_standard_goal: null
+          - <<: *score
+            student_number: 1003
+            measure_standard_score: 75
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1003
+            measure_standard: Reading Accuracy (ORF-Accu)
+            measure_standard_score: 90
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1003
+            measure_standard: Maze
+            measure_name_code: Comprehension
+            measure_standard_score: 5
+            met_measure_standard_goal: 0
+      - input: ref("int_students__dibels_participation_roster")
+        rows:
+          - &roster
+            academic_year: 2026
+            region: Newark
+            grade_level: 3
+            admin_season: BOY->MOY
+            round_number: 2
+            model_type: Aimline
+            student_number: 1001
+            completed_test_round: false
+            completed_test_round_int: 0
+            round_test_status: Round Incomplete
+          - { <<: *roster, student_number: 1002 }
+          - <<: *roster
+            student_number: 1003
+            completed_test_round: true
+            completed_test_round_int: 1
+            round_test_status: Fully Tested
+    expect:
+      rows:
+        - student_number: 1001
+          expected_measure_standard: Reading Fluency (ORF)
+          aimline_category: Below Aimline
+          measure_name_code_aimline_benchmark_status: Below Aimline
+          aimline_round_category: Round Incomplete
+        - student_number: 1001
+          expected_measure_standard: Reading Accuracy (ORF-Accu)
+          aimline_category: Meeting Aimline, Meeting Benchmark
+          measure_name_code_aimline_benchmark_status: Below Aimline
+          aimline_round_category: Round Incomplete
+        - student_number: 1001
+          expected_measure_standard: Maze
+          aimline_category: Not Tested
+          measure_name_code_aimline_benchmark_status: Not Tested
+          aimline_round_category: Round Incomplete
+        - student_number: 1002
+          expected_measure_standard: Reading Fluency (ORF)
+          aimline_category: Not Tested
+          measure_name_code_aimline_benchmark_status: Not Tested
+          aimline_round_category: Round Incomplete
+        - student_number: 1002
+          expected_measure_standard: Reading Accuracy (ORF-Accu)
+          aimline_category: Not Tested
+          measure_name_code_aimline_benchmark_status: Not Tested
+          aimline_round_category: Round Incomplete
+        - student_number: 1002
+          expected_measure_standard: Maze
+          aimline_category: No Aimline Data, Meeting Benchmark
+          measure_name_code_aimline_benchmark_status: No Aimline Data
+          aimline_round_category: Round Incomplete
+        - student_number: 1003
+          expected_measure_standard: Reading Fluency (ORF)
+          aimline_category: Meeting Aimline, Meeting Benchmark
+          measure_name_code_aimline_benchmark_status:
+            Meeting Aimline, Not Yet at Benchmark
+          aimline_round_category: Below Aimline
+        - student_number: 1003
+          expected_measure_standard: Reading Accuracy (ORF-Accu)
+          aimline_category: Meeting Aimline, Not Yet at Benchmark
+          measure_name_code_aimline_benchmark_status:
+            Meeting Aimline, Not Yet at Benchmark
+          aimline_round_category: Below Aimline
+        - student_number: 1003
+          expected_measure_standard: Maze
+          aimline_category: Below Aimline
+          measure_name_code_aimline_benchmark_status: Below Aimline
+          aimline_round_category: Below Aimline

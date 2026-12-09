@@ -96,11 +96,11 @@ models:
         data_type: string
         description: >-
           How the round's measures combine when a student is evaluated, passed
-          through to the frozen sheet for the Internal branch of
-          int_assessments__dibels_pm_results_union. AND requires every measure
-          code; NULL is the OR criteria, letting one complete code satisfy the
-          round, and is the only other value the column ever holds. Set by T&L,
-          and AND network-wide for every K-8 round from SY26-27.
+          through to the frozen sheet for the Internal method of
+          int_assessments__dibels_pm_expected. AND requires every measure code;
+          NULL is the OR criteria, letting one complete code satisfy the round,
+          and is the only other value the column ever holds. Set by T&L, and AND
+          network-wide for every K-8 round from SY26-27.
       - name: pm_round_days
         data_type: int64
         description: >-

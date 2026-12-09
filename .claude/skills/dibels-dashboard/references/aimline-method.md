@@ -20,19 +20,19 @@ reported at, and where our wording departs from T&L's.
 
 ## The aimline sibling, and the three traps in it
 
-The Aimline branch of `int_assessments__dibels_pm_results_union` (formerly the
-model `int_assessments__dibels_pm_met_criteria_aimline`) mirrors the Internal
-branch stage for stage. Only the first stage differs:
-`met_measure_standard_goal` translates Amplify's `aimline_status` instead of
-comparing a score to a cohort target. Inputs are the PM rows of
-`int_assessments__dibels_all_assessments` through the aimline gate (each probe
-carries `aimline_status`, `aimline_season_student_goal` and
-`met_measure_standard_goal` -- the translation lives there so every consumer
-reads one flag, under the SAME name the internal method uses), the by-levels
-gate for `pm_goal_criteria`, `benchmark_goal` and the previous EXPECTED round,
-and the roster's Aimline rows for completion. It is wired into
-`rpt_tableau__dibels_dashboard` as a third UNION branch, told apart by
-`model_type`.
+The Aimline branch of the `pm_results` step in
+`int_assessments__dibels_pm_expected` (formerly the model
+`int_assessments__dibels_pm_met_criteria_aimline`) mirrors the Internal branch
+stage for stage. Only the first stage differs: `met_measure_standard_goal`
+translates Amplify's `aimline_status` instead of comparing a score to a cohort
+target. Inputs are the PM rows of `int_assessments__dibels_all_assessments`
+through the aimline gate (each probe carries `aimline_status`,
+`aimline_season_student_goal` and `met_measure_standard_goal` -- the translation
+lives there so every consumer reads one flag, under the SAME name the internal
+method uses), the by-levels gate for `pm_goal_criteria`, `benchmark_goal` and
+the previous EXPECTED round, and the roster's Aimline rows for completion. It is
+wired into `rpt_tableau__dibels_dashboard` as a third UNION branch, told apart
+by `model_type`.
 
 **Trap 1 -- the by-levels gate needs the cohort level.** It is split by
 `measure_standard_level`, and on an Aimline row `overall_probe_eligible` carries
@@ -148,7 +148,7 @@ points).
 
 ## The met/not-met flags have labelled twins, and the workbook needs a change
 
-The Internal branch of `int_assessments__dibels_pm_results_union` emits three
+The Internal branch of the expected model's `pm_results` step emits three
 `*_status` strings beside its flags: `pm_round_status` (`Met` / `Not Met` /
 `Round Incomplete`), `measure_standard_goal_status` (`Met` / `Not Met`) and
 `admin_benchmark_goal_status` (`Met Benchmark` / `Did Not Meet Benchmark`).
@@ -730,5 +730,5 @@ reached their end-of-season goal. Those are different students, and on ORF it is
    files, re-run the raw-file check before trusting the verdict.
 
 The note on `aimline_season_student_goal` in
-`int_assessments__dibels_pm_results_union.yml` already says not to derive the
-verdict from that column, and it is right. Read it before proposing otherwise.
+`int_assessments__dibels_pm_expected.yml` already says not to derive the verdict
+from that column, and it is right. Read it before proposing otherwise.
