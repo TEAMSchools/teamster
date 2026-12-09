@@ -458,9 +458,9 @@ shown that Cube matches a dashboard for every member the row names.
   after `decide`, `record-answers` and `reapply`. A comparison passes when every
   difference is settled by `deliberate` or `fix_dashboard`. It fails on any
   unsettled difference, `fix_cube`, `fix_source`, an unanswered `domain_owner`,
-  or cells the formula check left to coverage. A member passes when every
-  comparison covering it passes. A failing measure comparison also fails the
-  dimensions it slices.
+  or a cell the formula check could not compare, unless no rows both sides hold
+  (settled with its row groups). A member passes when every comparison covering
+  it passes. A failing measure comparison also fails the dimensions it slices.
 - **Linking a file to a dashboard.** An optional validation-file key,
   `asana_dashboard: <gid>`, names the dashboard task in "Data Marts + Semantic
   Layer". A file without it is ignored by the sync.

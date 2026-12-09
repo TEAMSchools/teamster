@@ -128,8 +128,10 @@ verdicts, a pass or fail for every Cube member, to `verdicts.json` in its cache
 folder. A comparison passes when every difference is explained and accepted, or
 fixed on the dashboard. It fails on any difference still open, any that needs a
 fix to Cube or the source data, any the owner has not answered, and any cell the
-formula check could not compare. A member passes when every comparison covering
-it passes. A failing measure comparison also fails the dimensions it slices.
+formula check could not compare, except where no rows both sides hold. Most of
+those clear on running `compare` or `sort` again. A member passes when every
+comparison covering it passes. A failing measure comparison also fails the
+dimensions it slices.
 
 A file with an `asana_dashboard` key (its dashboard's task in "Data Marts +
 Semantic Layer") decides which Asana rows get the `validated` tag. A row gets it
