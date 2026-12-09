@@ -116,20 +116,31 @@ What to write down, beyond the change itself:
   scratchpad or the PR body; they go stale in a skill.
 - A dead end: an MCP that cannot reach a source, a check that proves nothing.
 
+What not to guard: the data model owner's structural choices (which model holds
+a grain, which section rule PM rows use, whether 2 models merge). The owner can
+revisit them at any time. Put their reason in the model's properties yml, and
+keep this skill and the reference document pointing at where the logic lives
+now, but do not write them up as rules a later session must not change.
+
 Put column and model semantics in the model's properties yml, workflow and
 reasoning here, and the narrative in the reference document. The repo's yml
 conventions still apply to descriptions.
 
-**Ask before every push.** When the user asks to push, commit and push, or
-update the PR, and the branch changes any `src/dbt/` file with `dibels` or
-`amplify` in its path, stop before pushing and ask, in these words:
+**Ask before a push that touches a domain decision.** Before pushing, ask the
+user, in these words:
 
 > We need to update the skill and ref doc — do you authorize the update checks?
+
+Ask only when the commits being pushed change a T&L or academics decision (met
+and status logic, goals, cut scores, labels, expectation sheets, aimline
+categories), or the session settled a question with academics or found a new
+dead end or trap. Do not ask for a push of model structure alone or of review
+fixes: keep both documents accurate as part of that work, and push.
 
 On yes, check both files against what the branch changed and what the session
 learned, update what is missing, then push. On no, push as asked and say in the
 PR body that the reference doc and skill were not updated for this change. Ask
-again on the next push; one answer does not cover the branch.
+again on the next push that qualifies; one answer does not cover the branch.
 
 Covers the whole DIBELS dashboard suite: foundation and BM goals, the two PM
 methods (internal and aimline, #3834), participation, the sight words dashboard
