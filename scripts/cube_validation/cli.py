@@ -596,7 +596,21 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "sort":
-        with _cube_session(args) as (cube, _, served):
+        with _cube_session(args) as (cube, host, served):
+            tree = (served or {}).get("tree")
+            # A sort of a run against main's Cube source on any other Cube
+            # would leave a sort.json and a recomposed run.json from that
+            # Cube. A dev build writes no verdicts, so its sort may go anywhere.
+            if verdicts.from_production(cfg, own):
+                try:
+                    run, _ = results.latest_run(cfg, cache_root())
+                except pipeline.Refusal:
+                    # `sort_run` refuses with the same reason.
+                    run = None
+                if run and run.cube_source and tree != run.cube_source["tree"]:
+                    raise pipeline.Refusal(
+                        f"{cfg.key}: {verdicts.SORT_ELSEWHERE}; nothing sorted"
+                    )
             sort.sort_run(
                 cfg,
                 wh=_warehouse(args),
@@ -613,6 +627,7 @@ def _dispatch(args: argparse.Namespace) -> int:
                 ),
                 comparisons=args.comparison,
                 now=utcnow(),
+                sorted_on={"cube_host": host, "tree": tree},
             )
         verdicts.write(
             cfg, cache_root(), args.view.parent, own, queried_cube=True, served=served

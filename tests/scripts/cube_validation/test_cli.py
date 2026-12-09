@@ -7807,21 +7807,53 @@ def test_compare_local_main_of_the_same_tree_composes_nothing_again(
     assert compare.ALL_CURRENT in out
 
 
-def test_sort_of_a_local_main_run_against_another_cube_leaves_verdicts(
+WHOLE = [
+    {
+        "id": "whole",
+        "comparison": "ada-region",
+        "call": "deliberate",
+        "reason": "The dashboard keeps rows the fact drops.",
+    }
+]
+
+
+def _sort_json(tmp_path):
+    return _latest_run(tmp_path).parent / "sort.json"
+
+
+def test_sort_of_a_local_main_run_against_another_cube_refuses(
     fakes_local, tmp_path, capsys, monkeypatch
 ):
     path = _file(tmp_path)
     assert cli.main(["compare", str(path), "--local-main"]) == 0
+    run_before = _latest_run(tmp_path).read_text()
+    # A hand-started local Cube, its model unknown.
     monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4000/cubejs-api/v1")
     monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
     capsys.readouterr()
 
-    assert cli.main(["sort", str(path), "--no-trace"]) == 0
+    assert cli.main(["sort", str(path), "--no-trace"]) == 1
 
     err = capsys.readouterr().err
-    assert "verdicts left as they are" in err
-    assert "rerun sort with --local-main" in err
+    assert "refused" in err and "rerun sort with --local-main" in err
+    assert not _sort_json(tmp_path).exists()
+    assert _latest_run(tmp_path).read_text() == run_before
+
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, WHOLE))]) == 1
     assert not _verdicts_file(tmp_path).exists()
+
+
+def test_sort_local_main_of_another_tree_refuses(fakes_local, tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    # Main moved on between compare and sort.
+    fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="u" * 40)
+    capsys.readouterr()
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 1
+
+    assert "rerun sort with --local-main" in capsys.readouterr().err
+    assert not _sort_json(tmp_path).exists()
 
 
 def test_sort_local_main_of_the_runs_tree_writes_verdicts(
@@ -7835,3 +7867,51 @@ def test_sort_local_main_of_the_runs_tree_writes_verdicts(
 
     assert "verdicts left as they are" not in capsys.readouterr().err
     assert _verdicts_file(tmp_path).is_file()
+    assert json.loads(_sort_json(tmp_path).read_text())["sorted_on"] == {
+        "cube_host": "localhost:4999",
+        "tree": LOCAL_SOURCE.tree,
+    }
+    _verdicts_file(tmp_path).unlink()
+
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, WHOLE))]) == 0
+
+    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    assert {m["verdict"] for m in members.values()} == {"pass"}
+
+
+@pytest.mark.parametrize(
+    ("sorted_on", "why"),
+    [
+        # An older validator's sort, which recorded no Cube.
+        (None, "the sort records no Cube it queried; sort again with --local-main"),
+        ({"cube_host": "localhost:4000", "tree": None}, "rerun sort with --local-main"),
+        (
+            {"cube_host": "localhost:4999", "tree": "u" * 40},
+            "rerun sort with --local-main",
+        ),
+    ],
+)
+def test_a_local_run_sorted_on_another_cube_leaves_the_verdicts(
+    fakes_local, tmp_path, capsys, sorted_on, why
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    before = _verdicts_file(tmp_path).read_text()
+    sorted_ = _sort_json(tmp_path)
+    loaded = json.loads(sorted_.read_text())
+    if sorted_on is None:
+        del loaded["sorted_on"]
+    else:
+        loaded["sorted_on"] = sorted_on
+    sorted_.write_text(json.dumps(loaded))
+    capsys.readouterr()
+
+    assert cli.main(["reapply", str(path)]) == 0
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, WHOLE))]) == 0
+
+    err = capsys.readouterr().err
+    # Both reapply and decide said why.
+    assert err.count("verdicts left as they are:") == 2 and err.count(why) == 2
+    # Left as they are, not marked stale.
+    assert _verdicts_file(tmp_path).read_text() == before

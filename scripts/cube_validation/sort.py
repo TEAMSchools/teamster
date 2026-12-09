@@ -1593,6 +1593,7 @@ def sort_run(
     comparisons: list[str] | None = None,
     now: datetime | None = None,
     ticker: Ticker | None = None,
+    sorted_on: dict | None = None,
 ) -> list[Suggestion]:
     """Sort each open item of the view's latest run into a pile and print them.
 
@@ -1605,7 +1606,9 @@ def sort_run(
     the batch is still written, as it is when an explanation cannot run.
     Prints `batch_lines`. Writes every item to `sort.json` beside that run's
     `run.json`, with the run's moment, decisions fingerprint and open items
-    (see `checked_sort`), each explained row group marked by the cause
+    (see `checked_sort`) and `sorted_on`, the Cube `cube` is: `{cube_host,
+    tree}`, the tree None for a deployed Cube (`verdicts.sorted_elsewhere`
+    reads it), each explained row group marked by the cause
     decisions that decide it (`mark_decided`): it stays in the local cache,
     and its stubs and causes carry real values and exact counts.
 
@@ -1790,6 +1793,9 @@ def sort_run(
                 "formulas_not_compared": unchecked,
                 # The masking rule its posted lines were written under.
                 "posted_version": POSTED_VERSION,
+                # The Cube its queries and the formula check's recompose went
+                # to; verdicts are written only when it may vouch for the run.
+                "sorted_on": sorted_on,
             },
             indent=1,
         ),

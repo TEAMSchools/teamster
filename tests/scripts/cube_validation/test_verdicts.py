@@ -716,6 +716,142 @@ def test_a_run_against_another_cube_leaves_the_committed_verdicts_untouched(
     assert "only from runs against production Cube" in capsys.readouterr().err
 
 
+PRODUCTION_URL = "http://cube.test/cubejs-api/v1"
+HAND_STARTED_URL = "http://localhost:4000/cubejs-api/v1"
+
+
+def _sort_json(tmp_path):
+    return _latest_run(tmp_path).parent / "sort.json"
+
+
+def _decide_whole(path, tmp_path):
+    approved = _approved(
+        tmp_path,
+        [{"id": "whole", "comparison": "ada-region", "call": "deliberate",
+          "reason": "The dashboard keeps rows the fact drops."}],
+    )  # fmt: skip
+    assert cli.main(["decide", str(path), str(approved)]) == 0
+
+
+def test_a_production_run_sorted_on_a_hand_started_cube_writes_no_verdicts(
+    tmp_path, capsys, monkeypatch, request
+):
+    request.getfixturevalue("fakes")
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    monkeypatch.setenv("CUBE_REST_URL", HAND_STARTED_URL)
+    capsys.readouterr()
+
+    # Not refused up front: a production run may be sorted with --local-main.
+    _sort(path)
+    assert json.loads(_sort_json(tmp_path).read_text())["sorted_on"] == {
+        "cube_host": "localhost:4000",
+        "tree": None,
+    }
+    monkeypatch.setenv("CUBE_REST_URL", PRODUCTION_URL)
+    _decide_whole(path, tmp_path)
+
+    err = capsys.readouterr().err
+    why = "this sort queried localhost:4000, not production Cube"
+    assert err.count(f"verdicts left as they are: {why}") == 2
+    assert not _verdicts_file(tmp_path).exists()
+
+
+@pytest.mark.usefixtures("fakes")
+def test_a_production_run_sorted_on_production_writes_the_verdicts(tmp_path):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    assert json.loads(_sort_json(tmp_path).read_text())["sorted_on"] == {
+        "cube_host": "cube.test",
+        "tree": None,
+    }
+    _verdicts_file(tmp_path).unlink()
+
+    _decide_whole(path, tmp_path)
+
+    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    assert {m["verdict"] for m in members.values()} == {"pass"}
+
+
+@pytest.mark.usefixtures("fakes")
+def test_a_production_runs_sort_from_an_older_validator_still_writes(tmp_path):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    sorted_ = _sort_json(tmp_path)
+    loaded = json.loads(sorted_.read_text())
+    del loaded["sorted_on"]
+    sorted_.write_text(json.dumps(loaded))
+    before = _verdicts_file(tmp_path).read_text()
+    _verdicts_file(tmp_path).unlink()
+
+    assert cli.main(["reapply", str(path)]) == 0
+
+    assert _verdicts_file(tmp_path).read_text() == before
+
+
+@pytest.mark.usefixtures("fakes")
+@pytest.mark.parametrize(
+    ("tree", "why"),
+    [
+        (TREE, ""),
+        ("u" * 40, "a local Cube of a src/cube main no longer has"),
+    ],
+)
+def test_a_production_run_sorted_with_local_main_writes_while_main_holds(
+    tmp_path, capsys, monkeypatch, tree, why
+):
+    _in_a_repo(tmp_path)
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _local_main(monkeypatch, tree)
+    capsys.readouterr()
+
+    _sort(path)
+
+    assert json.loads(_sort_json(tmp_path).read_text())["sorted_on"] == {
+        "cube_host": "localhost:4123",
+        "tree": TREE,
+    }
+    err = capsys.readouterr().err
+    if why:
+        assert why in err and "localhost:4123" in err
+        assert not _verdicts_file(tmp_path).exists()
+    else:
+        assert "verdicts left as they are" not in err
+        assert _verdicts_file(tmp_path).is_file()
+
+
+def test_a_production_compare_after_a_run_on_another_host_recomposes(
+    tmp_path, capsys, monkeypatch, request
+):
+    request.getfixturevalue("fakes")
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    monkeypatch.setenv("CUBE_REST_URL", HAND_STARTED_URL)
+    assert cli.main(["compare", str(path), "--all"]) == 0
+    assert json.loads(_latest_run(tmp_path).read_text())["cube_host"] == (
+        "localhost:4000"
+    )
+    assert json.loads(_verdicts_file(tmp_path).read_text())["stale"] is False
+    monkeypatch.setenv("CUBE_REST_URL", PRODUCTION_URL)
+    capsys.readouterr()
+
+    # Nothing to compare, but the run must record production as its Cube.
+    assert cli.main(["compare", str(path)]) == 0
+
+    captured = capsys.readouterr()
+    assert (
+        "Composing run.json again to record the Cube it was checked against"
+        in captured.out
+    )
+    assert json.loads(_latest_run(tmp_path).read_text())["cube_host"] == "cube.test"
+    assert json.loads(_verdicts_file(tmp_path).read_text())["stale"] is True
+    assert "until `sort`" in captured.err
+
+
 def _local_main(monkeypatch, tree):
     """Commands from here on query a local server of main's Cube source: each
     Cube session serves `LOCAL_SOURCE`, which compare records, and main's

@@ -110,9 +110,9 @@ from it (the fix is `npm ci` there, the user's call), exports `origin/main`'s
 `node_modules/.bin/cubejs-server` (never `npx`) on a free port with login checks
 on and no inherited `CUBEJS_*` setting, and stops it and deletes the folder when
 the command ends or is sent SIGTERM or SIGHUP. Use `--local-main` on `sort` too:
-a `sort` of a `--local-main` run against any other Cube leaves verdicts as they
-are. After `main`'s `src/cube` changes, `compare --local-main` records the new
-tree even with nothing to compare. Leave `CUBE_REST_URL` out of the runner;
+a `sort` of a `--local-main` run against any other Cube refuses and writes
+nothing. After `main`'s `src/cube` changes, `compare --local-main` records the
+new tree even with nothing to compare. Leave `CUBE_REST_URL` out of the runner;
 `CUBE_API_SECRET` is not needed. BigQuery auth is the machine's Application
 Default Credentials. The runner still goes through the pytest secrets fixture,
 for Tableau. Spend is priced and capped as usual; rollups are never built, so a
@@ -406,7 +406,10 @@ every command of the check) for each `also_facts` table read in production.
    in the production marts dataset, and the run was against production Cube or a
    `--local-main` run whose recorded `cube_source.tree` equals
    `origin/main:src/cube` (a fetch runs at write time; otherwise the reason is
-   printed and verdicts stay as they are). A dev build (`--fact-dataset`,
+   printed and verdicts stay as they are). The `sort` must have run on the same
+   Cube as the compare (`sorted_on` in `sort.json`; a `--local-main` sort of
+   main's current tree also serves a production run), or every writer leaves the
+   verdicts as they are and names the Cube. A dev build (`--fact-dataset`,
    `--keep-also-fact`) or a hand-started local Cube (one not started by
    `--local-main`) neither writes it nor marks it stale. A run saved before
    verdict files existed does not record `also_facts`, so a file whose last run

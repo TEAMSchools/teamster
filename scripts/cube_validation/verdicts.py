@@ -394,6 +394,50 @@ SORT_ELSEWHERE = (
 )
 
 
+def sorted_elsewhere(
+    run: RunResult, loaded: dict, *, main_tree: Callable[[], str]
+) -> str:
+    """Why the sort `loaded` may not vouch for `run`, a run `not_production`
+    passed; empty when it may.
+
+    A sort's explanations, value checks and formula check query its own Cube,
+    and the formula check recomposes `run.json` through it, so a sort must
+    query a model the run's verdicts may vouch for (`sort.sort_run` records
+    it as `sorted_on`). A run against `main`'s Cube source needs a sort of
+    that same tree. A run against production Cube needs a sort against
+    production, or against a local server of `main`'s current `src/cube`
+    (`main_tree`, called only then). A sort that recorded no Cube came from
+    an older validator: production's sorts then were production's, a local
+    run's cannot be told apart.
+    """
+    on = loaded.get("sorted_on")
+    on = on if isinstance(on, dict) else None
+    if run.cube_source:
+        if on is None:
+            return "the sort records no Cube it queried; sort again with --local-main"
+        if on.get("tree") != run.cube_source["tree"]:
+            return SORT_ELSEWHERE
+        return ""
+    if on is None or on.get("cube_host") == PRODUCTION_CUBE_HOST:
+        return ""
+    host = on.get("cube_host") or "an unrecorded Cube"
+    if not on.get("tree"):
+        return (
+            f"this sort queried {host}, not production Cube; sort again against "
+            "production Cube or with --local-main"
+        )
+    try:
+        tree = main_tree()
+    except pipeline.Refusal as exc:
+        return f"main's src/cube could not be read: {exc}"
+    if tree != on["tree"]:
+        return (
+            f"this sort queried {host}, a local Cube of a src/cube main no "
+            "longer has; sort again against production Cube or with --local-main"
+        )
+    return ""
+
+
 def write(
     cfg: ViewConfig,
     cache_root: Path,
@@ -422,7 +466,9 @@ def write(
         the file as it is (`from_production`, `not_production`); so does a
         `sort` of a run against `main`'s Cube source whose own Cube served
         another tree or a deployed Cube (`SORT_ELSEWHERE`), since its
-        explanations and checks queried that Cube. A run with no usable sort
+        explanations and checks queried that Cube; and so does any write from
+        a sort whose recorded Cube may not vouch for the run
+        (`sorted_elsewhere`). A run with no usable sort
         (`sort.checked_sort` refuses) marks the old file stale (`mark_stale`),
         since the change that asked for the write may change its verdicts.
         Stderr says why.
@@ -431,9 +477,10 @@ def write(
     if not from_production(cfg, own):
         say_dev_build(cfg)
         return None
+    main_tree = main_tree_of(base)
     try:
         run, run_json = results.latest_run(cfg, cache_root)
-        if why := not_production(run, own, main_tree=main_tree_of(base)):
+        if why := not_production(run, own, main_tree=main_tree):
             say_not_production(cfg, why)
             return None
         if (
@@ -451,6 +498,11 @@ def write(
             f"{cfg.key}: verdicts not written: {exc}; " + UNTIL_SORT.format(what=what),
             file=sys.stderr,
         )
+        return None
+    # After the gate, so a sort too old to use still marks the file stale; a
+    # usable sort from the wrong Cube leaves it as it is.
+    if why := sorted_elsewhere(run, loaded, main_tree=main_tree):
+        say_not_production(cfg, why)
         return None
     target = path(cfg, base)
     checkpoints.write_text(target, dumps(build(cfg, run, loaded)))

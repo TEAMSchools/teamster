@@ -134,9 +134,10 @@ A verdict is a pass or fail for a Cube member. `sort`, `decide`,
 with the decisions. It holds member names, comparison ids and the decision calls
 only, never rows. It is written only from a production run, against production
 Cube and the production marts, or from a `--local-main` run (below) while
-`main`'s `src/cube` is unchanged. A trial build neither writes it nor changes
-it. A validation file whose last run predates verdict files needs a fresh
-production `compare` and `sort` before its verdicts can be written.
+`main`'s `src/cube` is unchanged. The `sort` must run on the same Cube as the
+`compare`, or verdicts are left as they are. A trial build neither writes it nor
+changes it. A validation file whose last run predates verdict files needs a
+fresh production `compare` and `sort` before its verdicts can be written.
 
 ### Running without Cube Cloud
 
@@ -160,8 +161,8 @@ written from a local run only while its `tree` equals `origin/main:src/cube`; a
 fetch runs at write time. Otherwise the reason is printed and verdicts are left
 as they are. After `main`'s `src/cube` changes, `compare --local-main` records
 the new tree even when no comparison needs comparing again. `sort` of a local
-run writes verdicts only when it runs with `--local-main` too, since it queries
-Cube again. `asana_sync.py --members` applies the same rule.
+run refuses unless it runs with `--local-main` too, on the same tree, since it
+queries Cube again. `asana_sync.py --members` applies the same rule.
 
 Not checked: that Cube Cloud deployed the validated commit. That is a follow-up
 to #6701, for when Cube Cloud access returns.
