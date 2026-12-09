@@ -3,23 +3,27 @@
 The validator's `--local-main` path serves `main`'s Cube project from a
 throwaway export, so the verdict reflects `main` and not the working tree.
 The export borrows `node_modules` from the main checkout, so the lockfile
-there must match `main`'s.
+there must match `main`'s, and so must what `npm ci` installed from it.
 """
 
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import io
+import json
 import os
 import secrets
 import shutil
 import signal
 import socket
 import subprocess
+import sys
 import tarfile
 import tempfile
+import threading
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +31,13 @@ from .pipeline import Refusal
 
 CUBE_DIR = "src/cube"
 BQ_PROJECT = "teamster-332318"
+SERVER_PACKAGE = "@cubejs-backend/server"
+SERVER_BIN = Path("node_modules/.bin/cubejs-server")
+# Settings the server reads from the process; inherited ones could serve
+# another model (`CUBEJS_SCHEMA_PATH`) or open other ports, so none pass.
+CUBE_SETTING_PREFIXES = ("CUBEJS_", "CUBESTORE_")
+CUBE_SETTING_NAMES = ("PORT",)
+PR_SET_PDEATHSIG = 1
 
 
 @dataclass(frozen=True)
@@ -134,31 +145,62 @@ def main_checkout(repo: Path) -> Path:
     return Path(common).parent
 
 
+def _versions(lock: dict, names: list[str]) -> dict[str, str | None]:
+    packages = lock.get("packages") or {}
+    return {n: (packages.get(f"node_modules/{n}") or {}).get("version") for n in names}
+
+
 def check_lockfile(repo: Path) -> None:
-    """Refuse unless the main checkout's lockfile is `origin/main`'s.
+    """Refuse unless the main checkout's lockfile is `origin/main`'s, and its
+    `node_modules` holds the versions that lockfile pins.
+
+    The installed versions are read from npm's record of what it installed
+    (`node_modules/.package-lock.json`), for `@cubejs-backend/server` and every
+    other direct dependency of `src/cube`: a matching lockfile proves nothing
+    about a `node_modules` installed before it changed.
 
     Raises:
-        Refusal: The lockfile is missing or differs, so borrowed
-            `node_modules` may not fit.
+        Refusal: The lockfile is missing or differs, or `node_modules` was not
+            installed from it, so borrowed `node_modules` may not fit.
     """
-    lock = main_checkout(repo) / CUBE_DIR / "package-lock.json"
+    cube = main_checkout(repo) / CUBE_DIR
+    lock = cube / "package-lock.json"
+    fix = "update the main checkout and run `npm ci` in src/cube"
     if not lock.is_file():
-        raise Refusal(
-            f"{lock} is missing; update the main checkout and run `npm ci` in src/cube"
-        )
+        raise Refusal(f"{lock} is missing; {fix}")
     want = _rev(repo, f"origin/main:{CUBE_DIR}/package-lock.json")
     have = _git(repo, "hash-object", str(lock)).stdout.strip()
     if have != want:
+        raise Refusal(f"{lock} differs from origin/main's package-lock.json; {fix}")
+
+    installed = cube / "node_modules" / ".package-lock.json"
+    try:
+        pinned = json.loads(lock.read_text())
+        found = json.loads(installed.read_text())
+    except (OSError, ValueError) as e:
+        raise Refusal(f"cannot read {installed} ({e}); run `npm ci` in {cube}") from e
+    root: dict = (pinned.get("packages") or {}).get("") or {}
+    direct: list[str] = [str(n) for n in root.get("dependencies") or {}]
+    names = sorted({SERVER_PACKAGE, *direct})
+    want_versions = _versions(pinned, names)
+    if want_versions[SERVER_PACKAGE] is None:
+        raise Refusal(f"{lock} pins no {SERVER_PACKAGE}; {fix}")
+    have_versions = _versions(found, names)
+    if differ := [n for n in names if have_versions[n] != want_versions[n]]:
         raise Refusal(
-            f"{lock} differs from origin/main's package-lock.json; "
-            "update the main checkout and run `npm ci` in src/cube"
+            f"{cube / 'node_modules'} was not installed from origin/main's "
+            f"package-lock.json ({', '.join(differ)}); run `npm ci` in {cube}"
         )
 
 
-def export(repo: Path, source: Source, cache_root: Path) -> Path:
-    """Extract `source`'s `src/cube` into the cache and link `node_modules`.
+@contextlib.contextmanager
+def export(repo: Path, source: Source, cache_root: Path) -> Generator[Path, None, None]:
+    """Extract `source`'s `src/cube` into a new directory under the cache for
+    the length of the block, and link `node_modules`.
 
-    The directory is keyed by tree hash and reused when present.
+    Exported again for every command and removed after it: a directory kept
+    between commands could be edited and then served under `main`'s tree.
+    Only the link to `node_modules` is removed, never what it points to.
 
     Raises:
         Refusal: The main checkout has no `node_modules`, or git could not
@@ -168,27 +210,24 @@ def export(repo: Path, source: Source, cache_root: Path) -> Path:
     if not modules.is_dir():
         raise Refusal(f"{modules} is missing; run `npm ci` in {modules.parent}")
 
-    dest = cache_root / "local-main" / source.tree
-    if not dest.exists():
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = Path(tempfile.mkdtemp(prefix=".export-", dir=dest.parent))
-        try:
-            archive = _git(
-                repo, "archive", "--format=tar", source.commit, CUBE_DIR, text=False
-            ).stdout
-            prefix = f"{CUBE_DIR}/"
-            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-                for member in tar.getmembers():
-                    if not member.name.startswith(prefix):
-                        continue
-                    member.name = member.name[len(prefix) :]
-                    tar.extract(member, tmp, filter="data")
-            (tmp / "node_modules").symlink_to(modules)
-            tmp.rename(dest)
-        except BaseException:
-            shutil.rmtree(tmp, ignore_errors=True)
-            raise
-    return dest
+    parent = cache_root / "local-main"
+    parent.mkdir(parents=True, exist_ok=True)
+    dest = Path(tempfile.mkdtemp(prefix=f"{source.tree[:12]}-", dir=parent))
+    try:
+        archive = _git(
+            repo, "archive", "--format=tar", source.commit, CUBE_DIR, text=False
+        ).stdout
+        prefix = f"{CUBE_DIR}/"
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            for member in tar.getmembers():
+                if not member.name.startswith(prefix):
+                    continue
+                member.name = member.name[len(prefix) :]
+                tar.extract(member, dest, filter="data")
+        (dest / "node_modules").symlink_to(modules)
+        yield dest
+    finally:
+        shutil.rmtree(dest, ignore_errors=True)
 
 
 @dataclass(frozen=True)
@@ -222,6 +261,81 @@ def _stop(proc, grace_s: float = 10.0) -> None:
         pass
 
 
+def _load_prctl():
+    """libc's `prctl`, or None off Linux or where it cannot be loaded."""
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        return ctypes.CDLL(None, use_errno=True).prctl
+    except (OSError, AttributeError):
+        return None
+
+
+_PRCTL = _load_prctl()
+
+
+def _detacher(parent: int) -> Callable[[], None]:
+    """The `preexec_fn` that puts the server in its own session and, on Linux,
+    has the kernel send it SIGTERM when the validator dies, however it dies.
+
+    It runs in the child between fork and exec, so libc is loaded beforehand,
+    in the parent (`_PRCTL`).
+    """
+
+    def detach() -> None:
+        os.setsid()
+        if _PRCTL is not None:
+            _PRCTL(PR_SET_PDEATHSIG, signal.SIGTERM)
+            # The validator died before the request took hold.
+            if os.getppid() != parent:
+                os._exit(1)
+
+    return detach
+
+
+def _server_settings() -> dict[str, str]:
+    """The validator's process settings without any Cube setting."""
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if not (k.startswith(CUBE_SETTING_PREFIXES) or k in CUBE_SETTING_NAMES)
+    }
+
+
+@contextlib.contextmanager
+def _signals_stop_the_block() -> Generator[Callable[[], None], None, None]:
+    """Turn SIGTERM and SIGHUP into `SystemExit` for the length of the block,
+    so the block's `finally` stops the server instead of Python exiting past
+    it; the previous handlers come back after.
+
+    Yields the call that makes later signals wait, for the cleanup itself.
+    Python sets signal handlers only from the main thread; elsewhere none is
+    installed, and the kernel's parent-death signal is left to stop the
+    server.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield lambda: None
+        return
+    stopping = False
+
+    def handle(signum, frame):
+        if not stopping:
+            raise SystemExit(128 + signum)
+
+    def hold() -> None:
+        nonlocal stopping
+        stopping = True
+
+    previous = {
+        sig: signal.signal(sig, handle) for sig in (signal.SIGTERM, signal.SIGHUP)
+    }
+    try:
+        yield hold
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
 @contextlib.contextmanager
 def serve(
     export_dir: Path,
@@ -231,15 +345,24 @@ def serve(
     timeout_s: float = 180.0,
     poll_s: float = 0.5,
 ) -> Generator[LocalCube, None, None]:
-    """Run `cubejs-server` on `export_dir` for the length of the block.
+    """Run the export's own `cubejs-server` for the length of the block.
 
+    The server is exec'd from the borrowed `node_modules`, never through
+    `npx`, so nothing is fetched from the registry. It inherits no Cube
+    setting from the validator (`_server_settings`), only the ones set here.
     Production mode with no Cube Store installed spawns none, so only the API
-    port needs to be free. The server runs in its own process group, and that
-    group alone is stopped on exit.
+    port needs to be free. The server runs in its own session, and that
+    group alone is stopped on exit, an exit on SIGTERM or SIGHUP included.
 
     Raises:
-        Refusal: The server exited, or did not listen within `timeout_s`.
+        Refusal: The export has no `cubejs-server`, or the server exited or
+            did not listen within `timeout_s`.
     """
+    server = export_dir / SERVER_BIN
+    if not server.is_file():
+        raise Refusal(
+            f"{server} is missing; run `npm ci` in src/cube of the main checkout"
+        )
     port = _free_port()
     secret = secrets.token_hex(32)
     settings = {
@@ -254,32 +377,39 @@ def serve(
         "PORT": str(port),
     }
     log = export_dir.parent / f"{source.tree}-{port}.log"
-    with log.open("w") as out:
-        proc = popen(
-            ["npx", "cubejs-server"],
-            cwd=export_dir,
-            env={**os.environ, **settings},
-            stdout=out,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-    try:
-        needle = f"is listening on {port}"
-        deadline = time.monotonic() + timeout_s
-        while needle not in log.read_text(errors="replace"):
-            if proc.poll() is not None:
-                raise Refusal(
-                    f"cubejs-server exited ({proc.poll()}) before listening; "
-                    f"log {log}:\n{_log_tail(log)}"
+    with _signals_stop_the_block() as hold:
+        proc = None
+        try:
+            with log.open("w") as out:
+                proc = popen(
+                    [str(server)],
+                    cwd=export_dir,
+                    env={**_server_settings(), **settings},
+                    stdout=out,
+                    stderr=subprocess.STDOUT,
+                    preexec_fn=_detacher(os.getpid()),
                 )
-            if time.monotonic() >= deadline:
-                raise Refusal(
-                    f"cubejs-server not listening after {timeout_s:.0f}s; "
-                    f"log {log}:\n{_log_tail(log)}"
-                )
-            time.sleep(poll_s)
-        yield LocalCube(
-            url=f"http://localhost:{port}/cubejs-api/v1", secret=secret, source=source
-        )
-    finally:
-        _stop(proc)
+            needle = f"is listening on {port}"
+            deadline = time.monotonic() + timeout_s
+            while needle not in log.read_text(errors="replace"):
+                if proc.poll() is not None:
+                    raise Refusal(
+                        f"cubejs-server exited ({proc.poll()}) before listening; "
+                        f"log {log}:\n{_log_tail(log)}"
+                    )
+                if time.monotonic() >= deadline:
+                    raise Refusal(
+                        f"cubejs-server not listening after {timeout_s:.0f}s; "
+                        f"log {log}:\n{_log_tail(log)}"
+                    )
+                time.sleep(poll_s)
+            yield LocalCube(
+                url=f"http://localhost:{port}/cubejs-api/v1",
+                secret=secret,
+                source=source,
+            )
+        finally:
+            # A second signal waits until the group is stopped.
+            hold()
+            if proc is not None:
+                _stop(proc)

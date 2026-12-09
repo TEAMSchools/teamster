@@ -7651,12 +7651,16 @@ def fakes_local(fakes, monkeypatch, tmp_path):
     monkeypatch.setattr(cli.local_main, "serve", serve)
     monkeypatch.setattr(cli.local_main, "repo_root", lambda path: tmp_path)
     monkeypatch.setattr(cli.local_main, "check_lockfile", lambda repo: None)
+    fakes.source = LOCAL_SOURCE
     monkeypatch.setattr(
-        cli.local_main, "main_source", lambda repo, fetch=True: LOCAL_SOURCE
+        cli.local_main, "main_source", lambda repo, fetch=True: fakes.source
     )
-    monkeypatch.setattr(
-        cli.local_main, "export", lambda repo, source, root: tmp_path / "export"
-    )
+
+    @contextlib.contextmanager
+    def export(repo, source, root):
+        yield tmp_path / "export"
+
+    monkeypatch.setattr(cli.local_main, "export", export)
     monkeypatch.delenv("CUBE_REST_URL")
     monkeypatch.delenv("CUBE_API_SECRET")
     return fakes

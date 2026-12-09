@@ -193,8 +193,10 @@ def _local_main_session(
     # Fetch first, so the lockfile is checked against the commit exported.
     source = local_main.main_source(repo)
     local_main.check_lockfile(repo)
-    export_dir = local_main.export(repo, source, cache_root())
-    with local_main.serve(export_dir, source) as server:
+    with (
+        local_main.export(repo, source, cache_root()) as export_dir,
+        local_main.serve(export_dir, source) as server,
+    ):
         yield (
             make_cube(server.url, server.secret, email),
             _host(server.url),

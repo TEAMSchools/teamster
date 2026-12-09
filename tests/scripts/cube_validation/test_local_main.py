@@ -1,12 +1,32 @@
+import json
+import os
 import shutil
+import signal
 import socket
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
 
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
 from cube_validation import local_main, pipeline
+
+SERVER = "node_modules/@cubejs-backend/server"
+DRIVER = "node_modules/@cubejs-backend/bigquery-driver"
+LOCK = {
+    "lockfileVersion": 3,
+    "packages": {
+        "": {
+            "dependencies": {
+                "@cubejs-backend/bigquery-driver": "^1.8.37",
+                "@cubejs-backend/server": "^1.8.37",
+            }
+        },
+        SERVER: {"version": "1.8.37"},
+        DRIVER: {"version": "1.8.37"},
+    },
+}
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -16,6 +36,14 @@ def _git(repo: Path, *args: str) -> str:
         capture_output=True,
         text=True,
     ).stdout.strip()
+
+
+def _installed(repo: Path, lock: dict) -> None:
+    """Write npm's record of what `npm ci` installed from `lock`."""
+    packages = {k: v for k, v in lock["packages"].items() if k}
+    (repo / "src/cube/node_modules/.package-lock.json").write_text(
+        json.dumps({"lockfileVersion": 3, "packages": packages})
+    )
 
 
 @pytest.fixture
@@ -36,13 +64,14 @@ def repo(tmp_path):
     cube = clone / "src/cube"
     (cube / "model/views").mkdir(parents=True)
     (cube / "cube.js").write_text("module.exports = {};")
-    (cube / "package-lock.json").write_text('{"lockfileVersion": 3}')
+    (cube / "package-lock.json").write_text(json.dumps(LOCK))
     (cube / "model/views/v.yml").write_text("views: []")
     _git(clone, "add", "src/cube")
     _git(clone, "commit", "-m", "init")
     _git(clone, "push", "origin", "main")
     (cube / "node_modules").mkdir()
     (cube / "node_modules/.keep").write_text("")
+    _installed(clone, LOCK)
     return clone
 
 
@@ -68,23 +97,78 @@ def test_check_lockfile_passes_when_matching(repo):
     local_main.check_lockfile(repo)
 
 
+def test_check_lockfile_refuses_node_modules_installed_from_another_lockfile(repo):
+    older = json.loads(json.dumps(LOCK))
+    older["packages"][SERVER]["version"] = "1.8.36"
+    _installed(repo, older)
+    with pytest.raises(pipeline.Refusal, match="npm ci") as caught:
+        local_main.check_lockfile(repo)
+    assert "@cubejs-backend/server" in str(caught.value)
+
+
+def test_check_lockfile_refuses_a_direct_dependency_installed_at_another_version(
+    repo,
+):
+    older = json.loads(json.dumps(LOCK))
+    older["packages"][DRIVER]["version"] = "1.8.36"
+    _installed(repo, older)
+    with pytest.raises(pipeline.Refusal, match="bigquery-driver"):
+        local_main.check_lockfile(repo)
+
+
+def test_check_lockfile_refuses_without_npms_install_record(repo):
+    (repo / "src/cube/node_modules/.package-lock.json").unlink()
+    with pytest.raises(pipeline.Refusal, match="npm ci"):
+        local_main.check_lockfile(repo)
+
+
+def test_check_lockfile_refuses_a_lockfile_pinning_no_server(repo):
+    lock = {"lockfileVersion": 3, "packages": {"": {}}}
+    (repo / "src/cube/package-lock.json").write_text(json.dumps(lock))
+    _git(repo, "commit", "-qam", "no server")
+    _git(repo, "push", "-q", "origin", "main")
+    with pytest.raises(pipeline.Refusal, match="pins no @cubejs-backend/server"):
+        local_main.check_lockfile(repo)
+
+
 def test_export_writes_main_tree_and_links_node_modules(repo, tmp_path):
     s = local_main.main_source(repo)
-    d = local_main.export(repo, s, tmp_path / "cache")
-    assert (d / "model/views/v.yml").is_file()
-    assert (d / "node_modules").resolve() == (repo / "src/cube/node_modules").resolve()
+    with local_main.export(repo, s, tmp_path / "cache") as d:
+        assert (d / "model/views/v.yml").is_file()
+        modules = (repo / "src/cube/node_modules").resolve()
+        assert (d / "node_modules").resolve() == modules
+
+
+def test_export_is_removed_after_the_block_leaving_node_modules(repo, tmp_path):
+    s = local_main.main_source(repo)
+    with local_main.export(repo, s, tmp_path / "cache") as d:
+        pass
+    assert not d.exists()
+    assert (repo / "src/cube/node_modules/.keep").is_file()
+
+
+def test_export_is_fresh_for_every_command(repo, tmp_path):
+    s = local_main.main_source(repo)
+    with local_main.export(repo, s, tmp_path / "cache") as first:
+        (first / "model/views/v.yml").write_text("edited in the cache")
+        with local_main.export(repo, s, tmp_path / "cache") as second:
+            assert second != first
+            assert (second / "model/views/v.yml").read_text() == "views: []"
 
 
 def test_export_ignores_uncommitted_edits(repo, tmp_path):
     (repo / "src/cube/model/views/v.yml").write_text("dirty")
-    d = local_main.export(repo, local_main.main_source(repo), tmp_path / "cache")
-    assert (d / "model/views/v.yml").read_text() != "dirty"
+    s = local_main.main_source(repo)
+    with local_main.export(repo, s, tmp_path / "cache") as d:
+        assert (d / "model/views/v.yml").read_text() != "dirty"
 
 
 def test_export_refuses_without_node_modules(repo, tmp_path):
     shutil.rmtree(repo / "src/cube/node_modules")
+    s = local_main.main_source(repo)
     with pytest.raises(pipeline.Refusal, match="npm ci"):
-        local_main.export(repo, local_main.main_source(repo), tmp_path / "cache")
+        with local_main.export(repo, s, tmp_path / "cache"):
+            pass
 
 
 def test_source_json_round_trip():
@@ -110,8 +194,9 @@ def test_check_lockfile_refuses_without_a_lockfile(repo):
 def test_export_refuses_a_commit_git_cannot_archive(repo, tmp_path):
     bogus = local_main.Source(commit="f" * 40, tree="e" * 40)
     with pytest.raises(pipeline.Refusal, match="git archive"):
-        local_main.export(repo, bogus, tmp_path / "cache")
-    assert not (tmp_path / "cache" / "local-main" / bogus.tree).exists()
+        with local_main.export(repo, bogus, tmp_path / "cache"):
+            pass
+    assert not list((tmp_path / "cache" / "local-main").iterdir())
 
 
 def test_a_missing_git_refuses(repo, monkeypatch):
@@ -140,9 +225,9 @@ class FakePopen:
         self.returncode = returncode
         self.pid = 424242
 
-    def __call__(self, args, *, cwd, env, stdout, stderr, start_new_session):
+    def __call__(self, args, *, cwd, env, stdout, stderr, preexec_fn):
         self.args, self.cwd, self.env = args, cwd, env
-        self.start_new_session = start_new_session
+        self.preexec_fn = preexec_fn
         for line in self.lines:
             stdout.write(line.format(port=env["PORT"]) + "\n")
         stdout.flush()
@@ -160,6 +245,16 @@ def source():
     return local_main.Source(commit="c" * 40, tree="t" * 40)
 
 
+@pytest.fixture
+def export_dir(tmp_path):
+    """An export whose borrowed `node_modules` holds the server's bin."""
+    d = tmp_path / "export"
+    server = d / local_main.SERVER_BIN
+    server.parent.mkdir(parents=True)
+    server.write_text("#!/bin/sh\n")
+    return d
+
+
 @pytest.fixture(autouse=True)
 def killed(monkeypatch):
     """Never signal a real process group from a unit test."""
@@ -168,9 +263,16 @@ def killed(monkeypatch):
     return calls
 
 
-def test_serve_starts_with_settings_and_yields_url(tmp_path, source):
+HANDLED = (signal.SIGTERM, signal.SIGHUP)
+
+
+def _handlers():
+    return {s: signal.getsignal(s) for s in HANDLED}
+
+
+def test_serve_starts_with_settings_and_yields_url(export_dir, source):
     fake = FakePopen(lines=["Cube API server (1.8.37) is listening on {port}"])
-    with local_main.serve(tmp_path, source, popen=fake) as cube:
+    with local_main.serve(export_dir, source, popen=fake) as cube:
         assert cube.url == f"http://localhost:{fake.env['PORT']}/cubejs-api/v1"
         assert fake.env["CUBEJS_API_SECRET"] == cube.secret and len(cube.secret) == 64
         assert fake.env["CUBEJS_DB_TYPE"] == "bigquery"
@@ -180,42 +282,136 @@ def test_serve_starts_with_settings_and_yields_url(tmp_path, source):
         assert fake.env["CUBEJS_REFRESH_WORKER"] == "false"
         assert fake.env["CUBEJS_CACHE_AND_QUEUE_DRIVER"] == "memory"
         assert "CUBEJS_PG_SQL_PORT" not in fake.env
-        assert fake.args == ["npx", "cubejs-server"]
-        assert fake.cwd == tmp_path
-        assert fake.start_new_session is True
+        assert fake.cwd == export_dir
+        assert callable(fake.preexec_fn)
         assert cube.source == source
 
 
-def test_serve_picks_free_ports(tmp_path, source):
+def test_serve_execs_the_exports_own_server_never_npx(export_dir, source):
+    fake = FakePopen(lines=["is listening on {port}"])
+    with local_main.serve(export_dir, source, popen=fake):
+        assert fake.args == [str(export_dir / "node_modules/.bin/cubejs-server")]
+        assert "npx" not in " ".join(fake.args)
+
+
+def test_serve_refuses_naming_npm_ci_without_the_server_bin(tmp_path, source):
+    fake = FakePopen(lines=["is listening on {port}"])
+    with pytest.raises(pipeline.Refusal, match="npm ci") as caught:
+        with local_main.serve(tmp_path / "export", source, popen=fake):
+            pass
+    assert "\n" not in str(caught.value)
+    assert not hasattr(fake, "args")
+
+
+def test_serve_drops_inherited_cube_settings(export_dir, source, monkeypatch):
+    monkeypatch.setenv("CUBEJS_SCHEMA_PATH", "/elsewhere/model")
+    monkeypatch.setenv("CUBEJS_PG_SQL_PORT", "15432")
+    monkeypatch.setenv("CUBESTORE_PORT", "3030")
+    monkeypatch.setenv("PORT", "4000")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "kept")
+    fake = FakePopen(lines=["is listening on {port}"])
+    with local_main.serve(export_dir, source, popen=fake):
+        assert "CUBEJS_SCHEMA_PATH" not in fake.env
+        assert "CUBEJS_PG_SQL_PORT" not in fake.env
+        assert "CUBESTORE_PORT" not in fake.env
+        assert fake.env["PORT"] != "4000"
+        assert fake.env["GOOGLE_CLOUD_PROJECT"] == "kept"
+        assert fake.env["PATH"] == os.environ["PATH"]
+        assert fake.env["HOME"] == os.environ["HOME"]
+
+
+def test_serve_picks_free_ports(export_dir, source):
     held = socket.socket()
     held.bind(("127.0.0.1", 0))
     held.listen()
     fake = FakePopen(lines=["is listening on {port}"])
-    with local_main.serve(tmp_path, source, popen=fake):
+    with local_main.serve(export_dir, source, popen=fake):
         assert int(fake.env["PORT"]) != held.getsockname()[1]
         # production mode with no Cube Store installed spawns none
         assert not [k for k in fake.env if k.startswith("CUBESTORE")]
     held.close()
 
 
-def test_serve_stops_group_when_body_raises(tmp_path, source, killed):
+def test_serve_stops_group_when_body_raises(export_dir, source, killed):
     fake = FakePopen(lines=["is listening on {port}"])
     with pytest.raises(RuntimeError):
-        with local_main.serve(tmp_path, source, popen=fake):
+        with local_main.serve(export_dir, source, popen=fake):
             raise RuntimeError
     assert killed == [fake.pid]
 
 
-def test_serve_refuses_with_log_tail_on_timeout(tmp_path, source, killed):
+@pytest.mark.parametrize("sig", HANDLED)
+def test_a_signal_stops_the_group_and_restores_handlers(
+    export_dir, source, killed, sig
+):
+    before = _handlers()
+    fake = FakePopen(lines=["is listening on {port}"])
+    with pytest.raises(SystemExit) as caught:
+        with local_main.serve(export_dir, source, popen=fake):
+            # Installed, or the signal below would end the test process.
+            assert signal.getsignal(sig) is not before[sig]
+            signal.raise_signal(sig)
+            pytest.fail("the signal did not stop the block")
+    assert caught.value.code == 128 + sig
+    assert killed == [fake.pid]
+    assert _handlers() == before
+
+
+def test_handlers_are_restored_after_a_normal_block(export_dir, source):
+    before = _handlers()
+    fake = FakePopen(lines=["is listening on {port}"])
+    with local_main.serve(export_dir, source, popen=fake):
+        assert signal.getsignal(signal.SIGTERM) is not before[signal.SIGTERM]
+    assert _handlers() == before
+
+
+def test_serve_off_the_main_thread_installs_no_handler(export_dir, source, killed):
+    before = signal.getsignal(signal.SIGTERM)
+    seen = []
+
+    def run():
+        fake = FakePopen(lines=["is listening on {port}"])
+        with local_main.serve(export_dir, source, popen=fake):
+            seen.append(signal.getsignal(signal.SIGTERM))
+
+    t = threading.Thread(target=run)
+    t.start()
+    t.join()
+    assert seen == [before]
+    assert killed == [424242]
+
+
+def test_the_detacher_starts_a_session_and_asks_for_the_parent_death_signal(
+    monkeypatch,
+):
+    calls = []
+    monkeypatch.setattr(local_main.os, "setsid", lambda: calls.append("setsid"))
+    monkeypatch.setattr(local_main, "_PRCTL", lambda *a: calls.append(a))
+    local_main._detacher(os.getppid())()
+    assert calls == ["setsid", (local_main.PR_SET_PDEATHSIG, signal.SIGTERM)]
+
+
+def test_the_detacher_exits_when_the_validator_is_already_gone(monkeypatch):
+    exits = []
+    monkeypatch.setattr(local_main.os, "setsid", lambda: None)
+    monkeypatch.setattr(local_main, "_PRCTL", lambda *a: 0)
+    monkeypatch.setattr(local_main.os, "_exit", exits.append)
+    local_main._detacher(os.getppid() + 1)()
+    assert exits == [1]
+
+
+def test_serve_refuses_with_log_tail_on_timeout(export_dir, source, killed):
     fake = FakePopen(lines=["Error: cannot connect"])
     with pytest.raises(pipeline.Refusal, match="cannot connect"):
-        with local_main.serve(tmp_path, source, popen=fake, timeout_s=0.2, poll_s=0.05):
+        with local_main.serve(
+            export_dir, source, popen=fake, timeout_s=0.2, poll_s=0.05
+        ):
             pass
     assert killed == [fake.pid]
 
 
-def test_serve_refuses_when_server_exits_early(tmp_path, source):
+def test_serve_refuses_when_server_exits_early(export_dir, source):
     fake = FakePopen(lines=["boom"], returncode=1)
     with pytest.raises(pipeline.Refusal, match="exited"):
-        with local_main.serve(tmp_path, source, popen=fake, timeout_s=5):
+        with local_main.serve(export_dir, source, popen=fake, timeout_s=5):
             pass
