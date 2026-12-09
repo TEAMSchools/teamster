@@ -154,7 +154,7 @@ def served_tree(repo: Path, commit: str) -> str:
     return served_fingerprint(listing)
 
 
-def main_source(repo: Path, *, fetch: bool = True) -> Source:
+def main_source(repo: Path) -> Source:
     """The commit of `origin/main`, fetched first, and the fingerprint of
     what the Cube server reads in its `src/cube` (`served_tree`).
 
@@ -162,24 +162,23 @@ def main_source(repo: Path, *, fetch: bool = True) -> Source:
         Refusal: The fetch failed, or `origin/main` has no `src/cube` file
             the server reads.
     """
-    if fetch:
-        try:
-            _git(repo, "fetch", "origin", "main")
-        except _GitFailed as e:
-            raise Refusal(
-                f"git fetch origin main failed: {e.reason}; "
-                "local-main needs a current origin/main"
-            ) from e
+    try:
+        _git(repo, "fetch", "origin", "main")
+    except _GitFailed as e:
+        raise Refusal(
+            f"git fetch origin main failed: {e.reason}; "
+            "local-main needs a current origin/main"
+        ) from e
     commit = _rev(repo, "origin/main")
     if not (tree := served_tree(repo, commit)):
         raise Refusal(f"origin/main:{CUBE_DIR} holds no file the Cube server reads")
     return Source(commit=commit, tree=tree)
 
 
-def main_tree(repo: Path, *, fetch: bool = True) -> str:
+def main_tree(repo: Path) -> str:
     """The fingerprint of what the Cube server reads in `origin/main`'s
     `src/cube` (`served_tree`)."""
-    return main_source(repo, fetch=fetch).tree
+    return main_source(repo).tree
 
 
 def repo_root(path: Path) -> Path:

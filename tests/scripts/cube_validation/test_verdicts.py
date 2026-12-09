@@ -1001,7 +1001,7 @@ def _local_main(monkeypatch, tree):
     monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4123/cubejs-api/v1")
     repos = []
 
-    def main_tree(repo, *, fetch=True):
+    def main_tree(repo):
         repos.append(Path(repo).resolve())
         if isinstance(tree, Exception):
             raise tree

@@ -7652,9 +7652,7 @@ def fakes_local(fakes, monkeypatch, tmp_path):
     monkeypatch.setattr(cli.local_main, "repo_root", lambda path: tmp_path)
     monkeypatch.setattr(cli.local_main, "check_lockfile", lambda repo: None)
     fakes.source = LOCAL_SOURCE
-    monkeypatch.setattr(
-        cli.local_main, "main_source", lambda repo, fetch=True: fakes.source
-    )
+    monkeypatch.setattr(cli.local_main, "main_source", lambda repo: fakes.source)
 
     @contextlib.contextmanager
     def export(repo, source, root):

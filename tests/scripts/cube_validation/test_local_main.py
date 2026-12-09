@@ -302,7 +302,7 @@ def test_a_missing_git_refuses(repo, monkeypatch):
 
     monkeypatch.setattr(local_main.subprocess, "run", no_git)
     with pytest.raises(pipeline.Refusal, match="git"):
-        local_main.main_source(repo, fetch=False)
+        local_main.main_source(repo)
 
 
 def test_a_git_refusal_is_one_line(repo):
