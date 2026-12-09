@@ -1,0 +1,125 @@
+# Cube validator: verdicts from a local Cube serving main
+
+Refs #6701.
+
+## Why
+
+The validator writes verdicts only from runs against production Cube Cloud
+(`verdicts.not_production`, and `asana_sync.py --members` for `members.json`).
+The check exists so a verdict never vouches for a model that isn't merged, and
+it uses Cube Cloud's host as its proof. Cube Cloud's API is on hold after a
+security incident, so no validation (DDI, Literacy, STAT) can write verdicts.
+
+What the check needs to prove is that the queried model is `main`'s. The
+validator can prove that itself if it starts the server from `main`'s code and
+records what it served.
+
+## Goals
+
+- A validator command run with `--local-main` starts its own Cube server from
+  `origin/main`'s `src/cube`, uses it, and stops it.
+- Its run records which code it served. Verdicts are written from that run when
+  the recorded code is still `main`'s.
+- BigQuery spend stays priced and capped exactly as today.
+
+## Non-goals
+
+- Checking that Cube Cloud deployed the validated commit. That needs Cloud's
+  API: a follow-up issue, filed when the keys return, compares Cloud's and the
+  local server's compiled SQL fingerprints for each comparison.
+- Making local the default. Cube Cloud stays the default route.
+- Testing row-level security or emulation. The validator signs as one
+  network-grant email, as today.
+
+## Anti-goals
+
+- A verdict from a model that is not on `main`: a hand-started server, a dirty
+  tree, or a branch.
+- Any BigQuery query the dry-run pricing does not see.
+- Stopping another session's Cube server. The command stops only the process it
+  started.
+
+## Approaches
+
+- **A. Each command starts and stops its own server (picked).** The validator
+  always knows what it queried, and nothing outlives the command. Cost: each
+  command pays server start and first-query compile, about a minute.
+- **B. A `serve-main` command starts a shared server and writes a manifest.**
+  One start per session, but a dead server, a leftover manifest or a reused port
+  can break the proof between commands.
+- **C. Cube hashes its own model and publishes it through `/meta`.** Would also
+  give Cloud the check later, but adds to the production model, and Cube may not
+  let model code read files at compile time. Too risky for a stopgap.
+
+## Design
+
+### The flag
+
+`--local-main` on every command that builds a Cube client: `members`, `compare`,
+`sort`, `explain`, `find-field`, `rebuild-sheet`. With it, the command needs
+neither `CUBE_REST_URL` nor `CUBE_API_SECRET`. Without it, nothing changes.
+
+### Starting the server
+
+1. `git fetch origin main`, then read `commit = origin/main` and
+   `tree = origin/main:src/cube` (`git rev-parse`).
+2. Refuse unless the main checkout's `src/cube/package-lock.json` matches
+   `origin/main`'s blob: the export borrows that checkout's `node_modules`, so a
+   lagging lockfile would run another Cube version.
+3. Export `origin/main`'s `src/cube` with `git archive` into the validator's
+   cache, keyed by `tree`, and symlink `node_modules` to the main checkout's.
+4. Start `npx cubejs-server` in the export on a free port, with:
+   `CUBEJS_DB_TYPE=bigquery`, `CUBEJS_DB_BQ_PROJECT_ID=teamster-332318`, a
+   secret made in-process for this command, login checks on
+   (`NODE_ENV=production`, `CUBEJS_DEV_MODE=false`), and
+   `CUBEJS_REFRESH_WORKER=false`. BigQuery auth is the machine's Application
+   Default Credentials. No SQL API port.
+5. Wait for the listening line in its log (with a timeout that refuses and
+   prints the log's tail), point the Cube client at it, and stop the process on
+   exit, success or not.
+
+### Recording what it served
+
+The run (`run.json`) and `members.json` record `cube_source: {commit, tree}`
+beside `cube_host`. Only the `--local-main` path writes `cube_source`. A run
+against a hand-started local server has none.
+
+### The verdict rule
+
+`not_production` accepts a run when either:
+
+- `cube_host` is `PRODUCTION_CUBE_HOST`, as today, or
+- `cube_source` is present and its `tree` equals `origin/main:src/cube` at the
+  time of writing, after a fetch.
+
+Otherwise it refuses, naming the reason: no recorded source, or `main`'s
+`src/cube` changed since the run (compare again with `--local-main`). The fact
+check (`from_production`) is unchanged.
+
+`asana_sync.py --members` applies the same rule to `members.json`. Both copies
+of `PRODUCTION_CUBE_HOST` stay, and the test that holds them equal stays.
+
+### Spend
+
+Unchanged. Comparisons compile through `/sql`, which runs nothing in BigQuery.
+The validator dry-runs every query and every `priced_load` before running it,
+and refuses a comparison Cube would answer from a pre-aggregation before
+anything loads, so the local server never builds a rollup.
+
+## Left to the builder
+
+- Port choice, timeouts, export cleanup and the cache layout.
+- Whether login-checks-on starts cleanly locally with no external Cube Store.
+  Spike this first. If it doesn't, fall back to developer mode and say so in the
+  run's output.
+- Docs: the `cube-validation` skill's _Running a command_ and
+  `docs/guides/cube-validation.md`.
+
+## Done when
+
+- `compare --local-main`, then `sort --local-main`, writes verdicts for a
+  validation file.
+- A run against a hand-started local server, or one whose recorded tree no
+  longer matches `main`, is refused with its reason.
+- A lockfile mismatch refuses before any server starts.
+- Tests cover the 3 refusals and the accepted case. The server start is mocked.
