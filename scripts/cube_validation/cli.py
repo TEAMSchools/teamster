@@ -24,6 +24,7 @@ import urllib.parse
 # trunk-ignore(bandit/B405): only ParseError is used; the workbook is parsed in builder
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
+from contextlib import AbstractContextManager
 from datetime import datetime
 from pathlib import Path
 
@@ -37,6 +38,7 @@ from . import (
     describe,
     explain,
     find_field,
+    local_main,
     pipeline,
     read_sheet,
     rebuild,
@@ -146,6 +148,16 @@ def cache_root() -> Path:
     return Path(os.environ.get(CACHE_VAR) or report.CACHE_ROOT)
 
 
+def _email(args: argparse.Namespace) -> str:
+    """The email Cube tokens are signed for, or a refusal naming where to set it."""
+    email = getattr(args, "email", None) or os.environ.get(EMAIL_VAR)
+    if not email:
+        raise pipeline.Refusal(
+            f"pass --email or set {EMAIL_VAR} to a network-grant email"
+        )
+    return email
+
+
 def _cube(args: argparse.Namespace) -> Cube:
     """Build the Cube client, refusing with the variable a value is missing from."""
     url = os.environ.get(URL_VAR)
@@ -154,20 +166,59 @@ def _cube(args: argparse.Namespace) -> Cube:
     secret = os.environ.get(SECRET_VAR)
     if not secret:
         raise pipeline.Refusal(f"set {SECRET_VAR} to sign Cube tokens")
-    email = getattr(args, "email", None) or os.environ.get(EMAIL_VAR)
-    if not email:
-        raise pipeline.Refusal(
-            f"pass --email or set {EMAIL_VAR} to a network-grant email"
-        )
-    return make_cube(url, secret, email)
+    return make_cube(url, secret, _email(args))
+
+
+def _host(url: str) -> str:
+    """The host and port of `url`, without any userinfo."""
+    parts = urllib.parse.urlparse(url)
+    host = parts.hostname or ""
+
+    return f"{host}:{parts.port}" if parts.port else host
 
 
 def _cube_host() -> str:
     """The host and port of `CUBE_REST_URL`, without any userinfo."""
-    parts = urllib.parse.urlparse(os.environ.get(URL_VAR, ""))
-    host = parts.hostname or ""
+    return _host(os.environ.get(URL_VAR, ""))
 
-    return f"{host}:{parts.port}" if parts.port else host
+
+@contextlib.contextmanager
+def _local_main_session(
+    args: argparse.Namespace,
+) -> Iterator[tuple[Cube, str, dict | None]]:
+    email = _email(args)
+    # The validator's own repository; its worktrees share the main checkout's
+    # refs, and `check_lockfile` and `export` find that checkout from here.
+    repo = local_main.repo_root(Path(__file__).parent)
+    # Fetch first, so the lockfile is checked against the commit exported.
+    source = local_main.main_source(repo)
+    local_main.check_lockfile(repo)
+    export_dir = local_main.export(repo, source, cache_root())
+    with local_main.serve(export_dir, source) as server:
+        yield (
+            make_cube(server.url, server.secret, email),
+            _host(server.url),
+            source.to_json(),
+        )
+
+
+def _cube_session(
+    args: argparse.Namespace,
+) -> AbstractContextManager[tuple[Cube, str, dict | None]]:
+    """The Cube client for the length of a block, its host for `cube_host`,
+    and the source it serves for `cube_source`.
+
+    Without `--local-main` it is the Cube that `CUBE_REST_URL` names, with no
+    source. With it, a local server of `origin/main`'s `src/cube` runs for
+    the block and stops after it.
+
+    Raises:
+        pipeline.Refusal: A setting is missing, or the local server could not
+            be started from `origin/main`.
+    """
+    if getattr(args, "local_main", False):
+        return _local_main_session(args)
+    return contextlib.nullcontext((_cube(args), _cube_host(), None))
 
 
 def _moment(value: str) -> datetime:
@@ -194,6 +245,14 @@ def _parser() -> argparse.ArgumentParser:
     def email(p: argparse.ArgumentParser) -> None:
         p.add_argument("--email", help=f"network-grant email; or set {EMAIL_VAR}")
 
+    def local_main_flag(p: argparse.ArgumentParser) -> None:
+        p.add_argument(
+            "--local-main",
+            action="store_true",
+            help="query a local Cube server of origin/main's src/cube instead of "
+            f"{URL_VAR}",
+        )
+
     def max_usd(p: argparse.ArgumentParser) -> None:
         p.add_argument("--max-usd", type=float, default=5.0, help="BigQuery cap")
         p.add_argument(
@@ -206,6 +265,7 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("find-field", help="rank workbook fields against a measure")
     validation_file(p)
     email(p)
+    local_main_flag(p)
     p.add_argument("--measure", required=True, help="Cube measure short name")
     source = p.add_mutually_exclusive_group()
     source.add_argument(
@@ -302,12 +362,14 @@ def _parser() -> argparse.ArgumentParser:
         help="compare every confirmed comparison, current or not",
     )
     email(p)
+    local_main_flag(p)
     max_usd(p)
 
     p = sub.add_parser("sort", help="sort each open item of a run into a pile")
     validation_file(p)
     fact_dataset(p)
     email(p)
+    local_main_flag(p)
     max_usd(p)
     # Opt-in: on a real dashboard the trace takes most of an hour, and
     # explanations close the items without it (#6437).
@@ -352,6 +414,7 @@ def _parser() -> argparse.ArgumentParser:
     validation_file(p)
     fact_dataset(p)
     email(p)
+    local_main_flag(p)
     max_usd(p)
     p.add_argument("--comparison", required=True, help="the comparison it explains")
     p.add_argument(
@@ -418,6 +481,7 @@ def _parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("members", help="list Cube measures and the ones sharing SQL")
     email(p)
+    local_main_flag(p)
 
     p = sub.add_parser(
         "inventory-workbook", help="list the fields each worksheet of a .twb uses"
@@ -479,7 +543,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         return _record_answers(args.views, args.comment, args.author, args.yes)
 
     if args.command == "members":
-        return _members(_cube(args))
+        with _cube_session(args) as (cube, host, source):
+            return _members(cube, source, cube_host=host)
 
     if args.command == "inventory-workbook":
         return _inventory_workbook(args.twb)
@@ -493,27 +558,28 @@ def _dispatch(args: argparse.Namespace) -> int:
         cfg = with_fact_dataset(cfg, args.fact_dataset, args.keep_also_fact)
 
     if args.command == "compare":
-        cube = _cube(args)
-        wh = _warehouse(args)
-        # Tableau, for the workbook check before any query.
-        with tableau_session() as tbl:
-            run = compare.compare(
-                cfg,
-                wh=wh,
-                cube=cube,
-                now=utcnow(),
-                requested=args.moment,
-                max_usd=args.max_usd,
-                cache_root=cache_root(),
-                tbl=tbl,
-                cube_host=_cube_host(),
-                resume=args.resume,
-                restart=args.restart,
-                clock=utcnow,
-                ticker=report.Ticker(utcnow, utcnow()),
-                only=args.only,
-                every=args.every,
-            )
+        with _cube_session(args) as (cube, host, source):
+            wh = _warehouse(args)
+            # Tableau, for the workbook check before any query.
+            with tableau_session() as tbl:
+                run = compare.compare(
+                    cfg,
+                    wh=wh,
+                    cube=cube,
+                    now=utcnow(),
+                    requested=args.moment,
+                    max_usd=args.max_usd,
+                    cache_root=cache_root(),
+                    tbl=tbl,
+                    cube_host=host,
+                    cube_source=source,
+                    resume=args.resume,
+                    restart=args.restart,
+                    clock=utcnow,
+                    ticker=report.Ticker(utcnow, utcnow()),
+                    only=args.only,
+                    every=args.every,
+                )
         if run is None:
             return 0
         if not verdicts.from_production(cfg, own):
@@ -528,40 +594,42 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "sort":
-        sort.sort_run(
-            cfg,
-            wh=_warehouse(args),
-            cube=_cube(args),
-            max_usd=args.max_usd,
-            cache_root=cache_root(),
-            trace_rows=args.trace,
-            manifest=args.manifest,
-            trace_max_minutes=args.trace_max_minutes,
-            explanations=(
-                None
-                if args.no_explanations
-                else explain.explanations_dir(args.view, cfg.key)
-            ),
-            comparisons=args.comparison,
-            now=utcnow(),
-        )
+        with _cube_session(args) as (cube, _, _):
+            sort.sort_run(
+                cfg,
+                wh=_warehouse(args),
+                cube=cube,
+                max_usd=args.max_usd,
+                cache_root=cache_root(),
+                trace_rows=args.trace,
+                manifest=args.manifest,
+                trace_max_minutes=args.trace_max_minutes,
+                explanations=(
+                    None
+                    if args.no_explanations
+                    else explain.explanations_dir(args.view, cfg.key)
+                ),
+                comparisons=args.comparison,
+                now=utcnow(),
+            )
         verdicts.write(cfg, cache_root(), args.view.parent, own)
         return 0
 
     if args.command == "explain":
-        return explain.explain(
-            cfg,
-            args.view,
-            wh=_warehouse(args),
-            cube=_cube(args),
-            max_usd=args.max_usd,
-            cache_root=cache_root(),
-            comparison=args.comparison,
-            bucket=args.bucket,
-            sql=args.sql,
-            causes=args.cause,
-            items=[i for flag in args.items for i in flag.split(",") if i],
-        )
+        with _cube_session(args) as (cube, _, _):
+            return explain.explain(
+                cfg,
+                args.view,
+                wh=_warehouse(args),
+                cube=cube,
+                max_usd=args.max_usd,
+                cache_root=cache_root(),
+                comparison=args.comparison,
+                bucket=args.bucket,
+                sql=args.sql,
+                causes=args.cause,
+                items=[i for flag in args.items for i in flag.split(",") if i],
+            )
 
     if args.command == "decide":
         return _decide(cfg, args.view, args.approved)
@@ -574,13 +642,12 @@ def _dispatch(args: argparse.Namespace) -> int:
         return _read_sheet(cfg, args.twb, args.sheet)
 
     if args.command == "find-field":
-        cube = _cube(args)
         if args.twb is not None and not args.twb.is_file():
             raise pipeline.Refusal(f"{args.twb}: no such workbook file")
         # A local workbook needs no Tableau sign-in; Cube still compiles the
         # measure.
         session = contextlib.nullcontext() if args.twb else tableau_session()
-        with session as tbl:
+        with _cube_session(args) as (cube, _, _), session as tbl:
             find_field.find_field(
                 cfg,
                 args.measure,
@@ -832,11 +899,14 @@ def _record_answers(views: list[Path], comment: Path, author: str, yes: bool) ->
     return 0
 
 
-def _members(cube: Cube, cube_source: dict | None = None) -> int:
+def _members(
+    cube: Cube, cube_source: dict | None = None, *, cube_host: str | None = None
+) -> int:
     """Write `members.json` under the cache root; print measures sharing SQL.
 
-    The file records the Cube host it was read from: `asana_sync.py
-    --members` reads only one written against production.
+    The file records the Cube host it was read from (`cube_host`, else
+    `CUBE_REST_URL`'s): `asana_sync.py --members` reads only one written
+    against production.
     """
     skipped: list[dict] = []
     found = builder.members(cube, skipped)
@@ -851,7 +921,7 @@ def _members(cube: Cube, cube_source: dict | None = None) -> int:
             {
                 "members": [dataclasses.asdict(m) for m in found],
                 "skipped": skipped,
-                "cube_host": _cube_host(),
+                "cube_host": _cube_host() if cube_host is None else cube_host,
                 **({"cube_source": cube_source} if cube_source else {}),
             },
             indent=2,
