@@ -79,6 +79,9 @@ comparisons:
   - id: pct_proficient__dki_grid
     <<: *ddi
     measure: pct_proficient
+    # DDI reads internal assessments only; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
     sheet: DKI - Assessment Mastery Grid
     sheet_field: Avg. Is Mastery Int
     decimals: 2
@@ -154,6 +157,9 @@ comparisons:
   - id: pct_proficient__dki_standards_grid
     <<: *ddi_standard
     measure: pct_proficient
+    # DDI reads internal assessments only; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
     sheet: DKI - Standards Mastery Grid
     sheet_field: Avg. Is Mastery Int
     decimals: 2
@@ -334,6 +340,10 @@ comparisons:
   - id: grade_goal_distance__grid_grade
     <<: *ddi
     measure: grade_goal_distance
+    # DDI reads internal, scored rows; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
+      - { cube: is_mastery, operator: set }
     dashboard_filters:
       - { dashboard: is_mastery_int, operator: set }
     sheet: School - Mastery Grid Grade
@@ -498,6 +508,10 @@ comparisons:
   - id: school_goal_distance__lines_all
     <<: *ddi
     measure: school_goal_distance
+    # DDI reads internal, scored rows; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
+      - { cube: is_mastery, operator: set }
     dashboard_filters:
       - { dashboard: is_mastery_int, operator: set }
     sheet: School - Mastery Lines All
@@ -652,6 +666,10 @@ comparisons:
   - id: region_goal_distance__lines_all
     <<: *ddi
     measure: region_goal_distance
+    # DDI reads internal, scored rows; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
+      - { cube: is_mastery, operator: set }
     dashboard_filters:
       - { dashboard: is_mastery_int, operator: set }
     sheet: Region - Mastery Lines All
