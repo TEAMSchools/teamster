@@ -95,6 +95,6 @@ models:
         data_type: float64
         description: >-
           Target mastery rate on quarterly assessment (QA) and Constructed
-          Response Questions (CRQ) modules for this grade and subject. Null
-          where no quarterly assessment goal is set. A row that carries only
-          this goal has every other goal blank.
+          Response Questions (CRQ) modules, and on K-2 MQQ modules, for this
+          grade and subject. Null where no quarterly assessment goal is set. A
+          row that carries only this goal has every other goal blank.

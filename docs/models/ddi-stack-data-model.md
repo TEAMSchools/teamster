@@ -338,8 +338,8 @@ the owner's walkthrough or a workbook download.
   - `grade_goal`, `school_goal` and `region_goal` are the plain academic goals
     lookup values. `grade_goal_differentiated`, `school_goal_differentiated` and
     `region_goal_differentiated` apply, in order, a fixed goal from the Module
-    Goal Rules tab, the Academic Goals tab's QA goal on QA and CRQ modules, and
-    the raw goal plus a rule's offset.
+    Goal Rules tab, the Academic Goals tab's QA goal on QA and CRQ modules and
+    on K-2 MQQ modules, and the raw goal plus a rule's offset.
   - Eligibility is enrollment as of the week end (`is_enrolled_week_end`,
     `enroll_status in (0, 2, 3)`), not current status — pinning to
     `enroll_status = 0` retroactively erased withdrawn students' history
