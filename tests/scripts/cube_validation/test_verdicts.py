@@ -1,6 +1,7 @@
 import dataclasses
 import importlib.util
 import json
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import pytest
 
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
-from cube_validation import cli, formula, sort, verdicts
+from cube_validation import cli, compare, formula, local_main, pipeline, sort, verdicts
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
@@ -86,6 +87,11 @@ def _cfg(*comparisons, decisions=()):
     )
 
 
+OWN = _cfg(_comparison("a"))
+TREE = "t" * 40
+LOCAL_SOURCE = {"commit": "c" * 40, "tree": TREE}
+
+
 def _decision(did, cid, call, **kw):
     return Decision(id=did, comparison=cid, call=call, reason="r", **kw)
 
@@ -95,6 +101,8 @@ def _group(cid, value="x"):
 
 
 def _run(applied=None, **kw):
+    # `OWN`'s production facts, recorded, unless a test says otherwise.
+    kw = {"fact": OWN.fact, "also_facts": [], **kw}
     return RunResult(
         view="v", moment=BUILD, measures=[], applied=applied or Applied(), **kw
     )
@@ -434,6 +442,68 @@ def test_the_production_cube_host_is_the_asana_syncs():
     assert REAL_PRODUCTION_HOST == _asana_sync().PRODUCTION_CUBE_HOST
 
 
+# --- a local run of main's Cube source -----------------------------------------
+
+
+def test_local_run_with_main_tree_passes():
+    run = _run(cube_host="localhost:4123", cube_source=LOCAL_SOURCE)
+    assert verdicts.not_production(run, OWN, main_tree=lambda: TREE) == ""
+
+
+def test_local_run_passes_when_main_moved_but_tree_did_not():
+    run = _run(
+        cube_host="localhost:4123",
+        cube_source={"commit": "old" + "c" * 37, "tree": TREE},
+    )
+    assert verdicts.not_production(run, OWN, main_tree=lambda: TREE) == ""
+
+
+def test_local_run_refuses_when_main_tree_changed():
+    run = _run(cube_host="localhost:4123", cube_source=LOCAL_SOURCE)
+    why = verdicts.not_production(run, OWN, main_tree=lambda: "u" * 40)
+    assert "src/cube changed" in why
+
+
+def test_local_run_without_cube_source_refuses():
+    run = _run(cube_host="localhost:4000", cube_source=None)
+    assert "localhost:4000" in verdicts.not_production(run, OWN, main_tree=lambda: TREE)
+
+
+def test_local_run_without_main_tree_refuses():
+    run = _run(cube_host="localhost:4123", cube_source=LOCAL_SOURCE)
+    assert "localhost:4123" in verdicts.not_production(run, OWN)
+
+
+def test_production_run_ignores_main_tree():
+    run = _run(cube_host="cube.test", cube_source=None)
+    assert verdicts.not_production(run, OWN, main_tree=lambda: 1 / 0) == ""
+
+
+def test_local_run_of_main_still_needs_production_facts():
+    run = _run(
+        cube_host="localhost:4123",
+        cube_source=LOCAL_SOURCE,
+        fact="zz_x_kipptaf_marts.fct_f",
+    )
+    why = verdicts.not_production(run, OWN, main_tree=lambda: TREE)
+    assert "only from production runs" in why
+
+
+def test_local_run_whose_main_tree_cannot_be_read_says_why():
+    def refuse():
+        raise pipeline.Refusal("git fetch origin main failed: offline")
+
+    run = _run(cube_host="localhost:4123", cube_source=LOCAL_SOURCE)
+    why = verdicts.not_production(run, OWN, main_tree=refuse)
+    assert "git fetch origin main failed: offline" in why
+
+
+def test_a_validation_file_in_no_repository_has_no_main_tree(tmp_path):
+    run = _run(cube_host="localhost:4123", cube_source=LOCAL_SOURCE)
+    why = verdicts.not_production(run, OWN, main_tree=verdicts.main_tree_of(tmp_path))
+    assert "is in no git repository" in why
+
+
 def test_a_member_in_both_roles_fails_only_when_its_measure_role_fails():
     # `m` is `a`'s measure and `b`'s dim; `d` the other way round.
     cfg = _cfg(
@@ -636,6 +706,86 @@ def test_a_run_against_another_cube_leaves_the_committed_verdicts_untouched(
     _sort(path)
     assert _verdicts_file(tmp_path).read_text() == before
     assert "only from runs against production Cube" in capsys.readouterr().err
+
+
+def _local_main(monkeypatch, tree):
+    """Runs from here on are of main's Cube source on a local server: compare
+    records `LOCAL_SOURCE`, and main's `src/cube` tree is `tree` (raised when
+    an exception). Returns the repositories main's tree is read from."""
+    real = compare.compare
+    monkeypatch.setattr(
+        compare,
+        "compare",
+        lambda *a, **kw: real(*a, **{**kw, "cube_source": LOCAL_SOURCE}),
+    )
+    monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4123/cubejs-api/v1")
+    repos = []
+
+    def main_tree(repo, *, fetch=True):
+        repos.append(Path(repo).resolve())
+        if isinstance(tree, Exception):
+            raise tree
+        return tree
+
+    monkeypatch.setattr(local_main, "main_tree", main_tree)
+    return repos
+
+
+def _in_a_repo(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+
+
+@pytest.mark.usefixtures("fakes")
+def test_a_local_run_of_mains_cube_source_writes_the_verdicts(tmp_path, monkeypatch):
+    _in_a_repo(tmp_path)
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = json.loads(_verdicts_file(tmp_path).read_text())
+    repos = _local_main(monkeypatch, TREE)
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+    assert json.loads(_verdicts_file(tmp_path).read_text())["stale"] is True
+
+    _sort(path)
+
+    after = json.loads(_verdicts_file(tmp_path).read_text())
+    assert after["stale"] is False
+    assert after["moment"] == _latest_run(tmp_path).parent.name
+    assert after["members"] == before["members"]
+    # Main's tree is read from the repository holding the validation file.
+    assert repos and set(repos) == {tmp_path.resolve()}
+
+
+@pytest.mark.usefixtures("fakes")
+@pytest.mark.parametrize(
+    ("tree", "why"),
+    [
+        ("u" * 40, "main's src/cube changed since this run"),
+        (
+            pipeline.Refusal("git fetch origin main failed: offline"),
+            "git fetch origin main failed: offline",
+        ),
+    ],
+)
+def test_a_local_run_main_no_longer_matches_leaves_the_verdicts_untouched(
+    tmp_path, capsys, monkeypatch, tree, why
+):
+    _in_a_repo(tmp_path)
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = _verdicts_file(tmp_path).read_text()
+    _local_main(monkeypatch, tree)
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert why in capsys.readouterr().err
+
+    _sort(path)
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert why in capsys.readouterr().err
 
 
 @pytest.mark.usefixtures("fakes")

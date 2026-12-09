@@ -19,10 +19,11 @@ from __future__ import annotations
 import dataclasses
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import checkpoints, coverage, pipeline, results, sort
+from . import checkpoints, coverage, local_main, pipeline, results, sort
 from .config import DEFAULT_FACT_DATASET, Comparison, ViewConfig
 from .formula import NO_ROWS
 from .moment import Build
@@ -33,9 +34,11 @@ FOLDER = "verdicts"
 # The line width the commit hook's prettier wraps JSON at (`dumps`).
 WIDTH = 80
 UNTIL_SORT = "the Asana sync counts {what} as failing until `sort` runs"
-# Production Cube Cloud's REST host. Verdicts are written only from runs
-# against it: a local Cube serves a model not merged. `scripts/asana_sync.py`
-# keeps its own copy, a test holds the two equal.
+# Production Cube Cloud's REST host. Verdicts are written from runs against
+# it, or from a local server of `main`'s Cube source while that source is
+# still `main`'s (`not_production`): any other local Cube serves a model not
+# merged. `scripts/asana_sync.py` keeps its own copy, a test holds the two
+# equal.
 PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
 # The calls that leave Cube correct: the difference is intended, or the
 # dashboard is the side to fix.
@@ -275,20 +278,44 @@ def from_production(cfg: ViewConfig, own: ViewConfig) -> bool:
     )
 
 
-def not_production(run: RunResult, own: ViewConfig) -> str:
+def main_tree_of(base: Path) -> Callable[[], str]:
+    """Reads `origin/main`'s `src/cube` tree, fetched, from the repository
+    holding the validation file in `base`. Nothing runs until it is called,
+    so a run against production Cube never calls git."""
+    return lambda: local_main.main_tree(local_main.repo_root(base))
+
+
+def not_production(
+    run: RunResult, own: ViewConfig, *, main_tree: Callable[[], str] | None = None
+) -> str:
     """Why `run`'s verdicts may not be committed for the validation file `own`;
     empty when they may.
 
-    A run against any Cube but production's (`PRODUCTION_CUBE_HOST`) checked a
-    model that may not be merged. A run of facts other than `own`'s production
-    ones (`from_production`), or one saved before runs recorded their
+    Verdicts vouch only for a model on `main`. A run against production Cube
+    (`PRODUCTION_CUBE_HOST`) checked one. A run against a local server of
+    `main`'s Cube source recorded the source's tree (`cube_source`), and still
+    checks one while that tree is `main`'s `src/cube` (`main_tree`, called only
+    for such a run); a later commit to `main` that left `src/cube` alone
+    changes nothing. A run against any other Cube checked a model that may not
+    be merged. A run of facts other than `own`'s production ones
+    (`from_production`), or one saved before runs recorded their
     `also_facts`, may have read a dev build.
     """
     if run.cube_host != PRODUCTION_CUBE_HOST:
-        return (
-            "they are written only from runs against production Cube, and this "
-            f"one ran against {run.cube_host or 'an unrecorded Cube'}"
-        )
+        if not (run.cube_source and main_tree):
+            return (
+                "they are written only from runs against production Cube, and "
+                f"this one ran against {run.cube_host or 'an unrecorded Cube'}"
+            )
+        try:
+            tree = main_tree()
+        except pipeline.Refusal as exc:
+            return f"main's src/cube could not be read: {exc}"
+        if tree != run.cube_source["tree"]:
+            return (
+                "main's src/cube changed since this run; compare again with "
+                "--local-main"
+            )
     read = dataclasses.replace(
         own, fact=run.fact, also_facts=list(run.also_facts or [])
     )
@@ -369,11 +396,12 @@ def write(
         own: The validation file as written; `cfg` when None.
 
     Returns:
-        The path written, or None. A run of a dev build or against a Cube but
-        production's leaves the file as it is (`from_production`,
-        `not_production`). A run with no usable sort (`sort.checked_sort`
-        refuses) marks the old file stale (`mark_stale`), since the change
-        that asked for the write may change its verdicts. Stderr says why.
+        The path written, or None. A run of a dev build, or against a Cube
+        serving neither production's model nor `main`'s current one, leaves
+        the file as it is (`from_production`, `not_production`). A run with
+        no usable sort (`sort.checked_sort` refuses) marks the old file stale
+        (`mark_stale`), since the change that asked for the write may change
+        its verdicts. Stderr says why.
     """
     own = own or cfg
     if not from_production(cfg, own):
@@ -381,7 +409,7 @@ def write(
         return None
     try:
         run, run_json = results.latest_run(cfg, cache_root)
-        if why := not_production(run, own):
+        if why := not_production(run, own, main_tree=main_tree_of(base)):
             say_not_production(cfg, why)
             return None
         loaded = sort.checked_sort(run, run_json, cfg.decisions, base)

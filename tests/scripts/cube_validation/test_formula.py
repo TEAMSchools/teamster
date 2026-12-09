@@ -1873,6 +1873,30 @@ def test_recompose_keeps_the_runs_recorded_also_facts(tmp_path, recorded):
     assert json.loads(run_json.read_text())["also_facts"] == recorded
 
 
+def test_recompose_keeps_the_runs_cube_source(tmp_path):
+    # A local run of main's Cube source: `verdicts` vouches for it only while
+    # the recorded tree is main's, so a recompose must not drop it.
+    source = {"commit": "c" * 40, "tree": "t" * 40}
+    cache = tmp_path / "cache"
+    held = _keep_result(cache)
+    run, run_json = _compose(cache, held)
+    data = json.loads(run_json.read_text())
+    data["cube_source"] = source
+    run_json.write_text(json.dumps(data))
+    latest.add_formula_check(held, "mastery", _checked())
+
+    again = results.recompose(
+        FILED_CFG,
+        cache,
+        replace(run, cube_source=source),
+        run_json,
+        cube=_MeasureCube(),
+    )
+
+    assert again.cube_source == source
+    assert json.loads(run_json.read_text())["cube_source"] == source
+
+
 # --- planning and running the check in `sort` ---------------------------------
 
 PLANNED = replace(SIDE, confirmed=True, decimals=2)

@@ -84,6 +84,19 @@ def main_tree(repo: Path, *, fetch: bool = True) -> str:
     return main_source(repo, fetch=fetch).tree
 
 
+def repo_root(path: Path) -> Path:
+    """The top of the git repository holding `path`, a directory.
+
+    Raises:
+        Refusal: `path` is in no git repository.
+    """
+    try:
+        top = _git(path, "rev-parse", "--show-toplevel").stdout.strip()
+    except subprocess.CalledProcessError as e:
+        raise Refusal(f"{path} is in no git repository: {e.stderr.strip()}") from e
+    return Path(top)
+
+
 def main_checkout(repo: Path) -> Path:
     """The main checkout, whether `repo` is it or one of its worktrees."""
     common = _git(

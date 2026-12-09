@@ -518,7 +518,9 @@ def _dispatch(args: argparse.Namespace) -> int:
             return 0
         if not verdicts.from_production(cfg, own):
             verdicts.say_dev_build(cfg)
-        elif why := verdicts.not_production(run, own):
+        elif why := verdicts.not_production(
+            run, own, main_tree=verdicts.main_tree_of(args.view.parent)
+        ):
             verdicts.say_not_production(cfg, why)
         else:
             # Its verdicts speak for the run before: failing until `sort`.
