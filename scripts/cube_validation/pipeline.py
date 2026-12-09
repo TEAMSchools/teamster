@@ -692,9 +692,7 @@ class Expand:
     def cube_sql(self, query: dict, rows: bool = False) -> str:
         key = (json.dumps(query, sort_keys=True), rows)
         if key not in self._compiled:
-            self._compiled[key] = _cube_sql(
-                self._cfg, self._cube, query, self._schools, rows=rows
-            )
+            self._compiled[key] = _cube_sql(self._cfg, self._cube, query, self._schools)
         return self._compiled[key]
 
     def at(self, sql: str, ts: datetime) -> AsOf:
@@ -797,8 +795,6 @@ def _cube_sql(
     cube: Cube,
     query: dict,
     schools: set[str],
-    *,
-    rows: bool = False,
 ) -> str:
     compiled = cube.compiled(query)
     refuse_unless_safe(
@@ -807,8 +803,8 @@ def _cube_sql(
         network_schools=schools,
         also_facts=cfg.also_facts,
     )
-    bound = bind(compiled)
-    return drop_limit(bound) if rows else bound
+    # Cube's default limit would drop the lowest-ranked cells.
+    return drop_limit(bind(compiled))
 
 
 @dataclasses.dataclass(frozen=True)

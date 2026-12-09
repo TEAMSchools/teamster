@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from types import SimpleNamespace
 
 from cube_validation import pipeline
 from cube_validation.config import Comparison
@@ -194,3 +195,17 @@ def test_dashboard_rows_keep_their_sql_beside_the_scoped_rows():
         "(COALESCE(CAST(future AS STRING) IN ('no'), FALSE) AND TRUE) DESC, "
         "__reduce_by DESC) = 1"
     )
+
+
+def test_cell_sql_drops_cubes_default_limit(monkeypatch):
+    class FakeCube:
+        def compiled(self, query):
+            return pipeline.Compiled("SELECT 1 LIMIT 10000", [], [])
+
+    monkeypatch.setattr(pipeline, "refuse_unless_safe", lambda *a, **k: None)
+    cfg = SimpleNamespace(fact="m.fct", also_facts=[])
+    ex = pipeline.Expand(cfg, FakeCube(), set(), None)
+
+    assert pipeline._cube_sql(cfg, FakeCube(), {}, set()) == "SELECT 1"
+    assert ex.cube_sql({"cell": 1}) == "SELECT 1"
+    assert ex.cube_sql({"row": 1}, rows=True) == "SELECT 1"
