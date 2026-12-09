@@ -727,11 +727,13 @@ def test_git_with_check_exits_on_a_failed_command(mod, monkeypatch):
         mod.git("fetch", "origin", "main", "-q", check=True)
 
 
-def _members(tmp_path, members, skipped=(), host=PROD):
+def _members(tmp_path, members, skipped=(), host=PROD, cube_source=None):
     p = tmp_path / "members.json"
     body = {"members": members, "skipped": list(skipped)}
     if host is not None:
         body["cube_host"] = host
+    if cube_source is not None:
+        body["cube_source"] = cube_source
     p.write_text(json.dumps(body))
     return p
 
@@ -742,6 +744,43 @@ LIVE_MEMBER = [{"name": "v.pct_proficient", "cube": "v", "view": True}]
 def test_a_members_file_from_production_is_read(mod, tmp_path):
     shipped, _ = mod.shipped_from_members(_members(tmp_path, LIVE_MEMBER))
     assert "pct_proficient" in shipped
+
+
+LOCAL_MAIN = {"commit": "c" * 40, "tree": "t" * 40}
+
+
+def test_members_from_local_main_with_current_tree_are_read(mod, tmp_path):
+    p = _members(tmp_path, LIVE_MEMBER, host="localhost:4123", cube_source=LOCAL_MAIN)
+    shipped, _ = mod.shipped_from_members(p, main_tree=lambda: "t" * 40)
+    assert "pct_proficient" in shipped
+
+
+def test_members_from_local_main_with_stale_tree_exit(mod, tmp_path):
+    p = _members(tmp_path, LIVE_MEMBER, host="localhost:4123", cube_source=LOCAL_MAIN)
+    with pytest.raises(SystemExit, match="src/cube changed"):
+        mod.shipped_from_members(p, main_tree=lambda: "u" * 40)
+
+
+def test_members_from_hand_started_local_cube_exit(mod, tmp_path):
+    p = _members(tmp_path, LIVE_MEMBER, host="localhost:4000")
+    with pytest.raises(SystemExit, match="not production.*--local-main"):
+        mod.shipped_from_members(p, main_tree=lambda: "t" * 40)
+
+
+def test_a_production_file_never_reads_main_tree(mod, tmp_path):
+    def boom():
+        raise AssertionError("git called")
+
+    mod.shipped_from_members(_members(tmp_path, LIVE_MEMBER), main_tree=boom)
+
+
+def test_main_tree_is_read_from_origin_main(mod, monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        mod, "git", lambda *a, **k: seen.append((a, k)) or "t" * 40 + "\n"
+    )
+    assert mod.main_cube_tree() == "t" * 40
+    assert seen == [(("rev-parse", "origin/main:src/cube"), {"check": True})]
 
 
 @pytest.mark.parametrize(
