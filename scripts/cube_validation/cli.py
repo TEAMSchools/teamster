@@ -599,8 +599,14 @@ def _dispatch(args: argparse.Namespace) -> int:
         with _cube_session(args) as (cube, host, served):
             tree = (served or {}).get("tree")
             # A sort of a run against main's Cube source on any other Cube
-            # would leave a sort.json and a recomposed run.json from that
-            # Cube. A dev build writes no verdicts, so its sort may go anywhere.
+            # would leave a sort.json from that Cube. A dev build's sort is
+            # not refused: it writes no verdicts itself, but its sort.json
+            # lands beside the latest run of `cfg.fact`, which may be a
+            # production run's (`--keep-also-fact`). On a Cube that may not
+            # vouch for that run, its `sorted_on` fails closed: later
+            # production writes refuse (`verdicts.sorted_elsewhere`) until
+            # that run is sorted again, and run.json and the kept formula
+            # checks stay as they are (`verdicts.sort_may_keep`).
             if verdicts.from_production(cfg, own):
                 try:
                     run, _ = results.latest_run(cfg, cache_root())
