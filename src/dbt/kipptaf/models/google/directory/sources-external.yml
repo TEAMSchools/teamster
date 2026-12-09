@@ -70,6 +70,7 @@ sources:
             format: AVRO
             enable_logical_types: true
         config:
+          enabled: false
           meta:
             dagster:
               asset_key:
@@ -89,6 +90,7 @@ sources:
             format: AVRO
             enable_logical_types: true
         config:
+          enabled: false
           meta:
             dagster:
               asset_key:

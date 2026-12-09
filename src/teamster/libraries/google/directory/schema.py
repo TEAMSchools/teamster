@@ -15,11 +15,6 @@ class DirectoryBaseModel(BaseModel):
     etag: str | None = None
 
 
-class RolePrivilege(BaseModel):
-    privilegeName: str | None = None
-    serviceId: str | None = None
-
-
 class Group(DirectoryBaseModel):
     id: str | None = None
     email: str | None = None
@@ -38,25 +33,6 @@ class Member(DirectoryBaseModel):
     role: str | None = None
     type: str | None = None
     status: str | None = None
-
-
-class RoleAssignment(DirectoryBaseModel):
-    roleAssignmentId: str | None = None
-    roleId: str | None = None
-    assignedTo: str | None = None
-    assigneeType: str | None = None
-    scopeType: str | None = None
-    orgUnitId: str | None = None
-
-
-class Role(DirectoryBaseModel):
-    roleId: str | None = None
-    roleName: str | None = None
-    roleDescription: str | None = None
-    isSystemRole: bool | None = None
-    isSuperAdminRole: bool | None = None
-
-    rolePrivileges: list[RolePrivilege | None] | None = None
 
 
 class OrganizationUnit(DirectoryBaseModel):

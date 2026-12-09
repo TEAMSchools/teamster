@@ -1,0 +1,800 @@
+import dataclasses
+import importlib.util
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+# trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+from cube_validation import cli, formula, sort, verdicts
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.config import (
+    ColumnPair,
+    Comparison,
+    Decision,
+    RowSpec,
+    ViewConfig,
+    load_view_config,
+    with_fact_dataset,
+)
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.decisions import Applied
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.moment import Build
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.reconcile import CellDiff, Gap, Group
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.report import RunResult
+
+from .test_cli import (  # noqa: F401 (`fakes` is a fixture the tests use)
+    DEV,
+    LATER,
+    TASKS,
+    YML,
+    _answer,
+    _approved,
+    _comment,
+    _file,
+    _latest_run,
+    _miami_differs,
+    _record,
+    _saved_fingerprints,
+    _sorted_items,
+    _with_decision,
+    fakes,
+)
+
+BUILD = Build(
+    start=datetime(2026, 10, 22, 20, 30, tzinfo=timezone.utc),
+    end=datetime(2026, 10, 22, 20, 44, tzinfo=timezone.utc),
+    job_id="j",
+)
+GID = "1209876543210123"
+# Read before `_fake_cube_is_production` patches it.
+REAL_PRODUCTION_HOST = getattr(verdicts, "PRODUCTION_CUBE_HOST", None)
+
+
+@pytest.fixture(autouse=True)
+def _fake_cube_is_production(monkeypatch):
+    """The fakes' Cube (`CUBE_REST_URL` http://cube.test) stands in for production."""
+    monkeypatch.setattr(verdicts, "PRODUCTION_CUBE_HOST", "cube.test", raising=False)
+
+
+def _comparison(cid, measure="m", dims=("d",), confirmed=True, rows=None):
+    return Comparison(
+        id=cid,
+        measure=measure,
+        confirmed=confirmed,
+        dims=[ColumnPair(f"dash_{d}", d) for d in dims],
+        rows=rows,
+    )
+
+
+def _cfg(*comparisons, decisions=()):
+    return ViewConfig(
+        view="v",
+        fact="kipptaf_marts.fct_f",
+        comparisons=list(comparisons),
+        decisions=list(decisions),
+    )
+
+
+def _decision(did, cid, call, **kw):
+    return Decision(id=did, comparison=cid, call=call, reason="r", **kw)
+
+
+def _group(cid, value="x"):
+    return Group(cid, (("d", value),), "dashboard_only", 30, 12)
+
+
+def _run(applied=None, **kw):
+    return RunResult(
+        view="v", moment=BUILD, measures=[], applied=applied or Applied(), **kw
+    )
+
+
+def _item(source, suggestion="investigate", **kw):
+    return {
+        "id": "i",
+        "kind": "group",
+        "comparison": source.comparison_id,
+        "key": sort.open_key(source),
+        "suggestion": suggestion,
+        **kw,
+    }
+
+
+# --- what a call says about Cube ---------------------------------------------
+
+
+@pytest.mark.parametrize("call", ["deliberate", "fix_dashboard"])
+def test_a_call_that_leaves_cube_correct_passes(call):
+    assert verdicts.call_failure(call) == ""
+
+
+@pytest.mark.parametrize("call", ["fix_cube", "fix_source", "domain_owner"])
+def test_any_other_call_fails_and_says_which(call):
+    assert call in verdicts.call_failure(call)
+
+
+# --- comparison outcomes ------------------------------------------------------
+
+
+def test_a_comparison_with_nothing_differing_passes():
+    assert verdicts.outcomes(_cfg(_comparison("a")), _run(), {}) == {"a": ("pass", "")}
+
+
+def test_an_open_group_no_decision_settles_fails():
+    g = _group("a")
+    run = _run(Applied(open=[g]))
+
+    verdict, why = verdicts.outcomes(
+        _cfg(_comparison("a")), run, {"items": [_item(g)]}
+    )["a"]
+
+    assert verdict == "fail" and "row group" in why
+
+
+@pytest.mark.parametrize(
+    "call,verdict",
+    [
+        ("deliberate", "pass"),
+        ("fix_dashboard", "pass"),
+        ("fix_cube", "fail"),
+        ("fix_source", "fail"),
+        ("domain_owner", "fail"),
+    ],
+)
+def test_a_group_closed_by_a_decision_takes_its_call(call, verdict):
+    g = _group("a")
+    d = _decision("x", "a", call, group={"column": "d", "values": ["x"]})
+    run = _run(Applied(quiet=[(d, g)]))
+
+    out = verdicts.outcomes(_cfg(_comparison("a"), decisions=[d]), run, {})
+
+    assert out["a"][0] == verdict
+
+
+@pytest.mark.parametrize("call,verdict", [("deliberate", "pass"), ("fix_cube", "fail")])
+def test_an_explained_group_takes_its_cause_decisions_calls(call, verdict):
+    g = _group("a")
+    d = _decision("c", "a", call, cause={"side": "cube", "label": "l"})
+    item = _item(
+        g,
+        "cause",
+        cause=[{"side": "cube", "label": "l"}],
+        explanation={"kind": "query", "fingerprint": "f"},
+        decisions={"cube: l": "c"},
+        decided=True,
+    )
+    run = _run(Applied(open=[g]))
+
+    out = verdicts.outcomes(
+        _cfg(_comparison("a"), decisions=[d]), run, {"items": [item]}
+    )
+
+    assert out["a"][0] == verdict
+
+
+def test_an_explained_group_a_cause_lacks_a_decision_for_fails():
+    g = _group("a")
+    item = _item(
+        g,
+        "cause",
+        cause=[{"side": "cube", "label": "l"}],
+        explanation={"kind": "query", "fingerprint": "f"},
+        decisions={"cube: l": None},
+        decided=False,
+    )
+
+    out = verdicts.outcomes(
+        _cfg(_comparison("a")), _run(Applied(open=[g])), {"items": [item]}
+    )
+
+    assert out["a"][0] == "fail"
+
+
+def test_a_formula_difference_fails_open_and_takes_its_decisions_call():
+    diff = CellDiff("a", {"differs": 2}, kind="formula")
+    d = _decision("f", "a", "fix_dashboard", formula=True)
+
+    assert (
+        verdicts.outcomes(_cfg(_comparison("a")), _run(Applied(open_cells=[diff])), {})[
+            "a"
+        ][0]
+        == "fail"
+    )
+    assert verdicts.outcomes(
+        _cfg(_comparison("a"), decisions=[d]),
+        _run(Applied(quiet_cells=[(d, diff)])),
+        {},
+    )["a"] == ("pass", "")
+
+
+ROWS = RowSpec(grain=[ColumnPair("student", "lea")], values=[ColumnPair("v", "val")])
+
+
+def _cells_run(groups, quiet=()):
+    diff = CellDiff("a", {"differs": 1})
+    cell = {
+        "comparison": "a",
+        "cut": "{}",
+        "key": "k",
+        "dims": [["d", "x"]],
+        "kind": "cells",
+    }
+    return _run(
+        Applied(open=list(groups), quiet=list(quiet), open_cells=[diff]),
+        diff_cells=[cell],
+    ), diff
+
+
+def test_a_cell_set_its_row_groups_hold_is_theirs_to_settle():
+    g = Group("a", (("d", "x"),), "dashboard_only", 3, 3, cut_rows=(("{}", 0, 3),))
+    d = _decision("x", "a", "deliberate", group={"column": "d", "values": ["x"]})
+    run, diff = _cells_run([], quiet=[(d, g)])
+    cfg = _cfg(_comparison("a", rows=ROWS), decisions=[d])
+    loaded = {"items": [_item(diff, kind="cells")]}
+
+    assert verdicts.outcomes(cfg, run, loaded)["a"] == ("pass", "")
+
+
+def test_a_cell_set_no_row_group_holds_fails():
+    run, diff = _cells_run([])
+    loaded = {"items": [_item(diff, kind="cells")]}
+
+    verdict, why = verdicts.outcomes(_cfg(_comparison("a")), run, loaded)["a"]
+
+    assert verdict == "fail" and "cell" in why
+
+
+def test_a_cell_set_the_sort_marks_decided_is_covered():
+    run, diff = _cells_run([])
+    loaded = {
+        "items": [
+            _item(
+                diff,
+                "cause",
+                kind="cells",
+                explanation={"kind": "cells", "groups": []},
+                decided=True,
+            )
+        ]
+    }
+
+    assert verdicts.outcomes(_cfg(_comparison("a")), run, loaded)["a"] == ("pass", "")
+
+
+def _settled_cells(sort_decided, not_compared):
+    """A cell set whose only group is decided `deliberate`, and the formula
+    check's cells left to coverage, by reason."""
+    g = Group("a", (("d", "x"),), "dashboard_only", 3, 3, cut_rows=(("{}", 0, 3),))
+    d = _decision("x", "a", "deliberate", group={"column": "d", "values": ["x"]})
+    run, diff = _cells_run([], quiet=[(d, g)])
+    cfg = _cfg(_comparison("a", rows=ROWS), decisions=[d])
+    extra = (
+        {"explanation": {"kind": "cells", "groups": []}, "decided": True}
+        if sort_decided
+        else {}
+    )
+    pile = "cause" if sort_decided else "investigate"
+    loaded = {
+        "items": [_item(diff, pile, kind="cells", **extra)],
+        "formulas_not_compared": {"a": not_compared},
+    }
+    return verdicts.outcomes(cfg, run, loaded)["a"]
+
+
+@pytest.mark.parametrize("sort_decided", [False, True])
+@pytest.mark.parametrize(
+    "reason", [formula.REWRITE_DIFFERS, formula.FANS_OUT, formula.ROWS_BYPASSED]
+)
+def test_a_cell_set_the_formula_check_could_not_compare_fails(sort_decided, reason):
+    # Its groups are settled, but its cells may still differ on matched rows.
+    assert _settled_cells(sort_decided, {reason: 1, formula.NO_ROWS: 2}) == (
+        "fail",
+        "cells the formula check left to coverage",
+    )
+
+
+@pytest.mark.parametrize("sort_decided", [False, True])
+def test_a_cell_set_with_no_matched_rows_is_settled_by_its_groups(sort_decided):
+    # No row both sides hold: its unmatched rows, which its groups cover, are
+    # all of its difference.
+    assert _settled_cells(sort_decided, {formula.NO_ROWS: 2}) == ("pass", "")
+
+
+def test_a_missing_cut_fails_its_comparisons_until_decided():
+    gap = Gap("cut", "Team", ("s",), ("a",))
+    cfg = _cfg(_comparison("a"), _comparison("b"))
+
+    out = verdicts.outcomes(cfg, _run(Applied(open_gaps=[gap])), {})
+    assert out["a"][0] == "fail" and out["b"] == ("pass", "")
+
+    d = Decision(
+        id="g", comparison="", call="deliberate", reason="r", missing_cut="Team"
+    )
+    out = verdicts.outcomes(cfg, _run(Applied(quiet_gaps=[(d, gap)])), {})
+    assert out["a"] == ("pass", "")
+
+
+def test_a_comparison_not_compared_or_unconfirmed_has_no_outcome():
+    cfg = _cfg(_comparison("a"), _comparison("b"), _comparison("c", confirmed=False))
+    run = _run(skipped=[{"comparison": "a", "why": "no export"}])
+
+    out = verdicts.outcomes(cfg, run, {"stale": {"b": "stale"}})
+
+    assert out == {}
+
+
+# --- members -----------------------------------------------------------------
+
+
+def test_a_comparison_covers_its_measure_and_its_dims_filters_and_row_columns():
+    c = dataclasses.replace(
+        _comparison("a", measure="m", dims=("d", "other.e"), rows=ROWS),
+        filters={
+            "Year": ColumnPair("year", "f_year"),
+            "School": ColumnPair("school", "f_school"),
+            "Unused": ColumnPair("unused", "f_unused"),
+        },
+        defaults={"Year": "2026"},
+        cuts=[{}, {"School": "A"}],
+    )
+
+    # A filter no default or cut sets is not applied, so it covers nothing.
+    assert verdicts.comparison_roles("v", c) == {
+        "v.m": "measure",
+        "v.d": "dimension",
+        "other.e": "dimension",
+        "v.f_year": "dimension",
+        "v.f_school": "dimension",
+        "v.lea": "dimension",
+        "v.val": "measure",
+    }
+
+
+def _member(verdict, role, comparisons, why=""):
+    return {"verdict": verdict, "role": role, "comparisons": comparisons, "why": why}
+
+
+FIX_CUBE = ("fail", "decided fix_cube")
+
+
+def test_a_failing_comparison_fails_its_measure_and_not_its_dimensions():
+    cfg = _cfg(_comparison("a", measure="m", dims=("d",)))
+
+    out = verdicts.member_verdicts(cfg, {"a": FIX_CUBE})
+
+    # `v.d` is only in a failing comparison: no verdict.
+    assert out == {"v.m": _member("fail", "measure", ["a"], "a: decided fix_cube")}
+
+
+def test_a_measure_fails_when_any_comparison_covering_it_fails():
+    cfg = _cfg(
+        _comparison("a", measure="m", dims=("d",)),
+        _comparison("b", measure="m", dims=("e",)),
+    )
+
+    out = verdicts.member_verdicts(cfg, {"a": ("pass", ""), "b": FIX_CUBE})
+
+    assert out["v.m"] == _member("fail", "measure", ["b"], "b: decided fix_cube")
+
+
+def test_a_dimension_passes_when_one_comparison_covering_it_passes():
+    cfg = _cfg(
+        _comparison("a", measure="m", dims=("d",)),
+        _comparison("b", measure="n", dims=("d",)),
+        _comparison("c", measure="p", dims=("d",)),
+    )
+
+    out = verdicts.member_verdicts(cfg, {"a": FIX_CUBE, "b": ("pass", "")})
+
+    assert out == {
+        "v.m": _member("fail", "measure", ["a"], "a: decided fix_cube"),
+        "v.n": _member("pass", "measure", ["b"]),
+        "v.d": _member("pass", "dimension", ["b"]),
+    }
+    # `c` has no outcome, so `v.p` is not covered.
+
+
+def test_a_row_value_its_comparison_fails_on_fails_though_a_dim_elsewhere():
+    # `x`'s values differ in `a`; `b` only cuts by it.
+    a = _comparison(
+        "a",
+        measure="m",
+        dims=(),
+        rows=RowSpec(grain=[ColumnPair("s", "lea")], values=[ColumnPair("v", "x")]),
+    )
+    b = _comparison("b", measure="n", dims=("x",))
+
+    out = verdicts.member_verdicts(_cfg(a, b), {"a": FIX_CUBE, "b": ("pass", "")})
+
+    assert out["v.x"] == _member("fail", "measure", ["a"], "a: decided fix_cube")
+
+
+def test_a_validation_file_reading_a_dev_build_is_not_production():
+    prod = _cfg(_comparison("a"))
+    dev = dataclasses.replace(prod, fact="zz_x_kipptaf_marts.fct_f")
+    dev_also = dataclasses.replace(prod, also_facts=["zz_x_kipptaf_marts.fct_g"])
+
+    assert verdicts.from_production(prod, prod)
+    assert not verdicts.from_production(dev, dev)
+    assert not verdicts.from_production(dev_also, dev_also)
+
+
+def test_the_production_cube_host_is_the_asana_syncs():
+    assert REAL_PRODUCTION_HOST == _asana_sync().PRODUCTION_CUBE_HOST
+
+
+def test_a_member_in_both_roles_fails_only_when_its_measure_role_fails():
+    # `m` is `a`'s measure and `b`'s dim; `d` the other way round.
+    cfg = _cfg(
+        _comparison("a", measure="m", dims=("d",)),
+        _comparison("b", measure="d", dims=("m",)),
+    )
+
+    out = verdicts.member_verdicts(cfg, {"a": FIX_CUBE, "b": ("pass", "")})
+
+    assert out == {
+        "v.m": _member("fail", "measure", ["a"], "a: decided fix_cube"),
+        "v.d": _member("pass", "measure", ["b"]),
+    }
+
+
+# --- written by the commands ---------------------------------------------------
+
+
+def _verdicts_file(tmp_path):
+    """The verdicts committed beside the validation file `_file` writes."""
+    return tmp_path / "verdicts" / "v.json"
+
+
+def _sort(path):
+    assert cli.main(["sort", str(path), "--no-trace", "--no-explanations"]) == 0
+
+
+# Every member `ada-region` covers, in the order the file lists them.
+MEMBERS = [
+    "v.attendance_date",
+    "v.attendance_value",
+    "v.avg_daily_attendance",
+    "v.dates_academic_year",
+    "v.lea_student_identifier",
+    "v.regions_region_name",
+]
+REASON = "The dashboard keeps rows the fact drops."
+MIAMI_OPEN = {
+    member: {
+        "verdict": "fail",
+        "role": "measure",
+        "comparisons": ["ada-region"],
+        "why": "ada-region: row group not decided",
+    }
+    for member in ("v.attendance_value", "v.avg_daily_attendance")
+}
+
+
+@pytest.mark.usefixtures("fakes")
+def test_sort_writes_the_verdicts_beside_the_validation_file(tmp_path):
+    path = _file(tmp_path, YML + f"asana_dashboard: '{GID}'\n")
+    assert cli.main(["compare", str(path)]) == 0
+    assert not _verdicts_file(tmp_path).exists()
+
+    _sort(path)
+
+    text = _verdicts_file(tmp_path).read_text()
+    written = json.loads(text)
+    assert list(written) == [
+        "key",
+        "view",
+        "asana_dashboard",
+        "moment",
+        "stale",
+        "members",
+    ]
+    assert written["key"] == "v" and written["view"] == "v"
+    assert written["asana_dashboard"] == GID
+    assert written["moment"] == _latest_run(tmp_path).parent.name
+    assert written["stale"] is False
+    # The Miami group is still in `investigate`: the measure fails, and the
+    # dims, in no passing comparison, have no verdict.
+    assert written["members"] == MIAMI_OPEN
+    # Shaped as the commit hook's prettier leaves it, so a rewrite with the
+    # same verdicts is no diff.
+    assert '"comparisons": ["ada-region"],' in text and text.endswith("}\n")
+    # Never the local cache.
+    assert not (tmp_path / "cache" / "v" / "verdicts.json").exists()
+
+
+@pytest.mark.usefixtures("fakes")
+def test_reapply_rewrites_the_verdicts_when_a_decision_changes_them(tmp_path):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    assert json.loads(_verdicts_file(tmp_path).read_text())["asana_dashboard"] is None
+
+    fp = _saved_fingerprints(tmp_path)
+    path = _file(
+        tmp_path,
+        YML
+        + f"""\
+decisions:
+  - id: whole
+    comparison: ada-region
+    all_groups: true
+    call: deliberate
+    reason: {REASON}
+    fingerprints: {{ cube: {fp["cube"]}, dashboard: {fp["dashboard"]} }}
+""",
+    )
+    assert cli.main(["reapply", str(path)]) == 0
+    text = _verdicts_file(tmp_path).read_text()
+    members = json.loads(text)["members"]
+    assert list(members) == MEMBERS
+    assert {m["verdict"] for m in members.values()} == {"pass"}
+    assert members["v.regions_region_name"]["role"] == "dimension"
+    # A decision's own words never reach the committed file.
+    assert REASON not in text and "whole" not in text
+
+    # The decision deleted, the Miami group is open again.
+    path = _file(tmp_path)
+    assert cli.main(["reapply", str(path)]) == 0
+    assert json.loads(_verdicts_file(tmp_path).read_text())["members"] == MIAMI_OPEN
+
+
+@pytest.mark.usefixtures("fakes")
+def test_compare_marks_the_verdicts_stale_until_the_next_sort(tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = json.loads(_verdicts_file(tmp_path).read_text())
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+
+    after = json.loads(_verdicts_file(tmp_path).read_text())
+    assert after["stale"] is True
+    assert after["moment"] == _latest_run(tmp_path).parent.name
+    assert after["members"] == before["members"]
+    assert "until `sort`" in capsys.readouterr().err
+
+    _sort(path)
+
+    assert json.loads(_verdicts_file(tmp_path).read_text())["stale"] is False
+
+
+@pytest.mark.usefixtures("fakes")
+def test_decide_rewrites_the_verdicts(tmp_path):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    approved = _approved(
+        tmp_path,
+        [
+            {
+                "id": "whole",
+                "comparison": "ada-region",
+                "call": "deliberate",
+                "reason": "The dashboard keeps rows the fact drops.",
+            }
+        ],
+    )
+
+    assert cli.main(["decide", str(path), str(approved)]) == 0
+
+    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    assert {m["verdict"] for m in members.values()} == {"pass"}
+
+
+def test_a_dev_build_run_leaves_the_committed_verdicts_untouched(
+    tmp_path, capsys, request
+):
+    deps = request.getfixturevalue("fakes")
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = _verdicts_file(tmp_path).read_text()
+    deps.cube.dataset = DEV
+    deps.bq.build = LATER
+    capsys.readouterr()
+
+    # A dev build's compare does not mark production's verdicts stale ...
+    assert cli.main(["compare", str(path), "--fact-dataset", DEV]) == 0
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from production runs" in capsys.readouterr().err
+
+    # ... and its sort writes none.
+    dev_sort = ["sort", str(path), "--no-trace", "--no-explanations"]
+    assert cli.main([*dev_sort, "--fact-dataset", DEV]) == 0
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from production runs" in capsys.readouterr().err
+
+
+def test_a_run_against_another_cube_leaves_the_committed_verdicts_untouched(
+    tmp_path, capsys, monkeypatch, request
+):
+    request.getfixturevalue("fakes")
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = _verdicts_file(tmp_path).read_text()
+    # A builder's local Cube, its model not merged.
+    monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4000/cubejs-api/v1")
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from runs against production Cube" in capsys.readouterr().err
+
+    _sort(path)
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from runs against production Cube" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("fakes")
+@pytest.mark.parametrize("also_facts", [None, ["kipptaf_marts.fct_other"]])
+def test_a_run_not_recording_the_files_also_facts_writes_no_verdicts(
+    tmp_path, capsys, also_facts
+):
+    # None: a run saved before runs recorded their also_facts.
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    run_json = _latest_run(tmp_path)
+    data = json.loads(run_json.read_text())
+    if also_facts is None:
+        data.pop("also_facts", None)
+    else:
+        data["also_facts"] = also_facts
+    run_json.write_text(json.dumps(data))
+    _verdicts_file(tmp_path).unlink()
+    capsys.readouterr()
+
+    assert cli.main(["reapply", str(path)]) == 0
+
+    assert not _verdicts_file(tmp_path).exists()
+    assert "only from production runs" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("fakes")
+def test_a_dev_config_with_no_saved_run_leaves_the_production_verdicts(
+    tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = _verdicts_file(tmp_path).read_text()
+    own = load_view_config(path)
+    capsys.readouterr()
+
+    # The dev build has no saved run: its refusal must not mark production's
+    # verdicts stale.
+    written = verdicts.write(
+        with_fact_dataset(own, DEV), tmp_path / "cache", tmp_path, own
+    )
+
+    assert written is None
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from production runs" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("fakes")
+def test_a_sort_naming_the_production_dataset_writes_the_verdicts(tmp_path):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+
+    argv = ["sort", str(path), "--no-trace", "--no-explanations"]
+    assert cli.main([*argv, "--fact-dataset", "kipptaf_marts"]) == 0
+
+    assert json.loads(_verdicts_file(tmp_path).read_text())["members"] == MIAMI_OPEN
+
+
+@pytest.mark.usefixtures("fakes")
+def test_a_stale_or_missing_sort_writes_no_verdicts_and_marks_old_ones_stale(
+    tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    assert cli.main(["reapply", str(path)]) == 0
+    err = capsys.readouterr().err
+    assert "verdicts not written" in err
+    assert "Asana sync" in err and "until `sort` runs" in err
+    assert not _verdicts_file(tmp_path).exists()
+
+    _sort(path)
+    before = json.loads(_verdicts_file(tmp_path).read_text())
+    sorted_ = _latest_run(tmp_path).parent / "sort.json"
+    loaded = json.loads(sorted_.read_text())
+    loaded["moment"]["end"] = "2026-01-01T00:00:00+00:00"
+    sorted_.write_text(json.dumps(loaded))
+
+    assert cli.main(["reapply", str(path)]) == 0
+
+    err = capsys.readouterr().err
+    assert "verdicts not written" in err and "until `sort` runs" in err
+    # The old verdicts may not hold now: the sync counts them as failing.
+    assert json.loads(_verdicts_file(tmp_path).read_text()) == {
+        **before,
+        "stale": True,
+    }
+
+
+def test_record_answers_rewrites_the_verdicts(tmp_path, request):
+    deps = request.getfixturevalue("fakes")
+    # The Miami group is decided; its cells still differ on matched rows, so
+    # the comparison's formula difference is the open item.
+    _miami_differs(deps, tmp_path)
+    path = _with_decision(
+        _saved_fingerprints(tmp_path), tmp_path, call="deliberate", text=YML + TASKS
+    )
+    assert cli.main(["reapply", str(path)]) == 0
+    deps.bq.formula = {
+        "dashboard": [{"region": "Newark", "value": 0.9123},
+                      {"region": "Miami", "value": 0.6}],
+        "cube": [{"regions_region_name": "Newark", "value": 0.91234},
+                 {"regions_region_name": "Miami", "value": 0.95}],
+    }  # fmt: skip
+    assert "ada-region:formula" in _sorted_items(path, tmp_path)
+    approved = _approved(tmp_path, [{"id": "which-rate", "call": "domain_owner",
+                                     "reason": "Which rate is right?",
+                                     "item": "ada-region:formula"}])  # fmt: skip
+    assert cli.main(["decide", str(path), str(approved)]) == 0
+    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    assert members["v.avg_daily_attendance"]["why"] == (
+        "ada-region: decided domain_owner"
+    )
+
+    comment = _comment(
+        tmp_path, [_answer(["which-rate"], "fix_dashboard", "the sheet rounds early")]
+    )
+    assert _record([path], comment, "--yes") == 0
+
+    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    assert {m["verdict"] for m in members.values()} == {"pass"}
+
+
+def _asana_sync():
+    script = Path(__file__).resolve().parents[3] / "scripts" / "asana_sync.py"
+    spec = importlib.util.spec_from_file_location("asana_sync_contract", script)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["asana_sync_contract"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_asana_sync_reads_what_build_writes():
+    cfg = dataclasses.replace(
+        _cfg(
+            _comparison("a", measure="m", dims=("d",)),
+            _comparison("b", measure="n", dims=("d",)),
+        ),
+        asana_dashboard=GID,
+    )
+    run = _run(Applied(open=[_group("b")]))
+    written = verdicts.build(cfg, run, {"items": [_item(_group("b"))]})
+    name = f"src/cube/validation/verdicts/{written['key']}.json"
+    sync = _asana_sync()
+
+    by_dash, unlinked, malformed, stale, named = sync.read_verdicts(
+        [(name, verdicts.dumps(written))]
+    )
+
+    assert (unlinked, malformed, stale, named) == ([], [], [], [("v", GID)])
+    # `d` passes through `a`; `b`'s failure lands on its measure only.
+    assert sync.want_validated({"v.m", "d"}, [GID], by_dash) == (True, [])
+    assert sync.want_validated({"v.n"}, [GID], by_dash) == (False, [(GID, ["v.n"])])
+
+    # Compared since the sort: every member fails.
+    by_dash, _, _, stale, _ = sync.read_verdicts(
+        [(name, verdicts.dumps({**written, "stale": True}))]
+    )
+    assert stale == ["v"]
+    assert sync.want_validated({"v.m"}, [GID], by_dash) == (False, [(GID, ["v.m"])])

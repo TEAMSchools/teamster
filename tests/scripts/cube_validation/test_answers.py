@@ -1513,6 +1513,38 @@ def test_a_cause_with_no_reproduce_block_says_so(tmp_path):
     assert f"- Cause `C1` in `{path}` (no count query yet)" in text
 
 
+def test_a_cause_on_2_files_of_one_view_shows_only_the_chosen_file_s_example(
+    monkeypatch,
+):
+    ask = _ask(())
+    cause = sort_mod.cause_key("dashboard", "the sheet drops WPP")
+    # Every differing cell holds 30 of the cause's students.
+    monkeypatch.setattr(
+        "cube_validation.answers.cell_causes",
+        lambda run, cfg, cid, items, recorded: [
+            (c, {cause: 30}) for c in run.diff_cells
+        ],
+    )
+    camden = [["regions_region_name", "Camden"], ["grade_level", "7"]]
+    # Same view, same comparison id; file_b's cell has the wider gap, so the
+    # question's one example is file_b's.
+    near = dataclasses.replace(_run([_cell("a", 10, 12)]), key="file_a")
+    far = dataclasses.replace(_run([_cell("b", 10, 20, dims=camden)]), key="file_b")
+    configs = [dataclasses.replace(_cause_cfg(), key=k) for k in ("file_a", "file_b")]
+
+    (question,) = questions_json(
+        [near, far], configs, {}, {}, START, {"file_a": [ask], "file_b": [ask]}
+    )
+
+    (check,) = question["hand_checks"]
+    assert check["view"] == "enrollment" and check["cube"] == "20"
+    (example,) = question["reproduce"]["cube"]
+    # The owner's JSON keeps its fields: no file key is added.
+    assert set(example) == {"view", "comparison", "query"}
+    assert {"member": "enrollment.regions_region_name", "operator": "equals",
+            "values": ["Camden"]} in example["query"]["filters"]  # fmt: skip
+
+
 def test_an_explanation_source_links_the_branch_and_never_the_remote_s_credentials(
     tmp_path,
 ):

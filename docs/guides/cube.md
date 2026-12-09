@@ -916,6 +916,28 @@ Performed in the Cube Cloud UI by an admin:
      --member="serviceAccount:${sa}"
    ```
 
+   A second deployment (the sandbox, id `35`) shares this pool and provider. A
+   tenant gets one GCP token config, so every deployment presents the same
+   audience. List each deployment's subject in the condition, and bind each
+   subject to its own service account only:
+
+   ```bash
+   gcloud iam workload-identity-pools providers update-oidc cube \
+     --project=teamster-332318 --location=global \
+     --workload-identity-pool=cube-pool \
+     --attribute-condition="assertion.sub in ['cube:deployment:1:component:cube_api', 'cube:deployment:35:component:cube_api']"
+
+   gcloud iam service-accounts add-iam-policy-binding \
+     cube-cloud-sandbox@teamster-cube-sandbox.iam.gserviceaccount.com \
+     --project=teamster-cube-sandbox --role=roles/iam.workloadIdentityUser \
+     --member="principal://iam.googleapis.com/projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/cube-pool/subject/cube:deployment:35:component:cube_api"
+   ```
+
+   The condition only lets a deployment in; the binding decides which account it
+   may act as. Never widen the condition to `startsWith`, and never bind one
+   deployment's subject to another's account. The sandbox builds no
+   pre-aggregations, so its account needs no `serviceAccountTokenCreator`.
+
    Then in Cube Cloud:
    - **Admin → OIDC:** add a GCP token config. Audience:
      `//iam.googleapis.com/projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/cube-pool/providers/cube`.

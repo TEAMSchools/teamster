@@ -27,15 +27,15 @@ SAVED_DAYS = 14
 _LABEL_MAX = 63
 
 
-def table_id(view: str, build: Build, comparison_id: str) -> str:
+def table_id(key: str, build: Build, comparison_id: str) -> str:
     """The dotted id of a comparison's saved table for one run.
 
-    Stable for a view, moment and comparison, so saving again replaces it. The
-    hash of the comparison id keeps 2 ids that differ only in punctuation
-    apart.
+    Stable for a validation file, moment and comparison, so saving again
+    replaces it. The hash of the comparison id keeps 2 ids that differ only in
+    punctuation apart.
     """
     name = re.sub(
-        r"[^a-z0-9_]", "_", f"{view}__{run_stamp(build)}__{comparison_id}".lower()
+        r"[^a-z0-9_]", "_", f"{key}__{run_stamp(build)}__{comparison_id}".lower()
     )
     digest = hashlib.sha256(comparison_id.encode()).hexdigest()[:8]
     return f"{PROJECT}.{SCRATCH_DATASET}.{name}_{digest}"
@@ -51,19 +51,19 @@ def _label(value: str) -> str:
 
 
 def labels(
-    view: str, build: Build, comparison_id: str, fingerprint: str
+    key: str, build: Build, comparison_id: str, fingerprint: str
 ) -> dict[str, str]:
     """The labels that say which run and SQL a saved table belongs to.
 
     Args:
-        view: The Cube view.
+        key: The validation file's key (its file stem).
         build: The run's moment.
         comparison_id: The comparison whose rows the table holds.
         fingerprint: The comparison's checkpoint fingerprint (its config entry
             and both sides' SQL); only its first 32 characters are kept.
     """
     return {
-        "view": _label(view),
+        "validation_file": _label(key),
         "moment": _label(run_stamp(build)),
         "comparison": _label(comparison_id),
         "fingerprint": _label(fingerprint[:32]),
