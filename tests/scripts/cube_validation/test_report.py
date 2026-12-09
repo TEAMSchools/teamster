@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+# trunk-ignore(pyright/reportMissingImports,pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
 from cube_validation import compare, pipeline, report, results
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation

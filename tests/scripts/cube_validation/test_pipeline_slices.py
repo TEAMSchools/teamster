@@ -3,8 +3,11 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+# trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
 from cube_validation import decisions, pipeline
 from cube_validation.config import Comparison
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.cube_client import sort_school_filters
 from cube_validation.reconcile import Group
 
