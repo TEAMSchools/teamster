@@ -19,6 +19,7 @@ from pathlib import Path
 
 from . import checkpoints, coverage, pipeline, results, sort
 from .config import Comparison, ViewConfig
+from .formula import NO_ROWS
 from .report import RunResult, run_stamp
 
 FILE = "verdicts.json"
@@ -85,8 +86,9 @@ def outcomes(
         missing cut or filter takes its decision's call. A cell set is settled
         by its groups when the sort marks it decided or each of its cells
         holds a group, unless the formula check left some of the
-        comparison's cells to coverage (`sort.formulas_not_compared`); else
-        it fails, as does anything open.
+        comparison's cells to coverage (`sort.formulas_not_compared`) for a
+        reason other than `formula.NO_ROWS`; else it fails, as does anything
+        open.
     """
     waiting = sort.comparisons_waiting(cfg, run, loaded)
     found: dict[str, list[str]] = {
@@ -124,8 +126,10 @@ def outcomes(
             fail(cid, "formula difference not decided")
             continue
         # A cell the formula check could not compare may still differ on its
-        # matched rows, which no decision on its groups speaks to.
-        if unchecked.get(cid):
+        # matched rows, which no decision on its groups speaks to. A cell with
+        # no rows both sides hold (`NO_ROWS`) has none: its unmatched rows,
+        # which its groups cover, are all of its difference.
+        if set(unchecked.get(cid, {})) - {NO_ROWS}:
             fail(cid, "cells the formula check left to coverage")
             continue
         item = items.get(sort.open_key(diff)) or {}

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
-from cube_validation import cli, sort, verdicts
+from cube_validation import cli, formula, sort, verdicts
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
@@ -260,9 +260,9 @@ def test_a_cell_set_the_sort_marks_decided_is_covered():
     assert verdicts.outcomes(_cfg(_comparison("a")), run, loaded)["a"] == ("pass", "")
 
 
-@pytest.mark.parametrize("sort_decided", [False, True])
-def test_a_cell_set_the_formula_check_left_to_coverage_fails(sort_decided):
-    # Its groups are settled, but its cells may still differ on matched rows.
+def _settled_cells(sort_decided, not_compared):
+    """A cell set whose only group is decided `deliberate`, and the formula
+    check's cells left to coverage, by reason."""
     g = Group("a", (("d", "x"),), "dashboard_only", 3, 3, cut_rows=(("{}", 0, 3),))
     d = _decision("x", "a", "deliberate", group={"column": "d", "values": ["x"]})
     run, diff = _cells_run([], quiet=[(d, g)])
@@ -275,13 +275,28 @@ def test_a_cell_set_the_formula_check_left_to_coverage_fails(sort_decided):
     pile = "cause" if sort_decided else "investigate"
     loaded = {
         "items": [_item(diff, pile, kind="cells", **extra)],
-        "formulas_not_compared": {"a": {"no rows": 1}},
+        "formulas_not_compared": {"a": not_compared},
     }
+    return verdicts.outcomes(cfg, run, loaded)["a"]
 
-    assert verdicts.outcomes(cfg, run, loaded)["a"] == (
+
+@pytest.mark.parametrize("sort_decided", [False, True])
+@pytest.mark.parametrize(
+    "reason", [formula.REWRITE_DIFFERS, formula.FANS_OUT, formula.ROWS_BYPASSED]
+)
+def test_a_cell_set_the_formula_check_could_not_compare_fails(sort_decided, reason):
+    # Its groups are settled, but its cells may still differ on matched rows.
+    assert _settled_cells(sort_decided, {reason: 1, formula.NO_ROWS: 2}) == (
         "fail",
         "cells the formula check left to coverage",
     )
+
+
+@pytest.mark.parametrize("sort_decided", [False, True])
+def test_a_cell_set_with_no_matched_rows_is_settled_by_its_groups(sort_decided):
+    # No row both sides hold: its unmatched rows, which its groups cover, are
+    # all of its difference.
+    assert _settled_cells(sort_decided, {formula.NO_ROWS: 2}) == ("pass", "")
 
 
 def test_a_missing_cut_fails_its_comparisons_until_decided():
