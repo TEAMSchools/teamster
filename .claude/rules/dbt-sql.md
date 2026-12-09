@@ -35,8 +35,8 @@ formatting. The rules below are where we add to or differ from that guide.
 
 Common remedy for S3, S8, S9, and S10: derive the expression as a named column
 upstream, then reference the plain column. A value derived from 1 source row
-goes in the staging model that reads it (S9); anything else goes in an upstream
-CTE.
+goes in the staging model that reads it, unless it conforms to a value set
+another source system shares (S9); anything else goes in an upstream CTE.
 
 #### S1. ANSI SQL or a dbt macro first
 
@@ -140,6 +140,10 @@ columns of the same source row. Never nest `cast()` inside another function.
   that only rounds a staging column so a join can match on it; a tier or
   category label mapped from a score in staging (a reporting rule goes in an
   `int_`).
+- Decoding stops at the source's own meaning. Mapping a value onto a set another
+  source system shares is conforming: write it in each branch of the domain
+  `int_` that combines them, not in staging or a source package. Conforming is
+  not a business rule.
 - Enforced by: review.
 
 #### S10. `where` and `on` hold only plain comparisons
