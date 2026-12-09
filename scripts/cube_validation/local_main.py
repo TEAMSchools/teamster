@@ -8,17 +8,25 @@ there must match `main`'s.
 
 from __future__ import annotations
 
+import contextlib
 import io
+import os
+import secrets
 import shutil
+import signal
+import socket
 import subprocess
 import tarfile
 import tempfile
+import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from .pipeline import Refusal
 
 CUBE_DIR = "src/cube"
+BQ_PROJECT = "teamster-332318"
 
 
 @dataclass(frozen=True)
@@ -133,3 +141,95 @@ def export(repo: Path, source: Source, cache_root: Path) -> Path:
             shutil.rmtree(tmp, ignore_errors=True)
             raise
     return dest
+
+
+@dataclass(frozen=True)
+class LocalCube:
+    """A running local Cube server: its API url, signing secret and source."""
+
+    url: str
+    secret: str
+    source: Source
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _log_tail(log: Path, n: int = 20) -> str:
+    return "\n".join(log.read_text(errors="replace").splitlines()[-n:])
+
+
+def _stop(proc, grace_s: float = 10.0) -> None:
+    """Stop the server's process group only, never anything else on the host."""
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        try:
+            proc.wait(timeout=grace_s)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
+@contextlib.contextmanager
+def serve(
+    export_dir: Path,
+    source: Source,
+    *,
+    popen=subprocess.Popen,
+    timeout_s: float = 180.0,
+    poll_s: float = 0.5,
+) -> Iterator[LocalCube]:
+    """Run `cubejs-server` on `export_dir` for the length of the block.
+
+    Production mode with no Cube Store installed spawns none, so only the API
+    port needs to be free. The server runs in its own process group, and that
+    group alone is stopped on exit.
+
+    Raises:
+        Refusal: The server exited, or did not listen within `timeout_s`.
+    """
+    port = _free_port()
+    secret = secrets.token_hex(32)
+    settings = {
+        "CUBEJS_DB_TYPE": "bigquery",
+        "CUBEJS_DB_BQ_PROJECT_ID": BQ_PROJECT,
+        "NODE_ENV": "production",
+        "CUBEJS_DEV_MODE": "false",
+        "CUBEJS_REFRESH_WORKER": "false",
+        "CUBEJS_API_SECRET": secret,
+        "PORT": str(port),
+    }
+    log = export_dir.parent / f"{source.tree}-{port}.log"
+    with log.open("w") as out:
+        proc = popen(
+            ["npx", "cubejs-server"],
+            cwd=export_dir,
+            env={**os.environ, **settings},
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    try:
+        needle = f"is listening on {port}"
+        deadline = time.monotonic() + timeout_s
+        while needle not in log.read_text(errors="replace"):
+            if proc.poll() is not None:
+                raise Refusal(
+                    f"cubejs-server exited ({proc.poll()}) before listening; "
+                    f"log {log}:\n{_log_tail(log)}"
+                )
+            if time.monotonic() >= deadline:
+                raise Refusal(
+                    f"cubejs-server not listening after {timeout_s:.0f}s; "
+                    f"log {log}:\n{_log_tail(log)}"
+                )
+            time.sleep(poll_s)
+        yield LocalCube(
+            url=f"http://localhost:{port}/cubejs-api/v1", secret=secret, source=source
+        )
+    finally:
+        _stop(proc)

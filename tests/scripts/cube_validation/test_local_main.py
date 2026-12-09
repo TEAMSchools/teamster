@@ -1,4 +1,5 @@
 import shutil
+import socket
 import subprocess
 from pathlib import Path
 
@@ -90,3 +91,91 @@ def test_source_json_round_trip():
     s = local_main.Source(commit="a", tree="b")
     assert local_main.Source.from_json(s.to_json()) == s
     assert local_main.Source.from_json(None) is None
+
+
+class FakePopen:
+    """Stands in for `subprocess.Popen`; records the call and writes the log."""
+
+    def __init__(self, lines, returncode=None):
+        self.lines = lines
+        self.returncode = returncode
+        self.pid = 424242
+
+    def __call__(self, args, *, cwd, env, stdout, stderr, start_new_session):
+        self.args, self.cwd, self.env = args, cwd, env
+        self.start_new_session = start_new_session
+        for line in self.lines:
+            stdout.write(line.format(port=env["PORT"]) + "\n")
+        stdout.flush()
+        return self
+
+    def poll(self):
+        return self.returncode
+
+    def wait(self, timeout=None):
+        return self.returncode
+
+
+@pytest.fixture
+def source():
+    return local_main.Source(commit="c" * 40, tree="t" * 40)
+
+
+@pytest.fixture(autouse=True)
+def killed(monkeypatch):
+    """Never signal a real process group from a unit test."""
+    calls = []
+    monkeypatch.setattr(local_main.os, "killpg", lambda pgid, sig: calls.append(pgid))
+    return calls
+
+
+def test_serve_starts_with_settings_and_yields_url(tmp_path, source):
+    fake = FakePopen(lines=["Cube API server (1.8.37) is listening on {port}"])
+    with local_main.serve(tmp_path, source, popen=fake) as cube:
+        assert cube.url == f"http://localhost:{fake.env['PORT']}/cubejs-api/v1"
+        assert fake.env["CUBEJS_API_SECRET"] == cube.secret and len(cube.secret) == 64
+        assert fake.env["CUBEJS_DB_TYPE"] == "bigquery"
+        assert fake.env["CUBEJS_DB_BQ_PROJECT_ID"] == "teamster-332318"
+        assert fake.env["NODE_ENV"] == "production"
+        assert fake.env["CUBEJS_DEV_MODE"] == "false"
+        assert fake.env["CUBEJS_REFRESH_WORKER"] == "false"
+        assert "CUBEJS_PG_SQL_PORT" not in fake.env
+        assert fake.args == ["npx", "cubejs-server"]
+        assert fake.cwd == tmp_path
+        assert fake.start_new_session is True
+        assert cube.source == source
+
+
+def test_serve_picks_free_ports(tmp_path, source):
+    held = socket.socket()
+    held.bind(("127.0.0.1", 0))
+    held.listen()
+    fake = FakePopen(lines=["is listening on {port}"])
+    with local_main.serve(tmp_path, source, popen=fake):
+        assert int(fake.env["PORT"]) != held.getsockname()[1]
+        # production mode with no Cube Store installed spawns none
+        assert not [k for k in fake.env if k.startswith("CUBESTORE")]
+    held.close()
+
+
+def test_serve_stops_group_when_body_raises(tmp_path, source, killed):
+    fake = FakePopen(lines=["is listening on {port}"])
+    with pytest.raises(RuntimeError):
+        with local_main.serve(tmp_path, source, popen=fake):
+            raise RuntimeError
+    assert killed == [fake.pid]
+
+
+def test_serve_refuses_with_log_tail_on_timeout(tmp_path, source, killed):
+    fake = FakePopen(lines=["Error: cannot connect"])
+    with pytest.raises(pipeline.Refusal, match="cannot connect"):
+        with local_main.serve(tmp_path, source, popen=fake, timeout_s=0.2, poll_s=0.05):
+            pass
+    assert killed == [fake.pid]
+
+
+def test_serve_refuses_when_server_exits_early(tmp_path, source):
+    fake = FakePopen(lines=["boom"], returncode=1)
+    with pytest.raises(pipeline.Refusal, match="exited"):
+        with local_main.serve(tmp_path, source, popen=fake, timeout_s=5):
+            pass
