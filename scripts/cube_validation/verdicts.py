@@ -249,6 +249,25 @@ def dumps(data: dict) -> str:
     return "\n".join(_lines(data, 0, "", "")) + "\n"
 
 
+def from_production(cfg: ViewConfig, own: ViewConfig) -> bool:
+    """Whether a run of `cfg` reads the facts the validation file `own` names.
+
+    A `--fact-dataset` run of a dev build reads a model not in production, so
+    its verdicts would tag rows for a Cube that has not shipped: the committed
+    file is neither written nor marked stale from it (`say_not_production`).
+    `--fact-dataset` naming the file's own dataset is a production run.
+    """
+    return (cfg.fact, cfg.also_facts) == (own.fact, own.also_facts)
+
+
+def say_not_production(cfg: ViewConfig) -> None:
+    print(
+        f"{cfg.key}: verdicts left as they are: they are written only from "
+        f"production runs, and this one read {cfg.fact}",
+        file=sys.stderr,
+    )
+
+
 def path(cfg: ViewConfig, base: Path) -> Path:
     """Where the verdicts of the validation file in `base` are committed."""
     return base / FOLDER / f"{cfg.key}.json"

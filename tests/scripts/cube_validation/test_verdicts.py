@@ -32,6 +32,8 @@ from cube_validation.reconcile import CellDiff, Gap, Group
 from cube_validation.report import RunResult
 
 from .test_cli import (  # noqa: F401 (`fakes` is a fixture the tests use)
+    DEV,
+    LATER,
     TASKS,
     YML,
     _answer,
@@ -549,6 +551,41 @@ def test_decide_rewrites_the_verdicts(tmp_path):
 
     members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
     assert {m["verdict"] for m in members.values()} == {"pass"}
+
+
+def test_a_dev_build_run_leaves_the_committed_verdicts_untouched(
+    tmp_path, capsys, request
+):
+    deps = request.getfixturevalue("fakes")
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
+    before = _verdicts_file(tmp_path).read_text()
+    deps.cube.dataset = DEV
+    deps.bq.build = LATER
+    capsys.readouterr()
+
+    # A dev build's compare does not mark production's verdicts stale ...
+    assert cli.main(["compare", str(path), "--fact-dataset", DEV]) == 0
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from production runs" in capsys.readouterr().err
+
+    # ... and its sort writes none.
+    dev_sort = ["sort", str(path), "--no-trace", "--no-explanations"]
+    assert cli.main([*dev_sort, "--fact-dataset", DEV]) == 0
+    assert _verdicts_file(tmp_path).read_text() == before
+    assert "only from production runs" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("fakes")
+def test_a_sort_naming_the_production_dataset_writes_the_verdicts(tmp_path):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+
+    argv = ["sort", str(path), "--no-trace", "--no-explanations"]
+    assert cli.main([*argv, "--fact-dataset", "kipptaf_marts"]) == 0
+
+    assert json.loads(_verdicts_file(tmp_path).read_text())["members"] == MIAMI_OPEN
 
 
 @pytest.mark.usefixtures("fakes")
