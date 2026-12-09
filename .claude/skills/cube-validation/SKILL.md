@@ -236,6 +236,9 @@ every command of the check) for each `also_facts` table read in production.
      them needs the analyst's call. `clear_filters: [<caption>]` resets that
      sheet's filter on each caption to every member (the analyst's call to
      validate past it, such as every member instead of one).
+   - `asana_dashboard: <gid>` (top level, not per comparison): the dashboard's
+     task in "Data Marts + Semantic Layer" (16 digits). The verdicts below carry
+     it, and `asana_sync.py` tags rows `validated` only from files that have it.
    - `definitions: {dashboard: ..., cube: ...}`: what each side counts, in a
      sentence or a code list. The owner review issue shows both for a comparison
      with a domain-owner question, a formula difference included. It goes to
@@ -375,6 +378,15 @@ every command of the check) for each `also_facts` table read in production.
    one missing any of the run's open items, or one whose explanation changed
    since. Items in `investigate` do not block the rest: `decide` writes the
    others, and `ask-owner` asks what is ready.
+
+   `sort` writes `~/.cache/cube-validation/<key>/verdicts.json`, and `decide`,
+   `record-answers` and `reapply` rewrite it. A comparison passes when every
+   difference is settled by `deliberate` or `fix_dashboard`; it fails on an
+   unsettled difference, `fix_cube`, `fix_source`, an unanswered `domain_owner`,
+   or cells the formula check left to coverage. A member passes when every
+   comparison covering it passes. A verdict file older than the key's newest
+   `run.json` counts as failing, so run `sort` after every `compare` before
+   `asana_sync.py` reads it.
 
    Nothing goes to the owner as a question without a cause explained row by row.
    A row group reaches `cause` only through a stored explanation (below),

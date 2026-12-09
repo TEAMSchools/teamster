@@ -441,9 +441,38 @@ Also changed in review:
 
 - `asana_sync.py`'s `validated` step, which read
   `~/asana-sync/validation/latest.json`, was removed: that file came from a
-  retired skill and is no longer written. A per-row validation verdict is future
-  work.
+  retired skill and is no longer written. The `validated` tag below replaces it.
 - Migration file names (Track A _Migration_): Literacy renames to 3 files,
   `lit_dashboard__scores`, `lit_dashboard__expectations` and
   `lit_dashboard__goals`; STAT has 2, `state_testing_analysis_tool__scores` and
   `state_testing_analysis_tool__comparisons`.
+
+### The `validated` tag
+
+A measure or dimension row carries the tag `validated` when the validator has
+shown that Cube matches a dashboard for every member the row names.
+
+- **Verdicts.** The validator writes
+  `~/.cache/cube-validation/<key>/verdicts.json` at the end of `sort` and again
+  after `decide`, `record-answers` and `reapply`. A comparison passes when every
+  difference is settled by `deliberate` or `fix_dashboard`. It fails on any
+  unsettled difference, `fix_cube`, `fix_source`, an unanswered `domain_owner`,
+  or cells the formula check left to coverage. A member passes when every
+  comparison covering it passes. A failing measure comparison also fails the
+  dimensions it slices.
+- **Linking a file to a dashboard.** An optional validation-file key,
+  `asana_dashboard: <gid>`, names the dashboard task in "Data Marts + Semantic
+  Layer". A file without it is ignored by the sync.
+- **Stale verdicts.** A verdict file older than its key's newest `run.json`
+  counts as failing ("compared since the sort"); run `sort` again after a
+  `compare`.
+- **The sync.** `asana_sync.py` step 5 (`--verdicts <dir>`, default
+  `~/.cache/cube-validation`) tags a row `validated` when at least one of its
+  dashboards (the one it sits under plus its `Used by:` gids) has a verdict for
+  every member the row names and none of them has a fail. Otherwise it removes
+  the tag, rows whose dashboards have no verdict in the cache included. A member
+  named with its view must pass on that view; a bare name must pass on every
+  view of the dashboard. The step is skipped when no verdict file names a
+  dashboard.
+- **The page.** The status page shows "Matches the dashboard: N of M" from the
+  tag.

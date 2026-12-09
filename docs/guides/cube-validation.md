@@ -123,6 +123,13 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
 After a hand edit to the decisions in a validation file, `reapply` applies them
 to the saved run again, with no new `compare`.
 
+`sort`, `decide`, `record-answers` and `reapply` also write each file's verdicts
+to `verdicts.json` in its cache folder. A member passes when every comparison
+covering it passes, and a comparison passes when every difference is settled by
+`deliberate` or `fix_dashboard`. A file with an `asana_dashboard` key (its
+dashboard's task in "Data Marts + Semantic Layer") feeds the `validated` tag on
+the Asana rows. Run `sort` after a `compare` before the Asana sync reads it.
+
 ### Example
 
 The examples on this page are made up. Say the analyst validates `books_read` on

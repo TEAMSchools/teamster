@@ -1380,7 +1380,7 @@
             if (!rows.length) return;
             shown += rows.length;
             const m = tally(uniq(all.flatMap((d) => d.measures)));
-            html += `<tr class="domain"><th colspan="4">${esc(dom)}<span class="dom-sum">${all.length} dashboard${all.length > 1 ? "s" : ""} · ${m.ready} of ${m.total} metrics ready · ${m.matches} match the dashboard</span>${rec ? domainStage(rec) : ""}</th></tr>`;
+            html += `<tr class="domain"><th colspan="4">${esc(dom)}<span class="dom-sum">${all.length} dashboard${all.length > 1 ? "s" : ""} · ${m.ready} of ${m.total} metrics ready · ${m.matches} of ${m.total} match the dashboard</span>${rec ? domainStage(rec) : ""}</th></tr>`;
             html += rows.map(({ d, mh }) => row(d, mh.hint)).join("");
           });
           $("#dash-body").innerHTML = html;

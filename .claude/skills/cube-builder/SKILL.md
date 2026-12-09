@@ -349,12 +349,19 @@ runs _Close-out_.
    done row that is not. It stops on a `members.json` that `members` wrote
    against any other Cube, or before it recorded the host: rerun step 1. Never
    tick a row through the Asana MCP: the tick rule lives only in
-   `asana_sync.py`.
+   `asana_sync.py`. After a wave's `sort`, or after its recorded answers, run
+   this step again: the sync reads the validator's verdicts
+   (`~/.cache/cube-validation` by default) and tags each row `validated` or
+   removes the tag. Run it on the machine whose cache holds the verdicts: a row
+   whose dashboards have no verdict there loses the tag. A failing measure
+   comparison also fails the dimensions it slices, so a shared dimension row
+   stays untagged while any of its dashboards' comparisons on it differ.
 3. Propose completing each work issue task whose GitHub issue is closed and
-   whose rows are all done; complete it after approval. Relay the report's "Not
-   live yet under a work issue" section, each row with the members it misses:
-   merged on `main` but not in production means the Cube Cloud deploy has not
-   caught up or failed.
+   whose rows are all done; complete it after approval. Recreate the dashboard
+   when every Cube-bound row is ticked done and `validated`. Relay the report's
+   "Not live yet under a work issue" section, each row with the members it
+   misses: merged on `main` but not in production means the Cube Cloud deploy
+   has not caught up or failed.
 4. For each closed work issue, draft the sheet map edit in the hub body: its
    `blocked by` rows turn `comparable now` when no other blocker is left. Report
    each wave issue whose blockers are now all closed as ready to run. Update the
