@@ -31,8 +31,8 @@ models:
         data_type: int64
         description: Student primary identifier (student number).
         data_tests:
-          # gate: the kipptaf aimline intermediate ignores colliding rows,
-          # which would hide a whole file of null ids
+          # gate: the kipptaf staging model drops colliding rows, which would
+          # hide a whole file of null ids
           - not_null:
               config:
                 severity: error
