@@ -386,22 +386,24 @@ every command of the check) for each `also_facts` table read in production.
    run: the run's fact and `also_facts` equal the file's own, the file's fact is
    in the production marts dataset, and the run was against production Cube. A
    dev build (`--fact-dataset`, `--keep-also-fact`, a local Cube) neither writes
-   it nor marks it stale. A production `compare` marks the file stale, a later
-   write clears that, and a refused write marks it stale; a stale file fails all
-   its members, and the refusal on stderr says so. A comparison passes when
-   every difference is settled by `deliberate` or `fix_dashboard`; it fails on
-   an unsettled difference, `fix_cube`, `fix_source`, an unanswered
-   `domain_owner`, or a cell the formula check could not compare, except a cell
-   where no rows both sides hold (it passes once its row groups are settled).
-   The rewrite differs, a join fans out and rows bypass `rows` need a code or
-   config change; every other reason clears on `compare` or `sort` again, or on
-   a higher `--max-usd` when a cost cap stopped it. A comparison's measure(s)
-   and its `rows.values` columns take its outcome: a member fails if any
-   comparison covering it fails, and passes when every one passes. Dimensions
-   and filters pass only through a passing comparison and otherwise have no
-   verdict, never a fail. A member in both roles fails if its measure role
-   fails. The Asana sync reads the file from `origin/main`, so a verdict counts
-   once it merges; run `sort` after every `compare`.
+   it nor marks it stale. A run saved before verdict files existed does not
+   record `also_facts`, so a file whose last run predates them needs a fresh
+   production `compare` and `sort` before its verdicts can be written. A
+   production `compare` marks the file stale, a later write clears that, and a
+   refused write marks it stale; a stale file fails all its members, and the
+   refusal on stderr says so. A comparison passes when every difference is
+   settled by `deliberate` or `fix_dashboard`; it fails on an unsettled
+   difference, `fix_cube`, `fix_source`, an unanswered `domain_owner`, or a cell
+   the formula check could not compare, except a cell where no rows both sides
+   hold (it passes once its row groups are settled). The rewrite differs, a join
+   fans out and rows bypass `rows` need a code or config change; every other
+   reason clears on `compare` or `sort` again, or on a higher `--max-usd` when a
+   cost cap stopped it. A comparison's measure(s) and its `rows.values` columns
+   take its outcome: a member fails if any comparison covering it fails, and
+   passes when every one passes. Dimensions and filters pass only through a
+   passing comparison and otherwise have no verdict, never a fail. A member in
+   both roles fails if its measure role fails. The Asana sync reads the file
+   from `origin/main`, so a verdict counts once it merges.
 
    Nothing goes to the owner as a question without a cause explained row by row.
    A row group reaches `cause` only through a stored explanation (below),
@@ -924,9 +926,8 @@ rebased onto `main`:
 3. Commit the moves as a validation-file change, apart from tool changes.
 4. Run `compare` again before `explain` or `sort`: scratch tables saved before
    the rename carry the old name and label, and their label mismatch reads like
-   SQL drift. Runs saved before verdicts were committed do not record
-   `also_facts`, so this production `compare` and `sort` also let the key's
-   verdict file be written; commit it.
+   SQL drift. That production `compare` and `sort` also write the key's verdict
+   file (step 6); commit it.
 
 ## Gotchas
 

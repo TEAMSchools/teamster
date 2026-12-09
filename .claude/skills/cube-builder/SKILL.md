@@ -354,9 +354,9 @@ runs _Close-out_.
    the committed verdicts from `origin/main` and tags each row `validated` or
    removes the tag (`cube-validation` runbook step 6 says how verdicts are
    written). A Cube PR's verdicts come from a fresh production `compare` and
-   `sort` after it merges, not from the local-Cube check in _Build_. A failing
-   measure comparison fails its measures; a shared row stays untagged while any
-   of its dashboards' comparisons on it fail.
+   `sort` after it merges, not from the local-Cube check in _Build_. A shared
+   row stays untagged while any of its dashboards' comparisons on it fail
+   (`cube-validation` step 6 has the measure-first rule).
 3. Propose completing each work issue task whose GitHub issue is closed and
    whose rows are all done; complete it after approval. Recreate the dashboard
    when every Cube-bound row is ticked done and `validated`. Relay the report's

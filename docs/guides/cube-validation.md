@@ -123,14 +123,14 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
 After a hand edit to the decisions in a validation file, `reapply` applies them
 to the saved run again, with no new `compare`.
 
-`sort`, `decide`, `record-answers` and `reapply` also write each file's
-verdicts, a pass or fail for each Cube member, to
+A verdict is a pass or fail for a Cube member. `sort`, `decide`,
+`record-answers` and `reapply` also write each file's verdicts to
 `src/cube/validation/verdicts/<key>.json`, beside the validation file. Commit it
 with the decisions. It holds member names, comparison ids and the decision calls
 only, never rows. It is written only from a production run, against production
 Cube and the production marts. A trial build or a local Cube neither writes it
-nor changes it. A validation file saved before this change needs a fresh
-production `compare` and `sort` before its verdicts can be written.
+nor changes it. A validation file whose last run predates verdict files needs a
+fresh production `compare` and `sort` before its verdicts can be written.
 
 A comparison passes when every difference is explained and accepted, or fixed on
 the dashboard. It fails on any difference still open, any that needs a fix to
@@ -151,7 +151,8 @@ decides which Asana rows get the `validated` tag. The sync reads the files from
 `main`, so the tags change once the validation work merges, and every machine
 gets the same answer. A row gets the tag when at least one of its dashboards has
 a verdict for every member the row names and none of its dashboards fails;
-otherwise the sync removes it.
+otherwise the sync removes it. It reports any verdict file that names a gid
+which is not a dashboard task.
 
 ### Example
 
