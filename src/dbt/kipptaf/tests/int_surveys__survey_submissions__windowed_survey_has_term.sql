@@ -3,7 +3,16 @@ with
         -- grain projection, not dup-masking
         select distinct `name`,
         from {{ ref("stg_google_sheets__reporting__terms") }}
-        where type = 'SURVEY'
+        where
+            type = 'SURVEY'
+            -- windows are the official survey period; out-of-window responses
+            -- are deliberately left uncounted
+            and `name` not in (
+                'Support Survey',
+                'KTAF Support Survey',
+                'Manager Survey',
+                'Intent to Return Survey'
+            )
     )
 
 select s.survey_id, s.survey_response_id, s.survey_title, s.date_submitted,
