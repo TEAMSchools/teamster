@@ -78,8 +78,10 @@ Per-step error: if a step fails, its key holds `{"error": "..."}` instead of the
 normal payload. Other steps still complete. If a key finding depends on a failed
 step, re-run with `--retry-errored`: it reloads `day2.json`, keeps its window
 and every step that succeeded, and re-runs the rest. It also re-runs step 10
-when `stepPodLookupError` is set. The usual cause is a Cloud Logging read-quota
-429, which is shared project-wide, so wait a minute or two before retrying.
+when `stepPodLookupError` is set, and every step that read an errored step's
+input (`STEP_PARENTS` in the collector). The usual cause is a Cloud Logging
+read-quota 429, which is shared project-wide, so wait a minute or two before
+retrying.
 
 Run classification (`step_01_failed_runs.failures[].category`) is one of:
 `Preemption/Interrupt`, `Node OOM/eviction`, `Scheduling failure`,
