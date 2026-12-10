@@ -10,34 +10,37 @@ models:
       with a non-null `cc_dcid`, so synthesized ES Writing rows never resolve.
       Does not carry score_grain_key as an output column. Resolution is tiered:
       tier 1 matches a subject section whose enrollment window contains the
-      score's anchor date (earliest date_taken across the canonical's members,
-      falling back to the canonical administered_date for internal; test_date
-      for state rows; the completion or screening date for iReady and STAR; for
-      DIBELS, the latest test date of any measure in an expected window, else
-      the window's last day, or a test date of its own for a score outside the
-      expectation scaffold); tier 2, for NJ and FL state scores only, matches a
-      section in the score's discipline (ELA, Math, Science, or Social Studies
-      for Civics) active on the anchor date, which catches high school sections
-      whose course-level subject area (English 100, Algebra II, Biology) never
-      equals the state score's subject; tier 3, for a score with no subject
-      section active on its anchor date (most often a BOY benchmark sat before
-      schedules start, also a gap between two sections after a schedule change),
-      takes the student's first section in the score's subject that starts after
-      the anchor date, in the same academic year and region, however long after
-      the anchor date it starts, since an internal score anchors on the
-      scheduled date and a student who enrolled mid-year sat it later. An
-      internal score has no academic year of its own, so tier 3 uses the school
-      year its anchor date falls in. Tier 4 is the last resort, the homeroom
-      section active on the anchor date, used only when no subject section
-      resolves. When several candidates match — including across a grain's
-      multiple anchor dates — the lowest tier wins, then, in tier 3, the
-      earliest start, then the latest `last_enrolled_date`, then the highest
-      `cc_dcid`. Scores with no matching section in any tier are dropped. The
-      resolution_type column identifies whether a subject section or the
-      homeroom resolved the row. Also carries the resolved section's school and
-      region so consumers can resolve a score's reporting quarter by date. The
-      score rows themselves come from int_assessments__score_anchors, which
-      carries each score's anchor date and score_grain_key.
+      score's anchor date (the earliest administered date of the student's own
+      parts, falling back to the canonical administered_date, for internal;
+      test_date for state rows; the completion or screening date for iReady and
+      STAR; for DIBELS, the latest test date of any measure in an expected
+      window, else the window's last day, or a test date of its own for a score
+      outside the expectation scaffold); tier 2, for NJ and FL state scores
+      only, matches a section in the score's discipline (ELA, Math, Science, or
+      Social Studies for Civics) active on the anchor date, which catches high
+      school sections whose course-level subject area (English 100, Algebra II,
+      Biology) never equals the state score's subject; tier 3, for a score with
+      no subject section active on its anchor date (most often a BOY benchmark
+      sat before schedules start, also a gap between two sections after a
+      schedule change), takes the student's first section in the score's subject
+      that starts after the anchor date, in the same academic year and region,
+      however long after the anchor date it starts, since an internal score
+      anchors on the scheduled date and a student who enrolled mid-year sat it
+      later. An internal score has no academic year of its own, so tier 3 uses
+      the school year its anchor date falls in. Tier 4 is the last resort, the
+      homeroom section active on the anchor date, used only when no subject
+      section resolves. Tiers 1, 2 and 4 end a section's window at
+      `section_window_end_date`, 1 day past its last enrolled day, the same
+      window the scaffold matches with. When several candidates match —
+      including across a grain's multiple anchor dates — the lowest tier wins,
+      then, in tier 3, the earliest start, then the latest `last_enrolled_date`,
+      then the highest `cc_dcid`. Scores with no matching section in any tier
+      are dropped. The resolution_type column identifies whether a subject
+      section or the homeroom resolved the row. Also carries the resolved
+      section's school and region so consumers can resolve a score's reporting
+      quarter by date. The score rows themselves come from
+      int_assessments__score_anchors, which carries each score's anchor date and
+      score_grain_key.
     config:
       materialized: table
       meta:
@@ -233,6 +236,7 @@ unit_tests:
               'MATH' as courses_credittype,
               date('2024-01-01') as cc_dateenrolled,
               date('2025-06-14') as last_enrolled_date,
+              date_add(date('2025-06-14'), interval 1 day) as section_window_end_date,
               111 as cc_dcid,
               73252 as powerschool_school_id,
               'Newark' as region,
@@ -252,7 +256,61 @@ unit_tests:
               'MATH' as courses_credittype,
               date('2025-09-01') as cc_dateenrolled,
               date('2026-06-14') as last_enrolled_date,
+              date_add(date('2026-06-14'), interval 1 day) as section_window_end_date,
               222 as cc_dcid,
+              73252 as powerschool_school_id,
+              'Newark' as region,
+              cast(null as string) as discipline,
+              cast(null as string) as subject_or_course_key,
+              cast(null as bool) as is_foundations,
+              cast(null as int64) as enrollment_academic_year,
+              cast(null as int64) as grade_level,
+              cast(null as int64) as academic_year,
+              cast(null as int64) as grade_level_id,
+              cast(null as bool) as is_advanced_math_student
+    expect:
+      rows:
+        - {
+            student_number: 1,
+            canonical_assessment_id: 100,
+            resolution_type: subject_section,
+            section_enrollment_id: 111,
+            section_enrollment_source_project: kippnewark,
+          }
+
+  - name: test_anchor_on_grace_day_resolves_ended_section
+    description: >-
+      An anchor the day after a section's last enrolled day still resolves to
+      that section at tier 1, through the same 1-day grace the scaffold matches
+      with.
+    model: int_assessments__resolved_section_enrollments
+    given:
+      - input: ref('int_assessments__score_anchors')
+        format: sql
+        rows: |
+          select
+              1 as student_number,
+              100 as canonical_assessment_id,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              'Mathematics' as subject_area,
+              'kippnewark' as _dbt_source_project,
+              date('2025-06-15') as anchor_date,
+              'internal' as source_type,
+              cast(null as string) as source,
+              'k1' as score_grain_key
+      - input: ref('int_assessments__course_enrollments')
+        format: sql
+        rows: |
+          select
+              1 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Mathematics' as subject_area,
+              'MATH' as courses_credittype,
+              date('2024-09-01') as cc_dateenrolled,
+              date('2025-06-14') as last_enrolled_date,
+              date_add(date('2025-06-14'), interval 1 day) as section_window_end_date,
+              111 as cc_dcid,
               73252 as powerschool_school_id,
               'Newark' as region,
               cast(null as string) as discipline,
@@ -304,6 +362,7 @@ unit_tests:
               'HR' as courses_credittype,
               date('2024-09-01') as cc_dateenrolled,
               date('2025-06-14') as last_enrolled_date,
+              date_add(date('2025-06-14'), interval 1 day) as section_window_end_date,
               333 as cc_dcid,
               179902 as powerschool_school_id,
               'Camden' as region,
@@ -378,6 +437,7 @@ unit_tests:
               'MATH' as courses_credittype,
               date('2024-09-01') as cc_dateenrolled,
               date('2025-06-14') as last_enrolled_date,
+              date_add(date('2025-06-14'), interval 1 day) as section_window_end_date,
               444 as cc_dcid,
               73252 as powerschool_school_id,
               'Newark' as region,
@@ -446,6 +506,7 @@ unit_tests:
               'ELA' as courses_credittype,
               date('2024-09-01') as cc_dateenrolled,
               date('2025-06-14') as last_enrolled_date,
+              date_add(date('2025-06-14'), interval 1 day) as section_window_end_date,
               555 as cc_dcid,
               73252 as powerschool_school_id,
               'Newark' as region,
@@ -515,6 +576,7 @@ unit_tests:
               'ENG' as courses_credittype,
               date('2025-09-02') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               701 as cc_dcid,
               73253 as powerschool_school_id,
               'Newark' as region,
@@ -534,6 +596,7 @@ unit_tests:
               'SOC' as courses_credittype,
               date('2025-08-11') as cc_dateenrolled,
               date('2026-06-03') as last_enrolled_date,
+              date_add(date('2026-06-03'), interval 1 day) as section_window_end_date,
               901 as cc_dcid,
               30200804 as powerschool_school_id,
               'Miami' as region,
@@ -591,6 +654,7 @@ unit_tests:
               'MATH' as courses_credittype,
               date('2025-09-02') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               701 as cc_dcid,
               73253 as powerschool_school_id,
               'Newark' as region,
@@ -610,6 +674,7 @@ unit_tests:
               'HR' as courses_credittype,
               date('2025-09-02') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               702 as cc_dcid,
               73253 as powerschool_school_id,
               'Newark' as region,
@@ -660,6 +725,7 @@ unit_tests:
               'MATH' as courses_credittype,
               date('2025-09-02') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               701 as cc_dcid,
               73253 as powerschool_school_id,
               'Newark' as region,
@@ -679,6 +745,7 @@ unit_tests:
               'HR' as courses_credittype,
               date('2025-09-02') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               702 as cc_dcid,
               73253 as powerschool_school_id,
               'Newark' as region,
@@ -729,6 +796,7 @@ unit_tests:
               'MATH' as courses_credittype,
               date('2025-09-02') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               701 as cc_dcid,
               73253 as powerschool_school_id,
               'Newark' as region,
@@ -748,6 +816,7 @@ unit_tests:
               'HR' as courses_credittype,
               date('2025-09-02') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               702 as cc_dcid,
               73253 as powerschool_school_id,
               'Newark' as region,
@@ -837,6 +906,7 @@ unit_tests:
               'ELA' as courses_credittype,
               date('2025-09-02') as cc_dateenrolled,
               date('2026-01-04') as last_enrolled_date,
+              date_add(date('2026-01-04'), interval 1 day) as section_window_end_date,
               1001 as cc_dcid,
               73252 as powerschool_school_id,
               'Newark' as region,
@@ -856,6 +926,7 @@ unit_tests:
               'ELA' as courses_credittype,
               date('2026-01-05') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               1002 as cc_dcid,
               73252 as powerschool_school_id,
               'Newark' as region,
@@ -875,6 +946,7 @@ unit_tests:
               'MATH' as courses_credittype,
               date('2025-09-03') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               1101 as cc_dcid,
               179902 as powerschool_school_id,
               'Camden' as region,
@@ -894,6 +966,7 @@ unit_tests:
               'ELA' as courses_credittype,
               date('2026-09-02') as cc_dateenrolled,
               date('2027-06-17') as last_enrolled_date,
+              date_add(date('2027-06-17'), interval 1 day) as section_window_end_date,
               1201 as cc_dcid,
               73252 as powerschool_school_id,
               'Newark' as region,
@@ -913,6 +986,7 @@ unit_tests:
               'HR' as courses_credittype,
               date('2025-08-15') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               1301 as cc_dcid,
               73252 as powerschool_school_id,
               'Newark' as region,
@@ -932,6 +1006,7 @@ unit_tests:
               'ELA' as courses_credittype,
               date('2025-09-02') as cc_dateenrolled,
               date('2026-06-18') as last_enrolled_date,
+              date_add(date('2026-06-18'), interval 1 day) as section_window_end_date,
               1302 as cc_dcid,
               73252 as powerschool_school_id,
               'Newark' as region,

@@ -2,6 +2,8 @@ with
     -- internal scores anchor on the scheduled administration date. date_taken
     -- is occasionally corrupt (epoch / year-2000 sentinels) and anchoring on it
     -- dropped scores whose bad date missed every enrollment window (#4183).
+    -- The student's own part date, as the scaffold matches sections on; a
+    -- canonical group's date can fall in another school year than its parts.
     internal_anchored as (
         select
             sc.student_number,
@@ -10,7 +12,7 @@ with
             sc.subject_area,
             sc._dbt_source_project,
 
-            c.administered_date as anchor_date,
+            coalesce(sc.administered_at, c.administered_date) as anchor_date,
 
             row_number() over (
                 partition by
@@ -18,13 +20,18 @@ with
                     sc.source,
                     sc.canonical_assessment_id,
                     sc._dbt_source_project
-                order by c.administered_date asc
+                order by
+                    coalesce(sc.administered_at, c.administered_date) asc,
+                    sc.assessment_id asc
             ) as rn,
         from {{ ref("int_assessments__scaffold") }} as sc
         inner join
             {{ ref("int_assessments__assessments_canonical") }} as c
             on sc.source = c.source
             and sc.canonical_assessment_id = c.canonical_assessment_id
+            -- a test with no canonical date has no assessment_date_key in the
+            -- scores fact, so it stays unresolved
+            and c.administered_date is not null
         where sc.is_internal_assessment and not sc.is_replacement
     ),
 

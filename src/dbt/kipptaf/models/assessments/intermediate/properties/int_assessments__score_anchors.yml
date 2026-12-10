@@ -5,40 +5,50 @@ models:
       date it anchors on. One row per score grain (student, region, source type,
       canonical assessment, academic year, administration period, subject area)
       and anchor date. Seven source types feed it — internal Illuminate scores
-      anchored on the canonical administered date, NJ state (Pearson) and FL
-      state (FLDOE) scores on their test date, and iReady, STAR, and DIBELS
-      benchmark composites on their completion, screening, or client date. State
-      scores come from int_assessments__state_scores and benchmark scores from
+      anchored on the earliest administered date of the student's own parts, NJ
+      state (Pearson) and FL state (FLDOE) scores on their test date, and
+      iReady, STAR, and DIBELS benchmark composites on their completion,
+      screening, or client date. State scores come from
+      int_assessments__state_scores and benchmark scores from
       int_assessments__benchmark_scores, both with the subject area already
       resolved through the vendor subject crosswalk. Internal scores are
       non-replacement scaffold rows for internal assessments, collapsed to one
-      row per student, canonical assessment, and region. State rows with no test
-      date or no student are dropped. A student
-      int_assessments__state_expected_tests says owes a state test, with no
-      score at that student, region, year, administration, and subject, anchors
-      on the administration's first test date, so an untested student still gets
-      a section; a scored student keeps only its score anchor. Benchmark rows
-      with no test date are dropped, iReady and STAR rows also need a scale
-      score, and STAR rows also need a `_dbt_source_project` (iReady keeps
-      null-project rows). DIBELS anchors come from
-      int_assessments__benchmark_expected_tests instead, one row per student and
-      expected window — the latest test date of any measure, so a partial round
-      with no Composite still anchors, else the window's last day for a student
-      not tested. Every expected student then gets a section, tested or not. A
-      DIBELS score for a student outside that scaffold (self-contained, out of
-      district, not enrolled) anchors on its own test dates from
-      int_assessments__benchmark_scores, any measure. DIBELS progress monitoring
-      (source type dibels_pm) anchors once per student and expected PM round
-      from int_assessments__dibels_pm_expected, across both methods: the latest
-      probe date in the round, else the round's last day. Byte-identical
-      duplicate rows from a source (re-pulled iReady and STAR sittings)
-      collapse; a score with two different anchor dates keeps both rows, since
-      each date is a separate chance at an enrollment window. Read more than
-      once by int_assessments__resolved_section_enrollments; materializing it
-      once here is what keeps that model's BigQuery plan shallow.
+      row per student, canonical assessment, and region; a canonical assessment
+      with no administered date is dropped. State rows with no test date or no
+      student are dropped. A student int_assessments__state_expected_tests says
+      owes a state test, with no score at that student, region, year,
+      administration, and subject, anchors on the administration's first test
+      date, so an untested student still gets a section; a scored student keeps
+      only its score anchor. Benchmark rows with no test date are dropped,
+      iReady and STAR rows also need a scale score, and STAR rows also need a
+      `_dbt_source_project` (iReady keeps null-project rows). DIBELS anchors
+      come from int_assessments__benchmark_expected_tests instead, one row per
+      student and expected window — the latest test date of any measure, so a
+      partial round with no Composite still anchors, else the window's last day
+      for a student not tested. Every expected student then gets a section,
+      tested or not. A DIBELS score for a student outside that scaffold
+      (self-contained, out of district, not enrolled) anchors on its own test
+      dates from int_assessments__benchmark_scores, any measure. DIBELS progress
+      monitoring (source type dibels_pm) anchors once per student and expected
+      PM round from int_assessments__dibels_pm_expected, across both methods:
+      the latest probe date in the round, else the round's last day.
+      Byte-identical duplicate rows from a source (re-pulled iReady and STAR
+      sittings) collapse; a score with two different anchor dates keeps both
+      rows, since each date is a separate chance at an enrollment window. Read
+      more than once by int_assessments__resolved_section_enrollments;
+      materializing it once here is what keeps that model's BigQuery plan
+      shallow.
     config:
       materialized: table
       meta:
+        standard_exempt:
+          A5:
+            rn:
+              reason: >-
+                The anchoring rule itself, one anchor per student and canonical
+                assessment on the earliest of the student's own part dates, not
+                a dedup of duplicate rows.
+              sha: ced0bee7c32d
         dagster:
           # Same tick as int_assessments__scaffold,
           # int_assessments__course_enrollments, and the resolver so
@@ -137,17 +147,20 @@ models:
       - name: anchor_date
         data_type: date
         description: >-
-          The date the resolver matches against enrollment windows. The
-          canonical administered date for internal scores, the test date for
-          state scores (the administration's first test date for an expected
-          student with no score), and the completion or screening date for
-          iReady and STAR. For DIBELS, the latest test date of any measure in
-          the window, else the window's last day; for dibels_pm, the same per PM
-          round. Internal scores do not use Illuminate's `date_taken`, which can
-          carry corrupt sentinel dates.
+          The date the resolver matches against enrollment windows. For internal
+          scores, the earliest administered date of the student's own parts, the
+          date the scaffold matches sections on, since a canonical group's date
+          can fall in another school year; the canonical administered date when
+          no part has a date. The test date for state scores (the
+          administration's first test date for an expected student with no
+          score), and the completion or screening date for iReady and STAR. For
+          DIBELS, the latest test date of any measure in the window, else the
+          window's last day; for dibels_pm, the same per PM round. Internal
+          scores do not use Illuminate's `date_taken`, which can carry corrupt
+          sentinel dates.
         config:
           meta:
-            source_column: int_assessments__assessments_canonical.administered_date
+            source_column: int_assessments__scaffold.administered_at
       - name: score_grain_key
         data_type: string
         description: >-
@@ -163,8 +176,11 @@ unit_tests:
   - name: test_internal_collapses_to_one_row_per_canonical
     description: >-
       Two scaffold rows for the same student, canonical assessment, and region
-      collapse to one internal row anchored on the canonical administered date.
-      A replacement row and a non-internal row are excluded.
+      collapse to one internal row anchored on the earlier of the student's own
+      part dates, not the canonical date from another school year. A part with
+      no date falls back to the canonical date (student 2). A canonical
+      assessment with no date is dropped (student 3), and so are a replacement
+      row and a non-internal row.
     model: int_assessments__score_anchors
     given:
       - input: ref('int_assessments__scaffold')
@@ -172,18 +188,44 @@ unit_tests:
           - {
               student_number: 1,
               source: illuminate,
+              assessment_id: 101,
               canonical_assessment_id: 100,
               _dbt_source_project: kippnewark,
               subject_area: Mathematics,
+              administered_at: 2024-03-06,
               is_internal_assessment: true,
               is_replacement: false,
             }
           - {
               student_number: 1,
               source: illuminate,
+              assessment_id: 102,
               canonical_assessment_id: 100,
               _dbt_source_project: kippnewark,
               subject_area: Mathematics,
+              administered_at: 2024-03-05,
+              is_internal_assessment: true,
+              is_replacement: false,
+            }
+          - {
+              student_number: 2,
+              source: illuminate,
+              assessment_id: 101,
+              canonical_assessment_id: 100,
+              _dbt_source_project: kippnewark,
+              subject_area: Mathematics,
+              administered_at: null,
+              is_internal_assessment: true,
+              is_replacement: false,
+            }
+          - {
+              student_number: 3,
+              source: illuminate,
+              assessment_id: 201,
+              canonical_assessment_id: 200,
+              _dbt_source_project: kippnewark,
+              subject_area: Mathematics,
+              administered_at: 2024-03-05,
               is_internal_assessment: true,
               is_replacement: false,
             }
@@ -210,7 +252,12 @@ unit_tests:
           - {
               source: illuminate,
               canonical_assessment_id: 100,
-              administered_date: 2024-03-04,
+              administered_date: 2023-03-04,
+            }
+          - {
+              source: illuminate,
+              canonical_assessment_id: 200,
+              administered_date: null,
             }
       - input: ref('int_assessments__state_scores')
         rows: []
@@ -253,7 +300,16 @@ unit_tests:
             canonical_assessment_id: 100,
             _dbt_source_project: kippnewark,
             subject_area: Mathematics,
-            anchor_date: 2024-03-04,
+            anchor_date: 2024-03-05,
+            source_type: internal,
+          }
+        - {
+            student_number: 2,
+            source: illuminate,
+            canonical_assessment_id: 100,
+            _dbt_source_project: kippnewark,
+            subject_area: Mathematics,
+            anchor_date: 2023-03-04,
             source_type: internal,
           }
 
