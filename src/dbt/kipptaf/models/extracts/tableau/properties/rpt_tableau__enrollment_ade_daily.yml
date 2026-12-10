@@ -11,12 +11,15 @@ models:
       suppression is applied. Covers the current academic year and the 4 before
       it, and adds the school and region names and the region's ADE rule notes.
 
-      Rows exist only on each school's own school days, from the group's first
-      entry date through today. An as-of date that falls on a weekend, holiday
-      or summer day resolves to the row whose date_key is on or before it and
-      whose next_school_date is after it, at each school separately. Calendars
-      end on different days, so never anchor a point-in-time number on a
-      network-wide latest date.
+      A group is a combination of the grain columns other than the date that at
+      least 1 stint with an enrolled day falls in. Each group has a row on every
+      school day of its school's year through today, with zeros on days none of
+      its stints count, so its running total carries forward after its students
+      leave. Rows exist only on each school's own school days. An as-of date
+      that falls on a weekend, holiday or summer day resolves to the row whose
+      date_key is on or before it and whose next_school_date is after it, at
+      each school separately. Calendars end on different days, so never anchor a
+      point-in-time number on a network-wide latest date.
 
       A stint's membership counts on school days whether or not attendance was
       taken. A stint keeps the membership days it earned after it exits, so its
@@ -184,7 +187,8 @@ unit_tests:
       and has post-exit rows after that. Stint B enrolls on day 2, and stints C
       and D on day 3; none exits. A's 2 membership days stay in the running
       total after it leaves, and only enrolled stints project to the end of the
-      year. The last day has no next school day.
+      year. The last day has no next school day. Stint Z, the only grade 6
+      stint, has no enrolled day, so grade 6 gets no rows.
     model: rpt_tableau__enrollment_ade_daily
     overrides:
       vars:
@@ -219,16 +223,18 @@ unit_tests:
           select
             'stint-a' as student_enrollment_key,
             'loc-nwk' as location_key,
-            date '2026-09-08' as entry_date_key,
+            true as has_enrolled_day,
             2026 as academic_year,
             5 as grade_level,
             'D1' as resident_district
           union all
-          select 'stint-b', 'loc-nwk', date '2026-09-09', 2026, 5, 'D1'
+          select 'stint-b', 'loc-nwk', true, 2026, 5, 'D1'
           union all
-          select 'stint-c', 'loc-nwk', date '2026-09-10', 2026, 5, 'D1'
+          select 'stint-c', 'loc-nwk', true, 2026, 5, 'D1'
           union all
-          select 'stint-d', 'loc-nwk', date '2026-09-10', 2026, 5, 'D1'
+          select 'stint-d', 'loc-nwk', true, 2026, 5, 'D1'
+          union all
+          select 'stint-z', 'loc-nwk', false, 2026, 6, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -276,19 +282,20 @@ unit_tests:
             d as date_key,
             d <= date '2026-09-09' as is_enrolled,
             false as is_full_year_credited,
-            if(d <= date '2026-09-09', 1.0, 0.0) as membership_value
+            if(d <= date '2026-09-09', 1.0, 0.0) as membership_value,
+            true as is_in_session_day
           from unnest([
             date '2026-09-08', date '2026-09-09', date '2026-09-10',
             date '2026-09-11', date '2026-09-14'
           ]) as d
           union all
-          select 'stint-b', d, true, false, 1.0
+          select 'stint-b', d, true, false, 1.0, true
           from unnest([
             date '2026-09-09', date '2026-09-10', date '2026-09-11',
             date '2026-09-14'
           ]) as d
           union all
-          select s, d, true, false, 1.0
+          select s, d, true, false, 1.0, true
           from unnest(['stint-c', 'stint-d']) as s
           cross join unnest([
             date '2026-09-10', date '2026-09-11', date '2026-09-14'
@@ -373,14 +380,14 @@ unit_tests:
           select
             'stint-c' as student_enrollment_key,
             'loc-cmd' as location_key,
-            date '2026-09-08' as entry_date_key,
+            true as has_enrolled_day,
             2026 as academic_year,
             5 as grade_level,
             'D1' as resident_district
           union all
-          select 'stint-d', 'loc-cmd', date '2026-09-08', 2026, 5, 'D1'
+          select 'stint-d', 'loc-cmd', true, 2026, 5, 'D1'
           union all
-          select 'stint-e', 'loc-cmd', date '2026-09-11', 2026, 5, 'D1'
+          select 'stint-e', 'loc-cmd', true, 2026, 5, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -428,7 +435,8 @@ unit_tests:
             d as date_key,
             d <= date '2026-09-10' as is_enrolled,
             d > date '2026-09-10' as is_full_year_credited,
-            if(d <= date '2026-09-10', 1.0, 0.0) as membership_value
+            if(d <= date '2026-09-10', 1.0, 0.0) as membership_value,
+            true as is_in_session_day
           from unnest([
             date '2026-09-08', date '2026-09-09', date '2026-09-10',
             date '2026-09-11', date '2026-09-14'
@@ -436,13 +444,13 @@ unit_tests:
           union all
           select
             'stint-d', d, d <= date '2026-09-09', false,
-            if(d <= date '2026-09-09', 1.0, 0.0)
+            if(d <= date '2026-09-09', 1.0, 0.0), true
           from unnest([
             date '2026-09-08', date '2026-09-09', date '2026-09-10',
             date '2026-09-11', date '2026-09-14'
           ]) as d
           union all
-          select 'stint-e', d, true, false, 1.0
+          select 'stint-e', d, true, false, 1.0, true
           from unnest([date '2026-09-11', date '2026-09-14']) as d
     expect:
       rows:
@@ -473,7 +481,8 @@ unit_tests:
       enrolled at school A on days 1 and 2, then at school B from day 3. The
       daily rows of the school A stint end when the school B stint begins, yet
       school A keeps S's 2 membership days through the end of the year, with no
-      one projected forward. School B's rows start on S's entry day.
+      one projected forward. School B's group has zero rows on days 1 and 2,
+      before S enters.
     model: rpt_tableau__enrollment_ade_daily
     overrides:
       vars:
@@ -509,12 +518,12 @@ unit_tests:
           select
             'stint-s-a' as student_enrollment_key,
             'loc-a' as location_key,
-            date '2026-09-08' as entry_date_key,
+            true as has_enrolled_day,
             2026 as academic_year,
             5 as grade_level,
             'D1' as resident_district
           union all
-          select 'stint-s-b', 'loc-b', date '2026-09-10', 2026, 5, 'D1'
+          select 'stint-s-b', 'loc-b', true, 2026, 5, 'D1'
 
       - input: ref('dim_locations')
         format: sql
@@ -564,10 +573,11 @@ unit_tests:
             d as date_key,
             true as is_enrolled,
             false as is_full_year_credited,
-            1.0 as membership_value
+            1.0 as membership_value,
+            true as is_in_session_day
           from unnest([date '2026-09-08', date '2026-09-09']) as d
           union all
-          select 'stint-s-b', d, true, false, 1.0
+          select 'stint-s-b', d, true, false, 1.0, true
           from unnest([
             date '2026-09-10', date '2026-09-11', date '2026-09-14'
           ]) as d
@@ -598,6 +608,16 @@ unit_tests:
           n_students_enrolled: 0
           membership_days_to_date: 2.0
           projected_ade: 0.4
+        - location_key: loc-b
+          date_key: 2026-09-08
+          n_students_enrolled: 0
+          membership_days_to_date: 0.0
+          projected_ade: 0.0
+        - location_key: loc-b
+          date_key: 2026-09-09
+          n_students_enrolled: 0
+          membership_days_to_date: 0.0
+          projected_ade: 0.0
         - location_key: loc-b
           date_key: 2026-09-10
           n_students_enrolled: 1
@@ -648,14 +668,14 @@ unit_tests:
           select
             'stint-nwk' as student_enrollment_key,
             'loc-nwk' as location_key,
-            date '2026-09-08' as entry_date_key,
+            true as has_enrolled_day,
             2026 as academic_year,
             5 as grade_level,
             'D1' as resident_district
           union all
-          select 'stint-pat', 'loc-pat', date '2026-09-08', 2026, 5, 'D1'
+          select 'stint-pat', 'loc-pat', true, 2026, 5, 'D1'
           union all
-          select 'stint-mia', 'loc-mia', date '2026-09-08', 2026, 5, 'Unknown'
+          select 'stint-mia', 'loc-mia', true, 2026, 5, 'Unknown'
 
       - input: ref('dim_locations')
         format: sql
@@ -719,7 +739,8 @@ unit_tests:
             date '2026-09-08' as date_key,
             true as is_enrolled,
             false as is_full_year_credited,
-            1.0 as membership_value
+            1.0 as membership_value,
+            true as is_in_session_day
           from unnest(['stint-nwk', 'stint-pat', 'stint-mia']) as s
     expect:
       rows:

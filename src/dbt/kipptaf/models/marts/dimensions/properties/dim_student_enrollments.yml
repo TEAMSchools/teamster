@@ -145,6 +145,16 @@ models:
           every other stint. Out-of-district placements do not count as middle
           school stints.
 
+      - name: has_enrolled_day
+        data_type: boolean
+        description: >-
+          TRUE when the stint has at least 1 enrolled day between its school's
+          first and last day of the academic year, through today. FALSE for a
+          stint that has not started yet, one that ends before its school year
+          begins (such as a summer-only stint), one that ends before it starts,
+          and a graduate placeholder. Daily enrollment and attendance cover only
+          stints where this is TRUE.
+
 unit_tests:
   - name: test_student_enrollments_latest_flags
     description:
@@ -153,7 +163,9 @@ unit_tests:
       marks the latest middle school stint only, and a stint with no rank gets
       FALSE for both. The last enrolled date passes through, null on a graduate
       placeholder and June 30 on a Focus stint still open. A stint with no
-      district of residence reads Unknown.
+      district of residence reads Unknown. Only stints with an enrolled day in
+      the daily fact get has_enrolled_day; a stint with no fact rows, such as
+      the graduate placeholder, does not.
     model: dim_student_enrollments
     given:
       - input: ref('int_students__student_enrollments')
@@ -182,6 +194,14 @@ unit_tests:
           union all select 8400001, 'kippmiami', 2025, date '2025-08-11', date '2026-06-30', 500, 3, null, null, null, 'ES', 1, null, null
       - input: ref('int_students__schools')
         rows: []
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+            to_hex(md5('1001-kippnewark-2022-2022-09-01')) as student_enrollment_key,
+            true as is_enrolled
+          union all select to_hex(md5('1001-kippnewark-2022-2022-09-01')), false
+          union all select to_hex(md5('1002-kippnewark-2025-2025-09-01')), true
     expect:
       rows:
         - academic_year: 2022
@@ -190,39 +210,46 @@ unit_tests:
           resident_district: D1
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: true
+          has_enrolled_day: true
         - academic_year: 2026
           grade_level: 12
           last_enrolled_date_key: 2027-06-14
           resident_district: Unknown
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
+          has_enrolled_day: false
         - academic_year: 2027
           grade_level: 99
           last_enrolled_date_key: null
           resident_district: Unknown
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: false
+          has_enrolled_day: false
         - academic_year: 2025
           grade_level: 6
           last_enrolled_date_key: 2026-06-29
           resident_district: Unknown
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: true
+          has_enrolled_day: true
         - academic_year: 2026
           grade_level: 5
           last_enrolled_date_key: 2027-06-29
           resident_district: Unknown
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
+          has_enrolled_day: false
         - academic_year: 2025
           grade_level: 7
           last_enrolled_date_key: 2026-06-29
           resident_district: Unknown
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: false
+          has_enrolled_day: false
         - academic_year: 2025
           grade_level: 3
           last_enrolled_date_key: 2026-06-30
           resident_district: Unknown
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
+          has_enrolled_day: false

@@ -123,18 +123,13 @@ unit_tests:
     description: >-
       Student S1 has a grade 5 stint at school L1 and another at L2 in the same
       region. Student S2 has one stint at L1. S1 counts once at the region and
-      network levels, and once at each school.
+      network levels, and once at each school. Student S3's stint at L1 has no
+      enrolled day, so S3 counts nowhere.
     model: rpt_tableau__enrollment_all_year
     overrides:
       vars:
         current_academic_year: 2026
     given:
-      - input: ref('fct_student_attendance_enrollment_daily')
-        format: sql
-        rows: |
-          select s as student_enrollment_key, 2026 as academic_year
-          from unnest(['stint-s1-l1', 'stint-s1-l2', 'stint-s2-l1']) as s
-
       - input: ref('dim_student_enrollments')
         format: sql
         rows: |
@@ -145,15 +140,20 @@ unit_tests:
             date '2026-09-08' as entry_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district
+            'D1' as resident_district,
+            true as has_enrolled_day
           union all
           select
             'stint-s1-l2', 'student-1', 'loc-2', date '2026-11-02', 2026, 5,
-            'D1'
+            'D1', true
           union all
           select
             'stint-s2-l1', 'student-2', 'loc-1', date '2026-09-08', 2026, 5,
-            'D1'
+            'D1', true
+          union all
+          select
+            'stint-s3-l1', 'student-3', 'loc-1', date '2026-07-06', 2026, 5,
+            'D1', false
 
       - input: ref('dim_student_enrollment_status')
         format: sql
@@ -165,7 +165,9 @@ unit_tests:
             false as is_ell,
             'P' as meal_eligibility,
             false as is_out_of_district
-          from unnest(['stint-s1-l1', 'stint-s1-l2', 'stint-s2-l1']) as s
+          from unnest([
+            'stint-s1-l1', 'stint-s1-l2', 'stint-s2-l1', 'stint-s3-l1'
+          ]) as s
 
       - input: ref('dim_locations')
         format: sql
@@ -226,14 +228,6 @@ unit_tests:
       vars:
         current_academic_year: 2026
     given:
-      - input: ref('fct_student_attendance_enrollment_daily')
-        format: sql
-        rows: |
-          select s as student_enrollment_key, 2026 as academic_year
-          from unnest([
-            'stint-s1-a', 'stint-s1-b', 'stint-s2-a', 'stint-s2-b'
-          ]) as s
-
       - input: ref('dim_student_enrollments')
         format: sql
         rows: |
@@ -244,19 +238,20 @@ unit_tests:
             date '2026-09-08' as entry_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district
+            'D1' as resident_district,
+            true as has_enrolled_day
           union all
           select
             'stint-s1-b', 'student-1', 'loc-2', date '2026-11-02', 2026, 5,
-            'D1'
+            'D1', true
           union all
           select
             'stint-s2-a', 'student-2', 'loc-1', date '2026-09-08', 2026, 5,
-            'D1'
+            'D1', true
           union all
           select
             'stint-s2-b', 'student-2', 'loc-1', date '2027-01-11', 2026, 5,
-            'D1'
+            'D1', true
 
       - input: ref('dim_student_enrollment_status')
         format: sql

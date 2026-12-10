@@ -1,12 +1,4 @@
 with
-    stints as (
-        -- grain projection, not dup-masking: 1 row per stint on student_enrollment_key
-        select distinct student_enrollment_key,
-        from {{ ref("fct_student_attendance_enrollment_daily") }}
-        -- 5-year trend window: the current academic year and the 4 before it
-        where academic_year >= {{ var("current_academic_year") }} - 4
-    ),
-
     student_stints as (
         select
             e.student_key,
@@ -43,15 +35,16 @@ with
                 partition by e.academic_year, e.student_key
                 order by e.entry_date_key desc, e.student_enrollment_key desc
             ) as rn_network,
-        from stints as st
-        inner join
-            {{ ref("dim_student_enrollments") }} as e
-            on st.student_enrollment_key = e.student_enrollment_key
+        from {{ ref("dim_student_enrollments") }} as e
         inner join
             {{ ref("dim_student_enrollment_status") }} as s
-            on st.student_enrollment_key = s.student_enrollment_key
+            on e.student_enrollment_key = s.student_enrollment_key
         inner join {{ ref("dim_locations") }} as l on e.location_key = l.location_key
         inner join {{ ref("dim_regions") }} as r on l.region_key = r.region_key
+        where
+            e.has_enrolled_day
+            -- 5-year trend window: the current academic year and the 4 before it
+            and e.academic_year >= {{ var("current_academic_year") }} - 4
     ),
 
     -- 1 read of student_stints fanned out to the 4 levels, so the enrollment and

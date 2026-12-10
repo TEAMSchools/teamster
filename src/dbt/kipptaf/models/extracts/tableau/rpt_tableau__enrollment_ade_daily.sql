@@ -29,11 +29,10 @@ with
         where sc.is_in_session
     ),
 
-    stints as (
+    stint_groups as (
         select
             se.student_enrollment_key,
             se.location_key,
-            se.entry_date_key,
             se.academic_year,
             se.grade_level,
             se.resident_district,
@@ -45,104 +44,143 @@ with
             ses.meal_eligibility,
             ses.is_out_of_district,
 
-            if(
-                ar.self_contained_handling = 'broken_out',
-                coalesce(ses.is_self_contained, false),
-                false
-            ) as is_target_self_contained,
+            {{
+                dbt_utils.generate_surrogate_key(
+                    [
+                        "se.academic_year",
+                        "se.location_key",
+                        "se.grade_level",
+                        "ses.is_self_contained",
+                        "ses.special_education_code",
+                        "ses.is_ell",
+                        "ses.meal_eligibility",
+                        "ses.is_out_of_district",
+                        "se.resident_district",
+                    ]
+                )
+            }} as ade_group_key,
         from {{ ref("dim_student_enrollments") }} as se
-        left join {{ ref("dim_locations") }} as dl on se.location_key = dl.location_key
-        left join {{ ref("dim_regions") }} as dr on dl.region_key = dr.region_key
         left join
             {{ ref("dim_student_enrollment_status") }} as ses
             on se.student_enrollment_key = ses.student_enrollment_key
-        left join
-            {{ ref("int_finance__ade_rules") }} as ar
-            on se.academic_year = ar.academic_year
-            and dr.`name` = ar.region
-        -- 99 marks a New Jersey graduate placeholder, not an enrollment
         where
-            se.grade_level != 99
+            se.has_enrolled_day
             -- 5-year trend window: the current academic year and the 4 before it
             and se.academic_year >= {{ var("current_academic_year") }} - 4
     ),
 
-    -- every school day from the stint's entry through today, so a stint's
-    -- membership days stay in its school's totals after its daily rows end
-    stint_days as (
+    group_day_totals as (
         select
-            st.location_key,
-            st.academic_year,
-            st.grade_level,
-            st.is_self_contained,
-            st.special_education_code,
-            st.is_ell,
-            st.is_504,
-            st.meal_eligibility,
-            st.is_out_of_district,
-            st.resident_district,
-            st.is_target_self_contained,
+            sg.ade_group_key,
+            sg.academic_year,
+            sg.location_key,
+            sg.grade_level,
+            sg.is_self_contained,
+            sg.special_education_code,
+            sg.is_ell,
+            sg.meal_eligibility,
+            sg.is_out_of_district,
+            sg.resident_district,
+
+            sae.date_key,
+
+            countif(sae.is_enrolled) as n_students_enrolled,
+            countif(sae.is_enrolled and sg.is_504) as n_students_504_enrolled,
+            countif(
+                sae.is_enrolled or sae.is_full_year_credited
+            ) as n_stints_to_year_end,
+
+            -- membership_value is 0 after exit, so a credited day adds exactly 1
+            sum(sae.membership_value)
+            + countif(sae.is_full_year_credited) as daily_membership,
+        from stint_groups as sg
+        inner join
+            {{ ref("fct_student_attendance_enrollment_daily") }} as sae
+            on sg.student_enrollment_key = sae.student_enrollment_key
+            and sae.is_in_session_day
+        group by
+            sg.ade_group_key,
+            sg.academic_year,
+            sg.location_key,
+            sg.grade_level,
+            sg.is_self_contained,
+            sg.special_education_code,
+            sg.is_ell,
+            sg.meal_eligibility,
+            sg.is_out_of_district,
+            sg.resident_district,
+            sae.date_key
+    ),
+
+    -- the days ride along as an array so the stint inputs, which expand a long
+    -- view chain, are read once; a second read is too complex to plan
+    ade_groups as (
+        select
+            ade_group_key,
+            academic_year,
+            location_key,
+            grade_level,
+            is_self_contained,
+            special_education_code,
+            is_ell,
+            meal_eligibility,
+            is_out_of_district,
+            resident_district,
+
+            array_agg(
+                struct(
+                    date_key,
+                    n_students_enrolled,
+                    n_students_504_enrolled,
+                    n_stints_to_year_end,
+                    daily_membership
+                )
+            ) as day_totals,
+        from group_day_totals
+        group by
+            ade_group_key,
+            academic_year,
+            location_key,
+            grade_level,
+            is_self_contained,
+            special_education_code,
+            is_ell,
+            meal_eligibility,
+            is_out_of_district,
+            resident_district
+    ),
+
+    -- every school day of the year through today, so a group's running total
+    -- carries forward on days when none of its students are counted
+    group_days as (
+        select
+            ag.ade_group_key,
+            ag.academic_year,
+            ag.location_key,
+            ag.grade_level,
+            ag.is_self_contained,
+            ag.special_education_code,
+            ag.is_ell,
+            ag.meal_eligibility,
+            ag.is_out_of_district,
+            ag.resident_district,
 
             sd.date_key,
             sd.school_day_number,
             sd.n_school_days_in_year,
             sd.next_school_date,
 
-            coalesce(sae.is_enrolled, false) as is_enrolled,
-            coalesce(sae.is_full_year_credited, false) as is_full_year_credited,
-            coalesce(sae.membership_value, 0) as membership_value,
-        from stints as st
+            coalesce(dt.n_students_enrolled, 0) as n_students_enrolled,
+            coalesce(dt.n_students_504_enrolled, 0) as n_students_504_enrolled,
+            coalesce(dt.n_stints_to_year_end, 0) as n_stints_to_year_end,
+            coalesce(dt.daily_membership, 0) as daily_membership,
+        from ade_groups as ag
         inner join
             school_days as sd
-            on st.location_key = sd.location_key
-            and st.academic_year = sd.academic_year
-            and st.entry_date_key <= sd.date_key
+            on ag.location_key = sd.location_key
+            and ag.academic_year = sd.academic_year
             and sd.date_key <= current_date('{{ var("local_timezone") }}')
-        left join
-            {{ ref("fct_student_attendance_enrollment_daily") }} as sae
-            on st.student_enrollment_key = sae.student_enrollment_key
-            and sd.date_key = sae.date_key
-    ),
-
-    group_days as (
-        select
-            academic_year,
-            date_key,
-            location_key,
-            grade_level,
-            is_self_contained,
-            special_education_code,
-            is_ell,
-            meal_eligibility,
-            is_out_of_district,
-            resident_district,
-            is_target_self_contained,
-            school_day_number,
-            n_school_days_in_year,
-            next_school_date,
-
-            countif(is_enrolled) as n_students_enrolled,
-            countif(is_enrolled and is_504) as n_students_504_enrolled,
-            countif(is_enrolled or is_full_year_credited) as n_stints_to_year_end,
-
-            -- membership_value is 0 after exit, so a credited day adds exactly 1
-            sum(membership_value) + countif(is_full_year_credited) as daily_membership,
-        from stint_days
-        group by
-            academic_year,
-            date_key,
-            location_key,
-            grade_level,
-            is_self_contained,
-            special_education_code,
-            is_ell,
-            meal_eligibility,
-            is_out_of_district,
-            resident_district,
-            is_target_self_contained,
-            school_day_number,
-            n_school_days_in_year,
-            next_school_date
+        left join unnest(ag.day_totals) as dt on sd.date_key = dt.date_key
     ),
 
     group_days_running as (
@@ -150,16 +188,7 @@ with
             *,
 
             sum(daily_membership) over (
-                partition by
-                    academic_year,
-                    location_key,
-                    grade_level,
-                    is_self_contained,
-                    special_education_code,
-                    is_ell,
-                    meal_eligibility,
-                    is_out_of_district,
-                    resident_district
+                partition by ade_group_key
                 order by date_key asc
                 rows between unbounded preceding and current row
             ) as membership_days_to_date,
@@ -194,7 +223,6 @@ select
     gd.meal_eligibility,
     gd.is_out_of_district,
     gd.resident_district,
-    gd.is_target_self_contained,
     gd.next_school_date,
     gd.n_students_enrolled,
     gd.n_students_504_enrolled,
@@ -216,6 +244,12 @@ select
         + gd.n_stints_to_year_end * (gd.n_school_days_in_year - gd.school_day_number)
     )
     / gd.n_school_days_in_year as projected_ade,
+
+    if(
+        ru.self_contained_handling = 'broken_out',
+        coalesce(gd.is_self_contained, false),
+        false
+    ) as is_target_self_contained,
 from group_days_running as gd
 left join {{ ref("dim_locations") }} as l on gd.location_key = l.location_key
 left join {{ ref("dim_regions") }} as r on l.region_key = r.region_key
