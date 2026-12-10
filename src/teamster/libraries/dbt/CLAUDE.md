@@ -34,9 +34,23 @@ the pass. dagster-dbt re-joins any `--select` values into one argv string, so
 splitting them does not dodge Linux's 128 KiB per-argument cap; a selection over
 `MAX_RETRY_SELECTION_BYTES` skips the retry.
 
+Column schema comes from the `dagster` dbt package's `log_column_level_metadata`
+post-hook in each kipp\* `dbt_project.yml`, which `stream()` reads.
+`fetch_column_metadata()` and `fetch_row_counts()` do nothing on dbt v2.
+
 The `dbt build` stream drops every `AssetObservation` (reason in the code
 comment), so a dbt test reaches Dagster only as a check. Singular-test
 requirements: `.claude/rules/dbt-yaml.md`.
+
+### `selection_cache.py`
+
+Without dbt-core, dagster-dbt resolves any non-default selection by running
+`dbt list` at every definitions load, step pods included. This module replaces
+dagster-dbt's `select_unique_ids` and stores each result in
+`target/dagster_dbt_selections.json`, keyed by the manifest's invocation id. The
+image build fills it. Pass `project=` only where a selection needs it: without a
+project, dagster-dbt cannot resolve a selector at all. Delete the module when
+dagster-io/dagster#34356 adds a cache to dagster-dbt.
 
 ### `dagster_dbt_translator.py` — `CustomDagsterDbtTranslator`
 
