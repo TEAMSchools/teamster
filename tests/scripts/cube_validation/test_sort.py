@@ -1603,12 +1603,22 @@ def test_a_run_saved_before_measure_fingerprints_and_reasons_still_loads():
 import dataclasses  # noqa: E402
 
 
+def _naming(ran, **causes):
+    """`ran` with an explanation whose bucket map is `causes` (`bucket=(side, label)`)."""
+    return dataclasses.replace(
+        ran, explanation=dataclasses.replace(ran.explanation, causes=causes)
+    )
+
+
 def _no_rows(recorded, run, *, raw=None, closed=(), current=("enrollment",),
              complete=True, items=()):  # fmt: skip
     from cube_validation.sort import no_row_causes
 
-    return no_row_causes(recorded, list(items), list(closed),
-                         raw if raw is not None else [_ran_over(run)[1]],
+    if raw is None:
+        # C1 gives every row; C2 names `LATE` and gives none.
+        raw = [_naming(_ran_over(run)[1], C1=("cube", NO_SECTION),
+                       C2=("dashboard", LATE))]  # fmt: skip
+    return no_row_causes(recorded, list(items), list(closed), raw,
                          set(current), complete=complete)  # fmt: skip
 
 
@@ -1625,15 +1635,36 @@ def test_a_cause_no_row_carries_is_listed_only_when_the_sort_can_know(tmp_path):
     failed = dataclasses.replace(failed, found=None, why="saved rows gone")
     closed = [{"comparison": "enrollment", "closed": True,
                "cause": [{"side": "dashboard", "label": LATE, "n_rows": 5}]}]  # fmt: skip
+    (key,) = open_items(run)
+    open_item = _item(key, None, ("dashboard", LATE, 5))
+    elsewhere = [{**open_item, "comparison": "attendance"}]
+    unnamed = _naming(_ran_over(run)[1], C1=("cube", NO_SECTION))
 
     assert _no_rows(recorded, run) == [gone]
     assert _no_rows(recorded, run, complete=False) == []
     assert _no_rows(recorded, run, current=()) == []
     assert _no_rows(recorded, run, raw=[failed]) == []
     assert _no_rows(recorded, run, closed=closed) == []
+    assert _no_rows(recorded, run, items=[open_item]) == []
+    # The same cause carried on another comparison does not carry this one's.
+    assert _no_rows(recorded, run, items=elsewhere) == [gone]
+    # No run names the cause (an unreadable file, a skipped sibling): the rows
+    # are unexplained, not gone.
+    assert _no_rows(recorded, run, raw=[unnamed]) == []
+    assert _no_rows(recorded, run, raw=[]) == []
     assert no_row_lines([gone]) == [
         "No longer needed (no rows carry this cause):",
         f"- b (enrollment, dashboard cause `{LATE}`, fix_cube)",
         "    task #6401; if the fix shipped, delete this decision",
     ]
     assert no_row_lines([]) == []
+
+
+def test_a_cause_label_matches_through_its_masked_digits():
+    run = _fp_run(_groups("Newark"))
+    gone = _cause_decision("b", "score 1234567 dated late", side="dashboard",
+                           explanation="p1")  # fmt: skip
+    raw = [_naming(_ran_over(run)[1], C1=("cube", NO_SECTION),
+                   C2=("dashboard", "score 7654321 dated late"))]  # fmt: skip
+
+    assert _no_rows([gone], run, raw=raw) == [gone]

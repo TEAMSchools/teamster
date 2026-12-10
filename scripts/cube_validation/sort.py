@@ -1592,9 +1592,16 @@ def no_row_causes(
 ) -> list[Decision]:
     """The cause decisions whose cause no row carries, as far as this sort can know.
 
-    A decision is listed only when every explanation over its comparison ran, so
-    a missing run, a comparison this run did not compare, a sort narrowed by
-    `--comparison` or one without explanations never lists one.
+    Lists on positive evidence: an explanation that names the cause ran over
+    the decision's comparison and gave it no row. A run that never happened
+    (an unreadable file, a sibling skipped for a missing column, a missing
+    directory) leaves no run to read, and its rows are unexplained, not gone,
+    so such a comparison lists nothing. For the same reason a cause no
+    explanation file names (a sheet filter's) and one its explanation has
+    stopped naming are never listed. Only cause decisions with
+    `fingerprints.explanation` are candidates, and none is listed when this
+    run did not compare its comparison, any explanation run over it failed, or
+    the sort was narrowed by `--comparison` or ran without explanations.
 
     Args:
         recorded: Every decision.
@@ -1610,6 +1617,7 @@ def no_row_causes(
         return []
     carried: set[tuple[str, str]] = set()
     unknown: set[str] = set()
+    named: set[tuple[str, str]] = set()
     for entry in [*items, *closed]:
         for c in entry.get("cause") or []:
             carried.add((entry.get("comparison", ""), cause_key(c["side"], c["label"])))
@@ -1620,6 +1628,10 @@ def no_row_causes(
         if r.found is None:
             unknown.add(comparison)
             continue
+        named |= {
+            (comparison, cause_key(side, label))
+            for side, label in r.explanation.causes.values()
+        }
         for outcome in r.found.values():
             for bucket, n in outcome.counts.items():
                 if n and bucket in r.explanation.causes:
@@ -1632,6 +1644,7 @@ def no_row_causes(
         and d.fingerprints.get("explanation")
         and d.comparison in current
         and d.comparison not in unknown
+        and (d.comparison, cause_key(d.cause["side"], d.cause["label"])) in named
         and (d.comparison, cause_key(d.cause["side"], d.cause["label"])) not in carried
     ]
 
