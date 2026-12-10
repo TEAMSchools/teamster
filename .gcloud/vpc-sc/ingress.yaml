@@ -1,0 +1,98 @@
+# Applied with --set-ingress-policies, which replaces the whole ingress list.
+- title: gke-nodes-pull-own-images
+  ingressFrom:
+    identities:
+      - serviceAccount:624231820004-compute@developer.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: artifactregistry.googleapis.com
+        methodSelectors:
+          - method: artifactregistry.googleapis.com/DockerRead
+    resources:
+      - projects/624231820004
+- title: github-actions-push-images
+  ingressFrom:
+    identities:
+      - principalSet://iam.googleapis.com/projects/624231820004/locations/global/workloadIdentityPools/github/attribute.repository/TEAMSchools/teamster
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: artifactregistry.googleapis.com
+        methodSelectors:
+          - method: artifactregistry.googleapis.com/DockerRead
+          - method: artifactregistry.googleapis.com/DockerWrite
+    resources:
+      - projects/624231820004
+- title: dbt-cloud-bigquery
+  ingressFrom:
+    identities:
+      - serviceAccount:dbt-user@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: accessPolicies/879547694886/accessLevels/dbt_cloud_us1
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+- title: tableau-server-bigquery
+  ingressFrom:
+    identities:
+      - serviceAccount:tableau@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: accessPolicies/879547694886/accessLevels/tableau_server
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+# The callers below have no fixed IPs, so these rules pin identity only.
+- title: cube-cloud-bigquery-storage
+  ingressFrom:
+    identities:
+      - serviceAccount:cube-cloud@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+      - serviceName: storage.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+- title: appsheet-airbyte-bigquery
+  ingressFrom:
+    identities:
+      - serviceAccount:appsheet@teamster-332318.iam.gserviceaccount.com
+      - serviceAccount:airbyte@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+- title: couchdrop-storage
+  ingressFrom:
+    identities:
+      - serviceAccount:couchdrop@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: storage.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
