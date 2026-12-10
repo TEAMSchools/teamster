@@ -2197,7 +2197,7 @@ decisions:
       follows 'is enrolled in a relevant course as of test date', and the
       dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
     fingerprints:
-      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
       dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
     task: https://app.asana.com/0/0/1220348719767537
@@ -2219,7 +2219,7 @@ decisions:
       follows 'is enrolled in a relevant course as of test date', and the
       dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
     fingerprints:
-      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
       dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
     task: https://app.asana.com/0/0/1220348719767537
@@ -2241,7 +2241,7 @@ decisions:
       follows 'is enrolled in a relevant course as of test date', and the
       dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
     fingerprints:
-      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
       dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
     task: https://app.asana.com/0/0/1220348719767537
@@ -2616,11 +2616,11 @@ decisions:
       dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
       Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
       owner's earlier answer stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
       dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-153
     comparison: grade_goal_distance__grid_grade
     cause:
@@ -2640,11 +2640,11 @@ decisions:
       subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
       dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-154
     comparison: grade_goal_distance__grid_grade
     cause:
@@ -2658,11 +2658,11 @@ decisions:
       subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
       dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-155
     comparison: grade_goal_distance__grid_grade
     cause:
@@ -2683,11 +2683,11 @@ decisions:
       subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
       dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
       explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-156
     comparison: grade_goal_distance__grid_grade
     cause:
@@ -2709,11 +2709,11 @@ decisions:
       subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
       dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
       explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-157
     comparison: grade_goal_distance__grid_grade
     cause:
@@ -2736,11 +2736,11 @@ decisions:
       for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
       dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
       explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-158
     comparison: school_goal_distance__lines_all
     cause:
@@ -2760,11 +2760,11 @@ decisions:
       dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
       Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
       owner's earlier answer stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
       dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-159
     comparison: school_goal_distance__lines_all
     cause:
@@ -2784,11 +2784,11 @@ decisions:
       subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
       dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-160
     comparison: school_goal_distance__lines_all
     cause:
@@ -2802,11 +2802,11 @@ decisions:
       subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
       dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-161
     comparison: school_goal_distance__lines_all
     cause:
@@ -2827,11 +2827,11 @@ decisions:
       subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
       dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
       explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-162
     comparison: school_goal_distance__lines_all
     cause:
@@ -2853,11 +2853,11 @@ decisions:
       subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
       dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
       explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-163
     comparison: school_goal_distance__lines_all
     cause:
@@ -2880,11 +2880,11 @@ decisions:
       for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
       dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
       explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-164
     comparison: region_goal_distance__lines_all
     cause:
@@ -2904,11 +2904,11 @@ decisions:
       dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
       Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
       owner's earlier answer stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
       dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-165
     comparison: region_goal_distance__lines_all
     cause:
@@ -2928,11 +2928,11 @@ decisions:
       subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
       dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-166
     comparison: region_goal_distance__lines_all
     cause:
@@ -2946,11 +2946,11 @@ decisions:
       subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
       dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-167
     comparison: region_goal_distance__lines_all
     cause:
@@ -2971,11 +2971,11 @@ decisions:
       subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
       dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
       explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-168
     comparison: region_goal_distance__lines_all
     cause:
@@ -2997,11 +2997,11 @@ decisions:
       subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
       local-main run: the cause is unchanged, so the owner's earlier answer
       stands."
-    task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
       dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
       explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-169
     comparison: pct_taken__assessments_over_time
     cause:
