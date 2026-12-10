@@ -1501,6 +1501,50 @@ def test_a_formula_decision_is_re_approved_under_its_own_id():
     assert written_line(d, [old], {}) == "re-approved f-old (fix_dashboard)"
 
 
+HELD_FORMULA = Decision(
+    "f-held", "ada", "domain_owner", "which?", formula=True,
+    fingerprints={**FORMULAS["ada"], "kinds": "all_rows_matched,not_all_rows_matched"},
+)  # fmt: skip
+OWNER_FORMULA = {"id": "ignored", "call": "fix_dashboard", "reason": "Cube is right",
+                 "task": "#7", "item": "ada:formula", "owner": True}  # fmt: skip
+NO_FORMULA_ITEM = {"items": [i for i in SORTED["items"] if i["id"] != "ada:formula"]}
+
+
+def test_an_owner_entry_re_approves_a_holding_formula_decision_in_place():
+    (d,) = approved_decisions(
+        [OWNER_FORMULA], SORTED, FPS, existing=[HELD_FORMULA], formulas=FORMULAS,
+        held={"ada"},
+    )  # fmt: skip
+
+    assert d == {"id": "f-held", "comparison": "ada", "formula": True,
+                 "call": "fix_dashboard", "reason": "Cube is right", "task": "#7",
+                 "answer": "fix_dashboard", "fingerprints": FORMULAS["ada"]}  # fmt: skip
+
+
+def test_an_entry_without_owner_on_a_holding_formula_decision_refuses():
+    plain = {**FORMULA_ENTRY, "call": "deliberate"}
+
+    for loaded in (SORTED, NO_FORMULA_ITEM):
+        with pytest.raises(AnswerError, match="already decided by 'f-held'") as refused:
+            approved_decisions([plain], loaded, FPS, existing=[HELD_FORMULA],
+                               formulas=FORMULAS, held={"ada"})  # fmt: skip
+        assert "compare" not in str(refused.value)
+
+
+def test_an_owner_entry_on_a_holding_formula_decision_needs_no_sort_item():
+    (d,) = approved_decisions(
+        [OWNER_FORMULA], NO_FORMULA_ITEM, FPS, existing=[HELD_FORMULA],
+        formulas=FORMULAS, held={"ada"},
+    )  # fmt: skip
+
+    assert (d["id"], d["call"], d["answer"]) == ("f-held", "fix_dashboard",
+                                                 "fix_dashboard")  # fmt: skip
+    # No formula decision on the comparison: the item must be listed.
+    with pytest.raises(AnswerError, match="the sort lists no item 'ada:formula'"):
+        approved_decisions([OWNER_FORMULA], NO_FORMULA_ITEM, FPS,
+                           formulas=FORMULAS, held={"ada"})  # fmt: skip
+
+
 from dataclasses import replace as _replace  # noqa: E402
 
 from cube_validation import explain as explain_mod  # noqa: E402

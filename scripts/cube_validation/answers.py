@@ -1174,6 +1174,8 @@ def approved_decisions(
     fingerprints: dict[str, dict[str, str]],
     existing: list[Decision] | tuple[Decision, ...] = (),
     formulas: dict[str, dict[str, str]] | None = None,
+    *,
+    held: Iterable[str] = (),
 ) -> list[dict]:
     """Turn an approved sort batch into decisions, in the file's key order.
 
@@ -1183,19 +1185,22 @@ def approved_decisions(
     reason, task, fingerprints}`, whose fingerprints are the comparison's and
     the explanation's. An item with several causes takes one entry per cause, each
     naming it in `cause`, so each cause gets its own call; the item is
-    decided once every cause is. A cause already decided keeps its decision,
-    which must have the entry's call, unless the entry says `"owner": true`:
-    that re-approves it in place, whatever call it holds. A cause or formula
-    decision that no longer holds is re-approved by approving its item again,
-    whoever made the call: call, reason, task and fingerprints are rewritten,
-    under its own id unless the new call is `domain_owner`, which takes the
-    entry's id (not in the file). The owner's `answer:` says who made the call
-    the decision holds, so a re-approval drops it, and an entry with
-    `"owner": true` writes `answer: <call>`, on a new decision too. Entries on
-    one cause must agree on the call and merge into one decision, with the
-    reason, task and any new id of the first entry that says `owner`, else of
-    the first entry; whether it gets `answer:` never depends on their order. A label's
-    ID-shaped numbers are written `<n>`.
+    decided once every cause is. A cause or formula difference already decided
+    keeps its decision unless the entry says `"owner": true`, which re-approves
+    it in place, whatever call it holds; without it, a cause entry must have
+    the decision's call and a formula entry refuses. An owner entry names a
+    held formula difference as `<comparison>:formula` even when the sort no
+    longer lists it. A cause or formula decision that no longer holds is
+    re-approved by approving its item again, whoever made the call: call,
+    reason, task and fingerprints are rewritten, under its own id unless the
+    new call is `domain_owner`, which takes the entry's id (not in the file).
+    The owner's `answer:` says who made the call the decision holds, so a
+    re-approval drops it, and an entry with `"owner": true` writes
+    `answer: <call>`, on a new decision too. Entries on one cause must agree on
+    the call and merge into one decision, with the reason, task and any new id
+    of the first entry that says `owner`, else of the first entry; whether it
+    gets `answer:` never depends on their order. A label's ID-shaped numbers
+    are written `<n>`.
 
     Every other item takes its key fields from the sort item's `stub`,
     which holds its real values; a formula difference's is `formula: true`.
@@ -1223,6 +1228,7 @@ def approved_decisions(
         existing: The file's decisions.
         formulas: Per comparison, what a new formula decision records
             (`decisions.formula_fingerprints`).
+        held: The comparisons whose formula decision holds in the run.
 
     Returns:
         The decisions to write: new ones, and the file's cause and formula
@@ -1236,7 +1242,8 @@ def approved_decisions(
             decides, or a cause the item lacks, leaves out `cause` on an item
             with several, names a comparison the run has no fingerprints for
             or a formula item whose saved result records no formula for the
-            measure, or has a cause with no words, words 2 explanations share, a decision
+            measure or whose decision holds and the entry is not `owner`, or
+            has a cause with no words, words 2 explanations share, a decision
             with another call, or `owner` that is not a boolean, is true with
             `domain_owner`, or is true on a missing cut, a missing filter or a
             comparison decision.
@@ -1244,6 +1251,8 @@ def approved_decisions(
     items = {item.get("id"): item for item in loaded.get("items", [])}
     explanations = _explanations_by_cause(list(items.values()))
     taken = {d.id for d in existing}
+    held = set(held)
+    held_by = {d.comparison: d for d in existing if d.formula and d.comparison in held}
     out: list[dict] = []
     # Each cause's decision as this batch leaves it, by (comparison, side, words).
     decided: dict[tuple, dict] = {}
@@ -1276,9 +1285,15 @@ def approved_decisions(
             )
             continue
         item_id = _text(entry, "item", where)
-        if item_id not in items:
+        if item_id in items:
+            item = items[item_id]
+        elif (c := item_id.removesuffix(":formula")) != item_id and c in held_by:
+            # A holding formula decision quiets its difference, so a sort
+            # taken after it lists no item for it; the comparison is enough.
+            item = {"id": item_id, "kind": "formula", "comparison": c,
+                    "stub": {"comparison": c, "formula": True}}  # fmt: skip
+        else:
             raise AnswerError(f"{where}: the sort lists no item {item_id!r}")
-        item = items[item_id]
         if item.get("suggestion") == "investigate":
             raise AnswerError(
                 f"{where}: item {item_id!r} is still in `investigate`; run `explain` "
@@ -1331,8 +1346,7 @@ def approved_decisions(
             if (item_id, "") in seen:
                 raise AnswerError(f"{where}: item {item_id!r} is approved twice")
             seen.add((item_id, ""))
-            # A formula item is listed only while the comparison's formula
-            # difference is open, so a decision on it no longer holds.
+            # One formula decision per comparison: a re-approval rewrites it.
             was = (
                 next(
                     (d for d in existing if d.formula and d.comparison == comparison),
@@ -1341,6 +1355,14 @@ def approved_decisions(
                 if stub.get("formula")
                 else None
             )
+            # A decision that holds is rewritten only on the owner's relayed
+            # call, as a holding cause decision is.
+            if was is not None and comparison in held_by and not owner:
+                raise AnswerError(
+                    f"{where}: the formula difference of {comparison!r} is already "
+                    f'decided by {was.id!r}; add `"owner": true` to record the '
+                    "owner's answer on it"
+                )
             if was is not None and call != "domain_owner":
                 decision_id = was.id
             elif decision_id in taken:

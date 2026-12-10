@@ -738,18 +738,20 @@ every command of the check) for each `also_facts` table read in production.
    item with several causes (give such an item one entry per cause, each with
    its own call), and `owner` `true` only when the call is the owner's, relayed
    by the analyst: `decide` then writes `answer: <the call>`, and re-approves in
-   place a decision the item already has, whatever its call. It refuses `owner`
-   with `domain_owner`, on a missing cut or filter, and on a whole-comparison
-   entry. Map items, items in `investigate` and cell sets are not in it. Then
-   `decide <file> <approved.json>`: an explained row group (a stored
-   explanation's, or a sheet filter's) becomes one `cause:` decision per cause
-   that has none yet, never a `group:` decision; a cause already decided keeps
-   its decision unless an entry says `owner`, so give every entry on one cause
-   the same call. An item is decided once every one of its causes is; approving
-   it again without `owner` changes nothing. A formula item becomes a
-   `formula: true` decision, which records `fingerprints.kinds`, `measure`,
-   `sheet` and `definitions` (no values; no `definitions` key when the
-   comparison has none); a cause decision records `fingerprints.explanation`
+   place the cause or formula decision the item already has, whatever its call;
+   name a decided formula difference `<comparison>:formula` even when the sort
+   no longer lists it. It refuses `owner` with `domain_owner`, on a missing cut
+   or filter, and on a whole-comparison entry. Map items, items in `investigate`
+   and cell sets are not in it. Then `decide <file> <approved.json>`: an
+   explained row group (a stored explanation's, or a sheet filter's) becomes one
+   `cause:` decision per cause that has none yet, never a `group:` decision; a
+   cause already decided keeps its decision unless an entry says `owner`, so
+   give every entry on one cause the same call. An item is decided once every
+   one of its causes is; approving it again without `owner` changes nothing. A
+   formula item becomes a `formula: true` decision (an entry without `owner` on
+   one that holds refuses, naming it), which records `fingerprints.kinds`,
+   `measure`, `sheet` and `definitions` (no values; no `definitions` key when
+   the comparison has none); a cause decision records `fingerprints.explanation`
    only; other items take their key fields from the stub. Fingerprints come from
    the latest run and the explanation. Items still in `investigate` wait while
    the rest are written; `decide` refuses an approved entry whose item is itself

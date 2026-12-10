@@ -1606,9 +1606,8 @@ def no_row_causes(
     happened over rows (an unreadable file, a sibling skipped for a missing
     column, a missing directory) leaves no run to read, and those rows are
     unexplained, not gone, so such a comparison lists nothing. For the same
-    reason a cause no
-    explanation file names (a sheet filter's) and one its explanation has
-    stopped naming are never listed. Only cause decisions with
+    reason a cause no explanation file names (a sheet filter's) and one its
+    explanation has stopped naming are never listed. Only cause decisions with
     `fingerprints.explanation` are candidates, and none is listed when this
     run did not compare its comparison, any explanation run over it failed, or
     the sort was narrowed by `--comparison` or ran without explanations.

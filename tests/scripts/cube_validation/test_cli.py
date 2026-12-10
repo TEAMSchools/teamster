@@ -5837,6 +5837,27 @@ def _mixed_formula_item(fakes, tmp_path):
     return path, _sorted_items(path, tmp_path)["ada-region:formula"]
 
 
+def test_decide_relays_the_owner_s_answer_on_a_formula_decision_just_written(
+    fakes, tmp_path, capsys
+):
+    path, _ = _mixed_formula_item(fakes, tmp_path)
+    ask = {"id": "f1", "call": "domain_owner", "reason": "which?",
+           "item": "ada-region:formula"}  # fmt: skip
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, [ask]))]) == 0
+    # The sort is the one taken before the decision: it still lists the item.
+    relayed = {**ask, "id": "x", "call": "deliberate", "reason": "the sheet is old",
+               "owner": True}  # fmt: skip
+    capsys.readouterr()
+
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, [relayed]))]) == 0, (
+        capsys.readouterr().err
+    )
+
+    (d,) = [d for d in load_view_config(path).decisions if d.formula]
+    assert (d.id, d.call, d.answer) == ("f1", "deliberate", "deliberate")
+    assert "re-approved f1 (deliberate)" in capsys.readouterr().out
+
+
 def test_sort_tags_each_local_formula_cell_with_its_origin(fakes, tmp_path):
     _, item = _mixed_formula_item(fakes, tmp_path)
 

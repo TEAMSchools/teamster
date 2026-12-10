@@ -884,6 +884,9 @@ def _decide(
     saved = sort.checked_sort(run, run_json, cfg.decisions, path.parent)
 
     current = decisions.formula_current(cfg.comparisons, run.measure_fingerprints)
+    # A decided formula difference is quiet, not open: an owner's relayed
+    # answer re-approves it on the same current fingerprints.
+    quiet = [diff for _, diff in run.applied.quiet_cells]
     written = answers.approved_decisions(
         approved,
         saved,
@@ -893,9 +896,10 @@ def _decide(
             d.comparison_id: decisions.formula_fingerprints(
                 d, current.get(d.comparison_id, {})
             )
-            for d in run.applied.open_cells
+            for d in [*run.applied.open_cells, *quiet]
             if d.kind == "formula"
         },
+        held={d.comparison for d, _ in run.applied.quiet_cells},
     )
     writes = [(path, d) for d in written]
     swaps = answers.replaced(written, cfg.decisions)
