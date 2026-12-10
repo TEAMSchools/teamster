@@ -1490,8 +1490,9 @@ data_tests:
       The ADE rules sheet has no row for a region and academic year inside the
       five-year window ending at the current academic year, so the enrollment
       mart cannot apply that region's counting rules. Fix it by adding the row
-      to the ADE Attrition Rules tab of the finance sheet. Owner: data model
-      owner.
+      to the ADE Attrition Rules tab of the finance sheet. Until the row is
+      added, that region's full-year credit is off, so its ADE runs low. Owner:
+      data model owner.
     config:
       severity: warn
       tags:

@@ -19,7 +19,7 @@ with
 
             -- Post-exit rows keep the calendar's membershipvalue and may meet a
             -- stray attendance row, so every value is gated on is_enrolled here,
-            -- not in the join's on (S11).
+            -- not in the join's on.
             if(ed.is_enrolled, ada.att_code, null) as att_code,
             if(ed.is_enrolled, ada.attendancevalue, null) as attendancevalue,
             if(ed.is_enrolled, ada.is_present_weighted, null) as is_present_weighted,
@@ -60,8 +60,9 @@ with
             and ed.term = t.term_name
             and ed.academic_year = t.academic_year
             and t.`type` = 'RT'
-        left join {{ ref("dim_locations") }} as dl on sch.location_key = dl.location_key
-        left join {{ ref("dim_regions") }} as dr on dl.region_key = dr.region_key
+        left join
+            {{ ref("dim_regions") }} as dr
+            on ed._dbt_source_project = dr.dagster_code_location
         left join
             {{ ref("int_finance__ade_rules") }} as ar
             on dr.name = ar.region

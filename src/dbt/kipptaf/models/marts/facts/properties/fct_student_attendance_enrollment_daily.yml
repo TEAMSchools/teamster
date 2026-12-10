@@ -508,14 +508,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'x' as location_key, 'x' as region_key from unnest([1]) where false
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'x' as region_key, 'x' as name from unnest([1]) where false
+          select 'x' as dagster_code_location, 'x' as name from unnest([1]) where false
       - input: ref('int_finance__ade_rules')
         format: sql
         rows: |
@@ -671,14 +667,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'x' as location_key, 'x' as region_key from unnest([1]) where false
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'x' as region_key, 'x' as name from unnest([1]) where false
+          select 'x' as dagster_code_location, 'x' as name from unnest([1]) where false
       - input: ref('int_finance__ade_rules')
         format: sql
         rows: |
@@ -774,14 +766,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'x' as location_key, 'x' as region_key from unnest([1]) where false
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'x' as region_key, 'x' as name from unnest([1]) where false
+          select 'x' as dagster_code_location, 'x' as name from unnest([1]) where false
       - input: ref('int_finance__ade_rules')
         format: sql
         rows: |
@@ -979,14 +967,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'x' as location_key, 'x' as region_key from unnest([1]) where false
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'x' as region_key, 'x' as name from unnest([1]) where false
+          select 'x' as dagster_code_location, 'x' as name from unnest([1]) where false
       - input: ref('int_finance__ade_rules')
         format: sql
         rows: |
@@ -1076,15 +1060,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'loc-abc' as location_key, 'reg-c' as region_key
-
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'reg-c' as region_key, 'Camden' as name
+          select 'kippcamden' as dagster_code_location, 'Camden' as name
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -1238,15 +1217,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'loc-abc' as location_key, 'reg-c' as region_key
-
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'reg-c' as region_key, 'Camden' as name
+          select 'kippcamden' as dagster_code_location, 'Camden' as name
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -1332,15 +1306,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'loc-abc' as location_key, 'reg-c' as region_key
-
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'reg-c' as region_key, 'Camden' as name
+          select 'kippcamden' as dagster_code_location, 'Camden' as name
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -1428,15 +1397,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'loc-abc' as location_key, 'reg-c' as region_key
-
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'reg-c' as region_key, 'Camden' as name
+          select 'kippcamden' as dagster_code_location, 'Camden' as name
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -1534,15 +1498,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'loc-abc' as location_key, 'reg-c' as region_key
-
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'reg-c' as region_key, 'Camden' as name
+          select 'kippcamden' as dagster_code_location, 'Camden' as name
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -1630,15 +1589,10 @@ unit_tests:
             'RT' as `type`,
             'term-none' as term_key
 
-      - input: ref('dim_locations')
-        format: sql
-        rows: |
-          select 'loc-abc' as location_key, 'reg-c' as region_key
-
       - input: ref('dim_regions')
         format: sql
         rows: |
-          select 'reg-c' as region_key, 'Camden' as name
+          select 'kippcamden' as dagster_code_location, 'Camden' as name
 
       - input: ref('int_finance__ade_rules')
         format: sql
