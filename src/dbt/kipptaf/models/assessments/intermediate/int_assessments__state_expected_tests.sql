@@ -7,6 +7,7 @@ with
             module_code,
             administration_period,
             illuminate_subject_area,
+            score_source,
 
             min(test_date) as window_start_date,
         from {{ ref("int_assessments__state_scores") }}
@@ -17,7 +18,8 @@ with
             assessment_type,
             module_code,
             administration_period,
-            illuminate_subject_area
+            illuminate_subject_area,
+            score_source
     ),
 
     njgpa_first_passes as (
@@ -45,6 +47,7 @@ with
             a.module_code,
             a.administration_period,
             a.illuminate_subject_area as illuminate_subject,
+            a.score_source,
             a.window_start_date,
 
             safe_cast(right(a.module_code, 2) as int64) as code_grade_level,
@@ -119,6 +122,7 @@ with
             c.module_code,
             c.administration_period,
             c.illuminate_subject,
+            c.score_source,
             c.window_start_date,
             c.grade_level,
 
@@ -195,6 +199,7 @@ select
     module_code,
     administration_period,
     illuminate_subject,
+    score_source,
     window_start_date,
     grade_level,
 from owed

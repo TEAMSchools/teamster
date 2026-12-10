@@ -220,6 +220,7 @@ unit_tests:
             module_code: ELA03
             administration_period: Spring
             illuminate_subject: Text Study
+            score_source: state_nj
             window_start_date: 2026-05-12
             grade_level: 3
       - input: ref("int_assessments__resolved_section_enrollments")
@@ -316,12 +317,14 @@ unit_tests:
             module_code: ELA05
             administration_period: Spring
             illuminate_subject: Text Study
+            score_source: state_nj
           - { <<: *owed, student_number: 102, academic_year: 2019 }
           - {
               <<: *owed,
               student_number: 103,
               _dbt_source_project: kippmiami,
               region: Miami,
+              score_source: state_fl,
               assessment_type: state_fl_fsa,
             }
       - input: ref("int_assessments__resolved_section_enrollments")

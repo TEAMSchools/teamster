@@ -73,11 +73,7 @@ with
             e.illuminate_subject as subject_area,
             e._dbt_source_project,
             e.window_start_date as anchor_date,
-
-            -- Miami is the only Florida region; the rest test with NJ
-            if(
-                e._dbt_source_project = 'kippmiami', 'state_fl', 'state_nj'
-            ) as source_type,
+            e.score_source as source_type,
         from {{ ref("int_assessments__state_expected_tests") }} as e
         left join
             state_scores as s

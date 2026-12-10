@@ -70,6 +70,10 @@ models:
         description: >-
           The test's subject in Illuminate terms, as
           int_assessments__state_scores derives it in illuminate_subject_area.
+      - name: score_source
+        description: >-
+          State test system the administration belongs to, state_nj or state_fl,
+          as int_assessments__state_scores names it.
       - name: window_start_date
         description: >-
           The first test date on any score for the administration and test code
@@ -92,6 +96,7 @@ unit_tests:
         rows:
           - &score
             _dbt_source_project: kippnewark
+            score_source: state_nj
             academic_year: 2025
             assessment_type: state_nj_njsla
             administration_period: Spring
@@ -147,6 +152,7 @@ unit_tests:
         rows:
           - &score8
             _dbt_source_project: kippnewark
+            score_source: state_nj
             academic_year: 2025
             assessment_type: state_nj_njsla
             administration_period: Spring
@@ -194,6 +200,7 @@ unit_tests:
       - input: ref("int_assessments__state_scores")
         rows:
           - _dbt_source_project: kippcamden
+            score_source: state_nj
             academic_year: 2025
             assessment_type: state_nj_njsla
             administration_period: Spring
@@ -223,6 +230,7 @@ unit_tests:
           module_code: ELA03
           administration_period: Spring
           illuminate_subject: Text Study
+          score_source: state_nj
           window_start_date: 2026-05-12
           grade_level: 3
 
@@ -269,6 +277,7 @@ unit_tests:
         rows:
           - &gp
             _dbt_source_project: kippnewark
+            score_source: state_nj
             academic_year: 2025
             assessment_type: state_nj_njgpa
             administration_period: Spring
@@ -320,6 +329,7 @@ unit_tests:
         rows:
           - &fast
             _dbt_source_project: kippmiami
+            score_source: state_fl
             academic_year: 2025
             assessment_type: state_fl_fast
             administration_period: PM1
@@ -373,6 +383,7 @@ unit_tests:
         rows:
           - &course_score
             _dbt_source_project: kippnewark
+            score_source: state_nj
             academic_year: 2025
             assessment_type: state_nj_njsla
             administration_period: Spring
@@ -385,6 +396,7 @@ unit_tests:
           - {
               <<: *course_score,
               _dbt_source_project: kippmiami,
+              score_source: state_fl,
               assessment_type: state_fl_eoc,
               administration_period: PM3,
               module_code: SOC08,

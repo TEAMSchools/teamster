@@ -239,6 +239,7 @@ unit_tests:
               cast(null as int64) as academic_year,
               cast(null as string) as administration_period,
               cast(null as string) as illuminate_subject,
+              cast(null as string) as score_source,
               cast(null as date) as window_start_date
           from unnest([1])
           where false
@@ -330,6 +331,7 @@ unit_tests:
               cast(null as int64) as academic_year,
               cast(null as string) as administration_period,
               cast(null as string) as illuminate_subject,
+              cast(null as string) as score_source,
               cast(null as date) as window_start_date
           from unnest([1])
           where false
@@ -459,6 +461,7 @@ unit_tests:
               cast(null as int64) as academic_year,
               cast(null as string) as administration_period,
               cast(null as string) as illuminate_subject,
+              cast(null as string) as score_source,
               cast(null as date) as window_start_date
           from unnest([1])
           where false
@@ -560,6 +563,7 @@ unit_tests:
               2025 as academic_year,
               'Spring' as administration_period,
               'Text Study' as illuminate_subject,
+              'state_nj' as score_source,
               date('2026-05-04') as window_start_date
           union all
           select
@@ -568,6 +572,7 @@ unit_tests:
               2025 as academic_year,
               'Spring' as administration_period,
               'Text Study' as illuminate_subject,
+              'state_nj' as score_source,
               date('2026-05-04') as window_start_date
           union all
           select
@@ -576,6 +581,7 @@ unit_tests:
               2025 as academic_year,
               'PM3' as administration_period,
               'Mathematics' as illuminate_subject,
+              'state_fl' as score_source,
               date('2026-05-01') as window_start_date
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
         rows: []

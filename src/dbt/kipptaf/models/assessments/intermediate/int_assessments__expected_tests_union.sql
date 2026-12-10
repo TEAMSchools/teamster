@@ -55,9 +55,10 @@ with
             module_code,
             administration_period,
             illuminate_subject,
+            score_source,
 
             -- twin of fct_assessment_scores_enrollment_scoped's state_union filter
-            _dbt_source_project = 'kippmiami'
+            score_source = 'state_fl'
             or academic_year
             >= {{ var("current_academic_year") - 7 }} as is_in_scores_fact_scope,
         from {{ ref("int_assessments__state_expected_tests") }}
