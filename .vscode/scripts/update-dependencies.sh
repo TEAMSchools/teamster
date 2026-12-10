@@ -5,7 +5,8 @@ set -euo pipefail
 # trunk-ignore(shellcheck/SC1091): sourced at runtime
 source "${HOME}/.local/bin/env"
 
-REPO_ROOT="$(git rev-parse --show-toplevel)"
+# main checkout, even when run from a worktree (--show-toplevel would nest)
+REPO_ROOT="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 GITHUB_USER="${GITHUB_USER:-$(gh api user --jq .login 2>/dev/null)}"
 BRANCH="${GITHUB_USER}/chore/update-dependencies-$(date +%Y-%m-%d)"
 WORKTREE="${REPO_ROOT}/.claude/worktrees/${BRANCH}"
@@ -18,8 +19,9 @@ else
 		echo "Adding worktree for existing branch: ${BRANCH}"
 		git worktree add "${WORKTREE}" "${BRANCH}"
 	else
-		echo "Creating branch + worktree: ${BRANCH}"
-		git worktree add -b "${BRANCH}" "${WORKTREE}"
+		echo "Creating branch + worktree from origin/main: ${BRANCH}"
+		git -C "${REPO_ROOT}" fetch origin main
+		git -C "${REPO_ROOT}" worktree add --no-track -b "${BRANCH}" "${WORKTREE}" origin/main
 	fi
 fi
 
@@ -44,6 +46,7 @@ DBT_PROJECTS=(
 	deanslist
 	edplan
 	finalsite
+	focus
 	iready
 	overgrad
 	pearson

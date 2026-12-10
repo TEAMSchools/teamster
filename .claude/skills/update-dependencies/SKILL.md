@@ -18,12 +18,6 @@ For each larger one, the user picks in-session: fix it now or file an issue.
 
 ## 1. Run the script
 
-- The script makes its worktree from the checkout it runs in, at that checkout's
-  `HEAD`. Run it from the main checkout, never from a worktree (that nests the
-  new worktree inside it). First check
-  `git -C /workspaces/teamster branch --show-current` is `main` and matches
-  `origin/main` after a fetch. If not, stop and tell the user: the branch would
-  carry the wrong base.
 - Run it with `Bash(run_in_background=true)`:
   `cd /workspaces/teamster && bash .vscode/scripts/update-dependencies.sh`. It
   takes several minutes. Wait for the exit notification.
