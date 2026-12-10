@@ -56,12 +56,18 @@ time carries effective dates, like a type 2 dimension.
   a student can hold 2 stints in a year) makes the fact pick a row; change the
   FK or the fact's grain instead.
 - A goal set for a group (a share proficient, a count of students needed, a cut
-  score every student in a grade is held to) is a row in 1 goals fact
-  (`fct_assessment_goals`) at the goal's own grain: the students it covers and
-  the period it applies to. Consumers reach it through the dimensions it shares
-  with the results, never through a key on an event row. When each event row
-  needs its own comparison with the goal (met or not, the gap), dbt computes it
-  upstream and the event row stores the result (`is_mastery`), not the goal. A
+  score every student in a grade is held to) is a row in 1 goals dimension
+  (`dim_assessment_goals`) at the grain the goal is set at. An event row carries
+  1 key to it when each event falls under exactly 1 goals row. A goal level
+  above that grain (a region's goal) is a column holding the same value on every
+  row it covers; consumers aggregate it with `max`, or with a nested aggregate
+  where it must be summed.
+- A goals dimension is wide on structure and long on data. A fixed list (goal
+  levels, raw and adjusted variants, the student groups the goal sheet has
+  columns for) may be columns. A list someone extends by adding sheet rows
+  (subjects, module types) is part of the grain.
+- When each event row needs its own verdict against the goal (met or not), dbt
+  computes it upstream and the event row stores the result (`is_mastery`). A
   target set for 1 student is a column on that student's event row.
 - Every column has a reader. A PR that adds a mart column names the consumer
   that reads it (a Cube member, an `rpt_` model, an exposure). Leave the column
