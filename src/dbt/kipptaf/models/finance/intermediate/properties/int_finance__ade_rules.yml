@@ -22,16 +22,6 @@ models:
         description: >-
           Academic year the rule applies to, stored as the starting year, so the
           2026-2027 school year is 2026.
-      - name: rounding_rule
-        data_type: string
-        description: >-
-          How the average daily enrollment is rounded. `none` leaves it
-          unrounded and `nearest_tenth` rounds to one decimal.
-      - name: rounding_status
-        data_type: string
-        description: >-
-          Whether finance has confirmed the rounding rule. `pending` means the
-          rule is a placeholder until finance decides.
       - name: self_contained_handling
         data_type: string
         description: >-
@@ -57,11 +47,11 @@ unit_tests:
       - input: ref('stg_google_sheets__finance__ade_rules')
         format: sql
         rows: |
-          select 'Camden' as region, 2024 as academic_year, 'none' as rounding_rule, 'pending' as rounding_status, 'broken_out' as self_contained_handling, date '2024-10-01' as full_year_credit_date, 'a' as notes
+          select 'Camden' as region, 2024 as academic_year, 'broken_out' as self_contained_handling, date '2024-10-01' as full_year_credit_date, 'a' as notes
           union all
-          select 'Camden', 2024, 'none', 'pending', 'rolled_in', date '2024-10-15', 'b'
+          select 'Camden', 2024, 'rolled_in', date '2024-10-15', 'b'
           union all
-          select 'Newark', 2024, 'nearest_tenth', 'confirmed', 'rolled_in', cast(null as date), cast(null as string)
+          select 'Newark', 2024, 'rolled_in', cast(null as date), cast(null as string)
     expect:
       rows:
         - region: Newark

@@ -16,9 +16,7 @@ models:
           Surrogate key of the enrollment stint. FK to dim_student_enrollments.
           Primary key.
         data_tests:
-          - unique:
-              config:
-                severity: error
+          - unique
 
       - name: academic_year
         data_type: int64

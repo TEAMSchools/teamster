@@ -40,9 +40,7 @@ models:
           location_key, grade_level and the 6 status and residence columns.
           Primary key.
         data_tests:
-          - unique:
-              config:
-                severity: error
+          - unique
 
       - name: academic_year
         data_type: int64

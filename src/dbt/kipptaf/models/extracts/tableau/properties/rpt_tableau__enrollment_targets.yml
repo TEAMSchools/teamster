@@ -13,27 +13,20 @@ models:
               - academic_year
               - location_key
               - grade_level
-              - is_self_contained
-          config:
-            severity: error
     columns:
       - name: location_key
         data_type: string
         description: >-
           The school the target applies to.
         data_tests:
-          - not_null:
-              config:
-                severity: error
+          - not_null
 
       - name: grade_level
         data_type: int64
         description: >-
           Grade level the target applies to, where 0 is kindergarten.
         data_tests:
-          - not_null:
-              config:
-                severity: error
+          - not_null
 
       - name: academic_year
         data_type: int64

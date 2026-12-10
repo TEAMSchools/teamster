@@ -3,8 +3,6 @@ with
         select
             region,
             academic_year,
-            rounding_rule,
-            rounding_status,
             self_contained_handling,
             full_year_credit_date,
             notes,
@@ -15,13 +13,6 @@ with
 
 -- a repeated region and year has no correct row to keep, so the region gets no rule
 -- for that year until the sheet is fixed
-select
-    region,
-    academic_year,
-    rounding_rule,
-    rounding_status,
-    self_contained_handling,
-    full_year_credit_date,
-    notes,
+select region, academic_year, self_contained_handling, full_year_credit_date, notes,
 from counted
 where rows_per_key = 1

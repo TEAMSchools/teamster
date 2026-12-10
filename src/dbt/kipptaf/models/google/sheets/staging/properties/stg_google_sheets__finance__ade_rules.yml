@@ -87,8 +87,8 @@ models:
               config:
                 severity: warn
         description: >-
-          Which enrollment status a student's day is counted under. `latest`
-          uses the student's most recent status.
+          Which enrollment status a student's day is counted under. Fixed at
+          `latest`, the student's most recent status, and read by no model.
       - name: self_contained_handling
         data_type: string
         data_tests:
