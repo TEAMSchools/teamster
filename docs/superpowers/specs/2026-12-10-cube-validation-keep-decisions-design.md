@@ -52,11 +52,11 @@ runs it again, and an item whose rows it stops explaining returns to
 
 ## Constraints
 
-- No validation file is on `main`. The files live on test branches:
-  `cristinabaldor/test/claude-ddi-fresh-validation` (109 decisions: 61 cause, 41
-  missing filter, 4 formula, 3 `all_groups`) and
+- 1 validation file is on `main`: `src/cube/validation/ddi_suite.yml` (111
+  decisions: 61 cause, 19 of them owner-answered, 41 missing filter, 6 formula,
+  3 `all_groups`). The Literacy files are still on
   `cristinabaldor/test/claude-lit-dashboard-validation` (2 files, 5 decisions
-  each, no formula decision). "Keeps loading" is tested against those files.
+  each, no formula decision). "Keeps loading" is tested against all 3.
 - `answer:` is allowed only on a cause decision. An owner's answer on a formula
   decision rewrites its call and leaves no marker.
 - `decide` re-approves in place only a cause decision or a comparison decision.
@@ -252,11 +252,11 @@ where the analyst sees it.
   formula decision under each of the 4 checks; a formula decision written under
   the old rule, holding and not; the loader accepting every key an existing file
   uses.
-- Each validation file on the 2 test branches loads on this branch.
-- A new test loads every `src/cube/validation/*.yml` in the checkout. It passes
-  with no file there, and covers the DDI file once its PR merges to `main`,
-  which may happen before this work does. The DDI branch changes only
-  `src/cube/validation/`, so the 2 PRs do not conflict in either order.
+- A new test loads every `src/cube/validation/*.yml` in the checkout, so CI
+  catches a tool change that breaks a committed file. Today that is the DDI
+  file.
+- The 2 Literacy files on their test branch load on this branch, checked once by
+  hand.
 - Done when a re-run of the DDI validation file, unchanged, leaves every cause
   and formula decision standing. A second check uses the cached DDI run: the
   decisions at `ca637eda4b^` (before the re-decide), re-applied to a run after
