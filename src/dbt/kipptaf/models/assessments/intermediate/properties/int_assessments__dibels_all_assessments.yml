@@ -357,3 +357,142 @@ models:
           On a Benchmark row, how many scored rows the student has in this
           region, grade and period. Null on PM rows; the participation roster
           counts each method's tested measures per round.
+      - name: measure_standard_level_change_since_boy
+        data_type: int64
+        description: >-
+          On a MOY or EOY Benchmark row, measure_standard_level_int minus the
+          student's level on the same measure in that year's BOY window, in any
+          region. Positive is growth. The 2 sittings can be at different grades.
+          Null on BOY rows, when the student has no BOY sitting, and on PM rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level_change_since_moy
+        data_type: int64
+        description: >-
+          On an EOY Benchmark row, measure_standard_level_int minus the
+          student's level on the same measure in that year's MOY window, in any
+          region. The 2 sittings can be at different grades. Null on BOY and MOY
+          rows, when the student has no MOY sitting, and on PM rows.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: test_dibels_all_assessments_level_change
+    description: >-
+      Benchmark level changes compare each MOY and EOY sitting with the same
+      student's BOY sitting, and each EOY sitting with the MOY sitting. A
+      missing window gives null rather than falling back to an earlier one, and
+      BOY rows carry no change.
+    model: int_assessments__dibels_all_assessments
+    given:
+      - input: ref("int_amplify__mclass__pm_student_summary")
+        rows: []
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        rows: []
+      - input: ref("int_assessments__dibels_benchmark_student_summary")
+        rows:
+          # every window
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: BOY,
+              measure_standard_level_int: 1,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: MOY,
+              measure_standard_level_int: 3,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: EOY,
+              measure_standard_level_int: 2,
+            }
+          # no BOY
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 2,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: MOY,
+              measure_standard_level_int: 2,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 2,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: EOY,
+              measure_standard_level_int: 4,
+            }
+          # no MOY
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 3,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: BOY,
+              measure_standard_level_int: 2,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 3,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: EOY,
+              measure_standard_level_int: 3,
+            }
+    expect:
+      rows:
+        - {
+            student_number: 1,
+            period: BOY,
+            measure_standard_level_change_since_boy: null,
+            measure_standard_level_change_since_moy: null,
+          }
+        - {
+            student_number: 1,
+            period: MOY,
+            measure_standard_level_change_since_boy: 2,
+            measure_standard_level_change_since_moy: null,
+          }
+        - {
+            student_number: 1,
+            period: EOY,
+            measure_standard_level_change_since_boy: 1,
+            measure_standard_level_change_since_moy: -1,
+          }
+        - {
+            student_number: 2,
+            period: MOY,
+            measure_standard_level_change_since_boy: null,
+            measure_standard_level_change_since_moy: null,
+          }
+        - {
+            student_number: 2,
+            period: EOY,
+            measure_standard_level_change_since_boy: null,
+            measure_standard_level_change_since_moy: 2,
+          }
+        - {
+            student_number: 3,
+            period: BOY,
+            measure_standard_level_change_since_boy: null,
+            measure_standard_level_change_since_moy: null,
+          }
+        - {
+            student_number: 3,
+            period: EOY,
+            measure_standard_level_change_since_boy: 1,
+            measure_standard_level_change_since_moy: null,
+          }
