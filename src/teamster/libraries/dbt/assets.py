@@ -8,8 +8,11 @@ from dagster import (
     AssetObservation,
     RetryPolicy,
 )
-from dagster_dbt import DagsterDbtTranslator, DbtCliResource, dbt_assets
+from dagster_dbt import DagsterDbtTranslator, DbtCliResource, DbtProject, dbt_assets
 from dagster_shared import check
+
+# imported for its side effect: caches dagster-dbt's dbt v2 selections
+import teamster.libraries.dbt.selection_cache  # noqa: F401
 
 # The BigQuery error reasons dbt's own engine treats as transient. dbt v2 names
 # the reason in a failed node's run_results message (`googleapi: Error 500:
@@ -75,6 +78,7 @@ def build_dbt_assets(
     name: str | None = None,
     op_tags: dict[str, object] | None = None,
     retry_policy: RetryPolicy | None = None,
+    project: DbtProject | None = None,
 ):
     sources = manifest["sources"]
 
@@ -94,6 +98,7 @@ def build_dbt_assets(
         dagster_dbt_translator=dagster_dbt_translator,
         op_tags=op_tags,
         retry_policy=retry_policy,
+        project=project,
     )
     def _assets(context: AssetExecutionContext, dbt_cli: DbtCliResource):
         # get upstream nodes for asset selection
@@ -203,9 +208,8 @@ def build_dbt_assets(
         # build models
         dbt_build = dbt_cli.cli(args=["build"], context=context, raise_on_error=False)
 
-        for event in dbt_build.stream().fetch_column_metadata(
-            with_column_lineage=False
-        ):
+        # column schema comes from the dagster package's post-hook in each project
+        for event in dbt_build.stream():
             if (
                 isinstance(event, AssetCheckResult)
                 and event.metadata["status"].value == "error"
