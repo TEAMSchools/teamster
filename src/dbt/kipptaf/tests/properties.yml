@@ -1470,6 +1470,21 @@ data_tests:
           ref:
             name: stg_kippadb__contact
 
+  - name: stg_google_sheets__finance__ade_rules__duplicate_region_year
+    description: >-
+      The ADE rules sheet repeats a region and academic year. The staging model
+      drops every copy of a repeated pair, so that region has no rule for that
+      year until someone fixes it. Fix it by deleting the extra row from the ADE
+      Attrition Rules tab of the finance sheet. Owner: data model owner.
+    config:
+      severity: warn
+      tags:
+        - google_sheet
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__finance__ade_rules
+
   - name: stg_google_sheets__finance__ade_rules__covers_window
     description: >-
       The ADE rules sheet has no row for a region and academic year inside the
