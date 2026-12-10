@@ -126,8 +126,8 @@ views:
       # Student row-level scoping, as on student_assessment_scores_view; this
       # view's locations join is unprefixed, so the member is bare
       # abbreviation. The second filter is scope, not access: the bridge also
-      # holds internal assessment expectations, which these measures do not
-      # define. Row-level filters are ANDed.
+      # holds internal and state test expectations, which these measures do
+      # not define. Row-level filters are ANDed.
       - group: student
         member_level:
           includes: "*"

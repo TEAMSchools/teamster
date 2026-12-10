@@ -34,7 +34,9 @@ cubes:
 
     dimensions:
       - name: assessment_expectation_key
-        description: Surrogate key. Primary key.
+        description: >-
+          Surrogate key of the section enrollment and the administration.
+          Primary key.
         sql: assessment_expectation_key
         type: string
         primary_key: true
@@ -75,9 +77,10 @@ cubes:
             rates use the count measures and pct_tested, which match it. A
             window reads Not Tested until it opens.
 
-    # The bridge also holds internal assessment expectations. Every count
-    # filters to DIBELS through the administration's assessment, so the scope
-    # holds on any view or policy, not only through the view's row filter.
+    # The bridge is 1 row per student section enrollment and administration,
+    # and also holds internal and state test expectations. Every count filters
+    # to DIBELS through the administration's assessment, so the scope holds on
+    # any view or policy, not only through the view's row filter.
     measures:
       - name: count_expected
         description: >-

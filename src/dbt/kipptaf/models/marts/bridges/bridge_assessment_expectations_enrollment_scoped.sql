@@ -1,128 +1,36 @@
 with
-    -- the administration key hashes academic_year_clean read from the
-    -- assessment models, as dim_assessment_administrations does, never the
-    -- scaffold's copy (marts CLAUDE.md, hash-change discipline)
     expectations as (
         select
-            sc.cc_dcid,
-            sc.cc_source_project,
-            sc.source,
-            sc.assessment_id,
-            sc.administered_at,
-            sc._dbt_source_project,
-            sc.canonical_assessment_id,
+            {{
+                student_section_enrollment_key(
+                    "section_enrollment_id", "section_enrollment_source_project"
+                )
+            }} as student_section_enrollment_key,
 
-            a.module_code,
-            a.academic_year_clean as academic_year,
-
-            c.administered_date as canonical_administered_at,
-        from {{ ref("int_assessments__scaffold") }} as sc
-        inner join
-            {{ ref("int_assessments__assessments_members") }} as a
-            on sc.source = a.source
-            and sc.assessment_id = a.assessment_id
-        inner join
-            {{ ref("int_assessments__assessments_canonical") }} as c
-            on sc.source = c.source
-            and sc.canonical_assessment_id = c.canonical_assessment_id
-        -- ES Writing and other NULL-cc_dcid rows are excluded here because
-        -- cc_dcid + _dbt_source_project form the student_section_enrollment_key
-        -- and NULL cc_dcid would collide on the placeholder hash. Those rows
-        -- live in bridge_assessment_expectations_student_scoped instead.
-        where
-            sc.is_internal_assessment
-            and not sc.is_replacement
-            and sc.cc_dcid is not null
-            and sc.cc_source_project is not null
-    ),
-
-    dibels_windows as (
-        select student_number, academic_year, _dbt_source_project, expected_test,
-        from {{ ref("int_assessments__benchmark_expected_tests") }}
-        where rn_student_window = 1
-    ),
-
-    -- the section the scores fact resolves for the same student and window
-    dibels_expectations as (
-        select
-            w.student_number,
-            w.academic_year,
-            w._dbt_source_project,
-            w.expected_test,
-
-            rs.section_enrollment_id,
-            rs.section_enrollment_source_project,
-        from dibels_windows as w
-        inner join
-            {{ ref("int_assessments__resolved_section_enrollments") }} as rs
-            on w.student_number = rs.student_number
-            and w.academic_year = rs.academic_year
-            and w.expected_test = rs.administration_period
-            and w._dbt_source_project = rs._dbt_source_project
-            and rs.source_type = 'dibels'
+            {{
+                assessment_administration_key(
+                    "admin_source",
+                    "admin_module_code",
+                    "admin_administered_date",
+                    "admin_academic_year",
+                    "admin_source_project",
+                    "admin_period",
+                    "admin_source_assessment_id",
+                    "null",
+                )
+            }} as assessment_administration_key,
+        from {{ ref("int_assessments__expected_tests_union") }}
+        -- rows with no section live in the student-scoped bridge
+        where section_enrollment_id is not null
     )
 
 select
     {{
         dbt_utils.generate_surrogate_key(
-            [
-                "cc_dcid",
-                "cc_source_project",
-                "source",
-                "assessment_id",
-                "administered_at",
-            ]
+            ["student_section_enrollment_key", "assessment_administration_key"]
         )
     }} as assessment_expectation_key,
 
-    {{ dbt_utils.generate_surrogate_key(["cc_dcid", "cc_source_project"]) }}
-    as student_section_enrollment_key,
-
-    {{
-        assessment_administration_key(
-            "source",
-            "module_code",
-            "cast(canonical_administered_at as date)",
-            "academic_year",
-            "_dbt_source_project",
-            "null",
-            "canonical_assessment_id",
-            "null",
-        )
-    }} as assessment_administration_key,
+    student_section_enrollment_key,
+    assessment_administration_key,
 from expectations
-
-union all
-
-select
-    {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "'dibels'",
-                "student_number",
-                "academic_year",
-                "_dbt_source_project",
-                "expected_test",
-            ]
-        )
-    }} as assessment_expectation_key,
-
-    {{
-        student_section_enrollment_key(
-            "section_enrollment_id", "section_enrollment_source_project"
-        )
-    }} as student_section_enrollment_key,
-
-    {{
-        assessment_administration_key(
-            "'dibels'",
-            "'Composite'",
-            "null",
-            "academic_year",
-            "_dbt_source_project",
-            "expected_test",
-            "null",
-            "null",
-        )
-    }} as assessment_administration_key,
-from dibels_expectations

@@ -10,8 +10,8 @@ models:
       derived from the Focus schedule rather than hardcoded, so a Focus backfill
       of an earlier year moves it instead of double-counting that year. The
       Focus branch carries course name, section, teacher, course row number, and
-      the crosswalked Illuminate subject area (falling back to the core-subject
-      mapping for Focus ELA and Math courses), conformed to the same columns the
+      the course-subject crosswalk columns (Illuminate subject area, discipline,
+      foundations and advanced-math flags), conformed to the same columns the
       PowerSchool branch has always populated. Replaces
       `base_powerschool__course_enrollments` as the canonical
       course-enrollment-grain source.
@@ -148,8 +148,8 @@ models:
       - name: standardized_discipline
         description: >-
           Course subject discipline with 'SOC' normalized to 'Civics'; all other
-          discipline values pass through unchanged. Null for Miami's Focus
-          branch, which has no equivalent field.
+          discipline values pass through unchanged. Null for a course missing
+          from the course-subject crosswalk.
         data_type: string
       - name: rn_student_year_illuminate_subject_desc
         description: >-

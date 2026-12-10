@@ -6,13 +6,11 @@ models:
       branches (PowerSchool, and Focus for Miami from AY2026), minus dropped
       courses, unioned with synthesized Newark and Camden ES Writing enrollments
       for grades K-4. Focus rows are normalized to the PowerSchool shape so the
-      same matching works for every region: the subject comes from the
-      crosswalk's core subject when Focus has no Illuminate subject, and
-      homerooms flagged by title get credit type HR. One row per student,
-      academic year, subject (or, for rows with no subject, course number) and
-      enrollment date, keeping the latest exit; rows with no subject dedupe by
-      course so a homeroom never collapses into an elective that starts the same
-      day.
+      same matching works for every region: homerooms flagged by title get
+      credit type HR. One row per student, academic year, subject (or, for rows
+      with no subject, course number) and enrollment date, keeping the latest
+      exit; rows with no subject dedupe by course so a homeroom never collapses
+      into an elective that starts the same day.
     config:
       materialized: table
       meta:
@@ -86,16 +84,13 @@ models:
         data_type: string
         description: >-
           Illuminate subject area of the course from the course-subject
-          crosswalk. Focus courses carry no Illuminate subject on the crosswalk,
-          so their core subject maps to the matching Illuminate label (ELA to
-          Text Study, Math to Mathematics). Null for courses with no subject,
-          such as homeroom, PE and electives. Writing for ES Writing rows.
+          crosswalk. Null for courses with no subject, such as homeroom, PE and
+          electives. Writing for ES Writing rows.
       - name: discipline
         data_type: string
         description: >-
           Course discipline from the course-subject crosswalk (ELA, Math,
-          Science, Social Studies, and so on), falling back to the crosswalk's
-          core subject for Focus courses. ELA for ES Writing rows.
+          Science, Social Studies, and so on). ELA for ES Writing rows.
       - name: subject_or_course_key
         data_type: string
         description: >-
@@ -154,17 +149,17 @@ models:
         data_type: boolean
         description: >-
           True when the student takes any advanced math course in the same
-          credit type that year. False, not null, when the SIS carries no
-          advanced-math flag (Focus), so those rows pass the scaffold's
-          advanced-math gate.
+          credit type that year. False, not null, when the course is missing
+          from the crosswalk, so those rows pass the scaffold's advanced-math
+          gate.
 
 unit_tests:
-  - name: test_focus_rows_get_window_end_subject_and_homeroom
+  - name: test_focus_rows_get_window_end_and_homeroom
     description: >-
-      Focus rows carry no Illuminate subject area, discipline or credit type. An
-      open ELA section keeps its last enrolled date and maps core_subject ELA to
-      Text Study and ELA. A homeroom section, flagged only by is_homeroom, comes
-      out with credit type HR. With no advanced-math flag on Focus,
+      Focus rows carry no credit type. An open ELA section keeps its last
+      enrolled date and its crosswalk subject and discipline. A homeroom
+      section, flagged only by is_homeroom, comes out with credit type HR. With
+      no advanced-math flag (a course missing from the crosswalk),
       is_advanced_math_student is false rather than null.
     model: int_assessments__course_enrollments
     given:
@@ -181,8 +176,8 @@ unit_tests:
               date('2026-08-12') as cc_dateenrolled,
               date('2026-12-17') as last_enrolled_date,
               cast(null as string) as courses_credittype,
-              cast(null as string) as illuminate_subject_area,
-              cast(null as string) as discipline,
+              'Text Study' as illuminate_subject_area,
+              'ELA' as discipline,
               'ELA' as core_subject,
               false as is_homeroom,
               cast(null as bool) as is_foundations,

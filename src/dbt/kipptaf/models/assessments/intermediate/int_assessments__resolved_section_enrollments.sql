@@ -32,7 +32,8 @@ with
             and s._dbt_source_project = ce._dbt_source_project
             and s.subject_area = ce.subject_area
             and s.anchor_date >= ce.cc_dateenrolled
-            and s.anchor_date <= ce.last_enrolled_date
+            -- TODO(#6576): the scaffold's 1-day grace window, on every tier
+            and s.anchor_date <= ce.section_window_end_date
             -- only sections with a real course-enrollment row resolve to a
             -- dim_student_section_enrollments FK; synthetic ES-Writing (RHET)
             -- inventory rows carry cc_dcid = null and have no dim row
@@ -102,7 +103,7 @@ with
             and s._dbt_source_project = ce._dbt_source_project
             and s.discipline = ce.discipline
             and s.anchor_date >= ce.cc_dateenrolled
-            and s.anchor_date <= ce.last_enrolled_date
+            and s.anchor_date <= ce.section_window_end_date
             and ce.cc_dcid is not null
         where s.source_type in ('state_nj', 'state_fl')
     ),
@@ -140,7 +141,7 @@ with
             and s._dbt_source_project = ce._dbt_source_project
             and ce.courses_credittype = 'HR'
             and s.anchor_date >= ce.cc_dateenrolled
-            and s.anchor_date <= ce.last_enrolled_date
+            and s.anchor_date <= ce.section_window_end_date
             and ce.cc_dcid is not null
     ),
 

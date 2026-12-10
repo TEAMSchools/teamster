@@ -1,0 +1,485 @@
+models:
+  - name: int_assessments__state_expected_tests
+    description: >-
+      Every state test administration a student owes, whether or not they sat
+      it: NJSLA, NJGPA and PARCC in New Jersey, FAST, Science and EOC in
+      Florida. One row per student, district, academic year, assessment type,
+      test code and administration window.
+
+      The administrations a student can owe are the ones with scores in
+      int_assessments__state_scores for the student's district and year, so a
+      state administration appears here only once its scores load.
+      Administrations with no test date on any score (Florida FSA) have no
+      window and produce no row.
+
+      The student's stint is the one enrolled on the window's first test date,
+      and the test code decides who owes it. A code ending in a grade (ELA03 to
+      ELA11, MAT03 to MAT07, SCI05, SCI08, SCI11) is owed by that grade. MAT08
+      is owed by grade 8 students not in Algebra I or Algebra I MS. ALG01, ALG02
+      and GEO01 are owed by students in the matching course on the window's
+      first day. SOC08, the Florida civics EOC, is owed by grade 7 students in a
+      Social Studies course, since Miami files civics under Social Studies. A
+      dropped section counts for none of these course rules. ELAGP and MATGP
+      (NJGPA) in Spring are owed by grade 11. In Fall they are owed by grade 12
+      students with no proficient NJGPA score in that subject before the window.
+
+      A student owes every window of a test their rule covers, so FAST PM1, PM2
+      and PM3 each get a row.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - _dbt_source_project
+              - academic_year
+              - assessment_type
+              - module_code
+              - administration_period
+          config:
+            severity: error
+    columns:
+      - name: student_number
+        description: The student's network student number. Part of the grain.
+        config:
+          meta:
+            contains_pii: true
+      - name: _dbt_source_project
+        description: >-
+          District code location of the student's enrollment and the
+          administration. Part of the grain.
+      - name: region
+        description: >-
+          The city form of the region, Newark, Camden, Miami or Paterson.
+      - name: academic_year
+        description: >-
+          Starting calendar year of the school year the administration belongs
+          to. Part of the grain.
+      - name: assessment_type
+        description: >-
+          The state assessment and its family, such as state_nj_njsla or
+          state_fl_fast, as int_assessments__state_scores names it. Part of the
+          grain.
+      - name: module_code
+        description: >-
+          The state test code, such as ELA05, ALG01 or MATGP. Part of the grain.
+      - name: administration_period
+        description: >-
+          The administration window, Spring or Fall in New Jersey and PM1, PM2
+          or PM3 in Florida. Part of the grain.
+      - name: illuminate_subject
+        description: >-
+          The test's subject in Illuminate terms, as
+          int_assessments__state_scores derives it in illuminate_subject_area.
+      - name: score_source
+        description: >-
+          State test system the administration belongs to, state_nj or state_fl,
+          as int_assessments__state_scores names it.
+      - name: window_start_date
+        description: >-
+          The first test date on any score for the administration and test code
+          in the district.
+      - name: grade_level
+        description: >-
+          Grade of the student's enrollment stint on window_start_date.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: test_grade_code_owed_by_enrolled_grade
+    description: >-
+      A grade 5 student owes the grade 5 codes the district's administration
+      holds, ELA05 and MAT05, and not a grade 6 code.
+    model: int_assessments__state_expected_tests
+    given:
+      - input: ref("int_assessments__state_scores")
+        rows:
+          - &score
+            _dbt_source_project: kippnewark
+            score_source: state_nj
+            academic_year: 2025
+            assessment_type: state_nj_njsla
+            administration_period: Spring
+            module_code: ELA05
+            illuminate_subject_area: Text Study
+            test_date: 2026-05-12
+            student_number: 900
+            is_proficient: true
+          - {
+              <<: *score,
+              module_code: MAT05,
+              illuminate_subject_area: Mathematics,
+            }
+          - {
+              <<: *score,
+              module_code: MAT06,
+              illuminate_subject_area: Mathematics,
+            }
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - &stint
+            _dbt_source_project: kippnewark
+            region: Newark
+            student_number: 101
+            academic_year: 2025
+            grade_level: 5
+            entrydate: 2025-09-02
+            last_enrolled_date: 2026-06-15
+      - input: ref("int_students__course_enrollments")
+        rows: []
+    expect:
+      rows:
+        - {
+            student_number: 101,
+            module_code: ELA05,
+            window_start_date: 2026-05-12,
+            grade_level: 5,
+          }
+        - {
+            student_number: 101,
+            module_code: MAT05,
+            window_start_date: 2026-05-12,
+            grade_level: 5,
+          }
+
+  - name: test_grade8_algebra_owes_alg01_not_mat08
+    description: >-
+      A grade 8 student in Algebra I MS on the window's first day owes ALG01 and
+      not MAT08. A grade 8 student in no Algebra I course owes MAT08 only.
+    model: int_assessments__state_expected_tests
+    given:
+      - input: ref("int_assessments__state_scores")
+        rows:
+          - &score8
+            _dbt_source_project: kippnewark
+            score_source: state_nj
+            academic_year: 2025
+            assessment_type: state_nj_njsla
+            administration_period: Spring
+            module_code: MAT08
+            illuminate_subject_area: Mathematics
+            test_date: 2026-05-12
+            student_number: 900
+            is_proficient: true
+          - { <<: *score8, module_code: ALG01 }
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - &stint8
+            _dbt_source_project: kippnewark
+            region: Newark
+            student_number: 101
+            academic_year: 2025
+            grade_level: 8
+            entrydate: 2025-09-02
+            last_enrolled_date: 2026-06-15
+          - { <<: *stint8, student_number: 102 }
+      - input: ref("int_students__course_enrollments")
+        rows:
+          - &course
+            _dbt_source_project: kippnewark
+            students_student_number: 101
+            cc_academic_year: 2025
+            illuminate_subject_area: Algebra I MS
+            cc_dateenrolled: 2025-09-02
+            last_enrolled_date: 2026-06-15
+            is_dropped_section: false
+          - {
+              <<: *course,
+              students_student_number: 102,
+              illuminate_subject_area: Mathematics,
+            }
+    expect:
+      rows:
+        - { student_number: 101, module_code: ALG01 }
+        - { student_number: 102, module_code: MAT08 }
+
+  - name: test_untested_student_expected
+    description: >-
+      A grade 3 student with no score still owes ELA03.
+    model: int_assessments__state_expected_tests
+    given:
+      - input: ref("int_assessments__state_scores")
+        rows:
+          - _dbt_source_project: kippcamden
+            score_source: state_nj
+            academic_year: 2025
+            assessment_type: state_nj_njsla
+            administration_period: Spring
+            module_code: ELA03
+            illuminate_subject_area: Text Study
+            test_date: 2026-05-12
+            student_number: 900
+            is_proficient: false
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - _dbt_source_project: kippcamden
+            region: Camden
+            student_number: 101
+            academic_year: 2025
+            grade_level: 3
+            entrydate: 2025-09-02
+            last_enrolled_date: 2026-06-15
+      - input: ref("int_students__course_enrollments")
+        rows: []
+    expect:
+      rows:
+        - _dbt_source_project: kippcamden
+          region: Camden
+          student_number: 101
+          academic_year: 2025
+          assessment_type: state_nj_njsla
+          module_code: ELA03
+          administration_period: Spring
+          illuminate_subject: Text Study
+          score_source: state_nj
+          window_start_date: 2026-05-12
+          grade_level: 3
+
+  - name: test_left_before_window_not_expected
+    description: >-
+      A student whose last enrolled day is the day before the window's first
+      test date owes nothing.
+    model: int_assessments__state_expected_tests
+    given:
+      - input: ref("int_assessments__state_scores")
+        rows:
+          - _dbt_source_project: kippnewark
+            academic_year: 2025
+            assessment_type: state_nj_njsla
+            administration_period: Spring
+            module_code: ELA03
+            illuminate_subject_area: Text Study
+            test_date: 2026-05-12
+            student_number: 900
+            is_proficient: false
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - _dbt_source_project: kippnewark
+            region: Newark
+            student_number: 101
+            academic_year: 2025
+            grade_level: 3
+            entrydate: 2025-09-02
+            last_enrolled_date: 2026-05-11
+      - input: ref("int_students__course_enrollments")
+        rows: []
+    expect:
+      rows: []
+
+  - name: test_njgpa_spring_grade11_fall_grade12_unpassed
+    description: >-
+      Spring NJGPA is owed by grade 11 and Fall NJGPA by grade 12 students with
+      no earlier proficient score in that subject. A grade 11 student owes
+      Spring and not Fall. A grade 12 student without a pass owes Fall and not
+      Spring. A grade 12 student with an earlier pass owes neither.
+    model: int_assessments__state_expected_tests
+    given:
+      - input: ref("int_assessments__state_scores")
+        rows:
+          - &gp
+            _dbt_source_project: kippnewark
+            score_source: state_nj
+            academic_year: 2025
+            assessment_type: state_nj_njgpa
+            administration_period: Spring
+            module_code: MATGP
+            illuminate_subject_area: Mathematics
+            test_date: 2026-03-17
+            student_number: 900
+            is_proficient: true
+          - { <<: *gp, administration_period: Fall, test_date: 2025-10-07 }
+          - {
+              <<: *gp,
+              academic_year: 2024,
+              test_date: 2025-03-12,
+              student_number: 102,
+              is_proficient: true,
+            }
+          - {
+              <<: *gp,
+              academic_year: 2024,
+              test_date: 2025-03-12,
+              student_number: 103,
+              is_proficient: false,
+            }
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - &stintgp
+            _dbt_source_project: kippnewark
+            region: Newark
+            student_number: 101
+            academic_year: 2025
+            grade_level: 11
+            entrydate: 2025-09-02
+            last_enrolled_date: 2026-06-15
+          - { <<: *stintgp, student_number: 102, grade_level: 12 }
+          - { <<: *stintgp, student_number: 103, grade_level: 12 }
+      - input: ref("int_students__course_enrollments")
+        rows: []
+    expect:
+      rows:
+        - { student_number: 101, administration_period: Spring }
+        - { student_number: 103, administration_period: Fall }
+
+  - name: test_fast_every_window
+    description: >-
+      A grade 4 Miami student owes FAST MAT04 in each of PM1, PM2 and PM3.
+    model: int_assessments__state_expected_tests
+    given:
+      - input: ref("int_assessments__state_scores")
+        rows:
+          - &fast
+            _dbt_source_project: kippmiami
+            score_source: state_fl
+            academic_year: 2025
+            assessment_type: state_fl_fast
+            administration_period: PM1
+            module_code: MAT04
+            illuminate_subject_area: Mathematics
+            test_date: 2025-09-02
+            student_number: 900
+            is_proficient: true
+          - { <<: *fast, administration_period: PM2, test_date: 2025-12-08 }
+          - { <<: *fast, administration_period: PM3, test_date: 2026-05-04 }
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - _dbt_source_project: kippmiami
+            region: Miami
+            student_number: 101
+            academic_year: 2025
+            grade_level: 4
+            entrydate: 2025-08-11
+            last_enrolled_date: 2026-06-04
+      - input: ref("int_students__course_enrollments")
+        rows: []
+    expect:
+      rows:
+        - {
+            student_number: 101,
+            administration_period: PM1,
+            window_start_date: 2025-09-02,
+          }
+        - {
+            student_number: 101,
+            administration_period: PM2,
+            window_start_date: 2025-12-08,
+          }
+        - {
+            student_number: 101,
+            administration_period: PM3,
+            window_start_date: 2026-05-04,
+          }
+
+  - name: test_course_tests_owed_by_section_on_window_start
+    description: >-
+      Course tests follow the section active on the window's first test date.
+      101 in Algebra II owes ALG02. 102 in Geometry Honors owes GEO01. 103's
+      Geometry section ended the day before the window and owes nothing. 104
+      enrolled on the window's first day, in Geometry, and owes GEO01. In Miami,
+      105 in grade 7 Social Studies owes SOC08 and 106 in grade 8 Social Studies
+      does not. 107 dropped their Geometry section and owes nothing.
+    model: int_assessments__state_expected_tests
+    given:
+      - input: ref("int_assessments__state_scores")
+        rows:
+          - &course_score
+            _dbt_source_project: kippnewark
+            score_source: state_nj
+            academic_year: 2025
+            assessment_type: state_nj_njsla
+            administration_period: Spring
+            module_code: ALG02
+            illuminate_subject_area: Mathematics
+            test_date: 2026-05-12
+            student_number: 900
+            is_proficient: true
+          - { <<: *course_score, module_code: GEO01 }
+          - {
+              <<: *course_score,
+              _dbt_source_project: kippmiami,
+              score_source: state_fl,
+              assessment_type: state_fl_eoc,
+              administration_period: PM3,
+              module_code: SOC08,
+              illuminate_subject_area: Civics,
+              test_date: 2026-05-14,
+            }
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - &course_stint
+            _dbt_source_project: kippnewark
+            region: Newark
+            student_number: 101
+            academic_year: 2025
+            grade_level: 10
+            entrydate: 2025-09-02
+            last_enrolled_date: 2026-06-15
+          - { <<: *course_stint, student_number: 102 }
+          - { <<: *course_stint, student_number: 103 }
+          - { <<: *course_stint, student_number: 104, entrydate: 2026-05-12 }
+          - {
+              <<: *course_stint,
+              _dbt_source_project: kippmiami,
+              region: Miami,
+              student_number: 105,
+              grade_level: 7,
+            }
+          - {
+              <<: *course_stint,
+              _dbt_source_project: kippmiami,
+              region: Miami,
+              student_number: 106,
+              grade_level: 8,
+            }
+          - { <<: *course_stint, student_number: 107 }
+      - input: ref("int_students__course_enrollments")
+        rows:
+          - &section
+            _dbt_source_project: kippnewark
+            students_student_number: 101
+            cc_academic_year: 2025
+            illuminate_subject_area: Algebra II
+            cc_dateenrolled: 2025-09-02
+            last_enrolled_date: 2026-06-15
+            is_dropped_section: false
+          - {
+              <<: *section,
+              students_student_number: 102,
+              illuminate_subject_area: Geometry Honors,
+            }
+          - {
+              <<: *section,
+              students_student_number: 103,
+              illuminate_subject_area: Geometry,
+              last_enrolled_date: 2026-05-11,
+            }
+          - {
+              <<: *section,
+              students_student_number: 104,
+              illuminate_subject_area: Geometry,
+              cc_dateenrolled: 2026-05-12,
+            }
+          - {
+              <<: *section,
+              _dbt_source_project: kippmiami,
+              students_student_number: 105,
+              illuminate_subject_area: Social Studies,
+            }
+          - {
+              <<: *section,
+              _dbt_source_project: kippmiami,
+              students_student_number: 106,
+              illuminate_subject_area: Social Studies,
+            }
+          - {
+              <<: *section,
+              students_student_number: 107,
+              illuminate_subject_area: Geometry,
+              is_dropped_section: true,
+            }
+    expect:
+      rows:
+        - { student_number: 101, module_code: ALG02 }
+        - { student_number: 102, module_code: GEO01 }
+        - { student_number: 104, module_code: GEO01 }
+        - { student_number: 105, module_code: SOC08 }

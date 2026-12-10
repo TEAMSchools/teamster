@@ -1,16 +1,17 @@
 models:
   - name: bridge_assessment_expectations_enrollment_scoped
     description: |
-      Bridges assessment expectations that resolve to a section enrollment to
-      that student section enrollment and the assessment administration.
-      Internal assessment rows resolve through a course enrollment in the
-      assessed subject. DIBELS Benchmark rows are one per student and Benchmark window, under the section the
+      Bridges each assessment a student is expected to sit to the student
+      section enrollment it falls under and the assessment administration. One
+      row per section enrollment and administration, so a test given in several
+      parts is 1 row. Covers internal assessments, DIBELS Benchmark windows and
+      state tests. Internal assessment rows resolve through a course enrollment
+      in the assessed subject; DIBELS and state rows take the section the
       assessment section rule picks, the same section the enrollment-scoped
-      scores fact uses. Expectations with no section — replacement
-      assessments, ES Writing in grades K-4 Newark and Camden, and DIBELS
-      windows with no section at any tier — live in
-      `bridge_assessment_expectations_student_scoped`. Apex rows cover only
-      students who tested, so every Apex expectation is met.
+      scores fact uses. Expectations with no section live in
+      `bridge_assessment_expectations_student_scoped`.
+      Apex rows cover only students who tested, so every Apex expectation is
+      met.
     config:
       materialized: table
       meta:
@@ -22,7 +23,9 @@ models:
     columns:
       - name: assessment_expectation_key
         data_type: string
-        description: Surrogate key. Primary key.
+        description: >-
+          Surrogate key of the section enrollment and the administration.
+          Primary key.
         constraints:
           - type: primary_key
             warn_unsupported: false
@@ -51,44 +54,38 @@ models:
               to_columns: [assessment_administration_key]
 
 unit_tests:
-  - name: test_bridge_assessment_expectations_enrollment_scoped_dibels
+  - name: test_bridge_assessment_expectations_enrollment_scoped_scope
     description:
-      A DIBELS expectation with a resolved section lands here, once per student
-      and window, under that section. One with no resolved section stays out,
-      because the student-scoped bridge holds it.
+      The bridge keeps expectations that have a section, from every family, and
+      leaves out rows with no section, which the student-scoped bridge holds.
+      Feeds an internal row and a state row with a section and a DIBELS row with
+      no section; asserts the first 2 are kept.
     model: bridge_assessment_expectations_enrollment_scoped
     given:
-      - input: ref('int_assessments__scaffold')
-        rows: []
-      - input: ref('int_assessments__assessments_members')
-        rows: []
-      - input: ref('int_assessments__assessments_canonical')
-        rows: []
-      - input: ref('int_assessments__benchmark_expected_tests')
+      - input: ref('int_assessments__expected_tests_union')
         format: sql
         rows: |
           select
-            2001 as student_number,
-            2026 as academic_year,
-            'kippnewark' as _dbt_source_project,
-            'BOY' as expected_test,
-            1 as rn_student_window
-          union all
-          select 2001, 2026, 'kippnewark', 'BOY', 2
-          union all
-          select 2002, 2026, 'kippnewark', 'BOY', 1
-      - input: ref('int_assessments__resolved_section_enrollments')
-        format: sql
-        rows: |
-          select
-            2002 as student_number,
-            2026 as academic_year,
-            'BOY' as administration_period,
-            'kippnewark' as _dbt_source_project,
-            'dibels' as source_type,
+            'internal' as expectation_family,
+            'illuminate' as admin_source,
+            'QA1' as admin_module_code,
+            date '2025-10-08' as admin_administered_date,
+            2025 as admin_academic_year,
+            'kippnewark' as admin_source_project,
+            cast(null as string) as admin_period,
+            1 as admin_source_assessment_id,
             7001 as section_enrollment_id,
             'kippnewark' as section_enrollment_source_project
+          union all
+          select
+            'dibels', 'dibels', 'Composite', null, 2025, 'kippnewark', 'BOY',
+            null, null, null
+          union all
+          select
+            'state', 'state_nj_njsla', 'ELA03', null, 2025, 'kippcamden',
+            'Spring', null, 7004, 'kippcamden'
     expect:
       rows:
         # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
         - { student_section_enrollment_key: 20c35108b913bb9578bd329195f6d9cf }
+        - { student_section_enrollment_key: ada8d565bb2986c3c3b7dc37379bf76b }
