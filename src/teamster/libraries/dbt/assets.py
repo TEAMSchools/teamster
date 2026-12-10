@@ -11,6 +11,9 @@ from dagster import (
 from dagster_dbt import DagsterDbtTranslator, DbtCliResource, DbtProject, dbt_assets
 from dagster_shared import check
 
+# imported for its side effect: caches dagster-dbt's dbt v2 selections
+import teamster.libraries.dbt.selection_cache  # noqa: F401
+
 # The BigQuery error reasons dbt's own engine treats as transient. dbt v2 names
 # the reason in a failed node's run_results message (`googleapi: Error 500:
 # ..., backendError (Query: ...)`); dbt 1.x messages carry no reason, so this

@@ -44,5 +44,8 @@ RUN uv sync --frozen --no-dev --no-editable
 
 # copy & install dbt project
 COPY --chown=1234:1234 src/dbt/ /app/src/dbt/
+# the import fills the dbt selection cache next to the manifest, so pods skip
+# dbt list (src/teamster/libraries/dbt/selection_cache.py)
 RUN dagster-dbt project prepare-and-package \
-    --file "src/teamster/code_locations/${CODE_LOCATION}/__init__.py"
+    --file "src/teamster/code_locations/${CODE_LOCATION}/__init__.py" \
+    && python -c "import teamster.code_locations.${CODE_LOCATION}.dbt.assets"
