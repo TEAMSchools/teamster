@@ -266,10 +266,10 @@ every command of the check) for each `also_facts` table read in production.
      comparison is off. No `task` means off on purpose; a `task` (`#<issue>` or
      an `https://` link) means it waits on that fix. Its decisions are kept, not
      re-confirmed. The reason goes to GitHub through the review issue's "Notes",
-     so it never names a person. When a comparison goes off because something
-     must be fixed first, draft the issue (`Refs #<validate>`) for the analyst
-     to approve; its number goes in `why_off.task`, and its body says which
-     comparison to turn back on when it closes. The tool files nothing.
+     so it must never name a person. When a comparison goes off because
+     something must be fixed first, draft the issue (`Refs #<validate>`) for the
+     analyst to approve; its number goes in `why_off.task`, and its body says
+     which comparison to turn back on when it closes. The tool files nothing.
 
    Comparisons that repeat a block (one sheet, several fields) take it from a
    YAML anchor under a top-level `shared:` key: `<<: *roster`, then the keys

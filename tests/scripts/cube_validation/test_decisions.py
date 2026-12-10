@@ -616,7 +616,13 @@ def test_a_decision_on_an_off_comparison_is_kept_and_nothing_else(kind):
     assert off.open == [_group()] and off.open_cells == [diff]
     # With the comparison on, the same decision is judged as before.
     assert not on.off
-    assert on.reconfirm or on.causes or on.quiet or on.quiet_cells
+    # The run holds no SQL fingerprints, so a decision that rests on them
+    # re-confirms; a cause decision rests on its explanation alone.
+    expected = "causes" if kind == "cause" else "reconfirm"
+    assert getattr(on, expected) == [d]
+    for name in ("quiet", "causes", "reconfirm", "quiet_cells", "no_longer_needed"):
+        if name != expected:
+            assert not getattr(on, name)
 
 
 def test_a_missing_cut_decision_is_not_held_by_an_off_comparison():

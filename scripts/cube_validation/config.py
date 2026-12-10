@@ -860,10 +860,9 @@ def _decision(
     call = reader.get("call", str, required=True)
     if call not in CALLS:
         reader.fail("call", f"must be one of {', '.join(CALLS)}; got {call!r}")
-    task = reader.get("task", str, default="")
+    task = _task_ref(reader)
     if call in CALLS_NEEDING_TASK and not task.strip():
         reader.fail("task", f"is required when call is {call}")
-    task = _task_ref(reader)
     if "cells" in reader.data:
         reader.fail(
             "cells",

@@ -1831,9 +1831,16 @@ def test_an_answered_formula_decision_is_asked_no_more():
 
 
 def _off_run():
-    kept = dataclasses.replace(_decision(id="kept"), comparison="retired-sheet")
+    kept = [
+        dataclasses.replace(_decision(id=i), comparison=c)
+        for i, c in (
+            ("kept", "retired-sheet"),
+            ("kept-wait", "plan-limit"),
+            ("kept-draft", "draft"),
+        )
+    ]
     return _run(
-        applied=Applied(off=[kept]),
+        applied=Applied(off=kept),
         off_comparisons={
             "retired-sheet": {"reason": "the owner retired the sheet", "task": ""},
             "plan-limit": {"reason": "BigQuery cannot plan it", "task": "#6705"},
@@ -1854,12 +1861,12 @@ def test_the_result_lists_the_off_comparisons_in_three_groups():
         "Off on purpose:",
         "- retired-sheet: the owner retired the sheet (decisions kept: kept)",
         "Off, waiting on a fix:",
-        "- plan-limit: #6705: BigQuery cannot plan it",
+        "- plan-limit: #6705: BigQuery cannot plan it (decisions kept: kept-wait)",
         "Off, no reason recorded (add `why_off:` to the comparison):",
-        "- draft",
+        "- draft (decisions kept: kept-draft)",
     ]
     reconfirm = text.split("To re-confirm", 1)[1].split("No longer needed", 1)[0]
-    assert "`kept`" not in reconfirm
+    assert "`kept" not in reconfirm
 
 
 def test_a_result_with_no_off_comparison_prints_none_under_each_group():
@@ -1891,7 +1898,7 @@ def test_run_json_keeps_the_off_comparisons_and_reads_an_older_one_without_them(
 
     loaded = results._run_from_json(json.loads(results._run_json(run)))
     assert loaded.off_comparisons == run.off_comparisons
-    assert [d.id for d in loaded.applied.off] == ["kept"]
+    assert [d.id for d in loaded.applied.off] == ["kept", "kept-wait", "kept-draft"]
 
     data = json.loads(results._run_json(_run()))
     assert "off_comparisons" not in data and "off" not in data["applied"]
