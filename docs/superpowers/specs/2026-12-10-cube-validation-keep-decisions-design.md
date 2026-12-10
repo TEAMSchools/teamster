@@ -394,3 +394,27 @@ result shows.
   that waits on a fix, for the analyst to approve. The issue's body says which
   comparison to turn back on when it closes.
 - Verdicts do not change: an off comparison says nothing about its members.
+
+## Revision 2026-12-10: where the measure's formula is read
+
+Review of the build found that the measure-only compiled query does not always
+hold the measure's formula, so the `measure` key now comes from the comparison's
+own cell query.
+
+- Cube answers a measure-only query from a rollup when one carries the measure.
+  That SQL sums the rollup's stored columns, so it does not change when a
+  measure the formula is built from changes. A live check on `pct_taken`
+  confirmed it.
+- Cube Cloud and a `--local-main` server quote the rollup form differently, so
+  one decision read as changed between the two.
+- `pipeline.measure_fingerprint` now takes the measure's SELECT item from the
+  cell query `compare` already compiles. That query is refused when a rollup
+  answers it, so it always reads the fact. A `scope` or dim edit still leaves
+  the item alone.
+- A query Cube compiles in stages selects the measure as a column of its last
+  stage. There the fingerprint covers everything ahead of the outer FROM, so a
+  formula decision on such a measure also re-opens when its dims or filters
+  change.
+- A result saved before this revision holds a fingerprint of the old form.
+  Compare the comparison again before deciding its formula item, or the decision
+  reads "Cube's formula for the measure changed" on the next compare.

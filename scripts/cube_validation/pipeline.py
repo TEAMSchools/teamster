@@ -985,16 +985,61 @@ def measure_expression(sql: str, view: str, measure: str) -> str:
     return head.replace(f"`{view}__{measure}`", "").strip()
 
 
-def measure_fingerprint(cfg: ViewConfig, comparison: Comparison, cube: Cube) -> str:
-    """Fingerprint of the measure's own SELECT expression, ignoring the FROM.
+def _select_items(select_list: str) -> list[str]:
+    """Split a select list on its commas outside parentheses and quoted text."""
+    items: list[str] = []
+    depth = 0
+    quote = ""
+    start = 0
+    i = 0
 
-    A view edit under the measure changes Cube's SQL but not this, so it tells
-    a changed formula from a changed source.
+    while i < len(select_list):
+        ch = select_list[i]
+
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = ""
+        elif ch in "'\"`":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            items.append(select_list[start:i])
+            start = i + 1
+
+        i += 1
+
+    return [*items, select_list[start:]]
+
+
+def measure_fingerprint(cfg: ViewConfig, comparison: Comparison, ex: Expand) -> str:
+    """Fingerprint of the measure's own SELECT expression in the cell query.
+
+    A view or dim edit under the measure changes Cube's SQL but not this, so
+    it tells a changed formula from a changed source. It reads the cell query
+    `compare` already compiled, never a measure-only one: Cube answers that
+    from a rollup when it can, and the rollup's SQL sums stored columns in
+    place of the formula. A query Cube compiles in stages (`WITH ...`) selects
+    the measure as a column of its last stage, so there, and wherever the
+    measure's item is not found, everything ahead of the outer FROM is
+    fingerprinted: the stages hold the formula, and with it the dims and
+    filters, so such a decision also re-opens when those change.
     """
-    sql = cube.compiled({"measures": [member_name(cfg.view, comparison.measure)]}).sql
-    return decisions.sql_fingerprint(
-        sort_school_filters(measure_expression(sql, cfg.view, comparison.measure))
-    )
+    sql = ex.cube_sql(cell_query(cfg.view, comparison, {}), keep_limit=True)
+    end = _outer_from(sql)
+    head = (sql if end < 0 else sql[:end]).strip()
+    alias = f"`{cfg.view}__{comparison.measure}`"
+    expr = head
+    if not re.match(r"WITH\b", head, re.IGNORECASE):
+        select_list = re.sub(r"^SELECT\s+", "", head, flags=re.IGNORECASE)
+        own = [i for i in _select_items(select_list) if i.rstrip().endswith(alias)]
+        if len(own) == 1:
+            expr = own[0].rstrip()[: -len(alias)]
+    return decisions.sql_fingerprint(sort_school_filters(expr.strip()))
 
 
 def utc(value: str) -> datetime:

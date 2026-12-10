@@ -265,33 +265,40 @@ def test_cube_fingerprint_unchanged_by_limit_drop(monkeypatch):
     assert "LIMIT" not in run
 
 
-class _MeasureCube:
-    def __init__(self, sql):
-        self._sql = sql
+def test_the_measure_fingerprint_follows_the_measure_s_own_expression(monkeypatch):
+    monkeypatch.setattr(pipeline, "refuse_unless_safe", lambda *a, **k: None)
+    cfg = SimpleNamespace(fact="d.f", also_facts=[], view="v")
+    c = Comparison(id="ada", measure="avg_ada", dims=[], rows=None)
 
-    def compiled(self, query):
-        assert query == {"measures": ["v.avg_ada"]}
-        return SimpleNamespace(sql=self._sql)
+    def fingerprint(sql):
+        class FakeCube:
+            def compiled(self, query):
+                # The comparison's cell query, never a measure-only one, which
+                # Cube may answer from a rollup's stored sums.
+                assert query == pipeline.cell_query("v", c, {})
+                return pipeline.Compiled(sql, [], [])
 
+        return pipeline.measure_fingerprint(
+            cfg, c, pipeline.Expand(cfg, FakeCube(), set(), None)
+        )
 
-def test_the_measure_fingerprint_follows_the_measure_s_own_expression():
-    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-    from cube_validation.config import ViewConfig
-
-    cfg, c = ViewConfig("v", "d.f", []), Comparison("ada", "avg_ada")
-
-    a = pipeline.measure_fingerprint(
-        cfg, c, _MeasureCube("SELECT avg(x) `v__avg_ada` FROM t")
+    a = fingerprint(
+        "SELECT t.s `v__school`, sum(x) / NULLIF(count(y), 0) `v__avg_ada` FROM d.f t"
     )
-    moved = pipeline.measure_fingerprint(
-        cfg, c, _MeasureCube("select   avg(x) `v__avg_ada`\nFROM other_table")
+    moved = fingerprint(
+        "select t.g `v__grade`,   sum(x) / NULLIF(count(y), 0) `v__avg_ada`\nFROM d.g t"
     )
-    other = pipeline.measure_fingerprint(
-        cfg, c, _MeasureCube("SELECT sum(x) `v__avg_ada` FROM t")
+    other = fingerprint(
+        "SELECT t.s `v__school`, sum(x) / NULLIF(count(z), 0) `v__avg_ada` FROM d.f t"
     )
 
-    # A view edit under the measure changes Cube's SQL, not the measure.
+    # A view or dim edit under the measure changes Cube's SQL, not the measure.
     assert a == moved and a != other
+
+    # A staged query selects the measure as its last stage's column, so the
+    # stages, which hold the formula, are what is fingerprinted.
+    staged = "WITH q AS (SELECT sum(x) `m` FROM d.f) SELECT q.`m` `v__avg_ada` FROM q"
+    assert fingerprint(staged) != fingerprint(staged.replace("sum(x)", "max(x)"))
 
 
 def test_a_slice_keeps_its_measure_fingerprint_outside_the_sql_fingerprints():

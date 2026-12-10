@@ -335,7 +335,7 @@ def _plan_one(
     ex = Expand(cfg, cube, schools, wh)
     cube_sql, at = ex.cube_sql, ex.at
     fingerprints = expanded_fingerprints(cfg, comparison, ex, build)
-    measure = measure_fingerprint(cfg, comparison, cube)
+    measure = measure_fingerprint(cfg, comparison, ex)
     cube_tables: set[str] = set()
     live: set[str] = set()
     cuts: list[_CutPlan] = []
