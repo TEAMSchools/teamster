@@ -238,11 +238,15 @@ comparisons:
         Head Of School: head_of_school
         Student Tier: nj_student_tier
 
-  # Off until the validator compares text values: rebuild-sheet reads every
-  # export value as a number. grade_goal_distance carries the same goal logic.
   - id: grade_goal_status__dki_table
     <<: *ddi
     confirmed: false
+    why_off:
+      reason:
+        The validator cannot compare text values, since rebuild-sheet reads
+        every export value as a number. grade_goal_distance carries the same
+        goal logic.
+      task: "#6739"
     measure: grade_goal_status
     sheet: DKI - Assessment Mastery Table
     sheet_field: School/Grade Goal Status
@@ -818,9 +822,11 @@ comparisons:
   # count_assessments and avg_percent_correct share one export.
   - id: count_assessments__standards_over_time
     <<: *sot
-    # Standards Over Time and Module Score Distribution are hidden on purpose
-    # (owner, 2026-12-09); not validated.
     confirmed: false
+    why_off:
+      reason:
+        Standards Over Time and Module Score Distribution are hidden on purpose
+        (owner, 2026-12-09); not validated.
     measure: count_assessments
     sheet_field: "# Asmt"
     decimals: 0
@@ -886,9 +892,11 @@ comparisons:
 
   - id: avg_percent_correct__standards_over_time
     <<: *sot
-    # Standards Over Time and Module Score Distribution are hidden on purpose
-    # (owner, 2026-12-09); not validated.
     confirmed: false
+    why_off:
+      reason:
+        Standards Over Time and Module Score Distribution are hidden on purpose
+        (owner, 2026-12-09); not validated.
     measure: avg_percent_correct
     sheet_field: Avg. Percent Correct
     decimals: 0
@@ -954,9 +962,11 @@ comparisons:
 
   - id: count_students__score_distribution
     <<: *asmt
-    # Standards Over Time and Module Score Distribution are hidden on purpose
-    # (owner, 2026-12-09); not validated.
     confirmed: false
+    why_off:
+      reason:
+        Standards Over Time and Module Score Distribution are hidden on purpose
+        (owner, 2026-12-09); not validated.
     measure: count_students
     sheet: Score Distribution - Bar Chart
     sheet_field: Distinct count of Student Number
@@ -1136,10 +1146,13 @@ comparisons:
 
   - id: pct_students_at_level__dki_bars
     <<: *ddi
-    # BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
-    # these dims, so the comparison cannot run. The sheet exports only the
-    # percent, no student count to compare count_students_banded against.
     confirmed: false
+    why_off:
+      reason:
+        BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
+        these dims, so the comparison cannot run. The sheet exports only the
+        percent, no student count to compare count_students_banded against.
+      task: "#6705"
     measure: pct_students_at_level
     sheet: DKI - Assessment Mastery Bars
     sheet_field: "% of Total Student Count"
@@ -1243,10 +1256,13 @@ comparisons:
 
   - id: pct_students_at_level__dki_standards_bars
     <<: *ddi_standard
-    # BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
-    # these dims, so the comparison cannot run. The sheet exports only the
-    # percent, no student count to compare count_students_banded against.
     confirmed: false
+    why_off:
+      reason:
+        BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
+        these dims, so the comparison cannot run. The sheet exports only the
+        percent, no student count to compare count_students_banded against.
+      task: "#6705"
     measure: pct_students_at_level
     sheet: DKI - Standards Mastery Bars
     sheet_field: "% of Total Student Count"
