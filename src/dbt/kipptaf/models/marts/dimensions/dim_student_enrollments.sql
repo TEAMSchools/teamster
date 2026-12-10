@@ -23,6 +23,8 @@ select
     enr.is_retained_year,
     enr.year_in_network,
 
+    coalesce(enr.districtcoderesident_stint, 'Unknown') as resident_district,
+
     coalesce(enr.rn_undergrad = 1, false) as is_latest_enrollment,
     coalesce(
         enr.school_level = 'MS' and enr.rn_school_level = 1, false
