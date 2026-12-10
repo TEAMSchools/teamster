@@ -196,16 +196,26 @@ def build_dbt_assets(
                 reported_checks.add(check_key)
             return True
 
+        # A test that errored may pass on the rebuild: hold its result so the
+        # check reports the rebuild's outcome, not a transient error.
+        held_checks: list[AssetCheckResult] = []
+
         # build models
         dbt_build = dbt_cli.cli(args=["build"], context=context, raise_on_error=False)
 
         for event in dbt_build.stream().fetch_column_metadata(
             with_column_lineage=False
         ):
-            if _keep(event):
+            if (
+                isinstance(event, AssetCheckResult)
+                and event.metadata["status"].value == "error"
+            ):
+                held_checks.append(event)
+            elif _keep(event):
                 yield event
 
         if dbt_build.is_successful():
+            yield from held_checks
             return
 
         retry_selection = get_transient_retry_selection(
@@ -214,6 +224,7 @@ def build_dbt_assets(
         )
 
         if retry_selection is None:
+            yield from (e for e in held_checks if _keep(e))
             raise check.not_none(dbt_build.get_error())
 
         context.log.warning(
@@ -249,6 +260,9 @@ def build_dbt_assets(
             ):
                 if _keep(event):
                     yield event
+
+        # a held check the rebuild did not re-run keeps its first result
+        yield from (e for e in held_checks if _keep(e))
 
         if error := dbt_retry.get_error():
             raise error
