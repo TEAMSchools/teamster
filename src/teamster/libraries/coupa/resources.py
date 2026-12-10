@@ -1,3 +1,5 @@
+import builtins
+
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
 from dagster_shared import check
 from oauthlib.oauth2 import BackendApplicationClient
@@ -23,7 +25,8 @@ class CoupaResource(ConfigurableResource):
     instance_url: str
     client_id: str = Field(repr=False)
     client_secret: str = Field(repr=False)
-    scope: list[str]
+    # 3.14 resolves annotations lazily: bare `list` is the list() method below
+    scope: builtins.list[str]
 
     _service_root: str = PrivateAttr()
     _session: OAuth2Session = PrivateAttr()
