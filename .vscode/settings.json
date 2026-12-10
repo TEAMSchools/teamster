@@ -67,5 +67,6 @@
     "tag:yaml.org,2002:python/name:material.extensions.emoji.to_svg scalar"
   ],
   "dbt.flag.state": "target/prod",
+  "dbt.trace.server": "off",
   "python.analysis.include": ["src/teamster", "src/cube", "tests", "scripts"]
 }
