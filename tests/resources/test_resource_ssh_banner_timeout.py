@@ -465,7 +465,7 @@ def _evaluate_edplan_sensor(monkeypatch, exception: BaseException):
     def _edplan_probe() -> None: ...
 
     sensor_def = build_edplan_sftp_sensor(
-        asset=_edplan_probe,
+        assets=[_edplan_probe],
         code_location="test",
         execution_timezone=ZoneInfo("America/New_York"),
     )
