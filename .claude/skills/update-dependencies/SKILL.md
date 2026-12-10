@@ -51,10 +51,10 @@ Review a bump when either holds:
   `rg -l '^\s*(from|import) <module>' <wt>/src <wt>/tests <wt>/scripts` (module
   name can differ from the package: `google-cloud-bigquery` is
   `google.cloud.bigquery`).
-- It is in the core set, at any bump size: `dagster*`, `dbt-core`,
-  `dbt-bigquery`, `dbt-adapters`, `dlt`, every dbt package, and every
-  `@cubejs-backend/*` package. Dagster and dbt deprecate inside patch releases,
-  and `dagster-*` libraries version as `0.x`, where a minor bump can break.
+- It is in the core set, at any bump size: `dagster*`, `dbt`, `dlt`, every dbt
+  package, and every `@cubejs-backend/*` package. Dagster and dbt deprecate
+  inside patch releases, and `dagster-*` libraries version as `0.x`, where a
+  minor bump can break.
 
 Skip the rest. A transitive package nobody imports cannot break our calls.
 

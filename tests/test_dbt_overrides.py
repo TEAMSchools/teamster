@@ -11,7 +11,7 @@ from pathlib import Path
 import dbt
 
 # dbt v2 ships its built-in macros inside its compiled core library, not as files
-CORE_LIBRARY = next(Path(dbt.__file__).parent.glob("_core*.so"))
+CORE_LIBRARY = next(Path(dbt.__file__).parent.glob("_core*.so"), None)
 UPSTREAM_MACRO = re.compile(
     rb"\{%- materialization test, default -%\}.*?\{%- endmaterialization -%\}",
     re.DOTALL,
@@ -22,6 +22,7 @@ OURS = (
 
 
 def read_upstream() -> str:
+    assert CORE_LIBRARY, "dbt's core library moved; find where it embeds its macros"
     match = UPSTREAM_MACRO.search(CORE_LIBRARY.read_bytes())
     assert match, f"no built-in test materialization found in {CORE_LIBRARY}"
     return match.group().decode() + "\n"

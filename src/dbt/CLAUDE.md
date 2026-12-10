@@ -86,26 +86,13 @@ default (no Python override needed). No `GITHUB_USER` — not available in Dagst
 deployments. Developers use `<repo-root>/.dbt/profiles.yml` (not
 `~/.dbt/profiles.yml`) for full target support.
 
-- **`job_retries`**: dbt-bigquery defaults to `1`, which doesn't absorb
-  sustained transient 503s on `client.list_datasets()` at adapter init. Set
-  `job_retries: 3` on the `prod` output. Set on all district profiles and
-  kipptaf.
-- **`job_retries` fires on 7 reasons only**: `rateLimitExceeded`,
-  `backendError`, `internalError`, `badGateway` (`_RETRYABLE_REASONS`) plus
-  `jobBackendError`, `jobInternalError`, `jobRateLimitExceeded`
-  (`job_retry_reasons`), per `_job_should_retry` in
-  `google/cloud/bigquery/retry.py`. Every other reason — `notFound`,
-  `resourcesExceeded`, `invalidQuery` — fails on attempt 1 at any `job_retries`
-  value, so never propose raising it for those.
-- **`job_retries` cannot restart a job BigQuery already failed** on dbt-bigquery
-  1.12.x. `raw_execute` mints one `job_id` for every attempt, so a retry hits
-  409 and `_submit_or_attach` reattaches to the dead job. A retryable reason
-  with `state=DONE` and one job id in `JOBS_BY_PROJECT` fails the model; only
-  the Dagster run-retry recovers it. Upstream: dbt-labs/dbt-adapters#2120.
-- **On dbt v2, `job_retries` is parsed but never applied** (dbt-labs/dbt#16309).
-  `build_dbt_assets` stands in: when every errored node's message names one of
-  the reasons above, it rebuilds those nodes and their skipped dependents once
-  in the same step (`src/teamster/libraries/dbt/CLAUDE.md`).
+- **`job_retries: 3`** is set on the `prod` output of every kipp\* profile, but
+  dbt v2 parses it and never applies it (dbt-labs/dbt#16309). `build_dbt_assets`
+  stands in: when every errored node's message names a reason in
+  `TRANSIENT_BIGQUERY_ERROR` (`src/teamster/libraries/dbt/assets.py`), it
+  rebuilds those nodes and their skipped dependents once in the same step. Other
+  reasons, such as `notFound`, `resourcesExceeded` or `invalidQuery`, are never
+  retried.
 - **`job_execution_timeout_seconds`**: Set to `900` on the `prod` output of all
   five kipp\* profiles. Caps each BigQuery job server-side (`job_timeout_ms`) so
   a runaway single model is cancelled by BigQuery before Dagster's run-level
@@ -113,11 +100,6 @@ deployments. Developers use `<repo-root>/.dbt/profiles.yml` (not
   job orphaned — dbt does NOT cancel on termination (upstream limitation,
   dbt-core #5275/#9639) — and the zombie `create or replace` can overwrite a
   successful auto-retry's output with staler data.
-- A dbt **`409 Already Exists: Job <id>`** failure is a `job_retries` collision
-  (the original submit succeeded server-side but the response was lost; the
-  retry re-sends the same job_id). The job usually **succeeded** — confirm via
-  `JOBS_BY_PROJECT` (`state=DONE`, `error_result IS NULL`) before treating it as
-  real. The Dagster run-retry absorbs it.
 
 ## No seeds
 
