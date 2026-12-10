@@ -215,6 +215,10 @@ The dashboard's Benchmark goal columns -- `admin_goal`,
 the new year has Benchmark rows with null goals while the calculation model
 holds the answer nobody moved.
 
+The dashboard's direct read of the goals `stg_` models is a legacy edge, tracked
+in `src/dbt/kipptaf/standard-baseline.tsv`. Do not copy it: a new goal read goes
+through `fct_assessment_goals`.
+
 Paste target: named range `src_google_sheets__dibels__bm_goals`, spreadsheet
 `15u_nUWcJY5-3V2xT0ZvICkQ1nrpGuMI2LAy5UMmUbNs`. Source of the rows:
 `rpt_gsheets__dibels_bm_goals_calculations`, which carries the current year
@@ -296,6 +300,8 @@ that table. It would also give the BM calculation, which holds only the current
 year, a history. For the first paste, ask T&L for the foundation goals as a CSV
 or other structured export rather than a document to transcribe. Neither is
 built. Whatever replaces a paste keeps the additive, per-region rule above.
+Downstream of the frozen table, the goals are group goals, so they reach Cube as
+rows in `fct_assessment_goals`, the PM cohort targets included.
 
 ## Nobody sets the internal PM goals -- they are derived from the cohort
 
@@ -353,7 +359,7 @@ int_google_sheets__dibels_pm_expectations        (internal chain)
 rpt_gsheets__dibels_pm_goal_setting
   -> e.benchmark_goal + 3        <- the padding is applied HERE, once
 frozen sheet -> stg_google_sheets__dibels_pm_goals
-int_assessments__dibels_pm_met_criteria
+int_assessments__dibels_pm_expected (Internal branch, pm_results step)
   -> met_admin_benchmark_goal = score >= benchmark_goal_padded
   -> met_admin_benchmark_goal_unpadded = score >= benchmark_goal
 ```
@@ -406,12 +412,12 @@ Reach by surface:
 | By-levels gate, AY2026                    | 0 of 1,170            |
 
 So the internal method never sees one, while the aimline sibling reads the
-by-levels gate directly and does. It already handles it:
-`int_assessments__dibels_pm_met_criteria_aimline` sets
-`met_admin_benchmark_goal` to null when `benchmark_goal` is null, and the code
-and round benchmark statuses read null while any standard in them has no goal.
-So such a student can never reach `Meeting Aimline, Meeting Benchmark`; they
-land in `Meeting Aimline, Not Yet at Benchmark`, `Below Aimline` or
+by-levels gate directly and does. It already handles it: the Aimline branch of
+`int_assessments__dibels_pm_expected` sets `met_admin_benchmark_goal` to null
+when `benchmark_goal` is null, and the code and round benchmark statuses read
+null while any standard in them has no goal. So such a student can never reach
+`Meeting Aimline, Meeting Benchmark`; they land in
+`Meeting Aimline, Not Yet at Benchmark`, `Below Aimline` or
 `No Aimline Data, Not Yet at Benchmark` by their aimline verdict alone. AY2026
 is clean, so this year's data will not show it. Do not rewrite that comparison
 as `if(score >= benchmark_goal, 1, 0)`. Whether such a student should count as
@@ -423,7 +429,9 @@ the row itself is the assignment error in `diagnosing.md`.
 Useful when building or reviewing the aimline sibling, because it says exactly
 how much transfers.
 
-`int_assessments__dibels_pm_met_criteria` asks, per measure, in order:
+The Internal branch of `int_assessments__dibels_pm_expected` (its
+`internal_results` CTE; formerly `int_assessments__dibels_pm_met_criteria`)
+asks, per measure, in order:
 
 1. Did the score reach this round's running level? (`cumulative_growth_words`)
 2. Did every measure standard under the `measure_name_code` pass -- so met ORF
@@ -481,11 +489,11 @@ different situations, and they behave differently in the goal chain.
 **One measure not tested in a round -> `pm_goal_include`.** It exists on BOTH
 Expected Assessments (either range) and the frozen
 `src_google_sheets__dibels__pm_goals` sheet, and the two must agree. Nothing
-keeps them in sync: `int_assessments__dibels_pm_met_criteria` drives from the
-frozen sheet and filters `g.pm_goal_include is null`, while the scores reaching
-it came through the gate's own filter. Disagree and a round is either evaluated
-when it was meant to be disabled or dropped when it was meant to count, with no
-error either way.
+keeps them in sync: the Internal branch of `int_assessments__dibels_pm_expected`
+drives from the frozen sheet and filters `g.pm_goal_include is null`, while the
+scores reaching it came through the gate's own filter. Disagree and a round is
+either evaluated when it was meant to be disabled or dropped when it was meant
+to count, with no error either way.
 
 **The whole round cancelled -> `assessment_include`.** This one is NOT on the
 goals sheet, and the goal chain cannot see it:

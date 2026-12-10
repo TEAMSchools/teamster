@@ -22,7 +22,7 @@ Data flows from source to consumer through these layers. Each layer has 1 job.
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
 | `stg_`        | 1 source table: rename, cast, filter soft-deletes, dedup source duplicates, unpivot a source that arrives wide, decode or correct a value from its own row | `<source>/staging/`      |
 | Source `int_` | Logic within 1 source system                                                                                                                               | `<source>/intermediate/` |
-| Domain `int_` | Cross-source business entities and identity resolution                                                                                                     | Domain folders (A11)     |
+| Domain `int_` | Cross-source business entities, identity resolution, and conforming 2 source systems' values to 1 shared set                                               | Domain folders (A11)     |
 | Marts         | `dim_`, `fct_`, `bridge_`: the core every consumer reads                                                                                                   | `marts/`                 |
 | `rpt_`        | Thin shaping of marts for 1 tool, including that tool's pivots                                                                                             | `extracts/<tool>/`       |
 
