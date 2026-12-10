@@ -7873,14 +7873,32 @@ def test_a_command_reads_mains_fingerprint_once_and_never_the_last_ones(
     path = _file(tmp_path)
 
     assert cli.main(["compare", str(path), "--local-main"]) == 0
-    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
-    # Each took main's from its own session's fetch.
+    # Compare took main's from its own session's fetch.
     assert fetched == []
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    # Sort read it again before writing, after its Cube queries.
+    assert fetched == [tmp_path]
 
     assert cli.main(["reapply", str(path)]) == 0
     assert cli.main(["reapply", str(path)]) == 0
     # Read again for each command: main may have moved between them.
-    assert fetched == [tmp_path, tmp_path]
+    assert fetched == [tmp_path] * 3
+
+
+def test_a_sort_that_main_moved_during_leaves_the_verdicts(
+    fakes_local, tmp_path, monkeypatch, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    capsys.readouterr()
+    # The session fetched main's tree; it moves while the sort queries Cube.
+    monkeypatch.setattr(cli.local_main, "main_tree", lambda repo: "u" * 40)
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+
+    err = capsys.readouterr().err
+    assert "verdicts left as they are: main's src/cube changed" in err
+    assert not _verdicts_file(tmp_path).exists()
 
 
 def test_sort_local_main_of_the_runs_tree_writes_verdicts(

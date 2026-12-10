@@ -168,7 +168,8 @@ fingerprint of the files under `src/cube` the server may read: everything but
 (Cube loads every file in `model/`), so merging a validation file leaves it as
 it is. Verdicts are written from a local run only while its `tree` equals
 `origin/main`'s, fetched once per command (a `--local-main` command uses its own
-fetch). Otherwise the reason is printed and verdicts are left as they are. After
+fetch), and again just before `sort` writes, since a long sort can outlast it.
+Otherwise the reason is printed and verdicts are left as they are. After
 `main`'s `src/cube` changes, `compare --local-main` records the new tree even
 when no comparison needs comparing again. `sort` of a local run refuses unless
 it runs with `--local-main` too, on the same tree, since it queries Cube again;

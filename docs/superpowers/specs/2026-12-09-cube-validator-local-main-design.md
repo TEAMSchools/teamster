@@ -158,7 +158,9 @@ The whole-branch review changed the design in these places:
   verdict check and `asana_sync.py --members` read the same fingerprint. The
   export still copies the whole of `src/cube`.
 - Main's fingerprint is fetched at most once per command and never reused across
-  commands; a `--local-main` command takes it from its own session's fetch.
+  commands; a `--local-main` command takes it from its own session's fetch. A
+  verdict write after Cube queries (`sort`) fetches it again just before, since
+  main's served files may move during a long sort.
 - `sort --local-main` of a local run checks the run's tree against main's right
   after the fetch, before the export and the server.
 - A kept formula check records the Cube it ran on (`computed_on`). For a run of

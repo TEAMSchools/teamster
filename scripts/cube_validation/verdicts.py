@@ -525,7 +525,9 @@ def write(
             so its own session must have served the run's tree.
         served: That session's `cube_source`; None for a deployed Cube.
         main_tree: Reads main's fingerprint for the command (`main_tree_of`
-            with its memo); None reads it once for this write.
+            with its memo); None reads it once for this write. A write after
+            Cube queries (`queried_cube`) reads it once for itself whatever
+            is given: main's served files may move during a long sort.
 
     Returns:
         The path written, or None. A run of a dev build, or against a Cube
@@ -544,7 +546,8 @@ def write(
     if not from_production(cfg, own):
         say_dev_build(cfg)
         return None
-    main_tree = main_tree or main_tree_of(base)
+    if queried_cube or main_tree is None:
+        main_tree = main_tree_of(base)
     try:
         run, run_json = results.latest_run(cfg, cache_root)
         if why := not_production(run, own, main_tree=main_tree):

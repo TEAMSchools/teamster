@@ -666,7 +666,6 @@ def _dispatch(args: argparse.Namespace) -> int:
             own,
             queried_cube=True,
             served=served,
-            main_tree=verdicts.main_tree_of(args.view.parent, known),
         )
         return 0
 
