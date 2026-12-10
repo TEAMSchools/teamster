@@ -530,10 +530,22 @@ def compose_run(
     gaps, gaps_unknown = _gaps(comparisons)
     skipped = list(skipped)
     now = set(compared)
+    also_facts = (
+        recomposing.also_facts if recomposing is not None else list(cfg.also_facts)
+    )
     checks = {
         cid: cells
         for cid, held in results.items()
-        if (cells := _formula_cells(held)) is not None
+        if (
+            cells := vouched_formula_cells(
+                held,
+                fact=cfg.fact,
+                also_facts=also_facts,
+                cube_host=cube_host,
+                cube_source=cube_source,
+            )
+        )
+        is not None
     }
     for cid, check in (formula_checks or {}).items():
         if cid in results and check.fingerprint == results[cid].fingerprint:
@@ -567,9 +579,7 @@ def compose_run(
         cube_host=cube_host,
         cube_source=cube_source,
         fact=cfg.fact,
-        also_facts=(
-            recomposing.also_facts if recomposing is not None else list(cfg.also_facts)
-        ),
+        also_facts=also_facts,
         measures=_unvalidated(
             _measures(
                 comparisons,
@@ -631,12 +641,35 @@ def compose_run(
     return result
 
 
-def _formula_cells(held: latest.Latest) -> set[tuple[str, str]] | None:
-    """The cells the result's formula check files as formula, or None when it
-    has no check of that very result, read as `sort` reads it to reuse it
-    (`sort.stored_check`): a check that cannot be read counts as none."""
+def vouched_formula_cells(
+    held: latest.Latest,
+    *,
+    fact: str,
+    also_facts: list[str] | None,
+    cube_host: str,
+    cube_source: dict | None,
+) -> set[tuple[str, str]] | None:
+    """The cells the result's formula check files as formula in a run of
+    `fact` and `also_facts` against `cube_host` and `cube_source`, or None
+    when it has no check of that very result (`sort.stored_check`: a check
+    that cannot be read counts as none), or the Cube it was computed on may
+    not vouch for that run (`verdicts.may_vouch`; a check that records none,
+    kept before checks recorded theirs, may not)."""
+    from . import verdicts
+
     check = sort.stored_check(held)
-    return None if check is None else set(check.formula)
+    if check is None:
+        return None
+    on = held.data["formula_check"].get("computed_on")
+    if not verdicts.may_vouch(
+        on,
+        fact=fact,
+        also_facts=also_facts,
+        cube_host=cube_host,
+        cube_source=cube_source,
+    ):
+        return None
+    return set(check.formula)
 
 
 def recompose(

@@ -1990,8 +1990,10 @@ def _run_formula_jobs(
 ) -> RunResult:
     """Run the priced formula checks into `checks`, keep each that ran
     tagged with the Cube it ran on (`sorted_on`), and compose the run again
-    when a check files a cell the run does not, or one the run files without
-    its origin. With `keep` False (`verdicts.sort_may_keep`), no check is
+    when a check files a cell the run does not, the run files a formula cell
+    no standing check files (one filed from a Cube that may not vouch for
+    it, or an older check this one replaced), or one without its origin.
+    With `keep` False (`verdicts.sort_may_keep`), no check is
     kept and the run is composed again in memory only, from `checks`.
 
     Returns:
@@ -2038,9 +2040,35 @@ def _run_formula_jobs(
         for cid, check in checks.items()
         for cut, key in check.formula
     )
-    if not unfiled and not untagged:
+    # What a compose files now: this sort's checks, else each kept one whose
+    # Cube may vouch for the run (`results.vouched_formula_cells`).
+    standing = {
+        (cid, cut, key)
+        for cid, held in latest.read_all(results_dir, cfg.fact).items()
+        for cut, key in (
+            checks[cid].formula
+            if cid in checks
+            else results.vouched_formula_cells(
+                held,
+                fact=run.fact,
+                also_facts=run.also_facts,
+                cube_host=run.cube_host,
+                cube_source=run.cube_source,
+            )
+            or ()
+        )
+    }
+    # Only a cell the check filed: one with no unmatched row is the run's own.
+    stray = {k for k, by_check in filed.items() if by_check} - standing
+    if not unfiled and not untagged and not stray:
         return run
-    what = "not filed" if unfiled else "not tagged with their origin"
+    what = (
+        "not filed"
+        if unfiled
+        else "filed by no standing check"
+        if stray
+        else "not tagged with their origin"
+    )
     try:
         if not keep:
             return results.recompose(
@@ -2053,7 +2081,8 @@ def _run_formula_jobs(
     except Exception as exc:  # noqa: BLE001 - the checks are paid for; keep sorting
         print(f"Formula check: its cells are {what}: {exc!r}")
     if not unfiled:
-        # The run already files every cell; only its local tags are missing.
+        # The run already files every cell: its local tags are missing, or
+        # it files a stray one, which the next compose drops.
         return run
     for cid in just_ran | unfiled:
         check = checks[cid]

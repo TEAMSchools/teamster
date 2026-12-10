@@ -135,11 +135,13 @@ with the decisions. It holds member names, comparison ids and the decision calls
 only, never rows. It is written only from a production run, against production
 Cube and the production marts, or from a `--local-main` run (below) while
 `main`'s `src/cube` is unchanged. The `sort` must run on the same Cube as the
-`compare`, or verdicts are left as they are. A `sort` of such a run on any other
-Cube leaves `run.json` as it is and keeps no formula check. A trial build
-neither writes it nor changes it. A validation file whose last run predates
-verdict files needs a fresh production `compare` and `sort` before its verdicts
-can be written.
+`compare`, or verdicts are left as they are. A `sort` of a run of the production
+marts on any Cube but production Cube or a `--local-main` one of `main`'s
+`src/cube` (the run's own tree, for a `--local-main` run) leaves `run.json` as
+it is and keeps no formula check, and a compose files only the formula checks
+such a Cube computed. A trial build neither writes it nor changes it. A
+validation file whose last run predates verdict files needs a fresh production
+`compare` and `sort` before its verdicts can be written.
 
 ### Running without Cube Cloud
 

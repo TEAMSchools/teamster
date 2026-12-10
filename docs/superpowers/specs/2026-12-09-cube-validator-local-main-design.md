@@ -160,3 +160,9 @@ The whole-branch review changed the design in these places:
   commands; a `--local-main` command takes it from its own session's fetch.
 - `sort --local-main` of a local run checks the run's tree against main's right
   after the fetch, before the export and the server.
+- A kept formula check records the Cube it ran on (`computed_on`). For a run of
+  the production marts, a sort keeps checks and rewrites `run.json`, and a
+  compose files a kept check, only when that Cube may vouch for the run:
+  production Cube or a `--local-main` server, of the run's own tree for a
+  `--local-main` run. A check that records no Cube files nothing, and a sort
+  composes the run again when it files a cell no standing check files.

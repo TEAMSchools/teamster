@@ -1669,13 +1669,17 @@ FILED_CFG = replace(CFG, comparisons=[FILED])
 
 
 def _checked(fingerprint="fp1"):
-    """A formula check of the result `_keep_result` keeps, filing its cell."""
-    return formula.Check(
-        "mastery",
-        fingerprint,
-        formula=[("{}", "abbreviation=X")],
-        lines=["{} abbreviation=X: dashboard 0.7, Cube 0.4 on matched rows"],
-    ).to_json()
+    """A formula check of the result `_keep_result` keeps, filing its cell,
+    computed on the Cube `_compose` records."""
+    return {
+        **formula.Check(
+            "mastery",
+            fingerprint,
+            formula=[("{}", "abbreviation=X")],
+            lines=["{} abbreviation=X: dashboard 0.7, Cube 0.4 on matched rows"],
+        ).to_json(),
+        "computed_on": {"cube_host": "h", "tree": None},
+    }
 
 
 class _MeasureCube:
@@ -1766,6 +1770,56 @@ def test_compose_ignores_a_check_of_another_result(tmp_path):
     # A run with no check that counts saves exactly as before the check.
     assert run_json.read_text() == plain_json.read_text()
     assert "matched_only" not in plain_json.read_text()
+
+
+def test_compose_ignores_a_check_that_records_no_cube(tmp_path):
+    # As a check kept before checks recorded their Cube.
+    legacy = {k: v for k, v in _checked().items() if k != "computed_on"}
+    run, run_json = _compose(tmp_path / "b", _keep_result(tmp_path / "b", legacy))
+    _, plain_json = _compose(tmp_path / "a", _keep_result(tmp_path / "a"))
+
+    [diff] = run.applied.open_cells
+    assert diff.kind == "cells"
+    assert run_json.read_text() == plain_json.read_text()
+
+
+@pytest.mark.parametrize(
+    ("on", "filed"),
+    [
+        ({"cube_host": "localhost:4000", "tree": None}, False),
+        ({"cube_host": "localhost:4123", "tree": "t" * 40}, True),
+    ],
+)
+def test_compose_of_production_facts_files_only_a_check_that_may_vouch(
+    tmp_path, monkeypatch, on, filed
+):
+    prod = replace(FILED_CFG, fact="kipptaf_marts.fct")
+    monkeypatch.setattr("cube_validation.verdicts.PRODUCTION_CUBE_HOST", "prod")
+    cache = tmp_path / "cache"
+    held = latest.folder(cache / "v", prod.fact)
+    _keep_result(cache, {**_checked(), "computed_on": on})
+    # `_keep_result` keeps it under CFG's dataset; move it under prod's.
+    held.parent.mkdir(parents=True, exist_ok=True)
+    (latest.folder(cache / "v", CFG.fact)).rename(held)
+    for path in held.glob("*.json"):
+        path.write_text(path.read_text().replace('"m.fct"', '"kipptaf_marts.fct"'))
+
+    run = results.compose_run(
+        prod,
+        [FILED],
+        held,
+        cube=_MeasureCube(),
+        cube_host="prod",
+        totals=[],
+        cache_root=cache,
+        build=BUILD,
+        folder=report.run_dir(cache, "v", BUILD),
+        cost=0.0,
+        echo=False,
+    )
+
+    [diff] = run.applied.open_cells
+    assert (diff.kind == "formula") is filed
 
 
 # The run.json of the result `_keep_two_cells` keeps with no formula check,

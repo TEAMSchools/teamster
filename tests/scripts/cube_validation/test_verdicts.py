@@ -30,7 +30,7 @@ from cube_validation.decisions import Applied
 from cube_validation.moment import Build
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.reconcile import CellDiff, Gap, Group
+from cube_validation.reconcile import FORMULA_CHECK, CellDiff, Gap, Group
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.report import RunResult
@@ -864,6 +864,58 @@ def test_a_production_run_sorted_on_a_hand_started_cube_keeps_nothing(
     }
 
 
+def _check_filed(tmp_path) -> list:
+    """The cells run.json files as formula on the formula check's word."""
+    cells = json.loads(_latest_run(tmp_path).read_text())["diff_cells"]
+    return [c for c in cells if c.get("origin") == FORMULA_CHECK]
+
+
+@pytest.mark.parametrize(
+    "on",
+    [
+        None,  # kept before checks recorded their Cube
+        {"cube_host": "localhost:4000", "tree": None},
+    ],
+)
+def test_a_production_sort_drops_cells_a_check_that_cannot_vouch_filed(
+    tmp_path, monkeypatch, request, on
+):
+    fx = request.getfixturevalue("fakes")
+    path = _formula_differs(fx, tmp_path)
+    _sort(path)
+    assert len(_check_filed(tmp_path)) == 2
+    # The kept check, and the cells run.json files from it, now come from a
+    # Cube that may not vouch for this run.
+    held = latest.folder(tmp_path / "cache" / "v", "kipptaf_marts.fct_f")
+    check = {k: v for k, v in _kept_check(tmp_path).items() if k != "computed_on"}
+    latest.add_formula_check(
+        held, "ada-region", check if on is None else {**check, "computed_on": on}
+    )
+
+    _sort(path)
+
+    # No check that stands files them, so the sort composed the run again
+    # without them.
+    assert _check_filed(tmp_path) == []
+
+
+def test_a_production_facts_run_against_a_hand_started_cube_keeps_nothing(
+    tmp_path, monkeypatch, request
+):
+    fx = request.getfixturevalue("fakes")
+    monkeypatch.setenv("CUBE_REST_URL", HAND_STARTED_URL)
+    path = _formula_differs(fx, tmp_path)
+    run_json = _latest_run(tmp_path)
+    before = run_json.read_bytes()
+    since = len(fx.bq.log)
+
+    _sort(path)
+
+    assert len(_formula_runs(fx.bq, since)) == 4
+    assert run_json.read_bytes() == before
+    assert _kept_check(tmp_path) == {}
+
+
 def test_a_check_kept_on_another_cube_is_checked_again(tmp_path, monkeypatch, request):
     fx = request.getfixturevalue("fakes")
     _in_a_repo(tmp_path)
@@ -908,13 +960,22 @@ def test_a_check_kept_on_another_cube_is_checked_again(tmp_path, monkeypatch, re
             {"cube_host": "cube.test", "tree": None},
             False,
         ),
-        # No verdict is written from these: a dev build's run, another Cube's.
+        # A dev build's run: no verdict is written from it.
         ({"fact": f"{DEV}.fct_f"}, {"cube_host": "localhost:4000", "tree": None}, True),
+        # Production facts share their latest results whatever Cube the run
+        # was compared on, so only a Cube that may vouch keeps anything.
         (
             {"cube_host": "localhost:4000"},
-            {"cube_host": "localhost:9", "tree": None},
+            {"cube_host": "localhost:4000", "tree": None},
+            False,
+        ),
+        (
+            {"cube_host": "localhost:4000"},
+            {"cube_host": "cube.test", "tree": None},
             True,
         ),
+        # An unrecorded Cube may vouch for nothing, a dev build's run included.
+        ({"fact": f"{DEV}.fct_f"}, None, False),
     ],
 )
 def test_sort_may_keep_only_what_may_vouch_for_the_run(run, sorted_on, keeps):

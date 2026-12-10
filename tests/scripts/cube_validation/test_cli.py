@@ -430,6 +430,9 @@ def fakes(monkeypatch, tmp_path):
     monkeypatch.setenv("CUBE_REST_URL", "http://cube.test/cubejs-api/v1")
     monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
     monkeypatch.setenv("CUBE_VALIDATION_EMAIL", "analyst@example.org")
+    # The fakes' Cube stands in for production: production facts keep formula
+    # checks only from a Cube that may vouch for them (`verdicts.may_vouch`).
+    monkeypatch.setattr(cli.verdicts, "PRODUCTION_CUBE_HOST", "cube.test")
     return deps
 
 

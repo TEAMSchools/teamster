@@ -453,30 +453,53 @@ def sorted_elsewhere(
     return ""
 
 
-def sort_may_keep(run: RunResult, sorted_on: dict | None) -> bool:
-    """Whether a sort on the Cube `sorted_on` (`sort.sort_run`) may rewrite
-    `run`'s `run.json` and keep formula checks beside its latest results.
+def may_vouch(
+    on: dict | None,
+    *,
+    fact: str,
+    also_facts: list[str] | None,
+    cube_host: str,
+    cube_source: dict | None,
+) -> bool:
+    """Whether work done on the Cube `on` (`{cube_host, tree}`, as
+    `sorted_on`) may stand in a run of `fact` and `also_facts` against
+    `cube_host` and `cube_source`.
 
-    Both outlive the sort: a later verdict write reads `run.json`, and a later
-    sort on the same Cube reuses a kept check. So a run whose verdicts may be
-    committed, of production facts against production Cube or `main`'s Cube
-    source, takes them only from a sort that may vouch for it
-    (`sorted_elsewhere`): against production Cube or a local server of
-    `main`'s `src/cube` for a run against production Cube (a sort records a
-    tree only with `--local-main`, which serves `main`'s), and of the run's
-    own tree for a run against `main`'s source. A sort recording no Cube may
-    not. Any other run, a dev build's included, takes them from any sort: no
-    verdict is written from it.
+    A run of production facts may come to write verdicts, so it takes work
+    only from a Cube that could vouch for one (`sorted_elsewhere`): of its own
+    tree for a run against `main`'s Cube source; else production Cube or a
+    local server of `main`'s `src/cube` (only `--local-main` records a tree,
+    and it serves `main`'s). That holds whatever Cube the run itself was
+    compared on: production facts share their latest results, so a later
+    production run can be composed from them. An unrecorded Cube may not. A
+    dev build's run takes work from any recorded Cube: no verdict is written
+    from it.
     """
-    facts = [run.fact, *(run.also_facts or [])]
+    if not isinstance(on, dict):
+        return False
+    facts = [fact, *(also_facts or [])]
     if not all(f.split(".", 1)[0] == DEFAULT_FACT_DATASET for f in facts):
         return True
-    on = sorted_on if isinstance(sorted_on, dict) else {}
-    if run.cube_source:
-        return bool(on.get("tree")) and on.get("tree") == run.cube_source["tree"]
-    if run.cube_host == PRODUCTION_CUBE_HOST:
-        return on.get("cube_host") == PRODUCTION_CUBE_HOST or bool(on.get("tree"))
-    return True
+    if cube_source:
+        return bool(on.get("tree")) and on.get("tree") == cube_source["tree"]
+    return on.get("cube_host") == PRODUCTION_CUBE_HOST or bool(on.get("tree"))
+
+
+def sort_may_keep(run: RunResult, sorted_on: dict | None) -> bool:
+    """Whether a sort on the Cube `sorted_on` (`sort.sort_run`) may rewrite
+    `run`'s `run.json` and keep formula checks beside its latest results
+    (`may_vouch`).
+
+    Both outlive the sort: a later verdict write reads `run.json`, and a later
+    compose files a kept check's cells (`results.compose_run`).
+    """
+    return may_vouch(
+        sorted_on,
+        fact=run.fact,
+        also_facts=run.also_facts,
+        cube_host=run.cube_host,
+        cube_source=run.cube_source,
+    )
 
 
 def write(
