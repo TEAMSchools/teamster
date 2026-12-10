@@ -107,8 +107,13 @@ with
             window_start,
             enrolled_end,
 
-            -- an overlapping next stint never cuts an enrolled day
-            greatest(enrolled_end, tail_end) as window_end,
+            -- an overlapping next stint never cuts an enrolled day, and a stint
+            -- with no enrolled day in its year gets no tail
+            if(
+                enrolled_end >= window_start,
+                greatest(enrolled_end, tail_end),
+                enrolled_end
+            ) as window_end,
         from stint_ends
     )
 

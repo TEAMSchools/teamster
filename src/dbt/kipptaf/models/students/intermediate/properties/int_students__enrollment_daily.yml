@@ -828,3 +828,53 @@ unit_tests:
           entrydate: 2024-09-02
           calendardate: 2024-09-06
           is_enrolled: true
+
+  - name: test_int_students__enrollment_daily_summer_exit_has_no_rows
+    description:
+      A stint that ends before the school's first in-session day has no enrolled
+      day in its year window, so it produces no rows, the same as a no-show. The
+      stint after it keeps its own days.
+    model: int_students__enrollment_daily
+    given:
+      - input: ref('int_extracts__student_enrollments')
+        format: sql
+        rows: |
+          select 1 as student_number, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-08-15' as entrydate, date '2024-08-20' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status
+          union all select 1 as student_number, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status
+      - input: ref('int_students__calendar_day')
+        format: sql
+        rows: |
+          select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-02' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
+          union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-03' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
+          union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-04' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
+          union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-05' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
+          union all select 101 as schoolid, 'kippnewark' as _dbt_source_project, 2024 as academic_year, date '2024-09-06' as date_value, 1 as insession, true as is_in_session, 1.0 as membershipvalue, date '2024-09-02' as week_start_date, date '2024-09-06' as week_end_date
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select date '2024-09-02' as date_key
+          union all select date '2024-09-03' as date_key
+          union all select date '2024-09-04' as date_key
+          union all select date '2024-09-05' as date_key
+          union all select date '2024-09-06' as date_key
+      - input: ref('int_students__calendar_week')
+        rows: []
+      - input: ref('int_students__terms')
+        rows: []
+    expect:
+      rows:
+        - student_number: 1
+          _dbt_source_project: kippnewark
+          entrydate: 2024-09-04
+          calendardate: 2024-09-04
+          is_enrolled: true
+        - student_number: 1
+          _dbt_source_project: kippnewark
+          entrydate: 2024-09-04
+          calendardate: 2024-09-05
+          is_enrolled: true
+        - student_number: 1
+          _dbt_source_project: kippnewark
+          entrydate: 2024-09-04
+          calendardate: 2024-09-06
+          is_enrolled: true
