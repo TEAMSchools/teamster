@@ -262,6 +262,14 @@ every command of the check) for each `also_facts` table read in production.
      sentence or a code list. The owner review issue shows both for a comparison
      with a domain-owner question, a formula difference included. It goes to
      GitHub: never name a person.
+   - `off: {reason: ..., task: ...}`: beside `confirmed: false`, why the
+     comparison is off. No `task` means off on purpose; a `task` (`#<issue>` or
+     an `https://` link) means it waits on that fix. Its decisions are kept, not
+     re-confirmed. The reason goes to GitHub through the review issue's "Notes",
+     so it never names a person. When a comparison goes off because something
+     must be fixed first, draft the issue (`Refs #<validate>`) for the analyst
+     to approve; its number goes in `off.task`, and its body says which
+     comparison to turn back on when it closes. The tool files nothing.
 
    Comparisons that repeat a block (one sheet, several fields) take it from a
    YAML anchor under a top-level `shared:` key: `<<: *roster`, then the keys
@@ -301,17 +309,19 @@ every command of the check) for each `also_facts` table read in production.
 
 5. `compare <file>` (add `--moment <ISO time>` for a build within the last 7
    days). Before any query that bills it checks every confirmed comparison:
-   - It skips a comparison with a problem, printing `Skipping <id>: <why>.`, and
-     compares the rest: a missing `dashboard_view` or `decimals`, no rebuild
-     check, a sheet query changed since its rebuild check, a member Cube's model
-     lacks, a workbook changed since its rebuild check or one Tableau errs on,
-     SQL that cannot be built today or at the run's moment, a sheet the server's
-     views do not publish (asked every run; the check's recorded `published`
-     does not decide) without `unpublished: true`, a pre-aggregation refusal
-     (Cube answered from a pre-aggregation: add a Cube-only `scope` on a
-     never-null member the rollup does not carry, such as the fact's primary
-     key, with `operator: set`), or a dry run that fails. A republished workbook
-     whose sheet formulas and filters and datasource connection and filters are
+   - It skips a comparison that is off, saying why (`off on purpose`,
+     `waiting on <task>`, or `no reason recorded`; step 3's `off:`). It skips a
+     comparison with a problem, printing `Skipping <id>: <why>.`, and compares
+     the rest: a missing `dashboard_view` or `decimals`, no rebuild check, a
+     sheet query changed since its rebuild check, a member Cube's model lacks, a
+     workbook changed since its rebuild check or one Tableau errs on, SQL that
+     cannot be built today or at the run's moment, a sheet the server's views do
+     not publish (asked every run; the check's recorded `published` does not
+     decide) without `unpublished: true`, a pre-aggregation refusal (Cube
+     answered from a pre-aggregation: add a Cube-only `scope` on a never-null
+     member the rollup does not carry, such as the fact's primary key, with
+     `operator: set`), or a dry run that fails. A republished workbook whose
+     sheet formulas and filters and datasource connection and filters are
      unchanged is kept, and said so. After the price, it also skips a comparison
      whose Cube SQL reads an `also_facts` table, or whose 2 sides' rows read a
      table, that changed during the build; one that reads a table whose change
@@ -829,25 +839,27 @@ every command of the check) for each `also_facts` table read in production.
    it), so the owner's session asks it. Nothing is deleted by hand. `answer:`
    (allowed on a cause or formula decision) says who made the call the decision
    holds now: a re-approval drops it and `task` unless the entry supplies them
-   (`"owner": true` writes `answer`). The result's "To re-confirm" line gives
-   the reason and, when there is one, the owner's answer it holds; a cause
-   decision whose explanation moved is not listed there: its note opens its
-   item's evidence in `sort`, with the owner's answer when there is one. An edit
-   passed to `explain` as `--sql <draft>` keeps the decisions on each cause
-   whose rows it left alone: `explain` runs the stored and the draft version on
-   the same rows and writes `-- unchanged <bucket> since <fingerprint>` under
-   the cause block for each such cause. Never write or edit those lines, or the
-   `-- saved` line, by hand. Never edit the stored file itself: `explain`
-   refuses a stored file that differs from its `-- saved` line, since the
-   version its decisions were made on is gone. When the rows check cannot run
-   (it says why), `explain` refuses and saves nothing. Deleting the stored file
-   saves the draft without the check, and re-opens every decision on it: the
-   analyst approves them again through `decide`. `decide` writes these; do not
-   hand-write one. A cause decision and a `group` decision on one group with
-   different calls refuse, in `decide`, `reapply` and `ask-owner`, even after
-   the `group` decision closed the group. That check reads the closed groups the
-   latest `sort` classified, so run `sort` after `explain` saves a new
-   explanation and before the next `decide`.
+   (`"owner": true` writes `answer`). A decision on an off comparison is kept
+   and listed under "Comparisons off", not to re-confirm. The result's "To
+   re-confirm" line gives the reason and, when there is one, the owner's answer
+   it holds; a cause decision whose explanation moved is not listed there: its
+   note opens its item's evidence in `sort`, with the owner's answer when there
+   is one. An edit passed to `explain` as `--sql <draft>` keeps the decisions on
+   each cause whose rows it left alone: `explain` runs the stored and the draft
+   version on the same rows and writes
+   `-- unchanged <bucket> since <fingerprint>` under the cause block for each
+   such cause. Never write or edit those lines, or the `-- saved` line, by hand.
+   Never edit the stored file itself: `explain` refuses a stored file that
+   differs from its `-- saved` line, since the version its decisions were made
+   on is gone. When the rows check cannot run (it says why), `explain` refuses
+   and saves nothing. Deleting the stored file saves the draft without the
+   check, and re-opens every decision on it: the analyst approves them again
+   through `decide`. `decide` writes these; do not hand-write one. A cause
+   decision and a `group` decision on one group with different calls refuse, in
+   `decide`, `reapply` and `ask-owner`, even after the `group` decision closed
+   the group. That check reads the closed groups the latest `sort` classified,
+   so run `sort` after `explain` saves a new explanation and before the next
+   `decide`.
 
 8. `ask-owner <files> --domain <domain>` prints the owner review issue's body:
    the numbered questions ready for the owner, each with the owner's hand

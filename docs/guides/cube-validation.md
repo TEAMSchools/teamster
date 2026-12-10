@@ -337,6 +337,16 @@ the owner's, and a `domain_owner` call is asked again. When the analyst decides
 a whole comparison is not worth explaining further, 1 `deliberate` decision can
 close all of its open row groups.
 
+A comparison with `confirmed: false` is never compared, so a decision on it
+cannot be confirmed again. Give it `off: {reason: ..., task: ...}`: no `task`
+means off on purpose, a `task` (an issue or link) means it waits on that fix.
+The decisions on it are kept as written, listed under "Comparisons off" in the
+result and not to re-confirm, and they apply again when the comparison is turned
+on. `compare` says why it skips an off comparison, and the owner review issue's
+"Notes" list the ones with a reason, so the reason never names a person. The
+tool files no issue for the fix: Claude drafts one for the analyst to approve,
+and its body says which comparison to turn back on when it closes.
+
 ## When a comparison is skipped
 
 `compare` checks every comparison before it spends anything, and skips a few
