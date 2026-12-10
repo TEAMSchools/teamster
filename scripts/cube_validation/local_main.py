@@ -39,6 +39,9 @@ CUBE_DIR = "src/cube"
 # `scripts/asana_sync.py` keeps its own copy; a test holds the two equal.
 UNSERVED_DIRS = ("validation/", "mcp/")
 UNSERVED_NAMES = ("*.test.js", "*.live.js", "*.md")
+# Cube's file repository loads every file under the model folder, whatever
+# its name, so `UNSERVED_NAMES` leave out nothing there.
+MODEL_DIR = "model/"
 BQ_PROJECT = "teamster-332318"
 SERVER_PACKAGE = "@cubejs-backend/server"
 SERVER_BIN = Path("node_modules/.bin/cubejs-server")
@@ -113,10 +116,13 @@ def _rev(repo: Path, rev: str) -> str:
 
 def served(path: str) -> bool:
     """Whether the Cube server may read `path`, a file under `src/cube` named
-    from the repository root (`UNSERVED_DIRS`, `UNSERVED_NAMES`)."""
+    from the repository root (`UNSERVED_DIRS`; `UNSERVED_NAMES` outside
+    `MODEL_DIR`)."""
     inner = path.removeprefix(f"{CUBE_DIR}/")
     name = inner.rsplit("/", 1)[-1]
-    return not inner.startswith(UNSERVED_DIRS) and not any(
+    if inner.startswith(UNSERVED_DIRS):
+        return False
+    return inner.startswith(MODEL_DIR) or not any(
         fnmatch.fnmatchcase(name, pattern) for pattern in UNSERVED_NAMES
     )
 

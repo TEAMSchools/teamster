@@ -151,11 +151,12 @@ The whole-branch review changed the design in these places:
 - `tree` is no longer the tree id of `origin/main:src/cube`. It is the sha1 of
   the mode, blob id and path of every file under `src/cube` the server may read,
   sorted, from `git ls-tree -r <commit> src/cube`. Files are left out by
-  exclusion: `validation/`, `mcp/`, `*.test.js`, `*.live.js` and `*.md`, so a
-  new file anywhere else is covered at once. Merging a validation file no longer
-  makes every other local run and `members.json` stale. The key stays `tree`;
-  `--local-main`, the verdict check and `asana_sync.py --members` read the same
-  fingerprint. The export still copies the whole of `src/cube`.
+  exclusion: `validation/`, `mcp/`, and `*.test.js`, `*.live.js` and `*.md`
+  outside `model/`, where Cube loads every file, so a new file anywhere else is
+  covered at once. Merging a validation file no longer makes every other local
+  run and `members.json` stale. The key stays `tree`; `--local-main`, the
+  verdict check and `asana_sync.py --members` read the same fingerprint. The
+  export still copies the whole of `src/cube`.
 - Main's fingerprint is fetched at most once per command and never reused across
   commands; a `--local-main` command takes it from its own session's fetch.
 - `sort --local-main` of a local run checks the run's tree against main's right

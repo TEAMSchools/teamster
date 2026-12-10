@@ -104,6 +104,9 @@ PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
 CUBE_DIR = "src/cube"
 UNSERVED_DIRS = ("validation/", "mcp/")
 UNSERVED_NAMES = ("*.test.js", "*.live.js", "*.md")
+MODEL_DIR = (
+    "model/"  # Cube loads every file here: UNSERVED_NAMES leave out nothing under it
+)
 # Where the validator commits each validation file's verdicts, `<key>.json` (scripts/cube_validation/verdicts.py),
 # read on origin/main.
 VERDICTS_PATH = "src/cube/validation/verdicts"
@@ -337,7 +340,10 @@ def served_fingerprint(listing):
         if (
             path.startswith(f"{CUBE_DIR}/")
             and not inner.startswith(UNSERVED_DIRS)
-            and not any(fnmatch.fnmatchcase(name, p) for p in UNSERVED_NAMES)
+            and (
+                inner.startswith(MODEL_DIR)
+                or not any(fnmatch.fnmatchcase(name, p) for p in UNSERVED_NAMES)
+            )
         ):
             lines.append(f"{mode} {oid} {path}")
     if not lines:

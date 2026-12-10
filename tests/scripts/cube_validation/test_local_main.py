@@ -100,10 +100,9 @@ def _pushed(repo: Path, path: str, text: str) -> None:
         "src/cube/validation/attendance.yml",
         "src/cube/validation/verdicts/attendance.json",
         "src/cube/mcp/server.py",
-        "src/cube/model/cubes/c.test.js",
-        "src/cube/tests/q.live.js",
+        "src/cube/tests/c.test.js",
+        "src/cube/q.live.js",
         "src/cube/README.md",
-        "src/cube/model/views/NOTES.md",
         "docs/elsewhere.md",
     ],
 )
@@ -123,6 +122,10 @@ def test_a_file_the_server_never_reads_keeps_the_fingerprint(repo, path):
         "src/cube/foo.js",
         "src/cube/package-lock.json",
         "src/cube/model/cubes/new.yml",
+        # Cube loads every file under model/, whatever its name.
+        "src/cube/model/x.test.js",
+        "src/cube/model/cubes/q.live.js",
+        "src/cube/model/views/NOTES.md",
     ],
 )
 def test_a_file_the_server_may_read_moves_the_fingerprint(repo, path):
@@ -140,8 +143,10 @@ def test_the_fingerprint_is_the_asana_syncs(repo, monkeypatch):
     spec.loader.exec_module(asana)
     assert asana.UNSERVED_DIRS == local_main.UNSERVED_DIRS
     assert asana.UNSERVED_NAMES == local_main.UNSERVED_NAMES
+    assert asana.MODEL_DIR == local_main.MODEL_DIR
     _pushed(repo, "src/cube/validation/v.yml", "not served")
     _pushed(repo, "src/cube/mcp/README.md", "not served")
+    _pushed(repo, "src/cube/model/x.test.js", "served")
     monkeypatch.setattr(asana, "REPO", str(repo))
     assert asana.main_cube_tree() == local_main.main_source(repo).tree
 
