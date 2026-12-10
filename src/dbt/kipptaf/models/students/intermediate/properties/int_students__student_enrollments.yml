@@ -1011,15 +1011,9 @@ unit_tests:
       last_enrolled_date is the last day the student is enrolled in the school.
       A PowerSchool stint subtracts a day from its exit date, clipped to the
       next stint's entry date when the two overlap; a Focus stint passes its
-      exit date through. union_relations cannot read fixtures, so the override
-      reads the Newark fixture directly; the Camden and Paterson fixtures are
-      required inputs and stay empty.
+      exit date through. The PowerSchool stints come from the Newark fixture;
+      the Camden and Paterson fixtures are required inputs and stay empty.
     model: int_students__student_enrollments
-    overrides:
-      macros:
-        dbt_utils.union_relations: >-
-          select *, 'kippnewark_powerschool' as _dbt_source_relation, from
-          __dbt__cte__kippnewark_powerschool__base_powerschool__student_enrollments
     given:
       - input:
           source('kippnewark_powerschool',
