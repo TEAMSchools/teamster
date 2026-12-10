@@ -3,7 +3,7 @@ packages:
   # column schema for Dagster under dbt v2; keep revision at uv.lock's dagster
   - git: https://github.com/dagster-io/dagster.git
     subdirectory: python_modules/libraries/dagster-dbt/dbt_packages/dagster
-    revision: 1.13.32
+    revision: 1.13.33
   - local: ../dbt_overrides
   # https://github.com/dbt-labs/dbt-external-tables
   - package: dbt-labs/dbt_external_tables

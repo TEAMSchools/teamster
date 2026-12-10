@@ -40,7 +40,7 @@ class KnowBe4Resource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(5),
-        wait=wait_exponential_jitter(initial=10, max=60),
+        wait=wait_exponential_jitter(multiplier=10, max=60),
         retry=retry_if_exception_type((RequestsConnectionError, Timeout, HTTPError)),
     )
     def _request(
