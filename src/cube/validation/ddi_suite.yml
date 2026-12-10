@@ -3097,20 +3097,6 @@ decisions:
       cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
       dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
       explanation: 35356d9748988131d866523dbc515785d2746d8f448011e54bd1251a401be7ef
-  - id: ddi-173
-    comparison: pct_taken__assessments_over_time
-    formula: true
-    call: deliberate
-    reason:
-      "Where rows match, the 2 sides compute completion differently: the
-      redesigned sheet pools completed over possible student-assessment pairs
-      given on or before today across its groups, while Cube's pct_taken is
-      count_taken over count_assigned on its own rows. Cube's definition is the
-      intended one; the analyst accepts the difference."
-    fingerprints:
-      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
-      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
-      formula_cells: aa93fe1db39bb8820d27abee9b5324d755ad4c2b2685ebac493a96dd1fb6281f
   - id: ddi-174
     comparison: pct_taken__assessments_over_time
     cause:
@@ -3129,7 +3115,21 @@ decisions:
       cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
       dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
       explanation: 7964c39616820fc0ee143f8975441a809a02bed56bbdc56c112a6e4150f873ad
-  - id: ddi-175
+  - id: ddi-176
+    comparison: grade_goal_distance__grid_grade
+    formula: true
+    call: fix_dashboard
+    reason:
+      The sheet's grade-goal calc gives K-2 the QA goal only for QA and CRQ
+      modules; since b455b327c1, T&L's QA goal also covers MQQ, which Cube
+      follows. Add MQQ to the sheet's calc.
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      matched_only: "6"
+      formula_cells: 1973ed7407c5afd2c1e26893cfa559fd193bd44a7f9372b1c92cf396a008d73b
+  - id: ddi-177
     comparison: school_goal_distance__lines_all
     formula: true
     call: fix_dashboard
@@ -3139,6 +3139,36 @@ decisions:
       follows. Add MQQ to the sheet's calc.
     task: https://app.asana.com/0/0/1220348719767537
     fingerprints:
-      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
       dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
-      formula_cells: 37818c0e281440c1b988e66b167621afc449058608536e17a4f2bb2f11752c51
+      matched_only: "4"
+      formula_cells: 3ce8bde409385ea09556d499355de31a37514894605b8949f46cf9744c98ed19
+  - id: ddi-178
+    comparison: region_goal_distance__lines_all
+    formula: true
+    call: fix_dashboard
+    reason:
+      The sheet's region-goal calc gives K-2 the QA goal only for QA and CRQ
+      modules; since b455b327c1, T&L's QA goal also covers MQQ, which Cube
+      follows. Add MQQ to the sheet's calc.
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      matched_only: "3"
+      formula_cells: e1f7c93a5948ef45fa4a5e43474bad2815c1f6c1dbe5d0412eda248c108bfae6
+  - id: ddi-179
+    comparison: pct_taken__assessments_over_time
+    formula: true
+    call: deliberate
+    reason:
+      "Where rows match, the 2 sides compute completion differently: the
+      redesigned sheet pools completed over possible student-assessment pairs
+      given on or before today across its groups, while Cube's pct_taken is
+      count_taken over count_assigned on its own rows. Cube's definition is the
+      intended one; the analyst accepts the difference."
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      matched_only: "113"
+      formula_cells: 148f9b111dbdfc118ea056a6e73b4ca7980a858c6598bb6fe887c39b0baef91c
