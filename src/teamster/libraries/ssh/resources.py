@@ -213,6 +213,9 @@ class SSHResource(DagsterSSHResource):
     key_string: str | None = Field(default=None, repr=False)
     tunnel_remote_host: str | None = None
     test: bool = False
+    # dagster-ssh checks host keys by default; no known_hosts ships in the image,
+    # so keep accepting unknown hosts until one does. TODO(#6712)
+    no_host_key_check: bool = True
     # paramiko 5.0 dropped `ssh-rsa` (SHA-1 RSA host keys) from its default
     # _preferred_keys. Set True to re-enable ssh-rsa for servers that only
     # advertise it (otherwise KEX negotiation fails with IncompatiblePeer).
