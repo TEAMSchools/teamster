@@ -1668,3 +1668,65 @@ def test_a_cause_label_matches_through_its_masked_digits():
                    C2=("dashboard", "score 7654321 dated late"))]  # fmt: skip
 
     assert _no_rows([gone], run, raw=raw) == [gone]
+
+
+def test_count_lines_print_only_what_moved():
+    from cube_validation.sort import count_lines
+
+    a = _cause_decision("a", NO_SECTION, explanation="p1")
+    b = _cause_decision("b", LATE, side="dashboard", explanation="p1")
+    f = Decision("f1", "enrollment", "domain_owner", "which?", formula=True)
+    before = {"causes": {"a": 1180, "b": 40, "same": 7},
+              "formulas": {"enrollment": {"all_rows_matched": 4}}}  # fmt: skip
+    now = {"causes": {"a": 1204, "same": 7},
+           "formulas": {"enrollment": {"all_rows_matched": 6,
+                                       "not_all_rows_matched": 2}}}  # fmt: skip
+
+    assert count_lines(now, before, [a, b, f]) == [
+        "Counts moved since the last sort:",
+        f"- a (enrollment, cube cause `{NO_SECTION}`): 1,204 rows, was 1,180",
+        f"- b (enrollment, dashboard cause `{LATE}`): no rows, was 40",
+        "- f1 (enrollment formula): all_rows_matched 6 cells, was 4; "
+        "not_all_rows_matched 2 cells, new",
+    ]
+    assert count_lines(now, now, [a, b, f]) == []
+    # A sort saved before counts: nothing to compare with.
+    assert count_lines(now, {}, [a, b, f]) == []
+    assert count_lines(now, before, [a, b, f], wanted={"ada"}) == []
+
+
+def test_previous_counts_come_from_the_replaced_sort_then_an_earlier_folder(tmp_path):
+    from cube_validation.sort import previous_counts
+
+    def folder(name, fact, counts=None, sort=True):
+        d = tmp_path / "v" / name
+        d.mkdir(parents=True)
+        (d / "run.json").write_text(json.dumps({"fact": fact}))
+        if sort:
+            payload = {"items": []} if counts is None else {"counts": counts}
+            (d / "sort.json").write_text(json.dumps(payload))
+        return d / "run.json"
+
+    folder("2026-10-01", "d.t", {"causes": {"a": 1}})
+    folder("2026-10-02", "d.other", {"causes": {"a": 2}})
+    new = folder("2026-10-03", "d.t", sort=False)
+    replaced = folder("2026-10-04", "d.t", {"causes": {"a": 4}})
+    old_shape = folder("2026-10-05", "d.t")
+
+    assert previous_counts(new, "d.t") == {"causes": {"a": 1}}
+    assert previous_counts(replaced, "d.t") == {"causes": {"a": 4}}
+    assert previous_counts(old_shape, "d.t") == {}
+    assert previous_counts(new, "d.none") == {}
+
+
+def test_cause_counts_sum_each_decision_s_rows_across_items(tmp_path):
+    from cube_validation.sort import cause_counts
+
+    run = _fp_run(_groups("Newark", "Miami"))
+    explanation = _explanation_file(tmp_path)
+    items = [_item(k, explanation, ("cube", NO_SECTION, 20), ("dashboard", LATE, 10))
+             for k in open_items(run)]  # fmt: skip
+    a = _cause_decision("a", NO_SECTION, explanation=explanation["fingerprint"])
+    mark_decided(run, items, [a])
+
+    assert cause_counts(items) == {"a": 40}

@@ -31,7 +31,14 @@ from google.api_core.exceptions import GoogleAPIError
 
 from . import checkpoints, decisions, latest, pipeline, results, trace
 from .bq import CostCapError, Warehouse
-from .config import Comparison, Decision, RebuildCheck, ViewConfig, mask_digits
+from .config import (
+    KIND_NAMES,
+    Comparison,
+    Decision,
+    RebuildCheck,
+    ViewConfig,
+    mask_digits,
+)
 from .cube_client import Cube, MemberDoc, member_docs, network_schools
 from .find_field import name_tokens
 from .moment import Build, utcnow
@@ -1665,6 +1672,129 @@ def no_row_lines(found: list[Decision]) -> list[str]:
     return lines
 
 
+def cause_counts(items: list[dict]) -> dict[str, int]:
+    """Per cause decision id, the rows its causes carry across the items.
+
+    Reads the marks `mark_decided` set, and counts as `cause_asks` does. The
+    counts are exact: they go to the terminal and `sort.json` only.
+    """
+    out: dict[str, int] = {}
+    for item in items:
+        if not decidable(item):
+            continue
+        marks = item.get("decisions") or {}
+        for c in item["cause"]:
+            if id_ := marks.get(cause_key(c["side"], c["label"])):
+                out[id_] = out.get(id_, 0) + (c.get("n_rows") or 0)
+    return out
+
+
+def formula_counts(run: RunResult) -> dict[str, dict[str, int]]:
+    """Per comparison with a holding formula decision, its difference's cells
+    by kind (`decisions.kind_counts`). Exact: terminal and `sort.json` only."""
+    return {
+        d.comparison: decisions.kind_counts(diff) for d, diff in run.applied.quiet_cells
+    }
+
+
+def previous_counts(run_json: Path, fact: str) -> dict:
+    """The `counts` of the last sort of `fact` to compare this one with.
+
+    That is the `sort.json` beside `run_json`, else the one in the newest
+    earlier run folder of the same file whose `run.json` records `fact`. A
+    file that cannot be read, or holds no `counts`, reads as `{}` and ends the
+    search.
+    """
+
+    def read(path: Path) -> dict:
+        try:
+            counts = json.loads(path.read_text(encoding="utf-8")).get("counts")
+        except OSError, ValueError, AttributeError:
+            return {}
+        return counts if isinstance(counts, dict) else {}
+
+    own = run_json.parent / FILE
+    if own.is_file():
+        return read(own)
+    try:
+        earlier = sorted(
+            (
+                d
+                for d in run_json.parent.parent.iterdir()
+                if d.is_dir() and d.name < run_json.parent.name
+            ),
+            key=lambda d: d.name,
+            reverse=True,
+        )
+    except OSError:
+        return {}
+    for folder in earlier:
+        try:
+            recorded = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        except OSError, ValueError:
+            continue
+        if isinstance(recorded, dict) and recorded.get("fact") == fact:
+            if (folder / FILE).is_file():
+                return read(folder / FILE)
+    return {}
+
+
+def count_lines(
+    now: dict,
+    before: dict,
+    recorded: list[Decision],
+    wanted: set[str] | None = None,
+) -> list[str]:
+    """The lines `sort` prints for the decided counts that moved since `before`.
+
+    Empty without `before` or when nothing moved. A decision the file no
+    longer holds is skipped, and with `wanted` only those comparisons' decisions
+    print. A formula line names only the kinds that moved.
+    """
+    if not before:
+        return []
+    causes, was_causes = now.get("causes", {}), before.get("causes", {})
+    formulas, was_formulas = now.get("formulas", {}), before.get("formulas", {})
+    lines = []
+    seen = set()
+    for d in recorded:
+        if wanted is not None and d.comparison not in wanted:
+            continue
+        if d.cause:
+            n, was = causes.get(d.id), was_causes.get(d.id)
+            if n == was:
+                continue
+            what = (
+                f"{d.id} ({d.comparison}, {d.cause['side']} cause `{d.cause['label']}`)"
+            )
+            if n is None:
+                lines.append(f"- {what}: no rows, was {was:,}")
+            else:
+                lines.append(
+                    f"- {what}: {n:,} rows, "
+                    + ("new" if was is None else f"was {was:,}")
+                )
+        elif d.formula and d.comparison not in seen:
+            seen.add(d.comparison)
+            n_kinds = formulas.get(d.comparison, {})
+            was_kinds = was_formulas.get(d.comparison, {})
+            parts = []
+            for kind in KIND_NAMES:
+                n, was = n_kinds.get(kind), was_kinds.get(kind)
+                if n == was:
+                    continue
+                if n is None:
+                    parts.append(f"{kind} no cells, was {was:,}")
+                else:
+                    parts.append(
+                        f"{kind} {n:,} cells, "
+                        + ("new" if was is None else f"was {was:,}")
+                    )
+            if parts:
+                lines.append(f"- {d.id} ({d.comparison} formula): {'; '.join(parts)}")
+    return ["Counts moved since the last sort:", *lines] if lines else []
+
+
 def sort_run(
     cfg: ViewConfig,
     *,
@@ -1873,6 +2003,8 @@ def sort_run(
         )  # fmt: skip
 
     out = run_json.parent / FILE
+    counts = {"causes": cause_counts(items), "formulas": formula_counts(run)}
+    before = previous_counts(run_json, cfg.fact)
     checkpoints.write_text(
         out,
         json.dumps(
@@ -1892,6 +2024,8 @@ def sort_run(
                 "stale": stale,
                 # Cause decisions no row carries (`no_row_causes`), by id.
                 "no_rows": [d.id for d in no_rows],
+                # Decided counts, exact: read by the next sort's `count_lines`.
+                "counts": counts,
                 # Per comparison, the cells the formula check left to coverage,
                 # counted per reason (`formula.label`).
                 "formulas_not_compared": unchecked,
@@ -1914,6 +2048,8 @@ def sort_run(
         )
     print("\n".join(batch_lines(run, shown)))
     if lines := no_row_lines(no_rows):
+        print("\n".join(["", *lines]))
+    if lines := count_lines(counts, before, cfg.decisions, wanted):
         print("\n".join(["", *lines]))
     print(f"Saved {out}")
     return found
