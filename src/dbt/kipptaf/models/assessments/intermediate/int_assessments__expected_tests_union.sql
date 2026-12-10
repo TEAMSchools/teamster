@@ -44,6 +44,25 @@ with
             a.module_code,
             a.academic_year_clean,
             c.administered_date
+    ),
+
+    state_tests as (
+        select
+            student_number,
+            _dbt_source_project,
+            region,
+            academic_year,
+            assessment_type,
+            module_code,
+            administration_period,
+            illuminate_subject,
+
+            -- matches the scores fact's state scope: Florida (Miami, the only
+            -- Florida region) every year, New Jersey from its year floor on
+            _dbt_source_project = 'kippmiami'
+            or academic_year
+            >= {{ var("current_academic_year") - 7 }} as is_in_scores_fact_scope,
+        from {{ ref("int_assessments__state_expected_tests") }}
     )
 
 select
@@ -153,7 +172,7 @@ select
     cast(null as string) as module_type,
 
     false as is_replacement,
-from {{ ref("int_assessments__state_expected_tests") }} as e
+from state_tests as e
 -- the resolver keys state scores on the Illuminate subject, not module code
 left join
     {{ ref("int_assessments__resolved_section_enrollments") }} as rs
@@ -163,3 +182,4 @@ left join
     and e.administration_period = rs.administration_period
     and e.illuminate_subject = rs.subject_area
     and rs.source_type in ('state_nj', 'state_fl')
+where e.is_in_scores_fact_scope

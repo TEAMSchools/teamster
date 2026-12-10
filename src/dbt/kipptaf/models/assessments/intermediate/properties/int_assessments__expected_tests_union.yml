@@ -5,7 +5,9 @@ models:
       families. internal is the Illuminate and Apex tests in the assessment
       scaffold, collapsed from parts to 1 row per student, section and canonical
       test. dibels is each DIBELS benchmark window a student is expected in.
-      state is each state test administration a student owes.
+      state is each state test administration a student owes, in the scores
+      fact's state scope, Florida in every year and New Jersey from 7 years
+      before the current academic year on.
 
       One row per family, student, district, administration and section. The
       admin_ columns are the 8 inputs of the assessment_administration_key macro
@@ -283,3 +285,47 @@ unit_tests:
           section_enrollment_source_project: kippnewark
           grade_level: 1
           is_replacement: false
+
+  - name: test_state_scope_matches_scores_fact
+    description: >-
+      State expectations follow the scores fact's state scope. With 2026 as the
+      current academic year, a New Jersey row from 2018 drops, a Florida row
+      from 2018 stays, and a New Jersey row from 2019 stays.
+    model: int_assessments__expected_tests_union
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref("int_assessments__scaffold")
+        rows: []
+      - input: ref("int_assessments__assessments_members")
+        rows: []
+      - input: ref("int_assessments__assessments_canonical")
+        rows: []
+      - input: ref("int_assessments__benchmark_expected_tests")
+        rows: []
+      - input: ref("int_assessments__state_expected_tests")
+        rows:
+          - &owed
+            student_number: 101
+            _dbt_source_project: kippnewark
+            region: Newark
+            academic_year: 2018
+            assessment_type: state_nj_parcc
+            module_code: ELA05
+            administration_period: Spring
+            illuminate_subject: Text Study
+          - { <<: *owed, student_number: 102, academic_year: 2019 }
+          - {
+              <<: *owed,
+              student_number: 103,
+              _dbt_source_project: kippmiami,
+              region: Miami,
+              assessment_type: state_fl_fsa,
+            }
+      - input: ref("int_assessments__resolved_section_enrollments")
+        rows: []
+    expect:
+      rows:
+        - { student_number: 102, admin_academic_year: 2019 }
+        - { student_number: 103, admin_academic_year: 2018 }
