@@ -64,7 +64,8 @@ with
     ),
 
     -- expected students with no score at the state grain anchor on the
-    -- window's first test date; a scored student keeps only its score anchor
+    -- window's first test date; any score, dated or not, blocks the anchor so
+    -- a dateless score stays unresolved
     state_expected as (
         select
             e.student_number,
@@ -76,12 +77,12 @@ with
             e.score_source as source_type,
         from {{ ref("int_assessments__state_expected_tests") }} as e
         left join
-            state_scores as s
+            {{ ref("int_assessments__state_scores") }} as s
             on e.student_number = s.student_number
             and e._dbt_source_project = s._dbt_source_project
             and e.academic_year = s.academic_year
             and e.administration_period = s.administration_period
-            and e.illuminate_subject = s.subject_area
+            and e.illuminate_subject = s.illuminate_subject_area
         where s.student_number is null
     ),
 

@@ -521,6 +521,8 @@ unit_tests:
       the window's first test date as state_nj. Student 21 owes the same test
       and has a score, so it keeps 1 row, on the score's test date. Student 22
       owes the Miami PM3 math test and has no score, so it anchors as state_fl.
+      Student 23 owes NJSLA Spring math and has a score with no test date, so it
+      gets no anchor at all.
     model: int_assessments__score_anchors
     given:
       - input: ref('int_assessments__scaffold')
@@ -538,6 +540,15 @@ unit_tests:
               'Text Study' as illuminate_subject_area,
               'kippnewark' as _dbt_source_project,
               date('2026-05-12') as test_date
+          union all
+          select
+              'state_nj' as score_source,
+              23 as student_number,
+              2025 as academic_year,
+              'Spring' as administration_period,
+              'Mathematics' as illuminate_subject_area,
+              'kippnewark' as _dbt_source_project,
+              cast(null as date) as test_date
       - input: ref('int_assessments__benchmark_scores')
         rows: []
       - input: ref('int_assessments__benchmark_expected_tests')
@@ -583,6 +594,15 @@ unit_tests:
               'Mathematics' as illuminate_subject,
               'state_fl' as score_source,
               date('2026-05-01') as window_start_date
+          union all
+          select
+              23 as student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as academic_year,
+              'Spring' as administration_period,
+              'Mathematics' as illuminate_subject,
+              'state_nj' as score_source,
+              date('2026-05-04') as window_start_date
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
         rows: []
     expect:
