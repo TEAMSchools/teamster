@@ -604,6 +604,9 @@ class Sides:
     groups: list[Group] = dataclasses.field(default_factory=list)
     sql: dict[str, tuple[str, str]] = dataclasses.field(default_factory=dict)
     fingerprints: dict[str, dict[str, str]] = dataclasses.field(default_factory=dict)
+    # Per comparison, the Cube measure's own fingerprint (`measure_fingerprint`),
+    # kept apart from `fingerprints`, which `checkpoint_fingerprint` hashes.
+    measures: dict[str, str] = dataclasses.field(default_factory=dict)
     moved: dict[str, bool] = dataclasses.field(default_factory=dict)
     # Per comparison and cut label, the [dashboard, Cube] SQL run and its price.
     cell_sql: dict[str, dict[str, list[str]]] = dataclasses.field(default_factory=dict)
@@ -626,6 +629,7 @@ class Sides:
         for name in (
             "sql",
             "fingerprints",
+            "measures",
             "cell_sql",
             "cell_sql_usd",
             "students",
@@ -642,6 +646,7 @@ class Sides:
             "groups": [dataclasses.asdict(g) for g in self.groups],
             "sql": {k: list(v) for k, v in self.sql.items()},
             "fingerprints": self.fingerprints,
+            "measures": self.measures,
             "moved": self.moved,
             "cell_sql": self.cell_sql,
             "cell_sql_usd": self.cell_sql_usd,
@@ -665,6 +670,7 @@ class Sides:
             groups=[group_from_json(g) for g in data["groups"]],
             sql={k: (v[0], v[1]) for k, v in data["sql"].items()},
             fingerprints=data["fingerprints"],
+            measures=data.get("measures", {}),
             moved=data["moved"],
             cell_sql=data["cell_sql"],
             cell_sql_usd=data["cell_sql_usd"],
@@ -977,6 +983,18 @@ def measure_expression(sql: str, view: str, measure: str) -> str:
     head = sql if end < 0 else sql[:end]
     head = re.sub(r"^\s*SELECT\s+", "", head, flags=re.IGNORECASE)
     return head.replace(f"`{view}__{measure}`", "").strip()
+
+
+def measure_fingerprint(cfg: ViewConfig, comparison: Comparison, cube: Cube) -> str:
+    """Fingerprint of the measure's own SELECT expression, ignoring the FROM.
+
+    A view edit under the measure changes Cube's SQL but not this, so it tells
+    a changed formula from a changed source.
+    """
+    sql = cube.compiled({"measures": [member_name(cfg.view, comparison.measure)]}).sql
+    return decisions.sql_fingerprint(
+        sort_school_filters(measure_expression(sql, cfg.view, comparison.measure))
+    )
 
 
 def utc(value: str) -> datetime:

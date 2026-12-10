@@ -242,3 +242,46 @@ def test_cube_fingerprint_unchanged_by_limit_drop(monkeypatch):
     # What `compare` runs has no limit.
     run = ex.cube_sql(pipeline.cell_query("v", comparison, {}))
     assert "LIMIT" not in run
+
+
+class _MeasureCube:
+    def __init__(self, sql):
+        self._sql = sql
+
+    def compiled(self, query):
+        assert query == {"measures": ["v.avg_ada"]}
+        return SimpleNamespace(sql=self._sql)
+
+
+def test_the_measure_fingerprint_follows_the_measure_s_own_expression():
+    from cube_validation.config import ViewConfig
+
+    cfg, c = ViewConfig("v", "d.f", []), Comparison("ada", "avg_ada")
+
+    a = pipeline.measure_fingerprint(
+        cfg, c, _MeasureCube("SELECT avg(x) `v__avg_ada` FROM t")
+    )
+    moved = pipeline.measure_fingerprint(
+        cfg, c, _MeasureCube("select   avg(x) `v__avg_ada`\nFROM other_table")
+    )
+    other = pipeline.measure_fingerprint(
+        cfg, c, _MeasureCube("SELECT sum(x) `v__avg_ada` FROM t")
+    )
+
+    # A view edit under the measure changes Cube's SQL, not the measure.
+    assert a == moved and a != other
+
+
+def test_a_slice_keeps_its_measure_fingerprint_outside_the_sql_fingerprints():
+    sides = _slice()
+    cid = next(iter(sides.fingerprints))
+    before = dict(sides.fingerprints[cid])
+    sides.measures[cid] = "m1"
+
+    saved = sides.to_json()
+
+    assert pipeline.Sides.from_json(saved).measures == {cid: "m1"}
+    # What `checkpoint_fingerprint` hashes is unchanged.
+    assert saved["fingerprints"][cid] == before
+    del saved["measures"]
+    assert pipeline.Sides.from_json(saved).measures == {}

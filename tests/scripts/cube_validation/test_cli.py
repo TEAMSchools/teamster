@@ -2825,7 +2825,8 @@ def test_compare_sends_and_names_set_scopes(fakes, tmp_path, capsys):
         {"member": "v.membership_value", "operator": "equals", "values": ["1"]},
         {"member": "v.attendance_value", "operator": "set"},
     ]
-    compared = fakes.cube.compiled_queries
+    # The measure's own query carries no scope; it only fingerprints the formula.
+    compared = [q for q in fakes.cube.compiled_queries if set(q) != {"measures"}]
     assert compared
     for query in compared:
         assert all(f in query["filters"] for f in wanted)

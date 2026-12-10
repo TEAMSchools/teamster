@@ -91,6 +91,8 @@ class RunResult:
     reshaped: dict[str, str] = field(default_factory=dict)
     clauses: dict[str, list[str]] = field(default_factory=dict)
     fingerprints: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Comparison id to the Cube measure's own fingerprint.
+    measure_fingerprints: dict[str, str] = field(default_factory=dict)
     # The `decisions:` block the run applied; `ask-owner` refuses a changed one.
     decisions_fingerprint: str = ""
     # Comparisons whose rebuild check predates missing cuts and filters.

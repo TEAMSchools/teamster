@@ -48,6 +48,7 @@ from .pipeline import (
     expanded_fingerprints,
     grouped_dims,
     inline_unmatched,
+    measure_fingerprint,
     reconcile_args,
     row_pairs,
     row_query,
@@ -281,6 +282,7 @@ class _Plan:
 
     comparison: Comparison
     fingerprints: dict[str, str]
+    measure: str
     cuts: list[_CutPlan]
     rows: RowSides | None
     # The save script's rows as 1 query (`inline_unmatched`), to price it.
@@ -333,6 +335,7 @@ def _plan_one(
     ex = Expand(cfg, cube, schools, wh)
     cube_sql, at = ex.cube_sql, ex.at
     fingerprints = expanded_fingerprints(cfg, comparison, ex, build)
+    measure = measure_fingerprint(cfg, comparison, cube)
     cube_tables: set[str] = set()
     live: set[str] = set()
     cuts: list[_CutPlan] = []
@@ -389,6 +392,7 @@ def _plan_one(
     return _Plan(
         comparison=comparison,
         fingerprints=fingerprints,
+        measure=measure,
         cuts=cuts,
         rows=rows,
         unmatched_sql=unmatched_sql,
@@ -444,6 +448,7 @@ def _execute(
         cube_tables=set(plan.cube_tables), live=set(plan.live), moved=dict(plan.moved)
     )
     sides.fingerprints[comparison.id] = plan.fingerprints
+    sides.measures[comparison.id] = plan.measure
     price = iter(prices)
     for cut, step in zip(comparison_cuts(comparison), plan.cuts, strict=True):
         sides.cell_sql.setdefault(comparison.id, {})[step.label] = [

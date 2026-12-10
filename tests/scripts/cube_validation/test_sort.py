@@ -1563,3 +1563,20 @@ def test_a_filter_gap_looks_up_its_candidates_once(monkeypatch):
 
     assert s.candidates == ("v_region",)
     assert calls == ["Region"]
+
+
+def test_a_run_saved_before_measure_fingerprints_and_reasons_still_loads():
+    from cube_validation import results
+
+    run = _run()
+    run.measure_fingerprints = {"enrollment": "m1"}
+    run.applied.reconfirm_why = {"d1": "the SQL changed"}
+
+    data = json.loads(results._run_json(run))
+    again = results._run_from_json(data)
+    del data["measure_fingerprints"], data["applied"]["reconfirm_why"]
+    old = results._run_from_json(data)
+
+    assert again.measure_fingerprints == {"enrollment": "m1"}
+    assert again.applied.reconfirm_why == {"d1": "the SQL changed"}
+    assert old.measure_fingerprints == {} and old.applied.reconfirm_why == {}
