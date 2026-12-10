@@ -1684,7 +1684,9 @@ def sort_run(
     # a Cube that may not vouch for the run leaves neither.
     keep = verdicts.sort_may_keep(run, sorted_on)
     if keep:
-        run = _drop_unstanding_checks(cfg, run, run_json, cache_root, cube, sorted_on)
+        run = _drop_unstanding_checks(
+            cfg, run, run_json, cache_root, cube, sorted_on, wanted
+        )
     ticker = ticker or Ticker(utcnow, utcnow())
     prepared = trace.Prepared()
     with wh.budget(max_usd):
@@ -1830,11 +1832,17 @@ def _drop_unstanding_checks(
     cache_root: Path,
     cube: Cube,
     sorted_on: dict | None,
+    wanted: set[str] | None = None,
 ) -> RunResult:
     """Drop each kept formula check that no longer stands for a sort of the
     run on `sorted_on` (`verdicts.stands_for_sort`), and compose the run again
     without the cells it filed, so the formula check plans them and runs
     again on this sort's Cube. Composing compiles only, no query bills.
+
+    With `wanted` (`--comparison`), only those comparisons' checks: this sort
+    runs no other check, so any other is left for the next sort that covers
+    it, and the verdict write refuses until then
+    (`verdicts.formula_checked_elsewhere`).
 
     Returns:
         The run, composed again when a dropped check had filed a cell; else
@@ -1847,7 +1855,8 @@ def _drop_unstanding_checks(
     dropped = {
         cid
         for cid, held in latest.read_all(results_dir, cfg.fact).items()
-        if isinstance(data := held.data.get("formula_check"), dict)
+        if (not wanted or cid in wanted)
+        and isinstance(data := held.data.get("formula_check"), dict)
         and not verdicts.stands_for_sort(run, data.get("computed_on"), sorted_on)
         and latest.drop_formula_check(results_dir, cid)
     }

@@ -179,4 +179,7 @@ The whole-branch review changed the design in these places:
 - So that one sort clears that refusal, a sort that may keep drops each kept
   check of production facts computed neither on production Cube nor on the tree
   the sort serves, composes the run again without its cells, and runs the check
-  again on its own Cube.
+  again on its own Cube. `sort --comparison` drops only its own comparisons'
+  checks, since it runs no other. Each refusal names the command that clears it:
+  `compare`, then sort, when a stopped compare left the run not composed from
+  its latest results.

@@ -479,12 +479,18 @@ def sorted_elsewhere(
 
 
 FORMULA_MAIN_MOVED = (
-    "a formula check was computed on Cube code main no longer has; sort again"
+    "a formula check was computed on Cube code main no longer has; sort again "
+    "against production Cube or with --local-main"
 )
 
 
 def formula_checked_elsewhere(
-    cfg: ViewConfig, run: RunResult, cache_root: Path, *, main_tree: Callable[[], str]
+    cfg: ViewConfig,
+    run: RunResult,
+    run_json: Path,
+    cache_root: Path,
+    *,
+    main_tree: Callable[[], str],
 ) -> str:
     """Why a cell `run.json` files on a formula check's word may not stand in
     `run`'s verdicts; empty when every one may.
@@ -495,6 +501,10 @@ def formula_checked_elsewhere(
     So each comparison whose cells are filed so must keep a check of its
     latest result (`sort.stored_check`) whose `computed_on` vouches now
     (`vouches_now`); one that records no Cube, or no such check, does not.
+    Each reason names the command that clears it: with no such check because
+    a `compare` stopped before composing the run from its new result
+    (`results.composed_from`), that is `compare`, since a sort cannot compose
+    such a run.
     """
     cids = sorted(
         {
@@ -508,6 +518,15 @@ def formula_checked_elsewhere(
     held = latest.read_all(latest.folder(cache_root / cfg.key, cfg.fact), cfg.fact)
     for cid in cids:
         if cid not in held or sort.stored_check(held[cid]) is None:
+            confirmed = [c for c in cfg.comparisons if c.confirmed]
+            if not results.composed_from(
+                json.loads(run_json.read_text()), confirmed, held
+            ):
+                return (
+                    f"the run files {cid}'s cells from a formula check, but is "
+                    "not composed from the latest results; compare again to "
+                    "finish the run, then sort"
+                )
             return (
                 f"no formula check of {cid}'s latest result is kept, yet the run "
                 "files its cells; sort again"
@@ -683,7 +702,9 @@ def write(
     if why := sorted_elsewhere(run, loaded, main_tree=main_tree):
         say_not_production(cfg, why)
         return None
-    if why := formula_checked_elsewhere(cfg, run, cache_root, main_tree=main_tree):
+    if why := formula_checked_elsewhere(
+        cfg, run, run_json, cache_root, main_tree=main_tree
+    ):
         say_not_production(cfg, why)
         return None
     target = path(cfg, base)

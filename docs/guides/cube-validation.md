@@ -142,9 +142,11 @@ it is and keeps no formula check, and a compose files only the formula checks
 such a Cube computed. Verdicts are left as they are while `run.json` files cells
 from a formula check run on a `src/cube` main no longer has. One `sort`, against
 production Cube or with `--local-main`, drops such a check and runs it again on
-its own Cube. A trial build neither writes it nor changes it. A validation file
-whose last run predates verdict files needs a fresh production `compare` and
-`sort` before its verdicts can be written.
+its own Cube; `sort --comparison` does so only for the comparisons it names. If
+a `compare` stopped before composing its run, the reason says to `compare`
+again, then sort. A trial build neither writes it nor changes it. A validation
+file whose last run predates verdict files needs a fresh production `compare`
+and `sort` before its verdicts can be written.
 
 ### Running without Cube Cloud
 

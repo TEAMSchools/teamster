@@ -45,6 +45,7 @@ from .test_cli import (  # noqa: F401 (`fakes` is a fixture the tests use)
     _comment,
     _file,
     _formula_runs,
+    _four,
     _latest_run,
     _miami_differs,
     _record,
@@ -812,10 +813,10 @@ def test_a_production_runs_sort_from_an_older_validator_still_writes(tmp_path):
     assert _verdicts_file(tmp_path).read_text() == before
 
 
-def _formula_differs(fx, tmp_path):
+def _formula_differs(fx, tmp_path, path=None):
     """A production run whose Miami cells still differ on matched rows, so
     each sort's formula check files them and composes the run again."""
-    path = _miami_differs(fx, tmp_path)
+    path = _miami_differs(fx, tmp_path, path)
     fx.bq.formula = {
         "dashboard": [{"region": "Newark", "value": 0.9123},
                       {"region": "Miami", "value": 0.6}],
@@ -952,13 +953,12 @@ def test_a_formula_check_on_a_tree_main_left_clears_on_one_sort(
     assert "verdicts left as they are" in err and "sort again" in err
     assert not _verdicts_file(tmp_path).exists()
     cfg = load_view_config(path)
-    run, _ = verdicts.results.latest_run(cfg, tmp_path / "cache")
-    assert (
-        verdicts.formula_checked_elsewhere(
-            cfg, run, tmp_path / "cache", main_tree=lambda: NEW_TREE
-        )
-        == verdicts.FORMULA_MAIN_MOVED
+    run, run_json = verdicts.results.latest_run(cfg, tmp_path / "cache")
+    why = verdicts.formula_checked_elsewhere(
+        cfg, run, run_json, tmp_path / "cache", main_tree=lambda: NEW_TREE
     )
+    assert why == verdicts.FORMULA_MAIN_MOVED
+    assert why.endswith("sort again against production Cube or with --local-main")
 
     # One sort, as the reason says, clears it.
     if again == "local-main":
@@ -977,6 +977,52 @@ def test_a_formula_check_on_a_tree_main_left_clears_on_one_sort(
     assert _verdicts_file(tmp_path).exists()
 
 
+def test_sort_comparison_drops_and_runs_again_only_its_own_check(
+    tmp_path, monkeypatch, request, capsys
+):
+    fx = request.getfixturevalue("fakes")
+    _in_a_repo(tmp_path)
+    path = _formula_differs(fx, tmp_path, _four(tmp_path))
+    real = cli._cube_session
+    _local_main(monkeypatch, TREE)
+    _sort(path)
+    held = latest.folder(tmp_path / "cache" / "v", "kipptaf_marts.fct_f")
+
+    def trees() -> dict:
+        return {
+            cid: r.data["formula_check"]["computed_on"]["tree"]
+            for cid, r in latest.read_all(held, "kipptaf_marts.fct_f").items()
+        }
+
+    assert set(trees().values()) == {TREE}
+    monkeypatch.setattr(cli, "_cube_session", real)
+    monkeypatch.setenv("CUBE_REST_URL", PRODUCTION_URL)
+    monkeypatch.setattr(local_main, "main_tree", lambda repo: NEW_TREE)
+    capsys.readouterr()
+    since = len(fx.bq.log)
+
+    argv = ["sort", str(path), "--no-trace", "--no-explanations"]
+    assert cli.main([*argv, "--comparison", "ada-region-2"]) == 0
+
+    # Only the comparison sorted drops its check, and it runs again; the
+    # others' stay for the sort that covers them, and the write refuses.
+    out, err = capsys.readouterr()
+    assert "Formula check of ada-region-2: dropped" in out
+    assert len(_formula_runs(fx.bq, since)) == 4
+    assert trees() == {
+        "ada-region-1": TREE, "ada-region-2": None,
+        "ada-region-3": TREE, "ada-region-4": TREE,
+    }  # fmt: skip
+    assert f"verdicts left as they are: {verdicts.FORMULA_MAIN_MOVED}" in err
+
+    since = len(fx.bq.log)
+    _sort(path)
+    assert len(_formula_runs(fx.bq, since)) == 12
+    assert set(trees().values()) == {None}
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).exists()
+
+
 def test_a_formula_check_of_mains_tree_stands_while_main_holds(
     tmp_path, monkeypatch, request, capsys
 ):
@@ -990,6 +1036,36 @@ def test_a_formula_check_of_mains_tree_stands_while_main_holds(
 
     assert cli.main(["reapply", str(path)]) == 0
 
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).exists()
+
+
+def test_a_stopped_compare_names_compare_and_compare_then_sort_clears_it(
+    tmp_path, capsys, request
+):
+    fx = request.getfixturevalue("fakes")
+    path = _formula_differs(fx, tmp_path)
+    _sort(path)
+    assert len(_check_filed(tmp_path)) == 2
+    # As a compare stopped after keeping a new result, before composing:
+    # the new result has no formula check, and run.json still files cells.
+    held = latest.folder(tmp_path / "cache" / "v", "kipptaf_marts.fct_f")
+    (file,) = held.glob("*.json")
+    kept = json.loads(file.read_text())
+    kept["entry"] = "a newer entry"
+    kept["data"].pop("formula_check")
+    file.write_text(json.dumps(kept))
+    _verdicts_file(tmp_path).unlink()
+    capsys.readouterr()
+
+    assert cli.main(["reapply", str(path)]) == 0
+    err = capsys.readouterr().err
+    assert "compare again to finish the run, then sort" in err
+    assert not _verdicts_file(tmp_path).exists()
+
+    # The command it names, then a sort, clears it.
+    assert cli.main(["compare", str(path)]) == 0
+    _sort(path)
     assert "verdicts left as they are" not in capsys.readouterr().err
     assert _verdicts_file(tmp_path).exists()
 
