@@ -1703,7 +1703,7 @@ def previous_counts(run_json: Path, fact: str) -> dict:
     That is the `sort.json` beside `run_json`, else the one in the newest
     earlier run folder of the same file whose `run.json` records `fact`. A
     file that cannot be read, or holds no `counts`, reads as `{}` and ends the
-    search.
+    search; an earlier folder with no `sort.json` is passed over.
     """
 
     def read(path: Path) -> dict:
@@ -1737,6 +1737,46 @@ def previous_counts(run_json: Path, fact: str) -> dict:
             if (folder / FILE).is_file():
                 return read(folder / FILE)
     return {}
+
+
+def saved_counts(
+    fresh: dict,
+    before: dict,
+    recorded: list[Decision],
+    gone: set[str],
+    current: set[str],
+    *,
+    complete: bool,
+) -> dict:
+    """The counts this sort saves, and compares with `before`.
+
+    A sort that did not explain everything (`complete` False) cannot say what
+    moved, so `before` stands as the baseline. A complete one takes its fresh
+    cause counts, and carries a cause `before` has that it did not count unless
+    `gone` (`no_row_causes`) says no row carries it: `no rows, was N` prints
+    only for a cause `sort` lists as no longer needed. It takes a comparison's
+    fresh formula counts only when that comparison is in `current`, else carries
+    `before`'s. A carried count is the last one a complete sort saw. A count
+    with no decision in `recorded` is dropped.
+    """
+    if not complete:
+        return before
+    cause_ids = {d.id for d in recorded if d.cause}
+    formula_ids = {d.comparison for d in recorded if d.formula}
+    was_causes, was_formulas = before.get("causes", {}), before.get("formulas", {})
+    causes = {i: n for i, n in fresh["causes"].items() if i in cause_ids}
+    causes |= {
+        i: n
+        for i, n in was_causes.items()
+        if i in cause_ids and i not in causes and i not in gone
+    }
+    formulas = {
+        c: k for c, k in fresh["formulas"].items() if c in current and c in formula_ids
+    }
+    formulas |= {
+        c: k for c, k in was_formulas.items() if c in formula_ids and c not in formulas
+    }
+    return {"causes": causes, "formulas": formulas}
 
 
 def count_lines(
@@ -1996,15 +2036,19 @@ def sort_run(
         unchecked = formula.label(items, checks)
         mark_decided(run, items, cfg.decisions, note=True)
         found = [_from_json(i) for i in items]
+        current = set(run.moments) - set(stale)
+        complete = explanations is not None and wanted is None
         no_rows = no_row_causes(
-            cfg.decisions, items, closed, raw,
-            set(run.moments) - set(stale),
-            complete=explanations is not None and wanted is None,
-        )  # fmt: skip
+            cfg.decisions, items, closed, raw, current, complete=complete
+        )
 
     out = run_json.parent / FILE
-    counts = {"causes": cause_counts(items), "formulas": formula_counts(run)}
+    fresh = {"causes": cause_counts(items), "formulas": formula_counts(run)}
     before = previous_counts(run_json, cfg.fact)
+    counts = saved_counts(
+        fresh, before, cfg.decisions, {d.id for d in no_rows}, current,
+        complete=complete,
+    )  # fmt: skip
     checkpoints.write_text(
         out,
         json.dumps(

@@ -1730,3 +1730,34 @@ def test_cause_counts_sum_each_decision_s_rows_across_items(tmp_path):
     mark_decided(run, items, [a])
 
     assert cause_counts(items) == {"a": 40}
+
+
+def test_saved_counts_keep_what_the_sort_cannot_know():
+    from cube_validation.sort import count_lines, saved_counts
+
+    a = _cause_decision("a", NO_SECTION, explanation="p1")
+    b = _cause_decision("b", LATE, side="dashboard", explanation="p1")
+    f = Decision("f1", "enrollment", "domain_owner", "which?", formula=True)
+    recorded = [a, b, f]
+    before = {"causes": {"a": 10, "b": 40, "orphan": 5},
+              "formulas": {"enrollment": {"all_rows_matched": 4},
+                           "other": {"all_rows_matched": 9}}}  # fmt: skip
+    fresh = {"causes": {}, "formulas": {"enrollment": {"all_rows_matched": 6}}}
+
+    # Not complete: the baseline stands, so nothing reads as moved.
+    kept = saved_counts(fresh, before, recorded, set(), {"enrollment"}, complete=False)
+    assert kept == before
+    assert count_lines(kept, before, recorded) == []
+
+    # Complete, no row carries b (gone); a is unknown to this sort (carried).
+    got = saved_counts(fresh, before, recorded, {"b"}, set(), complete=True)
+    assert got == {"causes": {"a": 10},
+                   "formulas": {"enrollment": {"all_rows_matched": 4}}}  # fmt: skip
+    assert count_lines(got, before, recorded) == [
+        "Counts moved since the last sort:",
+        f"- b (enrollment, dashboard cause `{LATE}`): no rows, was 40",
+    ]
+
+    # Complete, no baseline: the fresh counts, for comparisons that are current.
+    first = saved_counts(fresh, {}, recorded, set(), {"enrollment"}, complete=True)
+    assert first == {"causes": {}, "formulas": fresh["formulas"]}
