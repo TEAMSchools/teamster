@@ -28,9 +28,10 @@ runs it again, and an item whose rows it stops explaining returns to
 - An owner's answer on a cause decision carries through the same way.
 - A formula decision holds while the difference is of a kind it covered and
   neither side's formula changed.
-- The file says which formula decisions the owner answered. A formula decision
-  the analyst made alone is re-approved in place; one the owner answered is
-  asked again.
+- One rule when a cause or formula decision reads re-confirm, whoever made the
+  call: the analyst approves the item again, and nothing is deleted by hand.
+- The file says who made each call, for formula decisions as well as cause
+  decisions.
 - `sort` shows how each decided cause's row count and each formula item's cell
   count moved since the previous sort.
 - Every decision in an existing validation file loads without an edit.
@@ -133,10 +134,9 @@ without a formula fingerprint nothing notices that the formula itself changed.
   Nothing would read a SQL fingerprint on it.
 - A decision that already has `cube` and `dashboard` keeps them. The loader
   accepts them and nothing reads them. No command rewrites the decision.
-- The `explanation` state works as it does today. An unanswered decision is
-  re-approved through `decide`. An answered one refuses, and the analyst deletes
-  it to ask again. That is correct: the cause's rows moved, so the owner
-  answered about a different set.
+- The `explanation` state stays: a decision whose explanation moved its cause's
+  rows reads re-confirm. _When a decision reads re-confirm_ says what the
+  analyst does then. The refusal on an answered decision goes away.
 - `sort` lists each cause decision whose cause no row carries in the run, under
   "No longer needed", the heading the result already uses for a decision that
   matches no group. Today such a decision surfaces only because its SQL changed.
@@ -182,31 +182,7 @@ The decision holds while all of these are true:
 
 Otherwise it goes to re-confirm, and the line says which check failed. After
 this change that happens only when a formula, a kind or the definitions really
-changed.
-
-What follows depends on who made the decision, as it does for a cause decision.
-The file has to say who, so a formula decision takes the `answer:` marker:
-
-- The loader accepts `answer:` on a formula decision as well as a cause
-  decision.
-- `record-answers` writes `answer:` on a formula decision it records an owner's
-  call on, as it does for a cause decision. `ask-owner` then asks it no more.
-- A formula decision with no `answer:` is the analyst's own. When the analyst
-  approves its item again, `decide` rewrites the decision's call, reason, task
-  and fingerprints and keeps its id. Nothing is deleted.
-- A formula decision with `answer:` is the owner's. `decide` refuses to
-  re-approve it: "the owner answered `<id>` before its `<what>` changed; delete
-  it to ask again". The analyst deletes it, runs `reapply` and `sort`, and
-  decides the item under a new id, never the deleted one's. The owner's session
-  skips an id an earlier answers comment named, so the new id is what gets the
-  question asked.
-
-The owner's session does not change. Verdicts do not read the marker: a
-comparison passes or fails on each decision's call, as today.
-
-The analyst first picked delete-and-new-id for every formula decision, then
-replaced it with this rule once the marker was on the table. Proposal 3 can fold
-the owner-answered steps into one command.
+changed. _When a decision reads re-confirm_ says what the analyst does then.
 
 The measure-only compiled query carries no filters, so a `scope` edit leaves
 `measure` alone. That query is already compiled in `results._cell_diffs`.
@@ -238,12 +214,49 @@ Its `formula_cells` digest is no longer compared, so a changed cell count alone
 re-opens nothing. The loader keeps accepting `formula_cells` and `matched_only`.
 `decisions.formula_cells_hash` and its callers go away.
 
-An old-rule decision was written before the marker existed, so the file cannot
-say who made it. When one goes to re-confirm, `decide` refuses to re-approve it
-in place, whether or not it has an `answer:`. The analyst deletes it and decides
-the item under a new id, and the new decision carries the new keys. Whether to
-ask the owner again is the analyst's call, read from the decision's reason. The
-DDI file has 6 old-rule formula decisions; the reasons of 2 quote the owner.
+When an old-rule decision reads re-confirm, it is re-approved like any other
+(_When a decision reads re-confirm_). The rewritten decision carries the 4 new
+fingerprints and none of the old keys. The DDI file has 6 old-rule formula
+decisions. The reasons of 2 quote the owner, and nothing else marks them.
+
+### When a decision reads re-confirm
+
+One rule covers every cause and formula decision, whoever made the call: the
+analyst approves the item again through `decide`. Nothing is deleted by hand.
+
+- `decide` rewrites the decision's call, reason, task and fingerprints.
+- The decision keeps its id, with one exception. When the new call is
+  `domain_owner`, the decision takes the approved entry's new id. The owner's
+  session skips a question an earlier answers comment of theirs covers, so a
+  question that is asked again has to go out under an id the owner has not
+  answered. `decide` makes the swap.
+- The refusal "the owner answered `<id>` ...; delete it to ask again" goes away.
+  It added steps and enforced nothing: after the delete, the analyst could
+  decide the item with any call.
+- The "To re-confirm" line and `decide`'s output say when the decision holds an
+  owner's answer, and which call it was. The analyst then chooses knowingly:
+  keep the call, change it, or ask again.
+
+`answer:` records who made the call a decision holds now. It changes no rule.
+
+- The loader accepts `answer:` on a formula decision as well as a cause
+  decision.
+- `record-answers` writes it on both. `ask-owner` asks such a decision no more,
+  as today.
+- An approved entry may say its call is the owner's, relayed by the analyst.
+  `decide` then writes `answer:` with that call. Answers often arrive this way:
+  the analyst asks the owner, then records the answer in a session.
+- A re-approval whose entry does not say so drops `answer:`. The call is then
+  the analyst's.
+- Verdicts do not read it. A comparison passes or fails on each decision's call,
+  as today.
+
+The owner's session does not change.
+
+The analyst first picked delete-and-new-id for every formula decision, then a
+split by who answered, and settled on one rule: in practice the analyst is the
+one who asks the owner and records the answer, so 2 rules described a difference
+the work does not have.
 
 ### What `sort` shows
 
@@ -288,9 +301,11 @@ where the analyst sees it.
   way; one that goes to re-confirm when its explanation moves its rows; a
   formula decision under each of the 4 checks; a formula decision written under
   the old rule, holding and not; `record-answers` writing `answer:` on a formula
-  decision; `decide` re-approving an unanswered formula decision under its own
-  id, and refusing an answered one and an old-rule one; the loader accepting
-  every key an existing file uses.
+  decision; `decide` re-approving a cause decision and a formula decision under
+  their own ids, answered or not, old-rule or not; a re-approval as
+  `domain_owner` taking the entry's new id; an entry that relays the owner's
+  call writing `answer:`, and one that does not dropping it; the loader
+  accepting every key an existing file uses.
 - A new test loads every `src/cube/validation/*.yml` in the checkout, so CI
   catches a tool change that breaks a committed file. Today that is the DDI
   file.
@@ -329,8 +344,12 @@ where the analyst sees it.
   formula item's cause label, which the owner's session and committed review
   files quote.
 - An old-rule formula decision keeps its SQL tie until it is decided again.
-- An old-rule formula decision is never re-approved in place, since nothing in
-  it says who decided. No command adds `answer:` to one after the fact.
+- A decision re-approved as `domain_owner` takes a new id, whether or not it has
+  an `answer:`. An old-rule formula decision the owner answered has no marker,
+  so the marker cannot decide this.
+- A re-approval drops `answer:` unless its entry relays the owner's call.
+- The key an approved entry uses to relay the owner's call is the builder's to
+  name.
 - `sort` lists cause decisions whose cause no row carries, under the 2
   conditions above.
 - The previous counts are read from the `sort.json` a sort replaces.
