@@ -82,7 +82,8 @@ cubes:
         description: >-
           Students the region goals need scoring At or Above Benchmark, counted
           once per region, grade level and Benchmark window. DIBELS Benchmark
-          goals only.
+          goals only. A region whose school rows disagree on the count is left
+          out.
         sql: "{_max_region_students_needed}"
         type: sum
         multi_stage: true
@@ -100,7 +101,8 @@ cubes:
         description: >-
           Students with an IEP the region goals need scoring At or Above
           Benchmark, counted once per region, grade level and Benchmark window.
-          DIBELS Benchmark goals only.
+          DIBELS Benchmark goals only. A region whose school rows disagree on
+          the count is left out.
         sql: "{_max_region_students_needed_iep}"
         type: sum
         multi_stage: true
@@ -114,7 +116,8 @@ cubes:
         description: >-
           Multilingual learners the region goals need scoring At or Above
           Benchmark, counted once per region, grade level and Benchmark window.
-          DIBELS Benchmark goals only.
+          DIBELS Benchmark goals only. A region whose school rows disagree on
+          the count is left out.
         sql: "{_max_region_students_needed_mll}"
         type: sum
         multi_stage: true

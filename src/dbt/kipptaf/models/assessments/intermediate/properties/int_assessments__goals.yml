@@ -5,11 +5,12 @@ models:
       sets it at. state rows are the academic goals sheet's goals for a state
       test, matched on the state test code. internal rows are the same sheet's
       goals for an internal assessment subject, 1 row per module type, with the
-      DDI module goal rule applied. A high school goal set for every grade
-      covers grades 9 to 12, unless the sheet sets that grade's goal itself.
-      dibels rows are the DIBELS Benchmark goals sheet's counts of students
-      needed At or Above Benchmark, for a school and its region. Region values
-      repeat on every school row in the region.
+      DDI module goal rule applied. A goal the sheet sets for every grade covers
+      grades 9 to 12 only, unless the sheet sets that grade's goal itself; at a
+      school with no high school grades it matches no score. dibels rows are the
+      DIBELS Benchmark goals sheet's counts of students needed At or Above
+      Benchmark, for a school and its region. Region values repeat on every
+      school row in the region.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -36,7 +37,7 @@ models:
       - name: location_key
         description: >-
           The goal's school in the locations sheet. Set on dibels rows only.
-      - name: _dbt_source_project
+      - name: code_location
         description: >-
           District code location of the goal's school. Set on dibels rows only.
       - name: region
@@ -108,13 +109,13 @@ models:
       - name: region_students_needed_count_iep
         description: >-
           Students with an IEP the region's goal needs scoring At or Above
-          Benchmark, the same on every school row in the region. dibels rows
-          only.
+          Benchmark, the same on every school row in the region. Null when the
+          sheet's school rows disagree. dibels rows only.
       - name: region_students_needed_count_mll
         description: >-
           Multilingual learners the region's goal needs scoring At or Above
-          Benchmark, the same on every school row in the region. dibels rows
-          only.
+          Benchmark, the same on every school row in the region. Null when the
+          sheet's school rows disagree. dibels rows only.
 
 unit_tests:
   - name: unit_int_assessments__goals_applies_module_rule
@@ -402,7 +403,7 @@ unit_tests:
             goal_scope: dibels,
             school_id: 303,
             location_key: L1,
-            _dbt_source_project: kippnewark,
+            code_location: kippnewark,
             administration_period: BOY,
             school_students_needed_count: 30,
             school_students_needed_count_iep: 5,

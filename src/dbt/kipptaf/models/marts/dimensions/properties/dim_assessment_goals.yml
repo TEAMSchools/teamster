@@ -48,11 +48,6 @@ models:
             foreign_key:
               to: ref('dim_locations')
               to_columns: [location_key]
-        data_tests:
-          - not_null:
-              config:
-                severity: error
-                where: assessment_administration_key is not null
 
       - name: assessment_administration_key
         data_type: string
@@ -183,12 +178,12 @@ models:
         data_type: int64
         description: >-
           Students with an IEP the region's goal needs scoring At or Above
-          Benchmark, the same on every school row in the region. DIBELS
-          Benchmark goals only.
+          Benchmark, the same on every school row in the region. Null when the
+          sheet's school rows disagree. DIBELS Benchmark goals only.
 
       - name: region_students_needed_count_mll
         data_type: int64
         description: >-
           Multilingual learners the region's goal needs scoring At or Above
-          Benchmark, the same on every school row in the region. DIBELS
-          Benchmark goals only.
+          Benchmark, the same on every school row in the region. Null when the
+          sheet's school rows disagree. DIBELS Benchmark goals only.

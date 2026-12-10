@@ -77,6 +77,7 @@ with
             coalesce(rs.goal, ra.goal) as rule_goal,
             coalesce(rs.goal_offset, ra.goal_offset, 0) as rule_offset,
 
+            -- the DDI quarterly modules, held to the quarterly assessment goal
             if(
                 mt.module_type in ('QA', 'CRQ', 'MQQ'), g.qa_goal, null
             ) as quarterly_goal_for_module,
@@ -110,7 +111,7 @@ with
 
             l.powerschool_school_id as school_id,
             l.location_key,
-            l.dagster_code_location as _dbt_source_project,
+            l.dagster_code_location as code_location,
 
             r.region_all as region_students_needed_count,
             r.region_iep as region_students_needed_count_iep,
@@ -150,7 +151,7 @@ select
     qa_goal as quarterly_assessment_goal,
 
     cast(null as string) as location_key,
-    cast(null as string) as _dbt_source_project,
+    cast(null as string) as code_location,
     cast(null as string) as module_type,
     cast(null as string) as administration_period,
     cast(null as float64) as grade_goal_differentiated,
@@ -186,7 +187,7 @@ select
     qa_goal as quarterly_assessment_goal,
 
     cast(null as string) as location_key,
-    cast(null as string) as _dbt_source_project,
+    cast(null as string) as code_location,
 
     module_type,
 
@@ -232,7 +233,7 @@ select
     cast(null as float64) as quarterly_assessment_goal,
 
     location_key,
-    _dbt_source_project,
+    code_location,
 
     cast(null as string) as module_type,
 

@@ -44,7 +44,7 @@ select
                 "'Composite'",
                 "null",
                 "academic_year",
-                "_dbt_source_project",
+                "code_location",
                 "administration_period",
                 "null",
                 "null",
