@@ -67,9 +67,6 @@ from cube_validation.timetravel import utc_literal
 from google.api_core.exceptions import BadRequest, NotFound
 from google.auth.exceptions import RefreshError
 
-# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-
-
 FIXTURES = Path(__file__).parent / "fixtures"
 REAL_TABLEAU_SESSION = cli.tableau_session
 START = datetime(2026, 10, 22, 20, 30, tzinfo=timezone.utc)
@@ -5804,6 +5801,21 @@ def test_sort_files_a_decided_cell_whose_formulas_differ_as_formula(fakes, tmp_p
     (diff,) = after["applied"]["open_cells"]
     assert (diff["kind"], diff["matched_only"]) == ("formula", 2)
     assert _loaded_sort(tmp_path)["formulas_not_compared"] == {}
+
+
+def test_ask_owner_names_a_decision_left_out_to_re_confirm(fakes, tmp_path, capsys):
+    _miami_differs(fakes, tmp_path)
+    stale = {**_saved_fingerprints(tmp_path), "cube": "0" * 64}
+    path = _with_decision(stale, tmp_path, call="fix_cube")
+    assert cli.main(["reapply", str(path)]) == 0
+    _sorted_items(path, tmp_path)
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    out, err = capsys.readouterr()
+    assert "v: 1 decision to re-confirm, left out of the questions: miami-scope" in err
+    assert "re-confirm" not in out
 
 
 def _mixed_formula_item(fakes, tmp_path):

@@ -304,6 +304,7 @@ def _kinds(**fingerprints):
     ("decision", "diff", "now", "why"),
     [
         (_kinds(), FORMULA, NOW, ""),
+        (_kinds(kinds="all_rows_matched,not_all_rows_matched"), FORMULA, NOW, ""),
         # More cells of a kind it covered re-open nothing.
         (_kinds(), dataclasses.replace(FORMULA, counts={"differs": 90}), NOW, ""),
         (_kinds(kinds="all_rows_matched,not_all_rows_matched"), _checked(2), NOW, ""),
