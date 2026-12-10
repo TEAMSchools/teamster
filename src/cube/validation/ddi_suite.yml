@@ -1997,23 +1997,6 @@ decisions:
       dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
       explanation: 52acbccac9b3c2a0ac68952679ec03046e2965256713891eeef3f7d168b4d1bc
     answer: fix_cube
-  - id: ddi-114
-    comparison: pct_taken__assessments_over_time
-    formula: true
-    call: fix_dashboard
-    reason:
-      "Where rows match, the dashboard averages completion across school,
-      subject and replacement groups, while Cube pools assessments taken over
-      assigned. Owner, answering this formula on the earlier run's cells: Cube
-      is right: completion is pooled taken over assigned, not an average of
-      school and subject groups with groups under 75% hidden. Re-decided on the
-      new run's cells with that answer."
-    task: https://app.asana.com/0/0/1220348719767537
-    fingerprints:
-      cube: 11cc3cdd00795835a2b246a2befaf842b5c0b8bb8b6388d51706ef91396d3b5a
-      dashboard: 12892dfd5eb39545b7325e119050ce14daf905612c7e5456029b62ab45b148cd
-      matched_only: "77"
-      formula_cells: 73d833b61e7b1abe91d840a43d12cee5ee02a910ffd243ff84aeb4b1dddc10aa
   - id: ddi-115
     comparison: pct_students_at_level__dki_bars
     formula: true
@@ -3114,3 +3097,17 @@ decisions:
       cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
       dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
       explanation: 35356d9748988131d866523dbc515785d2746d8f448011e54bd1251a401be7ef
+  - id: ddi-173
+    comparison: pct_taken__assessments_over_time
+    formula: true
+    call: deliberate
+    reason:
+      "Where rows match, the 2 sides compute completion differently: the
+      redesigned sheet pools completed over possible student-assessment pairs
+      given on or before today across its groups, while Cube's pct_taken is
+      count_taken over count_assigned on its own rows. Cube's definition is the
+      intended one; the analyst accepts the difference."
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      formula_cells: aa93fe1db39bb8820d27abee9b5324d755ad4c2b2685ebac493a96dd1fb6281f
