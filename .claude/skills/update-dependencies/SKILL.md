@@ -11,10 +11,11 @@ description:
 # Update dependencies
 
 `.vscode/scripts/update-dependencies.sh` upgrades uv, trunk, the Cube npm
-packages, and each dbt project's packages, then commits and pushes one
-`chore: update dependencies` commit. The review below finds what those bumps
-deprecate or make redundant in our code. Mechanical fixes go on the same branch.
-For each larger one, the user picks in-session: fix it now or file an issue.
+packages, and each dbt project's packages in a new worktree, and leaves the
+changes uncommitted. This skill commits them, finds what the bumps deprecate or
+make redundant in our code, and opens the PR. Mechanical fixes go on the same
+branch. For each larger one, the user picks in-session: fix it now or file an
+issue.
 
 ## 1. Run the script
 
@@ -26,11 +27,11 @@ For each larger one, the user picks in-session: fix it now or file an issue.
   Every later command names `<wt>` explicitly (`git -C <wt>`, `<wt>/src/...`).
   Relying on the shell's working directory runs against `main` and reports a
   false clean.
-- Exit 1 at `git commit` with "nothing to commit" means nothing changed. Report
-  that, then remove the leftovers so tomorrow's run starts fresh:
+- If `git -C <wt> status --porcelain` is empty, nothing changed. Report that,
+  then remove the leftovers so tomorrow's run starts fresh:
   `git worktree remove <wt>` and `git branch -D <branch>`.
-- A pre-push trunk failure leaves the commit local and no upstream set. Fix the
-  lint finding, commit, then `git -C <wt> push -u origin <branch>`.
+- Otherwise commit the bumps on their own, so later fixes stay separate:
+  `git -C <wt> add -u && git -C <wt> commit -m "chore: update dependencies"`.
 
 ## 2. List what changed
 
@@ -104,9 +105,16 @@ Before each fix, read the nearest CLAUDE.md for the touched path. Verify with
 the root CLAUDE.md suite rule (`uv run pytest <touched tests>`,
 `uv run dbt build --select <model>+`).
 
-Then push and open the PR from `.github/pull_request_template.md`. In Summary,
-list the notable bumps and each fix. In Reviewer Notes, list each filed issue
-with its `Refs #N`. When nothing turned up, say which packages you checked.
+## 6. Push and open the PR
+
+1. `git -C <wt> push -u origin <branch>`. A pre-push trunk failure is usually a
+   linter that trunk just upgraded: fix the finding, commit, push again.
+2. Open the PR with `mcp__github__create_pull_request` from
+   `.github/pull_request_template.md`. In Summary, list the notable bumps and
+   each fix. In Reviewer Notes, list each filed issue with its `Refs #N`. When
+   nothing turned up, say which packages you checked.
+3. Then follow the root CLAUDE.md _Pull requests and CI_ steps for CI and
+   `claude-review`.
 
 ## Common mistakes
 

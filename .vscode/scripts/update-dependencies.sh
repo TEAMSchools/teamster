@@ -36,7 +36,8 @@ echo -e "\n\033[1;34m▶ uv sync\033[0m"
 uv sync
 
 echo -e "\n\033[1;34m▶ trunk upgrade\033[0m"
-trunk upgrade -y
+# trunk is not on PATH in task shells; use the repo's launcher
+"${REPO_ROOT}/.trunk/tools/trunk" upgrade -y
 
 echo -e "\n\033[1;34m▶ npm update (src/cube)\033[0m"
 npm --prefix src/cube update --save
@@ -66,12 +67,5 @@ for project in "${DBT_PROJECTS[@]}"; do
 	uv run dbt deps --upgrade "--project-dir=src/dbt/${project}"
 done
 
-# --- commit ---
-echo -e "\n\033[1;34m▶ Committing changes\033[0m"
-git add -u
-git commit -m "chore: update dependencies"
-
-echo -e "\n\033[1;34m▶ Pushing to origin\033[0m"
-git push -u origin "${BRANCH}"
-
-echo -e "\n\033[1;32m✔ All dependencies updated, committed, and pushed\033[0m"
+# commit, review, and PR are the update-dependencies skill's job
+echo -e "\n\033[1;32m✔ Dependencies updated, uncommitted, in ${WORKTREE}\033[0m"
