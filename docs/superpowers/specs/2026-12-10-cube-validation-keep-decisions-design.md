@@ -253,6 +253,10 @@ where the analyst sees it.
   the old rule, holding and not; the loader accepting every key an existing file
   uses.
 - Each validation file on the 2 test branches loads on this branch.
+- A new test loads every `src/cube/validation/*.yml` in the checkout. It passes
+  with no file there, and covers the DDI file once its PR merges to `main`,
+  which may happen before this work does. The DDI branch changes only
+  `src/cube/validation/`, so the 2 PRs do not conflict in either order.
 - Done when a re-run of the DDI validation file, unchanged, leaves every cause
   and formula decision standing. A second check uses the cached DDI run: the
   decisions at `ca637eda4b^` (before the re-decide), re-applied to a run after
