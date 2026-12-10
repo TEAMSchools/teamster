@@ -1026,8 +1026,9 @@ def measure_fingerprint(cfg: ViewConfig, comparison: Comparison, ex: Expand) -> 
     place of the formula. A query Cube compiles in stages (`WITH ...`) selects
     the measure as a column of its last stage, so there, and wherever the
     measure's item is not found, everything ahead of the outer FROM is
-    fingerprinted: the stages hold the formula, and with it the dims and
-    filters, so such a decision also re-opens when those change.
+    fingerprinted: the stages hold the formula, and with it the dims, the
+    filters and the viewer's school list, so such a decision also re-opens
+    when any of those change, a school added to the network included.
     """
     sql = ex.cube_sql(cell_query(cfg.view, comparison, {}), keep_limit=True)
     end = _outer_from(sql)
