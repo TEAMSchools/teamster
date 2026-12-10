@@ -1,5 +1,6 @@
 import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -429,6 +430,9 @@ def fakes(monkeypatch, tmp_path):
     monkeypatch.setenv("CUBE_REST_URL", "http://cube.test/cubejs-api/v1")
     monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
     monkeypatch.setenv("CUBE_VALIDATION_EMAIL", "analyst@example.org")
+    # The fakes' Cube stands in for production: production facts keep formula
+    # checks only from a Cube that may vouch for them (`verdicts.may_vouch`).
+    monkeypatch.setattr(cli.verdicts, "PRODUCTION_CUBE_HOST", "cube.test")
     return deps
 
 
@@ -7601,3 +7605,358 @@ def test_two_files_on_one_view_keep_their_state_apart_through_the_whole_cycle(
         name = table.rsplit(".", 1)[-1]
         assert name.startswith(tuple(f"{key}__" for key in keys))
         assert name.startswith(f"{labels['validation_file']}__")
+
+
+# --- --local-main ------------------------------------------------------------
+
+LOCAL_SOURCE = cli.local_main.Source(commit="c" * 40, tree="t" * 40)
+LOCAL_URL = "http://localhost:4999/cubejs-api/v1"
+EMAIL = "analyst@example.org"
+
+
+def _raise(exc):
+    def raiser(*args, **kwargs):
+        raise exc
+
+    return raiser
+
+
+def _help(command):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert cli.main([command, "--help"]) == 0
+    return out.getvalue()
+
+
+@pytest.fixture
+def fakes_local(fakes, monkeypatch, tmp_path):
+    """`fakes` with main's Cube source served locally, and no Cube Cloud
+    variables set: `made` lists each Cube client's arguments, `served` counts
+    servers started, and `up` is whether one is running."""
+    fakes.made = []
+    fakes.served = 0
+    fakes.up = False
+
+    def make(url, secret, email):
+        fakes.made.append((url, secret, email))
+        return fakes.cube
+
+    @contextlib.contextmanager
+    def serve(export_dir, source):
+        fakes.served += 1
+        fakes.up = True
+        try:
+            yield cli.local_main.LocalCube(LOCAL_URL, "s", source)
+        finally:
+            fakes.up = False
+
+    monkeypatch.setattr(cli, "make_cube", make)
+    monkeypatch.setattr(cli.local_main, "serve", serve)
+    monkeypatch.setattr(cli.local_main, "repo_root", lambda path: tmp_path)
+    monkeypatch.setattr(cli.local_main, "check_lockfile", lambda repo: None)
+    fakes.source = LOCAL_SOURCE
+    monkeypatch.setattr(cli.local_main, "main_source", lambda repo: fakes.source)
+
+    @contextlib.contextmanager
+    def export(repo, source, root):
+        yield tmp_path / "export"
+
+    monkeypatch.setattr(cli.local_main, "export", export)
+    monkeypatch.delenv("CUBE_REST_URL")
+    monkeypatch.delenv("CUBE_API_SECRET")
+    return fakes
+
+
+def test_compare_local_main_needs_no_cube_url_and_records_source(fakes_local, tmp_path):
+    assert cli.main(["compare", str(_file(tmp_path)), "--local-main"]) == 0
+    run = json.loads(_latest_run(tmp_path).read_text())
+    assert run["cube_host"] == "localhost:4999"
+    assert run["cube_source"] == LOCAL_SOURCE.to_json()
+
+
+def test_local_main_makes_cube_with_the_servers_url_and_secret(fakes_local):
+    assert cli.main(["members", "--local-main"]) == 0
+    assert fakes_local.made == [(LOCAL_URL, "s", EMAIL)]
+
+
+def test_members_local_main_records_the_local_host_and_source(fakes_local, tmp_path):
+    assert cli.main(["members", "--local-main"]) == 0
+    saved = json.loads((tmp_path / "cache" / "members.json").read_text())
+    assert saved["cube_host"] == "localhost:4999"
+    assert saved["cube_source"] == LOCAL_SOURCE.to_json()
+
+
+def test_local_main_refuses_before_serving_on_lockfile(fakes_local, monkeypatch):
+    monkeypatch.setattr(
+        cli.local_main,
+        "check_lockfile",
+        _raise(pipeline.Refusal("package-lock.json differs")),
+    )
+    assert cli.main(["members", "--local-main"]) == 1
+    assert fakes_local.served == 0
+
+
+def test_local_main_refuses_without_an_email_before_serving(
+    fakes_local, monkeypatch, capsys
+):
+    monkeypatch.delenv("CUBE_VALIDATION_EMAIL")
+    assert cli.main(["members", "--local-main"]) == 1
+    assert "--email" in capsys.readouterr().err
+    assert fakes_local.served == 0
+
+
+def test_every_cube_command_takes_local_main():
+    for cmd in ("members", "compare", "sort", "explain", "find-field"):
+        assert "--local-main" in _help(cmd)
+
+
+def test_without_local_main_nothing_is_served(fakes_local, monkeypatch):
+    monkeypatch.setenv("CUBE_REST_URL", "http://cube.test/cubejs-api/v1")
+    monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
+    assert cli.main(["members"]) == 0
+    assert fakes_local.served == 0
+    assert fakes_local.made == [
+        ("http://cube.test/cubejs-api/v1", "not-a-secret", EMAIL)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("command", "module", "name", "extra"),
+    [
+        ("members", "builder", "members", []),
+        ("compare", "compare", "compare", ["VIEW"]),
+        ("sort", "sort", "sort_run", ["VIEW"]),
+        (
+            "explain",
+            "explain",
+            "explain",
+            ["VIEW", "--comparison", "ada-region", "--bucket", "cube_only"],
+        ),
+        (
+            "find-field",
+            "find_field",
+            "find_field",
+            ["VIEW", "--measure", "avg_daily_attendance"],
+        ),
+    ],
+)
+def test_local_main_serves_for_the_whole_command_and_stops(
+    fakes_local, tmp_path, monkeypatch, command, module, name, extra
+):
+    seen = []
+
+    def work(*args, **kwargs):
+        seen.append(fakes_local.up)
+        return [] if module == "builder" else None
+
+    monkeypatch.setattr(getattr(cli, module), name, work)
+    argv = [str(_file(tmp_path)) if a == "VIEW" else a for a in extra]
+
+    cli.main([command, *argv, "--local-main"])
+
+    assert seen == [True]
+    assert fakes_local.served == 1
+    assert not fakes_local.up
+
+
+def test_compare_local_main_of_mains_tree_may_write_verdicts(
+    fakes_local, tmp_path, capsys
+):
+    assert cli.main(["compare", str(_file(tmp_path)), "--local-main"]) == 0
+    assert "verdicts left as they are" not in capsys.readouterr().err
+
+
+def _verdicts_file(tmp_path):
+    return tmp_path / "verdicts" / "v.json"
+
+
+def test_compare_local_main_records_a_new_tree_of_main_with_nothing_to_compare(
+    fakes_local, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="u" * 40)
+    fakes_local.bq.ran.clear()
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Composing run.json again to record the Cube it was checked against" in out
+    assert not _compared(fakes_local.bq)
+    run = json.loads(_latest_run(tmp_path).read_text())
+    assert run["cube_source"] == fakes_local.source.to_json()
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).is_file()
+
+
+def test_compare_local_main_of_the_same_tree_composes_nothing_again(
+    fakes_local, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    # A new commit to main that left src/cube alone serves the same model.
+    fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="t" * 40)
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Composing run.json again" not in out
+    assert compare.ALL_CURRENT in out
+
+
+WHOLE = [
+    {
+        "id": "whole",
+        "comparison": "ada-region",
+        "call": "deliberate",
+        "reason": "The dashboard keeps rows the fact drops.",
+    }
+]
+
+
+def _sort_json(tmp_path):
+    return _latest_run(tmp_path).parent / "sort.json"
+
+
+def test_sort_of_a_local_main_run_against_another_cube_refuses(
+    fakes_local, tmp_path, capsys, monkeypatch
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    run_before = _latest_run(tmp_path).read_text()
+    # A hand-started local Cube, its model unknown.
+    monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4000/cubejs-api/v1")
+    monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
+    capsys.readouterr()
+
+    assert cli.main(["sort", str(path), "--no-trace"]) == 1
+
+    err = capsys.readouterr().err
+    assert "refused" in err and "rerun sort with --local-main" in err
+    assert not _sort_json(tmp_path).exists()
+    assert _latest_run(tmp_path).read_text() == run_before
+
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, WHOLE))]) == 1
+    assert not _verdicts_file(tmp_path).exists()
+
+
+def test_sort_local_main_of_another_tree_refuses(fakes_local, tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    served = fakes_local.served
+    # Main moved on between compare and sort.
+    fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="u" * 40)
+    capsys.readouterr()
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 1
+
+    assert "rerun sort with --local-main" in capsys.readouterr().err
+    assert not _sort_json(tmp_path).exists()
+    # Refused right after the fetch: no server started for it.
+    assert fakes_local.served == served
+
+
+def test_a_command_reads_mains_fingerprint_once_and_never_the_last_ones(
+    fakes_local, tmp_path, monkeypatch
+):
+    fetched = []
+
+    def main_tree(repo):
+        fetched.append(repo)
+        return LOCAL_SOURCE.tree
+
+    monkeypatch.setattr(cli.local_main, "main_tree", main_tree)
+    path = _file(tmp_path)
+
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    # Compare took main's from its own session's fetch.
+    assert fetched == []
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    # Sort read it again before writing, after its Cube queries.
+    assert fetched == [tmp_path]
+
+    assert cli.main(["reapply", str(path)]) == 0
+    assert cli.main(["reapply", str(path)]) == 0
+    # Read again for each command: main may have moved between them.
+    assert fetched == [tmp_path] * 3
+
+
+def test_a_sort_that_main_moved_during_leaves_the_verdicts(
+    fakes_local, tmp_path, monkeypatch, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    capsys.readouterr()
+    # The session fetched main's tree; it moves while the sort queries Cube.
+    monkeypatch.setattr(cli.local_main, "main_tree", lambda repo: "u" * 40)
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+
+    err = capsys.readouterr().err
+    assert "verdicts left as they are: main's src/cube changed" in err
+    assert not _verdicts_file(tmp_path).exists()
+
+
+def test_sort_local_main_of_the_runs_tree_writes_verdicts(
+    fakes_local, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    capsys.readouterr()
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).is_file()
+    assert json.loads(_sort_json(tmp_path).read_text())["sorted_on"] == {
+        "cube_host": "localhost:4999",
+        "tree": LOCAL_SOURCE.tree,
+    }
+    _verdicts_file(tmp_path).unlink()
+
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, WHOLE))]) == 0
+
+    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    assert {m["verdict"] for m in members.values()} == {"pass"}
+
+
+@pytest.mark.parametrize(
+    ("sorted_on", "why"),
+    [
+        # An older validator's sort, which recorded no Cube.
+        (None, "the sort records no Cube it queried; sort again with --local-main"),
+        ({"cube_host": "localhost:4000", "tree": None}, "rerun sort with --local-main"),
+        (
+            {"cube_host": "localhost:4999", "tree": "u" * 40},
+            "rerun sort with --local-main",
+        ),
+    ],
+)
+def test_a_local_run_sorted_on_another_cube_leaves_the_verdicts(
+    fakes_local, tmp_path, capsys, sorted_on, why
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    before = _verdicts_file(tmp_path).read_text()
+    sorted_ = _sort_json(tmp_path)
+    loaded = json.loads(sorted_.read_text())
+    if sorted_on is None:
+        del loaded["sorted_on"]
+    else:
+        loaded["sorted_on"] = sorted_on
+    sorted_.write_text(json.dumps(loaded))
+    capsys.readouterr()
+
+    assert cli.main(["reapply", str(path)]) == 0
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, WHOLE))]) == 0
+
+    err = capsys.readouterr().err
+    # Both reapply and decide said why.
+    assert err.count("verdicts left as they are:") == 2 and err.count(why) == 2
+    # Left as they are, not marked stale.
+    assert _verdicts_file(tmp_path).read_text() == before

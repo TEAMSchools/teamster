@@ -1,8 +1,14 @@
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
-from cube_validation import pipeline
+# trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+from cube_validation import decisions, pipeline
 from cube_validation.config import Comparison
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.cube_client import sort_school_filters
 from cube_validation.reconcile import Group
 
 
@@ -194,3 +200,45 @@ def test_dashboard_rows_keep_their_sql_beside_the_scoped_rows():
         "(COALESCE(CAST(future AS STRING) IN ('no'), FALSE) AND TRUE) DESC, "
         "__reduce_by DESC) = 1"
     )
+
+
+def test_cell_sql_drops_cubes_default_limit(monkeypatch):
+    class FakeCube:
+        def compiled(self, query):
+            return pipeline.Compiled("SELECT 1 LIMIT 10000", [], [])
+
+    monkeypatch.setattr(pipeline, "refuse_unless_safe", lambda *a, **k: None)
+    cfg = SimpleNamespace(fact="m.fct", also_facts=[])
+    ex = pipeline.Expand(cfg, FakeCube(), set(), None)
+
+    assert pipeline._cube_sql(cfg, FakeCube(), {}, set()) == "SELECT 1"
+    assert ex.cube_sql({"cell": 1}) == "SELECT 1"
+    assert ex.cube_sql({"row": 1}) == "SELECT 1"
+
+
+def test_cube_fingerprint_unchanged_by_limit_drop(monkeypatch):
+    cell = "SELECT c FROM m.fct WHERE s IN ('X') LIMIT 10000"
+
+    class FakeCube:
+        def compiled(self, query):
+            return pipeline.Compiled(cell, [], [])
+
+    monkeypatch.setattr(pipeline, "refuse_unless_safe", lambda *a, **k: None)
+    monkeypatch.setattr(pipeline, "sheet_query", lambda *a, **k: "SELECT d")
+    monkeypatch.setattr(
+        pipeline, "checked_as_of", lambda sql, ts, wh: SimpleNamespace(sql=sql)
+    )
+    cfg = SimpleNamespace(fact="m.fct", also_facts=[], view="v")
+    comparison = Comparison(id="c", measure="m", dims=[], rows=None)
+    build = SimpleNamespace(
+        start=datetime(2026, 1, 1, tzinfo=UTC), end=datetime(2026, 1, 2, tzinfo=UTC)
+    )
+    ex = pipeline.Expand(cfg, FakeCube(), set(), None)
+
+    got = pipeline.expanded_fingerprints(cfg, comparison, ex, build)["cube"]
+
+    # The hash of the cell SQL as Cube compiles it, limit kept.
+    assert got == decisions.sql_fingerprint(sort_school_filters(cell))
+    # What `compare` runs has no limit.
+    run = ex.cube_sql(pipeline.cell_query("v", comparison, {}))
+    assert "LIMIT" not in run

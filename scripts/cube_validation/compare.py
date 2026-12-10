@@ -94,6 +94,15 @@ def _skip_keys(skips: Iterable[Skip]) -> list[tuple[str, str]]:
     ]
 
 
+def _served(cube_host: str, cube_source: dict | None) -> tuple[str, str]:
+    """What a run was checked against, as verdicts read it: the tree of a
+    local server of main's src/cube, else the host. A local server's port and
+    main's commit change on every run without changing the model served."""
+    if cube_source:
+        return ("tree", cube_source["tree"])
+    return ("host", cube_host)
+
+
 def _say_skips(skips: list[Skip]) -> None:
     for s in skips:
         print(f"Skipping {s.comparison}: {s.why.rstrip('.')}.")
@@ -350,7 +359,7 @@ def _plan_one(
     rows, unmatched_sql, students_sql = None, None, None
     shared: list[str] = []
     if comparison.rows is not None:
-        cube_at = at(cube_sql(row_query(cfg.view, comparison), rows=True), build.end)
+        cube_at = at(cube_sql(row_query(cfg.view, comparison)), build.end)
         dash_at = at(dashboard_rows_sql(cfg, comparison), build.start)
         cube_tables |= cube_at.tables
         live |= cube_at.live | dash_at.live
@@ -781,6 +790,7 @@ def compare(
     cache_root: Path,
     tbl: tableau.Tableau,
     cube_host: str = "",
+    cube_source: dict | None = None,
     resume: bool = False,
     restart: bool = False,
     clock: Callable[[], datetime] = utcnow,
@@ -867,6 +877,7 @@ def compare(
             results_dir,
             cube=cube,
             cube_host=cube_host,
+            cube_source=cube_source,
             totals=_say_caveats(comparisons, skips),
             cache_root=cache_root,
             **kwargs,
@@ -935,6 +946,16 @@ def compare(
                 print(
                     "Composing run.json again to record the comparisons skipped. "
                     "Nothing is compared."
+                )
+            elif _served(
+                (last or {}).get("cube_host", ""), (last or {}).get("cube_source")
+            ) != _served(cube_host, cube_source):
+                # `stale_comparisons` just checked every result against this
+                # Cube; without this, a run of an older tree of main's
+                # src/cube keeps refusing its verdicts.
+                print(
+                    "Composing run.json again to record the Cube it was checked "
+                    "against. Nothing is compared."
                 )
             else:
                 _say_caveats(comparisons, skips)

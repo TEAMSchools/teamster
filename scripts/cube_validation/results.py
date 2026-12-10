@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import checkpoints, coverage, decisions, latest, reconcile, report, sort
 from .bq import Warehouse
@@ -42,6 +42,10 @@ from .pipeline import (
 from .rebuild import reshape_text
 from .reconcile import CellDiff, Gap, Group
 from .report import MeasureResult, RunResult
+
+if TYPE_CHECKING:
+    # `formula` imports this module.
+    from .formula import Check
 
 # How a run result names each Cube scope operator.
 _SCOPE_WORDS = {"equals": "in", "notEquals": "not in", **SQL_COMPARE}
@@ -484,6 +488,7 @@ def compose_run(
     *,
     cube: Cube,
     cube_host: str,
+    cube_source: dict | None = None,
     totals: list[str],
     cache_root: Path,
     build: Build,
@@ -493,6 +498,8 @@ def compose_run(
     compared: Iterable[str] = (),
     echo: bool = True,
     recomposing: RunResult | None = None,
+    formula_checks: dict[str, Check] | None = None,
+    save: bool = True,
 ) -> RunResult:
     """Compose, print and save `run.json` in `folder` from every confirmed
     comparison's latest result, in config order; `build` and `cost` are the
@@ -504,7 +511,8 @@ def compose_run(
     only when it checked that very result. `echo` False saves without
     printing. `recomposing` is the saved run composed again, whose recorded
     `also_facts` the new one keeps, unrecorded ones included; else they are
-    `cfg`'s.
+    `cfg`'s. `formula_checks`, by comparison, stand in for the kept ones, and
+    `save` False composes the run in memory only, writing nothing.
 
     Raises:
         Refusal: Two decisions claim one item (`decisions.apply`).
@@ -522,11 +530,26 @@ def compose_run(
     gaps, gaps_unknown = _gaps(comparisons)
     skipped = list(skipped)
     now = set(compared)
+    also_facts = (
+        recomposing.also_facts if recomposing is not None else list(cfg.also_facts)
+    )
     checks = {
         cid: cells
         for cid, held in results.items()
-        if (cells := _formula_cells(held)) is not None
+        if (
+            cells := vouched_formula_cells(
+                held,
+                fact=cfg.fact,
+                also_facts=also_facts,
+                cube_host=cube_host,
+                cube_source=cube_source,
+            )
+        )
+        is not None
     }
+    for cid, check in (formula_checks or {}).items():
+        if cid in results and check.fingerprint == results[cid].fingerprint:
+            checks[cid] = set(check.formula)
     cell_diffs, formula_cells = _cell_diffs(
         cfg,
         comparisons,
@@ -554,10 +577,9 @@ def compose_run(
         key=cfg.key,
         moment=build,
         cube_host=cube_host,
+        cube_source=cube_source,
         fact=cfg.fact,
-        also_facts=(
-            recomposing.also_facts if recomposing is not None else list(cfg.also_facts)
-        ),
+        also_facts=also_facts,
         measures=_unvalidated(
             _measures(
                 comparisons,
@@ -606,6 +628,8 @@ def compose_run(
         missing=left_out,
         skipped=[dataclasses.asdict(s) for s in skipped],
     )
+    if not save:
+        return result
     text = report.render_local(result) + "\n" + _extra_sections(sides.cells)
     if echo:
         print(text)
@@ -617,20 +641,51 @@ def compose_run(
     return result
 
 
-def _formula_cells(held: latest.Latest) -> set[tuple[str, str]] | None:
-    """The cells the result's formula check files as formula, or None when it
-    has no check of that very result, read as `sort` reads it to reuse it
-    (`sort.stored_check`): a check that cannot be read counts as none."""
+def vouched_formula_cells(
+    held: latest.Latest,
+    *,
+    fact: str,
+    also_facts: list[str] | None,
+    cube_host: str,
+    cube_source: dict | None,
+) -> set[tuple[str, str]] | None:
+    """The cells the result's formula check files as formula in a run of
+    `fact` and `also_facts` against `cube_host` and `cube_source`, or None
+    when it has no check of that very result (`sort.stored_check`: a check
+    that cannot be read counts as none), or the Cube it was computed on may
+    not vouch for that run (`verdicts.may_vouch`; a check that records none,
+    kept before checks recorded theirs, may not)."""
+    from . import verdicts
+
     check = sort.stored_check(held)
-    return None if check is None else set(check.formula)
+    if check is None:
+        return None
+    on = held.data["formula_check"].get("computed_on")
+    if not verdicts.may_vouch(
+        on,
+        fact=fact,
+        also_facts=also_facts,
+        cube_host=cube_host,
+        cube_source=cube_source,
+    ):
+        return None
+    return set(check.formula)
 
 
 def recompose(
-    cfg: ViewConfig, cache_root: Path, run: RunResult, run_json: Path, *, cube: Cube
+    cfg: ViewConfig,
+    cache_root: Path,
+    run: RunResult,
+    run_json: Path,
+    *,
+    cube: Cube,
+    formula_checks: dict[str, Check] | None = None,
+    save: bool = True,
 ) -> RunResult:
     """Compose the saved run again from the same latest results, quietly.
 
-    For a formula check just kept beside them: the run keeps its moment,
+    For a formula check just kept beside them, or given (`formula_checks`,
+    with `save` False to compose in memory only): the run keeps its moment,
     host, recorded `also_facts`, caveats, cost and skips, and compares
     nothing.
 
@@ -654,6 +709,7 @@ def recompose(
         results_dir,
         cube=cube,
         cube_host=run.cube_host,
+        cube_source=run.cube_source,
         totals=run.totals,
         cache_root=cache_root,
         build=run.moment,
@@ -663,6 +719,8 @@ def recompose(
         compared=(),
         echo=False,
         recomposing=run,
+        formula_checks=formula_checks,
+        save=save,
     )
 
 
@@ -713,10 +771,13 @@ def _run_json(result: RunResult) -> str:
     """`run.json`'s text. A cell difference's `matched_only` is left out at 0,
     so a run no formula check filed a cell in saves as it did before the
     check; `_cell_diff` reads it back as 0. `key` is left out when it is the
-    view, which `_run_from_json` reads back."""
+    view, and `cube_source` when None (a run against a deployed Cube), which
+    `_run_from_json` reads back."""
     data = dataclasses.asdict(result)
     if data["key"] == data["view"]:
         del data["key"]
+    if data["cube_source"] is None:
+        del data["cube_source"]
     applied = data["applied"]
     for diff in [*applied["open_cells"], *(d for _, d in applied["quiet_cells"])]:
         if not diff["matched_only"]:
@@ -790,6 +851,7 @@ def _run_from_json(data: dict) -> RunResult:
         cell_sql=data.get("cell_sql", {}),
         cell_sql_usd=data.get("cell_sql_usd", {}),
         cube_host=data.get("cube_host", ""),
+        cube_source=data.get("cube_source"),
         fact=data.get("fact", ""),
         also_facts=data.get("also_facts"),
         moments={k: Build.from_json(v) for k, v in data.get("moments", {}).items()},

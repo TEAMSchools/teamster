@@ -133,9 +133,57 @@ A verdict is a pass or fail for a Cube member. `sort`, `decide`,
 `src/cube/validation/verdicts/<key>.json`, beside the validation file. Commit it
 with the decisions. It holds member names, comparison ids and the decision calls
 only, never rows. It is written only from a production run, against production
-Cube and the production marts. A trial build or a local Cube neither writes it
-nor changes it. A validation file whose last run predates verdict files needs a
-fresh production `compare` and `sort` before its verdicts can be written.
+Cube and the production marts, or from a `--local-main` run (below) while
+`main`'s `src/cube` is unchanged. The `sort` must run on the same Cube as the
+`compare`, or verdicts are left as they are. A `sort` of a run of the production
+marts on any Cube but production Cube or a `--local-main` one of `main`'s
+`src/cube` (the run's own tree, for a `--local-main` run) leaves `run.json` as
+it is and keeps no formula check, and a compose files only the formula checks
+such a Cube computed. Verdicts are left as they are while `run.json` files cells
+from a formula check run on a `src/cube` main no longer has. One `sort`, against
+production Cube or with `--local-main`, drops such a check and runs it again on
+its own Cube; `sort --comparison` does so only for the comparisons it names. If
+a `compare` stopped before composing its run, the reason says to `compare`
+again, then sort. A trial build neither writes it nor changes it. A validation
+file whose last run predates verdict files needs a fresh production `compare`
+and `sort` before its verdicts can be written.
+
+### Running without Cube Cloud
+
+`members`, `compare`, `sort`, `explain` and `find-field` take `--local-main`
+(`rebuild-sheet` never talks to Cube). The command fetches origin main, and
+refuses unless the main checkout's `src/cube/package-lock.json` matches main's
+and its `node_modules` was installed from it (run `npm ci` in `src/cube` when it
+says so). It exports `origin/main`'s `src/cube` into a new folder in the
+validator cache, and runs that checkout's own `cubejs-server` there on a free
+port with login checks on, never through `npx`. The server takes no Cube setting
+from your shell, nor `NODE_OPTIONS` or `NODE_PATH`, only the validator's. The
+command uses it, then stops it and deletes the folder when it ends, also when it
+is stopped with SIGTERM or SIGHUP. A folder or server log a stopped command
+leaves behind is removed by a later `--local-main` command once it is a day old.
+It needs neither `CUBE_REST_URL` nor `CUBE_API_SECRET`. BigQuery auth is the
+machine's Application Default Credentials, and Claude's runner still goes
+through the pytest secrets fixture, for Tableau. BigQuery spend is priced and
+capped as before. Rollups are never built, so a query Cube would answer from a
+pre-aggregation is refused.
+
+Runs and `members.json` record `cube_source` (`commit` and `tree`). `tree` is a
+fingerprint of the files under `src/cube` the server may read: everything but
+`validation/`, `mcp/`, and `*.test.js`, `*.live.js` and `*.md` outside `model/`,
+so merging a validation file leaves it as it is. Every file in `model/` counts,
+though Cube compiles only its `.js`, `.yml`, `.yaml`, `.jinja` and `.py` files:
+a file Cube may come to read never escapes the fingerprint. Verdicts are written
+from a local run only while its `tree` equals `origin/main`'s, fetched once per
+command (a `--local-main` command uses its own fetch), and again just before
+`sort` writes, since a long sort can outlast it. Otherwise the reason is printed
+and verdicts are left as they are. After `main`'s `src/cube` changes,
+`compare --local-main` records the new tree even when no comparison needs
+comparing again. `sort` of a local run refuses unless it runs with
+`--local-main` too, on the same tree, since it queries Cube again; it refuses
+before starting the server. `asana_sync.py --members` applies the same rule.
+
+Not checked: that Cube Cloud deployed the validated commit. That is a follow-up
+to #6701, for when Cube Cloud access returns.
 
 A comparison passes when every difference is explained and accepted, or fixed on
 the dashboard. It fails on any difference still open, any that needs a fix to
@@ -355,8 +403,8 @@ Some work costs nothing:
 
 - Work that already ran is reused, not paid for again. `sort` keeps finished
   explanations in `sort-progress.json`, a formula check that ran is kept while
-  its result stands, and a plain `compare` runs only the comparisons that are
-  new or changed.
+  its result stands and reused by a `sort` on the same Cube, and a plain
+  `compare` runs only the comparisons that are new or changed.
 - `find-field`, `read-sheet`, `decide`, `reapply`, `ask-owner`,
   `record-answers`, and `describe` run no BigQuery query.
 

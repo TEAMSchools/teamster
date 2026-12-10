@@ -1020,7 +1020,7 @@ class _Ex:
     """`pipeline.Expand` over a toy Cube: `AVG(score_c)` from `cube_t` by the
     query's dims, under its equals filters, expanded as of a moment."""
 
-    def cube_sql(self, query, rows=False):
+    def cube_sql(self, query):
         dims = [m.split(".", 1)[1] for m in query["dimensions"]]
         where = " AND ".join(
             f"`c`.{f['member'].split('.', 1)[1]} = {pipeline.lit(f['values'][0])}"
@@ -1192,10 +1192,11 @@ class _JoinEx:
     def __init__(self, **kw):
         self.__dict__.update(kw)
 
-    def cube_sql(self, query, rows=False):
+    def cube_sql(self, query):
         members = [m.split(".", 1)[1] for m in query["dimensions"]]
         select = [f"{_MEMBER[m]} `v__{m}`" for m in members]
-        if rows:
+        # A row query (`pipeline.row_query`) is the ungrouped one.
+        if query.get("ungrouped"):
             return f"SELECT {', '.join(select)} FROM  m.fct_s  AS `scores`\n{_JOINS}"
         where = " AND ".join(
             f"{_MEMBER[f['member'].split('.', 1)[1]]} = {pipeline.lit(f['values'][0])}"
@@ -1238,7 +1239,7 @@ def _joined_sides(cfg, comparison, shared) -> pipeline.RowSides:
     """The row SQL `compare` reconciles over the toy DDI, pinned as
     `pipeline.row_sides` pins it; the dashboard's rows read `shared`."""
     ex = _JoinEx()
-    cube = ex.at(ex.cube_sql(pipeline.row_query("v", comparison), rows=True), BUILD.end)
+    cube = ex.at(ex.cube_sql(pipeline.row_query("v", comparison)), BUILD.end)
     return pipeline.RowSides(
         cube=cube,
         dashboard=AsOf(pipeline.dashboard_rows_sql(cfg, comparison), shared,
@@ -1260,7 +1261,7 @@ def _joined_cells(
     _save(duck, cfg, sides)
     ex = ex or _JoinEx()
     grain = formula.fact_grain(
-        ex.cube_sql(pipeline.row_query("v", comparison), rows=True),
+        ex.cube_sql(pipeline.row_query("v", comparison)),
         "v",
         [p.cube for p in comparison.rows.grain],
         [cfg.fact],
@@ -1353,7 +1354,7 @@ def test_cube_side_through_joins_reads_each_table_at_one_moment(duck):
 
 def _joined_grain(comparison=JOINED, cfg=JOINED_CFG):
     return formula.fact_grain(
-        _JoinEx().cube_sql(pipeline.row_query("v", comparison), rows=True),
+        _JoinEx().cube_sql(pipeline.row_query("v", comparison)),
         "v",
         [p.cube for p in comparison.rows.grain],
         [cfg.fact, *cfg.also_facts],
@@ -1668,13 +1669,17 @@ FILED_CFG = replace(CFG, comparisons=[FILED])
 
 
 def _checked(fingerprint="fp1"):
-    """A formula check of the result `_keep_result` keeps, filing its cell."""
-    return formula.Check(
-        "mastery",
-        fingerprint,
-        formula=[("{}", "abbreviation=X")],
-        lines=["{} abbreviation=X: dashboard 0.7, Cube 0.4 on matched rows"],
-    ).to_json()
+    """A formula check of the result `_keep_result` keeps, filing its cell,
+    computed on the Cube `_compose` records."""
+    return {
+        **formula.Check(
+            "mastery",
+            fingerprint,
+            formula=[("{}", "abbreviation=X")],
+            lines=["{} abbreviation=X: dashboard 0.7, Cube 0.4 on matched rows"],
+        ).to_json(),
+        "computed_on": {"cube_host": "h", "tree": None},
+    }
 
 
 class _MeasureCube:
@@ -1765,6 +1770,56 @@ def test_compose_ignores_a_check_of_another_result(tmp_path):
     # A run with no check that counts saves exactly as before the check.
     assert run_json.read_text() == plain_json.read_text()
     assert "matched_only" not in plain_json.read_text()
+
+
+def test_compose_ignores_a_check_that_records_no_cube(tmp_path):
+    # As a check kept before checks recorded their Cube.
+    legacy = {k: v for k, v in _checked().items() if k != "computed_on"}
+    run, run_json = _compose(tmp_path / "b", _keep_result(tmp_path / "b", legacy))
+    _, plain_json = _compose(tmp_path / "a", _keep_result(tmp_path / "a"))
+
+    [diff] = run.applied.open_cells
+    assert diff.kind == "cells"
+    assert run_json.read_text() == plain_json.read_text()
+
+
+@pytest.mark.parametrize(
+    ("on", "filed"),
+    [
+        ({"cube_host": "localhost:4000", "tree": None}, False),
+        ({"cube_host": "localhost:4123", "tree": "t" * 40}, True),
+    ],
+)
+def test_compose_of_production_facts_files_only_a_check_that_may_vouch(
+    tmp_path, monkeypatch, on, filed
+):
+    prod = replace(FILED_CFG, fact="kipptaf_marts.fct")
+    monkeypatch.setattr("cube_validation.verdicts.PRODUCTION_CUBE_HOST", "prod")
+    cache = tmp_path / "cache"
+    held = latest.folder(cache / "v", prod.fact)
+    _keep_result(cache, {**_checked(), "computed_on": on})
+    # `_keep_result` keeps it under CFG's dataset; move it under prod's.
+    held.parent.mkdir(parents=True, exist_ok=True)
+    (latest.folder(cache / "v", CFG.fact)).rename(held)
+    for path in held.glob("*.json"):
+        path.write_text(path.read_text().replace('"m.fct"', '"kipptaf_marts.fct"'))
+
+    run = results.compose_run(
+        prod,
+        [FILED],
+        held,
+        cube=_MeasureCube(),
+        cube_host="prod",
+        totals=[],
+        cache_root=cache,
+        build=BUILD,
+        folder=report.run_dir(cache, "v", BUILD),
+        cost=0.0,
+        echo=False,
+    )
+
+    [diff] = run.applied.open_cells
+    assert (diff.kind == "formula") is filed
 
 
 # The run.json of the result `_keep_two_cells` keeps with no formula check,
@@ -1873,6 +1928,30 @@ def test_recompose_keeps_the_runs_recorded_also_facts(tmp_path, recorded):
     assert json.loads(run_json.read_text())["also_facts"] == recorded
 
 
+def test_recompose_keeps_the_runs_cube_source(tmp_path):
+    # A local run of main's Cube source: `verdicts` vouches for it only while
+    # the recorded tree is main's, so a recompose must not drop it.
+    source = {"commit": "c" * 40, "tree": "t" * 40}
+    cache = tmp_path / "cache"
+    held = _keep_result(cache)
+    run, run_json = _compose(cache, held)
+    data = json.loads(run_json.read_text())
+    data["cube_source"] = source
+    run_json.write_text(json.dumps(data))
+    latest.add_formula_check(held, "mastery", _checked())
+
+    again = results.recompose(
+        FILED_CFG,
+        cache,
+        replace(run, cube_source=source),
+        run_json,
+        cube=_MeasureCube(),
+    )
+
+    assert again.cube_source == source
+    assert json.loads(run_json.read_text())["cube_source"] == source
+
+
 # --- planning and running the check in `sort` ---------------------------------
 
 PLANNED = replace(SIDE, confirmed=True, decimals=2)
@@ -1892,8 +1971,8 @@ class _RowsEx(_Ex):
 
     lea = "`c`.lea"
 
-    def cube_sql(self, query, rows=False):
-        if not rows:
+    def cube_sql(self, query):
+        if not query.get("ungrouped"):
             return super().cube_sql(query)
         columns = [m.split(".", 1)[1] for m in query["dimensions"]]
         select = ", ".join(
@@ -2070,7 +2149,7 @@ def test_plan_refuses_a_join_that_repeats_fact_rows_a_measure_hides(duck, monkey
 
 
 def test_plan_says_cube_refused_when_cube_refuses_its_sql(duck, offline, monkeypatch):
-    def refused(query, rows=False):
+    def refused(query):
         raise CubeRefusal("the compiled query reads another fact")
 
     monkeypatch.setattr(offline, "cube_sql", refused)
@@ -2083,7 +2162,7 @@ def test_plan_says_cube_refused_when_cube_refuses_its_sql(duck, offline, monkeyp
 def test_plan_says_unbuilt_on_an_error_no_reason_names(
     duck, offline, monkeypatch, capsys
 ):
-    def broken(query, rows=False):
+    def broken(query):
         raise RuntimeError("a bug in the SQL builder")
 
     monkeypatch.setattr(offline, "cube_sql", broken)
