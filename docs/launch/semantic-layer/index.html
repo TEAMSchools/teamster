@@ -951,9 +951,9 @@
           <ol class="flow-steps" id="flow-steps"></ol>
         </div>
         <p class="flow-note">
-          Progress is tracked per domain. <b>Verified</b> = Cube is checked
+          Progress is tracked per domain. <b>Verified</b> = Cube is validated
           against every dashboard in the domain. A <b>validated</b> metric
-          passed that check: where its number differs from the dashboard, the
+          passed the check against its dashboard: where its number differs, the
           difference is explained.
         </p>
       </div>
@@ -1644,7 +1644,7 @@
           .join("");
         const STEP_NOTE = {
           "Building in Cube": "1+ metric on a Cube view",
-          Verified: "Checked against its dashboards",
+          Verified: "Validated against its dashboards",
           Launched: "Staff use it through Claude",
         };
         $("#flow-steps").innerHTML = STEPS.map((s, i) => {

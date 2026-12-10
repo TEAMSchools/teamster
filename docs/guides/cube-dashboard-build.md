@@ -456,9 +456,9 @@ Layer" looks like this:
 - An open row takes the tag `needs-data` or `needs-cube` from the work above it.
 - A ticked row is "ready": every Cube member it names is live. The status page
   counts these as "ready in Cube".
-- A row tagged `validated` matches the dashboard: the committed verdicts pass
-  every member it names. The status page shows a ready metric with this tag as
-  "Ready and validated", and shows no validated state for a dimension.
+- A row tagged `validated` passed validation: the committed verdicts pass every
+  member it names. The status page shows a ready metric with this tag as "Ready
+  and validated", and shows no validated state for a dimension.
 
 ## Items shared across dashboards
 
