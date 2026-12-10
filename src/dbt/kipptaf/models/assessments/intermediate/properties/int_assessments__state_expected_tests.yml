@@ -19,8 +19,10 @@ models:
       and GEO01 are owed by students in the matching course on the window's
       first day. SOC08, the Florida civics EOC, is owed by grade 7 students in a
       Social Studies course, since Miami files civics under Social Studies.
-      ELAGP and MATGP (NJGPA) are owed by grade 11, and by grade 12 students
-      with no proficient NJGPA score in that subject before the window.
+      ELAGP and MATGP (NJGPA) in Spring are owed by grade 11. In Fall they are
+      owed by grade 12 students with no proficient NJGPA score in that subject
+      before the window. These NJGPA windows follow the scores and still await
+      the state testing owner's confirmation.
 
       A student owes every window of a test their rule covers, so FAST PM1, PM2
       and PM3 each get a row.
@@ -256,10 +258,12 @@ unit_tests:
     expect:
       rows: []
 
-  - name: test_njgpa_grade12_only_if_not_passed
+  - name: test_njgpa_spring_grade11_fall_grade12_unpassed
     description: >-
-      A grade 12 student with a proficient MATGP score before the window owes no
-      MATGP. A grade 12 student without one owes it.
+      Spring NJGPA is owed by grade 11 and Fall NJGPA by grade 12 students with
+      no earlier proficient score in that subject. A grade 11 student owes
+      Spring and not Fall. A grade 12 student without a pass owes Fall and not
+      Spring. A grade 12 student with an earlier pass owes neither.
     model: int_assessments__state_expected_tests
     given:
       - input: ref("int_assessments__state_scores")
@@ -274,36 +278,39 @@ unit_tests:
             test_date: 2026-03-17
             student_number: 900
             is_proficient: true
+          - { <<: *gp, administration_period: Fall, test_date: 2025-10-07 }
           - {
               <<: *gp,
               academic_year: 2024,
               test_date: 2025-03-12,
-              student_number: 101,
+              student_number: 102,
               is_proficient: true,
             }
           - {
               <<: *gp,
               academic_year: 2024,
               test_date: 2025-03-12,
-              student_number: 102,
+              student_number: 103,
               is_proficient: false,
             }
       - input: ref("int_students__student_enrollments")
         rows:
-          - &stint12
+          - &stintgp
             _dbt_source_project: kippnewark
             region: Newark
             student_number: 101
             academic_year: 2025
-            grade_level: 12
+            grade_level: 11
             entrydate: 2025-09-02
             last_enrolled_date: 2026-06-15
-          - { <<: *stint12, student_number: 102 }
+          - { <<: *stintgp, student_number: 102, grade_level: 12 }
+          - { <<: *stintgp, student_number: 103, grade_level: 12 }
       - input: ref("int_students__course_enrollments")
         rows: []
     expect:
       rows:
-        - { student_number: 102, academic_year: 2025, module_code: MATGP }
+        - { student_number: 101, administration_period: Spring }
+        - { student_number: 103, administration_period: Fall }
 
   - name: test_fast_every_window
     description: >-

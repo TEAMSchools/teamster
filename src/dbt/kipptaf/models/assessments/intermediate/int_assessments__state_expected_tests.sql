@@ -160,11 +160,16 @@ with
                 -- SOC08 (FL civics EOC): grade 7 in a Social Studies course
                 when c.module_code = 'SOC08'
                 then c.grade_level = 7 and coalesce(f.is_in_social_studies, false)
-                -- NJGPA: grade 11, and grade 12 until they pass that subject
-                when c.module_code in ('ELAGP', 'MATGP')
-                then
-                    c.grade_level = 11
-                    or (c.grade_level = 12 and not c.has_prior_njgpa_pass)
+                -- NJGPA Spring: the grade 11 sitting
+                when
+                    c.module_code in ('ELAGP', 'MATGP')
+                    and c.administration_period = 'Spring'
+                then c.grade_level = 11
+                -- NJGPA Fall: the grade 12 retake, until they pass that subject
+                when
+                    c.module_code in ('ELAGP', 'MATGP')
+                    and c.administration_period = 'Fall'
+                then c.grade_level = 12 and not c.has_prior_njgpa_pass
                 else false
             end as is_owed,
         from candidates as c
