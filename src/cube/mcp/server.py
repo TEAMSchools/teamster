@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.14"
 # dependencies = [
 #   "mcp>=2.0",
 #   "httpx>=0.27",
@@ -342,7 +342,7 @@ def _is_null_or_zero(value: Any) -> bool:
         return True
     try:
         return float(value) == 0
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
 
 
@@ -429,7 +429,7 @@ def _read_meta_cache(
         try:
             cached = json.loads(cache_path.read_text(encoding="utf-8"))
             expires_at = int(cached.get("expires_at", 0))
-        except (json.JSONDecodeError, TypeError, ValueError):
+        except json.JSONDecodeError, TypeError, ValueError:
             # Corrupt cache file — drop it so subsequent runs don't keep failing.
             cache_path.unlink(missing_ok=True)
         else:

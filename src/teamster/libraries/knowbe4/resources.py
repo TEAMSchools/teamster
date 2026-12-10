@@ -1,3 +1,4 @@
+import builtins
 import time
 
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
@@ -74,7 +75,7 @@ class KnowBe4Resource(ConfigurableResource):
     def get(self, resource: str, id: int | None = None, **kwargs) -> Response:
         return self._request(method="GET", resource=resource, id=id, **kwargs)
 
-    def list(self, resource: str, **kwargs) -> list[dict]:
+    def list(self, resource: str, **kwargs) -> builtins.list[dict]:
         params = {"per_page": self.page_size} | kwargs.get("params", {})
 
         all_data = []
