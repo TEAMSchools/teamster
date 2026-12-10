@@ -24,7 +24,7 @@ MAX_VIEW_DEPTH = 12
 # keeps the inlined form, and with it the fingerprints decisions were made on.
 INLINE_MAX_CHARS = 524_288
 # A hoisted view's CTE name; no dbt model's CTE starts with it.
-_CTE_PREFIX = "__as_of__"
+CTE_PREFIX = "__as_of__"
 
 # A word after a table that starts the next clause, not an alias.
 NOT_ALIAS = (
@@ -275,7 +275,7 @@ def _rewrite(sql: str, ts: datetime, catalog: Catalog, *, hoist: bool) -> AsOf:
                         pin_clock(catalog.view_sql_as_of(ds, name, ts), ts), depth + 1
                     )
                     return f"{prefix}({body}){_as(alias)}"
-                cte = f"{_CTE_PREFIX}{ds}__{name}"
+                cte = f"{CTE_PREFIX}{ds}__{name}"
                 if cte not in ctes:
                     body = rewrite(
                         pin_clock(catalog.view_sql_as_of(ds, name, ts), ts), depth + 1
@@ -299,7 +299,7 @@ def _rewrite(sql: str, ts: datetime, catalog: Catalog, *, hoist: bool) -> AsOf:
 
     rewritten = rewrite(pin_clock(sql, ts), 0)
     if ctes:
-        rewritten = _with(ctes, rewritten)
+        rewritten = with_ctes(ctes, rewritten)
 
     if left := _CLOCK.search(rewritten):
         raise ValueError(f"unpinned clock function left in SQL: {left[0]!r}")
@@ -311,9 +311,10 @@ def _rewrite(sql: str, ts: datetime, catalog: Catalog, *, hoist: bool) -> AsOf:
     )
 
 
-def _with(ctes: dict[str, str], sql: str) -> str:
+def with_ctes(ctes: dict[str, str], sql: str) -> str:
     """`sql` with `ctes` ahead of it: in its own `WITH` clause when it opens
     with one, since BigQuery takes one `WITH` per query."""
+    # `formula._entries` parses this layout back; keep the two in step.
     hoisted = ",\n".join(f"`{name}` AS (\n{body}\n)" for name, body in ctes.items())
     if head := _WITH_HEAD.match(sql):
         return f"{sql[: head.end()].strip()} {hoisted},\n{sql[head.end() :]}"

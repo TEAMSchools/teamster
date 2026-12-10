@@ -14,7 +14,7 @@ spend profiling: invoke the `cube-ops` skill.
 ```text
 src/cube/
   cube.js                   # Auth, group resolution, sql-user gating
-  package.json              # Cube server + bigquery driver + googleapis
+  package.json              # Cube server dependencies
   .env.example              # Hook-blocked for Claude — but its local values are
                             # documented verbatim in docs/guides/cube.md, so read
                             # them there instead of asking the user to paste

@@ -10,6 +10,11 @@ models:
       Monday, and otherwise the later stint.
     config:
       schema: extracts
+      # Builds outside its folder's dataset, so it carries its own list. Checked
+      # by scripts/check_view_authorizations.py.
+      grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_students'}, ] if
+        target.name == 'prod' else [] }}
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

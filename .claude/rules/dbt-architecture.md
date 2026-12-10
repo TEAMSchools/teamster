@@ -22,7 +22,7 @@ Data flows from source to consumer through these layers. Each layer has 1 job.
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
 | `stg_`        | 1 source table: rename, cast, filter soft-deletes, dedup source duplicates, unpivot a source that arrives wide, decode or correct a value from its own row | `<source>/staging/`      |
 | Source `int_` | Logic within 1 source system                                                                                                                               | `<source>/intermediate/` |
-| Domain `int_` | Cross-source business entities and identity resolution                                                                                                     | Domain folders (A11)     |
+| Domain `int_` | Cross-source business entities, identity resolution, and conforming 2 source systems' values to 1 shared set                                               | Domain folders (A11)     |
 | Marts         | `dim_`, `fct_`, `bridge_`: the core every consumer reads                                                                                                   | `marts/`                 |
 | `rpt_`        | Thin shaping of marts for 1 tool, including that tool's pivots                                                                                             | `extracts/<tool>/`       |
 
@@ -134,7 +134,9 @@ adding a sibling.
 
 Intermediates and marts stay long: 1 row per fact at its natural grain. A pivot
 to a wide layout for 1 tool lives inside that tool's `rpt_`. An `int_` pivot is
-fine when its output grain is reused.
+fine when its output grain is reused. A goals dimension may carry a fixed list
+(goal levels, raw and adjusted variants) as columns; see _Grain_ in
+`.claude/rules/dbt-marts.md`.
 
 - Why: long data serves every consumer; a wide layout serves 1.
 - Good: a fact with 1 row per student, test, and subject.

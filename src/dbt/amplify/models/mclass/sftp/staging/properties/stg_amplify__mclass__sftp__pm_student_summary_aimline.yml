@@ -12,19 +12,18 @@ models:
       - dbt_utils.unique_combination_of_columns:
           description: >-
             Amplify mCLASS filed more than one aimline row under one student ID
-            for the same probe, day and grade, usually 2 children sharing an
-            account. The kipptaf aimline intermediate ignores every colliding
-            aimline row, so the probe carries no aimline goal or status. Fix it
-            in mCLASS by moving the result to the right student.
+            for the same probe and grade, usually 2 children sharing an account.
+            The kipptaf copy of this model drops every colliding row, so the
+            probe carries no aimline goal or status. Fix it in mCLASS by moving
+            the result to the right student.
           arguments:
             combination_of_columns:
               - student_primary_id
               - school_year
               - pm_period
               - measure
-              - probe_number
-              - device_date
               - assessment_grade
+              - probe_number
           config:
             severity: warn
     columns:
@@ -32,8 +31,8 @@ models:
         data_type: int64
         description: Student primary identifier (student number).
         data_tests:
-          # gate: the kipptaf aimline intermediate ignores colliding rows,
-          # which would hide a whole file of null ids
+          # gate: the kipptaf staging model drops colliding rows, which would
+          # hide a whole file of null ids
           - not_null:
               config:
                 severity: error

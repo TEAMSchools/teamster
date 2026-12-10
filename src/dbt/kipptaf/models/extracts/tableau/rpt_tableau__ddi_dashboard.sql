@@ -194,8 +194,9 @@ with
             -- 0 when no rule adds an offset, so goal + offset is the raw goal
             coalesce(mgs.goal_offset, mga.goal_offset, 0) as module_goal_offset,
 
-            -- T&L's QA goals apply to QA modules and to CRQ modules
-            r.module_type in ('QA', 'CRQ') as is_qa_goal_module,
+            -- T&L's QA goals apply to QA, CRQ and MQQ modules, in the grades
+            -- where T&L sets one
+            r.module_type in ('QA', 'CRQ', 'MQQ') as is_qa_goal_module,
         from responses as r
         left join
             {{ ref("int_extracts__student_enrollments_subjects") }} as sf

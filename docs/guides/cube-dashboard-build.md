@@ -28,8 +28,10 @@ guide covers the validator in depth.
 ## Where the work shows up
 
 - GitHub: each dashboard has a hub issue and a validate issue. Under the hub
-  sits 1 work issue per planned PR. Under the validate issue sits 1 wave issue
-  per group of sheets, and under each wave its owner review issue.
+  sits 1 work issue per planned PR. Under the validate issue sit at most 2 wave
+  issues, "comparable now" and "after builds", and under each wave its owner
+  review issues. A dashboard whose sheets are all of one kind has no wave
+  issues, and its owner reviews sit under the validate issue.
 - Asana: the dashboard's task in "Data Marts + Semantic Layer" holds the synced
   task of each issue and PR, plus 1 row per measure or dimension.
 - Git: the validation files in `src/cube/validation/`, 1 per Cube view the
@@ -44,17 +46,17 @@ under 10 reads `<10`.
 
 ## The process at a glance
 
-| Step                           | What Claude does                                                                                                                        | What you decide or approve                                                      | What it creates or changes                                                                                     |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 1. Kickoff                     | Finds the dashboard's Asana task and any open hub or validate issue, and drafts the missing ones                                        | The issue drafts                                                                | The hub and validate issues, and their Asana tasks under the dashboard task                                    |
-| 2. Inventory and duplicates    | Lists every field the workbook uses, has a fresh reviewer check the list, matches each field to Cube, and searches Cube for look-alikes | Each disagreement in the inventory, and each duplicate verdict                  | Working files in `~/.cache/cube-validation/<slug>/`, never in git                                              |
-| 3. Sheet map                   | Maps each published sheet to the Cube view it reads, its validation file and its state                                                  | Each sheet marked `needs a decision`                                            | A table for the hub issue                                                                                      |
-| 4. Plan                        | Sorts the missing pieces into tiers, adopts open issues and PRs, splits the rest into work issues, and groups the sheets into waves     | The whole plan: tiers, work issues with owners and due dates, waves, Asana rows | Work issues under the hub, wave issues under the validate issue, the hub body, and rows under work issue tasks |
-| 5. Build                       | Opens 1 PR per work issue, dbt before Cube, checks each piece against a local Cube, and checks it again in production after it merges   | Each PR before it opens                                                         | PRs that close their work issues, and comparisons and verdicts on the dashboard's validation branch            |
-| 6. Sweep                       | Lists every issue and PR tied to the hub and validate issues, and proposes a parent for each Asana task that has none                   | The placements and blocked-by links                                             | Asana parents and blocked-by links                                                                             |
-| 7. Validate a wave             | Runs a production `compare` and `sort`, explains each difference with you, drafts decisions, and drafts the owner review                | Each explanation, each batch of decisions, and the owner review draft           | Explanations and decisions in the validation file, and an owner review issue under the wave issue              |
-| 8. Verdicts and the Asana sync | Commits the verdicts with the decisions, and refreshes the member list from production Cube                                             | You merge the validation work, then preview and apply the sync                  | Rows ticked done and tagged `validated` in Asana                                                               |
-| 9. Close-out and finish        | Proposes completing finished tasks, updates the sheet map, reports waves ready to run, and records the result                           | Each completion, and the final result on the dashboard task                     | Completed Asana tasks, an updated hub, and a closed validate issue                                             |
+| Step                           | What Claude does                                                                                                                        | What you decide or approve                                                      | What it creates or changes                                                                                          |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1. Kickoff                     | Finds the dashboard's Asana task and any open hub or validate issue, and drafts the missing ones                                        | The issue drafts                                                                | The hub and validate issues, and their Asana tasks under the dashboard task                                         |
+| 2. Inventory and duplicates    | Lists every field the workbook uses, has a fresh reviewer check the list, matches each field to Cube, and searches Cube for look-alikes | Each disagreement in the inventory, and each duplicate verdict                  | Working files in `~/.cache/cube-validation/<slug>/`, never in git                                                   |
+| 3. Sheet map                   | Maps each published sheet to the Cube view it reads, its validation file and its state                                                  | Each sheet marked `needs a decision`                                            | A table for the hub issue                                                                                           |
+| 4. Plan                        | Sorts the missing pieces into tiers, adopts open issues and PRs, splits the rest into work issues, and groups the sheets into waves     | The whole plan: tiers, work issues with owners and due dates, waves, Asana rows | Work issues under the hub, wave issues under the validate issue, the hub body, and rows under work issue tasks      |
+| 5. Build                       | Opens 1 PR per work issue, dbt before Cube, checks each piece against a local Cube, and checks it again in production after it merges   | Each PR before it opens                                                         | PRs that close their work issues, and comparisons and verdicts on the dashboard's validation branch                 |
+| 6. Sweep                       | Lists every issue and PR tied to the hub and validate issues, and proposes a parent for each Asana task that has none                   | The placements and blocked-by links                                             | Asana parents and blocked-by links                                                                                  |
+| 7. Validate a wave             | Runs a production `compare` and `sort`, explains each difference with you, drafts decisions, and drafts the owner review                | Each explanation, each batch of decisions, and the owner review draft           | Explanations and decisions in the validation file, and an owner review issue under the wave (or the validate issue) |
+| 8. Verdicts and the Asana sync | Commits the verdicts with the decisions, and refreshes the member list from production Cube                                             | You merge the validation work, then preview and apply the sync                  | Rows ticked done and tagged `validated` in Asana                                                                    |
+| 9. Close-out and finish        | Proposes completing finished tasks, updates the sheet map, reports wave 2 groups ready to run, and records the result                   | Each completion, and the final result on the dashboard task                     | Completed Asana tasks, an updated hub, and a closed validate issue                                                  |
 
 ## 2 checks: build check and validation
 
@@ -175,9 +177,11 @@ Then Claude:
   it ships;
 - plans a build that several dashboards need once (see
   [Items shared across dashboards](#items-shared-across-dashboards));
-- groups the sheet map's rows into waves. A wave is 1 validation file and the
-  sheets with the same blockers. Wave 1 is usually the `comparable now` sheets,
-  and it runs before any build.
+- splits the sheet map's rows into at most 2 waves, across every view. Wave 1,
+  "comparable now", holds every sheet Cube can already answer and runs before
+  any build. Wave 2, "after builds", holds every blocked sheet, grouped by
+  blocker; each group runs once its blockers close. A dashboard whose sheets are
+  all of one kind gets no wave issues: the validate issue holds its sheets.
 
 What you approve: the hub draft. Claude posts nothing until you approve. The
 draft holds:
@@ -187,7 +191,7 @@ draft holds:
 - your decisions;
 - the plan by tier;
 - the work issues, with owners and due dates;
-- the wave issues;
+- the wave issues, if any;
 - the Asana changes.
 
 After you approve, Claude:
@@ -235,8 +239,8 @@ merges and production has built it, Claude validates the piece:
 2. It commits the updated verdict file on the dashboard's validation branch.
 3. It updates the PR description with the production result.
 
-That run writes verdicts for the piece's members right away. The waves still
-validate whole sheets.
+That run writes verdicts for the piece's members right away. Validation still
+checks whole sheets.
 
 A PR or issue that no work issue covers says `Refs #<hub>`. Claude keeps its
 branch unlinked from the hub, since a linked branch closes the hub when its PR
@@ -269,7 +273,7 @@ for any task that has none.
 | Work issue                            | Its home hub's task, which can be another dashboard's hub |
 | A PR that closes or refs a work issue | That work issue's task                                    |
 | Wave issue                            | The validate task                                         |
-| Owner review issue                    | Its wave issue's task                                     |
+| Owner review issue                    | Its parent's task: a wave, or the validate issue          |
 | Cross-dashboard epic                  | None: it stays at the top of TEAMster                     |
 | Anything else                         | The hub task or the validate task                         |
 
@@ -285,9 +289,9 @@ runs [close-out](#close-out-and-finish).
 
 ## Validate a wave
 
-A wave runs once its blockers are closed. Wave 1 usually runs before any build,
-and close-out reports when each later wave is ready. The work goes on the
-dashboard's validation branch.
+Wave 1 (or, with no wave issues, every sheet) runs before any build. Wave 2 runs
+1 group at a time: close-out reports each group whose blockers have closed. The
+work goes on the dashboard's validation branch.
 
 Claude runs [the validator's steps](cube-validation.md#the-steps) with you:
 
@@ -304,7 +308,8 @@ Claude runs [the validator's steps](cube-validation.md#the-steps) with you:
    Claude commits and pushes, then prints the issue body for you to read.
 6. It posts the owner review,
    `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`, as a sub-issue of
-   the wave issue, with `Refs #<validate>`.
+   the wave issue (or the validate issue, when there are no waves), with
+   `Refs #<validate>`.
 7. The owner answers in their own session by saying "walk me through issue #N".
    See [the owner's side](cube-validation.md#the-owners-side).
 8. You tell Claude to "pick up the answers on #N" and name the owner's comment.
@@ -316,9 +321,9 @@ differs on purpose, and its PR also says `Refs #<validate>`.
 
 Runbook step 9 of the
 [`cube-validation` skill](https://github.com/TEAMSchools/teamster/blob/main/.claude/skills/cube-validation/SKILL.md)
-says when each owner review, wave and validate issue closes. A wave with no
-owner questions closes when every comparison in it passes or is settled by a
-decision.
+says when each owner review, wave and validate issue closes. A wave closes when
+every comparison in it passes or is settled by a decision and its owner reviews
+are closed.
 
 Commands that need Tableau or Cube credentials run through a short test file
 that Claude writes in the main checkout and deletes. You do not run them.
@@ -368,13 +373,14 @@ Claude:
 4. relays each row that is "Not live yet". A row merged on `main` but not in
    production means the Cube Cloud deploy is behind or failed;
 5. drafts the sheet map edit: a `blocked by` row turns `comparable now` when no
-   other blocker is left. It reports each wave whose blockers are all closed;
+   other blocker is left. It reports each wave 2 group whose blockers are all
+   closed;
 6. reports the dashboard ready to finish when every work issue task under the
    hub is complete.
 
-To finish, Claude runs each remaining wave as its blockers close. The dashboard
-is recreated in Cube when every row bound for Cube is ticked done and tagged
-`validated`. A row bound for Cube is any row that is not deferred and not
+To finish, Claude runs each remaining wave 2 group as its blockers close. The
+dashboard is recreated in Cube when every row bound for Cube is ticked done and
+tagged `validated`. A row bound for Cube is any row that is not deferred and not
 staying in Tableau. When the validate issue closes, Claude records the result on
 the dashboard's Asana task after you approve.
 
@@ -382,13 +388,18 @@ What you approve: each completion, each hub edit, and the final result.
 
 ## What you will see in GitHub
 
-| Issue        | Title                                                                           | Parent             |
-| ------------ | ------------------------------------------------------------------------------- | ------------------ |
-| Hub          | `feat(cube): build <dashboard> in Cube`                                         | None               |
-| Validate     | `test(cube): validate <dashboard> in Cube`                                      | None               |
-| Work issue   | `feat(dbt): <what> · <table or view>` or `feat(cube): <what> · <table or view>` | The hub            |
-| Wave         | `Validate <dashboard> in Cube: wave <N>, <view short name>: <sheet group>`      | The validate issue |
-| Owner review | `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`                       | Its wave issue     |
+| Issue        | Title                                                                           | Parent                                                        |
+| ------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Hub          | `feat(cube): build <dashboard> in Cube`                                         | None                                                          |
+| Validate     | `test(cube): validate <dashboard> in Cube`                                      | None                                                          |
+| Work issue   | `feat(dbt): <what> · <table or view>` or `feat(cube): <what> · <table or view>` | The hub                                                       |
+| Wave 1       | `Validate <dashboard> in Cube: wave 1, comparable now`                          | The validate issue                                            |
+| Wave 2       | `Validate <dashboard> in Cube: wave 2, after builds`                            | The validate issue                                            |
+| Owner review | `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`                       | Its wave issue, or the validate issue when there are no waves |
+
+A dashboard gets both waves only when it has sheets Cube can answer now and
+sheets that wait on a build. Otherwise it gets none, and the validate issue
+lists its sheets.
 
 They nest as GitHub sub-issues:
 
@@ -397,9 +408,9 @@ They nest as GitHub sub-issues:
 ├── #D  feat(dbt): <what> · <table>
 └── #C  feat(cube): <what> · <view>
 #V  test(cube): validate <dashboard> in Cube
-├── #W1 Validate <dashboard> in Cube: wave 1, <view short name>: <sheets>
+├── #W1 Validate <dashboard> in Cube: wave 1, comparable now
 │   └── #O  Validate <dashboard> in Cube: owner review <YYYY-MM-DD>
-└── #W2 Validate <dashboard> in Cube: wave 2, <view short name>: <sheets>
+└── #W2 Validate <dashboard> in Cube: wave 2, after builds
 ```
 
 A work issue that already has another GitHub parent stays there. See
@@ -410,7 +421,7 @@ Each body links back with 1 of these lines:
 - A work issue: `Refs #<hub>`.
 - A planned PR: `Closes #<work issue>`.
 - An unplanned PR or issue for the build: `Refs #<hub>`.
-- A wave issue: 1 `Blocked by #<work issue>` line per blocker.
+- Wave 2: 1 `Blocked by #<work issue>` line per blocker.
 - An owner review, a fix issue from validation, or the `describe` PR:
   `Refs #<validate>`.
 
@@ -430,18 +441,18 @@ Layer" looks like this:
 │   │   └── <row>                                  tag: dimension
 │   └── #R | <PR title>                            an unplanned PR that refs #H
 ├── #V | test(cube): validate <dashboard> in Cube  validate
-│   ├── #W | Validate <dashboard> in Cube: wave 1, …   blocked by its work issues
+│   ├── #W1 | Validate <dashboard> in Cube: wave 1, comparable now
 │   │   └── #O | Validate <dashboard> in Cube: owner review <date>
+│   ├── #W2 | Validate <dashboard> in Cube: wave 2, after builds   blocked by its work issues
 │   └── #F | <fix issue title>                     an issue that refs #V
-├── Already in Cube
-│   └── <row>
+├── <row>                                          Cube already has it: ticked
 └── <deferred row>
 ```
 
 - A row is 1 measure or dimension the dashboard needs. It sits under the work
   issue task whose PR ships it, and it stays there when the PR opens.
-- "Already in Cube" holds the rows Cube already has. A deferred row sits
-  directly under the dashboard task and is not planned.
+- A row Cube already has sits directly under the dashboard task, ticked. So does
+  a deferred row, which is not planned.
 - An open row takes the tag `needs-data` or `needs-cube` from the work above it.
 - A ticked row is "ready": every Cube member it names is live. The status page
   counts these as "ready in Cube".
@@ -455,9 +466,9 @@ An Asana task has 1 parent, and so does a GitHub issue. So each shared item has
 1 home, and every other dashboard points to it.
 
 - A shared row: there is 1 row per Cube member. It sits under the work issue
-  task that builds it, or under "Already in Cube" on the first dashboard that
-  needed it. Its `Used by:` line names every dashboard it serves, and the sync
-  and the status page count it for each one.
+  task that builds it, or, when Cube already has it, directly under the first
+  dashboard that needed it. Its `Used by:` line names every dashboard it serves,
+  and the sync and the status page count it for each one.
 - A shared work issue: its task sits under the hub task of the dashboard due
   first. Each other dashboard's plan lists it by reference. The sweep links each
   of their waiting wave tasks to it as blocked by it, after you approve.

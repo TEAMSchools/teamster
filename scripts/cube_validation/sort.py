@@ -1593,6 +1593,7 @@ def sort_run(
     comparisons: list[str] | None = None,
     now: datetime | None = None,
     ticker: Ticker | None = None,
+    sorted_on: dict | None = None,
 ) -> list[Suggestion]:
     """Sort each open item of the view's latest run into a pile and print them.
 
@@ -1605,7 +1606,9 @@ def sort_run(
     the batch is still written, as it is when an explanation cannot run.
     Prints `batch_lines`. Writes every item to `sort.json` beside that run's
     `run.json`, with the run's moment, decisions fingerprint and open items
-    (see `checked_sort`), each explained row group marked by the cause
+    (see `checked_sort`) and `sorted_on`, the Cube `cube` is: `{cube_host,
+    tree}`, the tree None for a deployed Cube (`verdicts.sorted_elsewhere`
+    reads it), each explained row group marked by the cause
     decisions that decide it (`mark_decided`): it stays in the local cache,
     and its stubs and causes carry real values and exact counts.
 
@@ -1628,12 +1631,17 @@ def sort_run(
     recomputed on the rows both sides matched. Its queries (`formula.Job`)
     are dry-run and priced with the explanations, so one cap refusal comes
     before either runs. A check is kept beside its comparison's latest result
-    (`latest.add_formula_check`) and reused while that result stands, unless
-    it is of an older `formula.CHECK_VERSION`: that one runs again, and if it
-    then cannot run, its kept verdicts stand. A
-    cell still differing there joins the comparison's formula item once the
-    run is composed again (`results.recompose`). Outside `comparisons`, a
-    kept check is reused as it is and a comparison with none is not checked.
+    (`latest.add_formula_check`), tagged `computed_on` with `sorted_on`, and
+    reused while that result stands by a sort on the same Cube
+    (`same_cube`), unless it is of an older `formula.CHECK_VERSION`: that one
+    runs again, and if it then cannot run, its kept verdicts stand. A check
+    of another Cube, or none, is never reused. A cell still differing there
+    joins the comparison's formula item once the run is composed again
+    (`results.recompose`). Outside `comparisons`, a kept check is reused as
+    it is and a comparison with none is not checked. A sort on a Cube that
+    may not vouch for the run (`verdicts.sort_may_keep`) keeps no check and
+    composes the run again in memory only, for its own output: `run.json`
+    is left as it is.
     A check that cannot run, for any reason, never refuses the sort or makes
     the comparison stale: its cells stay with coverage, and the cell set's
     evidence says why (`formula.label`), as does `sort.json` under
@@ -1670,8 +1678,15 @@ def sort_run(
             # The trace's paid work is kept: the batch is still written.
             return f"not checked: {exc}"
 
-    from . import explain, formula
+    from . import explain, formula, verdicts
 
+    # A later write reads run.json and a later sort reuses a kept check, so
+    # a Cube that may not vouch for the run leaves neither.
+    keep = verdicts.sort_may_keep(run, sorted_on)
+    if keep:
+        run = _drop_unstanding_checks(
+            cfg, run, run_json, cache_root, cube, sorted_on, wanted
+        )
     ticker = ticker or Ticker(utcnow, utcnow())
     prepared = trace.Prepared()
     with wh.budget(max_usd):
@@ -1706,7 +1721,7 @@ def sort_run(
             )
         checks, jobs, usd = _formula_jobs(
             cfg, run, run_json, cache_root, stale, wanted,
-            wh=wh, cube=cube, prepared=prepared,
+            wh=wh, cube=cube, prepared=prepared, sorted_on=sorted_on,
         )  # fmt: skip
         if explanations is None and usd:
             wh.refuse_past_caps(usd)
@@ -1736,7 +1751,7 @@ def sort_run(
         )
         run = _run_formula_jobs(
             cfg, run, run_json, cache_root, checks, jobs, wh=wh, cube=cube,
-            ticker=ticker,
+            ticker=ticker, sorted_on=sorted_on, keep=keep,
         )  # fmt: skip
         traced = (
             trace.trace_run(
@@ -1790,6 +1805,9 @@ def sort_run(
                 "formulas_not_compared": unchecked,
                 # The masking rule its posted lines were written under.
                 "posted_version": POSTED_VERSION,
+                # The Cube its queries and the formula check's recompose went
+                # to; verdicts are written only when it may vouch for the run.
+                "sorted_on": sorted_on,
             },
             indent=1,
         ),
@@ -1805,6 +1823,58 @@ def sort_run(
     print("\n".join(batch_lines(run, shown)))
     print(f"Saved {out}")
     return found
+
+
+def _drop_unstanding_checks(
+    cfg: ViewConfig,
+    run: RunResult,
+    run_json: Path,
+    cache_root: Path,
+    cube: Cube,
+    sorted_on: dict | None,
+    wanted: set[str] | None = None,
+) -> RunResult:
+    """Drop each kept formula check that no longer stands for a sort of the
+    run on `sorted_on` (`verdicts.stands_for_sort`), and compose the run again
+    without the cells it filed, so the formula check plans them and runs
+    again on this sort's Cube. Composing compiles only, no query bills.
+
+    With `wanted` (`--comparison`), only those comparisons' checks: this sort
+    runs no other check, so any other is left for the next sort that covers
+    it, and the verdict write refuses until then
+    (`verdicts.formula_checked_elsewhere`).
+
+    Returns:
+        The run, composed again when a dropped check had filed a cell; else
+        as given. When composing refuses or fails (the error printed), the
+        run is kept, and the next compose drops the cells.
+    """
+    from . import verdicts
+
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
+    dropped = {
+        cid
+        for cid, held in latest.read_all(results_dir, cfg.fact).items()
+        if (not wanted or cid in wanted)
+        and isinstance(data := held.data.get("formula_check"), dict)
+        and not verdicts.stands_for_sort(run, data.get("computed_on"), sorted_on)
+        and latest.drop_formula_check(results_dir, cid)
+    }
+    if not any(
+        c.get("comparison") in dropped and _checked_cell(c) for c in run.diff_cells
+    ):
+        return run
+    print(
+        f"Formula check of {', '.join(sorted(dropped))}: dropped a kept check of "
+        "a Cube this sort may not stand on; it runs again."
+    )
+    try:
+        return results.recompose(cfg, cache_root, run, run_json, cube=cube)
+    except pipeline.Refusal as exc:
+        print(f"Formula check: its dropped cells are still filed: {exc}.")
+    except Exception as exc:  # noqa: BLE001 - the next compose drops them
+        print(f"Formula check: its dropped cells are still filed: {exc!r}")
+    return run
 
 
 def stored_check(held: latest.Latest) -> Check | None:
@@ -1825,6 +1895,28 @@ def stored_check(held: latest.Latest) -> Check | None:
         return None
 
 
+def same_cube(a: dict | None, b: dict | None) -> bool:
+    """Whether 2 recorded Cubes (`{cube_host, tree}`, as `sorted_on`) are one.
+
+    A tree names a local server of that `src/cube`, whatever port it took; a
+    host without one names a deployed Cube. An unrecorded Cube is no Cube.
+    """
+    if not (isinstance(a, dict) and isinstance(b, dict)):
+        return False
+    if a.get("tree") or b.get("tree"):
+        return a.get("tree") == b.get("tree")
+    return bool(a.get("cube_host")) and a.get("cube_host") == b.get("cube_host")
+
+
+def reusable_check(held: latest.Latest, sorted_on: dict | None) -> Check | None:
+    """The kept check of `held` (`stored_check`) when it was computed on the
+    Cube this sort queries (`same_cube`): a check of another Cube, or one
+    kept before checks recorded theirs, decides nothing for this one."""
+    data = held.data.get("formula_check")
+    on = data.get("computed_on") if isinstance(data, dict) else None
+    return stored_check(held) if same_cube(on, sorted_on) else None
+
+
 def _formula_jobs(
     cfg: ViewConfig,
     run: RunResult,
@@ -1836,12 +1928,14 @@ def _formula_jobs(
     wh: Warehouse,
     cube: Cube,
     prepared: trace.Prepared,
+    sorted_on: dict | None = None,
 ) -> tuple[dict[str, Check], list[Job], float]:
     """Plan and price the formula check of each comparison that can take one.
 
-    A kept check of the latest result is reused when it is of this
-    `formula.CHECK_VERSION`, or outside `wanted`; any other is run again, and
-    when that one falls back the kept check's verdicts stand.
+    A kept check of the latest result computed on this sort's Cube
+    (`reusable_check`) is reused when it is of this `formula.CHECK_VERSION`,
+    or outside `wanted`; any other is run again, and when that one falls back
+    the kept check's verdicts stand.
 
     Returns:
         The checks already decided, by comparison (kept ones reused, and
@@ -1871,7 +1965,7 @@ def _formula_jobs(
         # A kept check of this version would decide its cells the same while
         # its result stands, so only a validator update runs it again (a new
         # result drops it); outside --comparison it stays as it is.
-        if (kept := stored_check(held[c.id])) is not None and (
+        if (kept := reusable_check(held[c.id], sorted_on)) is not None and (
             outside or kept.version == formula.CHECK_VERSION
         ):
             checks[c.id] = kept
@@ -1947,10 +2041,16 @@ def _run_formula_jobs(
     wh: Warehouse,
     cube: Cube,
     ticker: Ticker,
+    sorted_on: dict | None = None,
+    keep: bool = True,
 ) -> RunResult:
-    """Run the priced formula checks into `checks`, keep each that ran, and
-    compose the run again when a check files a cell the run does not, or
-    one the run files without its origin.
+    """Run the priced formula checks into `checks`, keep each that ran
+    tagged with the Cube it ran on (`sorted_on`), and compose the run again
+    when a check files a cell the run does not, the run files a formula cell
+    no standing check files (one filed from a Cube that may not vouch for
+    it, or an older check this one replaced), or one without its origin.
+    With `keep` False (`verdicts.sort_may_keep`), no check is
+    kept and the run is composed again in memory only, from `checks`.
 
     Returns:
         The run, composed again when a check filed a formula cell; else as
@@ -1969,7 +2069,12 @@ def _run_formula_jobs(
         check = formula.run_job(job, by_id[job.comparison], wh)
         ticker.say("sort formula", job.comparison, wh.spent)
         if formula.ran(check):
-            latest.add_formula_check(results_dir, job.comparison, check.to_json())
+            if keep:
+                latest.add_formula_check(
+                    results_dir,
+                    job.comparison,
+                    {**check.to_json(), "computed_on": sorted_on},
+                )
             just_ran.add(job.comparison)
         else:
             check = _fallen_back(job.stored, check)
@@ -1991,17 +2096,49 @@ def _run_formula_jobs(
         for cid, check in checks.items()
         for cut, key in check.formula
     )
-    if not unfiled and not untagged:
+    # What a compose files now: this sort's checks, else each kept one whose
+    # Cube may vouch for the run (`results.vouched_formula_cells`).
+    standing = {
+        (cid, cut, key)
+        for cid, held in latest.read_all(results_dir, cfg.fact).items()
+        for cut, key in (
+            checks[cid].formula
+            if cid in checks
+            else results.vouched_formula_cells(
+                held,
+                fact=run.fact,
+                also_facts=run.also_facts,
+                cube_host=run.cube_host,
+                cube_source=run.cube_source,
+            )
+            or ()
+        )
+    }
+    # Only a cell the check filed: one with no unmatched row is the run's own.
+    stray = {k for k, by_check in filed.items() if by_check} - standing
+    if not unfiled and not untagged and not stray:
         return run
-    what = "not filed" if unfiled else "not tagged with their origin"
+    what = (
+        "not filed"
+        if unfiled
+        else "filed by no standing check"
+        if stray
+        else "not tagged with their origin"
+    )
     try:
+        if not keep:
+            return results.recompose(
+                cfg, cache_root, run, run_json, cube=cube,
+                formula_checks=checks, save=False,
+            )  # fmt: skip
         return results.recompose(cfg, cache_root, run, run_json, cube=cube)
     except pipeline.Refusal as exc:
         print(f"Formula check: its cells are {what}: {exc}.")
     except Exception as exc:  # noqa: BLE001 - the checks are paid for; keep sorting
         print(f"Formula check: its cells are {what}: {exc!r}")
     if not unfiled:
-        # The run already files every cell; only its local tags are missing.
+        # The run already files every cell: its local tags are missing, or
+        # it files a stray one, which the next compose drops.
         return run
     for cid in just_ran | unfiled:
         check = checks[cid]
