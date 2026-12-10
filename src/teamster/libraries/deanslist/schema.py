@@ -80,6 +80,17 @@ class CommLogStudent(BaseModel):
     StudentSchoolID: str | None = None
 
 
+class CommLogFollowup(BaseModel):
+    closeBy: str | None = None
+    followID: str | None = None
+    followInitName: str | None = None
+    followName: str | None = None
+    followNotes: str | None = None
+    followup: bool | None = None
+    initBy: str | None = None
+    initNotes: str | None = None
+
+
 class CommLog(BaseModel):
     CallDateTime: str | None = None
     CallStatus: str | None = None
@@ -106,7 +117,7 @@ class CommLog(BaseModel):
 
     Student: CommLogStudent | None = None
 
-    Followups: list[str | None] | None = None
+    Followups: list[CommLogFollowup | None] | None = None
 
 
 class Followup(BaseModel):
