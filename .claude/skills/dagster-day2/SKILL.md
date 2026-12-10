@@ -19,6 +19,7 @@ single artifact to `.claude/scratch/day2.json`. No subagent dispatch.
 uv run .claude/skills/dagster-day2/scripts/day2_collect.py              # default: 5 PM ET prev biz day → now
 uv run .claude/skills/dagster-day2/scripts/day2_collect.py --hours 24   # last N hours
 uv run .claude/skills/dagster-day2/scripts/day2_collect.py --since 2026-03-29   # 5 PM ET that date → now
+uv run .claude/skills/dagster-day2/scripts/day2_collect.py --retry-errored      # re-run only errored steps, same window
 ```
 
 Output shape:
@@ -74,8 +75,13 @@ a parent's code change), so a view in a stale cluster stays flagged until
 someone materializes it by hand, even when its view in BigQuery works.
 
 Per-step error: if a step fails, its key holds `{"error": "..."}` instead of the
-normal payload. Other steps still complete. Re-run the script if a key finding
-depends on a failed step.
+normal payload. Other steps still complete. If a key finding depends on a failed
+step, re-run with `--retry-errored`: it reloads `day2.json`, keeps its window
+and every step that succeeded, and re-runs the rest. It also re-runs step 10
+when `stepPodLookupError` is set, and every step that read an errored step's
+input (`STEP_PARENTS` in the collector). The usual cause is a Cloud Logging
+read-quota 429, which is shared project-wide, so wait a minute or two before
+retrying.
 
 Run classification (`step_01_failed_runs.failures[].category`) is one of:
 `Preemption/Interrupt`, `Node OOM/eviction`, `Scheduling failure`,
@@ -148,9 +154,9 @@ uv run .claude/skills/dagster-day2/scripts/day2_summarize.py             # gate 
 
 **Error gate**: the summarize script flags any `step_NN_*` key with an `"error"`
 field and exits non-zero. If a step the analysis depends on errored, re-run the
-collector before drawing conclusions; partial data produces wrong findings. Name
-any step still errored in the report, since its signals are missing from the
-timeline.
+collector with `--retry-errored` before drawing conclusions; partial data
+produces wrong findings. Name any step still errored in the report, since its
+signals are missing from the timeline.
 
 The collector's queries are proxies, not ground truth:
 
