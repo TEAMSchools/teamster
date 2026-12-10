@@ -85,7 +85,7 @@ runs it again, and an item whose rows it stops explaining returns to
   - `all_rows_matched`: every row in the cell is on both sides, and the number
     differs anyway. `sort` prints these as "differing cells hold no unmatched
     row".
-  - `some_rows_unmatched`: the cell also holds rows only one side has, and the
+  - `not_all_rows_matched`: the cell also holds rows only one side has, and the
     formula check found it still differs once those are left out. `sort` prints
     these as "differing cells differ on matched rows".
 
@@ -150,12 +150,12 @@ without a formula fingerprint nothing notices that the formula itself changed.
 
 `decide` writes a formula decision with 4 fingerprints and no others:
 
-| Key           | What it records                                                                            | Where it comes from                                            |
-| ------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `kinds`       | The kinds of formula cell the run held: `all_rows_matched`, `some_rows_unmatched`, or both | The run's formula difference and its `matched_only` count      |
-| `measure`     | `sql_fingerprint` of the Cube measure's own expression                                     | `pipeline.measure_expression` on the measure-only compiled SQL |
-| `sheet`       | The sheet's formula fingerprint: every calc the sheet depends on, and the sheet's filters  | The comparison's `rebuild_check.fingerprint`                   |
-| `definitions` | A digest of the comparison's `definitions:` mapping; left out when it has none             | The validation file                                            |
+| Key           | What it records                                                                             | Where it comes from                                            |
+| ------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `kinds`       | The kinds of formula cell the run held: `all_rows_matched`, `not_all_rows_matched`, or both | The run's formula difference and its `matched_only` count      |
+| `measure`     | `sql_fingerprint` of the Cube measure's own expression                                      | `pipeline.measure_expression` on the measure-only compiled SQL |
+| `sheet`       | The sheet's formula fingerprint: every calc the sheet depends on, and the sheet's filters   | The comparison's `rebuild_check.fingerprint`                   |
+| `definitions` | A digest of the comparison's `definitions:` mapping; left out when it has none              | The validation file                                            |
 
 `kinds` is one string, sorted and comma-joined, since `fingerprints` maps text
 to text.
@@ -283,9 +283,9 @@ where the analyst sees it.
 - New cause decisions record `explanation` only.
 - `definitions` is recorded only when the comparison has them at decide time. A
   decision made without them is never checked on them.
-- Kinds are a plain set. A decision made on `some_rows_unmatched` cells alone
+- Kinds are a plain set. A decision made on `not_all_rows_matched` cells alone
   re-opens when an `all_rows_matched` cell appears, and the reverse.
-- The 2 kinds are named `all_rows_matched` and `some_rows_unmatched`. The new
+- The 2 kinds are named `all_rows_matched` and `not_all_rows_matched`. The new
   lines `sort` prints (the per-kind cell counts, a re-confirm reason) use those
   words. The 2 labels `sort` prints today stay as they are: they are also the
   formula item's cause label, which the owner's session and committed review
