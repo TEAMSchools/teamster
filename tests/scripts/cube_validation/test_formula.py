@@ -2232,18 +2232,132 @@ def test_a_refusal_retrying_cannot_fix_says_so(exc, why):
     assert formula.bigquery_refused(exc) == why
 
 
-def test_a_view_hop_read_from_a_with_clause_is_not_compared():
+def test_a_view_hop_read_twice_from_a_with_clause_is_not_compared():
+    # Two reads under the path's alias: the rewrite cannot tell which one
+    # Cube's join means, so it refuses rather than guess.
     hop = formula.Hop("schools", "kipptaf_marts.dim_schools", "LEFT JOIN", "TRUE")
+    read = "LEFT JOIN `__as_of__kipptaf_marts__dim_schools` AS `schools` ON TRUE"
     sql = (
         "WITH `__as_of__kipptaf_marts__dim_schools` AS (select 1 as a)\n"
-        "select * from f LEFT JOIN `__as_of__kipptaf_marts__dim_schools` "
-        "AS `schools` ON TRUE"
+        f"select * from f {read} {read}"
     )
 
     with pytest.raises(formula.NotCompared, match="in a form the rewrite does not"):
         formula.path_joins(
             formula.Grain("kipptaf_marts.fct_f", "f", (("schools", "a"),), (hop,)), sql
         )
+
+
+def test_a_view_hop_read_from_a_with_clause_it_does_not_define_is_not_compared():
+    hop = formula.Hop("schools", "kipptaf_marts.dim_schools", "LEFT JOIN", "TRUE")
+    sql = (
+        "select * from f LEFT JOIN `__as_of__kipptaf_marts__dim_schools` "
+        "AS `schools` ON TRUE"
+    )
+    grain = formula.Grain("kipptaf_marts.fct_f", "f", (("schools", "a"),), (hop,))
+
+    with pytest.raises(formula.NotCompared, match="in a form the rewrite does not"):
+        formula.path_ctes(formula.path_joins(grain, sql), sql)
+
+
+def _hoisted(monkeypatch):
+    """Make `as_of` read every view from its `WITH` clause, as it does past
+    `INLINE_MAX_CHARS`."""
+    monkeypatch.setattr("cube_validation.timetravel.INLINE_MAX_CHARS", 0)
+
+
+def test_a_view_hop_read_from_a_with_clause_reads_what_the_inline_form_reads(
+    monkeypatch,
+):
+    # The view on the path, dim_enrollments, is read once in a WITH clause.
+    # The path carries that entry as the row SQL defines it, so each table
+    # keeps the row SQL's moment, as the inline form's does.
+    shared = frozenset({"m.enroll_base"})
+    grain = _joined_grain()
+    inline = formula.path_joins(
+        grain, _joined_sides(JOINED_CFG, JOINED, shared).cube_rows_sql
+    )
+    _hoisted(monkeypatch)
+    rows_sql = _joined_sides(JOINED_CFG, JOINED, shared).cube_rows_sql
+
+    joins = formula.path_joins(grain, rows_sql)
+    ctes = formula.path_ctes(joins, rows_sql)
+
+    assert "`__as_of__m__dim_enrollments` AS (" in rows_sql
+    assert list(ctes) == ["__as_of__m__dim_enrollments"]
+    assert "LEFT JOIN `__as_of__m__dim_enrollments` AS `enrollments`" in joins
+    assert _moments(joins + "\n".join(ctes.values())) == _moments(inline)
+    assert _moments(inline)["m.enroll_base"] == {START}
+    # The entry holds the view's SQL the inline form reads in parentheses.
+    body = ctes["__as_of__m__dim_enrollments"].strip()
+    assert f"LEFT JOIN ({body}) AS `enrollments`" in inline
+
+
+def test_cube_side_through_a_view_read_from_a_with_clause(duck, monkeypatch):
+    # The run's Cube SQL passed `INLINE_MAX_CHARS`, so every view on it is
+    # read once from a WITH clause; the check keeps what the inline form keeps.
+    _joined_tables(duck)
+    inline, _ = _joined_cells(duck)
+    _hoisted(monkeypatch)
+
+    run = _joined_run(duck)
+    whole, _ = _joined_cells(duck, keep=False)
+    kept, sql = _joined_cells(duck)
+
+    assert "`__as_of__m__dim_enrollments` AS (" in sql
+    assert whole == run
+    assert kept == inline == {("{}", "X"): pytest.approx(0.75)}
+
+
+def test_cube_side_through_a_view_the_cells_read_from_their_own_with_clause(
+    duck, monkeypatch
+):
+    # The cells join the same view, so their own WITH clause defines its
+    # entry; the path's copy sits beside it under its own name.
+    _joined_tables(duck)
+    ex = _JoinEx(cells_from=f"FROM  m.fct_s  AS `scores`\n{_JOINS}")
+    _hoisted(monkeypatch)
+
+    run = _joined_run(duck, ex=ex)
+    whole, _ = _joined_cells(duck, keep=False, ex=ex)
+    kept, sql = _joined_cells(duck, ex=ex)
+
+    # The cells define the view as the row SQL does, so the path reads their
+    # entry rather than a copy: the query stays under BigQuery's limit.
+    assert "__hop__" not in sql
+    assert whole == run
+    assert kept == {("{}", "X"): pytest.approx(0.75)}
+
+
+def test_path_copies_a_with_entry_the_cells_define_at_another_moment(monkeypatch):
+    # The row SQL reads enroll_base at the build start, the cells at its end:
+    # the path reads its own copy, so it keeps the row SQL's moment.
+    _hoisted(monkeypatch)
+    sides = _joined_sides(JOINED_CFG, JOINED, frozenset({"m.enroll_base"}))
+    grain = _joined_grain()
+    ex = _JoinEx(cells_from=f"FROM  m.fct_s  AS `scores`\n{_JOINS}")
+    cells = ex.at(ex.cube_sql(pipeline.cell_query("v", JOINED, {})), BUILD.end).sql
+    joins = formula.path_joins(grain, sides.cube_rows_sql)
+    path = formula.Path(grain, joins, formula.path_ctes(joins, sides.cube_rows_sql))
+
+    sql = formula.rewrite_cube_sql(
+        cells, [grain.table], grain.columns, [False] * 3, keep=False, path=path
+    )
+
+    assert "LEFT JOIN `__hop__as_of__m__dim_enrollments` AS `enrollments`" in sql
+    assert _moments(sql)["m.enroll_base"] == {START, END}
+
+
+def test_fanout_through_a_view_read_from_a_with_clause(duck, monkeypatch):
+    _joined_tables(duck)
+    _hoisted(monkeypatch)
+    sides = _joined_sides(JOINED_CFG, JOINED, frozenset())
+    ex = _JoinEx()
+    cells = [ex.at(ex.cube_sql(pipeline.cell_query("v", JOINED, {})), BUILD.end).sql]
+
+    rows = duck.rows(formula.fanout_sql(cells, _joined_grain(), sides.cube_rows_sql))
+
+    assert rows == [{"__joined": 5, "__fact": 5}]
 
 
 def test_run_job_falls_back_when_its_warehouse_fails_outside_bigquery(capsys):
