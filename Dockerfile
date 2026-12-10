@@ -1,9 +1,9 @@
 # https://docs.astral.sh/uv/guides/integration/docker/
 # named stage so Dependabot's docker ecosystem can bump the pin
-FROM ghcr.io/astral-sh/uv:0.13.9 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14 AS uv
 
 # https://hub.docker.com/_/python
-FROM python:3.13-slim
+FROM python:3.14-slim
 ARG CODE_LOCATION
 
 # set container envs

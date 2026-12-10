@@ -1,3 +1,4 @@
+import builtins
 import pathlib
 import re
 from collections.abc import Collection
@@ -208,7 +209,7 @@ class DeansListResource(ConfigurableResource):
         avro_schema: fastavro.types.Schema | None = None,
         *args,
         **kwargs,
-    ) -> tuple[int, pathlib.Path | list[dict]]:
+    ) -> tuple[int, pathlib.Path | builtins.list[dict]]:
         page: int = 1
         total_pages: int = 2
         total_count: int = 0

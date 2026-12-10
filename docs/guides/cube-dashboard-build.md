@@ -38,7 +38,7 @@ guide covers the validator in depth.
   dashboard reads, and their committed verdicts in
   `src/cube/validation/verdicts/`.
 - The semantic layer status page counts the rows "ready" in Cube (ticked done)
-  and the rows that "Matches the dashboard" (tagged `validated`).
+  and shades the ready metrics tagged `validated` as "Ready and validated".
 
 Claude posts and edits only what you approve. Text in GitHub and Asana names
 fields, Cube members and counts, never a student or a staff member. A count
@@ -68,7 +68,7 @@ read a build check as validation.
 | When                  | Before the PR merges                                                                | After the PR merges, for that piece; and per wave, for whole sheets                      |
 | The question          | Is this change right?                                                               | Does production match the dashboard?                                                     |
 | What runs             | A rebuild check and `compare` of the piece, against a dev dbt build or a local Cube | `compare` and `sort` against the production marts and production Cube                    |
-| Where the result goes | The PR description, as the `Cube:` and `Fact:` lines                                | Committed verdicts, which become the `validated` tag and "Matches the dashboard: N of M" |
+| Where the result goes | The PR description, as the `Cube:` and `Fact:` lines                                | Committed verdicts, which become the `validated` tag and the "Ready and validated" shade |
 | Verdicts              | Never: a dev build or a local Cube never writes verdicts                            | Yes                                                                                      |
 
 When the build check passes and validation fails, production differs from what
@@ -456,9 +456,9 @@ Layer" looks like this:
 - An open row takes the tag `needs-data` or `needs-cube` from the work above it.
 - A ticked row is "ready": every Cube member it names is live. The status page
   counts these as "ready in Cube".
-- A row tagged `validated` matches the dashboard: the committed verdicts pass
-  every member it names. The status page counts these as "Matches the
-  dashboard".
+- A row tagged `validated` passed validation: the committed verdicts pass every
+  member it names. The status page shows a ready metric with this tag as "Ready
+  and validated", and shows no validated state for a dimension.
 
 ## Items shared across dashboards
 
