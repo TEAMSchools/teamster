@@ -16,6 +16,7 @@ ENV UV_NO_CACHE=1
 ENV DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false
 
 # dbt deps clones the dagster dbt package with git
+# trunk-ignore(hadolint/DL3008): Debian drops superseded versions, so a pin breaks the build
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
