@@ -13,20 +13,29 @@ with
 
             t.term_key,
 
-            ada.att_code,
-            ada.attendancevalue,
-            ada.is_present_weighted,
-            ada.is_truant,
-            ada.is_absent,
-            ada.is_tardy,
-            ada.is_ontime,
-            ada.is_oss,
-            ada.is_iss,
-            ada.is_suspended,
-            ada.attendance_category,
-            ada.n_absent_running_90,
+            ed.is_enrolled,
 
-            coalesce(ada.membershipvalue, ed.membershipvalue) as membershipvalue,
+            ar.full_year_credit_date,
+
+            -- Post-exit rows keep the calendar's membershipvalue and may meet a
+            -- stray attendance row, so every value is gated on is_enrolled here,
+            -- not in the join's on (S11).
+            if(ed.is_enrolled, ada.att_code, null) as att_code,
+            if(ed.is_enrolled, ada.attendancevalue, null) as attendancevalue,
+            if(ed.is_enrolled, ada.is_present_weighted, null) as is_present_weighted,
+            if(ed.is_enrolled, ada.is_truant, null) as is_truant,
+            if(ed.is_enrolled, ada.is_absent, null) as is_absent,
+            if(ed.is_enrolled, ada.is_tardy, null) as is_tardy,
+            if(ed.is_enrolled, ada.is_ontime, null) as is_ontime,
+            if(ed.is_enrolled, ada.is_oss, null) as is_oss,
+            if(ed.is_enrolled, ada.is_iss, null) as is_iss,
+            if(ed.is_enrolled, ada.is_suspended, null) as is_suspended,
+            if(ed.is_enrolled, ada.attendance_category, null) as attendance_category,
+            if(ed.is_enrolled, ada.n_absent_running_90, null) as n_absent_running_90,
+
+            if(
+                ed.is_enrolled, coalesce(ada.membershipvalue, ed.membershipvalue), 0
+            ) as membershipvalue,
         from {{ ref("int_students__enrollment_daily") }} as ed
         -- location_key is projected for fct_student_attendance_enrollment_periods to
         -- key its grain on,
@@ -51,6 +60,12 @@ with
             and ed.term = t.term_name
             and ed.academic_year = t.academic_year
             and t.`type` = 'RT'
+        left join {{ ref("dim_locations") }} as dl on sch.location_key = dl.location_key
+        left join {{ ref("dim_regions") }} as dr on dl.region_key = dr.region_key
+        left join
+            {{ ref("int_finance__ade_rules") }} as ar
+            on dr.name = ar.region
+            and ed.academic_year = ar.academic_year
     ),
 
     -- Partitioned per STUDENT, deliberately without location_key: chronic
@@ -104,6 +119,14 @@ with
                 order by calendardate asc
                 rows between unbounded preceding and current row
             ) as n_absent_running_90_carried,
+
+            -- The credit follows the student across stints within a region and
+            -- year, so it partitions by student rather than by stint.
+            logical_or(is_enrolled and calendardate = full_year_credit_date) over (
+                partition by student_number, _dbt_source_project, academic_year
+                order by calendardate asc
+                rows between unbounded preceding and current row
+            ) as has_full_year_credit,
         from daily
     ),
 
@@ -174,14 +197,15 @@ select
     -- all, 105,679 of them reading truant. A day we could not measure
     -- attendance for cannot support either verdict (#4744), so the two now
     -- resolve over exactly the same rows and one denominator serves both.
-    if(n_membership_days_ytd > 0, is_truant_carried, null) as is_truant,
+    if(is_enrolled and n_membership_days_ytd > 0, is_truant_carried, null) as is_truant,
     if(
-        n_membership_days_ytd > 0, n_absent_running_90_carried, null
+        is_enrolled and n_membership_days_ytd > 0, n_absent_running_90_carried, null
     ) as n_absent_days_rolling_90,
 
-    n_membership_days_ytd,
-    n_present_days_ytd,
-    ada_tier,
+    -- Null after exit: the cumulative position belongs to the enrolled days.
+    if(is_enrolled, n_membership_days_ytd, null) as n_membership_days_ytd,
+    if(is_enrolled, n_present_days_ytd, null) as n_present_days_ytd,
+    if(is_enrolled, ada_tier, null) as ada_tier,
 
     -- Null, not 'Present', when no attendance row joined. A carried break day
     -- and a session day with an unrecorded register both land here, and both
@@ -190,7 +214,11 @@ select
 
     membershipvalue as membership_value,
 
-    ada_tier in ('Tier 3', 'Tier 4') as is_chronically_absent,
+    if(is_enrolled, ada_tier in ('Tier 3', 'Tier 4'), null) as is_chronically_absent,
+
+    is_enrolled,
+
+    coalesce(not is_enrolled and has_full_year_credit, false) as is_full_year_credited,
 
     cast(is_absent as int64) as is_absent,
     cast(is_tardy as int64) as is_tardy,
