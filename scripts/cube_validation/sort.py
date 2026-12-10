@@ -1683,6 +1683,8 @@ def sort_run(
     # A later write reads run.json and a later sort reuses a kept check, so
     # a Cube that may not vouch for the run leaves neither.
     keep = verdicts.sort_may_keep(run, sorted_on)
+    if keep:
+        run = _drop_unstanding_checks(cfg, run, run_json, cache_root, cube, sorted_on)
     ticker = ticker or Ticker(utcnow, utcnow())
     prepared = trace.Prepared()
     with wh.budget(max_usd):
@@ -1819,6 +1821,51 @@ def sort_run(
     print("\n".join(batch_lines(run, shown)))
     print(f"Saved {out}")
     return found
+
+
+def _drop_unstanding_checks(
+    cfg: ViewConfig,
+    run: RunResult,
+    run_json: Path,
+    cache_root: Path,
+    cube: Cube,
+    sorted_on: dict | None,
+) -> RunResult:
+    """Drop each kept formula check that no longer stands for a sort of the
+    run on `sorted_on` (`verdicts.stands_for_sort`), and compose the run again
+    without the cells it filed, so the formula check plans them and runs
+    again on this sort's Cube. Composing compiles only, no query bills.
+
+    Returns:
+        The run, composed again when a dropped check had filed a cell; else
+        as given. When composing refuses or fails (the error printed), the
+        run is kept, and the next compose drops the cells.
+    """
+    from . import verdicts
+
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
+    dropped = {
+        cid
+        for cid, held in latest.read_all(results_dir, cfg.fact).items()
+        if isinstance(data := held.data.get("formula_check"), dict)
+        and not verdicts.stands_for_sort(run, data.get("computed_on"), sorted_on)
+        and latest.drop_formula_check(results_dir, cid)
+    }
+    if not any(
+        c.get("comparison") in dropped and _checked_cell(c) for c in run.diff_cells
+    ):
+        return run
+    print(
+        f"Formula check of {', '.join(sorted(dropped))}: dropped a kept check of "
+        "a Cube this sort may not stand on; it runs again."
+    )
+    try:
+        return results.recompose(cfg, cache_root, run, run_json, cube=cube)
+    except pipeline.Refusal as exc:
+        print(f"Formula check: its dropped cells are still filed: {exc}.")
+    except Exception as exc:  # noqa: BLE001 - the next compose drops them
+        print(f"Formula check: its dropped cells are still filed: {exc!r}")
+    return run
 
 
 def stored_check(held: latest.Latest) -> Check | None:

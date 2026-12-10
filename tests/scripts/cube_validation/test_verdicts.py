@@ -877,7 +877,7 @@ def _check_filed(tmp_path) -> list:
         {"cube_host": "localhost:4000", "tree": None},
     ],
 )
-def test_a_production_sort_drops_cells_a_check_that_cannot_vouch_filed(
+def test_a_production_sort_runs_again_a_check_that_cannot_vouch(
     tmp_path, monkeypatch, request, on
 ):
     fx = request.getfixturevalue("fakes")
@@ -892,22 +892,43 @@ def test_a_production_sort_drops_cells_a_check_that_cannot_vouch_filed(
         held, "ada-region", check if on is None else {**check, "computed_on": on}
     )
 
+    since = len(fx.bq.log)
+
     _sort(path)
 
-    # No check that stands files them, so the sort composed the run again
-    # without them.
-    assert _check_filed(tmp_path) == []
+    # It does not stand, so the sort dropped it, composed the run again
+    # without its cells and checked them again on production Cube: the cells
+    # filed now are that check's.
+    assert len(_formula_runs(fx.bq, since)) == 4
+    assert _kept_check(tmp_path)["computed_on"] == {
+        "cube_host": "cube.test",
+        "tree": None,
+    }
+    assert len(_check_filed(tmp_path)) == 2
 
 
-@pytest.mark.parametrize(
-    ("main_now", "why"),
-    [
-        ("u" * 40, verdicts.FORMULA_MAIN_MOVED),
-        (TREE, ""),
-    ],
-)
-def test_a_formula_check_on_a_tree_main_left_writes_no_verdict(
-    tmp_path, monkeypatch, request, capsys, main_now, why
+NEW_TREE = "u" * 40
+
+
+def _local_main_at(monkeypatch, real, tree):
+    """Commands from here on query a local server of main's Cube source at
+    `tree`, which is main's."""
+
+    @contextlib.contextmanager
+    def serving(args, known=None, check=None):
+        if check is not None:
+            check(tree)
+        with real(args, known) as (cube, host, _):
+            yield cube, host, {"commit": "c" * 40, "tree": tree}
+
+    monkeypatch.setattr(cli, "_cube_session", serving)
+    monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4123/cubejs-api/v1")
+    monkeypatch.setattr(local_main, "main_tree", lambda repo: tree)
+
+
+@pytest.mark.parametrize("again", ["production", "local-main"])
+def test_a_formula_check_on_a_tree_main_left_clears_on_one_sort(
+    tmp_path, monkeypatch, request, capsys, again
 ):
     fx = request.getfixturevalue("fakes")
     _in_a_repo(tmp_path)
@@ -919,26 +940,58 @@ def test_a_formula_check_on_a_tree_main_left_writes_no_verdict(
     assert len(_check_filed(tmp_path)) == 2
     assert _verdicts_file(tmp_path).exists()
 
-    # A plain production sort: the filed cells hold no row group, so the
-    # check is not run again and its cells stay filed from tree TREE.
+    # Main's src/cube moves on: the sort, and the cells its check filed,
+    # are of tree TREE, so a write refuses.
     monkeypatch.setattr(cli, "_cube_session", real)
     monkeypatch.setenv("CUBE_REST_URL", PRODUCTION_URL)
-    monkeypatch.setattr(local_main, "main_tree", lambda repo: main_now)
+    monkeypatch.setattr(local_main, "main_tree", lambda repo: NEW_TREE)
     _verdicts_file(tmp_path).unlink()
     capsys.readouterr()
-    since = len(fx.bq.log)
+    assert cli.main(["reapply", str(path)]) == 0
+    err = capsys.readouterr().err
+    assert "verdicts left as they are" in err and "sort again" in err
+    assert not _verdicts_file(tmp_path).exists()
+    cfg = load_view_config(path)
+    run, _ = verdicts.results.latest_run(cfg, tmp_path / "cache")
+    assert (
+        verdicts.formula_checked_elsewhere(
+            cfg, run, tmp_path / "cache", main_tree=lambda: NEW_TREE
+        )
+        == verdicts.FORMULA_MAIN_MOVED
+    )
 
+    # One sort, as the reason says, clears it.
+    if again == "local-main":
+        _local_main_at(monkeypatch, real, NEW_TREE)
+    since = len(fx.bq.log)
     _sort(path)
 
-    assert _formula_runs(fx.bq, since) == []
+    assert len(_formula_runs(fx.bq, since)) == 4
+    assert _kept_check(tmp_path)["computed_on"] == (
+        {"cube_host": "cube.test", "tree": None}
+        if again == "production"
+        else {"cube_host": "localhost:4123", "tree": NEW_TREE}
+    )
     assert len(_check_filed(tmp_path)) == 2
-    err = capsys.readouterr().err
-    if why:
-        assert f"verdicts left as they are: {why}" in err
-        assert not _verdicts_file(tmp_path).exists()
-    else:
-        assert "verdicts left as they are" not in err
-        assert _verdicts_file(tmp_path).exists()
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).exists()
+
+
+def test_a_formula_check_of_mains_tree_stands_while_main_holds(
+    tmp_path, monkeypatch, request, capsys
+):
+    fx = request.getfixturevalue("fakes")
+    _in_a_repo(tmp_path)
+    path = _formula_differs(fx, tmp_path)
+    _local_main(monkeypatch, TREE)
+    _sort(path)
+    _verdicts_file(tmp_path).unlink()
+    capsys.readouterr()
+
+    assert cli.main(["reapply", str(path)]) == 0
+
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).exists()
 
 
 def test_a_formula_check_that_records_no_cube_writes_no_verdict(
@@ -959,6 +1012,26 @@ def test_a_formula_check_that_records_no_cube_writes_no_verdict(
 
     err = capsys.readouterr().err
     assert "the formula check of ada-region records no Cube it ran on" in err
+
+
+def test_cells_filed_with_no_kept_check_write_no_verdict(tmp_path, capsys, request):
+    fx = request.getfixturevalue("fakes")
+    path = _formula_differs(fx, tmp_path)
+    _sort(path)
+    assert len(_check_filed(tmp_path)) == 2
+    # The check is gone, or kept for an older result, yet the cells stay filed.
+    held = latest.folder(tmp_path / "cache" / "v", "kipptaf_marts.fct_f")
+    latest.add_formula_check(
+        held, "ada-region", {**_kept_check(tmp_path), "fingerprint": "older"}
+    )
+    _verdicts_file(tmp_path).unlink()
+    capsys.readouterr()
+
+    assert cli.main(["reapply", str(path)]) == 0
+
+    err = capsys.readouterr().err
+    assert "no formula check of ada-region's latest result is kept" in err
+    assert not _verdicts_file(tmp_path).exists()
     assert not _verdicts_file(tmp_path).exists()
 
 

@@ -491,10 +491,10 @@ def formula_checked_elsewhere(
 
     A compose files a kept check by `may_vouch`, which takes any tree for a
     run against production Cube; a check run on a tree main has since left
-    stays filed until a sort runs it again, which it does not for cells
-    already filed (they hold no row group). So each comparison whose cells
-    are filed so must keep a check whose `computed_on` vouches now
-    (`vouches_now`); one that records no Cube, or no check, does not.
+    stays filed until a sort drops it (`stands_for_sort`) and runs it again.
+    So each comparison whose cells are filed so must keep a check of its
+    latest result (`sort.stored_check`) whose `computed_on` vouches now
+    (`vouches_now`); one that records no Cube, or no such check, does not.
     """
     cids = sorted(
         {
@@ -507,8 +507,12 @@ def formula_checked_elsewhere(
         return ""
     held = latest.read_all(latest.folder(cache_root / cfg.key, cfg.fact), cfg.fact)
     for cid in cids:
-        data = held[cid].data.get("formula_check") if cid in held else None
-        on = data.get("computed_on") if isinstance(data, dict) else None
+        if cid not in held or sort.stored_check(held[cid]) is None:
+            return (
+                f"no formula check of {cid}'s latest result is kept, yet the run "
+                "files its cells; sort again"
+            )
+        on = held[cid].data["formula_check"].get("computed_on")
         if not isinstance(on, dict):
             return f"the formula check of {cid} records no Cube it ran on; sort again"
         why = vouches_now(run, on, main_tree=main_tree)
@@ -539,14 +543,16 @@ def may_vouch(
     only from a Cube that could vouch for one: of its own tree for a run
     against `main`'s Cube source; else production Cube or a local server of
     `main`'s `src/cube` (only `--local-main` records a tree, and it served
-    `main`'s then). Looser than `vouches_now`, which a verdict write applies:
-    keeping and composing have no main tree at hand (reading it fetches), so
-    any recorded tree passes here, and the write refuses work on a tree main
-    has since left (`sorted_elsewhere`, `formula_checked_elsewhere`). That holds whatever Cube the run itself was
-    compared on: production facts share their latest results, so a later
-    production run can be composed from them. An unrecorded Cube may not. A
-    dev build's run takes work from any recorded Cube: no verdict is written
-    from it.
+    `main`'s then). That holds whatever Cube the run itself was compared on:
+    production facts share their latest results, so a later production run
+    can be composed from them. An unrecorded Cube may not. A dev build's run
+    takes work from any recorded Cube: no verdict is written from it.
+
+    Looser than `vouches_now`, which a verdict write applies: keeping and
+    composing have no main tree at hand (reading it fetches), so any recorded
+    tree passes here. The write refuses work on a tree main has since left
+    (`sorted_elsewhere`, `formula_checked_elsewhere`), and a sort drops such a
+    check (`stands_for_sort`) so that it runs again.
     """
     if not isinstance(on, dict):
         return False
@@ -556,6 +562,34 @@ def may_vouch(
     if cube_source:
         return bool(on.get("tree")) and on.get("tree") == cube_source["tree"]
     return on.get("cube_host") == PRODUCTION_CUBE_HOST or bool(on.get("tree"))
+
+
+def stands_for_sort(run: RunResult, on: object, sorted_on: dict | None) -> bool:
+    """Whether a kept formula check computed on the Cube `on` still stands
+    in a sort of `run` on the Cube `sorted_on` that may keep
+    (`sort_may_keep`).
+
+    `may_vouch` takes any recorded tree for a run against production Cube, so
+    a check run on a tree main has since left would stand for good: its cells
+    are filed, so `formula.plan` never runs it again, and every verdict write
+    refuses (`formula_checked_elsewhere`). For production facts a sort keeps
+    standing only a check computed on production Cube or on the tree this
+    sort serves; any other is dropped and runs again on this sort's Cube.
+    """
+    if not isinstance(on, dict) or not may_vouch(
+        on,
+        fact=run.fact,
+        also_facts=run.also_facts,
+        cube_host=run.cube_host,
+        cube_source=run.cube_source,
+    ):
+        return False
+    facts = [run.fact, *(run.also_facts or [])]
+    if not all(f.split(".", 1)[0] == DEFAULT_FACT_DATASET for f in facts):
+        return True
+    if on.get("cube_host") == PRODUCTION_CUBE_HOST:
+        return True
+    return bool(on.get("tree")) and on.get("tree") == (sorted_on or {}).get("tree")
 
 
 def sort_may_keep(run: RunResult, sorted_on: dict | None) -> bool:
