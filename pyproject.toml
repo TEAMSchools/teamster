@@ -19,9 +19,8 @@ dependencies = [
   # 2.0.5 stops BigQuery incremental models being recreated (dbt-labs/dbt#16331)
   "dbt>=2.0.5,<2.1",
   "beautifulsoup4>=4.12.2",
-  "cramjam>=2.7",
   "dlt>=1.10",
-  "fastavro>=1.9",
+  "fastavro[snappy]>=1.9",
   "ldap3>=2.9",
   "oracledb>=1.4",
   "psycopg[binary,pool]>=3.3",
@@ -34,7 +33,6 @@ dependencies = [
   "sqlalchemy>=2.0",
   "tableauserverclient>=0.25",
   "tenacity>=9.2.1",
-  "urllib3>=2.6",
 ]
 
 [dependency-groups]

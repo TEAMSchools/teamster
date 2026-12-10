@@ -910,6 +910,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/44/36/834feb5158d887a7e48e4cf1786671cdd41fe37ce104b2b8067644e72fa2/fastavro-1.14.0-cp314-cp314t-win_arm64.whl", hash = "sha256:6a31e6591db33fa68ae8c3f2354efa09947e99d5957b47c959ce0e189012fdb1", size = 482557, upload-time = "2026-12-02T19:36:44.326Z" },
 ]
 
+[package.optional-dependencies]
+snappy = [
+    { name = "cramjam" },
+]
+
 [[package]]
 name = "filelock"
 version = "4.4.2"
@@ -3075,7 +3080,6 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
-    { name = "cramjam" },
     { name = "dagster" },
     { name = "dagster-airbyte" },
     { name = "dagster-cloud" },
@@ -3086,7 +3090,7 @@ dependencies = [
     { name = "dagster-ssh" },
     { name = "dbt" },
     { name = "dlt" },
-    { name = "fastavro" },
+    { name = "fastavro", extra = ["snappy"] },
     { name = "ldap3" },
     { name = "oracledb" },
     { name = "psycopg", extra = ["binary", "pool"] },
@@ -3099,7 +3103,6 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "tableauserverclient" },
     { name = "tenacity" },
-    { name = "urllib3" },
 ]
 
 [package.dev-dependencies]
@@ -3117,7 +3120,6 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12.2" },
-    { name = "cramjam", specifier = ">=2.7" },
     { name = "dagster", specifier = ">=1.13,<1.14" },
     { name = "dagster-airbyte" },
     { name = "dagster-cloud" },
@@ -3128,7 +3130,7 @@ requires-dist = [
     { name = "dagster-ssh" },
     { name = "dbt", specifier = ">=2.0.5,<2.1" },
     { name = "dlt", specifier = ">=1.10" },
-    { name = "fastavro", specifier = ">=1.9" },
+    { name = "fastavro", extras = ["snappy"], specifier = ">=1.9" },
     { name = "ldap3", specifier = ">=2.9" },
     { name = "oracledb", specifier = ">=1.4" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3" },
@@ -3141,7 +3143,6 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "tableauserverclient", specifier = ">=0.25" },
     { name = "tenacity", specifier = ">=9.2.1" },
-    { name = "urllib3", specifier = ">=2.6" },
 ]
 
 [package.metadata.requires-dev]
