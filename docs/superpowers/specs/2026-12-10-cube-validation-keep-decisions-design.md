@@ -364,3 +364,33 @@ where the analyst sees it.
 - `sort` lists cause decisions whose cause no row carries, under the 2
   conditions above.
 - The previous counts are read from the `sort.json` a sort replaces.
+
+## Revision 2026-12-10: comparisons that are off
+
+Added after the live DDI run, on the user's approval. It changes no rule above.
+
+The run listed 7 decisions to re-confirm. 5 of them sit on comparisons with
+`confirmed: false`: 3 on sheets the owner retired, 2 on a measure BigQuery
+cannot plan (#6705). No `compare` can run those comparisons, so
+`its comparison is not in the run; compare it` is false for them and never
+clears. Why each comparison is off was recorded only in a YAML comment, which no
+result shows.
+
+- A comparison with `confirmed: false` may carry
+  `off: {reason: <text>, task: <link or #issue>}`. `reason` is required inside
+  it. No `task` means off on purpose, with nothing owed. A `task` means the
+  comparison waits on that fix.
+- A decision that names an off comparison is kept as it is. It is not applied
+  and is not listed to re-confirm. It is listed with its comparison and comes
+  back into play when the comparison is turned on.
+- Every result lists the off comparisons in 3 groups: off on purpose; off,
+  waiting on a fix; off, no reason recorded. `compare` says the same on each
+  comparison it skips for being off. `ask-owner` lists the first 2 groups under
+  "Notes" and names the third on stderr.
+- A comparison that is off with no `off:` still loads. Files written before the
+  key exist, and a draft comparison is off until the analyst confirms it. The
+  tool prompts for a reason; it does not refuse.
+- The tool files no issue. The skill tells Claude to draft one for a comparison
+  that waits on a fix, for the analyst to approve. The issue's body says which
+  comparison to turn back on when it closes.
+- Verdicts do not change: an off comparison says nothing about its members.
