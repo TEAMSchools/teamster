@@ -36,6 +36,14 @@ models:
           config:
             severity: error
     columns:
+      - name: is_replacement
+        description: >-
+          Whether the internal test replaces the student's regular test for that
+          module; false for DIBELS and state.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
       - name: expectation_family
         description: >-
           Which kind of expectation the row is, internal, dibels or state.
@@ -120,10 +128,6 @@ models:
         description: >-
           The internal test's module type, such as QA or CRQ; null for DIBELS
           and state.
-      - name: is_replacement
-        description: >-
-          Whether the internal test replaces the student's regular test for that
-          module; false for DIBELS and state.
 
 unit_tests:
   - name: test_internal_collapses_parts
