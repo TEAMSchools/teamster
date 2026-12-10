@@ -22,6 +22,18 @@ Wraps `@dbt_assets` with two additional behaviors before running `dbt build`:
 This means adding a new external source to a dbt project automatically triggers
 staging without any Dagster code changes.
 
+When `dbt build` fails and every errored node's `run_results.json` message names
+a transient BigQuery reason (`TRANSIENT_BIGQUERY_ERROR`), the step runs one more
+`dbt build --select` over the errored and skipped nodes. Only dbt v2 writes the
+reason into the message, so on dbt 1.x this never fires. The second build runs
+without `context`: with it, dagster-dbt unions `--select` with the step's whole
+selection. Its events are converted with `context` by hand, and a check already
+reported by the first build is dropped. An errored test's check result is held
+until the rebuild, so a transient error that passes on the rebuild reports only
+the pass. dagster-dbt re-joins any `--select` values into one argv string, so
+splitting them does not dodge Linux's 128 KiB per-argument cap; a selection over
+`MAX_RETRY_SELECTION_BYTES` skips the retry.
+
 The `dbt build` stream drops every `AssetObservation` (reason in the code
 comment), so a dbt test reaches Dagster only as a check. Singular-test
 requirements: `.claude/rules/dbt-yaml.md`.
