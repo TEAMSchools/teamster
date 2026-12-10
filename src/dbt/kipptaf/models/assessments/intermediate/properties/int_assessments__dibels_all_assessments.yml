@@ -361,10 +361,9 @@ models:
         data_type: int64
         description: >-
           On a MOY or EOY Benchmark row, measure_standard_level_int minus the
-          student's level on the same measure in that year's BOY window, within
-          one region. Positive is growth. The 2 sittings can be at different
-          grades. Null on BOY rows, when the student has no BOY sitting, and on
-          PM rows.
+          student's level on the same measure in that year's BOY window, in any
+          region. Positive is growth. The 2 sittings can be at different grades.
+          Null on BOY rows, when the student has no BOY sitting, and on PM rows.
         config:
           meta:
             contains_pii: true
@@ -372,9 +371,9 @@ models:
         data_type: int64
         description: >-
           On an EOY Benchmark row, measure_standard_level_int minus the
-          student's level on the same measure in that year's MOY window, within
-          one region. The 2 sittings can be at different grades. Null on BOY and
-          MOY rows, when the student has no MOY sitting, and on PM rows.
+          student's level on the same measure in that year's MOY window, in any
+          region. The 2 sittings can be at different grades. Null on BOY and MOY
+          rows, when the student has no MOY sitting, and on PM rows.
         config:
           meta:
             contains_pii: true

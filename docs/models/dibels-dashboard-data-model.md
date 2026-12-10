@@ -878,7 +878,8 @@ columns are null on BOY rows, and null when the window they compare against has
 no sitting. The data model owner decided this on 2026-12-10, so that Cube shows
 a student with a missing window as Missing Assessment, as the workbook does. The
 window comes from the expectation bridges, not from a score row. Both changes
-are set on sub-measure rows too.
+are set on sub-measure rows too. A student who changed region between windows
+still gets a change, shown under the school of the later sitting.
 
 The 2 windows can be sat at different grades when a student is re-placed
 mid-year. The change still counts level steps, each against its own grade's cut

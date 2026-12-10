@@ -763,8 +763,9 @@ not rebuild it from `boy_composite` / `moy_composite` / `eoy_composite`.
   `int_assessments__dibels_benchmark_student_summary` picks it. `rn_highest` is
   PM-only and null on Benchmark rows, so do not use it here.
 - A missing window gives null. It never falls back to an earlier window.
-- The comparison stays within 1 `_dbt_source_project`. A student who changed
-  region between windows gets null.
+- The comparison ignores `_dbt_source_project`, so a student who changed region
+  between windows still gets a change. The summary's grain test (1 sitting per
+  student, year, window and measure, across regions) keeps that safe.
 
 ## One section rule: the resolver's
 

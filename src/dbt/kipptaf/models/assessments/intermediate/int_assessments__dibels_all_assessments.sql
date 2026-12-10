@@ -117,15 +117,13 @@ with
             = 1 as is_latest_in_year,
 
             -- the student's level on this measure in the year's BOY and MOY
-            -- windows; null when that window has no sitting
+            -- windows, in any region; null when that window has no sitting
             max(if(`period` = 'BOY', measure_standard_level_int, null)) over (
-                partition by
-                    _dbt_source_project, student_number, academic_year, measure_standard
+                partition by student_number, academic_year, measure_standard
             ) as boy_level_int,
 
             max(if(`period` = 'MOY', measure_standard_level_int, null)) over (
-                partition by
-                    _dbt_source_project, student_number, academic_year, measure_standard
+                partition by student_number, academic_year, measure_standard
             ) as moy_level_int,
         from {{ ref("int_assessments__dibels_benchmark_student_summary") }}
     )
