@@ -39,8 +39,10 @@ CUBE_DIR = "src/cube"
 # `scripts/asana_sync.py` keeps its own copy; a test holds the two equal.
 UNSERVED_DIRS = ("validation/", "mcp/")
 UNSERVED_NAMES = ("*.test.js", "*.live.js", "*.md")
-# Cube's file repository loads every file under the model folder, whatever
-# its name, so `UNSERVED_NAMES` leave out nothing there.
+# Cube compiles the model folder's `.js`, `.yml`, `.yaml`, `.jinja` and `.py`
+# files, at any depth; `UNSERVED_NAMES` leave out nothing there, so every
+# file under it counts, the rest included: failing closed, a file Cube may
+# come to read never escapes the fingerprint.
 MODEL_DIR = "model/"
 BQ_PROJECT = "teamster-332318"
 SERVER_PACKAGE = "@cubejs-backend/server"

@@ -166,17 +166,18 @@ pre-aggregation is refused.
 
 Runs and `members.json` record `cube_source` (`commit` and `tree`). `tree` is a
 fingerprint of the files under `src/cube` the server may read: everything but
-`validation/`, `mcp/`, and `*.test.js`, `*.live.js` and `*.md` outside `model/`
-(Cube loads every file in `model/`), so merging a validation file leaves it as
-it is. Verdicts are written from a local run only while its `tree` equals
-`origin/main`'s, fetched once per command (a `--local-main` command uses its own
-fetch), and again just before `sort` writes, since a long sort can outlast it.
-Otherwise the reason is printed and verdicts are left as they are. After
-`main`'s `src/cube` changes, `compare --local-main` records the new tree even
-when no comparison needs comparing again. `sort` of a local run refuses unless
-it runs with `--local-main` too, on the same tree, since it queries Cube again;
-it refuses before starting the server. `asana_sync.py --members` applies the
-same rule.
+`validation/`, `mcp/`, and `*.test.js`, `*.live.js` and `*.md` outside `model/`,
+so merging a validation file leaves it as it is. Every file in `model/` counts,
+though Cube compiles only its `.js`, `.yml`, `.yaml`, `.jinja` and `.py` files:
+a file Cube may come to read never escapes the fingerprint. Verdicts are written
+from a local run only while its `tree` equals `origin/main`'s, fetched once per
+command (a `--local-main` command uses its own fetch), and again just before
+`sort` writes, since a long sort can outlast it. Otherwise the reason is printed
+and verdicts are left as they are. After `main`'s `src/cube` changes,
+`compare --local-main` records the new tree even when no comparison needs
+comparing again. `sort` of a local run refuses unless it runs with
+`--local-main` too, on the same tree, since it queries Cube again; it refuses
+before starting the server. `asana_sync.py --members` applies the same rule.
 
 Not checked: that Cube Cloud deployed the validated commit. That is a follow-up
 to #6701, for when Cube Cloud access returns.

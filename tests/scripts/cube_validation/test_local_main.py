@@ -122,7 +122,8 @@ def test_a_file_the_server_never_reads_keeps_the_fingerprint(repo, path):
         "src/cube/foo.js",
         "src/cube/package-lock.json",
         "src/cube/model/cubes/new.yml",
-        # Cube loads every file under model/, whatever its name.
+        # Every file under model/ counts, whatever its name: Cube compiles its
+        # .js, .yml, .yaml, .jinja and .py files, and the rest fail closed.
         "src/cube/model/x.test.js",
         "src/cube/model/cubes/q.live.js",
         "src/cube/model/views/NOTES.md",

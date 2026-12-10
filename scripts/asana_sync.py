@@ -104,9 +104,9 @@ PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
 CUBE_DIR = "src/cube"
 UNSERVED_DIRS = ("validation/", "mcp/")
 UNSERVED_NAMES = ("*.test.js", "*.live.js", "*.md")
-MODEL_DIR = (
-    "model/"  # Cube loads every file here: UNSERVED_NAMES leave out nothing under it
-)
+# UNSERVED_NAMES leave out nothing under it: Cube compiles its .js, .yml, .yaml, .jinja and .py files at any depth,
+# and every other file there counts too, failing closed.
+MODEL_DIR = "model/"
 # Where the validator commits each validation file's verdicts, `<key>.json` (scripts/cube_validation/verdicts.py),
 # read on origin/main.
 VERDICTS_PATH = "src/cube/validation/verdicts"
