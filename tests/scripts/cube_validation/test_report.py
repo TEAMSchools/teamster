@@ -1855,7 +1855,7 @@ def test_the_result_lists_the_off_comparisons_in_three_groups():
         "- retired-sheet: the owner retired the sheet (decisions kept: kept)",
         "Off, waiting on a fix:",
         "- plan-limit: #6705: BigQuery cannot plan it",
-        "Off, no reason recorded (add `off:` to the comparison):",
+        "Off, no reason recorded (add `why_off:` to the comparison):",
         "- draft",
     ]
     reconfirm = text.split("To re-confirm", 1)[1].split("No longer needed", 1)[0]
@@ -1868,7 +1868,7 @@ def test_a_result_with_no_off_comparison_prints_none_under_each_group():
         "None.",
         "Off, waiting on a fix:",
         "None.",
-        "Off, no reason recorded (add `off:` to the comparison):",
+        "Off, no reason recorded (add `why_off:` to the comparison):",
         "None.",
     ]
 

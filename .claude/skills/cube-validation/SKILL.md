@@ -262,13 +262,13 @@ every command of the check) for each `also_facts` table read in production.
      sentence or a code list. The owner review issue shows both for a comparison
      with a domain-owner question, a formula difference included. It goes to
      GitHub: never name a person.
-   - `off: {reason: ..., task: ...}`: beside `confirmed: false`, why the
+   - `why_off: {reason: ..., task: ...}`: beside `confirmed: false`, why the
      comparison is off. No `task` means off on purpose; a `task` (`#<issue>` or
      an `https://` link) means it waits on that fix. Its decisions are kept, not
      re-confirmed. The reason goes to GitHub through the review issue's "Notes",
      so it never names a person. When a comparison goes off because something
      must be fixed first, draft the issue (`Refs #<validate>`) for the analyst
-     to approve; its number goes in `off.task`, and its body says which
+     to approve; its number goes in `why_off.task`, and its body says which
      comparison to turn back on when it closes. The tool files nothing.
 
    Comparisons that repeat a block (one sheet, several fields) take it from a
@@ -310,18 +310,18 @@ every command of the check) for each `also_facts` table read in production.
 5. `compare <file>` (add `--moment <ISO time>` for a build within the last 7
    days). Before any query that bills it checks every confirmed comparison:
    - It skips a comparison that is off, saying why (`off on purpose`,
-     `waiting on <task>`, or `no reason recorded`; step 3's `off:`). It skips a
-     comparison with a problem, printing `Skipping <id>: <why>.`, and compares
-     the rest: a missing `dashboard_view` or `decimals`, no rebuild check, a
-     sheet query changed since its rebuild check, a member Cube's model lacks, a
-     workbook changed since its rebuild check or one Tableau errs on, SQL that
-     cannot be built today or at the run's moment, a sheet the server's views do
-     not publish (asked every run; the check's recorded `published` does not
-     decide) without `unpublished: true`, a pre-aggregation refusal (Cube
-     answered from a pre-aggregation: add a Cube-only `scope` on a never-null
-     member the rollup does not carry, such as the fact's primary key, with
-     `operator: set`), or a dry run that fails. A republished workbook whose
-     sheet formulas and filters and datasource connection and filters are
+     `waiting on <task>`, or `no reason recorded`; step 3's `why_off:`). It
+     skips a comparison with a problem, printing `Skipping <id>: <why>.`, and
+     compares the rest: a missing `dashboard_view` or `decimals`, no rebuild
+     check, a sheet query changed since its rebuild check, a member Cube's model
+     lacks, a workbook changed since its rebuild check or one Tableau errs on,
+     SQL that cannot be built today or at the run's moment, a sheet the server's
+     views do not publish (asked every run; the check's recorded `published`
+     does not decide) without `unpublished: true`, a pre-aggregation refusal
+     (Cube answered from a pre-aggregation: add a Cube-only `scope` on a
+     never-null member the rollup does not carry, such as the fact's primary
+     key, with `operator: set`), or a dry run that fails. A republished workbook
+     whose sheet formulas and filters and datasource connection and filters are
      unchanged is kept, and said so. After the price, it also skips a comparison
      whose Cube SQL reads an `also_facts` table, or whose 2 sides' rows read a
      table, that changed during the build; one that reads a table whose change

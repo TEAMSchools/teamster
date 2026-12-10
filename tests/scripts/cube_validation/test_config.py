@@ -1870,33 +1870,40 @@ SECOND = "  - id: second\n    measure: other\n"
 @pytest.mark.parametrize(
     ("entry", "off", "error"),
     [
-        ("    off: { reason: retired }\n", Off("retired"), None),
+        ("    why_off: { reason: retired }\n", Off("retired"), None),
         (
-            "    off: { reason: needs a fix, task: '#6705' }\n",
+            "    why_off: { reason: needs a fix, task: '#6705' }\n",
             Off("needs a fix", "#6705"),
             None,
         ),
         (
-            "    off: { reason: needs a fix, task: https://example.org/issues/1 }\n",
+            "    why_off: { reason: needs a fix, task: https://example.org/issues/1 }\n",
             Off("needs a fix", "https://example.org/issues/1"),
             None,
         ),
         ("", None, None),
-        ("    off: { task: '#6705' }\n", None, "off.reason: is required"),
-        ("    off: { reason: '' }\n", None, "off.reason: is required"),
-        ("    off: { reason: x, why: y }\n", None, "off.why: must be reason or task"),
+        ("    why_off: { task: '#6705' }\n", None, "why_off.reason: is required"),
+        ("    why_off: { reason: '' }\n", None, "why_off.reason: is required"),
         (
-            "    off: { reason: x, task: soon }\n",
+            "    why_off: { reason: x, why: y }\n",
             None,
-            "off.task: must be an https:// link or #<issue>",
+            "why_off.why: must be reason or task",
         ),
         (
-            "    off: { reason: x }\n    confirmed: true\n",
+            "    why_off: { reason: x, task: soon }\n",
             None,
-            "off: is only for a comparison with confirmed: false",
+            "why_off.task: must be an https:// link or #<issue>",
         ),
-        ("    off: { reason: mail a@b.org }\n", None, "an email address"),
-        ("    off: { reason: student 1234567 }\n", None, "digits"),
+        (
+            "    why_off: { reason: x }\n    confirmed: true\n",
+            None,
+            "why_off: is only for a comparison with confirmed: false",
+        ),
+        ("    why_off: { reason: mail a@b.org }\n", None, "an email address"),
+        ("    why_off: { reason: student 1234567 }\n", None, "digits"),
+        # A bare `off` is YAML's boolean False; a quoted one is the string.
+        ("    off: { reason: x }\n", None, r"write why_off:, not off: \(YAML"),
+        ("    'off': { reason: x }\n", None, r"write why_off:, not off: \(YAML"),
     ],
 )
 def test_a_comparison_off_loads_or_refuses(tmp_path, entry, off, error):
@@ -1913,7 +1920,7 @@ def test_a_comparison_off_loads_or_refuses(tmp_path, entry, off, error):
 @pytest.mark.parametrize(
     ("off", "line"),
     [
-        (None, "Skipping comparison 'c1': off, no reason recorded; add off: "),
+        (None, "Skipping comparison 'c1': off, no reason recorded; add why_off: "),
         (Off("retired"), "Skipping comparison 'c1': off on purpose (retired)."),
         (
             Off("needs a fix", "#6705"),

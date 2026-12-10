@@ -138,7 +138,7 @@ class RunResult:
     skipped: list[dict] = field(default_factory=list)
     # Comparison id to `{reason, task}` for each comparison with `confirmed:
     # false`, from the file as the run (or `reapply`) read it; empty strings
-    # when it carries no `off:`. A run saved before the key reads as empty.
+    # when it carries no `why_off:`. A run saved before the key reads as empty.
     off_comparisons: dict[str, dict[str, str]] = field(default_factory=dict)
     # The validation file's name, which keys the run's folder; `view` stays
     # the Cube view. Empty reads as the view.

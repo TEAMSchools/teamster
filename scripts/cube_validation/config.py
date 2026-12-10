@@ -186,12 +186,12 @@ class Off:
 # owner review issue's Notes. One place, so the three cannot drift.
 OFF_PURPOSE_HEADING = "Off on purpose:"
 OFF_WAITING_HEADING = "Off, waiting on a fix:"
-OFF_UNRECORDED_HEADING = "Off, no reason recorded (add `off:` to the comparison):"
+OFF_UNRECORDED_HEADING = "Off, no reason recorded (add `why_off:` to the comparison):"
 SKIP_PURPOSE = "Skipping comparison {id!r}: off on purpose ({reason})."
 SKIP_WAITING = "Skipping comparison {id!r}: off, waiting on {task} ({reason})."
 SKIP_UNRECORDED = (
     "Skipping comparison {id!r}: off, no reason recorded; add "
-    "off: {{reason: ...}} to it, with a task if it waits on a fix."
+    "why_off: {{reason: ...}} to it, with a task if it waits on a fix."
 )
 NOTE_PURPOSE = "`{id}` in `{view}`{file}: not compared: off on purpose: {reason}"
 NOTE_WAITING = "`{id}` in `{view}`{file}: not compared: waiting on {task}: {reason}"
@@ -248,7 +248,7 @@ class Comparison:
 def off_comparisons(comparisons: Iterable[Comparison]) -> dict[str, dict[str, str]]:
     """Each comparison with `confirmed: false` as `{reason, task}`.
 
-    Both are empty for one that records no `off:`.
+    Both are empty for one that records no `why_off:`.
     """
     return {
         c.id: {"reason": c.off.reason, "task": c.off.task}
@@ -608,7 +608,7 @@ def _comparison(reader: _Reader) -> Comparison:
     confirmed = reader.get("confirmed", bool, default=False)
     off = _off(reader)
     if off is not None and confirmed:
-        reader.fail("off", "is only for a comparison with confirmed: false")
+        reader.fail("why_off", "is only for a comparison with confirmed: false")
 
     return Comparison(
         id=reader.get("id", str, required=True),
@@ -657,12 +657,15 @@ def _task_ref(reader: _Reader) -> str:
 
 
 def _off(reader: _Reader) -> Off | None:
-    """The `off:` mapping of a comparison: `reason`, and `task` if it waits on a fix."""
-    # YAML 1.1 reads a bare `off` key as the boolean False.
-    raw = reader.data.get("off", reader.data.get(False))
+    """The `why_off:` mapping of a comparison: `reason`, and `task` if it waits on a fix."""
+    # YAML 1.1 reads a bare `off` key as the boolean False, so that key is never
+    # the one a file writes.
+    if False in reader.data or "off" in reader.data:
+        reader.fail("off", "write why_off:, not off: (YAML reads a bare off as false)")
+    raw = reader.data.get("why_off")
     if raw is None:
         return None
-    off = reader.child("off", raw)
+    off = reader.child("why_off", raw)
     for key in off.data:
         if key not in ("reason", "task"):
             off.fail(str(key), "must be reason or task")

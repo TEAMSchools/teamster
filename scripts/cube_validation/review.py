@@ -186,7 +186,7 @@ def ask_owner(
             # stderr, so the note never lands in the issue body.
             print(
                 f"{cfg.view}: off with no reason recorded, left out of the notes: "
-                f"{', '.join(bare)}; add `off: {{reason: ...}}` to each",
+                f"{', '.join(bare)}; add `why_off: {{reason: ...}}` to each",
                 file=sys.stderr,
             )
     if waiting := report.untasked(d for cfg in configs for d in cfg.decisions):
