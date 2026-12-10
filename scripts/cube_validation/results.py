@@ -455,7 +455,7 @@ def last_run(cfg: ViewConfig, cache_root: Path) -> dict | None:
     try:
         data = _saved_run(cfg, cache_root)[0]
         _run_from_json(data)
-    except (Refusal, KeyError, TypeError):
+    except Refusal, KeyError, TypeError:
         return None
     return data
 
@@ -819,6 +819,7 @@ def _run_from_json(data: dict) -> RunResult:
             open=[group_from_json(g) for g in applied["open"]],
             quiet=[(Decision(**d), group_from_json(g)) for d, g in applied["quiet"]],
             reconfirm=[Decision(**d) for d in applied["reconfirm"]],
+            reconfirm_why=dict(applied.get("reconfirm_why", {})),
             no_longer_needed=[Decision(**d) for d in applied["no_longer_needed"]],
             partly_stale=[
                 (Decision(**d), list(v)) for d, v in applied.get("partly_stale", [])
@@ -895,7 +896,7 @@ def _saved_run(cfg: ViewConfig, cache_root: Path) -> tuple[dict, Path]:
     for path in saved:
         try:
             data = json.loads(path.read_text())
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
         fact = data.get("fact") if isinstance(data, dict) else None
         if not fact:

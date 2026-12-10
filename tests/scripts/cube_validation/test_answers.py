@@ -967,7 +967,7 @@ def test_an_explained_group_becomes_a_decision_on_its_cause():
         "cause": {"side": "cube", "label": "score dated after week <n>"},
         "call": "domain_owner",
         "reason": "r",
-        "fingerprints": {"cube": "c1", "dashboard": "d1", "explanation": "p1"},
+        "fingerprints": {"explanation": "p1"},
     }
     assert "20250701" not in json.dumps(decision)
 
@@ -1003,11 +1003,7 @@ def test_a_cause_decision_on_a_changed_explanation_is_re_approved():
 
     assert (decision["id"], decision["call"], decision["reason"]) == (
         "no-section", "fix_cube", "fresh")  # fmt: skip
-    assert decision["fingerprints"] == {
-        "cube": "c1",
-        "dashboard": "d1",
-        "explanation": "p1",
-    }
+    assert decision["fingerprints"] == {"explanation": "p1"}
 
 
 def test_an_answered_cause_decision_holds_on_an_edit_that_left_its_rows_alone():
@@ -1085,7 +1081,6 @@ def test_a_split_group_is_decided_only_once_every_cause_is():
             {},
             "answered.*explanation changed",
         ),
-        (_existing(cube="old", answer="deliberate"), {}, "answered.*SQL changed"),
         (_existing(id="taken", label="other"), {"id": "taken"}, "already has"),
     ],
 )  # fmt: skip

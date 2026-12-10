@@ -6430,10 +6430,7 @@ def test_decide_takes_stub_from_sort_and_fingerprints_from_run(fakes, tmp_path, 
     # An explained group becomes a decision on its cause, never on the group.
     assert miami.group == {}
     assert miami.cause == {"side": "dashboard", "label": "x"}
-    assert miami.fingerprints == {
-        **_saved_fingerprints(tmp_path),
-        "explanation": STORED_EXPLANATION["fingerprint"],
-    }
+    assert miami.fingerprints == {"explanation": STORED_EXPLANATION["fingerprint"]}
     assert (team.missing_cut, team.comparison, team.fingerprints) == ("Team", "", {})
     assert cfg.comparisons[0].rebuild_check is not None
     out = capsys.readouterr().out

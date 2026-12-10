@@ -860,6 +860,21 @@ def _cause_decision(
                     **kw)  # fmt: skip
 
 
+def test_a_cause_decision_decides_its_item_through_changed_sql(tmp_path):
+    run = _fp_run(_groups("Newark"))
+    run.fingerprints = {"enrollment": {"cube": "c2", "dashboard": "d2"}}
+    (key,) = open_items(run)
+    explanation = _explanation_file(tmp_path)
+    item = _item(key, explanation, ("cube", NO_SECTION, 30))
+    d = _cause_decision("a", NO_SECTION, explanation=explanation["fingerprint"])
+
+    mark_decided(run, [item], [d], note=True)
+
+    assert item["decided"] is True
+    assert item["decisions"] == {f"cube: {NO_SECTION}": "a"}
+    assert item["evidence"] == ["proof line"]
+
+
 def test_a_split_group_stays_undecided_until_both_causes_are_decided(tmp_path):
     run = _fp_run(_groups("Newark"))
     (key,) = open_items(run)
@@ -928,18 +943,17 @@ def test_a_changed_explanation_file_re_opens_the_decision(tmp_path):
     )
 
 
-def test_a_cause_decision_on_other_sql_does_not_decide(tmp_path):
+def test_a_cause_decision_on_another_explanation_does_not_decide(tmp_path):
     run = _fp_run(_groups("Newark"))
     (key,) = open_items(run)
     explanation = _explanation_file(tmp_path)
-    stale = _cause_decision("a", NO_SECTION, explanation=explanation["fingerprint"],
-                            fps={"cube": "old"})  # fmt: skip
+    stale = _cause_decision("a", NO_SECTION, explanation="old")
     item = _item(key, explanation, ("cube", NO_SECTION, 30))
 
     mark_decided(run, [item], [stale], note=True)
 
     assert item["decided"] is False
-    assert "SQL changed since the decision" in item["evidence"][0]
+    assert "explanation changed since the decision" in item["evidence"][0]
 
 
 def _group_decision(call, fps=FPS):

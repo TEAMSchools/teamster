@@ -640,7 +640,7 @@ def check_closed(run: RunResult, run_json: Path, recorded: list[Decision]) -> No
     """
     try:
         loaded = json.loads((run_json.parent / FILE).read_text())
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         loaded = None
     if isinstance(loaded, dict) and loaded.get("moment") == _moment(run):
         mark_decided(run, _closed(loaded), recorded, refuse=True)
@@ -654,7 +654,6 @@ def check_closed(run: RunResult, run_json: Path, recorded: list[Decision]) -> No
 
 # Why a cause decision no longer decides an item it names.
 _STALE = {
-    "sql": "the SQL changed since the decision; re-approve",
     "explanation": "the explanation changed since the decision; re-approve",
 }
 
@@ -720,8 +719,9 @@ def mark_decided(
 
     A decidable item gets `decisions`, `{cause_key: decision id or None}`, and
     `decided`, true only when every one of its causes has a decision that
-    holds: the comparison's SQL and the item's explanation file are the ones it was
-    made on. A decision that no longer holds counts as none.
+    holds: the item's explanation file is the one it was made on, or one that gave
+    the cause the same rows. Changed SQL does not unseat it. A decision that no
+    longer holds counts as none.
 
     A cell set in `cause` on its covering groups (`explanation.kind` `cells`) gets
     `decided`, true when every item its explanation names (`explanation.groups`) is
@@ -751,7 +751,6 @@ def mark_decided(
     for item in items:
         if not decidable(item):
             continue
-        current = run.fingerprints.get(item["comparison"]) or {}
         explanation = item["explanation"].get("fingerprint", "")
         found: dict[str, str | None] = {}
         held: list[Decision] = []
@@ -760,7 +759,7 @@ def mark_decided(
             key = cause_key(c["side"], c["label"])
             d = cause_decision(recorded, item["comparison"], c["side"], c["label"])
             state = (
-                decisions.cause_state(d, explanation, current, c.get("unchanged") or ())
+                decisions.cause_state(d, explanation, c.get("unchanged") or ())
                 if d
                 else ""
             )
@@ -1891,7 +1890,7 @@ def stored_check(held: latest.Latest) -> Check | None:
         return None
     try:
         return formula.Check.from_json(data)
-    except (AttributeError, KeyError, TypeError, ValueError):
+    except AttributeError, KeyError, TypeError, ValueError:
         return None
 
 

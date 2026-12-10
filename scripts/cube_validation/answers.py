@@ -469,7 +469,7 @@ def reproduce_json(
         stored = (source.base / path) if source else None
         try:
             explanation = explain.read_explanation(stored) if stored else None
-        except (OSError, Refusal):
+        except OSError, Refusal:
             explanation = None
         explanations.append(
             {
@@ -1344,20 +1344,19 @@ def approved_decisions(
                 found = sort.cause_decision(existing, comparison, side, label)
                 if found is not None:
                     target = decided[key] = _file_cause(found)
-                    state = cause_state(found, explanation, fp, same)
+                    state = cause_state(found, explanation, same)
                     if state != "holds":
                         if found.answer:
                             raise AnswerError(
                                 f"{where}: the owner answered {found.id!r} before "
-                                f"its {'SQL' if state == 'sql' else 'explanation'} "
-                                f"changed; delete it to ask again"
+                                f"its explanation changed; delete it to ask again"
                             )
-                        # Re-approved on the current SQL and explanation.
+                        # Re-approved on the current explanation.
                         target.update(call=call, reason=reason)
                         target.pop("task", None)
                         if task:
                             target["task"] = task
-                        target["fingerprints"] = {**fp, "explanation": explanation}
+                        target["fingerprints"] = {"explanation": explanation}
                         out.append(target)
             if target is None:
                 new += 1
@@ -1373,7 +1372,7 @@ def approved_decisions(
                     "call": call,
                     "reason": reason,
                     **({"task": task} if task else {}),
-                    "fingerprints": {**fp, "explanation": explanation},
+                    "fingerprints": {"explanation": explanation},
                 }
                 out.append(target)
             elif target["call"] != call:

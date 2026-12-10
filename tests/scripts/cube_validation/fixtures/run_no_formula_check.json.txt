@@ -42,6 +42,7 @@
   ],
   "quiet": [],
   "reconfirm": [],
+  "reconfirm_why": {},
   "no_longer_needed": [],
   "partly_stale": [],
   "open_gaps": [],

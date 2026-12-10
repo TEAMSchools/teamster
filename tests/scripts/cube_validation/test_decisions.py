@@ -112,6 +112,7 @@ def test_changed_sql_asks_to_reconfirm():
     for changed in ({"cube": "x", "dashboard": "d1"}, {"cube": "c1", "dashboard": "x"}):
         applied = apply([d], [g], {"enrollment": changed})
         assert applied.reconfirm == [d]
+        assert applied.reconfirm_why == {"d1": "the SQL changed"}
         assert applied.open == [g]
         assert applied.quiet == []
         assert applied.no_longer_needed == []
@@ -164,6 +165,9 @@ def test_missing_current_fingerprint_reconfirms():
     d, g = _decision(), _group()
     applied = apply([d], [g], {})
     assert applied.reconfirm == [d]
+    assert applied.reconfirm_why == {
+        "d1": "its comparison is not in the run; compare it"
+    }
     assert applied.open == [g]
     assert applied.quiet == []
 
@@ -477,16 +481,14 @@ def _cause(id="c1", call="deliberate", fingerprints=None):
     )
 
 
-def test_cause_state_names_what_changed():
+def test_cause_state_reads_the_explanation_only():
     d = _cause()
 
-    assert cause_state(d, "p1", FP) == "holds"
-    assert cause_state(d, "p2", FP) == "explanation"
-    assert cause_state(d, "p1", {**FP, "cube": "c2"}) == "sql"
-    assert cause_state(_cause(fingerprints=dict(FP)), "p1", FP) == "explanation"
+    assert cause_state(d, "p1") == "holds"
+    assert cause_state(d, "p2") == "explanation"
+    assert cause_state(_cause(fingerprints={}), "p1") == "explanation"
     # An edit that left the cause's rows alone keeps a decision made before it.
-    assert cause_state(d, "p2", FP, ["p0", "p1"]) == "holds"
-    assert cause_state(d, "p2", {**FP, "cube": "c2"}, ["p1"]) == "sql"
+    assert cause_state(d, "p2", ["p0", "p1"]) == "holds"
 
 
 def test_apply_never_quiets_a_group_from_a_cause_decision():
@@ -499,13 +501,20 @@ def test_apply_never_quiets_a_group_from_a_cause_decision():
     assert applied.causes == [_cause()] and applied.reconfirm == []
 
 
-def test_apply_reconfirms_a_cause_decision_whose_sql_changed_or_has_no_explanation():
-    stale = _cause(fingerprints={**FP, "cube": "old", "explanation": "p1"})
-    bare = _cause("c2", fingerprints=dict(FP))
+def test_a_cause_decision_holds_through_changed_sql():
+    moved = _cause(
+        fingerprints={"cube": "old", "dashboard": "old", "explanation": "p1"}
+    )
+    new = _cause("c2", fingerprints={"explanation": "p1"})
+    bare = _cause("c3", fingerprints=dict(FP))
 
-    applied = apply([stale, bare], [_group()], {"enrollment": FP})
+    applied = apply([moved, new, bare], [_group()], {"enrollment": FP})
+    elsewhere = apply([new], [], {})
 
-    assert applied.reconfirm == [stale, bare] and applied.causes == []
+    assert applied.causes == [moved, new] and applied.reconfirm == [bare]
+    assert applied.reconfirm_why == {"c3": "it records no explanation"}
+    # A comparison the run did not compare re-opens no cause decision.
+    assert elsewhere.causes == [new] and elsewhere.reconfirm == []
 
 
 def test_group_and_cause_decisions_coexist_in_apply():

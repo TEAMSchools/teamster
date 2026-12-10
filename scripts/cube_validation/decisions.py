@@ -1,13 +1,14 @@
 """Apply recorded decisions to the differences a run finds.
 
-A decision quiets the groups it names only while the SQL on both sides is the
-SQL it was made against. A `group` decision names its groups by one column's
+A `group`, `formula` or comparison decision quiets what it names only while the
+SQL on both sides is the SQL it was made against. A `group` decision names its groups by one column's
 value. A `formula` decision names its comparison's formula difference: the
 differing cells no unmatched row lies in, and those the formula check filed,
 while they are the cells it recorded. A `cause` decision names an explained
-cause, never a group: the latest sort, which re-runs every stored explanation,
-says which items it decides (`sort.mark_decided`), so `apply` only checks
-its SQL. A comparison decision (`all_groups`) names every row group of its
+cause, never a group, and holds on its explanation alone, so changed SQL never
+re-opens it: the latest sort, which re-runs every stored explanation, says which
+items it decides (`sort.mark_decided`), so `apply` only checks that the decision
+records an explanation. A comparison decision (`all_groups`) names every row group of its
 comparison that no `group` decision claims, and never cells. Pure: no I/O.
 """
 
@@ -23,12 +24,18 @@ from dataclasses import dataclass, field
 from .config import FORMULA_CELLS, MATCHED_ONLY, Decision
 from .reconcile import CellDiff, Gap, Group
 
+NO_EXPLANATION = "it records no explanation"
+SQL_CHANGED = "the SQL changed"
+NOT_IN_RUN = "its comparison is not in the run; compare it"
+
 
 @dataclass
 class Applied:
     open: list[Group] = field(default_factory=list)
     quiet: list[tuple[Decision, Group]] = field(default_factory=list)
     reconfirm: list[Decision] = field(default_factory=list)
+    # Decision id to why it reads re-confirm.
+    reconfirm_why: dict[str, str] = field(default_factory=dict)
     no_longer_needed: list[Decision] = field(default_factory=list)
     # A decision some of whose values match no group, with those values.
     partly_stale: list[tuple[Decision, list[str]]] = field(default_factory=list)
@@ -36,7 +43,7 @@ class Applied:
     quiet_gaps: list[tuple[Decision, Gap]] = field(default_factory=list)
     open_cells: list[CellDiff] = field(default_factory=list)
     quiet_cells: list[tuple[Decision, CellDiff]] = field(default_factory=list)
-    # Cause decisions whose SQL still holds; the sort says what they cover.
+    # Cause decisions that record an explanation; the sort says what they cover.
     causes: list[Decision] = field(default_factory=list)
 
 
@@ -168,7 +175,6 @@ def formula_cells_hash(
 def cause_state(
     d: Decision,
     explanation: str,
-    current: dict[str, str],
     unchanged: Iterable[str] = (),
 ) -> str:
     """Whether a cause decision still holds for an item explained by `explanation`.
@@ -177,21 +183,14 @@ def cause_state(
         d: A cause decision.
         explanation: The fingerprint of the stored explanation the item's cause
             rests on.
-        current: The comparison's current `{cube, dashboard}` fingerprints.
         unchanged: The earlier explanation fingerprints under which the cause
             gave the same rows (the cause's `unchanged` in the sort): a
             decision made on one still holds.
 
     Returns:
-        `holds`, `sql` (either side's SQL changed since the decision) or
-        `explanation` (the explanation changed the cause's rows since the
-        decision).
+        `holds` or `explanation` (the explanation changed the cause's rows
+        since the decision, or the decision records none). SQL never decides it.
     """
-    if any(
-        not d.fingerprints.get(side) or d.fingerprints[side] != current.get(side)
-        for side in ("cube", "dashboard")
-    ):
-        return "sql"
     made_on = d.fingerprints.get("explanation")
     if not made_on or (made_on != explanation and made_on not in set(unchanged)):
         return "explanation"
@@ -274,14 +273,12 @@ def apply(
             whole.append(decision)
             continue
         if decision.cause:
-            # Its own explanation stands in for the item's: here only the SQL, and
-            # that it has an explanation at all, can fail.
-            state = cause_state(
-                decision,
-                decision.fingerprints.get("explanation", ""),
-                fingerprints.get(decision.comparison) or {},
-            )
-            (applied.causes if state == "holds" else applied.reconfirm).append(decision)
+            # The sort judges the explanation itself; here only a missing one fails.
+            if decision.fingerprints.get("explanation"):
+                applied.causes.append(decision)
+            else:
+                applied.reconfirm.append(decision)
+                applied.reconfirm_why[decision.id] = NO_EXPLANATION
             continue
         if (named := _gap_of(decision)) is not None:
             gap = next((g for g in gaps if (g.kind, g.field) == named), None)
@@ -314,6 +311,7 @@ def apply(
             for side in ("cube", "dashboard")
         ):
             applied.reconfirm.append(decision)
+            applied.reconfirm_why[decision.id] = SQL_CHANGED if current else NOT_IN_RUN
             continue
 
         if decision.formula:
@@ -395,6 +393,7 @@ def apply(
             for side in ("cube", "dashboard")
         ):
             applied.reconfirm.append(decision)
+            applied.reconfirm_why[decision.id] = SQL_CHANGED if current else NOT_IN_RUN
             continue
         # A group a `group` decision names stays that decision's, stale or
         # not: open until it is re-confirmed, never this decision's call.
