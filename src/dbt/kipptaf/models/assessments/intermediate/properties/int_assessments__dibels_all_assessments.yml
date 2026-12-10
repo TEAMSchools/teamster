@@ -368,14 +368,13 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: measure_standard_level_change_since_prior_period
+      - name: measure_standard_level_change_since_moy
         data_type: int64
         description: >-
-          On a Benchmark row, measure_standard_level_int minus the student's
-          level on the same measure in the window just before -- BOY for a MOY
-          row, MOY for an EOY row -- within one region. Null on BOY rows, when
-          the student has no sitting in the window just before (an EOY row is
-          never compared with BOY here), and on PM rows.
+          On an EOY Benchmark row, measure_standard_level_int minus the
+          student's level on the same measure in that year's MOY window, within
+          one region. The 2 sittings can be at different grades. Null on BOY and
+          MOY rows, when the student has no MOY sitting, and on PM rows.
         config:
           meta:
             contains_pii: true
@@ -384,9 +383,9 @@ unit_tests:
   - name: test_dibels_all_assessments_level_change
     description: >-
       Benchmark level changes compare each MOY and EOY sitting with the same
-      student's BOY sitting and with the window just before. A missing window
-      gives null rather than falling back to an earlier one, and BOY rows carry
-      no change.
+      student's BOY sitting, and each EOY sitting with the MOY sitting. A
+      missing window gives null rather than falling back to an earlier one, and
+      BOY rows carry no change.
     model: int_assessments__dibels_all_assessments
     given:
       - input: ref("int_amplify__mclass__pm_student_summary")
@@ -460,41 +459,41 @@ unit_tests:
             student_number: 1,
             period: BOY,
             measure_standard_level_change_since_boy: null,
-            measure_standard_level_change_since_prior_period: null,
+            measure_standard_level_change_since_moy: null,
           }
         - {
             student_number: 1,
             period: MOY,
             measure_standard_level_change_since_boy: 2,
-            measure_standard_level_change_since_prior_period: 2,
+            measure_standard_level_change_since_moy: null,
           }
         - {
             student_number: 1,
             period: EOY,
             measure_standard_level_change_since_boy: 1,
-            measure_standard_level_change_since_prior_period: -1,
+            measure_standard_level_change_since_moy: -1,
           }
         - {
             student_number: 2,
             period: MOY,
             measure_standard_level_change_since_boy: null,
-            measure_standard_level_change_since_prior_period: null,
+            measure_standard_level_change_since_moy: null,
           }
         - {
             student_number: 2,
             period: EOY,
             measure_standard_level_change_since_boy: null,
-            measure_standard_level_change_since_prior_period: 2,
+            measure_standard_level_change_since_moy: 2,
           }
         - {
             student_number: 3,
             period: BOY,
             measure_standard_level_change_since_boy: null,
-            measure_standard_level_change_since_prior_period: null,
+            measure_standard_level_change_since_moy: null,
           }
         - {
             student_number: 3,
             period: EOY,
             measure_standard_level_change_since_boy: 1,
-            measure_standard_level_change_since_prior_period: null,
+            measure_standard_level_change_since_moy: null,
           }

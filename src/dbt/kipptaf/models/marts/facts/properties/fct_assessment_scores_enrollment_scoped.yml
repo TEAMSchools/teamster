@@ -331,14 +331,13 @@ models:
           meta:
             contains_pii: true
 
-      - name: proficiency_level_change_since_prior_period
+      - name: proficiency_level_change_since_second_period
         data_type: int64
         description: >-
-          Levels the student moved on this measure since the administration
-          period just before, counted in proficiency_level steps; positive is
-          growth. Set on DIBELS rows: a MOY row against BOY, an EOY row against
-          MOY. Null on BOY rows, when the student has no sitting in the period
-          just before (an EOY row is never compared with BOY here), and for
+          Levels the student moved on this measure since the year's second
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS EOY rows, against the student's MOY sitting.
+          Null on BOY and MOY rows, when the student has no MOY sitting, and for
           every other source. The 2 sittings can be at different grades; each
           level is against its own grade's cut points.
         config:

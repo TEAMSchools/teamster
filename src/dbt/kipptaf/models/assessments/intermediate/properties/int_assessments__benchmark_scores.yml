@@ -155,13 +155,12 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: proficiency_level_change_since_prior_period
+      - name: proficiency_level_change_since_second_period
         data_type: int64
         description: >-
-          DIBELS only. The change in level number since the student's sitting of
-          the same measure in the window just before (BOY for MOY, MOY for EOY).
-          Null on BOY rows, when that window has no sitting, and for iReady and
-          STAR.
+          DIBELS only. On an EOY row, the change in level number since the
+          student's MOY sitting of the same measure. Null on BOY and MOY rows,
+          when the student has no MOY sitting, and for iReady and STAR.
         config:
           meta:
             contains_pii: true
@@ -205,7 +204,7 @@ unit_tests:
               'Benchmark' as assessment_type,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
-              cast(null as int64) as measure_standard_level_change_since_prior_period
+              cast(null as int64) as measure_standard_level_change_since_moy
           union all
           select
               'kippnewark' as _dbt_source_project,
@@ -223,7 +222,7 @@ unit_tests:
               'Benchmark' as assessment_type,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
-              cast(null as int64) as measure_standard_level_change_since_prior_period
+              cast(null as int64) as measure_standard_level_change_since_moy
           union all
           select
               'kippnewark' as _dbt_source_project,
@@ -241,7 +240,7 @@ unit_tests:
               'PM' as assessment_type,
               cast(null as bool) as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
-              cast(null as int64) as measure_standard_level_change_since_prior_period
+              cast(null as int64) as measure_standard_level_change_since_moy
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
         rows:
           - {

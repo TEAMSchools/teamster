@@ -32,7 +32,7 @@ with
             cast(null as string) as assessment_id,
 
             cast(null as int64) as proficiency_level_change_since_first_period,
-            cast(null as int64) as proficiency_level_change_since_prior_period,
+            cast(null as int64) as proficiency_level_change_since_second_period,
 
             'iready' as score_source,
             'iready' as source_system,
@@ -72,7 +72,7 @@ with
             assessment_id,
 
             cast(null as int64) as proficiency_level_change_since_first_period,
-            cast(null as int64) as proficiency_level_change_since_prior_period,
+            cast(null as int64) as proficiency_level_change_since_second_period,
 
             'star' as score_source,
             'renlearn' as source_system,
@@ -120,8 +120,8 @@ with
 
             measure_standard_level_change_since_boy
             as proficiency_level_change_since_first_period,
-            measure_standard_level_change_since_prior_period
-            as proficiency_level_change_since_prior_period,
+            measure_standard_level_change_since_moy
+            as proficiency_level_change_since_second_period,
 
             'dibels' as score_source,
             'amplify' as source_system,
@@ -154,7 +154,7 @@ select
     u.is_latest_in_year,
     u.assessment_id,
     u.proficiency_level_change_since_first_period,
-    u.proficiency_level_change_since_prior_period,
+    u.proficiency_level_change_since_second_period,
 
     coalesce(x.illuminate_subject_area, u.raw_subject) as illuminate_subject_area,
 from unioned as u

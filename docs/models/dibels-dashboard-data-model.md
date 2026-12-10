@@ -867,15 +867,16 @@ The composite growth sheets compare a student's level in 2 windows. Each DIBELS
 Benchmark score row in `fct_assessment_scores_enrollment_scoped` carries 2
 changes, counted in level steps (Well Below 1, Below 2, At 3, Above 4):
 
-| Column                                        | On a MOY row | On an EOY row |
-| --------------------------------------------- | ------------ | ------------- |
-| `proficiency_level_change_since_first_period` | MOY - BOY    | EOY - BOY     |
-| `proficiency_level_change_since_prior_period` | MOY - BOY    | EOY - MOY     |
+| Column                                         | On a MOY row | On an EOY row |
+| ---------------------------------------------- | ------------ | ------------- |
+| `proficiency_level_change_since_first_period`  | MOY - BOY    | EOY - BOY     |
+| `proficiency_level_change_since_second_period` | null         | EOY - MOY     |
 
-Both are null on BOY rows. Both are also null when the window they compare
-against has no sitting. An EOY row is never compared with BOY as its prior
-window. The data model owner decided this on 2026-12-10, so that Cube shows a
-student with a missing window as Missing Assessment, as the workbook does. The
+BOY to MOY reads the first column on the MOY row. MOY to EOY reads the second
+column on the EOY row. BOY to EOY reads the first column on the EOY row. Both
+columns are null on BOY rows, and null when the window they compare against has
+no sitting. The data model owner decided this on 2026-12-10, so that Cube shows
+a student with a missing window as Missing Assessment, as the workbook does. The
 window comes from the expectation bridges, not from a score row. Both changes
 are set on sub-measure rows too.
 

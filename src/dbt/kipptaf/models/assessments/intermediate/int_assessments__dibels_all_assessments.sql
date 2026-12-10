@@ -195,13 +195,9 @@ select
         `period` != 'BOY', measure_standard_level_int - boy_level_int, null
     ) as measure_standard_level_change_since_boy,
 
-    case
-        `period`
-        when 'MOY'
-        then measure_standard_level_int - boy_level_int
-        when 'EOY'
-        then measure_standard_level_int - moy_level_int
-    end as measure_standard_level_change_since_prior_period,
+    if(
+        `period` = 'EOY', measure_standard_level_int - moy_level_int, null
+    ) as measure_standard_level_change_since_moy,
 
 from benchmark_latest
 
@@ -279,6 +275,6 @@ select
 
     -- benchmark-only
     cast(null as int64) as measure_standard_level_change_since_boy,
-    cast(null as int64) as measure_standard_level_change_since_prior_period,
+    cast(null as int64) as measure_standard_level_change_since_moy,
 
 from max_score
