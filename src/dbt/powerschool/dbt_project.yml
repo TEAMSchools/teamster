@@ -59,22 +59,3 @@ models:
             +enabled: false
           stg_powerschool__studentcontactdetail:
             +enabled: false
-        # ARCHIVED (#4442): the ODBC ingestion path is retired; models are
-        # kept in-tree for reference. Disabled by default; the kippmiami
-        # archive rebuild (#5201) enabled it once.
-        odbc:
-          +enabled: false
-        # SFTP ingestion is unused (no district enables it).
-        sftp:
-          +enabled: false
-
-sources:
-  powerschool:
-    sis:
-      staging:
-        # ARCHIVED (#4442): see models note above.
-        odbc:
-          +enabled: false
-        # SFTP ingestion is unused (no district enables it).
-        sftp:
-          +enabled: false
