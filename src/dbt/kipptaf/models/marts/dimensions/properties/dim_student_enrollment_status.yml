@@ -13,6 +13,17 @@ models:
       from the enrollment stint, as the assessment dashboards show them.
       Consumed by the Cube semantic layer as a snowflake sub-dim joined
       one-to-one to dim_student_enrollments.
+    config:
+      # A table, not a view: as a view, every Cube query that joins it inlines
+      # its whole upstream view chain, and a multi_stage measure on the
+      # student_assessment_scores cube repeats that query until BigQuery can't
+      # plan it. Shares int_assessments__response_rollup's cron minute so one
+      # run builds it with the assessment marts. Refs #6723
+      materialized: table
+      meta:
+        dagster:
+          automation_condition:
+            cron_schedule: 30 0,10,13,15,17 * * *
     columns:
       - name: student_enrollment_key
         data_type: string
@@ -23,6 +34,7 @@ models:
         constraints:
           - type: primary_key
             warn_unsupported: false
+            warn_unenforced: false
         data_tests:
           - unique
 
