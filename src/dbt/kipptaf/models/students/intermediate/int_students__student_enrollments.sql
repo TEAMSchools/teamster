@@ -777,11 +777,10 @@ select
         + 1
     ) as salesforce_graduation_year,
 
-    if(
-        ar.enrolled_window_start_date <= least(
-            ar.enrolled_window_end_date, current_date('{{ var("local_timezone") }}')
-        ),
-        true,
+    coalesce(
+        ar.enrolled_window_start_date <= ar.enrolled_window_end_date
+        and ar.enrolled_window_start_date
+        <= current_date('{{ var("local_timezone") }}'),
         false
     ) as has_enrolled_day,
 

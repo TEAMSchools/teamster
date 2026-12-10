@@ -74,8 +74,9 @@ models:
       - name: exit_date
         data_type: date
         description: >-
-          Last enrolled day of the stint. A stint still open at the end of the
-          academic year carries the last day of that year's window.
+          Last enrolled day of the stint. A stint still open carries the end of
+          the year its school system has on record, which can fall after the
+          school's last in-session day.
         config:
           meta:
             contains_pii: true

@@ -152,8 +152,9 @@ models:
           first and last day of the academic year, through today. FALSE for a
           stint that has not started yet, one that ends before its school year
           begins (such as a summer-only stint), one that ends before it starts,
-          and a graduate placeholder. Daily enrollment and attendance cover only
-          stints where this is TRUE.
+          one at a school with no calendar for the year, and a graduate
+          placeholder. Daily enrollment and attendance cover only stints where
+          this is TRUE.
 
 unit_tests:
   - name: test_student_enrollments_latest_flags
