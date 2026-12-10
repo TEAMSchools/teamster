@@ -1660,6 +1660,59 @@ def test_a_cause_no_row_carries_is_listed_only_when_the_sort_can_know(tmp_path):
     assert no_row_lines([]) == []
 
 
+def _rows_cfg():
+    from cube_validation.config import RowSpec
+
+    cmp = Comparison(id="enrollment", measure="student_count",
+                     dims=[ColumnPair("Grade", "grade_level")],
+                     rows=RowSpec(grain=[ColumnPair("student", "lea")], values=[]))  # fmt: skip
+    return ViewConfig(view="enrollment", fact="d.t", comparisons=[cmp])
+
+
+def _stored(directory, text):
+    path = explain.explanation_path(directory, "enrollment", "dashboard_only")
+    path.write_text(text)
+
+
+def test_an_empty_bucket_s_causes_come_from_a_readable_explanation(tmp_path):
+    from cube_validation.sort import cause_key
+
+    late = ("enrollment", cause_key("dashboard", LATE))
+    _stored(tmp_path, explain.compose({"C2": ("dashboard", LATE)}, "SELECT 1"))
+    elsewhere = _fp_run(_groups("Newark", bucket="cube_only"))
+    closed = _fp_run([])
+    closed.applied.quiet = [(_group_decision("fix_cube"), _groups("Newark")[0])]
+
+    assert explain.empty_bucket_causes(_rows_cfg(), elsewhere, tmp_path) == {late}
+    # A closed group holds rows in the bucket.
+    assert explain.empty_bucket_causes(_rows_cfg(), closed, tmp_path) == set()
+    _stored(tmp_path, "-- reproduce\n" + explain.compose({"C2": ("dashboard", LATE)},
+                                                         "SELECT 1"))  # fmt: skip
+    assert explain.empty_bucket_causes(_rows_cfg(), elsewhere, tmp_path) == set()
+
+
+def test_a_cause_whose_bucket_emptied_is_listed_and_its_count_dropped(tmp_path):
+    from cube_validation.sort import count_lines, no_row_causes, saved_counts
+
+    _stored(tmp_path, explain.compose({"C2": ("dashboard", LATE)}, "SELECT 1"))
+    # The comparison now matches: no group, so `run_stored` builds no run.
+    empty = explain.empty_bucket_causes(_rows_cfg(), _fp_run([]), tmp_path)
+    gone = _cause_decision("b", LATE, side="dashboard", call="fix_cube",
+                           explanation="p1")  # fmt: skip
+    before = {"causes": {"b": 40}, "formulas": {}}
+
+    found = no_row_causes([gone], [], [], [], {"enrollment"}, complete=True,
+                          empty=empty)  # fmt: skip
+    counts = saved_counts({"causes": {}, "formulas": {}}, before, [gone],
+                          {d.id for d in found}, {"enrollment"}, complete=True)  # fmt: skip
+
+    assert found == [gone]
+    assert count_lines(counts, before, [gone]) == [
+        "Counts moved since the last sort:",
+        f"- b (enrollment, dashboard cause `{LATE}`): no rows, was 40",
+    ]
+
+
 def test_a_cause_label_matches_through_its_masked_digits():
     run = _fp_run(_groups("Newark"))
     gone = _cause_decision("b", "score 1234567 dated late", side="dashboard",

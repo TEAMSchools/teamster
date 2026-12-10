@@ -1596,14 +1596,17 @@ def no_row_causes(
     current: set[str],
     *,
     complete: bool,
+    empty: Iterable[tuple[str, str]] = (),
 ) -> list[Decision]:
     """The cause decisions whose cause no row carries, as far as this sort can know.
 
     Lists on positive evidence: an explanation that names the cause ran over
-    the decision's comparison and gave it no row. A run that never happened
-    (an unreadable file, a sibling skipped for a missing column, a missing
-    directory) leaves no run to read, and its rows are unexplained, not gone,
-    so such a comparison lists nothing. For the same reason a cause no
+    the decision's comparison and gave it no row, or a readable one names it
+    for a bucket the comparison holds no group in (`empty`). A run that never
+    happened over rows (an unreadable file, a sibling skipped for a missing
+    column, a missing directory) leaves no run to read, and those rows are
+    unexplained, not gone, so such a comparison lists nothing. For the same
+    reason a cause no
     explanation file names (a sheet filter's) and one its explanation has
     stopped naming are never listed. Only cause decisions with
     `fingerprints.explanation` are candidates, and none is listed when this
@@ -1619,12 +1622,13 @@ def no_row_causes(
         current: The comparison ids this run composed and the sort did not find
             stale.
         complete: The explanations ran and no `--comparison` narrowed the sort.
+        empty: `explain.empty_bucket_causes` over the run.
     """
     if not complete:
         return []
     carried: set[tuple[str, str]] = set()
     unknown: set[str] = set()
-    named: set[tuple[str, str]] = set()
+    named: set[tuple[str, str]] = set(empty)
     for entry in [*items, *closed]:
         for c in entry.get("cause") or []:
             carried.add((entry.get("comparison", ""), cause_key(c["side"], c["label"])))
@@ -2039,8 +2043,10 @@ def sort_run(
         current = set(run.moments) - set(stale)
         complete = explanations is not None and wanted is None
         no_rows = no_row_causes(
-            cfg.decisions, items, closed, raw, current, complete=complete
-        )
+            cfg.decisions, items, closed, raw, current, complete=complete,
+            empty=explain.empty_bucket_causes(cfg, run, explanations)
+            if complete and explanations is not None else (),
+        )  # fmt: skip
 
     out = run_json.parent / FILE
     fresh = {"causes": cause_counts(items), "formulas": formula_counts(run)}

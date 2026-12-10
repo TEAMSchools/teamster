@@ -177,7 +177,7 @@ def file_fingerprint(path: Path) -> str | None:
     unreadable."""
     try:
         return read_explanation(path).fingerprint
-    except (OSError, pipeline.Refusal):
+    except OSError, pipeline.Refusal:
         return None
 
 
@@ -1770,6 +1770,47 @@ def _shared(
         for c in siblings(cfg, comparison)
         if not explanation_path(directory, c.id, explanation.bucket).is_file()
     ]
+
+
+def empty_bucket_causes(
+    cfg: ViewConfig, run: RunResult, directory: Path
+) -> set[tuple[str, str]]:
+    """The `(comparison, sort.cause_key)` pairs no row can carry: every cause an
+    explanation names for a bucket the comparison holds no group in, open or
+    closed. Runs no query.
+
+    `run_stored` builds no run over an empty bucket, so this is what lets
+    `sort.no_row_causes` list a cause whose fix removed the bucket's last rows.
+    It takes the files `run_stored` would run there (the comparison's own,
+    else its siblings' that read no column it lacks); a file it cannot read
+    gives nothing, since its causes are unknown. A comparison without `rows`
+    saves no groups, so its buckets say nothing.
+    """
+    by_id = {c.id: c for c in cfg.comparisons}
+    held = sort.with_closed(run)
+    out: set[tuple[str, str]] = set()
+    for path in sorted(directory.glob("*__*.sql")) if directory.is_dir() else []:
+        try:
+            explanation = read_explanation(path)
+        except OSError, pipeline.Refusal:
+            continue
+        if (own := by_id.get(explanation.comparison)) is None:
+            continue
+        for comparison in [own, *_shared(cfg, directory, explanation, own)]:
+            if (
+                comparison.rows is None
+                or _bucket_items(held, comparison.id, explanation.bucket)
+                or (
+                    comparison is not own
+                    and missing_columns(explanation.body, comparison)
+                )
+            ):
+                continue
+            out |= {
+                (comparison.id, sort.cause_key(side, label))
+                for side, label in explanation.causes.values()
+            }
+    return out
 
 
 def run_stored(
