@@ -108,6 +108,7 @@ with
             as school_students_needed_count_iep,
             g.n_admin_season_school_gl_at_above_expected_mll
             as school_students_needed_count_mll,
+            g.assessment_grade_int as grade_level,
 
             l.powerschool_school_id as school_id,
             l.location_key,
@@ -116,8 +117,6 @@ with
             r.region_all as region_students_needed_count,
             r.region_iep as region_students_needed_count_iep,
             r.region_mll as region_students_needed_count_mll,
-
-            g.assessment_grade_int as grade_level,
         from {{ ref("stg_google_sheets__dibels_bm_goals") }} as g
         -- drops a school the locations sheet lacks on purpose; the goals
         -- sheet's school relationships test names it

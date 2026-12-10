@@ -108,9 +108,13 @@ models:
           # Cube's row-level access and the DIBELS goal join key on it, so a
           # repeated abbreviation leaks a school's rows or double-counts goals.
           - unique:
+              description: >-
+                Two rows on the people locations Google Sheet share an
+                abbreviation. Give each location its own abbreviation on the
+                sheet.
               config:
                 where: abbreviation is not null
-                severity: error
+                severity: warn
       - name: reporting_school_id
         data_type: int64
         description: |

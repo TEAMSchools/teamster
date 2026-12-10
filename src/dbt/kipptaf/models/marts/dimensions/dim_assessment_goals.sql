@@ -36,20 +36,17 @@ select
 
     illuminate_subject_area as academic_subject,
 
-    if(
-        goal_scope = 'dibels',
-        {{
-            assessment_administration_key(
-                "'dibels'",
-                "'Composite'",
-                "null",
-                "academic_year",
-                "code_location",
-                "administration_period",
-                "null",
-                "null",
-            )
-        }},
-        cast(null as string)
-    ) as assessment_administration_key,
+    {{
+        assessment_administration_key(
+            "'dibels'",
+            "'Composite'",
+            "null",
+            "academic_year",
+            "code_location",
+            "administration_period",
+            "null",
+            "null",
+            nullable="code_location",
+        )
+    }} as assessment_administration_key,
 from {{ ref("int_assessments__goals") }}

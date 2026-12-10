@@ -36,8 +36,9 @@ cubes:
         sql: "{terms.term_key} = {CUBE}.term_key"
         relationship: many_to_one
 
-      # The goal row matched in dbt (school, year, grade and subject for
-      # internal assessments; school, year and state test code for state tests).
+      # The goal row matched in dbt (school, year, grade, subject and module
+      # type for internal assessments; school, year and state test code for
+      # state tests).
       - name: student_assessment_goals
         sql: >
           {student_assessment_goals.assessment_goal_key} =
