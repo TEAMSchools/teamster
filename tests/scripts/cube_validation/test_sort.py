@@ -1596,3 +1596,44 @@ def test_a_run_saved_before_measure_fingerprints_and_reasons_still_loads():
     assert again.measure_fingerprints == {"enrollment": "m1"}
     assert again.applied.reconfirm_why == {"d1": "the SQL changed"}
     assert old.measure_fingerprints == {} and old.applied.reconfirm_why == {}
+
+
+# --- a cause decision no row carries ---------------------------------------------
+
+import dataclasses  # noqa: E402
+
+
+def _no_rows(recorded, run, *, raw=None, closed=(), current=("enrollment",),
+             complete=True, items=()):  # fmt: skip
+    from cube_validation.sort import no_row_causes
+
+    return no_row_causes(recorded, list(items), list(closed),
+                         raw if raw is not None else [_ran_over(run)[1]],
+                         set(current), complete=complete)  # fmt: skip
+
+
+def test_a_cause_no_row_carries_is_listed_only_when_the_sort_can_know(tmp_path):
+    from cube_validation.sort import no_row_lines
+
+    run = _fp_run(_groups("Newark"))
+    carried = _cause_decision("a", NO_SECTION, explanation="p1")
+    gone = _cause_decision("b", LATE, side="dashboard", call="fix_cube",
+                           explanation="p1", task="#6401")  # fmt: skip
+    bare = _cause_decision("c", "never explained")
+    recorded = [carried, gone, bare]
+    _, failed = _ran_over(run)
+    failed = dataclasses.replace(failed, found=None, why="saved rows gone")
+    closed = [{"comparison": "enrollment", "closed": True,
+               "cause": [{"side": "dashboard", "label": LATE, "n_rows": 5}]}]  # fmt: skip
+
+    assert _no_rows(recorded, run) == [gone]
+    assert _no_rows(recorded, run, complete=False) == []
+    assert _no_rows(recorded, run, current=()) == []
+    assert _no_rows(recorded, run, raw=[failed]) == []
+    assert _no_rows(recorded, run, closed=closed) == []
+    assert no_row_lines([gone]) == [
+        "No longer needed (no rows carry this cause):",
+        f"- b (enrollment, dashboard cause `{LATE}`, fix_cube)",
+        "    task #6401; if the fix shipped, delete this decision",
+    ]
+    assert no_row_lines([]) == []

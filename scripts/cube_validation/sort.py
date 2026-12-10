@@ -1581,6 +1581,77 @@ def _closed_item(g: Group) -> dict:
             "evidence_posted": [], "cause": None, "explanation": None}  # fmt: skip
 
 
+def no_row_causes(
+    recorded: list[Decision],
+    items: list[dict],
+    closed: list[dict],
+    raw: list,
+    current: set[str],
+    *,
+    complete: bool,
+) -> list[Decision]:
+    """The cause decisions whose cause no row carries, as far as this sort can know.
+
+    A decision is listed only when every explanation over its comparison ran, so
+    a missing run, a comparison this run did not compare, a sort narrowed by
+    `--comparison` or one without explanations never lists one.
+
+    Args:
+        recorded: Every decision.
+        items: The sort's items, each with its `cause` list.
+        closed: The closed groups' entries (`closed_groups`), each with a `cause`
+            list.
+        raw: `explain.run_stored`'s runs over `with_closed(run)`.
+        current: The comparison ids this run composed and the sort did not find
+            stale.
+        complete: The explanations ran and no `--comparison` narrowed the sort.
+    """
+    if not complete:
+        return []
+    carried: set[tuple[str, str]] = set()
+    unknown: set[str] = set()
+    for entry in [*items, *closed]:
+        for c in entry.get("cause") or []:
+            carried.add((entry.get("comparison", ""), cause_key(c["side"], c["label"])))
+    for r in raw:
+        if not r.items:
+            continue
+        comparison = r.items[0][1].comparison_id
+        if r.found is None:
+            unknown.add(comparison)
+            continue
+        for outcome in r.found.values():
+            for bucket, n in outcome.counts.items():
+                if n and bucket in r.explanation.causes:
+                    side, label = r.explanation.causes[bucket]
+                    carried.add((comparison, cause_key(side, label)))
+    return [
+        d
+        for d in recorded
+        if d.cause
+        and d.fingerprints.get("explanation")
+        and d.comparison in current
+        and d.comparison not in unknown
+        and (d.comparison, cause_key(d.cause["side"], d.cause["label"])) not in carried
+    ]
+
+
+def no_row_lines(found: list[Decision]) -> list[str]:
+    """The lines `sort` prints for the decisions `no_row_causes` lists."""
+    if not found:
+        return []
+    lines = ["No longer needed (no rows carry this cause):"]
+    for d in found:
+        lines.append(
+            f"- {d.id} ({d.comparison}, {d.cause['side']} cause "
+            f"`{d.cause['label']}`, {d.call})"
+        )
+        if d.call.startswith("fix_"):
+            task = f"task {d.task}; " if d.task else ""
+            lines.append(f"    {task}if the fix shipped, delete this decision")
+    return lines
+
+
 def sort_run(
     cfg: ViewConfig,
     *,
@@ -1733,8 +1804,7 @@ def sort_run(
         # Closed groups go through the explanations too, so a cause decision that
         # disagrees with the `group` decision closing one refuses when it is
         # written (`check_closed`).
-        ran, closed = closed_groups(
-            run,
+        raw = (
             explain.run_stored(
                 cfg,
                 with_closed(run),
@@ -1748,9 +1818,9 @@ def sort_run(
                 also_usd=usd,
             )
             if explanations is not None
-            else [],
-            cfg,
+            else []
         )
+        ran, closed = closed_groups(run, raw, cfg)
         run = _run_formula_jobs(
             cfg, run, run_json, cache_root, checks, jobs, wh=wh, cube=cube,
             ticker=ticker, sorted_on=sorted_on, keep=keep,
@@ -1783,6 +1853,11 @@ def sort_run(
         unchecked = formula.label(items, checks)
         mark_decided(run, items, cfg.decisions, note=True)
         found = [_from_json(i) for i in items]
+        no_rows = no_row_causes(
+            cfg.decisions, items, closed, raw,
+            set(run.moments) - set(stale),
+            complete=explanations is not None and wanted is None,
+        )  # fmt: skip
 
     out = run_json.parent / FILE
     checkpoints.write_text(
@@ -1802,6 +1877,8 @@ def sort_run(
                 "cause_students": kept.get("cause_students", {}),
                 # Each comparison whose latest result is missing or stale.
                 "stale": stale,
+                # Cause decisions no row carries (`no_row_causes`), by id.
+                "no_rows": [d.id for d in no_rows],
                 # Per comparison, the cells the formula check left to coverage,
                 # counted per reason (`formula.label`).
                 "formulas_not_compared": unchecked,
@@ -1823,6 +1900,8 @@ def sort_run(
             f"{len(found) - len(shown):,} other items are in {out.name}."
         )
     print("\n".join(batch_lines(run, shown)))
+    if lines := no_row_lines(no_rows):
+        print("\n".join(["", *lines]))
     print(f"Saved {out}")
     return found
 
