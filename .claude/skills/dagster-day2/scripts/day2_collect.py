@@ -1670,20 +1670,70 @@ def reclassify_from_pod_events(step_01: dict, step_10: dict) -> None:
             f["category"] = POD_EVENT_CATEGORY[reasons[f["runId"]]]
 
 
+# A step whose parent errored runs on an empty stand-in and still reports ok,
+# so re-running the parent must re-run it too.
+STEP_PARENTS = {
+    "step_02_retries": "step_01_failed_runs",
+    "step_08_agent_pod_churn": "step_07_agents",
+    "step_10_gke_events": "step_01_failed_runs",
+    "step_12_error_groups": "step_10_gke_events",
+    "step_13_oom_metrics": "step_01_failed_runs",
+}
+
+
+def retry_set(artifact: dict[str, Any]) -> set[str]:
+    """Steps --retry-errored re-runs: errored ones plus their dependents.
+
+    A step-10 audit lookup that hit the logging quota leaves step pods
+    unattributed without erroring the step, so it counts as errored too.
+    """
+    rerun = {
+        k
+        for k, v in artifact.items()
+        if k.startswith("step_")
+        and (not isinstance(v, dict) or "error" in v or v.get("stepPodLookupError"))
+    }
+    while grown := {c for c, p in STEP_PARENTS.items() if p in rerun} - rerun:
+        rerun |= grown
+    return rerun
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--hours", type=int)
-    parser.add_argument("--since", help="YYYY-MM-DD; window starts 5pm ET that date")
+    window = parser.add_mutually_exclusive_group()
+    window.add_argument("--hours", type=int)
+    window.add_argument("--since", help="YYYY-MM-DD; window starts 5pm ET that date")
+    window.add_argument(
+        "--retry-errored",
+        action="store_true",
+        help="re-run only the steps that errored in the existing artifact, same window",
+    )
     args = parser.parse_args()
 
-    epoch, utc_start, utc_end = compute_window(args)
+    if args.retry_errored:
+        if not OUTPUT_PATH.exists():
+            parser.error(f"no {OUTPUT_PATH}; run without --retry-errored")
+        artifact: dict[str, Any] = json.loads(OUTPUT_PATH.read_text())
+        epoch, utc_start, utc_end = (
+            artifact["window"][k] for k in ("epoch", "utc_start", "utc_end")
+        )
+    else:
+        epoch, utc_start, utc_end = compute_window(args)
+        artifact = {
+            "window": {"epoch": epoch, "utc_start": utc_start, "utc_end": utc_end},
+        }
     print(f"Window: {utc_start} → {utc_end} (epoch {epoch:.0f})", file=sys.stderr)
 
-    artifact: dict[str, Any] = {
-        "window": {"epoch": epoch, "utc_start": utc_start, "utc_end": utc_end},
-    }
+    rerun = retry_set(artifact) if args.retry_errored else None
+
+    def keep(name: str) -> bool:
+        return rerun is not None and name in artifact and name not in rerun
 
     async def run_step(name: str, coro: Any) -> None:
+        if keep(name):
+            coro.close()
+            print(f"  {name}: kept", file=sys.stderr)
+            return
         try:
             artifact[name] = await coro
             print(f"  {name}: ok", file=sys.stderr)
@@ -1692,6 +1742,9 @@ async def main() -> None:
             print(f"  {name}: FAILED — {exc}", file=sys.stderr)
 
     def run_sync(name: str, fn: Any, *args: Any) -> None:
+        if keep(name):
+            print(f"  {name}: kept", file=sys.stderr)
+            return
         try:
             artifact[name] = fn(*args)
             print(f"  {name}: ok", file=sys.stderr)
@@ -1714,11 +1767,24 @@ async def main() -> None:
             run_step("step_18_dagster_alerts", step_18_dagster_alerts(gql, epoch)),
         )
         # Workspace once for steps 3, 5, 6.
+        ws_error: Exception | None = None
         try:
             locations = await fetch_workspace(gql)
         except Exception as exc:  # noqa: BLE001
             print(f"  workspace fetch FAILED — {exc}", file=sys.stderr)
-            locations = []
+            locations, ws_error = [], exc
+
+        async def fail_ws() -> dict:
+            raise RuntimeError(f"workspace fetch: {ws_error}")
+
+        def ws(coro: Any) -> Any:
+            # Empty locations would report ok with no data; record the error so
+            # the gate and --retry-errored see it.
+            if ws_error is None:
+                return coro
+            coro.close()
+            return fail_ws()
+
         # Phase B — depends on step 1 (retries) + workspace (3, 5, 6).
         s1 = artifact.get("step_01_failed_runs", {})
         await asyncio.gather(
@@ -1726,11 +1792,14 @@ async def main() -> None:
                 "step_02_retries", step_02_retries(gql, s1 if "error" not in s1 else {})
             ),
             run_step(
-                "step_03_sensor_ticks", step_03_sensor_ticks(gql, epoch, locations)
+                "step_03_sensor_ticks", ws(step_03_sensor_ticks(gql, epoch, locations))
             ),
-            run_step("step_05_load_failures", step_05_load_failures(gql, locations)),
             run_step(
-                "step_06_schedule_ticks", step_06_schedule_ticks(gql, epoch, locations)
+                "step_05_load_failures", ws(step_05_load_failures(gql, locations))
+            ),
+            run_step(
+                "step_06_schedule_ticks",
+                ws(step_06_schedule_ticks(gql, epoch, locations)),
             ),
         )
     finally:

@@ -20,10 +20,15 @@ generics (`list[str]`, `dict[str, int]`), `X | None` for nullable params, and
 `_` for unused unpacked variables. Callable-returning functions annotate as
 `Callable[[], ReturnType]` (import from `collections.abc`).
 
-**`defaultdict` typing**: `defaultdict(set[T])` works at runtime in 3.13
-(GenericAlias is callable) but is semantically wrong — use
-`defaultdict[K, set[T]](set)` with the subscript on the type annotation, not the
-factory argument.
+**Class that defines `list()`**: Python 3.14 resolves annotations lazily, so a
+bare `list[...]` in that class's annotations means the method. Pydantic reads
+field annotations at class creation, so `scope: list[str]` on a
+`ConfigurableResource` fails to import. Write `builtins.list[...]` (see
+`libraries/coupa/resources.py`).
+
+**`defaultdict` typing**: `defaultdict(set[T])` works at runtime (GenericAlias
+is callable) but is semantically wrong — use `defaultdict[K, set[T]](set)` with
+the subscript on the type annotation, not the factory argument.
 
 **Inline type parameters** (PEP 695): Prefer `def foo[T](x: T) -> T` over
 `TypeVar`. The formatter removes unused `TypeVar` imports before the binding is
