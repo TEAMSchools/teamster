@@ -132,22 +132,28 @@
 {% endmacro %}
 
 {% macro assessment_goal_key(
+    goal_scope,
     academic_year,
     school_id,
     state_assessment_code,
     grade_level,
     subject_area,
+    module_type,
+    administration_period,
     nullable=false
 ) %}
     {{
         return(
             _entity_key(
                 [
+                    goal_scope,
                     academic_year,
                     school_id,
                     state_assessment_code,
                     grade_level,
                     subject_area,
+                    module_type,
+                    administration_period,
                 ],
                 nullable,
             )
