@@ -1275,7 +1275,8 @@ unit_tests:
   - name: test_days_no_credit_when_exit_before_credit_date
     description:
       A stint that exits 2025-04-15, before the 2025-04-30 credit date, never
-      earns the credit, so no row is credited.
+      earns the credit, so no row is credited, including post-exit rows on and
+      after the credit date.
     model: fct_student_attendance_enrollment_daily
     given:
       - input: ref('int_students__enrollment_daily')
@@ -1293,7 +1294,7 @@ unit_tests:
             true as is_in_session_day,
             1.0 as membershipvalue,
             d <= date '2025-04-15' as is_enrolled
-          from unnest([date '2025-04-15', date '2025-04-16', date '2025-04-19']) as d
+          from unnest([date '2025-04-15', date '2025-04-16', date '2025-04-19', date '2025-04-30', date '2025-05-01']) as d
 
       - input: ref('int_students__attendance_daily')
         format: sql
@@ -1359,6 +1360,12 @@ unit_tests:
           is_enrolled: false
           is_full_year_credited: false
         - date_key: 2025-04-19
+          is_enrolled: false
+          is_full_year_credited: false
+        - date_key: 2025-04-30
+          is_enrolled: false
+          is_full_year_credited: false
+        - date_key: 2025-05-01
           is_enrolled: false
           is_full_year_credited: false
 
