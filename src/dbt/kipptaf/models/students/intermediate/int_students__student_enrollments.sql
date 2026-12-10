@@ -601,6 +601,12 @@ select
     ) as is_504,
 
     if(
+        ar.reenrollments_dcid is not null,
+        njr.districtcoderesident,
+        njs.districtcoderesident
+    ) as districtcoderesident_stint,
+
+    if(
         current_date('{{ var("local_timezone") }}')
         between tut.enter_date and tut.exit_date,
         true,

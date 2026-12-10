@@ -120,6 +120,13 @@ models:
           on the student's primary enrollment stint per academic year; null on
           additional same-year stints (multi-stint students).
 
+      - name: resident_district_code
+        data_type: string
+        description: >-
+          The New Jersey district of residence for this stint. A graduate
+          placeholder row carries the student's current code instead. Unknown
+          when the SIS has no code, and always Unknown for Miami.
+
       - name: is_latest_enrollment
         data_type: boolean
         description: >-
@@ -142,7 +149,8 @@ unit_tests:
       the lower grade for a student moved back a grade. The middle school flag
       marks the latest middle school stint only, and a stint with no rank gets
       FALSE for both. The last enrolled date passes through, null on a graduate
-      placeholder and June 30 on a Focus stint still open.
+      placeholder and June 30 on a Focus stint still open. A stint with no
+      district of residence reads Unknown.
     model: dim_student_enrollments
     given:
       - input: ref('int_students__student_enrollments')
@@ -161,13 +169,14 @@ unit_tests:
             cast(null as int64) as year_in_network,
             'MS' as school_level,
             2 as rn_undergrad,
-            1 as rn_school_level
-          union all select 1001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-14', 300, 12, null, null, null, 'HS', 1, 1
-          union all select 1001, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, 1
-          union all select 1002, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 100, 6, null, null, null, 'MS', 2, 1
-          union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-29', 400, 5, null, null, null, 'ES', 1, 1
-          union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 200, 7, null, null, null, cast(null as string), null, null
-          union all select 8400001, 'kippmiami', 2025, date '2025-08-11', date '2026-06-30', 500, 3, null, null, null, 'ES', 1, null
+            1 as rn_school_level,
+            'D1' as districtcoderesident_stint
+          union all select 1001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-14', 300, 12, null, null, null, 'HS', 1, 1, null
+          union all select 1001, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, 1, null
+          union all select 1002, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 100, 6, null, null, null, 'MS', 2, 1, null
+          union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-29', 400, 5, null, null, null, 'ES', 1, 1, null
+          union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 200, 7, null, null, null, cast(null as string), null, null, null
+          union all select 8400001, 'kippmiami', 2025, date '2025-08-11', date '2026-06-30', 500, 3, null, null, null, 'ES', 1, null, null
       - input: ref('int_students__schools')
         rows: []
     expect:
@@ -175,35 +184,42 @@ unit_tests:
         - academic_year: 2022
           grade_level: 8
           last_enrolled_date_key: 2023-06-29
+          resident_district_code: D1
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: true
         - academic_year: 2026
           grade_level: 12
           last_enrolled_date_key: 2027-06-14
+          resident_district_code: Unknown
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
         - academic_year: 2027
           grade_level: 99
           last_enrolled_date_key: null
+          resident_district_code: Unknown
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: false
         - academic_year: 2025
           grade_level: 6
           last_enrolled_date_key: 2026-06-29
+          resident_district_code: Unknown
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: true
         - academic_year: 2026
           grade_level: 5
           last_enrolled_date_key: 2027-06-29
+          resident_district_code: Unknown
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
         - academic_year: 2025
           grade_level: 7
           last_enrolled_date_key: 2026-06-29
+          resident_district_code: Unknown
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: false
         - academic_year: 2025
           grade_level: 3
           last_enrolled_date_key: 2026-06-30
+          resident_district_code: Unknown
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
