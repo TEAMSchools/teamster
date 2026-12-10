@@ -1132,6 +1132,21 @@ def test_asana_dashboard_must_be_a_gid(tmp_path, value):
         load_view_config(path)
 
 
+def test_write_decision_replaces_another_id(tmp_path):
+    path = _write(tmp_path, EXAMPLE + CAUSE_DECISION)
+    new = {"id": "ask-again", "comparison": "ada-y1-region",
+           "cause": {"side": "cube", "label": "score has no section on the anchor date"},
+           "call": "domain_owner", "reason": "asked again",
+           "fingerprints": {"explanation": "0f0f"}}  # fmt: skip
+
+    write_decision(path, new, replaces="no-section")
+
+    ids = [d.id for d in load_view_config(path).decisions]
+    assert len(ids) == 2 and "ask-again" in ids and "no-section" not in ids
+    with pytest.raises(ConfigError, match="no-section"):
+        write_decision(path, {**new, "id": "third"}, replaces="no-section")
+
+
 def test_write_decision_replaces_by_id_and_keeps_comments(tmp_path):
     text = EXAMPLE.replace("decisions:\n", "# why each call was made\ndecisions:\n")
     path = _write(tmp_path, text + "# tasks follow\n")

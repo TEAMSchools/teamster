@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from . import coverage, explain, pipeline, sort
 from .config import (
@@ -1037,6 +1037,14 @@ def answer_changes(
 _STUB_KEYS = ("comparison", "formula", "missing_cut", "missing_filter")
 
 
+def _owner(entry: dict, where: str) -> bool:
+    """Whether the entry relays the owner's call (`"owner": true`)."""
+    owner = entry.get("owner", False)
+    if not isinstance(owner, bool):
+        raise AnswerError(f"{where}: `owner` must be true or false")
+    return owner
+
+
 def _file_cause(d: Decision) -> dict:
     """A cause decision from the file as the dict `write_decision` takes."""
     out: dict = {
@@ -1162,9 +1170,14 @@ def approved_decisions(
     naming it in `cause`, so each cause gets its own call; the item is
     decided once every cause is. A cause already decided keeps its decision,
     which must have the entry's call; entries on one cause merge into one
-    decision. One whose SQL or explanation changed since is re-approved on the
-    current ones, unless the owner has answered it. A label's ID-shaped
-    numbers are written `<n>`. No order of the entries changes the result.
+    decision. A cause or formula decision that no longer holds is re-approved
+    by approving its item again, whoever made the call: call, reason, task and
+    fingerprints are rewritten, under its own id unless the new call is
+    `domain_owner`, which takes the entry's id (not in the file). The owner's
+    `answer:` says who made the call the decision holds, so a re-approval
+    drops it, and an entry with `"owner": true` writes `answer: <call>`, on a
+    new decision too. A label's ID-shaped numbers are written `<n>`. No order
+    of the entries changes the result.
 
     Every other item takes its key fields from the sort item's `stub`,
     which holds its real values; a formula difference's is `formula: true`.
@@ -1181,9 +1194,11 @@ def approved_decisions(
     open row group of the comparison, those still in `investigate` too.
 
     Args:
-        approved: `[{"id", "call", "reason", "task", "item", "cause"}]`;
-            `item` is a sort item id, `task` may be empty, and `cause` (the
-            cause's words) is needed only on an item with several causes. Or
+        approved: `[{"id", "call", "reason", "task", "item", "cause", "owner"}]`;
+            `item` is a sort item id, `task` may be empty, `cause` (the
+            cause's words) is needed only on an item with several causes, and
+            `owner` (a boolean, default false) says the call is the owner's,
+            relayed by the analyst. Or
             `{"id", "comparison", "call": "deliberate", "reason"}`.
         loaded: The view's `sort.json`, marked by `sort.mark_decided`.
         fingerprints: The latest run's fingerprints per comparison id.
@@ -1192,8 +1207,8 @@ def approved_decisions(
             (`decisions.formula_fingerprints`).
 
     Returns:
-        The decisions to write: new ones, and the file's cause decisions
-        re-approved, each under its own id.
+        The decisions to write: new ones, and the file's cause and formula
+        decisions re-approved (`replaced` names the ones that change id).
 
     Raises:
         AnswerError: An entry is malformed, repeats an id or an (item,
@@ -1203,8 +1218,9 @@ def approved_decisions(
             decides, or a cause the item lacks, leaves out `cause` on an item
             with several, names a comparison the run has no fingerprints for,
             or has a cause with no words, words 2 explanations share, a decision
-            with another call, or an answered decision whose SQL or explanation
-            changed.
+            with another call, or `owner` that is not a boolean, is true with
+            `domain_owner`, or is true on a missing cut, a missing filter or a
+            comparison decision.
     """
     items = {item.get("id"): item for item in loaded.get("items", [])}
     explanations = _explanations_by_cause(list(items.values()))
@@ -1222,7 +1238,13 @@ def approved_decisions(
         if decision_id in ids:
             raise AnswerError(f"{where}: id {decision_id!r} repeats")
         ids.add(decision_id)
+        owner = _owner(entry, where)
         if "comparison" in entry:
+            if owner:
+                raise AnswerError(
+                    f"{where}: a comparison decision is the analyst's; `owner` "
+                    "does not apply"
+                )
             out.append(
                 _comparison_decision(
                     entry, where, decision_id, loaded, fingerprints, existing, out
@@ -1247,6 +1269,15 @@ def approved_decisions(
         if what := note_refusal(reason):
             raise AnswerError(f"{where}: the reason has {what}; reword it")
         task = _text(entry, "task", where, required=False)
+        if owner and call == "domain_owner":
+            raise AnswerError(
+                f"{where}: `owner` relays the owner's answer, which is a call, "
+                "not `domain_owner`"
+            )
+        if owner and (stub.get("missing_cut") or stub.get("missing_filter")):
+            raise AnswerError(
+                f"{where}: `owner` does not apply to a missing cut or filter"
+            )
         fp: dict[str, str] = {}
         comparison = str(stub.get("comparison") or item.get("comparison") or "")
         # A missing cut or filter covers the view, wherever the sort found it and
@@ -1276,7 +1307,19 @@ def approved_decisions(
             if (item_id, "") in seen:
                 raise AnswerError(f"{where}: item {item_id!r} is approved twice")
             seen.add((item_id, ""))
-            if decision_id in taken:
+            # A formula item is listed only while the comparison's formula
+            # difference is open, so a decision on it no longer holds.
+            was = (
+                next(
+                    (d for d in existing if d.formula and d.comparison == comparison),
+                    None,
+                )
+                if stub.get("formula")
+                else None
+            )
+            if was is not None and call != "domain_owner":
+                decision_id = was.id
+            elif decision_id in taken:
                 raise AnswerError(
                     f"{where}: decisions already has {decision_id!r}; pick a new id"
                 )
@@ -1285,6 +1328,8 @@ def approved_decisions(
             decision["call"], decision["reason"] = call, reason
             if task:
                 decision["task"] = task
+            if owner:
+                decision["answer"] = call
             if stub.get("formula"):
                 if not (recorded := (formulas or {}).get(comparison)):
                     raise AnswerError(
@@ -1334,40 +1379,36 @@ def approved_decisions(
             target = decided.get(key)
             if target is None:
                 found = sort.cause_decision(existing, comparison, side, label)
-                if found is not None:
+                if found is not None and cause_state(found, explanation, same) == (
+                    "holds"
+                ):
                     target = decided[key] = _file_cause(found)
-                    state = cause_state(found, explanation, same)
-                    if state != "holds":
-                        if found.answer:
+                else:
+                    # A decision that no longer holds is re-approved on the
+                    # current explanation, whoever made the call: the owner's
+                    # answer and its task do not carry over. It keeps its id
+                    # unless the new call asks the owner again.
+                    new_id = found.id if found and call != "domain_owner" else ""
+                    if not new_id:
+                        new += 1
+                        new_id = decision_id if new == 1 else f"{decision_id}-{new}"
+                        if new_id in taken or any(d["id"] == new_id for d in out):
                             raise AnswerError(
-                                f"{where}: the owner answered {found.id!r} before "
-                                f"its explanation changed; delete it to ask again"
+                                f"{where}: decisions already has {new_id!r}; "
+                                "pick a new id"
                             )
-                        # Re-approved on the current explanation.
-                        target.update(call=call, reason=reason)
-                        target.pop("task", None)
-                        if task:
-                            target["task"] = task
-                        target["fingerprints"] = {"explanation": explanation}
-                        out.append(target)
-            if target is None:
-                new += 1
-                new_id = decision_id if new == 1 else f"{decision_id}-{new}"
-                if new_id in taken or any(d["id"] == new_id for d in out):
-                    raise AnswerError(
-                        f"{where}: decisions already has {new_id!r}; pick a new id"
-                    )
-                target = decided[key] = {
-                    "id": new_id,
-                    "comparison": comparison,
-                    "cause": {"side": side, "label": label},
-                    "call": call,
-                    "reason": reason,
-                    **({"task": task} if task else {}),
-                    "fingerprints": {"explanation": explanation},
-                }
-                out.append(target)
-            elif target["call"] != call:
+                    target = decided[key] = {
+                        "id": new_id,
+                        "comparison": comparison,
+                        "cause": {"side": side, "label": label},
+                        "call": call,
+                        "reason": reason,
+                        **({"task": task} if task else {}),
+                        **({"answer": call} if owner else {}),
+                        "fingerprints": {"explanation": explanation},
+                    }
+                    out.append(target)
+            if target["call"] != call:
                 raise AnswerError(
                     f"{where}: the {side} cause {label!r} is decided "
                     f"{target['call']} in {target['id']!r}, not {call}"
@@ -1378,3 +1419,67 @@ def approved_decisions(
                     "the explanation; re-run `sort`"
                 )
     return out
+
+
+def replaced(decisions: list[dict], existing: Iterable[Decision]) -> dict[str, str]:
+    """The id each written decision takes the place of, for `write_decision`.
+
+    A decision whose id the file lacks, on a cause or formula an existing
+    decision already names, replaces that decision.
+
+    Args:
+        decisions: What `approved_decisions` returned.
+        existing: The file's decisions.
+
+    Returns:
+        New id to the id it replaces; a decision that keeps its id is left out.
+    """
+    existing = list(existing)
+    ids = {d.id for d in existing}
+    out: dict[str, str] = {}
+    for d in decisions:
+        if d["id"] in ids:
+            continue
+        if cause := d.get("cause"):
+            old = sort.cause_decision(
+                existing, d["comparison"], cause["side"], cause["label"]
+            )
+        elif d.get("formula"):
+            old = next(
+                (e for e in existing if e.formula and e.comparison == d["comparison"]),
+                None,
+            )
+        else:
+            old = None
+        if old is not None:
+            out[d["id"]] = old.id
+    return out
+
+
+def written_line(
+    decision: dict, existing: Iterable[Decision], swaps: dict[str, str]
+) -> str:
+    """What `decide` prints for one written decision.
+
+    Args:
+        decision: A decision `approved_decisions` returned.
+        existing: The file's decisions, as read before the write.
+        swaps: What `replaced` returned.
+
+    Returns:
+        `wrote <id> (<call>)`, or `re-approved <id> (<call>)` (`re-approved
+        <old id> as <id> (<call>)` when the id changed), with
+        `; it held the owner's answer (<answer>)` when the decision it
+        rewrote had one.
+    """
+    by_id = {d.id: d for d in existing}
+    old_id = swaps.get(decision["id"], decision["id"])
+    old = by_id.get(old_id)
+    call = decision["call"]
+    if old is None:
+        return f"wrote {decision['id']} ({call})"
+    named = old_id if old_id == decision["id"] else f"{old_id} as {decision['id']}"
+    line = f"re-approved {named} ({call})"
+    if old.answer:
+        line += f"; it held the owner's answer ({old.answer})"
+    return line

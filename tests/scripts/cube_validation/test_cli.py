@@ -6962,10 +6962,10 @@ def test_record_answers_restores_every_file_when_a_later_write_fails(
     before = [f.read_text() for f in files]
     real = cli.write_decision
 
-    def flaky(path, decision):
+    def flaky(path, decision, **kw):
         if path == files[1]:
             raise OSError("disk full")
-        real(path, decision)
+        real(path, decision, **kw)
 
     monkeypatch.setattr(cli, "write_decision", flaky)
     comment = _comment(
@@ -7078,7 +7078,7 @@ def test_record_answers_ends_stdout_with_nothing_written_when_a_write_refuses(
     path = _owner_file(tmp_path)
     before = path.read_text()
 
-    def refuse(path, decision):
+    def refuse(path, decision, **kw):
         raise cli.ConfigError("cannot write")
 
     monkeypatch.setattr(cli, "write_decision", refuse)
@@ -7126,29 +7126,6 @@ def test_a_changed_explanation_re_opens_a_cause_decision_for_re_approval(
     assert (d.id, d.call, d.reason) == ("a", "fix_cube", "r2")
     assert d.fingerprints["explanation"] == STORED_EXPLANATION["fingerprint"]
     assert "re-approved a" in capsys.readouterr().out
-
-
-def test_an_answered_cause_decision_is_never_re_approved_on_a_changed_explanation(
-    fakes, tmp_path, capsys
-):
-    path = _file(tmp_path)
-    _sorted_run(path, tmp_path)
-    assert _approve(path, tmp_path, {"id": "a", "call": "domain_owner",
-                                     "reason": "r", "item": MIAMI}) == 0  # fmt: skip
-    path.write_text(path.read_text().replace("    call: domain_owner\n",
-                                             "    call: domain_owner\n    answer: domain_owner\n"))  # fmt: skip
-    explanation_file = Path(STORED_EXPLANATION["path"])
-    explanation_file.write_text(EXPLANATION_TEXT.replace("1 AS n", "2 AS n"))
-    STORED_EXPLANATION.update(_explanation_of(explanation_file))
-    _sorted_run(path, tmp_path)
-    before = path.read_text()
-    capsys.readouterr()
-
-    assert _approve(path, tmp_path, {"id": "b", "call": "domain_owner",
-                                     "reason": "r", "item": MIAMI}) == 1  # fmt: skip
-
-    assert "owner answered 'a'" in capsys.readouterr().err
-    assert path.read_text() == before
 
 
 def test_a_trace_refusal_comes_before_any_explanation_runs(

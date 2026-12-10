@@ -19,6 +19,8 @@ from cube_validation.answers import (
     note_refusal,
     parse_answers,
     questions_json,
+    replaced,
+    written_line,
 )
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
@@ -1069,11 +1071,6 @@ def test_a_split_group_is_decided_only_once_every_cause_is():
     "existing, entry, match",
     [
         (_existing(call="fix_cube", task="#1"), {}, "decided fix_cube"),
-        (
-            _existing(explanation="old", answer="fix_cube"),
-            {},
-            "answered.*explanation changed",
-        ),
         (_existing(id="taken", label="other"), {"id": "taken"}, "already has"),
     ],
 )  # fmt: skip
@@ -1376,6 +1373,88 @@ def test_a_split_group_shows_only_each_causes_own_rows():
 
 
 # --- reproducing a cause ---------------------------------------------------------------
+
+STALE_ITEM = _cause_item("k2", _cause_entry(NO_SECTION))
+
+
+def test_an_answered_cause_decision_is_re_approved_in_place():
+    answered = _existing(call="fix_dashboard", explanation="old", task="#12",
+                         answer="fix_dashboard")  # fmt: skip
+
+    (d,) = approved_decisions(
+        [_ok("new", "k2", call="deliberate", reason="fresh")],
+        {"items": [STALE_ITEM]}, CAUSE_FPS, existing=[answered],
+    )  # fmt: skip
+
+    # The analyst's call now: neither the owner's answer nor its task stays.
+    assert d == {"id": "no-section", "comparison": "enrollment",
+                 "cause": {"side": "cube", "label": NO_SECTION},
+                 "call": "deliberate", "reason": "fresh",
+                 "fingerprints": {"explanation": "p1"}}  # fmt: skip
+    assert written_line(d, [answered], {}) == (
+        "re-approved no-section (deliberate); it held the owner's answer (fix_dashboard)"
+    )
+
+
+def test_an_entry_relaying_the_owner_s_call_writes_answer():
+    entry = {**_ok("new", "k2", call="deliberate", reason="fresh"), "owner": True}
+
+    (again,) = approved_decisions(
+        [entry], {"items": [STALE_ITEM]}, CAUSE_FPS,
+        existing=[_existing(explanation="old")],
+    )  # fmt: skip
+    (first,) = approved_decisions([entry], {"items": [STALE_ITEM]}, CAUSE_FPS)
+
+    assert again["answer"] == first["answer"] == "deliberate"
+    assert list(again)[-2:] == ["answer", "fingerprints"]
+    for bad in ({**entry, "call": "domain_owner"}, {**entry, "owner": "yes"},
+                {"id": "t", "call": "deliberate", "reason": "r", "item": "cut:Team",
+                 "owner": True}):  # fmt: skip
+        with pytest.raises(AnswerError, match="owner"):
+            approved_decisions([bad], {"items": [STALE_ITEM, *SORTED["items"]]},
+                               {**CAUSE_FPS, **FPS})  # fmt: skip
+
+
+def test_a_domain_owner_re_approval_takes_the_entry_s_id():
+    stale = _existing(call="deliberate", explanation="old", answer="deliberate")
+
+    (d,) = approved_decisions(
+        [_ok("ask-again", "k2")], {"items": [STALE_ITEM]}, CAUSE_FPS, existing=[stale]
+    )
+
+    assert (d["id"], d["call"]) == ("ask-again", "domain_owner") and "answer" not in d
+    assert replaced([d], [stale]) == {"ask-again": "no-section"}
+    assert written_line(d, [stale], {"ask-again": "no-section"}) == (
+        "re-approved no-section as ask-again (domain_owner); "
+        "it held the owner's answer (deliberate)"
+    )
+    with pytest.raises(AnswerError, match="pick a new id"):
+        approved_decisions(
+            [_ok("no-section", "k2")], {"items": [STALE_ITEM]}, CAUSE_FPS,
+            existing=[stale],
+        )  # fmt: skip
+
+
+def test_a_formula_decision_is_re_approved_under_its_own_id():
+    old = Decision("f-old", "ada", "domain_owner", "which?", formula=True,
+                   fingerprints={**FPS["ada"], "formula_cells": "ab" * 32,
+                                 "matched_only": "2"})  # fmt: skip
+    entry = {"id": "ignored", "call": "fix_dashboard", "reason": "Cube is right",
+             "task": "#7", "item": "ada:formula", "owner": True}  # fmt: skip
+
+    (d,) = approved_decisions([entry], SORTED, FPS, existing=[old], formulas=FORMULAS)
+    (asked,) = approved_decisions(
+        [{**FORMULA_ENTRY, "id": "f-new"}], SORTED, FPS, existing=[old],
+        formulas=FORMULAS,
+    )  # fmt: skip
+
+    # The new fingerprints, and none of the old-rule keys.
+    assert d == {"id": "f-old", "comparison": "ada", "formula": True,
+                 "call": "fix_dashboard", "reason": "Cube is right", "task": "#7",
+                 "answer": "fix_dashboard", "fingerprints": FORMULAS["ada"]}  # fmt: skip
+    assert asked["id"] == "f-new" and replaced([asked], [old]) == {"f-new": "f-old"}
+    assert written_line(d, [old], {}) == "re-approved f-old (fix_dashboard)"
+
 
 from dataclasses import replace as _replace  # noqa: E402
 

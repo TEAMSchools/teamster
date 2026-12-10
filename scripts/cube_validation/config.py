@@ -1275,8 +1275,11 @@ def _holds(d: Decision, asked: dict[str, Any]) -> bool:
     )
 
 
-def write_decision(path: Path, decision: dict[str, Any]) -> None:
+def write_decision(path: Path, decision: dict[str, Any], *, replaces: str = "") -> None:
     """Replace the `decisions:` item with `decision`'s id, or append it.
+
+    With `replaces`, the item with that id is replaced instead, by `decision`
+    under its own, different id.
 
     The edit is line-based like `write_rebuild_check`, so comments and layout outside
     that item survive. The item is written in block style, so the next line
@@ -1287,13 +1290,14 @@ def write_decision(path: Path, decision: dict[str, Any]) -> None:
     Args:
         path: The validation file.
         decision: The whole decision, `id` first, as the file holds it.
+        replaces: The id of the item `decision` takes the place of.
 
     Raises:
         ConfigError: The file does not load afterwards, or does not hold the
             values asked for (the original text is restored either way);
-            `decisions:` is not a block list (see `_decisions_block`); or a
+            `decisions:` is not a block list (see `_decisions_block`); a
             decision with that id loads but no list item carries it, so a
-            line edit cannot find it.
+            line edit cannot find it; or no list item carries `replaces`.
     """
     path = Path(path)
     decision_id = decision.get("id")
@@ -1314,7 +1318,11 @@ def write_decision(path: Path, decision: dict[str, Any]) -> None:
     block = yaml.safe_dump([decision], default_flow_style=False, sort_keys=False)
     new = [" " * indent + line for line in block.splitlines()]
 
-    found = _list_item(lines, head, end, decision_id)
+    found = _list_item(lines, head, end, replaces or decision_id)
+    if found is None and replaces:
+        raise ConfigError(
+            f"{path}: decisions: no list item carries {replaces!r} to replace"
+        )
     if found is None:
         if any(d.id == decision_id for d in load_view_config(path).decisions):
             raise ConfigError(

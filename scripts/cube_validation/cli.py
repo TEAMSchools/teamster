@@ -798,12 +798,19 @@ def _reapply_written(
         print(RUN_AGAIN)
 
 
-def _write_all(writes: list[tuple[Path, dict]]) -> None:
-    """Write each decision, restoring every file if any write fails."""
+def _write_all(
+    writes: list[tuple[Path, dict]], swaps: dict[str, str] | None = None
+) -> None:
+    """Write each decision, restoring every file if any write fails.
+
+    `swaps` maps a decision's id to the id it replaces (`answers.replaced`).
+    """
     originals = {path: path.read_text() for path, _ in writes}
     try:
         for path, decision in writes:
-            write_decision(path, decision)
+            write_decision(
+                path, decision, replaces=(swaps or {}).get(decision["id"], "")
+            )
     except BaseException:
         for path, text in originals.items():
             replace_text(path, text)
@@ -823,12 +830,14 @@ def _write_or_say_nothing(write) -> None:
         raise
 
 
-def _check_claims(writes: list[tuple[Path, dict]], also=None) -> None:
+def _check_claims(
+    writes: list[tuple[Path, dict]], also=None, swaps: dict[str, str] | None = None
+) -> None:
     """Refuse, before writing, a batch whose decisions would claim one item twice.
 
     The writes are rehearsed on copies, so the check reads the decisions the
     way the loader will read the real file. `also(cfg)`, when given, checks
-    each rehearsed file's config too.
+    each rehearsed file's config too. `swaps` is as in `_write_all`.
     """
     with tempfile.TemporaryDirectory() as tmp:
         copies: dict[Path, Path] = {}
@@ -838,7 +847,9 @@ def _check_claims(writes: list[tuple[Path, dict]], also=None) -> None:
             copy.write_text(path.read_text())
             copies[path] = copy
         for path, decision in writes:
-            write_decision(copies[path], decision)
+            write_decision(
+                copies[path], decision, replaces=(swaps or {}).get(decision["id"], "")
+            )
         for path, copy in copies.items():
             try:
                 rehearsed = load_view_config(copy)
@@ -887,20 +898,19 @@ def _decide(
         },
     )
     writes = [(path, d) for d in written]
+    swaps = answers.replaced(written, cfg.decisions)
 
     def agree(rehearsed: ViewConfig) -> None:
         items = copy.deepcopy(saved.get("items", []))
         sort.mark_decided(run, items, rehearsed.decisions, refuse=True)
 
     def write() -> None:
-        _check_claims(writes, agree)
-        _write_all(writes)
+        _check_claims(writes, agree, swaps)
+        _write_all(writes, swaps)
 
     _write_or_say_nothing(write)
-    had = {d.id for d in cfg.decisions}
     for d in written:
-        done = "re-approved" if d["id"] in had else "wrote"
-        print(f"{path}: {done} {d['id']} ({d['call']})")
+        print(f"{path}: {answers.written_line(d, cfg.decisions, swaps)}")
     _reapply_written([path], known=known)
     return 0
 
