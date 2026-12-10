@@ -63,6 +63,32 @@ with
         where test_date is not null and student_number is not null
     ),
 
+    -- expected students with no score at the state grain anchor on the
+    -- window's first test date; a scored student keeps only its score anchor
+    state_expected as (
+        select
+            e.student_number,
+            e.academic_year,
+            e.administration_period,
+            e.illuminate_subject as subject_area,
+            e._dbt_source_project,
+            e.window_start_date as anchor_date,
+
+            -- Miami is the only Florida region; the rest test with NJ
+            if(
+                e._dbt_source_project = 'kippmiami', 'state_fl', 'state_nj'
+            ) as source_type,
+        from {{ ref("int_assessments__state_expected_tests") }} as e
+        left join
+            state_scores as s
+            on e.student_number = s.student_number
+            and e._dbt_source_project = s._dbt_source_project
+            and e.academic_year = s.academic_year
+            and e.administration_period = s.administration_period
+            and e.illuminate_subject = s.subject_area
+        where s.student_number is null
+    ),
+
     -- STAR rows with no _dbt_source_project cannot join course enrollments and
     -- are dropped. iReady keeps its null-project rows on purpose, so do not add
     -- the project predicate there. DIBELS anchors come from dibels_expected and
@@ -218,6 +244,22 @@ with
             anchor_date,
             source_type,
         from state_scores
+
+        union all
+
+        select
+            student_number,
+
+            cast(null as string) as `source`,
+            cast(null as int64) as canonical_assessment_id,
+
+            academic_year,
+            administration_period,
+            subject_area,
+            _dbt_source_project,
+            anchor_date,
+            source_type,
+        from state_expected
 
         union all
 

@@ -13,25 +13,29 @@ models:
       resolved through the vendor subject crosswalk. Internal scores are
       non-replacement scaffold rows for internal assessments, collapsed to one
       row per student, canonical assessment, and region. State rows with no test
-      date or no student are dropped. Benchmark rows with no test date are
-      dropped, iReady and STAR rows also need a scale score, and STAR rows also
-      need a `_dbt_source_project` (iReady keeps null-project rows). DIBELS
-      anchors come from int_assessments__benchmark_expected_tests instead, one
-      row per student and expected window — the latest test date of any measure,
-      so a partial round with no Composite still anchors, else the window's last
-      day for a student not tested. Every expected student then gets a section,
-      tested or not. A DIBELS score for a student outside that scaffold
-      (self-contained, out of district, not enrolled) anchors on its own test
-      dates from int_assessments__benchmark_scores, any measure. DIBELS progress
-      monitoring (source type dibels_pm) anchors once per student and expected
-      PM round from int_assessments__dibels_pm_expected, across both methods:
-      the latest probe date in the round, else the round's last day.
-      Byte-identical duplicate rows from a source (re-pulled iReady and STAR
-      sittings) collapse; a score with two different anchor dates keeps both
-      rows, since each date is a separate chance at an enrollment window. Read
-      more than once by int_assessments__resolved_section_enrollments;
-      materializing it once here is what keeps that model's BigQuery plan
-      shallow.
+      date or no student are dropped. A student
+      int_assessments__state_expected_tests says owes a state test, with no
+      score at that student, region, year, administration, and subject, anchors
+      on the administration's first test date, so an untested student still gets
+      a section; a scored student keeps only its score anchor. Benchmark rows
+      with no test date are dropped, iReady and STAR rows also need a scale
+      score, and STAR rows also need a `_dbt_source_project` (iReady keeps
+      null-project rows). DIBELS anchors come from
+      int_assessments__benchmark_expected_tests instead, one row per student and
+      expected window — the latest test date of any measure, so a partial round
+      with no Composite still anchors, else the window's last day for a student
+      not tested. Every expected student then gets a section, tested or not. A
+      DIBELS score for a student outside that scaffold (self-contained, out of
+      district, not enrolled) anchors on its own test dates from
+      int_assessments__benchmark_scores, any measure. DIBELS progress monitoring
+      (source type dibels_pm) anchors once per student and expected PM round
+      from int_assessments__dibels_pm_expected, across both methods: the latest
+      probe date in the round, else the round's last day. Byte-identical
+      duplicate rows from a source (re-pulled iReady and STAR sittings)
+      collapse; a score with two different anchor dates keeps both rows, since
+      each date is a separate chance at an enrollment window. Read more than
+      once by int_assessments__resolved_section_enrollments; materializing it
+      once here is what keeps that model's BigQuery plan shallow.
     config:
       materialized: table
       meta:
@@ -135,11 +139,12 @@ models:
         description: >-
           The date the resolver matches against enrollment windows. The
           canonical administered date for internal scores, the test date for
-          state scores, and the completion or screening date for iReady and
-          STAR. For DIBELS, the latest test date of any measure in the window,
-          else the window's last day; for dibels_pm, the same per PM round.
-          Internal scores do not use Illuminate's `date_taken`, which can carry
-          corrupt sentinel dates.
+          state scores (the administration's first test date for an expected
+          student with no score), and the completion or screening date for
+          iReady and STAR. For DIBELS, the latest test date of any measure in
+          the window, else the window's last day; for dibels_pm, the same per PM
+          round. Internal scores do not use Illuminate's `date_taken`, which can
+          carry corrupt sentinel dates.
         config:
           meta:
             source_column: int_assessments__assessments_canonical.administered_date
@@ -225,6 +230,18 @@ unit_tests:
               cast(null as date) as expected_end_date
           from unnest([1])
           where false
+      - input: ref('int_assessments__state_expected_tests')
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as student_number,
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              cast(null as string) as illuminate_subject,
+              cast(null as date) as window_start_date
+          from unnest([1])
+          where false
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
         rows: []
     expect:
@@ -302,6 +319,18 @@ unit_tests:
               cast(null as string) as _dbt_source_project,
               cast(null as date) as client_date,
               cast(null as date) as expected_end_date
+          from unnest([1])
+          where false
+      - input: ref('int_assessments__state_expected_tests')
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as student_number,
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              cast(null as string) as illuminate_subject,
+              cast(null as date) as window_start_date
           from unnest([1])
           where false
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
@@ -421,6 +450,18 @@ unit_tests:
               date('2025-09-10') as test_date,
               cast(40 as numeric) as scale_score,
               'group' as response_type
+      - input: ref('int_assessments__state_expected_tests')
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as student_number,
+              cast(null as string) as _dbt_source_project,
+              cast(null as int64) as academic_year,
+              cast(null as string) as administration_period,
+              cast(null as string) as illuminate_subject,
+              cast(null as date) as window_start_date
+          from unnest([1])
+          where false
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
         format: sql
         rows: |
@@ -469,4 +510,101 @@ unit_tests:
             subject_area: Text Study,
             anchor_date: 2025-10-10,
             source_type: dibels_pm,
+          }
+
+  - name: test_state_expectation_anchors_untested_student
+    description: >-
+      Student 20 owes NJSLA Spring ELA and has no score, so it anchors once on
+      the window's first test date as state_nj. Student 21 owes the same test
+      and has a score, so it keeps 1 row, on the score's test date. Student 22
+      owes the Miami PM3 math test and has no score, so it anchors as state_fl.
+    model: int_assessments__score_anchors
+    given:
+      - input: ref('int_assessments__scaffold')
+        rows: []
+      - input: ref('int_assessments__assessments_canonical')
+        rows: []
+      - input: ref('int_assessments__state_scores')
+        format: sql
+        rows: |
+          select
+              'state_nj' as score_source,
+              21 as student_number,
+              2025 as academic_year,
+              'Spring' as administration_period,
+              'Text Study' as illuminate_subject_area,
+              'kippnewark' as _dbt_source_project,
+              date('2026-05-12') as test_date
+      - input: ref('int_assessments__benchmark_scores')
+        rows: []
+      - input: ref('int_assessments__benchmark_expected_tests')
+        rows: []
+      - input: ref('int_assessments__dibels_pm_expected')
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as student_number,
+              cast(null as int64) as academic_year,
+              cast(null as string) as expected_round_label,
+              cast(null as string) as _dbt_source_project,
+              cast(null as date) as client_date,
+              cast(null as date) as expected_end_date
+          from unnest([1])
+          where false
+      - input: ref('int_assessments__state_expected_tests')
+        format: sql
+        rows: |
+          select
+              20 as student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as academic_year,
+              'Spring' as administration_period,
+              'Text Study' as illuminate_subject,
+              date('2026-05-04') as window_start_date
+          union all
+          select
+              21 as student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as academic_year,
+              'Spring' as administration_period,
+              'Text Study' as illuminate_subject,
+              date('2026-05-04') as window_start_date
+          union all
+          select
+              22 as student_number,
+              'kippmiami' as _dbt_source_project,
+              2025 as academic_year,
+              'PM3' as administration_period,
+              'Mathematics' as illuminate_subject,
+              date('2026-05-01') as window_start_date
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        rows: []
+    expect:
+      rows:
+        - {
+            student_number: 20,
+            _dbt_source_project: kippnewark,
+            academic_year: 2025,
+            administration_period: Spring,
+            subject_area: Text Study,
+            anchor_date: 2026-05-04,
+            source_type: state_nj,
+          }
+        - {
+            student_number: 21,
+            _dbt_source_project: kippnewark,
+            academic_year: 2025,
+            administration_period: Spring,
+            subject_area: Text Study,
+            anchor_date: 2026-05-12,
+            source_type: state_nj,
+          }
+        - {
+            student_number: 22,
+            _dbt_source_project: kippmiami,
+            academic_year: 2025,
+            administration_period: PM3,
+            subject_area: Mathematics,
+            anchor_date: 2026-05-01,
+            source_type: state_fl,
           }
