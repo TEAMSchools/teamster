@@ -241,7 +241,7 @@ class SSHResource(DagsterSSHResource):
 
     @retry(
         stop=stop_after_attempt(5) | stop_after_delay(_RETRY_DEADLINE_SECONDS),
-        wait=wait_exponential_jitter(initial=2, max=30),
+        wait=wait_exponential_jitter(multiplier=2, max=30),
         # Retry true transients only — but by SUBTRACTING the deterministic
         # subclasses from SSHException rather than dropping the base class,
         # which would take the transient bare SSHExceptions with it.

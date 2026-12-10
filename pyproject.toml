@@ -33,7 +33,7 @@ dependencies = [
   "scikit-learn>=1.4",
   "sqlalchemy>=2.0",
   "tableauserverclient>=0.25",
-  "tenacity>=8.2",
+  "tenacity>=9.2.1",
   "urllib3>=2.6",
 ]
 

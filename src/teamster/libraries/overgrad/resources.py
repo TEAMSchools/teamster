@@ -39,7 +39,7 @@ class OvergradResource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(5),
-        wait=wait_exponential_jitter(initial=2, max=60),
+        wait=wait_exponential_jitter(multiplier=2, max=60),
         retry=retry_if_exception_type((RequestsConnectionError, Timeout, HTTPError)),
     )
     def _request(self, method: str, url: str, **kwargs) -> Response:

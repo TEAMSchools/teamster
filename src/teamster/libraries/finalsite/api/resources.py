@@ -92,7 +92,7 @@ class FinalsiteResource(ConfigurableResource):
     @retry(
         retry=retry_if_exception(_is_retryable),
         stop=stop_after_attempt(5),
-        wait=wait_exponential_jitter(initial=2, max=60),
+        wait=wait_exponential_jitter(multiplier=2, max=60),
         reraise=True,
     )
     def _request(self, method: str, path: str, id: str | None, **kwargs) -> Response:

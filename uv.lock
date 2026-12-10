@@ -3139,7 +3139,7 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.4" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "tableauserverclient", specifier = ">=0.25" },
-    { name = "tenacity", specifier = ">=8.2" },
+    { name = "tenacity", specifier = ">=9.2.1" },
     { name = "urllib3", specifier = ">=2.6" },
 ]
 
