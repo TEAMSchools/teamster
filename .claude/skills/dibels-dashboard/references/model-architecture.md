@@ -749,6 +749,25 @@ Two things to keep when editing the intermediate:
 - Its score join has no grade predicate. A student who sat only at another grade
   keeps that score and reads Tested, as the dashboard shows.
 
+## Level change between Benchmark windows is computed once, in `all_assessments`
+
+`int_assessments__dibels_all_assessments` computes the 2 level-change columns in
+its `benchmark_latest` CTE (#6665). `int_assessments__benchmark_scores` renames
+them to `proficiency_level_change_since_*`, and the scores fact passes them
+through. A Cube member or `rpt_` that needs window-to-window growth reads those
+columns. Do not rebuild it from `boy_composite` / `moy_composite` /
+`eoy_composite`.
+
+- The level number is `measure_standard_level_int` (1 Well Below to 4 Above).
+  `performance_band_label_number` is Illuminate and Focus only. Do not widen it.
+- A window already has 1 Benchmark sitting: `rn_sitting` in
+  `int_assessments__dibels_benchmark_student_summary` picks it. `rn_highest` is
+  PM-only and null on Benchmark rows, so do not use it here.
+- A missing window gives null. It never falls back to an earlier window. This
+  was the data model owner's call on 2026-12-10.
+- The comparison stays within 1 `_dbt_source_project`. A student who changed
+  region between windows gets null.
+
 ## One section rule: the resolver's
 
 The dashboard's teacher, both expectation bridges and the enrollment-scoped

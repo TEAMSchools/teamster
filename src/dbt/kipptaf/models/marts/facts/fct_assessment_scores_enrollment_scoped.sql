@@ -113,6 +113,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_prior_period,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -153,6 +155,8 @@ with
 
             cast(scale_score as numeric) as scale_score,
             cast(null as numeric) as national_percentile,
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_prior_period,
 
             -- Matched on labels, not an ordinal, because no per-domain
             -- equivalent of overall_relative_placement_int exists upstream. The
@@ -186,6 +190,8 @@ with
             d.response_type,
             d.response_type_code,
             d.response_type_description,
+            d.proficiency_level_change_since_first_period,
+            d.proficiency_level_change_since_prior_period,
 
             coalesce(x.illuminate_subject_area, d.raw_subject) as illuminate_subject,
         from iready_domain_scores_raw as d
@@ -214,6 +220,8 @@ with
             response_type_code,
             response_type_description,
             assessment_id,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_prior_period,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -273,6 +281,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_prior_period,
             illuminate_subject,
         from benchmark_scores
 
@@ -295,6 +305,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_prior_period,
             illuminate_subject,
         from star_scores
 
@@ -317,6 +329,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_prior_period,
             illuminate_subject,
         from iready_domain_scores
     ),
@@ -432,6 +446,9 @@ select
     ia.mastery_level,
     ia.is_far_below,
 
+    cast(null as int64) as proficiency_level_change_since_first_period,
+    cast(null as int64) as proficiency_level_change_since_prior_period,
+
     sr.resolution_type as enrollment_resolution,
 from internal_assessments as ia
 -- ia.assessment_id is canonical-grain: int_assessments__response_rollup aliases
@@ -533,6 +550,8 @@ select
     cast(null as numeric) as performance_band_label_number,
     cast(null as string) as mastery_level,
     cast(null as bool) as is_far_below,
+    cast(null as int64) as proficiency_level_change_since_first_period,
+    cast(null as int64) as proficiency_level_change_since_prior_period,
 
     sr.resolution_type as enrollment_resolution,
 from state_union as su
@@ -637,6 +656,9 @@ select
     cast(null as numeric) as performance_band_label_number,
     cast(null as string) as mastery_level,
     cast(null as bool) as is_far_below,
+
+    va.proficiency_level_change_since_first_period,
+    va.proficiency_level_change_since_prior_period,
 
     sr.resolution_type as enrollment_resolution,
 from vendor_all as va

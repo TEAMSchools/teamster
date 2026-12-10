@@ -115,6 +115,18 @@ with
                 order by client_date desc, measure_standard_score desc
             )
             = 1 as is_latest_in_year,
+
+            -- the student's level on this measure in the year's BOY and MOY
+            -- windows; null when that window has no sitting
+            max(if(`period` = 'BOY', measure_standard_level_int, null)) over (
+                partition by
+                    _dbt_source_project, student_number, academic_year, measure_standard
+            ) as boy_level_int,
+
+            max(if(`period` = 'MOY', measure_standard_level_int, null)) over (
+                partition by
+                    _dbt_source_project, student_number, academic_year, measure_standard
+            ) as moy_level_int,
         from {{ ref("int_assessments__dibels_benchmark_student_summary") }}
     )
 
@@ -178,6 +190,18 @@ select
     false as is_internal_gate_probe,
 
     actual_row_count,
+
+    if(
+        `period` != 'BOY', measure_standard_level_int - boy_level_int, null
+    ) as measure_standard_level_change_since_boy,
+
+    case
+        `period`
+        when 'MOY'
+        then measure_standard_level_int - boy_level_int
+        when 'EOY'
+        then measure_standard_level_int - moy_level_int
+    end as measure_standard_level_change_since_prior_period,
 
 from benchmark_latest
 
@@ -252,5 +276,9 @@ select
     -- tested measures per round are counted per method, by the participation
     -- roster
     cast(null as int64) as actual_row_count,
+
+    -- benchmark-only
+    cast(null as int64) as measure_standard_level_change_since_boy,
+    cast(null as int64) as measure_standard_level_change_since_prior_period,
 
 from max_score

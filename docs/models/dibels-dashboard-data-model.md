@@ -861,6 +861,28 @@ expected measures. A full round with no Composite would read Round Incomplete.
 A student-scoped row has no score in any scores fact today; see _Sectionless
 DIBELS scores are in no scores fact_ under _Known issues_.
 
+### Level growth between Benchmark windows
+
+The composite growth sheets compare a student's level in 2 windows. Each DIBELS
+Benchmark score row in `fct_assessment_scores_enrollment_scoped` carries 2
+changes, counted in level steps (Well Below 1, Below 2, At 3, Above 4):
+
+| Column                                        | On a MOY row | On an EOY row |
+| --------------------------------------------- | ------------ | ------------- |
+| `proficiency_level_change_since_first_period` | MOY - BOY    | EOY - BOY     |
+| `proficiency_level_change_since_prior_period` | MOY - BOY    | EOY - MOY     |
+
+Both are null on BOY rows. Both are also null when the window they compare
+against has no sitting. An EOY row is never compared with BOY as its prior
+window. The data model owner decided this on 2026-12-10, so that Cube shows a
+student with a missing window as Missing Assessment, as the workbook does. The
+window comes from the expectation bridges, not from a score row. Both changes
+are set on sub-measure rows too.
+
+Cube maps a change to the workbook's growth labels: 2 or more is
+`2+ Level Growth`, 1 is `1 Level Growth`, 0 is `No Change`, and below 0 is
+`1+ Negative Growth`. T&L confirms the labels before the Cube members merge.
+
 ### Progress monitoring goes into the same marts
 
 Progress monitoring (PM) gets no fact of its own

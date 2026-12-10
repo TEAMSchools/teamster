@@ -31,6 +31,9 @@ with
             cast(null as bool) as is_latest_in_year,
             cast(null as string) as assessment_id,
 
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_prior_period,
+
             'iready' as score_source,
             'iready' as source_system,
         from {{ ref("int_assessments__iready_diagnostic_results") }}
@@ -67,6 +70,9 @@ with
             cast(null as bool) as is_latest_in_year,
 
             assessment_id,
+
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_prior_period,
 
             'star' as score_source,
             'renlearn' as source_system,
@@ -112,6 +118,11 @@ with
 
             cast(null as string) as assessment_id,
 
+            measure_standard_level_change_since_boy
+            as proficiency_level_change_since_first_period,
+            measure_standard_level_change_since_prior_period
+            as proficiency_level_change_since_prior_period,
+
             'dibels' as score_source,
             'amplify' as source_system,
         from {{ ref("int_assessments__dibels_all_assessments") }}
@@ -142,6 +153,8 @@ select
     u.rn_subj_round,
     u.is_latest_in_year,
     u.assessment_id,
+    u.proficiency_level_change_since_first_period,
+    u.proficiency_level_change_since_prior_period,
 
     coalesce(x.illuminate_subject_area, u.raw_subject) as illuminate_subject_area,
 from unioned as u
