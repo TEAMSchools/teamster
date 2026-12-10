@@ -31,6 +31,10 @@ copy, so when reading a `kipptaf` model's upstream, open the `kipptaf` file —
 the same-named package file is a different model. Confirm with
 `find src/dbt -name '<model>.sql'` before reading.
 
+Never give 2 models in 1 project the same name, even when 1 is disabled. dbt v2
+can attach their shared tests to the disabled copy and turn them off with no
+warning. Delete a dead copy; its history stays in git.
+
 ## District Variables
 
 Each project's `vars:` block is the top of its `dbt_project.yml` — read it

@@ -26,10 +26,6 @@ does not populate (e.g. `kipppaterson`). The retired ODBC and SFTP staging
 models live in the `TEAMSchools/powerschool-odbc` and
 `TEAMSchools/powerschool-sftp` repos.
 
-Never add a second model with the same name in another folder, even disabled:
-dbt v2 attaches the shared tests to the disabled copy and turns them off without
-a warning.
-
 ## dlt staging variant (#3807)
 
 A dlt model = its archived **odbc** sibling (`TEAMSchools/powerschool-odbc`)
