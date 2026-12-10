@@ -8,7 +8,7 @@ from dagster import (
     AssetObservation,
     RetryPolicy,
 )
-from dagster_dbt import DagsterDbtTranslator, DbtCliResource, dbt_assets
+from dagster_dbt import DagsterDbtTranslator, DbtCliResource, DbtProject, dbt_assets
 from dagster_shared import check
 
 # The BigQuery error reasons dbt's own engine treats as transient. dbt v2 names
@@ -75,6 +75,7 @@ def build_dbt_assets(
     name: str | None = None,
     op_tags: dict[str, object] | None = None,
     retry_policy: RetryPolicy | None = None,
+    project: DbtProject | None = None,
 ):
     sources = manifest["sources"]
 
@@ -94,6 +95,7 @@ def build_dbt_assets(
         dagster_dbt_translator=dagster_dbt_translator,
         op_tags=op_tags,
         retry_policy=retry_policy,
+        project=project,
     )
     def _assets(context: AssetExecutionContext, dbt_cli: DbtCliResource):
         # get upstream nodes for asset selection
