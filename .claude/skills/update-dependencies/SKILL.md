@@ -21,23 +21,24 @@ For each larger one, the user picks in-session: fix it now or file an issue.
 - Run it with `Bash(run_in_background=true)`:
   `cd /workspaces/teamster && bash .vscode/scripts/update-dependencies.sh`. It
   takes several minutes. Wait for the exit notification.
-- Worktree:
+- `<wt>` below is the worktree's absolute path,
   `/workspaces/teamster/.claude/worktrees/<gh-user>/chore/update-dependencies-<YYYY-MM-DD>`.
-  Every later step runs there, per the root CLAUDE.md worktree rule.
+  Every later command names `<wt>` explicitly (`git -C <wt>`, `<wt>/src/...`).
+  Relying on the shell's working directory runs against `main` and reports a
+  false clean.
 - Exit 1 at `git commit` with "nothing to commit" means nothing changed. Report
-  that and stop. A pre-push trunk failure leaves the commit local: fix the lint
-  finding, commit, push.
+  that, then remove the leftovers so tomorrow's run starts fresh:
+  `git worktree remove <wt>` and `git branch -D <branch>`.
+- A pre-push trunk failure leaves the commit local and no upstream set. Fix the
+  lint finding, commit, then `git -C <wt> push -u origin <branch>`.
 
 ## 2. List what changed
 
-Run each in the worktree:
-
 - Python:
-  `uv run python .claude/skills/update-dependencies/scripts/uv_lock_diff.py`
-  (compares `HEAD~1` to disk; columns are bump kind, package, old, new,
-  `direct`).
-- dbt packages: `git diff HEAD~1 -- 'src/dbt/*/package-lock.yml'`.
-- Cube: `git diff HEAD~1 -- src/cube/package.json`.
+  `VIRTUAL_ENV= uv --directory <wt> run python <wt>/.claude/skills/update-dependencies/scripts/uv_lock_diff.py`
+  (compares `HEAD~1` to disk; columns are bump kind, package, old, new).
+- dbt packages: `git -C <wt> diff HEAD~1 -- 'src/dbt/*/package-lock.yml'`.
+- Cube: `git -C <wt> diff HEAD~1 -- src/cube/package.json`.
 - Trunk only bumps linters. It changes lint output, never our runtime code, so
   skip it here; step 5's Trunk CI check catches new findings.
 
@@ -46,8 +47,9 @@ Run each in the worktree:
 Review a bump when either holds:
 
 - It is `major` or `minor`, and our code imports it. Check with
-  `rg -l '^\s*(from|import) <module>' src tests scripts` (module name can differ
-  from the package: `google-cloud-bigquery` is `google.cloud.bigquery`).
+  `rg -l '^\s*(from|import) <module>' <wt>/src <wt>/tests <wt>/scripts` (module
+  name can differ from the package: `google-cloud-bigquery` is
+  `google.cloud.bigquery`).
 - It is in the core set, at any bump size: `dagster*`, `dbt-core`,
   `dbt-bigquery`, `dbt-adapters`, `dlt`, every dbt package, and every
   `@cubejs-backend/*` package. Dagster and dbt deprecate inside patch releases,
@@ -61,7 +63,7 @@ Skip the rest. A transitive package nobody imports cannot break our calls.
    newest. Sources: `mcp__github__list_releases` or the repo's `CHANGELOG.md`,
    then context7, then a web search. Note each item under Deprecated, Removed,
    Breaking, and Added or New.
-2. Deprecated or removed: `rg` the codebase for each named symbol, argument, or
+2. Deprecated or removed: `rg` under `<wt>` for each named symbol, argument, or
    config key. Include `src/dbt/**/*.yml` and `dbt_project.yml` for dbt config
    keys.
 3. Added: ask whether we hand-built the same thing. Likely homes:
@@ -71,10 +73,14 @@ Skip the rest. A transitive package nobody imports cannot break our calls.
    behavior, not a similar name.
 4. Confirm by running the code, since release notes miss things:
    - dbt:
-     `uv run dbt parse --project-dir src/dbt/kipptaf 2>&1 | rg -i deprecat`.
+     `uv run dbt parse --project-dir <wt>/src/dbt/kipptaf 2>&1 | rg -i deprecat`.
      Repeat for any project whose packages changed.
    - Dagster:
-     `uv run pytest tests/test_dagster_definitions.py -W always::DeprecationWarning 2>&1 | rg -i 'deprecat|superseded|warning' | sort -u | head -40`.
+     `PYTHONWARNINGS=always VIRTUAL_ENV= uv --directory <wt> run pytest tests/test_dagster_definitions.py::test_definitions_all -s 2>&1 | rg -i 'deprecat|supersed|warning' | sort -u | head -40`.
+     The test shells out to `dagster`, so `PYTHONWARNINGS` (inherited by the
+     child) and `-s` (keeps its stderr) are both required; pytest's `-W` would
+     show nothing. `always` also catches Dagster's own warning classes, such as
+     `SupersessionWarning`, which a `DeprecationWarning` filter misses.
 
 ## 5. Act on findings
 
