@@ -15,6 +15,11 @@ ENV UV_COMPILE_BYTECODE=1
 ENV UV_NO_CACHE=1
 ENV DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false
 
+# dbt deps clones the dagster dbt package with git
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+
 # create non-root user
 RUN groupadd -g 1234 teamster \
     && useradd -m -u 1234 -g teamster teamster
