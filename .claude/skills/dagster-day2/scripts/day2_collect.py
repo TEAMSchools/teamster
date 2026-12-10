@@ -1674,16 +1674,42 @@ async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--hours", type=int)
     parser.add_argument("--since", help="YYYY-MM-DD; window starts 5pm ET that date")
+    parser.add_argument(
+        "--retry-errored",
+        action="store_true",
+        help="re-run only the steps that errored in the existing artifact, same window",
+    )
     args = parser.parse_args()
 
-    epoch, utc_start, utc_end = compute_window(args)
+    if args.retry_errored:
+        artifact: dict[str, Any] = json.loads(OUTPUT_PATH.read_text())
+        epoch, utc_start, utc_end = (
+            artifact["window"][k] for k in ("epoch", "utc_start", "utc_end")
+        )
+    else:
+        epoch, utc_start, utc_end = compute_window(args)
+        artifact = {
+            "window": {"epoch": epoch, "utc_start": utc_start, "utc_end": utc_end},
+        }
     print(f"Window: {utc_start} → {utc_end} (epoch {epoch:.0f})", file=sys.stderr)
 
-    artifact: dict[str, Any] = {
-        "window": {"epoch": epoch, "utc_start": utc_start, "utc_end": utc_end},
-    }
+    def keep(name: str) -> bool:
+        # A step-10 audit lookup that hit the logging quota leaves step pods
+        # unattributed without erroring the step, so it counts as errored too.
+        # shortcut: a kept step that reads a re-run one (12 reads 10) keeps its
+        # old view of it; re-run without the flag if that correlation matters.
+        prior = artifact.get(name) if args.retry_errored else None
+        return (
+            isinstance(prior, dict)
+            and "error" not in prior
+            and not prior.get("stepPodLookupError")
+        )
 
     async def run_step(name: str, coro: Any) -> None:
+        if keep(name):
+            coro.close()
+            print(f"  {name}: kept", file=sys.stderr)
+            return
         try:
             artifact[name] = await coro
             print(f"  {name}: ok", file=sys.stderr)
@@ -1692,6 +1718,9 @@ async def main() -> None:
             print(f"  {name}: FAILED — {exc}", file=sys.stderr)
 
     def run_sync(name: str, fn: Any, *args: Any) -> None:
+        if keep(name):
+            print(f"  {name}: kept", file=sys.stderr)
+            return
         try:
             artifact[name] = fn(*args)
             print(f"  {name}: ok", file=sys.stderr)
