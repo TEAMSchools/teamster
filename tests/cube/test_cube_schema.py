@@ -810,7 +810,7 @@ PHRASES.update(
             "1 row per subject",
         ],
         "student_assessment_scores.performance_band_label_number": [
-            "Illuminate and Focus Assessments only; null for every other source",
+            "Illuminate and Focus Assessments and state tests only; null for every other source",
             "Not comparable across assessments",
             "across response types",
             "compare mastery_level instead",
@@ -819,9 +819,11 @@ PHRASES.update(
             "percent of students",
             "Far Below included",
             "Filter response_type to overall",
+            "Filter assessment_family to internal or state",
         ],
         "student_assessment_scores.pct_students_far_below": [
             "Filter response_type to overall",
+            "Filter assessment_family to internal or state",
         ],
         "student_assessment_scores.mastery_level": [
             "band numbers do not",
@@ -831,10 +833,12 @@ PHRASES.update(
             "Group by mastery_level",
             "add to 100% only when each student has 1 score",
             "rather than filtering on it",
+            "Filter assessment_family to internal or state",
         ],
         "student_assessment_scores.count_students_banded": [
             "Group by mastery_level",
             "can add up to more than the ungrouped total",
+            "Filter assessment_family to internal or state",
         ],
         "student_assessment_scores.proficiency_level": [
             "Tested Out",
