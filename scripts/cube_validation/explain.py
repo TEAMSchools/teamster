@@ -1355,9 +1355,9 @@ def same_rows_sql(
 def _no_rows_check(stored: Path, why: str) -> pipeline.Refusal:
     """The refusal when the rows check against the stored version cannot run.
 
-    Saving without it would ask every decision on the file again, an owner's
-    answer included, which is never re-approved. Deleting the stored file is
-    the explicit way to accept that.
+    Saving without it would re-open every decision on the file, an owner's
+    answer included. Deleting the stored file is the explicit way to accept
+    that.
     """
     return pipeline.Refusal(
         f"Rows check against the stored {stored.name} cannot run: {why}. Nothing "

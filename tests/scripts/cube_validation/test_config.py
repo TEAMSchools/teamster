@@ -1843,3 +1843,17 @@ def test_a_file_named_for_its_view_keeps_the_view_as_key(tmp_path):
     path = _write(tmp_path, EXAMPLE, name=f"{view}.yml")
 
     assert load_view_config(path).key == view
+
+
+VALIDATION_FILES = sorted(
+    (Path(__file__).resolve().parents[3] / "src" / "cube" / "validation").glob("*.yml")
+)
+
+
+@pytest.mark.parametrize("path", VALIDATION_FILES, ids=lambda p: p.name)
+def test_every_committed_validation_file_loads(path):
+    assert load_view_config(path).comparisons
+
+
+def test_there_is_a_committed_validation_file_to_load():
+    assert VALIDATION_FILES

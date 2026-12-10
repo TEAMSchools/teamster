@@ -327,7 +327,8 @@ every command of the check) for each `also_facts` table read in production.
      BigQuery's planner calls the query too complex. Both skip reasons say
      comparing again will not help: read the model fewer times in one query. The
      switch changes the expanded SQL, so a comparison near the threshold can see
-     its decisions go to re-confirm after an unrelated upstream view edit. A
+     its `group` or comparison decisions go to re-confirm after an unrelated
+     upstream view edit; cause and formula decisions are not tied to the SQL. A
      skipped comparison keeps its previous result. Fix what each reason names
      (most say to run `rebuild-sheet` again). Of BigQuery errors in a
      comparison's own dry run or queries, only a cap stops the run; `compare`
@@ -647,11 +648,18 @@ every command of the check) for each `also_facts` table read in production.
    Every `sort` re-runs every stored explanation on the new run's rows first
    (`--no-explanations` skips them), then traces only what no explanation
    explains; an item with rows an explanation no longer explains returns to
-   `investigate`. It dry-runs every explanation it will run and prints the total
-   ("Explanations: N to run, $X (dry run)"); a total over `--max-usd` or the
-   daily cap refuses before any runs. An explanation that cannot run (a failed
-   check, its saved rows gone, BigQuery rejecting it) prints why and moves
-   nothing; the rest still run. Each finished explanation's outcome is kept in
+   `investigate`. After a full sort (no `--comparison`, no `--no-explanations`)
+   on a current result, it also prints "No longer needed (no rows carry this
+   cause)": a cause decision whose explanation ran and gave the cause no row.
+   For a `fix_` call it names the task and says to delete the decision if the
+   fix shipped; the tool deletes nothing. A sheet-filter cause, or one whose
+   explanation could not run, is never listed. It also prints "Counts moved
+   since the last sort", in the terminal and `sort.json` only, never posted. It
+   dry-runs every explanation it will run and prints the total ("Explanations: N
+   to run, $X (dry run)"); a total over `--max-usd` or the daily cap refuses
+   before any runs. An explanation that cannot run (a failed check, its saved
+   rows gone, BigQuery rejecting it) prints why and moves nothing; the rest
+   still run. Each finished explanation's outcome is kept in
    `sort-progress.json` beside `run.json`, so a stopped `sort` started again
    reuses them ("reused from sort-progress.json"); an edited explanation or a
    changed set of open items runs it again. `--comparison <id>` (repeatable)
@@ -719,28 +727,30 @@ every command of the check) for each `also_facts` table read in production.
    6", the excluded items stay unrecorded until the analyst says where they go.
    Write the approved items, owner items included, to `approved.json` in the
    session scratchpad: a JSON list of
-   `{"id", "call", "reason", "task", "item", "cause"}`, where `item` is the
-   sorted item id, `id` a new decision id not already in the file and never one
-   a deleted decision used, `task` empty for `deliberate` and `domain_owner`,
-   and `cause` the cause's words, needed only on an item with several causes:
-   give such an item one entry per cause, each with its own call. Map items,
-   items in `investigate` and cell sets are not in it. Then
+   `{"id", "call", "reason", "task", "item", "cause", "owner"}`, where `item` is
+   the sorted item id, `id` a decision id not already in the file (a re-approval
+   keeps the decision's own id; see Re-confirm below), `task` empty for
+   `deliberate` and `domain_owner`, `cause` the cause's words, needed only on an
+   item with several causes (give such an item one entry per cause, each with
+   its own call), and `owner` `true` only when the call is the owner's, relayed
+   by the analyst: `decide` then writes `answer: <the call>`, and refuses it
+   with `domain_owner`, on a missing cut or filter, and on a whole-comparison
+   entry. Map items, items in `investigate` and cell sets are not in it. Then
    `decide <file> <approved.json>`: an explained row group (a stored
    explanation's, or a sheet filter's) becomes one `cause:` decision per cause
    that has none yet, never a `group:` decision; a cause already decided keeps
    its decision, so give every entry on one cause the same call. An item is
    decided once every one of its causes is; approving it again changes nothing.
-   A formula item becomes a `formula: true` decision, which records in
-   `fingerprints.formula_cells` which cells it holds (a digest of their refs
-   salted with the SQL fingerprints beside it, no values) and in
-   `fingerprints.matched_only` how many the formula check had filed (no key when
-   none); other items take their key fields from the stub. Fingerprints come
-   from the latest run and the explanation. Items still in `investigate` wait
-   while the rest are written; `decide` refuses an approved entry whose item is
-   itself in `investigate`, or one that would close such an item. It writes the
-   whole batch or nothing, then re-applies every decision to the saved run
-   offline, so `ask-owner` reads it with no new `compare`. After a hand edit to
-   `decisions:`, `reapply <file>` does the same.
+   A formula item becomes a `formula: true` decision, which records
+   `fingerprints.kinds`, `measure`, `sheet` and `definitions` (no values; no
+   `definitions` key when the comparison has none); a cause decision records
+   `fingerprints.explanation` only; other items take their key fields from the
+   stub. Fingerprints come from the latest run and the explanation. Items still
+   in `investigate` wait while the rest are written; `decide` refuses an
+   approved entry whose item is itself in `investigate`, or one that would close
+   such an item. It writes the whole batch or nothing, then re-applies every
+   decision to the saved run offline, so `ask-owner` reads it with no new
+   `compare`. After a hand edit to `decisions:`, `reapply <file>` does the same.
 
    When the analyst decides a whole comparison is not worth explaining (the
    owner calls the sheet old, or its remaining groups are known noise), approve
@@ -778,52 +788,56 @@ every command of the check) for each `also_facts` table read in production.
    `missing_cut: <caption>` or `missing_filter: <caption>` in place of `group`,
    with no `comparison` and no `fingerprints`: it covers the field across the
    view. A comparison's formula difference takes `formula: true` in place of
-   `group`, with its `comparison` and `fingerprints`; in each run it covers only
-   that comparison's differing cells that hold no unmatched row, plus the cells
-   the formula check filed, while they are the cells its
-   `fingerprints.formula_cells` recorded. When the set changes (a cell more, a
-   cell fewer, or the same number of others), the decision goes to re-confirm
-   and the formula item opens again, since the answer was given on another set
-   of cells: delete the decision, `reapply` and `sort`, then `decide` the item
-   again under a new decision id, never the deleted one's, which records the new
-   cells. Read a formula decision's re-confirm only after a full `sort`, never
-   after `compare`: `compare` rewrites the result and drops the formula check
-   kept beside it, so a decision covering cells the check filed reads re-confirm
+   `group`, with its `comparison` and `fingerprints`; in each run it covers that
+   comparison's differing cells that hold no unmatched row, plus the cells the
+   formula check filed. It holds while the difference is of a kind it covered
+   (`all_rows_matched`: every row in the cell matched and the numbers differ;
+   `not_all_rows_matched`: the cell holds unmatched rows and still differs on
+   the matched ones), Cube's measure and the sheet's formula are unchanged, and
+   the `definitions:` it recorded are unchanged. More or fewer cells of a
+   covered kind re-open nothing. One written before `kinds` holds while both SQL
+   fingerprints hold and the difference stays within the kinds it had. Read a
+   formula decision's re-confirm only after a full `sort`, never after
+   `compare`: `compare` rewrites the result and drops the formula check kept
+   beside it, so a decision covering cells the check filed reads re-confirm
    until a `sort` without `--comparison`, or with its comparison, files them
-   again; it stays so while the check cannot run. A decision written before
-   `formula_cells` existed goes to re-confirm only when the check has filed more
-   cells than its `fingerprints.matched_only` (absent reads as 0). The owner's
-   session skips a question whose decision ids an earlier answers comment named,
-   so a reused id never reaches the owner. Never edit `formula_cells` or the
-   count by hand; the loader refuses a `formula_cells` that is not a sha256 hex
-   digest or sits on any other decision. The loader refuses a `cells:` decision
-   and every renamed key, naming what to write instead. Never hand-write a
-   `group:` decision for an item `sort` holds in `investigate`: `decide` and
-   `ask-owner` refuse while one closes such an item. An explained cause takes
-   `cause: {side, label}` in place of `group`, `label` being the explanation's
-   words with each ID-shaped number written `<n>`, and `fingerprints` adds
-   `explanation`, the explanation's. It names no group: each `sort` re-runs the
-   explanations and marks an item `decided` when every one of its causes has a
-   decision that still holds, so a run never closes one. A decision whose SQL
-   changed, or whose cause's rows an explanation edit moved, decides nothing
-   until re-approved through `decide`, never by pasting new fingerprints; one
-   the owner answered (`answer:`) is never re-approved: delete it to ask again.
-   An edit passed to `explain` as `--sql <draft>` keeps the decisions on each
-   cause whose rows it left alone: `explain` runs the stored and the draft
-   version on the same rows and writes
-   `-- unchanged <bucket> since <fingerprint>` under the cause block for each
-   such cause. Never write or edit those lines, or the `-- saved` line, by hand.
-   Never edit the stored file itself: `explain` refuses a stored file that
-   differs from its `-- saved` line, since the version its decisions were made
-   on is gone. When the rows check cannot run (it says why), `explain` refuses
-   and saves nothing. Deleting the stored file saves the draft without the
-   check, and re-opens every decision on it: the analyst's call, since an
-   owner's answer is then asked again. `decide` writes these; do not hand-write
-   one. A cause decision and a `group` decision on one group with different
-   calls refuse, in `decide`, `reapply` and `ask-owner`, even after the `group`
-   decision closed the group. That check reads the closed groups the latest
-   `sort` classified, so run `sort` after `explain` saves a new explanation and
-   before the next `decide`.
+   again; it stays so while the check cannot run. Never edit `kinds` by hand.
+   The loader refuses a `cells:` decision and every renamed key, naming what to
+   write instead. Never hand-write a `group:` decision for an item `sort` holds
+   in `investigate`: `decide` and `ask-owner` refuse while one closes such an
+   item. An explained cause takes `cause: {side, label}` in place of `group`,
+   `label` being the explanation's words with each ID-shaped number written
+   `<n>`, and `fingerprints` adds `explanation`, the explanation's. It names no
+   group: each `sort` re-runs the explanations and marks an item `decided` when
+   every one of its causes has a decision that still holds, so a run never
+   closes one. A cause decision holds while its explanation still gives its
+   cause the same rows; changed SQL alone re-opens nothing. One whose cause's
+   rows an explanation edit moved decides nothing until re-approved through
+   `decide`, never by pasting new fingerprints. Re-confirm, for a cause or
+   formula decision alike: approve the item again in `approved.json` and run
+   `decide`, which rewrites the call, reason, task and fingerprints under the
+   decision's own id (a formula item's decision is found by its comparison). A
+   `domain_owner` re-approval takes the entry's new id (refused if the file has
+   it), so the owner's session asks it. Nothing is deleted by hand. `answer:`
+   (allowed on a cause or formula decision) says who made the call the decision
+   holds now: a re-approval drops it and `task` unless the entry supplies them
+   (`"owner": true` writes `answer`). The result's "To re-confirm" line gives
+   the reason and, when there is one, the owner's answer it holds. An edit
+   passed to `explain` as `--sql <draft>` keeps the decisions on each cause
+   whose rows it left alone: `explain` runs the stored and the draft version on
+   the same rows and writes `-- unchanged <bucket> since <fingerprint>` under
+   the cause block for each such cause. Never write or edit those lines, or the
+   `-- saved` line, by hand. Never edit the stored file itself: `explain`
+   refuses a stored file that differs from its `-- saved` line, since the
+   version its decisions were made on is gone. When the rows check cannot run
+   (it says why), `explain` refuses and saves nothing. Deleting the stored file
+   saves the draft without the check, and re-opens every decision on it: the
+   analyst approves them again through `decide`. `decide` writes these; do not
+   hand-write one. A cause decision and a `group` decision on one group with
+   different calls refuse, in `decide`, `reapply` and `ask-owner`, even after
+   the `group` decision closed the group. That check reads the closed groups the
+   latest `sort` classified, so run `sort` after `explain` saves a new
+   explanation and before the next `decide`.
 
 8. `ask-owner <files> --domain <domain>` prints the owner review issue's body:
    the numbered questions ready for the owner, each with the owner's hand
