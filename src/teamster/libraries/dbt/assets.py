@@ -101,16 +101,6 @@ def build_dbt_assets(
         project=project,
     )
     def _assets(context: AssetExecutionContext, dbt_cli: DbtCliResource):
-        # TEMP profiling: revert before merge
-        from teamster.libraries.dbt import selection_cache as _sc
-
-        context.log.info(
-            "PROFILE step: "
-            + " | ".join(
-                [*_sc.PROFILE, f"step body at process age {_sc.process_age():.1f}s"]
-            )
-        )
-
         # get upstream nodes for asset selection
         selection_depends_on_nodes = [
             node
@@ -216,11 +206,7 @@ def build_dbt_assets(
         held_checks: list[AssetCheckResult] = []
 
         # build models
-        dbt_build = dbt_cli.cli(
-            args=["build", "--otel-file-name", "otel.jsonl"],  # TEMP profiling
-            context=context,
-            raise_on_error=False,
-        )
+        dbt_build = dbt_cli.cli(args=["build"], context=context, raise_on_error=False)
 
         # column schema comes from the dagster package's post-hook in each project
         for event in dbt_build.stream():
@@ -231,29 +217,6 @@ def build_dbt_assets(
                 held_checks.append(event)
             elif _keep(event):
                 yield event
-
-        # TEMP profiling: revert before merge
-        try:
-            spans = [
-                s
-                for line in (dbt_build.target_path / "otel.jsonl").open()
-                if (s := json.loads(line)).get("record_type") == "SpanEnd"
-            ]
-            roots = {s["span_id"] for s in spans if s["parent_span_id"] is None}
-            phases = sorted(
-                (
-                    (int(s["end_time_unix_nano"]) - int(s["start_time_unix_nano"]))
-                    / 1e9,
-                    s["span_name"],
-                )
-                for s in spans
-                if s["parent_span_id"] is None or s["parent_span_id"] in roots
-            )[::-1][:12]
-            context.log.info(
-                "PROFILE dbt: " + " | ".join(f"{t:.2f}s {n}" for t, n in phases)
-            )
-        except Exception as e:  # noqa: BLE001
-            context.log.warning(f"PROFILE dbt failed: {e!r}")
 
         if dbt_build.is_successful():
             yield from held_checks

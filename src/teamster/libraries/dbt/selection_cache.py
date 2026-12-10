@@ -24,18 +24,6 @@ CACHE_FILE_NAME = "dagster_dbt_selections.json"
 logger = logging.getLogger(__name__)
 
 
-# TEMP profiling: revert before merge
-def process_age() -> float:
-    import os
-
-    stat = open("/proc/self/stat").read().rsplit(")", 1)[1].split()
-    uptime = float(open("/proc/uptime").read().split()[0])
-    return uptime - int(stat[19]) / os.sysconf("SC_CLK_TCK")
-
-
-PROFILE: list[str] = [f"selection_cache imported at process age {process_age():.1f}s"]
-
-
 def cached_select_unique_ids(
     select: str,
     exclude: str,
@@ -71,13 +59,10 @@ def cached_select_unique_ids(
         cache = {"invocation_id": invocation_id, "selections": {}}
 
     if key in cache["selections"]:
-        PROFILE.append(f"hit {key} at {process_age():.1f}s")
         return set(cache["selections"][key])
 
     logger.warning("dbt selection cache miss, running dbt list: %s", key)
-    started = process_age()
     unique_ids = select_now()
-    PROFILE.append(f"MISS {key}: dbt list took {process_age() - started:.1f}s")
     cache["selections"][key] = sorted(unique_ids)
 
     # a read-only or racing write only costs the next process another dbt list
