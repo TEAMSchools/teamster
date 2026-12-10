@@ -28,6 +28,9 @@ runs it again, and an item whose rows it stops explaining returns to
 - An owner's answer on a cause decision carries through the same way.
 - A formula decision holds while the difference is of a kind it covered and
   neither side's formula changed.
+- The file says which formula decisions the owner answered. A formula decision
+  the analyst made alone is re-approved in place; one the owner answered is
+  asked again.
 - `sort` shows how each decided cause's row count and each formula item's cell
   count moved since the previous sort.
 - Every decision in an existing validation file loads without an edit.
@@ -171,14 +174,33 @@ The decision holds while all of these are true:
   none is not checked on them, so adding `definitions:` afterwards re-opens
   nothing. The runbook already says to write them before deciding.
 
-Otherwise it goes to re-confirm, and the line says which check failed. The
-analyst picked the steps that exist today for what follows: delete the decision,
-`reapply`, `sort`, then `decide` the item under a new id. After this change a
-formula decision reaches re-confirm only when a formula, a kind or the
-definitions really changed, and an owner who answered must then be asked again,
-which needs the new id. In-place re-approval was rejected: it needs a marker for
-owner-answered formula decisions and a change to the owner's session. Proposal 3
-can fold the steps into one command.
+Otherwise it goes to re-confirm, and the line says which check failed. After
+this change that happens only when a formula, a kind or the definitions really
+changed.
+
+What follows depends on who made the decision, as it does for a cause decision.
+The file has to say who, so a formula decision takes the `answer:` marker:
+
+- The loader accepts `answer:` on a formula decision as well as a cause
+  decision.
+- `record-answers` writes `answer:` on a formula decision it records an owner's
+  call on, as it does for a cause decision. `ask-owner` then asks it no more.
+- A formula decision with no `answer:` is the analyst's own. When the analyst
+  approves its item again, `decide` rewrites the decision's call, reason, task
+  and fingerprints and keeps its id. Nothing is deleted.
+- A formula decision with `answer:` is the owner's. `decide` refuses to
+  re-approve it: "the owner answered `<id>` before its `<what>` changed; delete
+  it to ask again". The analyst deletes it, runs `reapply` and `sort`, and
+  decides the item under a new id, never the deleted one's. The owner's session
+  skips an id an earlier answers comment named, so the new id is what gets the
+  question asked.
+
+The owner's session does not change. Verdicts do not read the marker: a
+comparison passes or fails on each decision's call, as today.
+
+The analyst first picked delete-and-new-id for every formula decision, then
+replaced it with this rule once the marker was on the table. Proposal 3 can fold
+the owner-answered steps into one command.
 
 The measure-only compiled query carries no filters, so a `scope` edit leaves
 `measure` alone. That query is already compiled in `results._cell_diffs`.
@@ -207,10 +229,15 @@ loading, and holds while both of these are true:
   `matched_only` is above 0, otherwise `all_rows_matched` only.
 
 Its `formula_cells` digest is no longer compared, so a changed cell count alone
-re-opens nothing. When it does go to re-confirm, it is deleted and decided again
-under a new id, as above, and the new decision carries the new keys. The loader
-keeps accepting `formula_cells` and `matched_only`.
+re-opens nothing. The loader keeps accepting `formula_cells` and `matched_only`.
 `decisions.formula_cells_hash` and its callers go away.
+
+An old-rule decision was written before the marker existed, so the file cannot
+say who made it. When one goes to re-confirm, `decide` refuses to re-approve it
+in place, whether or not it has an `answer:`. The analyst deletes it and decides
+the item under a new id, and the new decision carries the new keys. Whether to
+ask the owner again is the analyst's call, read from the decision's reason. The
+DDI file has 6 old-rule formula decisions; the reasons of 2 quote the owner.
 
 ### What `sort` shows
 
@@ -254,8 +281,10 @@ where the analyst sees it.
   holds through a changed SQL fingerprint; an answered one that holds the same
   way; one that goes to re-confirm when its explanation moves its rows; a
   formula decision under each of the 4 checks; a formula decision written under
-  the old rule, holding and not; the loader accepting every key an existing file
-  uses.
+  the old rule, holding and not; `record-answers` writing `answer:` on a formula
+  decision; `decide` re-approving an unanswered formula decision under its own
+  id, and refusing an answered one and an old-rule one; the loader accepting
+  every key an existing file uses.
 - A new test loads every `src/cube/validation/*.yml` in the checkout, so CI
   catches a tool change that breaks a committed file. Today that is the DDI
   file.
@@ -277,6 +306,9 @@ where the analyst sees it.
   counts per kind.
 - Whether the "decides nothing in this run" line belongs in `sort`'s output, the
   result, or both.
+- How `decide` finds the formula decision to re-approve: by the comparison, as
+  it finds a cause decision by its cause, or by the approved entry naming the
+  existing id, as a comparison decision does.
 
 ## Calls made without asking
 
@@ -291,6 +323,8 @@ where the analyst sees it.
   formula item's cause label, which the owner's session and committed review
   files quote.
 - An old-rule formula decision keeps its SQL tie until it is decided again.
+- An old-rule formula decision is never re-approved in place, since nothing in
+  it says who decided. No command adds `answer:` to one after the fact.
 - `sort` reports cause decisions that decide nothing, under the 2 conditions
   above.
 - The previous counts are read from the `sort.json` a sort replaces.
