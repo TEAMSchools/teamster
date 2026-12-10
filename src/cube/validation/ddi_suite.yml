@@ -1591,57 +1591,6 @@ decisions:
     reason:
       The sheet's filter keeps every value, so it changes no number in the
       compared cells.
-  - id: ddi-051
-    comparison: grade_goal_distance__grid_grade
-    cause: { side: dashboard, label: sheet filter is_mastery_int }
-    call: fix_cube
-    reason:
-      "The goal sheets keep only rows with a mastery score; Cube's goal measures
-      also take goals from unscored rows. Should unscored assessments count
-      toward goal distance? Owner: Unscored assessments should not count toward
-      goal distance."
-    fingerprints:
-      {
-        cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e,
-        dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce,
-        explanation: 69df2e1acf0d08dc8a2ccb8ff6707534f2eaf6fa28557d806527e930eb2fcafb,
-      }
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-052
-    comparison: school_goal_distance__lines_all
-    cause: { side: dashboard, label: sheet filter is_mastery_int }
-    call: fix_cube
-    reason:
-      "The goal sheets keep only rows with a mastery score; Cube's goal measures
-      also take goals from unscored rows. Should unscored assessments count
-      toward goal distance? Owner: Unscored assessments should not count toward
-      goal distance."
-    fingerprints:
-      {
-        cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94,
-        dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664,
-        explanation: 69df2e1acf0d08dc8a2ccb8ff6707534f2eaf6fa28557d806527e930eb2fcafb,
-      }
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-053
-    comparison: region_goal_distance__lines_all
-    cause: { side: dashboard, label: sheet filter is_mastery_int }
-    call: fix_cube
-    reason:
-      "The goal sheets keep only rows with a mastery score; Cube's goal measures
-      also take goals from unscored rows. Should unscored assessments count
-      toward goal distance? Owner: Unscored assessments should not count toward
-      goal distance."
-    fingerprints:
-      {
-        cube: ca01c96cc0614c1f5891af3a91373162b90a910fe1f98331db00908b96825fed,
-        dashboard: 7f7454e8d2e84f1205c60a762c38c5fbc9b21ffe1e5e3ac5db035cccb78b2572,
-        explanation: 69df2e1acf0d08dc8a2ccb8ff6707534f2eaf6fa28557d806527e930eb2fcafb,
-      }
-    task: "#6417"
-    answer: fix_cube
   - id: ddi-054
     missing_filter: "% Completion"
     call: fix_dashboard
@@ -1652,734 +1601,6 @@ decisions:
       subject groups with groups under 75% hidden. Comment added on the existing
       Avg. % Completion subtask in Asana."
     task: https://app.asana.com/0/0/1220348719767537
-  - id: ddi-058
-    comparison: pct_proficient__dki_grid
-    cause:
-      side: dashboard
-      label:
-        the dashboard reads only Illuminate and Focus assessments; Cube's view
-        also holds i-Ready, DIBELS, STAR and state test scores
-    call: fix_cube
-    reason:
-      "Cube's view also holds i-Ready, DIBELS, STAR and state test scores; the
-      DDI Suite reads only Illuminate and Focus assessments. Should this view's
-      DDI measures include the vendor and state scores? Owner: DDI measures
-      cover internal assessments (Illuminate and Focus) only; vendor and state
-      scores don't count toward them."
-    fingerprints:
-      cube: 7e37d48c7200c2ae9b2e874b0bef88ccb3a36439c77fc0a0f7c106ae7b7a671e
-      dashboard: 3a4c42f66acd6e9382b94e790766eab19dff496da3b5f981467407d0629ee2df
-      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-059
-    comparison: pct_proficient__dki_grid
-    cause:
-      {
-        side: dashboard,
-        label:
-          no enrollment week in the score's region and year covers the
-          assessment date (the responses join to
-          int_extracts__student_enrollments_weeks),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when an enrollment week in the score's
-      region and year covers the assessment date; Cube uses the section
-      enrollment instead. Which enrollment rule decides whether a score counts?
-      Owner: Decided policy: all internal assessment data follows 'is enrolled
-      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
-      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
-      section in subject, no course-enrollment gate) conflict and need a
-      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 7e37d48c7200c2ae9b2e874b0bef88ccb3a36439c77fc0a0f7c106ae7b7a671e,
-        dashboard: 3a4c42f66acd6e9382b94e790766eab19dff496da3b5f981467407d0629ee2df,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-060
-    comparison: pct_proficient__dki_grid
-    cause:
-      {
-        side: dashboard,
-        label:
-          the student was not enrolled on the week's Sunday
-          (co.is_enrolled_week_end),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when the student was enrolled on the
-      week's Sunday; Cube uses the section enrollment instead. Which enrollment
-      rule decides whether a score counts? Owner: Decided policy: all internal
-      assessment data follows 'is enrolled in a relevant course as of test
-      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
-      rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 7e37d48c7200c2ae9b2e874b0bef88ccb3a36439c77fc0a0f7c106ae7b7a671e,
-        dashboard: 3a4c42f66acd6e9382b94e790766eab19dff496da3b5f981467407d0629ee2df,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-061
-    comparison: pct_proficient__dki_grid
-    cause:
-      {
-        side: dashboard,
-        label: the dashboard drops WPP modules (r.module_type != 'WPP'),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard drops WPP modules with a filter marked temporary; Cube
-      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
-      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 7e37d48c7200c2ae9b2e874b0bef88ccb3a36439c77fc0a0f7c106ae7b7a671e,
-        dashboard: 3a4c42f66acd6e9382b94e790766eab19dff496da3b5f981467407d0629ee2df,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-062
-    comparison: pct_proficient__dki_grid
-    cause:
-      side: dashboard
-      label:
-        the student is in an out-of-district placement (not
-        co.is_out_of_district)
-    call: fix_cube
-    reason:
-      "The dashboard drops students in an out-of-district placement; Cube keeps
-      their scores when they resolve to a section. Which enrollment rule decides
-      whether a score counts? Owner: Students in an out-of-district placement
-      are left out of DDI measures, as an exception to the 'enrolled in a
-      relevant course as of test date' rule."
-    fingerprints:
-      cube: 7e37d48c7200c2ae9b2e874b0bef88ccb3a36439c77fc0a0f7c106ae7b7a671e
-      dashboard: 3a4c42f66acd6e9382b94e790766eab19dff496da3b5f981467407d0629ee2df
-      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-063
-    comparison: pct_proficient__dki_grid
-    cause:
-      {
-        side: cube,
-        label:
-          Cube keeps a score only when it resolves to a section enrollment
-          (inner join to int_assessments__resolved_section_enrollments); the
-          dashboard needs only the student's year enrollment,
-      }
-    call: fix_dashboard
-    reason:
-      "Cube keeps a score only when it resolves to a section enrollment; the
-      dashboard needs only the student's year or week enrollment. Which
-      enrollment rule decides whether a score counts? Owner: Decided policy: all
-      internal assessment data follows 'is enrolled in a relevant course as of
-      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
-      and rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 7e37d48c7200c2ae9b2e874b0bef88ccb3a36439c77fc0a0f7c106ae7b7a671e,
-        dashboard: 3a4c42f66acd6e9382b94e790766eab19dff496da3b5f981467407d0629ee2df,
-        explanation: 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-064
-    comparison: pct_proficient__dki_standards_grid
-    cause:
-      {
-        side: dashboard,
-        label:
-          the student was not enrolled on the week's Sunday
-          (co.is_enrolled_week_end),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when the student was enrolled on the
-      week's Sunday; Cube uses the section enrollment instead. Which enrollment
-      rule decides whether a score counts? Owner: Decided policy: all internal
-      assessment data follows 'is enrolled in a relevant course as of test
-      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
-      rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 8388048ba9c0d765791e878a5bea341b622138dbe107aa824bd841b1dccbd704,
-        dashboard: 14adb3f5320b7a0553812c221db658b5493221f71eb649e1e78751580f82e5f4,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-065
-    comparison: pct_proficient__dki_standards_grid
-    cause:
-      {
-        side: dashboard,
-        label: the dashboard drops WPP modules (r.module_type != 'WPP'),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard drops WPP modules with a filter marked temporary; Cube
-      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
-      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 8388048ba9c0d765791e878a5bea341b622138dbe107aa824bd841b1dccbd704,
-        dashboard: 14adb3f5320b7a0553812c221db658b5493221f71eb649e1e78751580f82e5f4,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-066
-    comparison: pct_proficient__dki_standards_grid
-    cause:
-      {
-        side: dashboard,
-        label:
-          no enrollment week in the score's region and year covers the
-          assessment date (the responses join to
-          int_extracts__student_enrollments_weeks),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when an enrollment week in the score's
-      region and year covers the assessment date; Cube uses the section
-      enrollment instead. Which enrollment rule decides whether a score counts?
-      Owner: Decided policy: all internal assessment data follows 'is enrolled
-      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
-      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
-      section in subject, no course-enrollment gate) conflict and need a
-      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 8388048ba9c0d765791e878a5bea341b622138dbe107aa824bd841b1dccbd704,
-        dashboard: 14adb3f5320b7a0553812c221db658b5493221f71eb649e1e78751580f82e5f4,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-067
-    comparison: pct_proficient__dki_standards_grid
-    cause:
-      side: dashboard
-      label:
-        the student is in an out-of-district placement (not
-        co.is_out_of_district)
-    call: fix_cube
-    reason:
-      "The dashboard drops students in an out-of-district placement; Cube keeps
-      their scores when they resolve to a section. Which enrollment rule decides
-      whether a score counts? Owner: Students in an out-of-district placement
-      are left out of DDI measures, as an exception to the 'enrolled in a
-      relevant course as of test date' rule."
-    fingerprints:
-      cube: 8388048ba9c0d765791e878a5bea341b622138dbe107aa824bd841b1dccbd704
-      dashboard: 14adb3f5320b7a0553812c221db658b5493221f71eb649e1e78751580f82e5f4
-      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-068
-    comparison: pct_proficient__dki_standards_grid
-    cause:
-      {
-        side: cube,
-        label:
-          Cube keeps a score only when it resolves to a section enrollment
-          (inner join to int_assessments__resolved_section_enrollments); the
-          dashboard needs only the student's year enrollment,
-      }
-    call: fix_dashboard
-    reason:
-      "Cube keeps a score only when it resolves to a section enrollment; the
-      dashboard needs only the student's year or week enrollment. Which
-      enrollment rule decides whether a score counts? Owner: Decided policy: all
-      internal assessment data follows 'is enrolled in a relevant course as of
-      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
-      and rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 8388048ba9c0d765791e878a5bea341b622138dbe107aa824bd841b1dccbd704,
-        dashboard: 14adb3f5320b7a0553812c221db658b5493221f71eb649e1e78751580f82e5f4,
-        explanation: 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-069
-    comparison: grade_goal_distance__grid_grade
-    cause:
-      side: dashboard
-      label:
-        the dashboard reads only Illuminate and Focus assessments; Cube's view
-        also holds i-Ready, DIBELS, STAR and state test scores
-    call: fix_cube
-    reason:
-      "Cube's view also holds i-Ready, DIBELS, STAR and state test scores; the
-      DDI Suite reads only Illuminate and Focus assessments. Should this view's
-      DDI measures include the vendor and state scores? Owner: DDI measures
-      cover internal assessments (Illuminate and Focus) only; vendor and state
-      scores don't count toward them."
-    fingerprints:
-      cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e
-      dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce
-      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-070
-    comparison: grade_goal_distance__grid_grade
-    cause:
-      {
-        side: dashboard,
-        label:
-          no enrollment week in the score's region and year covers the
-          assessment date (the responses join to
-          int_extracts__student_enrollments_weeks),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when an enrollment week in the score's
-      region and year covers the assessment date; Cube uses the section
-      enrollment instead. Which enrollment rule decides whether a score counts?
-      Owner: Decided policy: all internal assessment data follows 'is enrolled
-      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
-      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
-      section in subject, no course-enrollment gate) conflict and need a
-      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e,
-        dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-071
-    comparison: grade_goal_distance__grid_grade
-    cause:
-      {
-        side: dashboard,
-        label:
-          the student was not enrolled on the week's Sunday
-          (co.is_enrolled_week_end),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when the student was enrolled on the
-      week's Sunday; Cube uses the section enrollment instead. Which enrollment
-      rule decides whether a score counts? Owner: Decided policy: all internal
-      assessment data follows 'is enrolled in a relevant course as of test
-      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
-      rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e,
-        dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-072
-    comparison: grade_goal_distance__grid_grade
-    cause:
-      {
-        side: dashboard,
-        label: the dashboard drops WPP modules (r.module_type != 'WPP'),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard drops WPP modules with a filter marked temporary; Cube
-      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
-      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e,
-        dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-073
-    comparison: grade_goal_distance__grid_grade
-    cause:
-      side: dashboard
-      label:
-        the student is in an out-of-district placement (not
-        co.is_out_of_district)
-    call: fix_cube
-    reason:
-      "The dashboard drops students in an out-of-district placement; Cube keeps
-      their scores when they resolve to a section. Which enrollment rule decides
-      whether a score counts? Owner: Students in an out-of-district placement
-      are left out of DDI measures, as an exception to the 'enrolled in a
-      relevant course as of test date' rule."
-    fingerprints:
-      cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e
-      dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce
-      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-074
-    comparison: grade_goal_distance__grid_grade
-    cause:
-      {
-        side: cube,
-        label:
-          Cube keeps a score only when it resolves to a section enrollment
-          (inner join to int_assessments__resolved_section_enrollments); the
-          dashboard needs only the student's year enrollment,
-      }
-    call: fix_dashboard
-    reason:
-      "Cube keeps a score only when it resolves to a section enrollment; the
-      dashboard needs only the student's year or week enrollment. Which
-      enrollment rule decides whether a score counts? Owner: Decided policy: all
-      internal assessment data follows 'is enrolled in a relevant course as of
-      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
-      and rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e,
-        dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce,
-        explanation: 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-075
-    comparison: school_goal_distance__lines_all
-    cause:
-      side: dashboard
-      label:
-        the dashboard reads only Illuminate and Focus assessments; Cube's view
-        also holds i-Ready, DIBELS, STAR and state test scores
-    call: fix_cube
-    reason:
-      "Cube's view also holds i-Ready, DIBELS, STAR and state test scores; the
-      DDI Suite reads only Illuminate and Focus assessments. Should this view's
-      DDI measures include the vendor and state scores? Owner: DDI measures
-      cover internal assessments (Illuminate and Focus) only; vendor and state
-      scores don't count toward them."
-    fingerprints:
-      cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94
-      dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664
-      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-076
-    comparison: school_goal_distance__lines_all
-    cause:
-      {
-        side: dashboard,
-        label:
-          no enrollment week in the score's region and year covers the
-          assessment date (the responses join to
-          int_extracts__student_enrollments_weeks),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when an enrollment week in the score's
-      region and year covers the assessment date; Cube uses the section
-      enrollment instead. Which enrollment rule decides whether a score counts?
-      Owner: Decided policy: all internal assessment data follows 'is enrolled
-      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
-      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
-      section in subject, no course-enrollment gate) conflict and need a
-      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94,
-        dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-077
-    comparison: school_goal_distance__lines_all
-    cause:
-      {
-        side: dashboard,
-        label:
-          the student was not enrolled on the week's Sunday
-          (co.is_enrolled_week_end),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when the student was enrolled on the
-      week's Sunday; Cube uses the section enrollment instead. Which enrollment
-      rule decides whether a score counts? Owner: Decided policy: all internal
-      assessment data follows 'is enrolled in a relevant course as of test
-      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
-      rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94,
-        dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-078
-    comparison: school_goal_distance__lines_all
-    cause:
-      {
-        side: dashboard,
-        label: the dashboard drops WPP modules (r.module_type != 'WPP'),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard drops WPP modules with a filter marked temporary; Cube
-      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
-      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94,
-        dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-079
-    comparison: school_goal_distance__lines_all
-    cause:
-      side: dashboard
-      label:
-        the student is in an out-of-district placement (not
-        co.is_out_of_district)
-    call: fix_cube
-    reason:
-      "The dashboard drops students in an out-of-district placement; Cube keeps
-      their scores when they resolve to a section. Which enrollment rule decides
-      whether a score counts? Owner: Students in an out-of-district placement
-      are left out of DDI measures, as an exception to the 'enrolled in a
-      relevant course as of test date' rule."
-    fingerprints:
-      cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94
-      dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664
-      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-080
-    comparison: school_goal_distance__lines_all
-    cause:
-      {
-        side: cube,
-        label:
-          Cube keeps a score only when it resolves to a section enrollment
-          (inner join to int_assessments__resolved_section_enrollments); the
-          dashboard needs only the student's year enrollment,
-      }
-    call: fix_dashboard
-    reason:
-      "Cube keeps a score only when it resolves to a section enrollment; the
-      dashboard needs only the student's year or week enrollment. Which
-      enrollment rule decides whether a score counts? Owner: Decided policy: all
-      internal assessment data follows 'is enrolled in a relevant course as of
-      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
-      and rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94,
-        dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664,
-        explanation: 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-081
-    comparison: region_goal_distance__lines_all
-    cause:
-      side: dashboard
-      label:
-        the dashboard reads only Illuminate and Focus assessments; Cube's view
-        also holds i-Ready, DIBELS, STAR and state test scores
-    call: fix_cube
-    reason:
-      "Cube's view also holds i-Ready, DIBELS, STAR and state test scores; the
-      DDI Suite reads only Illuminate and Focus assessments. Should this view's
-      DDI measures include the vendor and state scores? Owner: DDI measures
-      cover internal assessments (Illuminate and Focus) only; vendor and state
-      scores don't count toward them."
-    fingerprints:
-      cube: ca01c96cc0614c1f5891af3a91373162b90a910fe1f98331db00908b96825fed
-      dashboard: 7f7454e8d2e84f1205c60a762c38c5fbc9b21ffe1e5e3ac5db035cccb78b2572
-      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-082
-    comparison: region_goal_distance__lines_all
-    cause:
-      {
-        side: dashboard,
-        label:
-          no enrollment week in the score's region and year covers the
-          assessment date (the responses join to
-          int_extracts__student_enrollments_weeks),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when an enrollment week in the score's
-      region and year covers the assessment date; Cube uses the section
-      enrollment instead. Which enrollment rule decides whether a score counts?
-      Owner: Decided policy: all internal assessment data follows 'is enrolled
-      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
-      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
-      section in subject, no course-enrollment gate) conflict and need a
-      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: ca01c96cc0614c1f5891af3a91373162b90a910fe1f98331db00908b96825fed,
-        dashboard: 7f7454e8d2e84f1205c60a762c38c5fbc9b21ffe1e5e3ac5db035cccb78b2572,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-083
-    comparison: region_goal_distance__lines_all
-    cause:
-      {
-        side: dashboard,
-        label:
-          the student was not enrolled on the week's Sunday
-          (co.is_enrolled_week_end),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard keeps a score only when the student was enrolled on the
-      week's Sunday; Cube uses the section enrollment instead. Which enrollment
-      rule decides whether a score counts? Owner: Decided policy: all internal
-      assessment data follows 'is enrolled in a relevant course as of test
-      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
-      rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: ca01c96cc0614c1f5891af3a91373162b90a910fe1f98331db00908b96825fed,
-        dashboard: 7f7454e8d2e84f1205c60a762c38c5fbc9b21ffe1e5e3ac5db035cccb78b2572,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-084
-    comparison: region_goal_distance__lines_all
-    cause:
-      {
-        side: dashboard,
-        label: the dashboard drops WPP modules (r.module_type != 'WPP'),
-      }
-    call: fix_dashboard
-    reason:
-      "The dashboard drops WPP modules with a filter marked temporary; Cube
-      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
-      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: ca01c96cc0614c1f5891af3a91373162b90a910fe1f98331db00908b96825fed,
-        dashboard: 7f7454e8d2e84f1205c60a762c38c5fbc9b21ffe1e5e3ac5db035cccb78b2572,
-        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-085
-    comparison: region_goal_distance__lines_all
-    cause:
-      side: dashboard
-      label:
-        the student is in an out-of-district placement (not
-        co.is_out_of_district)
-    call: fix_cube
-    reason:
-      "The dashboard drops students in an out-of-district placement; Cube keeps
-      their scores when they resolve to a section. Which enrollment rule decides
-      whether a score counts? Owner: Students in an out-of-district placement
-      are left out of DDI measures, as an exception to the 'enrolled in a
-      relevant course as of test date' rule."
-    fingerprints:
-      cube: ca01c96cc0614c1f5891af3a91373162b90a910fe1f98331db00908b96825fed
-      dashboard: 7f7454e8d2e84f1205c60a762c38c5fbc9b21ffe1e5e3ac5db035cccb78b2572
-      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
-    task: "#6417"
-    answer: fix_cube
-  - id: ddi-086
-    comparison: region_goal_distance__lines_all
-    cause:
-      {
-        side: cube,
-        label:
-          Cube keeps a score only when it resolves to a section enrollment
-          (inner join to int_assessments__resolved_section_enrollments); the
-          dashboard needs only the student's year enrollment,
-      }
-    call: fix_dashboard
-    reason:
-      "Cube keeps a score only when it resolves to a section enrollment; the
-      dashboard needs only the student's year or week enrollment. Which
-      enrollment rule decides whether a score counts? Owner: Decided policy: all
-      internal assessment data follows 'is enrolled in a relevant course as of
-      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
-      and rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: ca01c96cc0614c1f5891af3a91373162b90a910fe1f98331db00908b96825fed,
-        dashboard: 7f7454e8d2e84f1205c60a762c38c5fbc9b21ffe1e5e3ac5db035cccb78b2572,
-        explanation: 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
-  - id: ddi-087
-    comparison: pct_taken__assessments_over_time
-    cause:
-      {
-        side: cube,
-        label:
-          Cube keeps a score only when it resolves to a section enrollment
-          (inner join to int_assessments__resolved_section_enrollments); the
-          dashboard needs only the student's year enrollment,
-      }
-    call: fix_dashboard
-    reason:
-      "Cube keeps a score only when it resolves to a section enrollment; the
-      dashboard needs only the student's year or week enrollment. Which
-      enrollment rule decides whether a score counts? Owner: Decided policy: all
-      internal assessment data follows 'is enrolled in a relevant course as of
-      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
-      and rpt_tableau__assessment_dashboard (latest section in subject, no
-      course-enrollment gate) conflict and need a dashboard fix; tracked as a
-      subtask of DDI Suite Dashboard Fixes in Asana."
-    fingerprints:
-      {
-        cube: 11cc3cdd00795835a2b246a2befaf842b5c0b8bb8b6388d51706ef91396d3b5a,
-        dashboard: 12892dfd5eb39545b7325e119050ce14daf905612c7e5456029b62ab45b148cd,
-        explanation: 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b,
-      }
-    task: https://app.asana.com/0/0/1220348719767537
-    answer: fix_dashboard
   - id: ddi-088
     comparison: pct_students_at_level__dki_bars
     cause:
@@ -2734,48 +1955,6 @@ decisions:
     fingerprints:
       cube: d1d1c186f5f12f58422b30b9a5efc97af56fc56a39cea0180a84112dd8a4a853
       dashboard: 3a207d974ada3e787ff042a40597d7fa3537081a9da0b51204bf5c22c1537546
-  - id: ddi-107
-    comparison: pct_proficient__dki_grid
-    cause:
-      side: dashboard
-      label:
-        the dashboard drops assessments with no module type (r.module_type !=
-        'WPP' is not true for a null)
-    call: fix_cube
-    task: "#6417"
-    reason:
-      "The dashboard's WPP filter (module_type != 'WPP') is never true for an
-      assessment with no module type, so the dashboard drops those assessments
-      while Cube keeps them. Should assessments with no module type count?
-      Owner: Module type comes from the tagging app, which decides which
-      assessments are official. Assessments with no module type are left out of
-      DDI measures."
-    fingerprints:
-      cube: 7e37d48c7200c2ae9b2e874b0bef88ccb3a36439c77fc0a0f7c106ae7b7a671e
-      dashboard: 3a4c42f66acd6e9382b94e790766eab19dff496da3b5f981467407d0629ee2df
-      explanation: 52acbccac9b3c2a0ac68952679ec03046e2965256713891eeef3f7d168b4d1bc
-    answer: fix_cube
-  - id: ddi-108
-    comparison: pct_proficient__dki_standards_grid
-    cause:
-      side: dashboard
-      label:
-        the dashboard drops assessments with no module type (r.module_type !=
-        'WPP' is not true for a null)
-    call: fix_cube
-    task: "#6417"
-    reason:
-      "The dashboard's WPP filter (module_type != 'WPP') is never true for an
-      assessment with no module type, so the dashboard drops those assessments
-      while Cube keeps them. Should assessments with no module type count?
-      Owner: Module type comes from the tagging app, which decides which
-      assessments are official. Assessments with no module type are left out of
-      DDI measures."
-    fingerprints:
-      cube: 8388048ba9c0d765791e878a5bea341b622138dbe107aa824bd841b1dccbd704
-      dashboard: 14adb3f5320b7a0553812c221db658b5493221f71eb649e1e78751580f82e5f4
-      explanation: 52acbccac9b3c2a0ac68952679ec03046e2965256713891eeef3f7d168b4d1bc
-    answer: fix_cube
   - id: ddi-109
     comparison: pct_students_at_level__dki_bars
     cause:
@@ -2816,69 +1995,6 @@ decisions:
     fingerprints:
       cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
       dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
-      explanation: 52acbccac9b3c2a0ac68952679ec03046e2965256713891eeef3f7d168b4d1bc
-    answer: fix_cube
-  - id: ddi-111
-    comparison: grade_goal_distance__grid_grade
-    cause:
-      side: dashboard
-      label:
-        the dashboard drops assessments with no module type (r.module_type !=
-        'WPP' is not true for a null)
-    call: fix_cube
-    task: "#6417"
-    reason:
-      "The dashboard's WPP filter (module_type != 'WPP') is never true for an
-      assessment with no module type, so the dashboard drops those assessments
-      while Cube keeps them. Should assessments with no module type count?
-      Owner: Module type comes from the tagging app, which decides which
-      assessments are official. Assessments with no module type are left out of
-      DDI measures."
-    fingerprints:
-      cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e
-      dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce
-      explanation: 52acbccac9b3c2a0ac68952679ec03046e2965256713891eeef3f7d168b4d1bc
-    answer: fix_cube
-  - id: ddi-112
-    comparison: school_goal_distance__lines_all
-    cause:
-      side: dashboard
-      label:
-        the dashboard drops assessments with no module type (r.module_type !=
-        'WPP' is not true for a null)
-    call: fix_cube
-    task: "#6417"
-    reason:
-      "The dashboard's WPP filter (module_type != 'WPP') is never true for an
-      assessment with no module type, so the dashboard drops those assessments
-      while Cube keeps them. Should assessments with no module type count?
-      Owner: Module type comes from the tagging app, which decides which
-      assessments are official. Assessments with no module type are left out of
-      DDI measures."
-    fingerprints:
-      cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94
-      dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664
-      explanation: 52acbccac9b3c2a0ac68952679ec03046e2965256713891eeef3f7d168b4d1bc
-    answer: fix_cube
-  - id: ddi-113
-    comparison: region_goal_distance__lines_all
-    cause:
-      side: dashboard
-      label:
-        the dashboard drops assessments with no module type (r.module_type !=
-        'WPP' is not true for a null)
-    call: fix_cube
-    task: "#6417"
-    reason:
-      "The dashboard's WPP filter (module_type != 'WPP') is never true for an
-      assessment with no module type, so the dashboard drops those assessments
-      while Cube keeps them. Should assessments with no module type count?
-      Owner: Module type comes from the tagging app, which decides which
-      assessments are official. Assessments with no module type are left out of
-      DDI measures."
-    fingerprints:
-      cube: ca01c96cc0614c1f5891af3a91373162b90a910fe1f98331db00908b96825fed
-      dashboard: 7f7454e8d2e84f1205c60a762c38c5fbc9b21ffe1e5e3ac5db035cccb78b2572
       explanation: 52acbccac9b3c2a0ac68952679ec03046e2965256713891eeef3f7d168b4d1bc
     answer: fix_cube
   - id: ddi-114
@@ -2934,156 +2050,6 @@ decisions:
       dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
       matched_only: "331"
       formula_cells: 3c0c2a5f62e465aa9c369874b57e764cf8a0e059cd7bfda27acaf3f4f8c69eb3
-  - id: ddi-117
-    comparison: pct_proficient__dki_grid
-    cause:
-      side: cube
-      label:
-        the score's section enrollment attaches to no school enrollment stint
-        (its student_enrollment_key is null or matches no
-        dim_student_enrollments row), so Cube reaches no student or school and
-        its school access filter drops the score
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "Some scores belong to a section enrollment that is not linked to any
-      school enrollment for that year. Cube can't place those scores in a
-      school, so its school access drops them, while the dashboard counts them
-      through the student's year enrollment. Should a score count when its
-      section enrollment has no matching school enrollment? Owner: Drop scores
-      whose course-section enrollment isn't linked to a school enrollment. Small
-      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
-      subtask as Q5 under DDI Suite Dashboard Fixes."
-    fingerprints:
-      cube: 7e37d48c7200c2ae9b2e874b0bef88ccb3a36439c77fc0a0f7c106ae7b7a671e
-      dashboard: 3a4c42f66acd6e9382b94e790766eab19dff496da3b5f981467407d0629ee2df
-      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
-    answer: fix_dashboard
-  - id: ddi-118
-    comparison: pct_proficient__dki_standards_grid
-    cause:
-      side: cube
-      label:
-        the score's section enrollment attaches to no school enrollment stint
-        (its student_enrollment_key is null or matches no
-        dim_student_enrollments row), so Cube reaches no student or school and
-        its school access filter drops the score
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "Some scores belong to a section enrollment that is not linked to any
-      school enrollment for that year. Cube can't place those scores in a
-      school, so its school access drops them, while the dashboard counts them
-      through the student's year enrollment. Should a score count when its
-      section enrollment has no matching school enrollment? Owner: Drop scores
-      whose course-section enrollment isn't linked to a school enrollment. Small
-      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
-      subtask as Q5 under DDI Suite Dashboard Fixes."
-    fingerprints:
-      cube: 8388048ba9c0d765791e878a5bea341b622138dbe107aa824bd841b1dccbd704
-      dashboard: 14adb3f5320b7a0553812c221db658b5493221f71eb649e1e78751580f82e5f4
-      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
-    answer: fix_dashboard
-  - id: ddi-119
-    comparison: grade_goal_distance__grid_grade
-    cause:
-      side: cube
-      label:
-        the score's section enrollment attaches to no school enrollment stint
-        (its student_enrollment_key is null or matches no
-        dim_student_enrollments row), so Cube reaches no student or school and
-        its school access filter drops the score
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "Some scores belong to a section enrollment that is not linked to any
-      school enrollment for that year. Cube can't place those scores in a
-      school, so its school access drops them, while the dashboard counts them
-      through the student's year enrollment. Should a score count when its
-      section enrollment has no matching school enrollment? Owner: Drop scores
-      whose course-section enrollment isn't linked to a school enrollment. Small
-      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
-      subtask as Q5 under DDI Suite Dashboard Fixes."
-    fingerprints:
-      cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e
-      dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce
-      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
-    answer: fix_dashboard
-  - id: ddi-120
-    comparison: school_goal_distance__lines_all
-    cause:
-      side: cube
-      label:
-        the score's section enrollment attaches to no school enrollment stint
-        (its student_enrollment_key is null or matches no
-        dim_student_enrollments row), so Cube reaches no student or school and
-        its school access filter drops the score
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "Some scores belong to a section enrollment that is not linked to any
-      school enrollment for that year. Cube can't place those scores in a
-      school, so its school access drops them, while the dashboard counts them
-      through the student's year enrollment. Should a score count when its
-      section enrollment has no matching school enrollment? Owner: Drop scores
-      whose course-section enrollment isn't linked to a school enrollment. Small
-      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
-      subtask as Q5 under DDI Suite Dashboard Fixes."
-    fingerprints:
-      cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94
-      dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664
-      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
-    answer: fix_dashboard
-  - id: ddi-121
-    comparison: region_goal_distance__lines_all
-    cause:
-      side: cube
-      label:
-        the score's section enrollment attaches to no school enrollment stint
-        (its student_enrollment_key is null or matches no
-        dim_student_enrollments row), so Cube reaches no student or school and
-        its school access filter drops the score
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "Some scores belong to a section enrollment that is not linked to any
-      school enrollment for that year. Cube can't place those scores in a
-      school, so its school access drops them, while the dashboard counts them
-      through the student's year enrollment. Should a score count when its
-      section enrollment has no matching school enrollment? Owner: Drop scores
-      whose course-section enrollment isn't linked to a school enrollment. Small
-      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
-      subtask as Q5 under DDI Suite Dashboard Fixes."
-    fingerprints:
-      cube: ca01c96cc0614c1f5891af3a91373162b90a910fe1f98331db00908b96825fed
-      dashboard: 7f7454e8d2e84f1205c60a762c38c5fbc9b21ffe1e5e3ac5db035cccb78b2572
-      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
-    answer: fix_dashboard
-  - id: ddi-122
-    comparison: pct_taken__assessments_over_time
-    cause:
-      side: cube
-      label:
-        the score's section enrollment attaches to no school enrollment stint
-        (its student_enrollment_key is null or matches no
-        dim_student_enrollments row), so Cube reaches no student or school and
-        its school access filter drops the score
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "Some scores belong to a section enrollment that is not linked to any
-      school enrollment for that year. Cube can't place those scores in a
-      school, so its school access drops them, while the dashboard counts them
-      through the student's year enrollment. Should a score count when its
-      section enrollment has no matching school enrollment? Owner: Drop scores
-      whose course-section enrollment isn't linked to a school enrollment. Small
-      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
-      subtask as Q5 under DDI Suite Dashboard Fixes."
-    fingerprints:
-      cube: 11cc3cdd00795835a2b246a2befaf842b5c0b8bb8b6388d51706ef91396d3b5a
-      dashboard: 12892dfd5eb39545b7325e119050ce14daf905612c7e5456029b62ab45b148cd
-      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
-    answer: fix_dashboard
   - id: ddi-123
     comparison: pct_students_at_level__dki_bars
     cause:
@@ -3133,136 +2099,6 @@ decisions:
       cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
       dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
       explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
-    answer: fix_dashboard
-  - id: ddi-125
-    comparison: pct_proficient__dki_grid
-    cause:
-      side: cube
-      label:
-        the student changed grade or school during the year; Cube takes grade
-        and school from the enrollment stint the score's section enrollment
-        attaches to, the dashboard from the stint that covers the assessment
-        week
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "When a student changes grade or school during the year, Cube reports the
-      score under the grade and school its course enrollment started under,
-      while the dashboard uses the grade and school on the test date. Which
-      grade and school should a score report under? Owner: A score reports under
-      the grade and school of the school enrollment its class enrollment is
-      linked to, not the enrollment covering the test week. Asana subtask
-      'Report DDI scores under the grade and school of the class enrollment's
-      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
-      for affected 2025-26 and 2026-27 scores."
-    fingerprints:
-      cube: 7e37d48c7200c2ae9b2e874b0bef88ccb3a36439c77fc0a0f7c106ae7b7a671e
-      dashboard: 3a4c42f66acd6e9382b94e790766eab19dff496da3b5f981467407d0629ee2df
-      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
-    answer: fix_dashboard
-  - id: ddi-126
-    comparison: pct_proficient__dki_standards_grid
-    cause:
-      side: cube
-      label:
-        the student changed grade or school during the year; Cube takes grade
-        and school from the enrollment stint the score's section enrollment
-        attaches to, the dashboard from the stint that covers the assessment
-        week
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "When a student changes grade or school during the year, Cube reports the
-      score under the grade and school its course enrollment started under,
-      while the dashboard uses the grade and school on the test date. Which
-      grade and school should a score report under? Owner: A score reports under
-      the grade and school of the school enrollment its class enrollment is
-      linked to, not the enrollment covering the test week. Asana subtask
-      'Report DDI scores under the grade and school of the class enrollment's
-      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
-      for affected 2025-26 and 2026-27 scores."
-    fingerprints:
-      cube: 8388048ba9c0d765791e878a5bea341b622138dbe107aa824bd841b1dccbd704
-      dashboard: 14adb3f5320b7a0553812c221db658b5493221f71eb649e1e78751580f82e5f4
-      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
-    answer: fix_dashboard
-  - id: ddi-127
-    comparison: grade_goal_distance__grid_grade
-    cause:
-      side: cube
-      label:
-        the student changed grade or school during the year; Cube takes grade
-        and school from the enrollment stint the score's section enrollment
-        attaches to, the dashboard from the stint that covers the assessment
-        week
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "When a student changes grade or school during the year, Cube reports the
-      score under the grade and school its course enrollment started under,
-      while the dashboard uses the grade and school on the test date. Which
-      grade and school should a score report under? Owner: A score reports under
-      the grade and school of the school enrollment its class enrollment is
-      linked to, not the enrollment covering the test week. Asana subtask
-      'Report DDI scores under the grade and school of the class enrollment's
-      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
-      for affected 2025-26 and 2026-27 scores."
-    fingerprints:
-      cube: 4a525e3865590de20adc45f8a374c9cab5272da64c06258ea4cadc48304dca4e
-      dashboard: 46ea75ad0ab01f600573f2875e32aedb7d94f1fd88e2a0145958b1de24f892ce
-      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
-    answer: fix_dashboard
-  - id: ddi-128
-    comparison: school_goal_distance__lines_all
-    cause:
-      side: cube
-      label:
-        the student changed grade or school during the year; Cube takes grade
-        and school from the enrollment stint the score's section enrollment
-        attaches to, the dashboard from the stint that covers the assessment
-        week
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "When a student changes grade or school during the year, Cube reports the
-      score under the grade and school its course enrollment started under,
-      while the dashboard uses the grade and school on the test date. Which
-      grade and school should a score report under? Owner: A score reports under
-      the grade and school of the school enrollment its class enrollment is
-      linked to, not the enrollment covering the test week. Asana subtask
-      'Report DDI scores under the grade and school of the class enrollment's
-      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
-      for affected 2025-26 and 2026-27 scores."
-    fingerprints:
-      cube: 62cc738d1616ebd052253643d0553fa906ae6c7f54d8ced699a60c1dc0864f94
-      dashboard: ae914d7ed85230c7c528c2cdfa266e5dddd65f6ad79df95c080f0a35b0285664
-      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
-    answer: fix_dashboard
-  - id: ddi-129
-    comparison: pct_taken__assessments_over_time
-    cause:
-      side: cube
-      label:
-        the student changed grade or school during the year; Cube takes grade
-        and school from the enrollment stint the score's section enrollment
-        attaches to, the dashboard from the stint that covers the assessment
-        week
-    call: fix_dashboard
-    task: https://app.asana.com/0/0/1220348719767537
-    reason:
-      "When a student changes grade or school during the year, Cube reports the
-      score under the grade and school its course enrollment started under,
-      while the dashboard uses the grade and school on the test date. Which
-      grade and school should a score report under? Owner: A score reports under
-      the grade and school of the school enrollment its class enrollment is
-      linked to, not the enrollment covering the test week. Asana subtask
-      'Report DDI scores under the grade and school of the class enrollment's
-      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
-      for affected 2025-26 and 2026-27 scores."
-    fingerprints:
-      cube: 11cc3cdd00795835a2b246a2befaf842b5c0b8bb8b6388d51706ef91396d3b5a
-      dashboard: 12892dfd5eb39545b7325e119050ce14daf905612c7e5456029b62ab45b148cd
-      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
     answer: fix_dashboard
   - id: ddi-130
     comparison: pct_students_at_level__dki_bars
@@ -3334,7 +2170,7 @@ decisions:
       follows 'is enrolled in a relevant course as of test date', and the
       dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
     fingerprints:
-      cube: 6c3d512312a560e3590edf913ac953ca4115bbf1f9210dfd4e786accbc72ae57
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
       dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
     task: https://app.asana.com/0/0/1220348719767537
@@ -3356,7 +2192,7 @@ decisions:
       follows 'is enrolled in a relevant course as of test date', and the
       dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
     fingerprints:
-      cube: 54d86dbd76ebcb31d8007e50f559428b8c3ddb3cbc437e9f73687b1837a4e8b3
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
       dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
     task: https://app.asana.com/0/0/1220348719767537
@@ -3378,7 +2214,7 @@ decisions:
       follows 'is enrolled in a relevant course as of test date', and the
       dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
     fingerprints:
-      cube: ae3f1ddbeee5caf64d146f09b64a9e1a15af9576662e0e98ba52ef36ff0cb549
+      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
       dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
     task: https://app.asana.com/0/0/1220348719767537
@@ -3400,7 +2236,7 @@ decisions:
       follows 'is enrolled in a relevant course as of test date', and the
       dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
     fingerprints:
-      cube: 5ac73020be1bd7a2f426b01b8f46597db9209e84516fdd829be05adc91748de8
+      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
       dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
     task: https://app.asana.com/0/0/1220348719767537
@@ -3422,7 +2258,7 @@ decisions:
       follows 'is enrolled in a relevant course as of test date', and the
       dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
     fingerprints:
-      cube: 79b344facf6a796c3838775672e29bb71a229ad8b8d605ae7cd0bf8b2e64bd69
+      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
       dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
       explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
     task: https://app.asana.com/0/0/1220348719767537
@@ -3490,3 +2326,791 @@ decisions:
       dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
       explanation: 4b10ebd5fc370fa4ee7a92f8c0edd7234ea2f16760df8d21b22d5cd040f84a04
     task: "#6487"
+  - id: ddi-140
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-141
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-142
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-143
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-144
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-145
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+  - id: ddi-146
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-147
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-148
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-149
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-150
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-151
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+  - id: ddi-152
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-153
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-154
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-155
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-156
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-157
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1cf477700972555af036ad80ed1c0de2697acf7e809accc85c4e7d17dc352f63
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+  - id: ddi-158
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-159
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-160
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-161
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-162
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-163
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+  - id: ddi-164
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-165
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-166
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-167
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-168
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 66288ed33c1d5eb8cc8e41ad22e83f6c0c8d5d7ec012d608a5dd38cf3d6479e1
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-169
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: 35356d9748988131d866523dbc515785d2746d8f448011e54bd1251a401be7ef
+  - id: ddi-170
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: 35356d9748988131d866523dbc515785d2746d8f448011e54bd1251a401be7ef
+  - id: ddi-171
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+  - id: ddi-172
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        Cube's reporting scope leaves out internal assessments with no module
+        type (is_in_reporting_scope); the dashboard counts them
+    call: fix_dashboard
+    reason:
+      "The redesigned completion sheet counts untagged internal assessments (no
+      module type); the owner decided they are out of scope (Q3, #6415), which
+      Cube applies through is_in_reporting_scope."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: 35356d9748988131d866523dbc515785d2746d8f448011e54bd1251a401be7ef
