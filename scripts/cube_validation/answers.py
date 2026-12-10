@@ -1492,7 +1492,8 @@ def written_line(
         rewrote had one.
     """
     by_id = {d.id: d for d in existing}
-    old_id = swaps.get(decision["id"], decision["id"])
+    new_id: str = decision["id"]
+    old_id = swaps.get(new_id, new_id)
     old = by_id.get(old_id)
     call = decision["call"]
     if old is None:

@@ -354,6 +354,7 @@ def test_an_old_rule_formula_decision_holds_through_a_changed_cell_count():
 
 
 def test_what_a_formula_decision_records():
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.config import Comparison, RebuildCheck
 
     words = {"dashboard": "codes ET, T", "cube": "codes T%"}

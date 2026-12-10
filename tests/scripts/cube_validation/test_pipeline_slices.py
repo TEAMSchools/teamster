@@ -275,6 +275,7 @@ class _MeasureCube:
 
 
 def test_the_measure_fingerprint_follows_the_measure_s_own_expression():
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.config import ViewConfig
 
     cfg, c = ViewConfig("v", "d.f", []), Comparison("ada", "avg_ada")
