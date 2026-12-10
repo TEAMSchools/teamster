@@ -787,9 +787,11 @@ student and window through `rn_student_window = 1`. Do not swap the rank for a
 
 ## A region goal is not a sum of school goals
 
-`fct_assessment_goals` keeps the BM Goals sheet's region count as its own row.
-Never add school rows to get a region goal, and never "fix" a region row that
-differs from the sum of its schools: T&L sets the region goal on its own.
+`dim_assessment_goals` keeps the BM Goals sheet's region count in its own
+columns (`region_students_needed_count*`), repeated on every school row in the
+region; take the max per region, grade and window, never the sum. Never add
+school counts to get a region goal, and never "fix" a region count that differs
+from the sum of its schools: T&L sets the region goal on its own.
 
 The sheet repeats the region count on every school row. When those rows
 disagree, `int_google_sheets__dibels_bm_goals_region_rollup` nulls that count on

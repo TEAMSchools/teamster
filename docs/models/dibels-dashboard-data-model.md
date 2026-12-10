@@ -441,7 +441,7 @@ The Tableau workbook is the `literacy_dashboard` exposure in
   sheet, which is why the BM goals process has two pastes. The direct read of
   the goals `stg_` model is a legacy edge, tracked in
   `src/dbt/kipptaf/standard-baseline.tsv`; a new goal read goes through
-  `fct_assessment_goals`.
+  `dim_assessment_goals`.
 
 #### Internal branch
 
@@ -578,7 +578,7 @@ days, which is why round 3, the first round it was tested, already sits at 14.
 `cumulative_growth_words`), by the dashboard's Internal branch, and by the
 workbook directly. The dashboard and workbook reads are legacy edges, tracked in
 `src/dbt/kipptaf/standard-baseline.tsv`; a new goal read goes through
-`fct_assessment_goals`.
+`dim_assessment_goals`.
 
 ### Who runs it and when
 
@@ -689,8 +689,8 @@ pull directly from Amplify. It has its own reference page,
 | `int_assessments__benchmark_expected_tests`                                                                   | Every Benchmark measure a student was expected to sit, tested or not                  |
 | `int_assessments__benchmark_goals`                                                                            | Foundation goals by administration, with grades 6-8's EOY goal at MOY                 |
 | `int_assessments__resolved_section_enrollments`                                                               | The one section each score and expectation is reported under; the dashboard's teacher |
-| `int_assessments__benchmark_goal_counts_unpivot`                                                              | The BM Goals sheet as one row per school or region goal                               |
-| `bridge_assessment_expectations_{enrollment,student}_scoped`, `fct_assessment_goals`                          | The marts; see _The DIBELS marts_                                                     |
+| `int_assessments__goals`                                                                                      | Every goal sheet at its own grain; the BM Goals sheet's school and region counts      |
+| `bridge_assessment_expectations_{enrollment,student}_scoped`, `dim_assessment_goals`                          | The marts; see _The DIBELS marts_                                                     |
 
 `int_assessments__dibels_all_assessments` carries scored rows only. An expected
 round with no score does not become a row there; the roster and the dashboard,
@@ -824,11 +824,11 @@ Three marts carry the Benchmark expectations and goals for Cube. They read the
 same intermediate as the dashboard, so a student expected on the dashboard is
 expected in the marts.
 
-| Mart                                               | One row per                                                          | What it gives                                                  |
-| -------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `bridge_assessment_expectations_enrollment_scoped` | Student and Benchmark window, for a student with a resolved section  | The section enrollment the window is reported under            |
-| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section | The student                                                    |
-| `fct_assessment_goals`                             | Administration, school or region, grade, student group and goal type | Students needed At or Above Benchmark, from the BM Goals sheet |
+| Mart                                               | One row per                                                          | What it gives                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `bridge_assessment_expectations_enrollment_scoped` | Student and Benchmark window, for a student with a resolved section  | The section enrollment the window is reported under                                     |
+| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section | The student                                                                             |
+| `dim_assessment_goals`                             | Benchmark window, school and grade (DIBELS rows)                     | Students needed At or Above Benchmark, school and region, for All Students, IEP and MLL |
 
 DIBELS rows on the bridges are the ones whose administration's assessment has
 `type = 'dibels'` in `dim_assessments`. A window lands on one bridge or the
@@ -868,9 +868,9 @@ Progress monitoring (PM) gets no fact of its own
 round results are rows in `fct_assessment_scores_enrollment_scoped`, PM rounds
 are rows in `dim_assessment_administrations`, and the expectation bridges list
 who owed each round. A goal set for a group, such as an internal PM cut score
-for a grade, is a row in `fct_assessment_goals`. A target set for 1 student,
-such as the aimline value on the test date, is a column on that student's score
-row. No goal dimension and no PM goal fact are built.
+for a grade, is a row in `dim_assessment_goals` at the grain the goal is set at.
+A target set for 1 student, such as the aimline value on the test date, is a
+column on that student's score row. No PM goal fact is built.
 
 ## Inputs
 
