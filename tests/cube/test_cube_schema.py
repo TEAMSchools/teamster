@@ -709,14 +709,10 @@ TWINS.update(
                 "grade_band_goal",
                 "assessment_band_goal",
                 "quarterly_assessment_goal",
+                "grade_goal_differentiated",
+                "school_goal_differentiated",
+                "region_goal_differentiated",
             ]
-        },
-        **{
-            ("student_assessment_module_goal_rules", c): (
-                "dim_assessment_module_goal_rules",
-                c,
-            )
-            for c in ["assessment_module_goal_rule_key", "goal", "goal_offset"]
         },
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
@@ -759,14 +755,8 @@ TWINS.update(
             "assessment_expectation_key",
         ),
         **{
-            ("student_assessment_goal_counts", c): ("fct_assessment_goals", c)
-            for c in [
-                "assessment_goal_key",
-                "goal_level",
-                "student_group",
-                "grade_level",
-                "goal_type",
-            ]
+            ("student_assessment_goal_counts", c): ("dim_assessment_goals", c)
+            for c in ["assessment_goal_key", "grade_level"]
         },
     }
 )
@@ -787,15 +777,14 @@ PHRASES.update(
             "data quality flag",
             "A scores-side grade drops the students who never tested",
         ],
-        "student_assessment_goal_counts.sum_students_needed": [
+        "student_assessment_goal_counts.sum_region_students_needed": [
             "not summed from its schools",
         ],
         "student_assessment_goals_view": [
-            "region_name is set on region goals only",
+            "Never add school goals to region goals",
             "The gap pairs the goal with results from its administration_period",
-            "never add up school goals",
             "BOY goals are for MOY",
-            "a school-scoped viewer cannot get a region's gap",
+            "cannot get that region's gap",
         ],
         # Scores cube dimensions
         "student_assessment_scores.response_type": [
