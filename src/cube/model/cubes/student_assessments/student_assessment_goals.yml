@@ -90,6 +90,7 @@ cubes:
         sql: grade_goal_differentiated
         type: number
         format: percent
+        public: false
 
       - name: school_goal_differentiated
         description: >-
@@ -99,6 +100,7 @@ cubes:
         sql: school_goal_differentiated
         type: number
         format: percent
+        public: false
 
       - name: region_goal_differentiated
         description: >-
@@ -108,3 +110,4 @@ cubes:
         sql: region_goal_differentiated
         type: number
         format: percent
+        public: false
