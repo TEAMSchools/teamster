@@ -261,6 +261,17 @@ def gap_line(g: Gap) -> str:
     )
 
 
+def _reconfirm_line(applied, d):
+    """A decision to approve again: why it re-opened, and the owner's answer it holds."""
+    line = _decision_line(d)
+    why = applied.reconfirm_why.get(d.id)
+    if why:
+        line += f"; re-confirm: {why}"
+    if d.answer:
+        line += f"; holds the owner's answer ({d.answer})"
+    return line
+
+
 def render_local(run: RunResult) -> str:
     """Render the full result for the analyst's terminal and cache.
 
@@ -354,9 +365,9 @@ def render_local(run: RunResult) -> str:
     )
     out += [
         "",
-        "To re-confirm (the SQL changed, or a formula difference's cells did):",
+        "To re-confirm (approve each again through `decide`):",
     ]
-    out += _bullets([_decision_line(d) for d in run.applied.reconfirm])
+    out += _bullets([_reconfirm_line(run.applied, d) for d in run.applied.reconfirm])
     out += ["", "No longer needed (no group matches):"]
     out += _bullets([_decision_line(d) for d in run.applied.no_longer_needed])
     out += ["", "Partly no longer needed (some values match no group):"]

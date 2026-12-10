@@ -860,6 +860,22 @@ def _cause_decision(
                     **kw)  # fmt: skip
 
 
+def test_a_stale_cause_decision_s_line_names_the_owner_s_answer(tmp_path):
+    run = _fp_run(_groups("Newark"))
+    (key,) = open_items(run)
+    item = _item(key, _explanation_file(tmp_path), ("cube", NO_SECTION, 30))
+    d = _cause_decision("a", NO_SECTION, call="fix_dashboard", explanation="old",
+                        task="#7", answer="fix_dashboard")  # fmt: skip
+
+    mark_decided(run, [item], [d], note=True)
+
+    assert item["decided"] is False
+    assert item["evidence"][0] == (
+        "decision a: the explanation changed since the decision; re-approve; "
+        "it holds the owner's answer (fix_dashboard)"
+    )
+
+
 def test_a_cause_decision_decides_its_item_through_changed_sql(tmp_path):
     run = _fp_run(_groups("Newark"))
     run.fingerprints = {"enrollment": {"cube": "c2", "dashboard": "d2"}}

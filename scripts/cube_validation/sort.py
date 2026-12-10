@@ -767,7 +767,10 @@ def mark_decided(
             if d and state == "holds":
                 held.append(d)
             elif d:
-                lines.append(f"decision {d.id}: {_STALE[state]}")
+                held_answer = (
+                    f"; it holds the owner's answer ({d.answer})" if d.answer else ""
+                )
+                lines.append(f"decision {d.id}: {_STALE[state]}{held_answer}")
         item["decisions"] = found
         item["decided"] = all(found.values())
         g = groups.get(item.get("key", ""))

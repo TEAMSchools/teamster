@@ -490,6 +490,28 @@ def _formula(id, comparison, reason, **kw):
     return Decision(id, comparison, "domain_owner", reason, formula=True, **kw)
 
 
+def test_to_re_confirm_names_each_reason_and_an_owner_s_answer():
+    stale = dataclasses.replace(
+        _formula("f1", "enrollment", "Cube is right"),
+        call="fix_dashboard", task="#7", answer="fix_dashboard",
+    )  # fmt: skip
+    old = _formula("f2", "ada", "which formula?")
+    run = _run()
+    run.applied.reconfirm = [stale, old]
+    run.applied.reconfirm_why = {"f1": "Cube's formula for the measure changed"}
+
+    text = report.render_local(run)
+
+    assert "To re-confirm (approve each again through `decide`):" in text
+    assert (
+        "`f1` (enrollment formula, fix_dashboard): Cube is right; re-confirm: "
+        "Cube's formula for the measure changed; holds the owner's answer "
+        "(fix_dashboard)"
+    ) in text
+    assert "`f2` (ada formula, domain_owner): which formula?\n" in text
+    assert "the SQL changed, or a formula difference's cells did" not in text
+
+
 def _formula_diff(comparison, n):
     return CellDiff(comparison, {"differs": n}, kind="formula")
 
