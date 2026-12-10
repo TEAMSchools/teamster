@@ -291,10 +291,6 @@ with
         from union_relations
     ),
 
-    -- Both branches list every column. UNION ALL CORRESPONDING matches by name
-    -- and errors when the two lists differ, so a column one SIS lacks has to
-    -- be written down as an explicit null here instead of being padded
-    -- silently (the FULL form did that, and hid the Miami nulls #5148 fixes).
     with_region as (
         select
             _dbt_source_relation,
@@ -383,7 +379,7 @@ with
             cast(null as bool) as is_504,
         from powerschool_conformed
 
-        union all corresponding
+        union all
 
         select
             _dbt_source_relation,
@@ -413,9 +409,6 @@ with
             cohort_primary,
             rn_all,
             rn_year,
-            -- Focus has no grade 99 rows, so the most recent stint is the most
-            -- recent undergraduate stint.
-            rn_all as rn_undergrad,
             grade_level_prev,
             year_in_school,
             year_in_network,
@@ -460,6 +453,12 @@ with
             cast(null as string) as track,
             cast(null as int64) as rn_school,
             cast(null as int64) as yearid_prev,
+
+            -- Focus has no grade 99 rows, so the most recent stint is the most
+            -- recent undergraduate stint.
+            rn_all as rn_undergrad,
+
+            /* PowerSchool only: no Focus source */
             cast(null as int64) as cohort_graduated,
             cast(null as int64) as prevstudentid,
             cast(null as string) as advisor_teachernumber,
@@ -599,6 +598,12 @@ select
     if(
         ar.region = 'Miami', ar.is_504, coalesce(njr.pid_504_tf, njs.is_504, false)
     ) as is_504,
+
+    if(
+        ar.reenrollments_dcid is not null,
+        njr.districtcoderesident,
+        njs.districtcoderesident
+    ) as districtcoderesident_stint,
 
     if(
         current_date('{{ var("local_timezone") }}')

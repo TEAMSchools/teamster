@@ -317,6 +317,33 @@ models:
           for not-taken rows, and when the band set's setup breaks the level
           rule's assumptions.
 
+      # Read by the Literacy Dashboard composite growth members in Cube (#6691).
+      - name: proficiency_level_change_since_first_period
+        data_type: int64
+        description: >-
+          Levels the student moved on this measure since the year's first
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS rows in the MOY and EOY windows, against the
+          student's BOY sitting. Null on BOY rows, when the student has no BOY
+          sitting, and for every other source. The 2 sittings can be at
+          different grades; each level is against its own grade's cut points.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: proficiency_level_change_since_second_period
+        data_type: int64
+        description: >-
+          Levels the student moved on this measure since the year's second
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS EOY rows, against the student's MOY sitting.
+          Null on BOY and MOY rows, when the student has no MOY sitting, and for
+          every other source. The 2 sittings can be at different grades; each
+          level is against its own grade's cut points.
+        config:
+          meta:
+            contains_pii: true
+
 unit_tests:
   - name: test_fct_assessment_scores_enrollment_scoped_goal_key
     description: >-

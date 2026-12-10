@@ -146,6 +146,24 @@ models:
         description: >-
           STAR assessment id, which separates same-day retests. Null for iReady
           and DIBELS.
+      - name: proficiency_level_change_since_first_period
+        data_type: int64
+        description: >-
+          DIBELS only. On a MOY or EOY row, the change in level number since the
+          student's BOY sitting of the same measure. Null on BOY rows, when the
+          student has no BOY sitting, and for iReady and STAR.
+        config:
+          meta:
+            contains_pii: true
+      - name: proficiency_level_change_since_second_period
+        data_type: int64
+        description: >-
+          DIBELS only. On an EOY row, the change in level number since the
+          student's MOY sitting of the same measure. Null on BOY and MOY rows,
+          when the student has no MOY sitting, and for iReady and STAR.
+        config:
+          meta:
+            contains_pii: true
       - name: illuminate_subject_area
         data_type: string
         description: >-
@@ -184,7 +202,9 @@ unit_tests:
               'Composite' as measure_standard,
               'Composite' as measure_name,
               'Benchmark' as assessment_type,
-              true as is_latest_in_year
+              true as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy
           union all
           select
               'kippnewark' as _dbt_source_project,
@@ -200,7 +220,9 @@ unit_tests:
               'ORF' as measure_standard,
               'Oral Reading Fluency' as measure_name,
               'Benchmark' as assessment_type,
-              true as is_latest_in_year
+              true as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy
           union all
           select
               'kippnewark' as _dbt_source_project,
@@ -216,7 +238,9 @@ unit_tests:
               'ORF' as measure_standard,
               'Oral Reading Fluency' as measure_name,
               'PM' as assessment_type,
-              cast(null as bool) as is_latest_in_year
+              cast(null as bool) as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
         rows:
           - {

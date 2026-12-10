@@ -1,26 +1,30 @@
 packages:
-  - local: ../amplify
-    name: amplify
-  - local: ../cambium
-    name: cambium
-  - local: ../dbt_overrides
-    name: dbt_overrides
-  - local: ../deanslist
-    name: deanslist
-  - local: ../edplan
-    name: edplan
-  - local: ../finalsite
-    name: finalsite
-  - local: ../pearson
-    name: pearson
-  - local: ../powerschool
-    name: powerschool
-  - local: ../titan
-    name: titan
-  - name: dbt_external_tables
-    package: dbt-labs/dbt_external_tables
-    version: 0.12.4
-  - name: dbt_utils
-    package: dbt-labs/dbt_utils
-    version: 1.4.2
-sha1_hash: f8532a9336c6a05c63923f4bad3d49456626173b
+- local: ../amplify
+  name: amplify
+- local: ../cambium
+  name: cambium
+- git: https://github.com/dagster-io/dagster.git
+  name: dagster
+  revision: e538568b276917f659402b43ea7cb7db834a1dd7
+  subdirectory: python_modules/libraries/dagster-dbt/dbt_packages/dagster
+- package: dbt-labs/dbt_external_tables
+  name: dbt_external_tables
+  version: 0.12.4
+- local: ../dbt_overrides
+  name: dbt_overrides
+- package: dbt-labs/dbt_utils
+  name: dbt_utils
+  version: 1.4.2
+- local: ../deanslist
+  name: deanslist
+- local: ../edplan
+  name: edplan
+- local: ../finalsite
+  name: finalsite
+- local: ../pearson
+  name: pearson
+- local: ../powerschool
+  name: powerschool
+- local: ../titan
+  name: titan
+sha1_hash: 73f8253c8294f3271af80ef741c6267876435b8b

@@ -30,6 +30,10 @@ issue.
 - If `git -C <wt> status --porcelain` is empty, nothing changed. Report that,
   then remove the leftovers so tomorrow's run starts fresh:
   `git worktree remove <wt>` and `git branch -D <branch>`.
+- If `dagster` moved in `uv.lock`, set the `dagster` git package's `revision:`
+  in every `src/dbt/kipp*/packages.yml` to the new version and run `dbt deps` in
+  each. The script cannot bump a git revision, and the macro must match
+  dagster-dbt.
 - Otherwise commit the bumps on their own, so later fixes stay separate:
   `git -C <wt> add -u && git -C <wt> commit -m "chore: update dependencies"`.
 
@@ -51,10 +55,10 @@ Review a bump when either holds:
   `rg -l '^\s*(from|import) <module>' <wt>/src <wt>/tests <wt>/scripts` (module
   name can differ from the package: `google-cloud-bigquery` is
   `google.cloud.bigquery`).
-- It is in the core set, at any bump size: `dagster*`, `dbt-core`,
-  `dbt-bigquery`, `dbt-adapters`, `dlt`, every dbt package, and every
-  `@cubejs-backend/*` package. Dagster and dbt deprecate inside patch releases,
-  and `dagster-*` libraries version as `0.x`, where a minor bump can break.
+- It is in the core set, at any bump size: `dagster*`, `dbt`, `dlt`, every dbt
+  package, and every `@cubejs-backend/*` package. Dagster and dbt deprecate
+  inside patch releases, and `dagster-*` libraries version as `0.x`, where a
+  minor bump can break.
 
 Skip the rest. A transitive package nobody imports cannot break our calls.
 

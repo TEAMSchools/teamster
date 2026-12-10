@@ -93,6 +93,19 @@ s3_run="run=0f3a9c2e-7b1d-4e8a-9c6f-2d5b8e1a7c40"
 check_output "dbt Cloud run artifact and step log S3 keys" clean mcp__dbt__get_job_run_details \
 	"{\"artifact_s3_path\": \"prod-us-c1/dbtcloudruns/run-artifacts/v1/${s3_acct}/user=serviceaccts/date=2026-12-09/${s3_run}/artifacts/target\", \"log_path\": \"prod-us-c1/dbtcloudruns/stdout/run_step/v1/${s3_acct}/date=2026-12-09/${s3_run}/run_step=7e21b4c9-3a5f-4d08-b6e2-91c4f0a8d357/logs.txt\"}"
 
+# A VPC Service Controls policy audit entry carries a troubleshoot token far
+# past 120 chars. Synthetic values, built from parts so this source holds no
+# 120-char run.
+vpcsc_seg="eSB71wNbWgDmA7yW90UC76pUY-jlWf5CBjuSwWyq"
+vpcsc_tok="${vpcsc_seg}${vpcsc_seg}${vpcsc_seg}${vpcsc_seg}${vpcsc_seg}${vpcsc_seg}"
+vpcsc_uid="${vpcsc_seg}Xr4kPq9TzLm2${vpcsc_seg}"
+check_output "VPC-SC policy audit entry (compact JSON)" clean mcp__gcp-observability__list_log_entries \
+	"{\"metadata\":{\"@type\":\"type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata\",\"vpcServiceControlsUniqueId\":\"${vpcsc_uid}\",\"violationReason\":\"NO_MATCHING_ACCESS_LEVEL\",\"vpcServiceControlsTroubleshootToken\":\"${vpcsc_tok}\"},\"authenticationInfo\":{\"oauthInfo\":{\"oauthClientId\":\"104729384756102938475\"}}}"
+check_output "VPC-SC troubleshootToken (pretty-printed)" clean mcp__gcp-observability__list_log_entries \
+	"{
+  \"troubleshootToken\": \"${vpcsc_tok}\"
+}"
+
 # A 1Password reference names a vault; the bare scheme, or a template whose
 # vault is a placeholder, names nothing (tests/conftest.py, tests/CLAUDE.md).
 scheme="op:""//"

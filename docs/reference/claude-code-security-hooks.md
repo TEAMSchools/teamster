@@ -133,8 +133,9 @@ not produce content that could contain secrets):
   `[A-Za-z0-9+/=_-]`. Exempt: pure-hex runs, single-case runs, snake_case
   identifiers (no 24-char stretch without an underscore), paths and slugs (no
   16-char stretch without `_`, `/` or `-`), dbt Cloud S3 object keys
-  (`/account=<id>/.../run=<uuid>`), and GCP resource names (`projects/<id>/...`,
-  each segment up to 64 chars).
+  (`/account=<id>/.../run=<uuid>`), GCP resource names (`projects/<id>/...`,
+  each segment up to 64 chars), and the value of a VPC Service Controls
+  `vpcServiceControlsTroubleshootToken` or `troubleshootToken` JSON key.
 
 The output hook also decodes base64 blobs found in the output and re-scans the
 decoded content, catching secrets that were base64-encoded in tool responses.

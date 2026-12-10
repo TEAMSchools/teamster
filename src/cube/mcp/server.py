@@ -503,7 +503,10 @@ async def meta(
     point-in-time on a single date, depending only on how you filter
     `dates_date_day`. It needs no anchor: the fact carries a row for every
     calendar day a student was enrolled, break days included, so any date
-    resolves for every school. `student_attendance_enrollment_periods_view.count_students` counts
+    resolves for every school. A student list (a query with no measure) on
+    `student_attendance_enrollment_daily_view` should filter `is_enrolled`, or
+    it includes students on days after they left.
+    `student_attendance_enrollment_periods_view.count_students` counts
     students served during a period, which is a different question from
     enrolled on its last day — for the latter, pin the date on
     `student_attendance_enrollment_daily_view`.

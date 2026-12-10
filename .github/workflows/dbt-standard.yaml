@@ -35,6 +35,7 @@ jobs:
         project: [kipptaf, kippnewark, kippcamden, kippmiami, kipppaterson]
     env:
       project_dir: src/dbt/${{ matrix.project }}
+      DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS: false
 
     steps:
       # https://github.com/actions/checkout
