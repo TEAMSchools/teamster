@@ -1362,7 +1362,7 @@ def _no_rows_check(stored: Path, why: str) -> pipeline.Refusal:
     return pipeline.Refusal(
         f"Rows check against the stored {stored.name} cannot run: {why}. Nothing "
         f"was saved. To save the draft without it, delete {stored} and run "
-        "`explain` again: every decision on it is then asked again"
+        "`explain` again: every decision on it then re-opens, to approve again"
     )
 
 
@@ -2313,7 +2313,7 @@ def explain(
             f"Restore the saved version (`git checkout -- {stored}` if it is "
             "committed), put the edit in a draft file and pass `--sql <draft>`. "
             "Or delete its `-- saved` line to run it anyway: every decision on "
-            "it is then asked again"
+            "it then re-opens, to approve again"
         )
     for b, query in reproduce.items():
         if b not in block:

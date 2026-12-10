@@ -320,7 +320,8 @@ def _kinds(**fingerprints):
         (_kinds(), FORMULA, {"measure": "m1", "sheet": "s1"},
          "the comparison's definitions changed"),
         (_kinds(), FORMULA, {"sheet": "s1", "definitions": "x1"},
-         "the saved result records no formula for the measure; compare again"),
+         "the saved result records no formula for the measure; run "
+         "`compare --comparison enrollment`"),
     ],
 )  # fmt: skip
 def test_a_formula_decision_holds_while_no_check_fails(decision, diff, now, why):

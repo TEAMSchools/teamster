@@ -330,12 +330,12 @@ What a decision holds on depends on its kind:
 - a group or whole-comparison decision holds while the SQL on both sides stays
   the same
 
-A decision that no longer holds waits to be confirmed again. The analyst
-approves it again through `decide`, whoever made the call: the owner's answer is
-not kept unless the approved entry says it is the owner's, and a `domain_owner`
-call is asked again. When the analyst decides a whole comparison is not worth
-explaining further, 1 `deliberate` decision can close all of its open row
-groups.
+A cause, formula or whole-comparison decision that no longer holds waits to be
+confirmed again. The analyst approves it again through `decide`, whoever made
+the call: the owner's answer is not kept unless the approved entry says it is
+the owner's, and a `domain_owner` call is asked again. When the analyst decides
+a whole comparison is not worth explaining further, 1 `deliberate` decision can
+close all of its open row groups.
 
 ## When a comparison is skipped
 

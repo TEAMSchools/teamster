@@ -221,7 +221,10 @@ def formula_state(
     recorded = d.fingerprints.get(FORMULA_KINDS)
     if recorded is not None:
         if not current.get("measure"):
-            return "the saved result records no formula for the measure; compare again"
+            return (
+                "the saved result records no formula for the measure; run "
+                f"`compare --comparison {d.comparison}`"
+            )
         if d.fingerprints.get("measure") != current["measure"]:
             return "Cube's formula for the measure changed"
         if d.fingerprints.get("sheet") != current.get("sheet"):
