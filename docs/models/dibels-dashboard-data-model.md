@@ -879,9 +879,11 @@ student with a missing window as Missing Assessment, as the workbook does. The
 window comes from the expectation bridges, not from a score row. Both changes
 are set on sub-measure rows too.
 
-Cube maps a change to the workbook's growth labels: 2 or more is
-`2+ Level Growth`, 1 is `1 Level Growth`, 0 is `No Change`, and below 0 is
-`1+ Negative Growth`. T&L confirms the labels before the Cube members merge.
+The 2 windows can be sat at different grades when a student is re-placed
+mid-year. The change still counts level steps, each against its own grade's cut
+points. No Cube member reads these columns yet; the growth labels that will map
+them are planned in
+[#6691](https://github.com/TEAMSchools/teamster/issues/6691).
 
 ### Progress monitoring goes into the same marts
 

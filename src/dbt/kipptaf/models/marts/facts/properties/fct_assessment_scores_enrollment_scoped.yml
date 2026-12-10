@@ -325,7 +325,8 @@ models:
           administration period, counted in proficiency_level steps; positive is
           growth. Set on DIBELS rows in the MOY and EOY windows, against the
           student's BOY sitting. Null on BOY rows, when the student has no BOY
-          sitting, and for every other source.
+          sitting, and for every other source. The 2 sittings can be at
+          different grades; each level is against its own grade's cut points.
         config:
           meta:
             contains_pii: true
@@ -338,7 +339,8 @@ models:
           growth. Set on DIBELS rows: a MOY row against BOY, an EOY row against
           MOY. Null on BOY rows, when the student has no sitting in the period
           just before (an EOY row is never compared with BOY here), and for
-          every other source.
+          every other source. The 2 sittings can be at different grades; each
+          level is against its own grade's cut points.
         config:
           meta:
             contains_pii: true
