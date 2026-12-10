@@ -182,9 +182,10 @@ join's `on`, for an `inner join` as well as a `left join`. Exception: a
 To get 1 row per key, read a model that is already at that grain. When none
 exists, filter an upstream `rn_` column at that grain, or add one to the
 upstream `stg_` or source `int_` (A5). Use `distinct` only when none of these
-works: for a grouping with no aggregate, or when every column is fixed by the
-partition key. Annotate it `grain projection, not dup-masking`. Never use it to
-hide duplicates.
+works and every projected column is fixed by the key. Write it as
+`select distinct`, never as a `group by` with no aggregate: that is the same
+projection under another name, and this rule covers it. Annotate it
+`grain projection, not dup-masking`. Never use it to hide duplicates.
 
 - Why: a model at the grain states the grain; a rank or a `distinct` reshapes a
   finer one and depends on rows the reader never sees. A masking `distinct`
@@ -193,7 +194,8 @@ hide duplicates.
 - Good: join the model whose grain is the key; failing that, `where rn_year = 1`
   on the enrollment model's own rank.
 - Bad: `select distinct *` after a join that fans out; `select distinct` over a
-  source `int_` that could carry the rank.
+  source `int_` that could carry the rank; a `group by` that lists every
+  selected column and aggregates nothing.
 - Enforced by: review.
 
 #### S13. Date ranges that share no boundary date use `between`; ranges that do use `>=` and `<`
