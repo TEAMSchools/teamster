@@ -1,7 +1,7 @@
 packages:
   - git: https://github.com/dagster-io/dagster.git
     name: dagster
-    revision: ab79ba182ca424434c4419dddffd1c68f21505fe
+    revision: e538568b276917f659402b43ea7cb7db834a1dd7
     subdirectory: python_modules/libraries/dagster-dbt/dbt_packages/dagster
   - package: dbt-labs/dbt_external_tables
     name: dbt_external_tables
@@ -19,4 +19,4 @@ packages:
     name: iready
   - local: ../renlearn
     name: renlearn
-sha1_hash: 2904e365aa8b735f2b44653e2673bd5263af25dc
+sha1_hash: 8115b36b48d90fb8ecf4b78f69eb458b16775bed
