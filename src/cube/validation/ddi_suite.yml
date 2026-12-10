@@ -1,0 +1,3175 @@
+view: student_assessment_scores_view
+fact: kipptaf_marts.fct_assessment_scores_enrollment_scoped
+# Weeks are the only date on any compared sheet; rows cast this to DATE on both sides.
+time_dimension: school_week_start_date
+# The DDI dashboard's task in "Data Marts + Semantic Layer"; asana_sync.py tags its rows validated from this file's verdicts.
+# trunk-ignore(gitleaks/asana-client-id): an Asana task gid, not a credential
+asana_dashboard: "1213823831345180"
+
+# Where a fix_cube or fix_dashboard answer's task points: the Cube-fix issue and
+# the DDI Suite's dashboard-fix task in Asana.
+tasks:
+  cube_fix: "#6417"
+  dashboard_fix: https://app.asana.com/0/0/1220348719767537
+
+# Each comparison opens with `- id:`: write_rebuild_check finds a comparison by
+# that line, so a comparison that opens with its `<<:` merge cannot be written.
+shared:
+  ddi: &ddi
+    confirmed: true
+    rebuild_check: null
+    workbook: 6d82b643-59a8-4106-b2f9-97ddf7f638e7
+    dashboard_view: kipptaf_tableau.rpt_tableau__ddi_dashboard
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Response Type: { dashboard: response_type, cube: response_type }
+    # The DKI overall sheets keep only overall rows, which also keeps out the
+    # staff walkthrough rows Cube does not hold.
+    defaults:
+      Academic Year: 2026
+      Response Type: overall
+    cuts: []
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: assessment_id, cube: source_assessment_id }
+        - { dashboard: response_type_code, cube: response_type_code }
+      values:
+        - { dashboard: is_mastery, cube: is_mastery }
+  ddi_standard: &ddi_standard
+    <<: *ddi
+    # The DKI standards sheets keep only standard rows.
+    defaults:
+      Academic Year: 2026
+      Response Type: standard
+  asmt: &asmt
+    confirmed: true
+    rebuild_check: null
+    workbook: 6d82b643-59a8-4106-b2f9-97ddf7f638e7
+    dashboard_view: kipptaf_tableau.rpt_tableau__assessment_dashboard
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Module Number Raw: { dashboard: module_number, cube: module_code }
+    defaults:
+      Academic Year: 2026
+    cuts: []
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: assessment_id, cube: source_assessment_id }
+        - { dashboard: standard_code, cube: response_type_code }
+        # An assessment's overall and group rows can share a NULL code; the
+        # description tells them apart.
+        - { dashboard: standard_description, cube: response_type_description }
+      values:
+        - { dashboard: percent_correct, cube: percent_correct }
+  sot: &sot
+    <<: *asmt
+    sheet: Standards Over Time - Overview
+    defaults: {}
+    dims:
+      - { dashboard: academic_year, cube: academic_year }
+      - { dashboard: subject_area, cube: academic_subject }
+      - { dashboard: response_type, cube: response_type }
+    shelves:
+      drop: [Standard Domain, Standard Code]
+      add: { rows: [Subject Area, Response Type] }
+      clear_filters: [Subject Area (group), Response Type]
+
+comparisons:
+  - id: pct_proficient__dki_grid
+    <<: *ddi
+    measure: pct_proficient
+    # DDI reads internal assessments only; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
+    sheet: DKI - Assessment Mastery Grid
+    sheet_field: Avg. Is Mastery Int
+    decimals: 2
+    dims:
+      - { dashboard: week_start_monday, cube: school_week_start_date }
+      - { dashboard: module_code, cube: module_code }
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: grade_level, cube: grade_level }
+      - { dashboard: subject_area, cube: academic_subject }
+    sheet_query: AVG(is_mastery_int)
+    shelves:
+      drop: [Grade/Subject]
+      add: { rows: [Grade Level, Subject Area] }
+      clear_filters: [Discipline, Exclude Future Assessments]
+    definitions:
+      dashboard:
+        AVG(is_mastery_int), 1 when is_mastery is true and 0 when false.
+      cube: Proficient scores over scores carrying a verdict (count_scored).
+    rebuild_check:
+      fingerprint: 4eba5cd929ca2caa28c2b377dc64b2e52cedf52a5ce80864f086d6dfda869aa2
+      cells: 1963
+      matched_at: "2026-12-09T21:01:40.681257+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
+      sheet_query_fingerprint: f3685fe7924bda3addac247857aa8060b6d9b1bef450363a8d92404878f5f0bb
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 10608
+      shelves:
+        drop:
+          - Grade/Subject
+        clear_filters:
+          - Discipline
+          - Exclude Future Assessments
+        add:
+          rows:
+            - Grade Level
+            - Subject Area
+      missing_cuts: []
+      missing_filters:
+        - Dibels Most Recent Composite
+        - Discipline
+        - Exclude Future Assessments
+        - Grade/Subject
+        - Head Of School
+        - IEP Status
+        - Ml Status
+        - Region
+        - School Level
+        - Student Tier
+        - Term
+        - gifted_and_talented
+        - is_low_25_fl
+        - is_sipps
+        - state_test_proficiency
+      restricting_filters: []
+      filter_notes: {}
+      missing_columns:
+        state_test_proficiency: state_test_proficiency
+        is_sipps: is_sipps
+        gifted_and_talented: gifted_and_talented
+        Student Tier: nj_student_tier
+        IEP Status: iep_status
+        Region: region
+        Dibels Most Recent Composite: dibels_most_recent_composite
+        School Level: school_level
+        Term: term
+        is_low_25_fl: is_low_25_fl
+        Head Of School: head_of_school
+        Ml Status: ml_status
+
+  - id: pct_proficient__dki_standards_grid
+    <<: *ddi_standard
+    measure: pct_proficient
+    # DDI reads internal assessments only; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
+    sheet: DKI - Standards Mastery Grid
+    sheet_field: Avg. Is Mastery Int
+    decimals: 2
+    dims:
+      - { dashboard: week_start_monday, cube: school_week_start_date }
+      - { dashboard: module_code, cube: module_code }
+      - { dashboard: school, cube: abbreviation }
+      - {
+          dashboard: response_type_description,
+          cube: response_type_description,
+        }
+    sheet_query: AVG(is_mastery_int)
+    shelves:
+      drop: [View by - O3 Standards]
+      add: { rows: [Response Type Description] }
+      clear_filters: [Discipline, Exclude Future Assessments]
+    definitions:
+      dashboard: AVG(is_mastery_int) over standard rows.
+      cube:
+        Proficient scores over scores carrying a verdict (count_scored),
+        standard rows.
+    rebuild_check:
+      fingerprint: b4a7b64517ef44a003b7ff638e1cbcfbc13ab082122ff2481e5bcd1194f68b4d
+      cells: 7106
+      matched_at: "2026-12-09T21:04:31.219374+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
+      sheet_query_fingerprint: 0a3c897b71d52e1df31d74b935d8ceb5e5921ac1856e5e178d01581f2ec0e03c
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 29390
+      shelves:
+        drop:
+          - View by - O3 Standards
+        clear_filters:
+          - Discipline
+          - Exclude Future Assessments
+        add:
+          rows:
+            - Response Type Description
+      missing_cuts: []
+      missing_filters:
+        - Dibels Most Recent Composite
+        - Discipline
+        - Exclude Future Assessments
+        - Grade Level
+        - Head Of School
+        - IEP Status
+        - Ml Status
+        - Region
+        - School Level
+        - Student Tier
+        - Subject Area
+        - Term
+        - gifted_and_talented
+        - is_low_25_fl
+        - is_sipps
+        - state_test_proficiency
+      restricting_filters: []
+      filter_notes: {}
+      missing_columns:
+        is_sipps: is_sipps
+        gifted_and_talented: gifted_and_talented
+        IEP Status: iep_status
+        Dibels Most Recent Composite: dibels_most_recent_composite
+        Term: term
+        Region: region
+        Ml Status: ml_status
+        state_test_proficiency: state_test_proficiency
+        Grade Level: grade_level
+        Subject Area: subject_area
+        School Level: school_level
+        is_low_25_fl: is_low_25_fl
+        Head Of School: head_of_school
+        Student Tier: nj_student_tier
+
+  # Off until the validator compares text values: rebuild-sheet reads every
+  # export value as a number. grade_goal_distance carries the same goal logic.
+  - id: grade_goal_status__dki_table
+    <<: *ddi
+    confirmed: false
+    measure: grade_goal_status
+    sheet: DKI - Assessment Mastery Table
+    sheet_field: School/Grade Goal Status
+    decimals: 2
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: grade_level, cube: grade_level }
+      - { dashboard: subject_area, cube: academic_subject }
+    dashboard_columns:
+      grade_goal_tableau: >-
+        CASE WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level < 9
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        = 'ELA' AND module_type = 'ET' THEN 0.8 WHEN region IN ('Camden',
+        'Newark', 'Paterson') AND grade_level > 9 AND module_type = 'ET' THEN
+        0.8 WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level <= 2
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        IN ('ELA', 'Math') AND module_type IN ('QA', 'CRQ') THEN CASE
+        CONCAT(region, ' ', CAST(grade_level AS STRING), ' ', (CASE WHEN
+        subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR' WHEN subject_area
+        IN ('AP Language', 'English 100', 'English 200', 'English 300', 'English
+        400', 'Text Study') THEN 'ELA' WHEN subject_area IN ('Algebra I',
+        'Algebra I MS', 'Algebra II', 'AP Pre Calculus', 'Geometry', 'Geometry
+        Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN subject_area IN
+        ('Biology', 'Chemistry', 'Human Anatomy and Physiology', 'Physics',
+        'Science') THEN 'Science' WHEN subject_area IN ('African American
+        Studies', 'AP African American Studies', 'AP US History', 'AP World
+        History', 'Economics and Civics', 'Social Studies', 'US History', 'US
+        History AfricanAmerican', 'World History') THEN 'Social Studies' WHEN
+        subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END))
+        WHEN 'Newark 0 ELA' THEN 0.78 WHEN 'Newark 1 ELA' THEN 0.63 WHEN 'Newark
+        2 ELA' THEN 0.76 WHEN 'Newark 0 Math' THEN 0.9 WHEN 'Newark 1 Math' THEN
+        0.79 WHEN 'Newark 2 Math' THEN 0.71 WHEN 'Camden 0 ELA' THEN 0.61 WHEN
+        'Camden 1 ELA' THEN 0.63 WHEN 'Camden 2 ELA' THEN 0.76 WHEN 'Camden 0
+        Math' THEN 0.83 WHEN 'Camden 1 Math' THEN 0.77 WHEN 'Camden 2 Math' THEN
+        0.53 WHEN 'Paterson 0 ELA' THEN 0.78 WHEN 'Paterson 1 ELA' THEN 0.5 WHEN
+        'Paterson 2 ELA' THEN 0.64 WHEN 'Paterson 0 Math' THEN 0.9 WHEN
+        'Paterson 1 Math' THEN 0.78 WHEN 'Paterson 2 Math' THEN 0.79 END WHEN
+        region IN ('Camden', 'Newark', 'Paterson') AND grade_level > 0 AND
+        grade_level < 9 AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR
+        4') THEN 'CCR' WHEN subject_area IN ('AP Language', 'English 100',
+        'English 200', 'English 300', 'English 400', 'Text Study') THEN 'ELA'
+        WHEN subject_area IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre
+        Calculus', 'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN
+        'Math' WHEN subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and
+        Physiology', 'Physics', 'Science') THEN 'Science' WHEN subject_area IN
+        ('African American Studies', 'AP African American Studies', 'AP US
+        History', 'AP World History', 'Economics and Civics', 'Social Studies',
+        'US History', 'US History AfricanAmerican', 'World History') THEN
+        'Social Studies' WHEN subject_area IN ('Spanish') THEN 'World Language'
+        ELSE 'Other' END) = 'Math' AND module_type = 'CRQ' THEN grade_goal + 0.1
+        WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level > 2 AND
+        (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR' WHEN
+        subject_area IN ('AP Language', 'English 100', 'English 200', 'English
+        300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area IN
+        ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        IN ('ELA', 'Math', 'Science') AND module_type = 'TP' THEN grade_goal +
+        0.1 ELSE grade_goal END
+    sheet_query: >-
+      CASE WHEN MAX(grade_goal_tableau) < AVG(is_mastery_int) THEN 'exceeded'
+      WHEN MAX(grade_goal_tableau) = AVG(is_mastery_int) THEN 'met' WHEN
+      MAX(grade_goal_tableau) > AVG(is_mastery_int) THEN 'not met' END
+    shelves:
+      drop: [Grade/Subject]
+      add: { rows: [Grade Level, Subject Area] }
+      clear_filters: [Measure Names, Discipline, Exclude Future Assessments]
+
+  # The goal sheets keep only rows with a mastery score: a non-null filter on
+  # Is Mastery Int - Custom, which is is_mastery_int on overall rows.
+  - id: grade_goal_distance__grid_grade
+    <<: *ddi
+    measure: grade_goal_distance
+    # DDI reads internal, scored rows; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
+      - { cube: is_mastery, operator: set }
+    dashboard_filters:
+      - { dashboard: is_mastery_int, operator: set }
+    sheet: School - Mastery Grid Grade
+    sheet_field: Goal Distance - Grade/Subject
+    decimals: 2
+    dims:
+      - { dashboard: week_start_monday, cube: school_week_start_date }
+      - { dashboard: grade_level, cube: grade_level }
+      - { dashboard: subject_area, cube: academic_subject }
+    dashboard_columns:
+      grade_goal_tableau: >-
+        CASE WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level < 9
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        = 'ELA' AND module_type = 'ET' THEN 0.8 WHEN region IN ('Camden',
+        'Newark', 'Paterson') AND grade_level > 9 AND module_type = 'ET' THEN
+        0.8 WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level <= 2
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        IN ('ELA', 'Math') AND module_type IN ('QA', 'CRQ') THEN CASE
+        CONCAT(region, ' ', CAST(grade_level AS STRING), ' ', (CASE WHEN
+        subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR' WHEN subject_area
+        IN ('AP Language', 'English 100', 'English 200', 'English 300', 'English
+        400', 'Text Study') THEN 'ELA' WHEN subject_area IN ('Algebra I',
+        'Algebra I MS', 'Algebra II', 'AP Pre Calculus', 'Geometry', 'Geometry
+        Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN subject_area IN
+        ('Biology', 'Chemistry', 'Human Anatomy and Physiology', 'Physics',
+        'Science') THEN 'Science' WHEN subject_area IN ('African American
+        Studies', 'AP African American Studies', 'AP US History', 'AP World
+        History', 'Economics and Civics', 'Social Studies', 'US History', 'US
+        History AfricanAmerican', 'World History') THEN 'Social Studies' WHEN
+        subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END))
+        WHEN 'Newark 0 ELA' THEN 0.78 WHEN 'Newark 1 ELA' THEN 0.63 WHEN 'Newark
+        2 ELA' THEN 0.76 WHEN 'Newark 0 Math' THEN 0.9 WHEN 'Newark 1 Math' THEN
+        0.79 WHEN 'Newark 2 Math' THEN 0.71 WHEN 'Camden 0 ELA' THEN 0.61 WHEN
+        'Camden 1 ELA' THEN 0.63 WHEN 'Camden 2 ELA' THEN 0.76 WHEN 'Camden 0
+        Math' THEN 0.83 WHEN 'Camden 1 Math' THEN 0.77 WHEN 'Camden 2 Math' THEN
+        0.53 WHEN 'Paterson 0 ELA' THEN 0.78 WHEN 'Paterson 1 ELA' THEN 0.5 WHEN
+        'Paterson 2 ELA' THEN 0.64 WHEN 'Paterson 0 Math' THEN 0.9 WHEN
+        'Paterson 1 Math' THEN 0.78 WHEN 'Paterson 2 Math' THEN 0.79 END WHEN
+        region IN ('Camden', 'Newark', 'Paterson') AND grade_level > 0 AND
+        grade_level < 9 AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR
+        4') THEN 'CCR' WHEN subject_area IN ('AP Language', 'English 100',
+        'English 200', 'English 300', 'English 400', 'Text Study') THEN 'ELA'
+        WHEN subject_area IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre
+        Calculus', 'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN
+        'Math' WHEN subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and
+        Physiology', 'Physics', 'Science') THEN 'Science' WHEN subject_area IN
+        ('African American Studies', 'AP African American Studies', 'AP US
+        History', 'AP World History', 'Economics and Civics', 'Social Studies',
+        'US History', 'US History AfricanAmerican', 'World History') THEN
+        'Social Studies' WHEN subject_area IN ('Spanish') THEN 'World Language'
+        ELSE 'Other' END) = 'Math' AND module_type = 'CRQ' THEN grade_goal + 0.1
+        WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level > 2 AND
+        (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR' WHEN
+        subject_area IN ('AP Language', 'English 100', 'English 200', 'English
+        300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area IN
+        ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        IN ('ELA', 'Math', 'Science') AND module_type = 'TP' THEN grade_goal +
+        0.1 ELSE grade_goal END
+    sheet_query: MAX(grade_goal_tableau) - AVG(is_mastery_int)
+    shelves:
+      drop: [Grade/Subject, View By - School]
+      add: { rows: [Grade Level, Subject Area] }
+      clear_filters:
+        [School, Discipline, Exclude Future Assessments, Select Chart Type]
+    definitions:
+      dashboard: >-
+        MAX of the workbook's Grade Goal (Differentiated) calc (the raw
+        grade_goal plus hard-coded ET, K-2 QA/CRQ, Math CRQ and TP rules) minus
+        AVG(is_mastery_int).
+      cube:
+        The highest grade_goal_differentiated (the dbt goal rules) minus
+        pct_proficient.
+    rebuild_check:
+      fingerprint: 8c6ad9a024daa2227c5ed996b921d1cb3f691f0400a3b4ec3955f515f2cb615e
+      cells: 613
+      matched_at: "2026-12-09T21:07:10.122286+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
+      sheet_query_fingerprint: fdaa819181ecc489e04c9e873e999ff4e1842cd0eff9bbcd4e887d374b387ec0
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Grade/Subject
+          - View By - School
+        clear_filters:
+          - School
+          - Discipline
+          - Exclude Future Assessments
+          - Select Chart Type
+        add:
+          rows:
+            - Grade Level
+            - Subject Area
+      missing_cuts: []
+      missing_filters:
+        - Course Teacher Name
+        - Dibels Most Recent Composite
+        - Discipline
+        - Exclude Future Assessments
+        - IEP Status
+        - Is Mastery Int - Custom
+        - Ml Status
+        - Module Code
+        - Module Type
+        - School
+        - Select Chart Type
+        - Standard
+        - Student Tier
+        - Term
+        - Week of
+        - is_low_25_fl
+        - is_sipps
+        - state_test_proficiency
+      restricting_filters:
+        - Is Mastery Int - Custom
+      filter_notes:
+        Select Chart Type: display switch on Chart Type
+      missing_columns:
+        is_sipps: is_sipps
+        Module Code: module_code
+        IEP Status: iep_status
+        Dibels Most Recent Composite: dibels_most_recent_composite
+        Term: term
+        Ml Status: ml_status
+        state_test_proficiency: state_test_proficiency
+        School: school
+        Module Type: module_type
+        is_low_25_fl: is_low_25_fl
+        Course Teacher Name: course_teacher_name
+        Student Tier: nj_student_tier
+
+  - id: school_goal_distance__lines_all
+    <<: *ddi
+    measure: school_goal_distance
+    # DDI reads internal, scored rows; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
+      - { cube: is_mastery, operator: set }
+    dashboard_filters:
+      - { dashboard: is_mastery_int, operator: set }
+    sheet: School - Mastery Lines All
+    sheet_field: Goal Distance - School
+    decimals: 2
+    dims:
+      - { dashboard: week_start_monday, cube: school_week_start_date }
+      - { dashboard: school, cube: abbreviation }
+    dashboard_columns:
+      school_goal_tableau: >-
+        CASE WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level < 9
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        = 'ELA' AND module_type = 'ET' THEN 0.8 WHEN region IN ('Camden',
+        'Newark', 'Paterson') AND grade_level > 9 AND module_type = 'ET' THEN
+        0.8 WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level <= 2
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        IN ('ELA', 'Math') AND module_type IN ('QA', 'CRQ') THEN CASE
+        CONCAT(region, ' ', CAST(grade_level AS STRING), ' ', (CASE WHEN
+        subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR' WHEN subject_area
+        IN ('AP Language', 'English 100', 'English 200', 'English 300', 'English
+        400', 'Text Study') THEN 'ELA' WHEN subject_area IN ('Algebra I',
+        'Algebra I MS', 'Algebra II', 'AP Pre Calculus', 'Geometry', 'Geometry
+        Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN subject_area IN
+        ('Biology', 'Chemistry', 'Human Anatomy and Physiology', 'Physics',
+        'Science') THEN 'Science' WHEN subject_area IN ('African American
+        Studies', 'AP African American Studies', 'AP US History', 'AP World
+        History', 'Economics and Civics', 'Social Studies', 'US History', 'US
+        History AfricanAmerican', 'World History') THEN 'Social Studies' WHEN
+        subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END))
+        WHEN 'Newark 0 ELA' THEN 0.78 WHEN 'Newark 1 ELA' THEN 0.63 WHEN 'Newark
+        2 ELA' THEN 0.76 WHEN 'Newark 0 Math' THEN 0.9 WHEN 'Newark 1 Math' THEN
+        0.79 WHEN 'Newark 2 Math' THEN 0.71 WHEN 'Camden 0 ELA' THEN 0.61 WHEN
+        'Camden 1 ELA' THEN 0.63 WHEN 'Camden 2 ELA' THEN 0.76 WHEN 'Camden 0
+        Math' THEN 0.83 WHEN 'Camden 1 Math' THEN 0.77 WHEN 'Camden 2 Math' THEN
+        0.53 WHEN 'Paterson 0 ELA' THEN 0.78 WHEN 'Paterson 1 ELA' THEN 0.5 WHEN
+        'Paterson 2 ELA' THEN 0.64 WHEN 'Paterson 0 Math' THEN 0.9 WHEN
+        'Paterson 1 Math' THEN 0.78 WHEN 'Paterson 2 Math' THEN 0.79 END WHEN
+        region IN ('Camden', 'Newark', 'Paterson') AND grade_level > 0 AND
+        grade_level < 9 AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR
+        4') THEN 'CCR' WHEN subject_area IN ('AP Language', 'English 100',
+        'English 200', 'English 300', 'English 400', 'Text Study') THEN 'ELA'
+        WHEN subject_area IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre
+        Calculus', 'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN
+        'Math' WHEN subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and
+        Physiology', 'Physics', 'Science') THEN 'Science' WHEN subject_area IN
+        ('African American Studies', 'AP African American Studies', 'AP US
+        History', 'AP World History', 'Economics and Civics', 'Social Studies',
+        'US History', 'US History AfricanAmerican', 'World History') THEN
+        'Social Studies' WHEN subject_area IN ('Spanish') THEN 'World Language'
+        ELSE 'Other' END) = 'Math' AND module_type = 'CRQ' THEN school_goal +
+        0.1 WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level > 2
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        IN ('ELA', 'Math', 'Science') AND module_type = 'TP' THEN school_goal +
+        0.1 ELSE school_goal END
+    sheet_query: MAX(school_goal_tableau) - AVG(is_mastery_int)
+    shelves:
+      clear_filters:
+        [School, Discipline, Exclude Future Assessments, Select Chart Type]
+    definitions:
+      dashboard: >-
+        MAX of the workbook's School Goal (Differentiated) calc (the raw
+        school_goal plus hard-coded ET, K-2 QA/CRQ, Math CRQ and TP rules) minus
+        AVG(is_mastery_int).
+      cube:
+        The highest school_goal_differentiated (the dbt goal rules) minus
+        pct_proficient.
+    rebuild_check:
+      fingerprint: 292ed402545c1d067f58b66994acab8a4d3d5dfd30e243eac3c0e0013db67929
+      cells: 312
+      matched_at: "2026-12-09T21:08:54.486485+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
+      sheet_query_fingerprint: 71b8b569d1a3d52fc5b9be59b526ca279ef80f688b7cfe4bbc1a4de6404ddcb9
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        clear_filters:
+          - School
+          - Discipline
+          - Exclude Future Assessments
+          - Select Chart Type
+      missing_cuts: []
+      missing_filters:
+        - Course Teacher Name
+        - Dibels Most Recent Composite
+        - Discipline
+        - Exclude Future Assessments
+        - Grade Level
+        - IEP Status
+        - Is Mastery Int - Custom
+        - Ml Status
+        - Module Code
+        - Module Type
+        - Select Chart Type
+        - Standard
+        - Student Tier
+        - Term
+        - Week of
+        - is_low_25_fl
+        - is_sipps
+        - state_test_proficiency
+      restricting_filters:
+        - Is Mastery Int - Custom
+      filter_notes:
+        Select Chart Type: display switch on Chart Type
+      missing_columns:
+        is_sipps: is_sipps
+        Module Code: module_code
+        IEP Status: iep_status
+        Dibels Most Recent Composite: dibels_most_recent_composite
+        Term: term
+        Ml Status: ml_status
+        state_test_proficiency: state_test_proficiency
+        Grade Level: grade_level
+        Module Type: module_type
+        is_low_25_fl: is_low_25_fl
+        Course Teacher Name: course_teacher_name
+        Student Tier: nj_student_tier
+
+  - id: region_goal_distance__lines_all
+    <<: *ddi
+    measure: region_goal_distance
+    # DDI reads internal, scored rows; #6512 narrowed only the goal measures.
+    scope:
+      - { cube: assessment_family, values: [internal] }
+      - { cube: is_mastery, operator: set }
+    dashboard_filters:
+      - { dashboard: is_mastery_int, operator: set }
+    sheet: Region - Mastery Lines All
+    sheet_field: Goal Distance - Region
+    decimals: 2
+    dims:
+      - { dashboard: week_start_monday, cube: school_week_start_date }
+      - { dashboard: region, cube: region_name }
+    dashboard_columns:
+      region_goal_tableau: >-
+        CASE WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level < 9
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        = 'ELA' AND module_type = 'ET' THEN 0.8 WHEN region IN ('Camden',
+        'Newark', 'Paterson') AND grade_level > 9 AND module_type = 'ET' THEN
+        0.8 WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level <= 2
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        IN ('ELA', 'Math') AND module_type IN ('QA', 'CRQ') THEN CASE
+        CONCAT(region, ' ', CAST(grade_level AS STRING), ' ', (CASE WHEN
+        subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR' WHEN subject_area
+        IN ('AP Language', 'English 100', 'English 200', 'English 300', 'English
+        400', 'Text Study') THEN 'ELA' WHEN subject_area IN ('Algebra I',
+        'Algebra I MS', 'Algebra II', 'AP Pre Calculus', 'Geometry', 'Geometry
+        Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN subject_area IN
+        ('Biology', 'Chemistry', 'Human Anatomy and Physiology', 'Physics',
+        'Science') THEN 'Science' WHEN subject_area IN ('African American
+        Studies', 'AP African American Studies', 'AP US History', 'AP World
+        History', 'Economics and Civics', 'Social Studies', 'US History', 'US
+        History AfricanAmerican', 'World History') THEN 'Social Studies' WHEN
+        subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END))
+        WHEN 'Newark 0 ELA' THEN 0.78 WHEN 'Newark 1 ELA' THEN 0.63 WHEN 'Newark
+        2 ELA' THEN 0.76 WHEN 'Newark 0 Math' THEN 0.9 WHEN 'Newark 1 Math' THEN
+        0.79 WHEN 'Newark 2 Math' THEN 0.71 WHEN 'Camden 0 ELA' THEN 0.61 WHEN
+        'Camden 1 ELA' THEN 0.63 WHEN 'Camden 2 ELA' THEN 0.76 WHEN 'Camden 0
+        Math' THEN 0.83 WHEN 'Camden 1 Math' THEN 0.77 WHEN 'Camden 2 Math' THEN
+        0.53 WHEN 'Paterson 0 ELA' THEN 0.78 WHEN 'Paterson 1 ELA' THEN 0.5 WHEN
+        'Paterson 2 ELA' THEN 0.64 WHEN 'Paterson 0 Math' THEN 0.9 WHEN
+        'Paterson 1 Math' THEN 0.78 WHEN 'Paterson 2 Math' THEN 0.79 END WHEN
+        region IN ('Camden', 'Newark', 'Paterson') AND grade_level > 0 AND
+        grade_level < 9 AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR
+        4') THEN 'CCR' WHEN subject_area IN ('AP Language', 'English 100',
+        'English 200', 'English 300', 'English 400', 'Text Study') THEN 'ELA'
+        WHEN subject_area IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre
+        Calculus', 'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN
+        'Math' WHEN subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and
+        Physiology', 'Physics', 'Science') THEN 'Science' WHEN subject_area IN
+        ('African American Studies', 'AP African American Studies', 'AP US
+        History', 'AP World History', 'Economics and Civics', 'Social Studies',
+        'US History', 'US History AfricanAmerican', 'World History') THEN
+        'Social Studies' WHEN subject_area IN ('Spanish') THEN 'World Language'
+        ELSE 'Other' END) = 'Math' AND module_type = 'CRQ' THEN region_goal +
+        0.1 WHEN region IN ('Camden', 'Newark', 'Paterson') AND grade_level > 2
+        AND (CASE WHEN subject_area IN ('CCR 1', 'CCR 3', 'CCR 4') THEN 'CCR'
+        WHEN subject_area IN ('AP Language', 'English 100', 'English 200',
+        'English 300', 'English 400', 'Text Study') THEN 'ELA' WHEN subject_area
+        IN ('Algebra I', 'Algebra I MS', 'Algebra II', 'AP Pre Calculus',
+        'Geometry', 'Geometry Honors', 'Math 4', 'Mathematics') THEN 'Math' WHEN
+        subject_area IN ('Biology', 'Chemistry', 'Human Anatomy and Physiology',
+        'Physics', 'Science') THEN 'Science' WHEN subject_area IN ('African
+        American Studies', 'AP African American Studies', 'AP US History', 'AP
+        World History', 'Economics and Civics', 'Social Studies', 'US History',
+        'US History AfricanAmerican', 'World History') THEN 'Social Studies'
+        WHEN subject_area IN ('Spanish') THEN 'World Language' ELSE 'Other' END)
+        IN ('ELA', 'Math', 'Science') AND module_type = 'TP' THEN region_goal +
+        0.1 ELSE region_goal END
+    sheet_query: MAX(region_goal_tableau) - AVG(is_mastery_int)
+    shelves:
+      clear_filters: [Region, Discipline, Exclude Future Assessments]
+    definitions:
+      dashboard: >-
+        MAX of the workbook's Region Goal (Differentiated) calc (the raw
+        region_goal plus hard-coded ET, K-2 QA/CRQ, Math CRQ and TP rules) minus
+        AVG(is_mastery_int).
+      cube:
+        The highest region_goal_differentiated (the dbt goal rules) minus
+        pct_proficient.
+    rebuild_check:
+      fingerprint: 3b6f5744d4356631a536e2ee88347e5ee4a207e686a78103f0fe14fdcdb56f54
+      cells: 63
+      matched_at: "2026-12-09T21:10:44.936853+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
+      sheet_query_fingerprint: 8db177a08be10fd19fbfd73de84a502e638a5bdbdd5a91dbfd83b5a244006353
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        clear_filters:
+          - Region
+          - Discipline
+          - Exclude Future Assessments
+      missing_cuts: []
+      missing_filters:
+        - Dibels Most Recent Composite
+        - Discipline
+        - Exclude Future Assessments
+        - Grade Level
+        - Head Of School
+        - IEP Status
+        - Is Mastery Int - Custom
+        - Ml Status
+        - Module Code
+        - Module Type
+        - School Level
+        - Standard
+        - is_low_25_fl
+        - is_sipps
+        - state_test_proficiency
+      restricting_filters:
+        - Is Mastery Int - Custom
+      filter_notes: {}
+      missing_columns:
+        state_test_proficiency: state_test_proficiency
+        is_sipps: is_sipps
+        Grade Level: grade_level
+        IEP Status: iep_status
+        Module Code: module_code
+        Module Type: module_type
+        Dibels Most Recent Composite: dibels_most_recent_composite
+        Head Of School: head_of_school
+        School Level: school_level
+        is_low_25_fl: is_low_25_fl
+        Ml Status: ml_status
+
+  # count_assessments and avg_percent_correct share one export.
+  - id: count_assessments__standards_over_time
+    <<: *sot
+    # Standards Over Time and Module Score Distribution are hidden on purpose
+    # (owner, 2026-12-09); not validated.
+    confirmed: false
+    measure: count_assessments
+    sheet_field: "# Asmt"
+    decimals: 0
+    sheet_query: COUNT(DISTINCT assessment_id)
+    rebuild_check:
+      fingerprint: 66dc25901c3ce90cbf48427635d6049312202f18f30e7b960f72badc9a11a0f7
+      cells: 223
+      matched_at: "2026-11-15T23:32:40.944720+00:00"
+      workbook_updated_at: "2026-11-15T06:43:02+00:00"
+      sheet_query_fingerprint: ac8c0205db17c926bcd977ed63ad77dd59edcf3bf4861074542b80880c3072f0
+      source_fingerprint: 04be9335ed594489d483384947c2521c87f3d1b070ec97d8f4ea38c63f69f74a
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Standard Domain
+          - Standard Code
+        clear_filters:
+          - Subject Area (group)
+          - Response Type
+        add:
+          rows:
+            - Subject Area
+            - Response Type
+      missing_cuts: []
+      missing_filters:
+        - "# Students Complete - Assessment ID"
+        - Administered At
+        - C 504 Status
+        - Cohort
+        - Grade Level
+        - Lastfirst
+        - Lep Status
+        - Module Type
+        - Region
+        - Schoolid
+        - Scope
+        - Standard Domain
+        - Subject Area (group)
+        - Teacher Name
+        - Team
+        - Territory
+        - Title
+      restricting_filters: []
+      filter_notes: {}
+      missing_columns:
+        Title: title
+        Schoolid: schoolid
+        Team: team
+        Module Type: module_type
+        Teacher Name: teacher_name
+        Administered At: administered_at
+        Cohort: cohort
+        Lep Status: lep_status
+        Region: region
+        Grade Level: grade_level
+        Standard Domain: standard_domain
+        Territory: territory
+        Scope: scope
+        Lastfirst: lastfirst
+        C 504 Status: c_504_status
+
+  - id: avg_percent_correct__standards_over_time
+    <<: *sot
+    # Standards Over Time and Module Score Distribution are hidden on purpose
+    # (owner, 2026-12-09); not validated.
+    confirmed: false
+    measure: avg_percent_correct
+    sheet_field: Avg. Percent Correct
+    decimals: 0
+    sheet_query: AVG(percent_correct)
+    rebuild_check:
+      fingerprint: 66dc25901c3ce90cbf48427635d6049312202f18f30e7b960f72badc9a11a0f7
+      cells: 223
+      matched_at: "2026-11-15T23:33:58.233306+00:00"
+      workbook_updated_at: "2026-11-15T06:43:02+00:00"
+      sheet_query_fingerprint: 88c05701b026119857c75db7aefad0b025bd888698be9d515a38b957933730ef
+      source_fingerprint: 04be9335ed594489d483384947c2521c87f3d1b070ec97d8f4ea38c63f69f74a
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Standard Domain
+          - Standard Code
+        clear_filters:
+          - Subject Area (group)
+          - Response Type
+        add:
+          rows:
+            - Subject Area
+            - Response Type
+      missing_cuts: []
+      missing_filters:
+        - "# Students Complete - Assessment ID"
+        - Administered At
+        - C 504 Status
+        - Cohort
+        - Grade Level
+        - Lastfirst
+        - Lep Status
+        - Module Type
+        - Region
+        - Schoolid
+        - Scope
+        - Standard Domain
+        - Subject Area (group)
+        - Teacher Name
+        - Team
+        - Territory
+        - Title
+      restricting_filters: []
+      filter_notes: {}
+      missing_columns:
+        Title: title
+        Schoolid: schoolid
+        Team: team
+        Module Type: module_type
+        Teacher Name: teacher_name
+        Administered At: administered_at
+        Cohort: cohort
+        Lep Status: lep_status
+        Region: region
+        Grade Level: grade_level
+        Standard Domain: standard_domain
+        Territory: territory
+        Scope: scope
+        Lastfirst: lastfirst
+        C 504 Status: c_504_status
+
+  - id: count_students__score_distribution
+    <<: *asmt
+    # Standards Over Time and Module Score Distribution are hidden on purpose
+    # (owner, 2026-12-09); not validated.
+    confirmed: false
+    measure: count_students
+    sheet: Score Distribution - Bar Chart
+    sheet_field: Distinct count of Student Number
+    decimals: 0
+    dims:
+      - { dashboard: schoolid, cube: school_id }
+      - { dashboard: academic_year, cube: academic_year }
+    defaults: {}
+    sheet_query: COUNT(DISTINCT student_number)
+    shelves:
+      drop: ["% Correct - Module (bin)"]
+      clear_filters: [School Level (School), Module Type, Subject Area]
+    definitions:
+      dashboard: COUNTD(student_number) over every response row.
+      cube: Distinct students (per student-year) with a score.
+    rebuild_check:
+      fingerprint: ef93acf01988fd2519c42a44e9ce4d93b0c65b3f6419bebe665fcbce1682fef1
+      cells: 47
+      matched_at: "2026-11-15T23:34:00.498717+00:00"
+      workbook_updated_at: "2026-11-15T06:43:02+00:00"
+      sheet_query_fingerprint: 8a9e59d18ad6a612fde64ca2cf4c600c8aae1d32fcb32f23dee505904441abfb
+      source_fingerprint: 04be9335ed594489d483384947c2521c87f3d1b070ec97d8f4ea38c63f69f74a
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - "% Correct - Module (bin)"
+        clear_filters:
+          - School Level (School)
+          - Module Type
+          - Subject Area
+      missing_cuts: []
+      missing_filters:
+        - Grade Level
+        - Module Type
+        - School Level (School)
+        - Subject Area
+        - Team
+        - Territory
+      restricting_filters: []
+      filter_notes: {}
+      missing_columns:
+        Team: team
+        Module Type: module_type
+        Territory: territory
+        Subject Area: subject_area
+        Grade Level: grade_level
+
+  # pct_taken also covers count_assigned and count_taken, its denominator and
+  # numerator, which no sheet shows on their own.
+  - id: pct_taken__assessments_over_time
+    <<: *asmt
+    measure: pct_taken
+    # proficiency_rollup carries every member this comparison uses, and the
+    # validator compares only queries that read the fact. The primary key is
+    # never null and not in the rollup, so this scope keeps every row.
+    scope:
+      - { cube: assessment_score_key, operator: set }
+    sheet: Module - Overall - Assessments Over Time
+    sheet_field: "% Completion (Pooled)"
+    decimals: 2
+    dims:
+      - { dashboard: module_type, cube: module_type }
+      - { dashboard: module_number, cube: module_code }
+      - { dashboard: grade_level, cube: grade_level }
+    # % Completion (Pooled) sums fixed-grain counts of student-assessment pairs
+    # given on or before today, then divides the sums. Its fixed grain holds
+    # Heatmap Column, which reads grade_level while the Heatmap Columns
+    # parameter stays "Grade Level", so grade_level stands in for it here.
+    # CURRENT_DATE() is UTC; Tableau's TODAY() is the server's day.
+    sheet_query_sql: >-
+      WITH base AS (SELECT * FROM ({rows}) WHERE {where}), g AS (SELECT
+      academic_year, schoolid, subject_area, module_type,
+        module_number, is_replacement, grade_level,
+        COUNT(DISTINCT IF(response_type = 'overall' AND percent_correct IS NOT
+          NULL AND DATE(administered_at) <= CURRENT_DATE(),
+          CONCAT(CAST(student_number AS STRING), '|', CAST(assessment_id AS
+          STRING)), NULL)) AS n_complete,
+        COUNT(DISTINCT IF((response_type IS NULL OR response_type = 'overall')
+          AND DATE(administered_at) <= CURRENT_DATE(),
+          CONCAT(CAST(student_number AS STRING), '|', CAST(assessment_id AS
+          STRING)), NULL)) AS n_possible
+        FROM base GROUP BY 1, 2, 3, 4, 5, 6, 7)
+      SELECT {dims}, SAFE_DIVIDE(SUM(n_complete), SUM(n_possible)) AS value FROM
+      g GROUP BY {dims}
+    # The sheet keeps only normed assessments; the dashboard model sets
+    # is_normed_scope from is_internal_assessment.
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      Module Number Raw: { dashboard: module_number, cube: module_code }
+      Is Normed Scope:
+        { dashboard: is_normed_scope, cube: is_internal_assessment }
+    defaults:
+      Academic Year: 2026
+      Is Normed Scope: true
+    # Heatmap Column is grade_level only while the Heatmap Columns parameter
+    # stays "Grade Level"; if the sheet's default switches it, this swap no
+    # longer reproduces the sheet.
+    shelves:
+      drop: [Heatmap Column]
+      add: { cols: [Grade Level] }
+      clear_filters:
+        [Subject Area (group), Dashboard View Filter, Response Type]
+    definitions:
+      dashboard: >-
+        Pooled completion: student-assessment pairs given by today with an
+        overall percent correct, over all such pairs with an overall row, each
+        summed across school, subject and replacement groups before dividing.
+      cube:
+        Assessments sat (count_taken) over assessments assigned
+        (count_assigned), Illuminate only.
+    rebuild_check:
+      fingerprint: 1e31afc3fd38ab5bf6d5f77073c4ab6283bb7fb831f5feb8b04de8280de35e4e
+      cells: 214
+      matched_at: "2026-12-09T22:03:39.285628+00:00"
+      workbook_updated_at: "2026-12-09T06:40:18+00:00"
+      sheet_query_fingerprint: 202deeecc8fa1819c2a981f9738db86116a47d2dd46dddf2ee316507dbc61616
+      source_fingerprint: d8ed1bee6779bdf7e9e0cd233052838ba06a9325c2d4fcadca2648cc028cf804
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 29
+      shelves:
+        drop:
+          - Heatmap Column
+        clear_filters:
+          - Subject Area (group)
+          - Dashboard View Filter
+          - Response Type
+        add:
+          cols:
+            - Grade Level
+      missing_cuts: []
+      missing_filters:
+        - "% Completion"
+        - C 504 Status
+        - Dashboard View Filter
+        - Is Foundations
+        - Is Replacement
+        - Lep Status
+        - NJ Tutoring
+        - Region
+        - Response Type
+        - School Level (School)
+        - Schoolid
+        - Subject Area
+        - Subject Area (group)
+        - Team
+        - Territory
+        - dibels_most_recent_composite
+        - head_of_school
+        - is_low_25_fl
+        - is_sipps
+        - nj_student_tier
+        - state_test_proficiency
+      restricting_filters: []
+      filter_notes:
+        Dashboard View Filter: display switch on Dashboard View
+      missing_columns:
+        nj_student_tier: nj_student_tier
+        Response Type: response_type
+        dibels_most_recent_composite: dibels_most_recent_composite
+        head_of_school: head_of_school
+        state_test_proficiency: state_test_proficiency
+        Subject Area: subject_area
+        Is Replacement: is_replacement
+        Schoolid: schoolid
+        Territory: territory
+        Is Foundations: is_foundations
+        is_sipps: is_sipps
+        Team: team
+        C 504 Status: c_504_status
+        is_low_25_fl: is_low_25_fl
+        Lep Status: lep_status
+        Region: region
+
+  - id: pct_students_at_level__dki_bars
+    <<: *ddi
+    # BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
+    # these dims, so the comparison cannot run. The sheet exports only the
+    # percent, no student count to compare count_students_banded against.
+    confirmed: false
+    measure: pct_students_at_level
+    sheet: DKI - Assessment Mastery Bars
+    sheet_field: "% of Total Student Count"
+    decimals: 2
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: module_code, cube: module_code }
+      - { dashboard: grade_level, cube: grade_level }
+      - { dashboard: subject_area, cube: academic_subject }
+      - { dashboard: Calculation_3457427549115576330, cube: mastery_level }
+    dashboard_columns:
+      Calculation_3457427549115576330: >-
+        COALESCE(CASE WHEN school_level = 'HS' THEN CASE WHEN
+        performance_band_label_number = 1 THEN 'Below' WHEN
+        performance_band_label_number = 2 THEN 'Approaching' WHEN
+        performance_band_label_number IN (3, 4, 5) THEN 'At/Above' END ELSE CASE
+        WHEN performance_band_label_number IN (1, 2) THEN 'Below' WHEN
+        performance_band_label_number = 3 THEN 'Approaching' WHEN
+        performance_band_label_number IN (4, 5) THEN 'At/Above' END END,
+        CAST(performance_band_label_number AS STRING))
+    # Tableau's percent of total on a distinct count divides by the distinct
+    # students in the partition, not the sum of the marks.
+    sheet_query_sql: >-
+      WITH base AS (SELECT *, COUNT(DISTINCT student_number) OVER (PARTITION BY
+        school, module_code, grade_level, subject_area) AS n_cell
+        FROM ({rows}) WHERE {where})
+      SELECT {dims}, COUNT(DISTINCT student_number) / ANY_VALUE(n_cell) AS value
+      FROM base GROUP BY {dims}
+    shelves:
+      drop: [Grade/Subject]
+      add: { rows: [Grade Level, Subject Area] }
+      clear_filters:
+        [
+          Discipline,
+          Exclude Future Assessments,
+          "Action (Grade/Subject,Module Code,School,Week Start Monday)",
+        ]
+    definitions:
+      dashboard: >-
+        Percent of distinct students in each of 3 levels, grouped from fixed
+        band numbers (ES/MS 1-2 Below, 3 Approaching, 4-5 At/Above; HS 1 Below,
+        2 Approaching, 3-5 At/Above).
+      cube: >-
+        Percent of distinct students at each mastery_level, set relative to each
+        band set's mastery band.
+    rebuild_check:
+      fingerprint: 8be8411cbf75a6f2141e46e61238e18c998d4fcd1f58de2bdefc33d3cc0d6be5
+      cells: 4253
+      matched_at: "2026-12-01T22:27:36.732585+00:00"
+      workbook_updated_at: "2026-12-01T06:42:22+00:00"
+      sheet_query_fingerprint: c69695c78db4dd393843cd75c5a45891c5b5bb2e0fa5c90b64e7b353a15cc3ba
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Grade/Subject
+        clear_filters:
+          - Discipline
+          - Exclude Future Assessments
+          - Action (Grade/Subject,Module Code,School,Week Start Monday)
+        add:
+          rows:
+            - Grade Level
+            - Subject Area
+      missing_cuts: []
+      missing_filters:
+        - Dibels Most Recent Composite
+        - Discipline
+        - Exclude Future Assessments
+        - Head Of School
+        - IEP Status
+        - Ml Status
+        - Region
+        - School Level
+        - Student Tier
+        - Term
+        - Week Start Monday
+        - gifted_and_talented
+        - is_low_25_fl
+        - is_sipps
+        - state_test_proficiency
+      restricting_filters: []
+      filter_notes: {}
+      missing_columns:
+        Student Tier: nj_student_tier
+        Ml Status: ml_status
+        gifted_and_talented: gifted_and_talented
+        Head Of School: head_of_school
+        Dibels Most Recent Composite: dibels_most_recent_composite
+        is_low_25_fl: is_low_25_fl
+        is_sipps: is_sipps
+        School Level: school_level
+        IEP Status: iep_status
+        Week Start Monday: week_start_monday
+        state_test_proficiency: state_test_proficiency
+        Region: region
+        Term: term
+
+  - id: pct_students_at_level__dki_standards_bars
+    <<: *ddi_standard
+    # BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
+    # these dims, so the comparison cannot run. The sheet exports only the
+    # percent, no student count to compare count_students_banded against.
+    confirmed: false
+    measure: pct_students_at_level
+    sheet: DKI - Standards Mastery Bars
+    sheet_field: "% of Total Student Count"
+    decimals: 2
+    dims:
+      - { dashboard: school, cube: abbreviation }
+      - { dashboard: module_code, cube: module_code }
+      - {
+          dashboard: response_type_description,
+          cube: response_type_description,
+        }
+      - { dashboard: Calculation_3457427549115576330, cube: mastery_level }
+    dashboard_columns:
+      Calculation_3457427549115576330: >-
+        COALESCE(CASE WHEN school_level = 'HS' THEN CASE WHEN
+        performance_band_label_number = 1 THEN 'Below' WHEN
+        performance_band_label_number = 2 THEN 'Approaching' WHEN
+        performance_band_label_number IN (3, 4, 5) THEN 'At/Above' END ELSE CASE
+        WHEN performance_band_label_number IN (1, 2) THEN 'Below' WHEN
+        performance_band_label_number = 3 THEN 'Approaching' WHEN
+        performance_band_label_number IN (4, 5) THEN 'At/Above' END END,
+        CAST(performance_band_label_number AS STRING))
+    sheet_query_sql: >-
+      WITH base AS (SELECT *, COUNT(DISTINCT student_number) OVER (PARTITION BY
+        school, module_code, response_type_description) AS n_cell
+        FROM ({rows}) WHERE {where})
+      SELECT {dims}, COUNT(DISTINCT student_number) / ANY_VALUE(n_cell) AS value
+      FROM base GROUP BY {dims}
+    shelves:
+      drop: [View by - O3 Standards]
+      add: { rows: [Response Type Description] }
+      clear_filters:
+        [
+          Discipline,
+          Exclude Future Assessments,
+          "Action (View by - O3 Standards,Module Code,School,Week Start Monday)",
+        ]
+    definitions:
+      dashboard: >-
+        Percent of distinct students in each of 3 levels on standard rows,
+        grouped from fixed band numbers (ES/MS 1-2 Below, 3 Approaching, 4-5
+        At/Above; HS 1 Below, 2 Approaching, 3-5 At/Above).
+      cube: >-
+        Percent of distinct students at each mastery_level on standard rows, set
+        relative to each band set's mastery band.
+    rebuild_check:
+      fingerprint: 78347b3b04aa2ee285f42dc974b9add4f6a22da850d4e37fe9e1b7598740bfab
+      cells: 14691
+      matched_at: "2026-12-01T22:29:38.183683+00:00"
+      workbook_updated_at: "2026-12-01T06:42:22+00:00"
+      sheet_query_fingerprint: 85f2516b30289fc933574ce2624842b00a2f2b499c5cf5b0f0159d85a01fe4e0
+      source_fingerprint: 41e69e60a2dea8e727bb7f5775408df81d219c9ea08d53e17f15e7906803f940
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - View by - O3 Standards
+        clear_filters:
+          - Discipline
+          - Exclude Future Assessments
+          - Action (View by - O3 Standards,Module Code,School,Week Start Monday)
+        add:
+          rows:
+            - Response Type Description
+      missing_cuts: []
+      missing_filters:
+        - Dibels Most Recent Composite
+        - Discipline
+        - Exclude Future Assessments
+        - Grade Level
+        - Head Of School
+        - IEP Status
+        - Ml Status
+        - Region
+        - School Level
+        - Student Tier
+        - Subject Area
+        - Term
+        - View by - O3 Standards
+        - Week Start Monday
+        - gifted_and_talented
+        - is_low_25_fl
+        - is_sipps
+        - state_test_proficiency
+      restricting_filters: []
+      filter_notes: {}
+      missing_columns:
+        Student Tier: nj_student_tier
+        Head Of School: head_of_school
+        is_sipps: is_sipps
+        Grade Level: grade_level
+        Region: region
+        Term: term
+        gifted_and_talented: gifted_and_talented
+        Dibels Most Recent Composite: dibels_most_recent_composite
+        Week Start Monday: week_start_monday
+        is_low_25_fl: is_low_25_fl
+        School Level: school_level
+        Subject Area: subject_area
+        IEP Status: iep_status
+        Ml Status: ml_status
+        state_test_proficiency: state_test_proficiency
+decisions:
+  - id: ddi-003
+    missing_filter: C 504 Status
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-005
+    missing_filter: Course Teacher Name
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-006
+    missing_filter: Dashboard View Filter
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-007
+    missing_filter: Dibels Most Recent Composite
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-008
+    missing_filter: Discipline
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-009
+    missing_filter: Exclude Future Assessments
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-010
+    missing_filter: Grade Level
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-011
+    missing_filter: Grade/Subject
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-012
+    missing_filter: Head Of School
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-013
+    missing_filter: IEP Status
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-014
+    missing_filter: Is Foundations
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-015
+    missing_filter: Is Mastery Int - Custom
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-016
+    missing_filter: Is Replacement
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-018
+    missing_filter: Lep Status
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-019
+    missing_filter: Ml Status
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-020
+    missing_filter: Module Code
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-021
+    missing_filter: Module Type
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-022
+    missing_filter: NJ Tutoring
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-023
+    missing_filter: Region
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-024
+    missing_filter: Response Type
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-025
+    missing_filter: School
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-026
+    missing_filter: School Level
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-027
+    missing_filter: School Level (School)
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-028
+    missing_filter: Schoolid
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-030
+    missing_filter: Select Chart Type
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-031
+    missing_filter: Standard
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-033
+    missing_filter: Student Tier
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-034
+    missing_filter: Subject Area
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-035
+    missing_filter: Subject Area (group)
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-037
+    missing_filter: Team
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-038
+    missing_filter: Term
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-039
+    missing_filter: Territory
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-043
+    missing_filter: Week of
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-044
+    missing_filter: dibels_most_recent_composite
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-045
+    missing_filter: gifted_and_talented
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-046
+    missing_filter: head_of_school
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-047
+    missing_filter: is_low_25_fl
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-048
+    missing_filter: is_sipps
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-049
+    missing_filter: nj_student_tier
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-050
+    missing_filter: state_test_proficiency
+    call: deliberate
+    reason:
+      The sheet's filter keeps every value, so it changes no number in the
+      compared cells.
+  - id: ddi-054
+    missing_filter: "% Completion"
+    call: fix_dashboard
+    reason:
+      "The completion sheet hides module groups under 75% completion; Cube shows
+      every group. Which completion rate is the KPI? Owner: Cube is right:
+      completion is pooled taken over assigned, not an average of school and
+      subject groups with groups under 75% hidden. Comment added on the existing
+      Avg. % Completion subtask in Asana."
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-088
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      {
+        side: dashboard,
+        label:
+          the student was not enrolled on the week's Sunday
+          (co.is_enrolled_week_end),
+      }
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      {
+        cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9,
+        dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9,
+        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
+      }
+    task: https://app.asana.com/0/0/1220348719767537
+    answer: fix_dashboard
+  - id: ddi-089
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      side: dashboard
+      label:
+        the dashboard reads only Illuminate and Focus assessments; Cube's view
+        also holds i-Ready, DIBELS, STAR and state test scores
+    call: fix_cube
+    reason:
+      "Cube's view also holds i-Ready, DIBELS, STAR and state test scores; the
+      DDI Suite reads only Illuminate and Focus assessments. Should this view's
+      DDI measures include the vendor and state scores? Owner: DDI measures
+      cover internal assessments (Illuminate and Focus) only; vendor and state
+      scores don't count toward them."
+    fingerprints:
+      cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9
+      dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9
+      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
+    task: "#6417"
+    answer: fix_cube
+  - id: ddi-090
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      side: dashboard
+      label:
+        the student is in an out-of-district placement (not
+        co.is_out_of_district)
+    call: fix_cube
+    reason:
+      "The dashboard drops students in an out-of-district placement; Cube keeps
+      their scores when they resolve to a section. Which enrollment rule decides
+      whether a score counts? Owner: Students in an out-of-district placement
+      are left out of DDI measures, as an exception to the 'enrolled in a
+      relevant course as of test date' rule."
+    fingerprints:
+      cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9
+      dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9
+      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
+    task: "#6417"
+    answer: fix_cube
+  - id: ddi-091
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      {
+        side: dashboard,
+        label:
+          no enrollment week in the score's region and year covers the
+          assessment date (the responses join to
+          int_extracts__student_enrollments_weeks),
+      }
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      {
+        cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9,
+        dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9,
+        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
+      }
+    task: https://app.asana.com/0/0/1220348719767537
+    answer: fix_dashboard
+  - id: ddi-092
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      {
+        side: dashboard,
+        label: the dashboard drops WPP modules (r.module_type != 'WPP'),
+      }
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      {
+        cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9,
+        dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9,
+        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
+      }
+    task: https://app.asana.com/0/0/1220348719767537
+    answer: fix_dashboard
+  - id: ddi-093
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      {
+        side: cube,
+        label:
+          Cube keeps a score only when it resolves to a section enrollment
+          (inner join to int_assessments__resolved_section_enrollments); the
+          dashboard needs only the student's year enrollment,
+      }
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      {
+        cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9,
+        dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9,
+        explanation: 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b,
+      }
+    task: https://app.asana.com/0/0/1220348719767537
+    answer: fix_dashboard
+  - id: ddi-094
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      {
+        side: dashboard,
+        label:
+          "the dashboard groups band numbers into 3 levels by fixed numbers
+          (ES/MS 1-2 Below, 3 Approaching, 4-5 At/Above; HS 1 Below, 2
+          Approaching, 3-5 At/Above; other numbers stay as themselves); Cube
+          sets mastery_level relative to each band set's mastery band",
+      }
+    call: domain_owner
+    reason:
+      "The dashboard groups band numbers into 3 levels by fixed numbers; Cube
+      sets mastery_level relative to each band set's mastery band. Which
+      band-to-level rule is right? Owner: Goes to Teaching & Learning for a
+      decision on the band-to-level rule (fixed band numbers vs each set's
+      mastery band); about 5% of SY26 results change level, not just bands 6-8.
+      Memo:
+      https://docs.google.com/document/d/13Z2UOD9yV5P6BG0hBbQQYNwZ89EhIZ9WPQ_pvfRX89s/edit"
+    fingerprints:
+      {
+        cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9,
+        dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9,
+        explanation: abc4f85d38c0225e4efe9b7e65989181718f834a504756e02abaee4e8bd94295,
+      }
+    answer: domain_owner
+    task: "#6415"
+  - id: ddi-095
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      {
+        side: dashboard,
+        label:
+          the student was not enrolled on the week's Sunday
+          (co.is_enrolled_week_end),
+      }
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      {
+        cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44,
+        dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08,
+        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
+      }
+    task: https://app.asana.com/0/0/1220348719767537
+    answer: fix_dashboard
+  - id: ddi-096
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      side: dashboard
+      label:
+        the student is in an out-of-district placement (not
+        co.is_out_of_district)
+    call: fix_cube
+    reason:
+      "The dashboard drops students in an out-of-district placement; Cube keeps
+      their scores when they resolve to a section. Which enrollment rule decides
+      whether a score counts? Owner: Students in an out-of-district placement
+      are left out of DDI measures, as an exception to the 'enrolled in a
+      relevant course as of test date' rule."
+    fingerprints:
+      cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
+      dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
+      explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4
+    task: "#6417"
+    answer: fix_cube
+  - id: ddi-097
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      {
+        side: dashboard,
+        label:
+          no enrollment week in the score's region and year covers the
+          assessment date (the responses join to
+          int_extracts__student_enrollments_weeks),
+      }
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      {
+        cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44,
+        dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08,
+        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
+      }
+    task: https://app.asana.com/0/0/1220348719767537
+    answer: fix_dashboard
+  - id: ddi-098
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      {
+        side: dashboard,
+        label: the dashboard drops WPP modules (r.module_type != 'WPP'),
+      }
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      {
+        cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44,
+        dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08,
+        explanation: 1bcae561576d2242f4b5ab68cd2c4663ce8f65fb63320d7962e39cac8d5098c4,
+      }
+    task: https://app.asana.com/0/0/1220348719767537
+    answer: fix_dashboard
+  - id: ddi-099
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      {
+        side: cube,
+        label:
+          Cube keeps a score only when it resolves to a section enrollment
+          (inner join to int_assessments__resolved_section_enrollments); the
+          dashboard needs only the student's year enrollment,
+      }
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      {
+        cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44,
+        dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08,
+        explanation: 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b,
+      }
+    task: https://app.asana.com/0/0/1220348719767537
+    answer: fix_dashboard
+  - id: ddi-100
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      {
+        side: dashboard,
+        label:
+          "the dashboard groups band numbers into 3 levels by fixed numbers
+          (ES/MS 1-2 Below, 3 Approaching, 4-5 At/Above; HS 1 Below, 2
+          Approaching, 3-5 At/Above; other numbers stay as themselves); Cube
+          sets mastery_level relative to each band set's mastery band",
+      }
+    call: domain_owner
+    reason:
+      "The dashboard groups band numbers into 3 levels by fixed numbers; Cube
+      sets mastery_level relative to each band set's mastery band. Which
+      band-to-level rule is right? Owner: Goes to Teaching & Learning for a
+      decision on the band-to-level rule (fixed band numbers vs each set's
+      mastery band); about 5% of SY26 results change level, not just bands 6-8.
+      Memo:
+      https://docs.google.com/document/d/13Z2UOD9yV5P6BG0hBbQQYNwZ89EhIZ9WPQ_pvfRX89s/edit"
+    fingerprints:
+      {
+        cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44,
+        dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08,
+        explanation: abc4f85d38c0225e4efe9b7e65989181718f834a504756e02abaee4e8bd94295,
+      }
+    answer: domain_owner
+    task: "#6415"
+  - id: ddi-101
+    comparison: count_assessments__standards_over_time
+    all_groups: true
+    call: deliberate
+    reason:
+      The owner called Standards Over Time an old sheet; its differences are not
+      chased.
+    fingerprints:
+      cube: 694a7b48f1967f9c8b8ab6405498e152a94be9a71df225e19eb9a44758c70116
+      dashboard: d20c3d0471980267e2dee42d46dcef1acd228bd0caddf059963ff5560d2ce9a8
+  - id: ddi-102
+    comparison: avg_percent_correct__standards_over_time
+    all_groups: true
+    call: deliberate
+    reason:
+      The owner called Standards Over Time an old sheet; its differences are not
+      chased.
+    fingerprints:
+      cube: ac07afef574d02b13e8ee651ce33f139d3d8b21f849883a48f215d64074ca000
+      dashboard: 57ce8d7e414643fc0b28287b93c29144991261bbea36e2d23013ea0b1132395e
+  - id: ddi-106
+    comparison: count_students__score_distribution
+    all_groups: true
+    call: deliberate
+    reason:
+      Score Distribution is not on a published dashboard; the owner validates
+      published sheets only.
+    fingerprints:
+      cube: d1d1c186f5f12f58422b30b9a5efc97af56fc56a39cea0180a84112dd8a4a853
+      dashboard: 3a207d974ada3e787ff042a40597d7fa3537081a9da0b51204bf5c22c1537546
+  - id: ddi-109
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      side: dashboard
+      label:
+        the dashboard drops assessments with no module type (r.module_type !=
+        'WPP' is not true for a null)
+    call: fix_cube
+    task: "#6417"
+    reason:
+      "The dashboard's WPP filter (module_type != 'WPP') is never true for an
+      assessment with no module type, so the dashboard drops those assessments
+      while Cube keeps them. Should assessments with no module type count?
+      Owner: Module type comes from the tagging app, which decides which
+      assessments are official. Assessments with no module type are left out of
+      DDI measures."
+    fingerprints:
+      cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9
+      dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9
+      explanation: 52acbccac9b3c2a0ac68952679ec03046e2965256713891eeef3f7d168b4d1bc
+    answer: fix_cube
+  - id: ddi-110
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      side: dashboard
+      label:
+        the dashboard drops assessments with no module type (r.module_type !=
+        'WPP' is not true for a null)
+    call: fix_cube
+    task: "#6417"
+    reason:
+      "The dashboard's WPP filter (module_type != 'WPP') is never true for an
+      assessment with no module type, so the dashboard drops those assessments
+      while Cube keeps them. Should assessments with no module type count?
+      Owner: Module type comes from the tagging app, which decides which
+      assessments are official. Assessments with no module type are left out of
+      DDI measures."
+    fingerprints:
+      cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
+      dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
+      explanation: 52acbccac9b3c2a0ac68952679ec03046e2965256713891eeef3f7d168b4d1bc
+    answer: fix_cube
+  - id: ddi-115
+    comparison: pct_students_at_level__dki_bars
+    formula: true
+    call: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
+    reason:
+      "Where rows match, the 2 sides still compute the percent of students at
+      each level differently. Which formula is right? Owner (with Teaching &
+      Learning, 2026-12-01): Cube's rule is right: levels follow each
+      assessment's own mastery band. One exception, on the Focus band sets 6-12
+      FAST (QAs) and K-4 FAST (QAs): Low 2 and High 2 (bands 4-5) are both
+      Approaching. The dashboard fix is a subtask of DDI Suite Dashboard Fixes
+      in Asana; the exception on the Cube side is tracked on #6544."
+    fingerprints:
+      cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9
+      dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9
+      matched_only: "11"
+      formula_cells: 065b27f3328c591d1b9ba7e8a78094dfadc78a5bef5d467ed4700ae71f5c08e1
+  - id: ddi-116
+    comparison: pct_students_at_level__dki_standards_bars
+    formula: true
+    call: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
+    reason:
+      "Where rows match, the 2 sides still compute the percent of students at
+      each level differently. Which formula is right? Owner (with Teaching &
+      Learning, 2026-12-01): Cube's rule is right: levels follow each
+      assessment's own mastery band. One exception, on the Focus band sets 6-12
+      FAST (QAs) and K-4 FAST (QAs): Low 2 and High 2 (bands 4-5) are both
+      Approaching. The dashboard fix is a subtask of DDI Suite Dashboard Fixes
+      in Asana; the exception on the Cube side is tracked on #6544."
+    fingerprints:
+      cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
+      dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
+      matched_only: "331"
+      formula_cells: 3c0c2a5f62e465aa9c369874b57e764cf8a0e059cd7bfda27acaf3f4f8c69eb3
+  - id: ddi-123
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes."
+    fingerprints:
+      cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9
+      dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    answer: fix_dashboard
+  - id: ddi-124
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes."
+    fingerprints:
+      cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
+      dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    answer: fix_dashboard
+  - id: ddi-130
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores."
+    fingerprints:
+      cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9
+      dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9
+      explanation: accb9a67d4c57ae57ac9c68f001f15a3fed52b52de49dad3e1429c4f934de744
+    answer: fix_dashboard
+  - id: ddi-131
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores."
+    fingerprints:
+      cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
+      dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
+      explanation: accb9a67d4c57ae57ac9c68f001f15a3fed52b52de49dad3e1429c4f934de744
+    answer: fix_dashboard
+  - id: ddi-132
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: dashboard
+      label:
+        the dashboard's weekly enrollment rows mark the student not enrolled on
+        the week's Sunday (co.is_enrolled_week_end is false in
+        int_extracts__student_enrollments_weeks), though the student's
+        enrollment dates cover that Sunday
+    call: fix_dashboard
+    reason:
+      "The dashboard's weekly enrollment table marks these students not enrolled
+      on the week's Sunday, mostly students who changed schools mid-week; Cube
+      keeps the score through the section enrollment. Owner, answering the same
+      rule for the week-end enrollment cause: all internal assessment data
+      follows 'is enrolled in a relevant course as of test date', and the
+      dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-133
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: dashboard
+      label:
+        the dashboard's weekly enrollment rows mark the student not enrolled on
+        the week's Sunday (co.is_enrolled_week_end is false in
+        int_extracts__student_enrollments_weeks), though the student's
+        enrollment dates cover that Sunday
+    call: fix_dashboard
+    reason:
+      "The dashboard's weekly enrollment table marks these students not enrolled
+      on the week's Sunday, mostly students who changed schools mid-week; Cube
+      keeps the score through the section enrollment. Owner, answering the same
+      rule for the week-end enrollment cause: all internal assessment data
+      follows 'is enrolled in a relevant course as of test date', and the
+      dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-134
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: dashboard
+      label:
+        the dashboard's weekly enrollment rows mark the student not enrolled on
+        the week's Sunday (co.is_enrolled_week_end is false in
+        int_extracts__student_enrollments_weeks), though the student's
+        enrollment dates cover that Sunday
+    call: fix_dashboard
+    reason:
+      "The dashboard's weekly enrollment table marks these students not enrolled
+      on the week's Sunday, mostly students who changed schools mid-week; Cube
+      keeps the score through the section enrollment. Owner, answering the same
+      rule for the week-end enrollment cause: all internal assessment data
+      follows 'is enrolled in a relevant course as of test date', and the
+      dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-135
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        the dashboard's weekly enrollment rows mark the student not enrolled on
+        the week's Sunday (co.is_enrolled_week_end is false in
+        int_extracts__student_enrollments_weeks), though the student's
+        enrollment dates cover that Sunday
+    call: fix_dashboard
+    reason:
+      "The dashboard's weekly enrollment table marks these students not enrolled
+      on the week's Sunday, mostly students who changed schools mid-week; Cube
+      keeps the score through the section enrollment. Owner, answering the same
+      rule for the week-end enrollment cause: all internal assessment data
+      follows 'is enrolled in a relevant course as of test date', and the
+      dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-136
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        the dashboard's weekly enrollment rows mark the student not enrolled on
+        the week's Sunday (co.is_enrolled_week_end is false in
+        int_extracts__student_enrollments_weeks), though the student's
+        enrollment dates cover that Sunday
+    call: fix_dashboard
+    reason:
+      "The dashboard's weekly enrollment table marks these students not enrolled
+      on the week's Sunday, mostly students who changed schools mid-week; Cube
+      keeps the score through the section enrollment. Owner, answering the same
+      rule for the week-end enrollment cause: all internal assessment data
+      follows 'is enrolled in a relevant course as of test date', and the
+      dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
+    fingerprints:
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-137
+    comparison: pct_students_at_level__dki_bars
+    cause:
+      side: dashboard
+      label:
+        the dashboard's weekly enrollment rows mark the student not enrolled on
+        the week's Sunday (co.is_enrolled_week_end is false in
+        int_extracts__student_enrollments_weeks), though the student's
+        enrollment dates cover that Sunday
+    call: fix_dashboard
+    reason:
+      "The dashboard's weekly enrollment table marks these students not enrolled
+      on the week's Sunday, mostly students who changed schools mid-week; Cube
+      keeps the score through the section enrollment. Owner, answering the same
+      rule for the week-end enrollment cause: all internal assessment data
+      follows 'is enrolled in a relevant course as of test date', and the
+      dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9
+      dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-138
+    comparison: pct_students_at_level__dki_standards_bars
+    cause:
+      side: dashboard
+      label:
+        the dashboard's weekly enrollment rows mark the student not enrolled on
+        the week's Sunday (co.is_enrolled_week_end is false in
+        int_extracts__student_enrollments_weeks), though the student's
+        enrollment dates cover that Sunday
+    call: fix_dashboard
+    reason:
+      "The dashboard's weekly enrollment table marks these students not enrolled
+      on the week's Sunday, mostly students who changed schools mid-week; Cube
+      keeps the score through the section enrollment. Owner, answering the same
+      rule for the week-end enrollment cause: all internal assessment data
+      follows 'is enrolled in a relevant course as of test date', and the
+      dashboard needs the fix, tracked under DDI Suite Dashboard Fixes in Asana."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
+      dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-139
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: dashboard
+      label:
+        the assessment's administered date falls in a later academic year than
+        its own academic_year, so Cube files the score under the administered
+        date's year while the dashboard keeps the assessment's year and the
+        sheet's year filter drops it
+    call: fix_source
+    reason:
+      One Illuminate assessment's administered date reads a year after its own
+      academic year and the dates students took it, so Cube files its scores
+      under the later year while the dashboard keeps the assessment's year. The
+      administered date needs correcting in Illuminate.
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: 4b10ebd5fc370fa4ee7a92f8c0edd7234ea2f16760df8d21b22d5cd040f84a04
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1220871310789492
+  - id: ddi-140
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-141
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-142
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-143
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-144
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-145
+    comparison: pct_proficient__dki_grid
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: c5e2649f1a8f25f7821880e4028819cebab2ac75ebaaa2c4f5232022ed80077f
+      dashboard: 2d692ce148b8eb55a8b74b277c185b72bda7574593f74da1f85113075c8a09c7
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+  - id: ddi-146
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-147
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-148
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+  - id: ddi-149
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-150
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+  - id: ddi-151
+    comparison: pct_proficient__dki_standards_grid
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1b9ea650de7d8a362f00b1d80e1fb926b2b8e86ec5dbbd9e4c35ff728fecb32d
+      dashboard: bc359db192b38b5230b34956ac0a73820042c41f2215c16ce284adec3cd4407d
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+  - id: ddi-152
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    fingerprints:
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-153
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-154
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-155
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-156
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-157
+    comparison: grade_goal_distance__grid_grade
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-158
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    fingerprints:
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-159
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-160
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-161
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-162
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-163
+    comparison: school_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-164
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        no enrollment week in the score's region and year covers the assessment
+        date (the responses join to int_extracts__student_enrollments_weeks)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when an enrollment week in the score's
+      region and year covers the assessment date; Cube uses the section
+      enrollment instead. Which enrollment rule decides whether a score counts?
+      Owner: Decided policy: all internal assessment data follows 'is enrolled
+      in a relevant course as of test date.' rpt_tableau__ddi_dashboard (Sunday
+      enrollment, status 0/2/3) and rpt_tableau__assessment_dashboard (latest
+      section in subject, no course-enrollment gate) conflict and need a
+      dashboard fix; tracked as a subtask of DDI Suite Dashboard Fixes in Asana.
+      Re-decided on the Dec 9 local-main run: the cause is unchanged, so the
+      owner's earlier answer stands."
+    fingerprints:
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-165
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label:
+        the student was not enrolled on the week's Sunday
+        (co.is_enrolled_week_end)
+    call: fix_dashboard
+    reason:
+      "The dashboard keeps a score only when the student was enrolled on the
+      week's Sunday; Cube uses the section enrollment instead. Which enrollment
+      rule decides whether a score counts? Owner: Decided policy: all internal
+      assessment data follows 'is enrolled in a relevant course as of test
+      date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3) and
+      rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-166
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: dashboard
+      label: the dashboard drops WPP modules (r.module_type != 'WPP')
+    call: fix_dashboard
+    reason:
+      "The dashboard drops WPP modules with a filter marked temporary; Cube
+      keeps them. Should WPP modules count? Owner: WPP stays in Cube. Resolve
+      the 'Remove SY26' WPP filter on rpt_tableau__ddi_dashboard; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 6ef4c49f109f0e8953f7c21b5aa6544b2fd052455ac1e28553d2e14d4235d74f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-167
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-168
+    comparison: region_goal_distance__lines_all
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    fingerprints:
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      explanation: 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+    task: https://app.asana.com/0/0/1220348719767537
+  - id: ddi-169
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        Cube keeps a score only when it resolves to a section enrollment (inner
+        join to int_assessments__resolved_section_enrollments); the dashboard
+        needs only the student's year enrollment
+    call: fix_dashboard
+    reason:
+      "Cube keeps a score only when it resolves to a section enrollment; the
+      dashboard needs only the student's year or week enrollment. Which
+      enrollment rule decides whether a score counts? Owner: Decided policy: all
+      internal assessment data follows 'is enrolled in a relevant course as of
+      test date.' rpt_tableau__ddi_dashboard (Sunday enrollment, status 0/2/3)
+      and rpt_tableau__assessment_dashboard (latest section in subject, no
+      course-enrollment gate) conflict and need a dashboard fix; tracked as a
+      subtask of DDI Suite Dashboard Fixes in Asana. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: 35356d9748988131d866523dbc515785d2746d8f448011e54bd1251a401be7ef
+  - id: ddi-170
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        the score's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the score
+    call: fix_dashboard
+    reason:
+      "Some scores belong to a section enrollment that is not linked to any
+      school enrollment for that year. Cube can't place those scores in a
+      school, so its school access drops them, while the dashboard counts them
+      through the student's year enrollment. Should a score count when its
+      section enrollment has no matching school enrollment? Owner: Drop scores
+      whose course-section enrollment isn't linked to a school enrollment. Small
+      impact: about 0.03% of 2026-27 internal assessment scores. Same Asana
+      subtask as Q5 under DDI Suite Dashboard Fixes. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: 35356d9748988131d866523dbc515785d2746d8f448011e54bd1251a401be7ef
+  - id: ddi-171
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        the student changed grade or school during the year; Cube takes grade
+        and school from the enrollment stint the score's section enrollment
+        attaches to, the dashboard from the stint that covers the assessment
+        week
+    call: fix_dashboard
+    reason:
+      "When a student changes grade or school during the year, Cube reports the
+      score under the grade and school its course enrollment started under,
+      while the dashboard uses the grade and school on the test date. Which
+      grade and school should a score report under? Owner: A score reports under
+      the grade and school of the school enrollment its class enrollment is
+      linked to, not the enrollment covering the test week. Asana subtask
+      'Report DDI scores under the grade and school of the class enrollment's
+      linked school enrollment' under DDI Suite Dashboard Fixes, with a query
+      for affected 2025-26 and 2026-27 scores. Re-decided on the Dec 9
+      local-main run: the cause is unchanged, so the owner's earlier answer
+      stands."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: e6efa320ce822616336460562477fd4c3a6b8de07f78fc43ea60136351c462c6
+  - id: ddi-172
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        Cube's reporting scope leaves out internal assessments with no module
+        type (is_in_reporting_scope); the dashboard counts them
+    call: fix_dashboard
+    reason:
+      "The redesigned completion sheet counts untagged internal assessments (no
+      module type); the owner decided they are out of scope (Q3, #6415), which
+      Cube applies through is_in_reporting_scope."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: 35356d9748988131d866523dbc515785d2746d8f448011e54bd1251a401be7ef
+  - id: ddi-174
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        Cube's reporting scope leaves out internal scores of students with an
+        out-of-district placement in the score's year (is_in_reporting_scope);
+        the dashboard counts them
+    call: fix_dashboard
+    reason:
+      "The redesigned completion sheet counts out-of-district students' internal
+      scores; the owner decided they are out of scope (Q2, #6415), which Cube
+      applies through is_in_reporting_scope."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: 7964c39616820fc0ee143f8975441a809a02bed56bbdc56c112a6e4150f873ad
+  - id: ddi-176
+    comparison: grade_goal_distance__grid_grade
+    formula: true
+    call: fix_dashboard
+    reason:
+      The sheet's grade-goal calc gives K-2 the QA goal only for QA and CRQ
+      modules; since b455b327c1, T&L's QA goal also covers MQQ, which Cube
+      follows. Add MQQ to the sheet's calc.
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 1ebf4edbd11ed347193e728e56240df7de50fc9921e2d8217f5462eaf75b4e7c
+      dashboard: 23dfd366c0fc9a5ecf7255e56ffe40ac7ffff6f8821b20e6fca0c5153742b15f
+      matched_only: "6"
+      formula_cells: 1973ed7407c5afd2c1e26893cfa559fd193bd44a7f9372b1c92cf396a008d73b
+  - id: ddi-177
+    comparison: school_goal_distance__lines_all
+    formula: true
+    call: fix_dashboard
+    reason:
+      The sheet's school-goal calc gives K-2 the QA goal only for QA and CRQ
+      modules; since b455b327c1, T&L's QA goal also covers MQQ, which Cube
+      follows. Add MQQ to the sheet's calc.
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 3f63a387fb5251990ed5ce2e2b6ea1fcdbb8ba4c9ba447c54f345cd146a2bc6b
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      matched_only: "4"
+      formula_cells: 3ce8bde409385ea09556d499355de31a37514894605b8949f46cf9744c98ed19
+  - id: ddi-178
+    comparison: region_goal_distance__lines_all
+    formula: true
+    call: fix_dashboard
+    reason:
+      The sheet's region-goal calc gives K-2 the QA goal only for QA and CRQ
+      modules; since b455b327c1, T&L's QA goal also covers MQQ, which Cube
+      follows. Add MQQ to the sheet's calc.
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 467309b3fffbf1e00c8964d91ab6710ba3e42e3a391f9ee915dbd55d6e80243d
+      dashboard: 555b39071c8f100d6d2c901760caa16e7ceca8e3b62ff064bb293442f94e3731
+      matched_only: "3"
+      formula_cells: e1f7c93a5948ef45fa4a5e43474bad2815c1f6c1dbe5d0412eda248c108bfae6
+  - id: ddi-179
+    comparison: pct_taken__assessments_over_time
+    formula: true
+    call: deliberate
+    reason:
+      "Where rows match, the 2 sides compute completion differently: the
+      redesigned sheet pools completed over possible student-assessment pairs
+      given on or before today across its groups, while Cube's pct_taken is
+      count_taken over count_assigned on its own rows. Cube's definition is the
+      intended one; the analyst accepts the difference."
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      matched_only: "113"
+      formula_cells: 148f9b111dbdfc118ea056a6e73b4ca7980a858c6598bb6fe887c39b0baef91c
