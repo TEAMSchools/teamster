@@ -3,21 +3,21 @@ models:
     description: >-
       Every assessment a student is expected to sit, across the 3 expectation
       families. internal is the Illuminate and Apex tests in the assessment
-      scaffold, collapsed from parts to 1 row per student, section and canonical
-      test. dibels is each DIBELS benchmark window a student is expected in.
-      state is each state test administration a student owes, in the scores
-      fact's state scope, Florida in every year and New Jersey from 7 years
-      before the current academic year on.
+      scaffold, collapsed from parts to 1 row per student and canonical test.
+      dibels is each DIBELS benchmark window a student is expected in. state is
+      each state test administration a student owes, in the scores fact's state
+      scope, Florida in every year and New Jersey from 7 years before the
+      current academic year on.
 
-      One row per family, student, district, administration and section. The
-      admin_ columns are the 8 inputs of the assessment_administration_key macro
-      in order, the 8th always null, conformed so each family hashes the same
+      One row per family, student, district and administration. The admin_
+      columns are the 8 inputs of the assessment_administration_key macro in
+      order, the 8th always null, conformed so each family hashes the same
       administration key the scores fact and the expectation bridges hash for
-      it. The section is the scaffold's course enrollment for internal tests and
-      the section the resolved section enrollments model picks for DIBELS and
-      state tests, null when there is none. The school, grade, year and subject
-      columns come from the resolved section enrollments model for every family,
-      and are the inputs a goal lookup matches on.
+      it. For every family the section is the one the resolved section
+      enrollments model picks, the same section the scores fact gives the
+      student's score, null when there is none. The school, grade, year and
+      subject columns come from the resolved section enrollments model for every
+      family, and are the inputs a goal lookup matches on.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -32,7 +32,6 @@ models:
               - admin_source_project
               - admin_period
               - admin_source_assessment_id
-              - section_enrollment_id
           config:
             severity: error
     columns:
@@ -97,9 +96,8 @@ models:
       - name: section_enrollment_id
         description: >-
           Row id of the student's course enrollment for the expectation, in
-          whichever SIS the region uses. For internal tests, the section the
-          scaffold matched; for DIBELS and state, the section the resolved
-          section enrollments model picks. Null when there is none.
+          whichever SIS the region uses: the section the resolved section
+          enrollments model picks. Null when there is none.
       - name: section_enrollment_source_project
         description: >-
           District code location of the course enrollment. Null when
@@ -132,8 +130,9 @@ models:
 unit_tests:
   - name: test_internal_collapses_parts
     description: >-
-      2 parts of 1 canonical internal test, in 1 section, give 1 row carrying
-      the canonical's date and id and the resolver's goal inputs.
+      2 parts of 1 canonical internal test, sat in 2 different sections, give 1
+      row carrying the canonical's date and id and the resolver's section and
+      goal inputs.
     model: int_assessments__expected_tests_union
     given:
       - input: ref("int_assessments__scaffold")
@@ -151,7 +150,12 @@ unit_tests:
             administered_at: 2025-10-01
             is_internal_assessment: true
             is_replacement: false
-          - { <<: *part, assessment_id: 2, administered_at: 2025-10-02 }
+          - {
+              <<: *part,
+              assessment_id: 2,
+              administered_at: 2025-10-02,
+              cc_dcid: 501,
+            }
       - input: ref("int_assessments__assessments_members")
         rows:
           - &member
@@ -176,6 +180,8 @@ unit_tests:
             source: illuminate
             canonical_assessment_id: 10
             source_type: internal
+            section_enrollment_id: 500
+            section_enrollment_source_project: kippnewark
             powerschool_school_id: 73252
             grade_level: 5
             enrollment_academic_year: 2025

@@ -1,9 +1,10 @@
 with
-    -- grain projection, not dup-masking: 1 row per student, project, source,
-    -- canonical, cc_dcid, cc_source_project; the scaffold is 1 row per test
-    -- part and every other column is constant within the key. The
-    -- administration key reads academic_year_clean from the members model,
-    -- never the scaffold's copy (marts CLAUDE.md, hash-change discipline).
+    -- grain projection, not dup-masking: 1 row per student, project, source and
+    -- canonical; the scaffold is 1 row per test part and every other column is
+    -- constant within the key. The section comes from the resolver, not the
+    -- parts, so parts sat in 2 sections still give 1 row. The administration
+    -- key reads academic_year_clean from the members model, never the
+    -- scaffold's copy (marts CLAUDE.md, hash-change discipline).
     internal_tests as (
         select distinct
             sc.student_number,
@@ -11,8 +12,6 @@ with
             sc.region,
             sc.source,
             sc.canonical_assessment_id,
-            sc.cc_dcid,
-            sc.cc_source_project,
             sc.module_type,
             sc.is_replacement,
 
@@ -67,9 +66,9 @@ select
     cast(null as string) as admin_period,
 
     it.canonical_assessment_id as admin_source_assessment_id,
-    it.cc_dcid as section_enrollment_id,
-    it.cc_source_project as section_enrollment_source_project,
 
+    rs.section_enrollment_id,
+    rs.section_enrollment_source_project,
     rs.powerschool_school_id,
     rs.grade_level,
     rs.enrollment_academic_year,
