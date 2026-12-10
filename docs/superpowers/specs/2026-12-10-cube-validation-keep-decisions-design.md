@@ -296,16 +296,27 @@ where the analyst sees it.
 
 ## Testing and done
 
-- Unit tests in `tests/scripts/cube_validation/` cover: a cause decision that
-  holds through a changed SQL fingerprint; an answered one that holds the same
-  way; one that goes to re-confirm when its explanation moves its rows; a
-  formula decision under each of the 4 checks; a formula decision written under
-  the old rule, holding and not; `record-answers` writing `answer:` on a formula
-  decision; `decide` re-approving a cause decision and a formula decision under
-  their own ids, answered or not, old-rule or not; a re-approval as
-  `domain_owner` taking the entry's new id; an entry that relays the owner's
-  call writing `answer:`, and one that does not dropping it; the loader
-  accepting every key an existing file uses.
+- Scope: one test per rule this design adds or changes, about 20 in all, written
+  against the function that holds the rule (`decisions`, `answers`, `sort`,
+  `config`). No second copy of a rule's test at the `cli` level. A test of
+  behavior this design removes (the `sql` state, the `formula_cells` digest, the
+  refusal on an answered decision) is deleted or rewritten, never kept beside
+  its replacement.
+- The rules to test, in `tests/scripts/cube_validation/`:
+  - A cause decision holds through a changed SQL fingerprint, and goes to
+    re-confirm when its explanation moves its rows.
+  - A formula decision goes to re-confirm under each of the 4 checks, and holds
+    when none fails.
+  - An old-rule formula decision holds through a changed cell count, and goes to
+    re-confirm on a changed SQL fingerprint.
+  - `decide` re-approves a cause decision and a formula decision under their own
+    ids, and gives a re-approval as `domain_owner` the entry's new id.
+  - `record-answers` writes `answer:` on a formula decision. `decide` writes it
+    for an entry that relays the owner's call and drops it for one that does
+    not.
+  - `sort` lists a cause decision no row carries under "No longer needed", and
+    lists nothing for a narrowed sort or a cause on a `closed` group.
+  - `sort` prints a count line only when a count moved.
 - A new test loads every `src/cube/validation/*.yml` in the checkout, so CI
   catches a tool change that breaks a committed file. Today that is the DDI
   file.
