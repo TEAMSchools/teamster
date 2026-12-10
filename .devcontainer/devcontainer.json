@@ -32,10 +32,13 @@
     "vscode": {
       "extensions": [
         "Anthropic.claude-code",
+        "dbtLabsInc.dbt",
         "ms-python.python",
-        "TEAMSchools.dbt-core-tools",
         "trunk.io"
-      ]
+      ],
+      "settings": {
+        "dbt.dbtPath": "/workspaces/teamster/.venv/bin/dbt"
+      }
     }
   }
 }
