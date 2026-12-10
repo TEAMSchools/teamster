@@ -2260,6 +2260,24 @@ def test_a_view_hop_read_from_a_with_clause_it_does_not_define_is_not_compared()
         formula.path_ctes(formula.path_joins(grain, sql), sql)
 
 
+def test_a_view_hop_read_from_a_with_clause_matches_the_view_name_s_case():
+    # BigQuery's table names keep case, so the entry of view dim_Schools is
+    # not the entry of dim_schools; the join keyword may take any case.
+    hop = formula.Hop("schools", "kipptaf_marts.dim_Schools", "LEFT JOIN", "TRUE")
+    grain = formula.Grain("kipptaf_marts.fct_f", "f", (("schools", "a"),), (hop,))
+    read = "`__as_of__kipptaf_marts__dim_schools` AS `schools` ON TRUE"
+    sql = (
+        "WITH `__as_of__kipptaf_marts__dim_schools` AS (select 1 as a)\n"
+        f"select * from f left join {read}"
+    )
+
+    with pytest.raises(formula.NotCompared, match="in a form the rewrite does not"):
+        formula.path_joins(grain, sql)
+    assert "left join" not in formula.path_joins(
+        replace(grain, hops=(replace(hop, table="kipptaf_marts.dim_schools"),)), sql
+    )
+
+
 def _hoisted(monkeypatch):
     """Make `as_of` read every view from its `WITH` clause, as it does past
     `INLINE_MAX_CHARS`."""
@@ -2346,6 +2364,110 @@ def test_path_copies_a_with_entry_the_cells_define_at_another_moment(monkeypatch
 
     assert "LEFT JOIN `__hop__as_of__m__dim_enrollments` AS `enrollments`" in sql
     assert _moments(sql)["m.enroll_base"] == {START, END}
+
+
+def _entry(name, body):
+    """A `WITH` entry as `as_of` writes a hoisted view of dataset `m`."""
+    return f"`__as_of__m__{name}` AS (\n{body}\n)"
+
+
+def _base(table, at):
+    """A dbt view's read of base table `m.<table>`, pinned at `at`."""
+    return (
+        f"select * from `teamster-332318.m.{table}` AS `z` "
+        f"FOR SYSTEM_TIME AS OF TIMESTAMP '{at}'"
+    )
+
+
+# The fact, read by Cube's cells at the build end.
+_FACT_READ = (
+    "select * from `teamster-332318.m.fct` AS `f` "
+    f"FOR SYSTEM_TIME AS OF TIMESTAMP '{END}'"
+)
+_A_READS_B = "select * from `__as_of__m__b` x"
+
+
+def _chained_path(b_body):
+    """A path whose one hop, view a, reads view b, which reads `b_body`, both
+    hoisted into the row SQL's WITH clause."""
+    hop = formula.Hop("a", "m.a", "LEFT JOIN", "`a`.k = `f`.k")
+    grain = formula.Grain("m.fct", "f", (("a", "k"),), (hop,))
+    rows = (
+        f"WITH {_entry('b', b_body)},\n{_entry('a', _A_READS_B)}\n{_FACT_READ} "
+        f"LEFT JOIN `__as_of__m__a` AS `a` ON {hop.on}"
+    )
+    joins = formula.path_joins(grain, rows)
+    return grain, formula.Path(grain, joins, formula.path_ctes(joins, rows))
+
+
+def _rewrite_through(path, grain, b_body):
+    """The cells, which define a as the row SQL does and b as `b_body`, read
+    through `path`."""
+    cells = f"WITH {_entry('b', b_body)},\n{_entry('a', _A_READS_B)}\n{_FACT_READ}"
+    return formula.rewrite_cube_sql(
+        cells, [grain.table], grain.columns, [False], keep=False, path=path
+    )
+
+
+def test_path_entries_are_ordered_after_the_entries_they_read():
+    _, path = _chained_path(_base("bb", START))
+
+    assert list(path.ctes) == ["__as_of__m__b", "__as_of__m__a"]
+
+
+def test_path_copies_an_entry_whose_read_entry_the_cells_define_otherwise():
+    # The cells define a exactly as the row SQL does, but b at the build end:
+    # a shared would read the cells' b, so a is copied too, reading b's copy.
+    grain, path = _chained_path(_base("bb", START))
+
+    sql = _rewrite_through(path, grain, _base("bb", END))
+
+    assert "LEFT JOIN `__hop__as_of__m__a` AS `a`" in sql
+    assert "`__hop__as_of__m__b` AS (" in sql
+    assert "`__hop__as_of__m__a` AS (\nselect * from `__hop__as_of__m__b` x" in sql
+    # Each copy comes before the cells' own entries, after the copy it reads.
+    assert (
+        sql.index("`__hop__as_of__m__b` AS (")
+        < sql.index("`__hop__as_of__m__a` AS (")
+        < sql.index("`__as_of__m__b` AS (")
+    )
+    assert _moments(sql)["m.bb"] == {START, END}
+
+
+def test_path_copies_an_entry_that_reads_the_filtered_fact():
+    # b reads the fact, which the rewrite filters in the cells' own b: the
+    # path copies b, and a with it, so it reads the fact whole, as the
+    # inline form's view SQL does.
+    grain, path = _chained_path(_base("fct", END))
+
+    sql = _rewrite_through(path, grain, _base("fct", END))
+
+    assert "LEFT JOIN `__hop__as_of__m__a` AS `a`" in sql
+    assert "`__hop__as_of__m__a` AS (\nselect * from `__hop__as_of__m__b` x" in sql
+    assert f"`__hop__as_of__m__b` AS (\n{_base('fct', END)}\n)" in sql
+
+
+def test_path_copies_the_entries_a_copy_reads_even_when_the_cells_share_them():
+    # The cells never join a, so a is copied; its copy goes ahead of the
+    # cells' entries, where their b is not yet defined, so b is copied too.
+    grain, path = _chained_path(_base("bb", START))
+    cells = f"WITH {_entry('b', _base('bb', START))}\n{_FACT_READ}"
+
+    sql = formula.rewrite_cube_sql(
+        cells, [grain.table], grain.columns, [False], keep=False, path=path
+    )
+
+    assert "`__hop__as_of__m__a` AS (\nselect * from `__hop__as_of__m__b` x" in sql
+    assert sql.index("`__hop__as_of__m__b` AS (") < sql.index("`__as_of__m__b` AS (")
+
+
+def test_path_shares_every_entry_the_cells_define_alike():
+    grain, path = _chained_path(_base("bb", START))
+
+    sql = _rewrite_through(path, grain, _base("bb", START))
+
+    assert "__hop__" not in sql
+    assert "LEFT JOIN `__as_of__m__a` AS `a`" in sql
 
 
 def test_fanout_through_a_view_read_from_a_with_clause(duck, monkeypatch):

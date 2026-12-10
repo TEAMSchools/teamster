@@ -698,9 +698,11 @@ def _pinned_read(pinned_sql: str, hop: Hop) -> str:
         named = re.compile(rf"\s+AS\s+{alias}").match(pinned_sql, close + 1)
         if named:
             found.append(pinned_sql[join.end() - 1 : named.end()])
+    # The entry's name keeps the view's case, as `_ENTRY` reads it.
     hoisted = re.compile(
-        r"\bJOIN\s+(" + re.escape(f"`{CTE_PREFIX}{ds}__{name}`") + rf"\s+AS\s+{alias})",
-        re.IGNORECASE,
+        r"\b(?i:JOIN)\s+("
+        + re.escape(f"`{CTE_PREFIX}{ds}__{name}`")
+        + rf"\s+(?i:AS)\s+{alias})"
     )
     found += [m[1] for m in hoisted.finditer(pinned_sql)]
     if len(found) != 1:
