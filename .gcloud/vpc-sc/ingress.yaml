@@ -98,6 +98,22 @@
           - method: "*"
     resources:
       - projects/624231820004
+# Developer tools in the codespace (local dbt, client libraries). No key:
+# analysts impersonate it after signing in as themselves, so it opens nothing
+# the staff rule below does not. See docs/guides/codespaces.md.
+- title: codespace-bigquery
+  ingressFrom:
+    identities:
+      - serviceAccount:codespaces@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
 # Staff, including the claude.ai BigQuery connector, which signs in as the
 # person. IAM still decides what each one can read; an IP limit would block
 # the connector and remote work.
