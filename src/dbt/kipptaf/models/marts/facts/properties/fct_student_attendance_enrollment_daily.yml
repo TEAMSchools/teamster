@@ -4,37 +4,34 @@ models:
       One row per student per calendar day from enrollment through the end of
       the stint's window, network-wide. Rows run past each stint's last day, up
       to the student's next stint in the same region and year, the school's last
-      day, or today. is_enrolled marks the student's own enrolled days; every
-      other row exists only to carry the full-year credit and is blank for
-      attendance. Headcounts filter is_enrolled.
+      day, or today. is_enrolled marks the student's own enrolled days. Every
+      other row is blank for attendance and has a membership_value of zero. In a
+      region whose rules set a full-year credit date, those rows also carry the
+      credit. Headcounts filter is_enrolled.
 
       Enrollment decides which rows exist and attendance is joined onto them, so
       a day with no recorded attendance is still a row -- this is an enrollment
       surface and an attendance surface at once, which is why it is named for
       its grain rather than for either concept.
 
-      Rows come from int_students__enrollment_daily, whose day window is clamped
-      to each school's own academic year. Break days are present and carry
-      is_in_session_day = false with membership_value = 0 and no attendance, so
-      a point-in-time question lands on any calendar date, weekend and holiday
-      included, without a per-school anchor flag. Nothing on this fact is
-      anchored -- pin a date instead.
+      Each stint's day window is clamped to its school's own academic year.
+      Break days are present and carry is_in_session_day = false with
+      membership_value = 0 and no attendance, so a point-in-time question lands
+      on any calendar date, weekend and holiday included, without a per-school
+      anchor flag. Nothing on this fact is anchored -- pin a date instead.
 
       A student-day with no recorded attendance carries a null attendance_value
       rather than a fabricated zero, and every value derived from presence is
       null with it. Rates exclude those rows from both numerator and denominator
-      (#4744), so a region or year that gains attendance later fills in here
-      with no change to this model.
+      so a region or year that gains attendance later fills in here with no
+      change to this model.
 
       Paterson's attendance_value depends on PowerSchool attendance-conversion
-      items that #4193 reports as incomplete, so every value derived from
-      presence -- n_present_days_ytd, ada_tier, is_chronically_absent, is_truant
-      -- carries a known upstream uncertainty there. The AY2025 aggregates show
-      no obvious distortion (Paterson ADA 92.7 to 93.4 percent by school against
-      Newark's 92.5), so treat the size and direction as unestablished rather
-      than measured. The conversion items were never captured at the time, so
-      treat this as unlikely to be backfilled. membership_value is clean, so
-      enrollment counts and n_membership_days_ytd are unaffected.
+      items that are incomplete and unlikely to be backfilled, so every value
+      derived from presence -- n_present_days_ytd, ada_tier,
+      is_chronically_absent, is_truant -- carries an unestablished upstream
+      uncertainty there. membership_value is clean, so enrollment counts and
+      n_membership_days_ytd are unaffected.
 
       Location, school calendar, and academic year are reached via
       dim_student_enrollments and dim_terms, not stored on the fact. FK to
@@ -48,10 +45,6 @@ models:
       - `membership_value` (0.0 to 1.0) is the fractional enrollment claim on
         the day -- a half-day membership counts 0.5. Zero on every break day
         and on every row after exit.
-        One row per student per day: no student has ever held two overlapping
-        enrollment stints in one source project (0 overlapping pairs across
-        112,825 stints), which is why `student_day_key` can hash student,
-        project and date alone.
       - `present_weight` is like `attendance_value` but tardies weight 0.67.
         Use it when a tardy should count as partial presence, not full.
 
@@ -201,7 +194,8 @@ models:
           The amount of a student's membership this school claims. If a student
           attends more than one school each one will only be able to claim a
           certain portion of the membership. The largest number for this will
-          usually be 1 and fractions expressed as decimals. Like .5 or .25.
+          usually be 1 and fractions expressed as decimals. Like .5 or .25. Zero
+          on every row after the student's exit.
 
         config:
           meta:
@@ -261,34 +255,34 @@ models:
         description: >-
           1 if the student was tardy (T-prefix attendance code), 0 otherwise.
           Null for Focus-sourced Miami rows — Focus records tardies only at
-          period grain. See #4927. Null after exit.
+          period grain. Null after exit.
 
       - name: is_ontime
         data_type: int64
         description: >-
           1 if the student arrived on time (non-tardy), 0 if tardy. Null for
-          Focus-sourced Miami rows. See #4927. Null after exit.
+          Focus-sourced Miami rows. Null after exit.
 
       - name: is_oss
         data_type: int64
         description: >-
           1 if the student received out-of-school suspension on this date (OS,
           OSS, OSSP, SHI codes), 0 otherwise. Null for Focus-sourced Miami rows
-          — Focus carries no suspension codes. See #4927. Null after exit.
+          — Focus carries no suspension codes. Null after exit.
 
       - name: is_iss
         data_type: int64
         description: >-
           1 if the student received in-school suspension on this date (S, ISS
-          codes), 0 otherwise. Null for Focus-sourced Miami rows. See #4927.
-          Null after exit.
+          codes), 0 otherwise. Null for Focus-sourced Miami rows. Null after
+          exit.
 
       - name: is_suspended
         data_type: int64
         description: >-
           1 if the student was suspended (any type) on this date. Union of
-          is_oss and is_iss codes. Null for Focus-sourced Miami rows. See #4927.
-          Null after exit.
+          is_oss and is_iss codes. Null for Focus-sourced Miami rows. Null after
+          exit.
 
       - name: attendance_category
         data_type: string
@@ -304,9 +298,10 @@ models:
       - name: is_enrolled
         data_type: boolean
         description: >-
-          Whether this row is one of the student's own enrolled days. False on
-          the rows after exit, which carry the full-year credit and nothing
-          else. Filter on it for headcounts.
+          Whether the student was enrolled at this school on this day. False on
+          the rows after the student's exit, which carry no attendance and a
+          membership_value of zero. Filter this to true on any count of rows or
+          students that should cover enrolled days only.
         data_tests:
           - not_null:
               config:

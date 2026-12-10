@@ -55,9 +55,8 @@ cubes:
         description: >-
           Whether the student was enrolled at this school on this day. False on
           the rows after the student's exit, which carry no attendance and a
-          membership_value of zero. count_students already counts enrolled days
-          only; filter this to true on any other count of rows or students that
-          should cover enrolled days only.
+          membership_value of zero. Filter this to true on any count of rows or
+          students that should cover enrolled days only.
         sql: is_enrolled
         type: boolean
         public: true

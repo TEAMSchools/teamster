@@ -63,8 +63,8 @@ models:
         description: >-
           True on the stint's own days, through its last enrolled day. False on
           the days after it ends, through the student's next stint in the region
-          or the school's last day. Membership and attendance belong to enrolled
-          days only.
+          or the school's last day. Not a gate on membershipvalue: post-exit
+          rows keep the calendar's value, so filter this before summing it.
 
       - name: student_number
         description: Network-wide student identifier.
@@ -145,7 +145,8 @@ models:
         description: >-
           Membership weight for the day, taken from the school calendar. Zero on
           every carried break day, so a break day can never reach a rate
-          denominator downstream.
+          denominator downstream. Not zeroed after the stint ends, so sum it
+          over enrolled days only.
 
 unit_tests:
   - name: test_int_students__enrollment_daily_stint_windows

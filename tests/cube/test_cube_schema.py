@@ -269,6 +269,10 @@ AI_CONTEXT_MAX = 2000
 # (cube, member) -> (dbt model, column). A Cube member that reads one column
 # directly carries the same description as that column in dbt.
 TWINS: dict[tuple[str, str], tuple[str, str]] = {
+    ("student_attendance_enrollment_daily", "is_enrolled"): (
+        "fct_student_attendance_enrollment_daily",
+        "is_enrolled",
+    ),
     ("student_school_enrollments", "last_enrolled_date"): (
         "dim_student_enrollments",
         "last_enrolled_date_key",
