@@ -58,6 +58,7 @@ with
             on e._dbt_source_project = a._dbt_source_project
             and e.academic_year = a.academic_year
             and a.window_start_date between e.entrydate and e.last_enrolled_date
+        -- same district only: a pass earned in another region is not seen
         left join
             njgpa_first_passes as p
             on e.student_number = p.student_number
@@ -160,6 +161,8 @@ with
                 -- SOC08 (FL civics EOC): grade 7 in a Social Studies course
                 when c.module_code = 'SOC08'
                 then c.grade_level = 7 and coalesce(f.is_in_social_studies, false)
+                -- TODO(#6730): NJGPA windows await the state testing owner's
+                -- confirmation.
                 -- NJGPA Spring: the grade 11 sitting
                 when
                     c.module_code in ('ELAGP', 'MATGP')

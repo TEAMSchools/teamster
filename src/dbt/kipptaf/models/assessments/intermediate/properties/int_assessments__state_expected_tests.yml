@@ -21,8 +21,7 @@ models:
       Social Studies course, since Miami files civics under Social Studies.
       ELAGP and MATGP (NJGPA) in Spring are owed by grade 11. In Fall they are
       owed by grade 12 students with no proficient NJGPA score in that subject
-      before the window. These NJGPA windows follow the scores and still await
-      the state testing owner's confirmation.
+      before the window.
 
       A student owes every window of a test their rule covers, so FAST PM1, PM2
       and PM3 each get a row.
@@ -359,3 +358,107 @@ unit_tests:
             administration_period: PM3,
             window_start_date: 2026-05-04,
           }
+
+  - name: test_course_tests_owed_by_section_on_window_start
+    description: >-
+      Course tests follow the section active on the window's first test date.
+      101 in Algebra II owes ALG02. 102 in Geometry Honors owes GEO01. 103's
+      Geometry section ended the day before the window and owes nothing. 104
+      enrolled on the window's first day, in Geometry, and owes GEO01. In Miami,
+      105 in grade 7 Social Studies owes SOC08 and 106 in grade 8 Social Studies
+      does not.
+    model: int_assessments__state_expected_tests
+    given:
+      - input: ref("int_assessments__state_scores")
+        rows:
+          - &course_score
+            _dbt_source_project: kippnewark
+            academic_year: 2025
+            assessment_type: state_nj_njsla
+            administration_period: Spring
+            module_code: ALG02
+            illuminate_subject_area: Mathematics
+            test_date: 2026-05-12
+            student_number: 900
+            is_proficient: true
+          - { <<: *course_score, module_code: GEO01 }
+          - {
+              <<: *course_score,
+              _dbt_source_project: kippmiami,
+              assessment_type: state_fl_eoc,
+              administration_period: PM3,
+              module_code: SOC08,
+              illuminate_subject_area: Civics,
+              test_date: 2026-05-14,
+            }
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - &course_stint
+            _dbt_source_project: kippnewark
+            region: Newark
+            student_number: 101
+            academic_year: 2025
+            grade_level: 10
+            entrydate: 2025-09-02
+            last_enrolled_date: 2026-06-15
+          - { <<: *course_stint, student_number: 102 }
+          - { <<: *course_stint, student_number: 103 }
+          - { <<: *course_stint, student_number: 104, entrydate: 2026-05-12 }
+          - {
+              <<: *course_stint,
+              _dbt_source_project: kippmiami,
+              region: Miami,
+              student_number: 105,
+              grade_level: 7,
+            }
+          - {
+              <<: *course_stint,
+              _dbt_source_project: kippmiami,
+              region: Miami,
+              student_number: 106,
+              grade_level: 8,
+            }
+      - input: ref("int_students__course_enrollments")
+        rows:
+          - &section
+            _dbt_source_project: kippnewark
+            students_student_number: 101
+            cc_academic_year: 2025
+            illuminate_subject_area: Algebra II
+            cc_dateenrolled: 2025-09-02
+            last_enrolled_date: 2026-06-15
+          - {
+              <<: *section,
+              students_student_number: 102,
+              illuminate_subject_area: Geometry Honors,
+            }
+          - {
+              <<: *section,
+              students_student_number: 103,
+              illuminate_subject_area: Geometry,
+              last_enrolled_date: 2026-05-11,
+            }
+          - {
+              <<: *section,
+              students_student_number: 104,
+              illuminate_subject_area: Geometry,
+              cc_dateenrolled: 2026-05-12,
+            }
+          - {
+              <<: *section,
+              _dbt_source_project: kippmiami,
+              students_student_number: 105,
+              illuminate_subject_area: Social Studies,
+            }
+          - {
+              <<: *section,
+              _dbt_source_project: kippmiami,
+              students_student_number: 106,
+              illuminate_subject_area: Social Studies,
+            }
+    expect:
+      rows:
+        - { student_number: 101, module_code: ALG02 }
+        - { student_number: 102, module_code: GEO01 }
+        - { student_number: 104, module_code: GEO01 }
+        - { student_number: 105, module_code: SOC08 }
