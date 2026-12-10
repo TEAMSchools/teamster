@@ -75,12 +75,8 @@ with
             ad.startdate as entrydate,
             ad.school_date as calendardate,
 
-            -- Carried through explicitly. Every downstream join keys on
-            -- `_dbt_source_project`, and `student_enrollment_key` hashes it,
-            -- so null-filling it through `full union all corresponding` breaks
-            -- the Miami joins and mis-hashes the key. The kipptaf passthrough
-            -- wrapper supplies both: `union_relations` adds
-            -- `_dbt_source_relation`, and `extract_source_project` adds
+            -- The kipptaf passthrough wrapper supplies both: `union_relations`
+            -- adds `_dbt_source_relation`, and `extract_source_project` adds
             -- `_dbt_source_project`.
             ad._dbt_source_relation,
             ad._dbt_source_project,
@@ -139,16 +135,59 @@ with
         where ad.academic_year >= 2026
     ),
 
-    -- `full union all corresponding` matches columns by NAME. A plain
-    -- `union all` matches by POSITION, and the two CTEs above list schoolid
-    -- in different positions, which would silently misalign columns.
     memberships as (
-        select *,
+        select
+            _dbt_source_relation,
+            studentid,
+            student_number,
+            schoolid,
+            entrydate,
+            calendardate,
+            fteid,
+            attendance_conversion_id,
+            grade_level,
+            ontrack,
+            offtrack,
+            student_track,
+            yearid,
+            week_start_monday,
+            week_end_sunday,
+            week_number_academic_year,
+            att_code,
+            attendancevalue,
+            potential_attendancevalue,
+            membershipvalue,
+            _dbt_source_project,
+            is_attendance_recorded,
+            is_focus_source,
         from powerschool_conformed
 
-        full union all corresponding
+        union all
 
-        select *,
+        select
+            _dbt_source_relation,
+            studentid,
+            student_number,
+            schoolid,
+            entrydate,
+            calendardate,
+            fteid,
+            attendance_conversion_id,
+            grade_level,
+            ontrack,
+            offtrack,
+            student_track,
+            yearid,
+            week_start_monday,
+            week_end_sunday,
+            week_number_academic_year,
+            att_code,
+            attendancevalue,
+            potential_attendancevalue,
+            membershipvalue,
+            _dbt_source_project,
+            is_attendance_recorded,
+            is_focus_source,
         from focus_conformed
     ),
 
