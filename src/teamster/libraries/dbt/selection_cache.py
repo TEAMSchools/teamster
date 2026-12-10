@@ -12,6 +12,7 @@ this module when dagster-io/dagster#34356 adds a selection cache to dagster-dbt.
 """
 
 import json
+import logging
 from collections.abc import Mapping
 from typing import Any
 
@@ -19,6 +20,8 @@ from dagster_dbt import DbtProject, asset_utils
 from dagster_dbt.utils import select_unique_ids as _select_unique_ids
 
 CACHE_FILE_NAME = "dagster_dbt_selections.json"
+
+logger = logging.getLogger(__name__)
 
 
 def cached_select_unique_ids(
@@ -58,6 +61,7 @@ def cached_select_unique_ids(
     if key in cache["selections"]:
         return set(cache["selections"][key])
 
+    logger.warning("dbt selection cache miss, running dbt list: %s", key)
     unique_ids = select_now()
     cache["selections"][key] = sorted(unique_ids)
 
