@@ -1,36 +1,4 @@
 with
-    -- grain projection, not dup-masking: 1 row per student, project, source and
-    -- canonical; the scaffold is 1 row per test part and every other column is
-    -- constant within the key. The section comes from the resolver, not the
-    -- parts, so parts sat in 2 sections still give 1 row. The administration
-    -- key reads academic_year_clean from the members model, never the
-    -- scaffold's copy (marts CLAUDE.md, hash-change discipline).
-    internal_tests as (
-        select distinct
-            sc.student_number,
-            sc._dbt_source_project,
-            sc.region,
-            sc.source,
-            sc.canonical_assessment_id,
-            sc.module_type,
-            sc.is_replacement,
-
-            a.module_code,
-            a.academic_year_clean,
-
-            c.administered_date,
-        from {{ ref("int_assessments__scaffold") }} as sc
-        inner join
-            {{ ref("int_assessments__assessments_members") }} as a
-            on sc.source = a.source
-            and sc.assessment_id = a.assessment_id
-        inner join
-            {{ ref("int_assessments__assessments_canonical") }} as c
-            on sc.source = c.source
-            and sc.canonical_assessment_id = c.canonical_assessment_id
-        where sc.is_internal_assessment
-    ),
-
     state_tests as (
         select
             student_number,
@@ -50,22 +18,34 @@ with
         from {{ ref("int_assessments__state_expected_tests") }}
     )
 
+-- The expected internal tests are the score anchors' internal rows: 1 per
+-- student and canonical test, replacements and undated tests excluded. The
+-- administration key reads module_code and academic_year_clean from the
+-- members model on the canonical id, as the scores fact does (marts
+-- CLAUDE.md, hash-change discipline).
 select
     'internal' as expectation_family,
 
-    it.student_number,
-    it._dbt_source_project,
-    it.region,
-    it.academic_year_clean as academic_year,
-    it.source as admin_source,
-    it.module_code as admin_module_code,
-    it.administered_date as admin_administered_date,
-    it.academic_year_clean as admin_academic_year,
-    it._dbt_source_project as admin_source_project,
+    s.student_number,
+    s._dbt_source_project,
+
+    {{ extract_region("s") }} as region,
+
+    a.academic_year_clean as academic_year,
+
+    s.source as admin_source,
+
+    a.module_code as admin_module_code,
+
+    c.administered_date as admin_administered_date,
+
+    a.academic_year_clean as admin_academic_year,
+
+    s._dbt_source_project as admin_source_project,
 
     cast(null as string) as admin_period,
 
-    it.canonical_assessment_id as admin_source_assessment_id,
+    s.canonical_assessment_id as admin_source_assessment_id,
 
     rs.section_enrollment_id,
     rs.section_enrollment_source_project,
@@ -74,16 +54,24 @@ select
     rs.enrollment_academic_year,
     rs.subject_area,
 
-    it.module_type,
-    it.is_replacement,
-from internal_tests as it
+    a.module_type,
+from {{ ref("int_assessments__score_anchors") }} as s
+inner join
+    {{ ref("int_assessments__assessments_members") }} as a
+    on s.source = a.source
+    and s.canonical_assessment_id = a.assessment_id
+inner join
+    {{ ref("int_assessments__assessments_canonical") }} as c
+    on s.source = c.source
+    and s.canonical_assessment_id = c.canonical_assessment_id
 left join
     {{ ref("int_assessments__resolved_section_enrollments") }} as rs
-    on it.student_number = rs.student_number
-    and it.source = rs.source
-    and it.canonical_assessment_id = rs.canonical_assessment_id
-    and it._dbt_source_project = rs._dbt_source_project
+    on s.student_number = rs.student_number
+    and s.source = rs.source
+    and s.canonical_assessment_id = rs.canonical_assessment_id
+    and s._dbt_source_project = rs._dbt_source_project
     and rs.source_type = 'internal'
+where s.source_type = 'internal'
 
 union all
 
@@ -115,8 +103,6 @@ select
     rs.subject_area,
 
     cast(null as string) as module_type,
-
-    false as is_replacement,
 from {{ ref("int_assessments__benchmark_expected_tests") }} as w
 left join
     {{ ref("int_assessments__resolved_section_enrollments") }} as rs
@@ -155,8 +141,6 @@ select
     rs.subject_area,
 
     cast(null as string) as module_type,
-
-    false as is_replacement,
 from state_tests as e
 -- the resolver keys state scores on the Illuminate subject, not module code
 left join

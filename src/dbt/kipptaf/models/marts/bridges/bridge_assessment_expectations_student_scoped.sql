@@ -35,9 +35,8 @@ with
             and u.powerschool_school_id = rt.school_id
             and u.region = rt.region
             and rt.type = 'RT'
-        -- rows with a section, other than replacements, live in the
-        -- enrollment-scoped bridge
-        where u.section_enrollment_id is null or u.is_replacement
+        -- rows with a section live in the enrollment-scoped bridge
+        where u.section_enrollment_id is null
     )
 
 select

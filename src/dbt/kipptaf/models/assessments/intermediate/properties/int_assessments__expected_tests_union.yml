@@ -2,12 +2,14 @@ models:
   - name: int_assessments__expected_tests_union
     description: >-
       Every assessment a student is expected to sit, across the 3 expectation
-      families. internal is the Illuminate and Apex tests in the assessment
-      scaffold, collapsed from parts to 1 row per student and canonical test.
-      dibels is each DIBELS benchmark window a student is expected in. state is
-      each state test administration a student owes, in the scores fact's state
-      scope, Florida in every year and New Jersey from 7 years before the
-      current academic year on.
+      families. internal is each Illuminate and Apex canonical test a student is
+      expected to sit, 1 row per student and canonical test, from the score
+      anchors: replacement sittings, which are tests a student took off their
+      grade rather than tests they were scheduled for, and tests with no
+      administered date are not expected. dibels is each DIBELS benchmark window
+      a student is expected in. state is each state test administration a
+      student owes, in the scores fact's state scope, Florida in every year and
+      New Jersey from 7 years before the current academic year on.
 
       One row per family, student, district and administration. The admin_
       columns are the 8 inputs of the assessment_administration_key macro in
@@ -35,14 +37,6 @@ models:
           config:
             severity: error
     columns:
-      - name: is_replacement
-        description: >-
-          Whether the internal test replaces the student's regular test for that
-          module; false for DIBELS and state.
-        data_tests:
-          - not_null:
-              config:
-                severity: error
       - name: expectation_family
         description: >-
           Which kind of expectation the row is, internal, dibels or state.
@@ -128,42 +122,29 @@ models:
           and state.
 
 unit_tests:
-  - name: test_internal_collapses_parts
+  - name: test_internal_reads_anchors
     description: >-
-      2 parts of 1 canonical internal test, sat in 2 different sections, give 1
-      row carrying the canonical's date and id and the resolver's section and
-      goal inputs.
+      An internal score anchor gives 1 row with the canonical's date, module
+      code and year, the resolver's section and goal inputs, and the region of
+      its district. A non-internal anchor gives no internal row.
     model: int_assessments__expected_tests_union
     given:
-      - input: ref("int_assessments__scaffold")
+      - input: ref("int_assessments__score_anchors")
         rows:
-          - &part
+          - &anchor
             student_number: 101
             _dbt_source_project: kippnewark
-            region: Newark
             source: illuminate
-            assessment_id: 1
             canonical_assessment_id: 10
-            cc_dcid: 500
-            cc_source_project: kippnewark
-            module_type: QA
-            administered_at: 2025-10-01
-            is_internal_assessment: true
-            is_replacement: false
-          - {
-              <<: *part,
-              assessment_id: 2,
-              administered_at: 2025-10-02,
-              cc_dcid: 501,
-            }
+            source_type: internal
+          - { <<: *anchor, source_type: iready }
       - input: ref("int_assessments__assessments_members")
         rows:
-          - &member
-            source: illuminate
-            assessment_id: 1
+          - source: illuminate
+            assessment_id: 10
             module_code: QA1
+            module_type: QA
             academic_year_clean: 2025
-          - { <<: *member, assessment_id: 2 }
       - input: ref("int_assessments__assessments_canonical")
         rows:
           - source: illuminate
@@ -190,6 +171,7 @@ unit_tests:
       rows:
         - expectation_family: internal
           student_number: 101
+          region: Newark
           admin_source: illuminate
           admin_module_code: QA1
           admin_administered_date: 2025-10-01
@@ -200,7 +182,6 @@ unit_tests:
           powerschool_school_id: 73252
           grade_level: 5
           module_type: QA
-          is_replacement: false
 
   - name: test_state_row_without_section
     description: >-
@@ -208,7 +189,7 @@ unit_tests:
       null section and the fact's state administration inputs.
     model: int_assessments__expected_tests_union
     given:
-      - input: ref("int_assessments__scaffold")
+      - input: ref("int_assessments__score_anchors")
         rows: []
       - input: ref("int_assessments__assessments_members")
         rows: []
@@ -244,7 +225,6 @@ unit_tests:
           admin_period: Spring
           admin_source_assessment_id: null
           section_enrollment_id: null
-          is_replacement: false
 
   - name: test_dibels_uses_resolver_section
     description: >-
@@ -253,7 +233,7 @@ unit_tests:
       rows give 1 expectation.
     model: int_assessments__expected_tests_union
     given:
-      - input: ref("int_assessments__scaffold")
+      - input: ref("int_assessments__score_anchors")
         rows: []
       - input: ref("int_assessments__assessments_members")
         rows: []
@@ -292,7 +272,6 @@ unit_tests:
           section_enrollment_id: 700
           section_enrollment_source_project: kippnewark
           grade_level: 1
-          is_replacement: false
 
   - name: test_state_scope_matches_scores_fact
     description: >-
@@ -304,7 +283,7 @@ unit_tests:
       vars:
         current_academic_year: 2026
     given:
-      - input: ref("int_assessments__scaffold")
+      - input: ref("int_assessments__score_anchors")
         rows: []
       - input: ref("int_assessments__assessments_members")
         rows: []

@@ -20,8 +20,8 @@ with
                 )
             }} as assessment_administration_key,
         from {{ ref("int_assessments__expected_tests_union") }}
-        -- replacements and rows with no section live in the student-scoped bridge
-        where section_enrollment_id is not null and not is_replacement
+        -- rows with no section live in the student-scoped bridge
+        where section_enrollment_id is not null
     )
 
 select
