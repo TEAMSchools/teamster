@@ -80,6 +80,10 @@ lint:
         - .claude/skills/zendesk-help-articles/references/design-system/**
       linters:
         - ALL
+    - paths:
+        - src/cube/validation/verdicts/**
+      linters:
+        - gitleaks
   definitions:
     - name: ruff
       commands:
