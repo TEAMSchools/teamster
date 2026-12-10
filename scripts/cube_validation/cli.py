@@ -35,6 +35,7 @@ from . import (
     answers,
     builder,
     compare,
+    decisions,
     describe,
     explain,
     find_field,
@@ -871,18 +872,21 @@ def _decide(
     run, run_json = results.latest_run(cfg, cache_root())
     saved = sort.checked_sort(run, run_json, cfg.decisions, path.parent)
 
-    decisions = answers.approved_decisions(
+    current = decisions.formula_current(cfg.comparisons, run.measure_fingerprints)
+    written = answers.approved_decisions(
         approved,
         saved,
         run.fingerprints,
         existing=cfg.decisions,
-        formula_cells={
-            d.comparison_id: d.matched_only
+        formulas={
+            d.comparison_id: decisions.formula_fingerprints(
+                d, current.get(d.comparison_id, {})
+            )
             for d in run.applied.open_cells
             if d.kind == "formula"
         },
     )
-    writes = [(path, d) for d in decisions]
+    writes = [(path, d) for d in written]
 
     def agree(rehearsed: ViewConfig) -> None:
         items = copy.deepcopy(saved.get("items", []))
@@ -894,7 +898,7 @@ def _decide(
 
     _write_or_say_nothing(write)
     had = {d.id for d in cfg.decisions}
-    for d in decisions:
+    for d in written:
         done = "re-approved" if d["id"] in had else "wrote"
         print(f"{path}: {done} {d['id']} ({d['call']})")
     _reapply_written([path], known=known)

@@ -25,8 +25,6 @@ from typing import Any
 from . import coverage, explain, pipeline, sort
 from .config import (
     CALLS,
-    FORMULA_CELLS,
-    MATCHED_ONLY,
     SEPARATED_DIGITS,
     TASK_REF,
     Decision,
@@ -1152,8 +1150,7 @@ def approved_decisions(
     loaded: dict,
     fingerprints: dict[str, dict[str, str]],
     existing: list[Decision] | tuple[Decision, ...] = (),
-    formula_cells: dict[str, int] | None = None,
-    formula_hashes: dict[str, str] | None = None,
+    formulas: dict[str, dict[str, str]] | None = None,
 ) -> list[dict]:
     """Turn an approved sort batch into decisions, in the file's key order.
 
@@ -1171,14 +1168,13 @@ def approved_decisions(
 
     Every other item takes its key fields from the sort item's `stub`,
     which holds its real values; a formula difference's is `formula: true`.
-    Either kind takes the comparison's `{cube, dashboard}` from the run's
-    fingerprints; a formula difference also records which cells it holds
-    (`fingerprints.formula_cells`, a digest of their refs salted with those
-    fingerprints) and, when there are any, how many the formula check filed
-    in it (`fingerprints.matched_only`), so a changed set of cells later
-    sends it to re-confirm (`decisions.apply`). A missing cut
-    or filter covers the view, so it takes neither a comparison nor
-    fingerprints. A cell set takes no decision.
+    Any other kind takes the comparison's `{cube, dashboard}` from the run's
+    fingerprints. A formula difference records instead what holds it by kind
+    of difference (`decisions.formula_fingerprints`, passed as `formulas`) and
+    no SQL fingerprint, so a changed formula or kind later sends it to
+    re-confirm (`decisions.apply`). A missing cut or filter covers the view,
+    so it takes neither a comparison nor fingerprints. A cell set takes no
+    decision.
 
     An entry naming a `comparison` in place of an `item` is a comparison
     decision (`_comparison_decision`): `deliberate` only, it closes every
@@ -1192,10 +1188,8 @@ def approved_decisions(
         loaded: The view's `sort.json`, marked by `sort.mark_decided`.
         fingerprints: The latest run's fingerprints per comparison id.
         existing: The file's decisions.
-        formula_cells: Per comparison, the cells the formula check filed in
-            the run's formula difference (`CellDiff.matched_only`).
-        formula_hashes: Per comparison, which cells the run's formula
-            difference holds (`decisions.formula_cells_hash`).
+        formulas: Per comparison, what a new formula decision records
+            (`decisions.formula_fingerprints`).
 
     Returns:
         The decisions to write: new ones, and the file's cause decisions
@@ -1291,17 +1285,15 @@ def approved_decisions(
             decision["call"], decision["reason"] = call, reason
             if task:
                 decision["task"] = task
-            if fp:
+            if stub.get("formula"):
+                if not (recorded := (formulas or {}).get(comparison)):
+                    raise AnswerError(
+                        f"{where}: the saved result of {comparison!r} records no "
+                        "formula for the measure; compare it again, then sort"
+                    )
+                decision["fingerprints"] = dict(recorded)
+            elif fp:
                 decision["fingerprints"] = fp
-            if stub.get("formula") and (n := (formula_cells or {}).get(comparison)):
-                decision["fingerprints"] = {**fp, MATCHED_ONLY: str(n)}
-            if stub.get("formula") and (
-                cells := (formula_hashes or {}).get(comparison)
-            ):
-                decision["fingerprints"] = {
-                    **decision.get("fingerprints", fp),
-                    FORMULA_CELLS: cells,
-                }
             out.append(decision)
             continue
 

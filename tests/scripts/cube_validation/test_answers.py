@@ -723,6 +723,13 @@ SORTED = {
     ]
 }  # fmt: skip
 FPS = {"ada": {"cube": "c1", "dashboard": "d1"}}
+FORMULAS = {"ada": {"kinds": "all_rows_matched", "measure": "m1", "sheet": "s1"}}
+FORMULA_ENTRY = {
+    "id": "f",
+    "call": "domain_owner",
+    "reason": "r",
+    "item": "ada:formula",
+}
 
 
 def test_approved_decisions_take_the_stub_and_the_run_fingerprints():
@@ -733,43 +740,29 @@ def test_approved_decisions_take_the_stub_and_the_run_fingerprints():
          "item": "ada:formula"},
     ]  # fmt: skip
 
-    team, formula = approved_decisions(approved, SORTED, FPS)
+    team, formula = approved_decisions(approved, SORTED, FPS, formulas=FORMULAS)
 
     assert team == {"id": "team", "missing_cut": "Team", "call": "deliberate",
                     "reason": "r2"}  # fmt: skip
     assert formula == {"id": "formula", "comparison": "ada", "formula": True,
                        "call": "domain_owner", "reason": "r3",
-                       "fingerprints": FPS["ada"]}  # fmt: skip
+                       "fingerprints": FORMULAS["ada"]}  # fmt: skip
 
 
-def test_a_formula_decision_records_the_cells_the_check_filed():
-    entry = {"id": "f", "call": "domain_owner", "reason": "r", "item": "ada:formula"}
+def test_a_formula_decision_records_its_kind_and_formulas_and_no_sql():
+    (f,) = approved_decisions([FORMULA_ENTRY], SORTED, FPS, formulas=FORMULAS)
 
-    (filed,) = approved_decisions([entry], SORTED, FPS, formula_cells={"ada": 3})
-    (none,) = approved_decisions([entry], SORTED, FPS, formula_cells={"ada": 0})
-
-    assert filed["fingerprints"] == {**FPS["ada"], "matched_only": "3"}
-    # None filed reads as 0 with the key left out, as before the count existed.
-    assert none["fingerprints"] == FPS["ada"]
+    assert f == {"id": "f", "comparison": "ada", "formula": True,
+                 "call": "domain_owner", "reason": "r",
+                 "fingerprints": FORMULAS["ada"]}  # fmt: skip
 
 
-def test_a_formula_decision_records_which_cells_it_covers():
-    entry = {"id": "f", "call": "domain_owner", "reason": "r", "item": "ada:formula"}
-    digest = "ab" * 32
-
-    (f,) = approved_decisions(
-        [entry], SORTED, FPS, formula_cells={"ada": 3},
-        formula_hashes={"ada": digest, "other": "cd" * 32},
-    )  # fmt: skip
-    (team,) = approved_decisions(
-        [{"id": "t", "call": "deliberate", "reason": "r", "item": "cut:Team"}],
-        SORTED, FPS, formula_hashes={"ada": digest},
-    )  # fmt: skip
-
-    assert f["fingerprints"] == {
-        **FPS["ada"], "matched_only": "3", "formula_cells": digest,
-    }  # fmt: skip
-    assert "fingerprints" not in team
+def test_a_formula_decision_from_a_result_with_no_measure_fingerprint_refuses():
+    with pytest.raises(
+        AnswerError,
+        match="'ada' records no formula for the measure; compare it again, then sort",
+    ):
+        approved_decisions([FORMULA_ENTRY], SORTED, FPS, formulas={"ada": {}})
 
 
 def test_a_cell_set_takes_no_decision():
