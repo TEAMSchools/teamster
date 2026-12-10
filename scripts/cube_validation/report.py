@@ -1113,7 +1113,9 @@ def owner_questions(
             questions[key].setdefault("asks", []).append((run.key, ask))
             questions[key]["head"] = _cause_head(ask)
         # Only a `formula` decision quiets cells: a formula difference.
-        for decisions, diffs in _by_reason(run.applied.quiet_cells):
+        for decisions, diffs in _by_reason(
+            [(d, c) for d, c in run.applied.quiet_cells if not d.answer]
+        ):
             add(
                 run.key,
                 "formula",

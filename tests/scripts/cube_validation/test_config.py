@@ -827,6 +827,18 @@ def test_a_formula_decision_loads(tmp_path):
     assert d.fingerprints == {"cube": "abc", "dashboard": "def"} and d.group == {}
 
 
+def test_only_a_cause_or_formula_decision_takes_an_answer(tmp_path):
+    group = EXAMPLE.replace('    task: ""\n', '    task: ""\n    answer: fix_cube\n')
+    formula = EXAMPLE + FORMULA_DECISION.replace(
+        "    call: domain_owner\n", "    call: domain_owner\n    answer: domain_owner\n"
+    )
+
+    with pytest.raises(ConfigError, match=r"answer.*cause or formula decision"):
+        load_view_config(_write(tmp_path, group))
+    (*_, d) = load_view_config(_write(tmp_path, formula)).decisions
+    assert (d.formula, d.answer) == (True, "domain_owner")
+
+
 def test_a_formula_decision_needs_a_comparison(tmp_path):
     text = EXAMPLE + FORMULA_DECISION.replace("    comparison: ada-y1-region\n", "")
     with pytest.raises(ConfigError, match=r"comparison: is required"):
@@ -1383,13 +1395,6 @@ def test_cause_decision_shape_is_checked(tmp_path, old, new, match):
     text = EXAMPLE + CAUSE_DECISION.replace(old, new)
 
     with pytest.raises(ConfigError, match=match):
-        load_view_config(_write(tmp_path, text))
-
-
-def test_only_a_cause_decision_takes_an_answer(tmp_path):
-    text = EXAMPLE.replace('    task: ""\n', '    task: ""\n    answer: fix_cube\n')
-
-    with pytest.raises(ConfigError, match=r"answer.*cause decision"):
         load_view_config(_write(tmp_path, text))
 
 

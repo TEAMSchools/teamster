@@ -1045,6 +1045,20 @@ def _owner(entry: dict, where: str) -> bool:
     return owner
 
 
+def answered(decision: dict, call: str, reason: str, task: str) -> dict:
+    """The file's decision with the owner's call and reason written in.
+
+    `task` is set when not empty. A cause or formula decision also takes
+    `answer`, so `ask-owner` asks it no more; no other kind does.
+    """
+    out = {**decision, "call": call, "reason": reason}
+    if task:
+        out["task"] = task
+    if out.get("cause") or out.get("formula"):
+        out["answer"] = call
+    return out
+
+
 def _file_cause(d: Decision) -> dict:
     """A cause decision from the file as the dict `write_decision` takes."""
     out: dict = {

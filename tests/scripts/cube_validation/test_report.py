@@ -1783,3 +1783,22 @@ def test_one_file_on_a_view_shows_no_key():
         "`c2` in `v`",
     ]
     assert "- c1 in v: 2026-10-24 06:00 to 2026-10-24 06:05 UTC" in moments
+
+
+def test_an_answered_formula_decision_is_asked_no_more():
+    asked = _formula("f1", "enrollment", "which formula?")
+    done = dataclasses.replace(
+        _formula("f2", "ada", "which formula?"), answer="domain_owner"
+    )
+    run = _run(
+        applied=Applied(
+            quiet_cells=[
+                (asked, _formula_diff("enrollment", 12)),
+                (done, _formula_diff("ada", 12)),
+            ]
+        )
+    )
+
+    (q,) = report.owner_questions([run])
+
+    assert [d.id for _, d in q["decisions"]] == ["f1"]

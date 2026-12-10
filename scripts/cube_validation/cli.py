@@ -963,15 +963,10 @@ def _record_answers(
     for c in changes:
         path = Path(c.path)
         raw = yaml.safe_load(path.read_text())["decisions"]
-        decision = dict(next(d for d in raw if d.get("id") == c.decision))
-        decision.update(call=c.call[1], reason=c.reason[1])
-        if c.task[1]:
-            decision["task"] = c.task[1]
-        if decision.get("cause"):
-            # Answered: `ask-owner` asks it no more, and it is never
-            # re-approved on a changed explanation.
-            decision["answer"] = c.call[1]
-        writes.append((path, decision))
+        decision = next(d for d in raw if d.get("id") == c.decision)
+        writes.append(
+            (path, answers.answered(decision, c.call[1], c.reason[1], c.task[1]))
+        )
     if not writes:
         print("Nothing to write; every answer is already recorded.")
         return 0

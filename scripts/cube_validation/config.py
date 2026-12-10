@@ -263,8 +263,9 @@ class Decision:
     # the kinds of difference the run shows are among `fingerprints.kinds` and
     # the measure's and the sheet's formulas and `definitions:` are as recorded.
     formula: bool = False
-    # The call the owner answered a cause decision with; set by
-    # `record-answers`, so `ask-owner` asks it no more.
+    # Who made the call the decision holds now: the owner, when set. Written by
+    # `record-answers` and a relaying `decide` entry; `ask-owner` asks it no
+    # more. No rule reads it to decide whether a decision holds.
     answer: str = ""
     # Covers every row group of its comparison no `group` decision closes,
     # explained or not, in place of `group`; never cells. Only `deliberate`,
@@ -815,8 +816,8 @@ def _decision(
                 FORMULA_CELLS, "must be a sha256 hex digest; `decide` writes it"
             )
     answer = reader.get("answer", str, default="")
-    if answer and not cause:
-        reader.fail("answer", "belongs to a cause decision")
+    if answer and not (cause or formula):
+        reader.fail("answer", "belongs to a cause or formula decision")
     if answer and answer not in CALLS:
         reader.fail("answer", f"must be one of {', '.join(CALLS)}; got {answer!r}")
     return Decision(

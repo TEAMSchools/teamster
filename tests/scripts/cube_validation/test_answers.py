@@ -12,6 +12,7 @@ from cube_validation.answers import (
     AnswerError,
     HandCheck,
     _covers,
+    answered,
     approved_decisions,
     cell_causes,
     example_cell,
@@ -1779,3 +1780,16 @@ def test_a_question_reads_its_comparison_s_own_moment():
     assert questions[0]["moment"]["job_id"] == "j0"
     assert questions[0]["expires"] == (earlier.start + timedelta(days=7)).isoformat()
     assert check.expires == earlier.start + timedelta(days=7)
+
+
+def test_an_owner_s_answer_marks_a_cause_or_formula_decision():
+    formula = {"id": "f", "comparison": "ada", "formula": True, "call": "domain_owner",
+               "reason": "which?", "fingerprints": FORMULAS["ada"]}  # fmt: skip
+    gap = {"id": "g", "missing_cut": "Team", "call": "domain_owner", "reason": "?"}
+
+    assert answered(formula, "fix_dashboard", "Cube is right", "#7") == {
+        **formula, "call": "fix_dashboard", "reason": "Cube is right", "task": "#7",
+        "answer": "fix_dashboard"}  # fmt: skip
+    assert answered(gap, "deliberate", "fine", "") == {
+        **gap, "call": "deliberate", "reason": "fine"}  # fmt: skip
+    assert formula["call"] == "domain_owner"
