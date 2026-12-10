@@ -19,6 +19,7 @@ models:
       same way are ignored in the join, so their probes keep only the base
       file's aimline fields.
     config:
+      enabled: false
       materialized: table
     data_tests:
       - dbt_utils.unique_combination_of_columns:

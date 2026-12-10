@@ -142,7 +142,7 @@ models:
           meta:
             contains_pii: true
 
-      - name: resident_district_code
+      - name: resident_district
         data_type: string
         description: >-
           New Jersey district of residence code of the stint. Unknown when the

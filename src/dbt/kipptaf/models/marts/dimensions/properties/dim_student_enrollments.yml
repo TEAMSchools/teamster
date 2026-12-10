@@ -120,12 +120,15 @@ models:
           on the student's primary enrollment stint per academic year; null on
           additional same-year stints (multi-stint students).
 
-      - name: resident_district_code
+      - name: resident_district
         data_type: string
         description: >-
           The New Jersey district of residence for this stint. A graduate
           placeholder row carries the student's current code instead. Unknown
           when the SIS has no code, and always Unknown for Miami.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_latest_enrollment
         data_type: boolean
@@ -184,42 +187,42 @@ unit_tests:
         - academic_year: 2022
           grade_level: 8
           last_enrolled_date_key: 2023-06-29
-          resident_district_code: D1
+          resident_district: D1
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: true
         - academic_year: 2026
           grade_level: 12
           last_enrolled_date_key: 2027-06-14
-          resident_district_code: Unknown
+          resident_district: Unknown
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
         - academic_year: 2027
           grade_level: 99
           last_enrolled_date_key: null
-          resident_district_code: Unknown
+          resident_district: Unknown
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: false
         - academic_year: 2025
           grade_level: 6
           last_enrolled_date_key: 2026-06-29
-          resident_district_code: Unknown
+          resident_district: Unknown
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: true
         - academic_year: 2026
           grade_level: 5
           last_enrolled_date_key: 2027-06-29
-          resident_district_code: Unknown
+          resident_district: Unknown
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false
         - academic_year: 2025
           grade_level: 7
           last_enrolled_date_key: 2026-06-29
-          resident_district_code: Unknown
+          resident_district: Unknown
           is_latest_enrollment: false
           is_latest_middle_school_enrollment: false
         - academic_year: 2025
           grade_level: 3
           last_enrolled_date_key: 2026-06-30
-          resident_district_code: Unknown
+          resident_district: Unknown
           is_latest_enrollment: true
           is_latest_middle_school_enrollment: false

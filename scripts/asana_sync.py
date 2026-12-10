@@ -36,8 +36,9 @@ Each run:
   2. Ticks a row done when it is live in Cube: every Cube member its notes name is on a public view on main, and
      no blocker on the row is open. With --members <path>, "on a public view" is read from the members.json the
      validator's `members` command writes from production /v1/meta, and no view or cube file is read; a missing or unreadable
-     file, one with no view member, or one `members` wrote from any Cube but production stops the run before any
-     change. Validation does not gate done. A row blocks only on the stage or addition that
+     file, one with no view member, or one `members` wrote from any Cube but production or a local one it started
+     from main's `src/cube` (`--local-main`) stops the run before any change, as does a local one once
+     `src/cube` has changed on origin/main. Validation does not gate done. A row blocks only on the stage or addition that
      builds its own member: a cut belongs on its dimension row, so the report lists rows whose members are on main
      but a blocker is open. Every other done row is unticked, with the reason in the report. Each row under a
      work issue that is not live is listed under "Not live yet under a work issue" with the members it misses.
@@ -63,6 +64,8 @@ The report also lists each untagged task under a PR task that is not a work item
 off the status page.
 """
 
+import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -93,9 +96,17 @@ OLD_TAGS = [
     "unvalidated",
 ]
 # The host of production Cube Cloud's REST URL. `--members` reads only a members.json the validator's `members`
-# command wrote against it; a file from a local Cube would tick rows that are not live. Rerun `members` against
-# production to refresh the file.
+# command wrote against it, or from a local Cube serving main's `src/cube` while that tree is still origin/main's;
+# any other local Cube would tick rows that are not live. A test holds this equal to the validator's copy.
 PRODUCTION_CUBE_HOST = "safe-hollsopple.gcp-us-central1.cubecloudapp.dev"
+# What the Cube server never reads under src/cube, so `--members`' check ignores it: a copy of the validator's
+# `local_main.UNSERVED_DIRS`/`UNSERVED_NAMES`, and `main_cube_tree` of its `served_tree`; a test holds them equal.
+CUBE_DIR = "src/cube"
+UNSERVED_DIRS = ("validation/", "mcp/")
+UNSERVED_NAMES = ("*.test.js", "*.live.js", "*.md")
+# UNSERVED_NAMES leave out nothing under it: Cube compiles its .js, .yml, .yaml, .jinja and .py files at any depth,
+# and every other file there counts too, failing closed.
+MODEL_DIR = "model/"
 # Where the validator commits each validation file's verdicts, `<key>.json` (scripts/cube_validation/verdicts.py),
 # read on origin/main.
 VERDICTS_PATH = "src/cube/validation/verdicts"
@@ -315,14 +326,60 @@ def members_named(notes):
     }
 
 
-def shipped_from_members(path):
+def served_fingerprint(listing):
+    """The sha1 of the mode, object id and path of each file the Cube server reads in `listing`, the output of
+    `git ls-tree -r -z --full-tree <commit> -- src/cube/`, one line each, sorted; empty when it holds none."""
+    lines = []
+    for record in listing.split("\0"):
+        if not record:
+            continue
+        meta, path = record.split("\t", 1)
+        mode, _, oid = meta.split(" ")
+        inner = path.removeprefix(f"{CUBE_DIR}/")
+        name = inner.rsplit("/", 1)[-1]
+        if (
+            path.startswith(f"{CUBE_DIR}/")
+            and not inner.startswith(UNSERVED_DIRS)
+            and (
+                inner.startswith(MODEL_DIR)
+                or not any(fnmatch.fnmatchcase(name, p) for p in UNSERVED_NAMES)
+            )
+        ):
+            lines.append(f"{mode} {oid} {path}")
+    if not lines:
+        return ""
+    return hashlib.sha1(
+        "\n".join(sorted(lines)).encode(), usedforsecurity=False
+    ).hexdigest()
+
+
+def main_cube_tree():
+    """The fingerprint of what the Cube server reads in origin/main's `src/cube`, as the validator records it in
+    `cube_source.tree`; exits with the git error when it cannot be read."""
+    return served_fingerprint(
+        git(
+            "ls-tree",
+            "-r",
+            "-z",
+            "--full-tree",
+            "origin/main",
+            "--",
+            f"{CUBE_DIR}/",
+            check=True,
+        )
+    )
+
+
+def shipped_from_members(path, *, main_tree=None):
     """(member names on views in production, every Cube member part), from the validator's members.json.
 
     Counts what the origin/main read counts. A `prefix: true` join lists only `<view>.<cube>_<member>`, and notes
     may name the cube's own `<cube>.<member>`, so that counts too when the cube's entries list it. A measure Cube
     could not compile sits under `skipped`, not `members`; on a view it is still shipped.
     Exits naming the file when it is missing, unreadable or lists no view member: an empty set would untick every
-    done row. Exits too unless its `cube_host` is PRODUCTION_CUBE_HOST: a local Cube's members are not live.
+    done row. Exits too unless its `cube_host` is PRODUCTION_CUBE_HOST, or it is from a local Cube the validator started
+    from main's Cube source (`cube_source`) and that source's tree is still `main_tree()`, origin/main's
+    `src/cube`; any other local Cube's members are not live. `main_tree` is called only for a non-production file.
     """
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -341,14 +398,23 @@ def shipped_from_members(path):
     if not host:
         sys.exit(
             f"Members file {path} records no Cube host, so it may not be production's: "
-            "rerun `members` against production Cube. Stopping before any change."
-        )
-    if host != PRODUCTION_CUBE_HOST:
-        sys.exit(
-            f"Members file {path} was written from Cube at {host}, not production "
-            f"({PRODUCTION_CUBE_HOST}): rerun `members` against production Cube. "
+            "rerun `members` against production Cube, or with --local-main. "
             "Stopping before any change."
         )
+    if host != PRODUCTION_CUBE_HOST:
+        source = data.get("cube_source")
+        if not (isinstance(source, dict) and main_tree):
+            sys.exit(
+                f"Members file {path} was written from Cube at {host}, not production "
+                f"({PRODUCTION_CUBE_HOST}): rerun `members` against production Cube, "
+                "or with --local-main. Stopping before any change."
+            )
+        if source.get("tree") != main_tree():
+            sys.exit(
+                f"Members file {path} was written from a local Cube serving main, but "
+                "src/cube changed on origin/main since: rerun `members` with --local-main. "
+                "Stopping before any change."
+            )
     if not views:
         sys.exit(
             f"Members file {path} lists no view members: stopping before any change."
@@ -707,7 +773,7 @@ def main(argv):
     # ------------------------------------------------------------ shipped Cube members on main, or in production with --members
     if members_path:
         WHERE = "in production"
-        on_views, known = shipped_from_members(members_path)
+        on_views, known = shipped_from_members(members_path, main_tree=main_cube_tree)
         shipped.update(on_views)
         cube_members.update(known)
         print(

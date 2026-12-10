@@ -1,3 +1,4 @@
+import builtins
 import time
 
 from dagster import ConfigurableResource, InitResourceContext
@@ -107,7 +108,7 @@ class ZendeskResource(ConfigurableResource):
     def delete(self, resource: str, id: str | int | None = None, **kwargs) -> Response:
         return self._request("DELETE", resource, id, **kwargs)
 
-    def list(self, resource: str, **kwargs) -> list[dict]:
+    def list(self, resource: str, **kwargs) -> builtins.list[dict]:
         params = {"page[size]": self.page_size} | kwargs.get("params", {})
 
         all_data = []

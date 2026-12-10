@@ -15,7 +15,7 @@ select
     e.grade_level,
     e.entry_date_key as entry_date,
     e.last_enrolled_date_key as exit_date,
-    e.resident_district_code,
+    e.resident_district,
 
     s.is_self_contained,
     s.special_education_code,

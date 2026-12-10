@@ -51,6 +51,16 @@ cubes:
         type: boolean
         public: true
 
+      - name: is_enrolled
+        description: >-
+          Whether the student was enrolled at this school on this day. False on
+          the rows after the student's exit, which carry no attendance and a
+          membership_value of zero. Filter this to true on any count of rows or
+          students that should cover enrolled days only.
+        sql: is_enrolled
+        type: boolean
+        public: true
+
       - name: attendance_date
         description: >-
           This day's calendar date, read from the fact rather than through the
@@ -214,7 +224,8 @@ cubes:
           record, not calendar days, so it differs from a count over the 90
           calendar days before a date; a day on the record with no recorded
           attendance still takes one of the 91 places. Accumulates per student
-          per year and does not reset when the student changes schools.
+          per year and does not reset when the student changes schools. Null
+          after exit.
 
           Carried across break days and gated on n_membership_days_ytd exactly
           like is_truant, so the count and the flag resolve on the same rows.
@@ -258,9 +269,10 @@ cubes:
     measures:
       - name: count_students
         description: >-
-          Distinct students enrolled in the queried slice, by entry and exit
-          dates, whether or not their attendance has been recorded. This is the
-          enrollment headcount.
+          Distinct students enrolled on the days in the queried slice, by entry
+          and exit dates, whether or not their attendance has been recorded.
+          Counts only days the student was enrolled, never the rows after exit.
+          This is the enrollment headcount.
 
           Leave the date open for an ever-enrolled count over a range; pin
           attendance_date to a single date for a point-in-time headcount as of
@@ -276,6 +288,8 @@ cubes:
         sql: "{student_school_enrollments.student_key}"
         type: count_distinct
         public: true
+        filters:
+          - sql: "{CUBE}.is_enrolled"
 
       - name: count_students_measured
         description: >-

@@ -2,18 +2,20 @@ views:
   - name: student_assessment_goals_view
     description: >-
       DIBELS Benchmark goals, as the number of students needed At or Above
-      Benchmark. One row per Benchmark window, school or region, grade level,
-      student group and goal type. School goals carry the school's location
-      members; region goals carry region_name.
+      Benchmark. One row per Benchmark window, school and grade level, carrying
+      the school's goal and its region's goal for All Students, students with an
+      IEP and multilingual learners.
 
     cubes:
       - join_path: student_assessment_goal_counts
         includes:
-          - sum_students_needed
-          - goal_level
-          - student_group
+          - sum_school_students_needed
+          - sum_school_students_needed_iep
+          - sum_school_students_needed_mll
+          - sum_region_students_needed
+          - sum_region_students_needed_iep
+          - sum_region_students_needed_mll
           - grade_level
-          - goal_type
 
       - join_path: student_assessment_goal_counts.student_assessment_administrations
         includes:
@@ -31,33 +33,33 @@ views:
           - location_name
           - abbreviation
 
-      - join_path: student_assessment_goal_counts.regions
+      - join_path: student_assessment_goal_counts.locations.regions
         includes:
           - region_name
 
     meta:
       ai_context: >-
-        region_name is set on region goals only. For the school goals in a
-        region, filter goal_level to school and list the region's schools by
-        abbreviation. Results come from student_assessment_scores_view
+        School and region goals sit on the same rows: a region's goal is read
+        through its schools and counted once per region, so a viewer sees the
+        region goal for each region they can see a school in. Never add school
+        goals to region goals. The IEP and MLL members stay blank until the goal
+        sheet fills them. Results come from student_assessment_scores_view
         (assessment_type dibels, response_type overall): count_students is
         students tested and count_proficient is students At or Above Benchmark.
         Match on academic_year, abbreviation and grade_level. The gap pairs the
         goal with results from its administration_period, when it was set:
-        (sum_students_needed - count_proficient) x 1.5, the 1.5 being Teaching
-        and Learning's planning pad. A goal set in one window is met when the
-        next window's results reach it: BOY goals are for MOY, MOY goals for
-        EOY. For a region goal, group results by region_name; never add up
-        school goals. Every viewer sees every region goal, but results only for
-        the schools they can access, so a school-scoped viewer cannot get a
-        region's gap; say so rather than computing it from their own schools.
+        (sum_school_students_needed - count_proficient) x 1.5, the 1.5 being
+        Teaching and Learning's planning pad. A goal set in one window is met
+        when the next window's results reach it: BOY goals are for MOY, MOY
+        goals for EOY. For a region's gap, group results and
+        sum_region_students_needed by region_name. Results cover only the
+        schools the viewer can access, so a viewer who cannot see every school
+        in a region cannot get that region's gap; say so rather than computing
+        it from their own schools.
       folders:
         - name: Goal
           members:
-            - goal_level
-            - student_group
             - grade_level
-            - goal_type
         - name: Assessment
           members:
             - title
@@ -71,18 +73,14 @@ views:
             - region_name
 
     access_policy:
-      # A school goal is visible to viewers of that school, like the student
-      # views' location scoping. A region goal is a published target, not a
-      # student record, so every student-group viewer sees every region's goal.
+      # Location scoping, as on the student views. Region goals ride on school
+      # rows, so a viewer sees a region's goal through any school of theirs in
+      # it.
       - group: student
         member_level:
           includes: "*"
         row_level:
           filters:
-            - or:
-                - member: abbreviation
-                  operator: equals
-                  values: "{ securityContext.allowed_student_abbreviations }"
-                - member: goal_level
-                  operator: equals
-                  values: [region]
+            - member: abbreviation
+              operator: equals
+              values: "{ securityContext.allowed_student_abbreviations }"

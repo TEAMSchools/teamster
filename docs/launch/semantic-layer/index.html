@@ -42,7 +42,8 @@
         --good: #1f7a1f;
         --warn: #9a5b00;
         /* Readiness scale: one hue, darker = closer to done. */
-        --s-ready: #001e62;
+        --s-validated: #001e62;
+        --s-ready: #4263b8;
         --s-cube_work: #9fb3e6;
         --s-data_work: #d3ddf6;
         --s-unknown: #b6c0cf;
@@ -327,6 +328,9 @@
       .bar span {
         display: block;
         height: 100%;
+      }
+      .sw-validated {
+        background: var(--s-validated);
       }
       .sw-ready {
         background: var(--s-ready);
@@ -947,8 +951,10 @@
           <ol class="flow-steps" id="flow-steps"></ol>
         </div>
         <p class="flow-note">
-          Progress is tracked per domain. <b>Verified</b> = Cube matches every
-          dashboard in the domain.
+          Progress is tracked per domain. <b>Verified</b> = Cube is validated
+          against every dashboard in the domain. A <b>validated</b> metric
+          passed the check against its dashboard: where its number differs, the
+          difference is explained.
         </p>
       </div>
       <div class="kpis" id="kpis"></div>
@@ -1127,6 +1133,7 @@
 
       function render(DATA) {
         const STATUS = {
+          validated: "Ready and validated",
           ready: "Ready in Cube",
           cube_work: "Needs Cube work",
           data_work: "Needs data work first",
@@ -1134,7 +1141,21 @@
           unknown: "Status unclear",
           tableau_only: "Stays in Tableau",
         };
-        const ORDER = ["ready", "cube_work", "data_work", "unset", "unknown"];
+        const ORDER = [
+          "validated",
+          "ready",
+          "cube_work",
+          "data_work",
+          "unset",
+          "unknown",
+        ];
+        // A ready metric carrying the Asana sync's `validated` tag shows as
+        // validated. A dimension never does: the validator checks a metric's
+        // numbers, and a dimension passes only by cutting a metric that did.
+        const stateOf = (it, isDim) =>
+          !isDim && it.status === "ready" && it.validated === true
+            ? "validated"
+            : it.status;
         const PHASES = {
           0: "Governance",
           1: "Domain delivery",
@@ -1197,19 +1218,17 @@
             : "";
 
         // ── Derived numbers ──────────────────────────────────────────
-        function tally(items) {
+        function tally(items, isDim) {
           const c = {};
           ORDER.forEach((k) => (c[k] = 0));
-          let total = 0,
-            matches = 0;
+          let total = 0;
           items.forEach((it) => {
             if (it.status === "tableau_only") return;
-            c[it.status] = (c[it.status] || 0) + 1;
+            const k = stateOf(it, isDim);
+            c[k] = (c[k] || 0) + 1;
             total++;
-            // an older data.js has no `validated` field: that counts as no
-            if (it.validated === true) matches++;
           });
-          return { c, total, ready: c.ready, matches };
+          return { c, total, ready: c.ready + c.validated };
         }
         // steps follow STEPS: Building in Cube, Verified, Security
         // review, Pilot run, Launched.
@@ -1238,12 +1257,12 @@
             )
             .join("");
           const rows = shown.map((k) => `${STATUS[k]}|${t.c[k]}`).join(";");
-          return `<div class="bar" tabindex="0" data-tip="${esc(kind)}" data-rows="${esc(rows)}" aria-label="${t.ready} of ${t.total} ${kind} ready">${segs}</div>`;
+          return `<div class="bar" tabindex="0" data-tip="${esc(kind)}" data-rows="${esc(rows)}" aria-label="${t.ready} of ${t.total} ${kind} ready${t.c.validated ? `, ${t.c.validated} validated` : ""}">${segs}</div>`;
         }
         function countText(t, noun) {
           if (!t.total)
             return `<span class="count muted">No ${noun} listed</span>`;
-          return `<span class="count"><b>${t.ready}</b> of ${t.total} ${noun}</span><span class="count muted">Matches the dashboard: ${t.matches} of ${t.total}</span>`;
+          return `<span class="count"><b>${t.ready}</b> of ${t.total} ${noun}</span>`;
         }
         // The domain's 5 steps with due dates, across the domain header row.
         function domainStage(dom) {
@@ -1266,9 +1285,9 @@
         function grouped(items, isDim) {
           return (
             [...ORDER, "tableau_only"]
-              .filter((k) => items.some((i) => i.status === k))
+              .filter((k) => items.some((i) => stateOf(i, isDim) === k))
               .map((k) => {
-                const these = items.filter((i) => i.status === k);
+                const these = items.filter((i) => stateOf(i, isDim) === k);
                 const list = these
                   .map(
                     (i) =>
@@ -1289,7 +1308,7 @@
         }
         function row(d, hint) {
           const m = tally(d.measures),
-            dm = tally(d.dimensions);
+            dm = tally(d.dimensions, true);
           const cols = 4;
           return `<tr class="dash">
             <td><button class="name-btn" aria-expanded="false" aria-controls="det-${esc(d.gid)}"><span class="chev">▶</span><span>${esc(d.name)}</span></button>${hint ? `<span class="match-hint">${esc(hint)}</span>` : ""}</td>
@@ -1310,7 +1329,7 @@
         function renderKpis() {
           const ds = DATA.dashboards;
           const m = tally(uniq(ds.flatMap((d) => d.measures)));
-          const dm = tally(uniq(ds.flatMap((d) => d.dimensions)));
+          const dm = tally(uniq(ds.flatMap((d) => d.dimensions)), true);
           const keys = DOMAINS.map((dom) => stageInfo(dom).key);
           const launched = keys.filter((k) => k === "launched").length;
           const verified =
@@ -1331,12 +1350,10 @@
               <div class="kpi-foot">${launched} launched · ${started} in progress · ${DOMAINS.length - verified - started} not started</div></div>
             <div class="kpi"><span class="eyebrow">Metrics ready in Cube</span>
               <div class="kpi-value">${m.ready} <small>of ${m.total}</small></div>
-              ${bar(m, "metrics")}<div class="kpi-foot">A number a dashboard calculates, like attendance rate or % proficient. Counted once, however many dashboards use it.</div>
-              <div class="kpi-foot">Matches the dashboard: ${m.matches} of ${m.total}</div></div>
+              ${bar(m, "metrics")}<div class="kpi-foot">A number a dashboard calculates, like attendance rate or % proficient. Counted once, however many dashboards use it.</div></div>
             <div class="kpi"><span class="eyebrow">Dimensions ready in Cube</span>
               <div class="kpi-value">${dm.ready} <small>of ${dm.total}</small></div>
-              ${bar(dm, "dimensions")}<div class="kpi-foot">What you filter or slice a metric by, like school or grade level. Counted once, however many dashboards use it.</div>
-              <div class="kpi-foot">Matches the dashboard: ${dm.matches} of ${dm.total}</div></div>
+              ${bar(dm, "dimensions")}<div class="kpi-foot">What you filter or slice a metric by, like school or grade level. Counted once, however many dashboards use it.</div></div>
             <div class="kpi"><span class="eyebrow">Next milestone</span>
               ${next ? `<div class="kpi-ms">${esc(msName(next))}</div><div class="kpi-foot">Due ${fmtDate(next.due)}</div>` : `<div class="kpi-ms muted">None scheduled</div>`}
               <div class="kpi-foot">${unsched} open milestones have no due date yet</div></div>`;
@@ -1380,7 +1397,7 @@
             if (!rows.length) return;
             shown += rows.length;
             const m = tally(uniq(all.flatMap((d) => d.measures)));
-            html += `<tr class="domain"><th colspan="4">${esc(dom)}<span class="dom-sum">${all.length} dashboard${all.length > 1 ? "s" : ""} · ${m.ready} of ${m.total} metrics ready · ${m.matches} of ${m.total} match the dashboard</span>${rec ? domainStage(rec) : ""}</th></tr>`;
+            html += `<tr class="domain"><th colspan="4">${esc(dom)}<span class="dom-sum">${all.length} dashboard${all.length > 1 ? "s" : ""} · ${m.ready} of ${m.total} metrics ready</span>${rec ? domainStage(rec) : ""}</th></tr>`;
             html += rows.map(({ d, mh }) => row(d, mh.hint)).join("");
           });
           $("#dash-body").innerHTML = html;
@@ -1616,6 +1633,7 @@
             minute: "2-digit",
           });
         $("#legend").innerHTML = [
+          "validated",
           "ready",
           "cube_work",
           "data_work",
@@ -1626,7 +1644,7 @@
           .join("");
         const STEP_NOTE = {
           "Building in Cube": "1+ metric on a Cube view",
-          Verified: "Cube matches its dashboards",
+          Verified: "Validated against its dashboards",
           Launched: "Staff use it through Claude",
         };
         $("#flow-steps").innerHTML = STEPS.map((s, i) => {

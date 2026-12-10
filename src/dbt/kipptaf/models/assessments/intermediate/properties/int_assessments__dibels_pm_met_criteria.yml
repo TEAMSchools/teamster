@@ -27,6 +27,8 @@ models:
       network-wide for every K-8 round from SY26-27, so the OR path applies to
       history only. Scaffold rows (`pm_goal_include` non-null) and students who
       are not probe-eligible are excluded before any of this.
+    config:
+      enabled: false
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

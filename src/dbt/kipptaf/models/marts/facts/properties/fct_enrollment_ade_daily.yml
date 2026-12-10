@@ -64,8 +64,8 @@ models:
         description: >-
           Surrogate key of the 10 grain columns: academic_year, date_key,
           location_key, grade_level, is_self_contained, special_education_code,
-          is_ell, meal_eligibility, is_out_of_district and
-          resident_district_code. Primary key.
+          is_ell, meal_eligibility, is_out_of_district and resident_district.
+          Primary key.
         constraints:
           - type: primary_key
             warn_unsupported: false
@@ -147,7 +147,7 @@ models:
           for the year. Not the same as living outside the district. These rows
           stay in the totals and carry no enrollment target.
 
-      - name: resident_district_code
+      - name: resident_district
         data_type: string
         description: >-
           New Jersey district of residence code of the stints. Unknown when the
@@ -283,7 +283,7 @@ unit_tests:
             date '2026-09-09' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district_code
+            'D1' as resident_district
           union all
           select
             'stint-b', 'student-b', 'loc-nwk', date '2026-09-09',
@@ -432,7 +432,7 @@ unit_tests:
             date '2026-09-10' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district_code
+            'D1' as resident_district
           union all
           select
             'stint-d', 'student-d', 'loc-cmd', date '2026-09-08',
@@ -578,7 +578,7 @@ unit_tests:
             date '2026-09-08' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district_code
+            'D1' as resident_district
           union all
           select
             'stint-nwk-2', 'student-nwk-2', 'loc-nwk', date '2026-09-08',
@@ -761,7 +761,7 @@ unit_tests:
             cast(null as date) as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district_code
+            'D1' as resident_district
           union all
           select
             'stint-pat', 'student-pat', 'loc-pat', date '2026-09-08',
@@ -895,7 +895,7 @@ unit_tests:
             date '2026-09-09' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district_code
+            'D1' as resident_district
           union all
           select
             'stint-s-2', 'student-s', 'loc-cmd', date '2026-09-14',
@@ -1108,7 +1108,7 @@ unit_tests:
             date '2026-09-08' as last_enrolled_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district_code
+            'D1' as resident_district
           union all
           select
             'stint-s-b', 'student-s', 'loc-b', date '2026-09-10',

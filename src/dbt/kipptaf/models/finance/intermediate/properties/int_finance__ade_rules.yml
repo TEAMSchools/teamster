@@ -32,11 +32,6 @@ models:
         description: >-
           Whether finance has confirmed the rounding rule. `pending` means the
           rule is a placeholder until finance decides.
-      - name: status_as_of_rule
-        data_type: string
-        description: >-
-          Which enrollment status a student's day is counted under. `latest`
-          uses the student's most recent status.
       - name: self_contained_handling
         data_type: string
         description: >-
@@ -54,3 +49,23 @@ models:
         data_type: string
         description: >-
           Free text shown in the dashboard's definitions.
+
+unit_tests:
+  - name: test_int_finance__ade_rules_drops_duplicated_region_year
+    model: int_finance__ade_rules
+    given:
+      - input: ref('stg_google_sheets__finance__ade_rules')
+        format: sql
+        rows: |
+          select 'Camden' as region, 2024 as academic_year, 'none' as rounding_rule, 'pending' as rounding_status, 'broken_out' as self_contained_handling, date '2024-10-01' as full_year_credit_date, 'a' as notes
+          union all
+          select 'Camden', 2024, 'none', 'pending', 'rolled_in', date '2024-10-15', 'b'
+          union all
+          select 'Newark', 2024, 'nearest_tenth', 'confirmed', 'rolled_in', cast(null as date), cast(null as string)
+    expect:
+      rows:
+        - region: Newark
+          academic_year: 2024
+          self_contained_handling: rolled_in
+          full_year_credit_date: null
+          notes: null

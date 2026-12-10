@@ -101,6 +101,25 @@ must not replace another's between commands.
    `uv run --project <worktree> pytest tests/test_zz_cube_validation_<dashboard>.py -s --tb=short`.
    Then delete the file.
 
+**Without Cube Cloud**, add `--local-main` to `members`, `compare`, `sort`,
+`explain` or `find-field` (not `rebuild-sheet`, which never talks to Cube). It
+fetches origin main, refuses unless the main checkout's
+`src/cube/package-lock.json` matches main's and its `node_modules` was installed
+from it (the fix is `npm ci` there, the user's call), exports `origin/main`'s
+`src/cube` into a new folder in the validator cache, execs that checkout's own
+`node_modules/.bin/cubejs-server` (never `npx`) on a free port with login checks
+on and no inherited `CUBEJS_*` setting, and stops it and deletes the folder when
+the command ends or is sent SIGTERM or SIGHUP. Use `--local-main` on `sort` too:
+a `sort` of a `--local-main` run against any other Cube refuses and writes
+nothing. After `main`'s `src/cube` changes, `compare --local-main` records the
+new tree even with nothing to compare. Leave `CUBE_REST_URL` out of the runner;
+`CUBE_API_SECRET` is not needed. BigQuery auth is the machine's Application
+Default Credentials. The runner still goes through the pytest secrets fixture,
+for Tableau. Spend is priced and capped as usual; rollups are never built, so a
+query Cube would answer from a pre-aggregation is refused. Never kill another
+session's Cube server: yours has its own port. It does not check that Cube Cloud
+deployed the commit (a follow-up to #6701).
+
 `ask-owner`, `decide`, `reapply`, `record-answers`, `read-sheet` and `describe`
 need no credentials: run them from the checkout that holds the validation files
 with `uv run python -m scripts.cube_validation <command> ...`. Exit 0 is done, 1
@@ -384,26 +403,33 @@ every command of the check) for each `also_facts` table read in production.
    it with the decisions. It holds member names, roles, comparison ids, decision
    call names and fixed reason codes only. It is written only from a production
    run: the run's fact and `also_facts` equal the file's own, the file's fact is
-   in the production marts dataset, and the run was against production Cube. A
-   dev build (`--fact-dataset`, `--keep-also-fact`, a local Cube) neither writes
-   it nor marks it stale. A run saved before verdict files existed does not
-   record `also_facts`, so a file whose last run predates them needs a fresh
-   production `compare` and `sort` before its verdicts can be written. A
-   production `compare` marks the file stale, a later write clears that, and a
-   refused write marks it stale; a stale file fails all its members, and the
-   refusal on stderr says so. A comparison passes when every difference is
-   settled by `deliberate` or `fix_dashboard`; it fails on an unsettled
-   difference, `fix_cube`, `fix_source`, an unanswered `domain_owner`, or a cell
-   the formula check could not compare, except a cell where no rows both sides
-   hold (it passes once its row groups are settled). The rewrite differs, a join
-   fans out and rows bypass `rows` need a code or config change; every other
-   reason clears on `compare` or `sort` again, or on a higher `--max-usd` when a
-   cost cap stopped it. A comparison's measure(s) and its `rows.values` columns
-   take its outcome: a member fails if any comparison covering it fails, and
-   passes when every one passes. Dimensions and filters pass only through a
-   passing comparison and otherwise have no verdict, never a fail. A member in
-   both roles fails if its measure role fails. The Asana sync reads the file
-   from `origin/main`, so a verdict counts once it merges.
+   in the production marts dataset, and the run was against production Cube or a
+   `--local-main` run whose recorded `cube_source.tree` equals `origin/main`'s
+   (the fingerprint of the `src/cube` files the server may read; a fetch runs at
+   write time; otherwise the reason is printed and verdicts stay as they are).
+   The `sort` must have run on the same Cube as the compare (`sorted_on` in
+   `sort.json`; a `--local-main` sort of main's current tree also serves a
+   production run), or every writer leaves the verdicts as they are and names
+   the Cube. A dev build (`--fact-dataset`, `--keep-also-fact`) or a
+   hand-started local Cube (one not started by `--local-main`) neither writes it
+   nor marks it stale. A run saved before verdict files existed does not record
+   `also_facts`, so a file whose last run predates them needs a fresh production
+   `compare` and `sort` before its verdicts can be written. A production
+   `compare` marks the file stale, a later write clears that, and a refused
+   write marks it stale; a stale file fails all its members, and the refusal on
+   stderr says so. A comparison passes when every difference is settled by
+   `deliberate` or `fix_dashboard`; it fails on an unsettled difference,
+   `fix_cube`, `fix_source`, an unanswered `domain_owner`, or a cell the formula
+   check could not compare, except a cell where no rows both sides hold (it
+   passes once its row groups are settled). The rewrite differs, a join fans out
+   and rows bypass `rows` need a code or config change; every other reason
+   clears on `compare` or `sort` again, or on a higher `--max-usd` when a cost
+   cap stopped it. A comparison's measure(s) and its `rows.values` columns take
+   its outcome: a member fails if any comparison covering it fails, and passes
+   when every one passes. Dimensions and filters pass only through a passing
+   comparison and otherwise have no verdict, never a fail. A member in both
+   roles fails if its measure role fails. The Asana sync reads the file from
+   `origin/main`, so a verdict counts once it merges.
 
    Nothing goes to the owner as a question without a cause explained row by row.
    A row group reaches `cause` only through a stored explanation (below),
@@ -867,19 +893,19 @@ every command of the check) for each `also_facts` table read in production.
    `sort` that view and render again before posting. The footnote promises that
    identifiers of students and staff are hidden, which holds only if no reason
    or definition names a person: read them first. Show the draft to the analyst,
-   then post it with `mcp__github__issue_write` as a new issue for each wave's
-   questions, a sub-issue of that wave's issue (`parent_issue_number`;
-   cube-builder _Plan_ opens the wave issues under the validate issue), titled
-   `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`, using the repo's
-   issue template, with `Refs #<validate>` in its body. Run cube-builder's
-   _Sweep_ for the validate task before the run starts and after it posts. Then
-   write `task: "#<issue>"` into each decision stderr lists; filling in a task
-   needs no new `compare`. As more items settle, render `ask-owner` again and
-   update the issue body. Tell the analyst the owner answers in their own Claude
-   Code session by saying "walk me through issue #N" (the
-   `cube-validation-answers` skill). When that session reports the pinned SQL
-   expired, `compare --all`, `sort`, render `ask-owner` again, and update the
-   issue body.
+   then post it with `mcp__github__issue_write` as a new issue for each run's
+   questions, a sub-issue (`parent_issue_number`) of its wave's issue, or of the
+   validate issue when the dashboard has no waves (cube-builder _Plan_ step 3),
+   titled `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`, using the
+   repo's issue template, with `Refs #<validate>` in its body. Run
+   cube-builder's _Sweep_ for the validate task before the run starts and after
+   it posts. Then write `task: "#<issue>"` into each decision stderr lists;
+   filling in a task needs no new `compare`. As more items settle, render
+   `ask-owner` again and update the issue body. Tell the analyst the owner
+   answers in their own Claude Code session by saying "walk me through issue #N"
+   (the `cube-validation-answers` skill). When that session reports the pinned
+   SQL expired, `compare --all`, `sort`, render `ask-owner` again, and update
+   the issue body.
 9. On "pick up the answers on #N", read only the comment the analyst names; if
    they name none, ask which, never take the latest. Save its body to a file in
    the session scratchpad and show the analyst its author's login. Check its
@@ -892,11 +918,12 @@ every command of the check) for each `also_facts` table read in production.
    whole comment (stdout ends `Nothing written.`; the reason is on stderr): tell
    the analyst why and ask the owner for a corrected comment; never edit the
    saved body to make it pass. An owner review issue closes when its answers are
-   recorded, and its wave issue closes with it. A wave issue with no owner
-   questions closes once every comparison in it passes or is settled by a
-   decision. The validate issue closes when every wave issue is closed: every
-   question has a decision, every fix has its issue, PR or Asana task, and
-   nothing is left with the analyst.
+   recorded. A wave issue closes once every comparison in it passes or is
+   settled by a decision and its owner reviews are closed; wave 2 runs in groups
+   as their blockers close, so it can hold several owner reviews. The validate
+   issue closes when every wave issue is closed, or, with no waves, when every
+   comparison passes or is settled: every question has a decision, every fix has
+   its issue, PR or Asana task, and nothing is left with the analyst.
 10. Tell Cube's users why a number differs on purpose. Run `describe <files>`
     (no credentials, writes nothing): per measure, every `deliberate` decision
     (the analyst's, or an owner's answer) as what differs and its reason, and a

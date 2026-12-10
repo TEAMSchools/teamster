@@ -161,6 +161,37 @@ with
         from dibels_out_of_scope
     ),
 
+    -- one anchor per expected PM round, across both methods: the latest probe
+    -- date in the round, else the round's last day
+    dibels_pm_expected as (
+        select
+            student_number,
+            academic_year,
+            expected_round_label as administration_period,
+            _dbt_source_project,
+
+            coalesce(max(client_date), max(expected_end_date)) as anchor_date,
+        from {{ ref("int_assessments__dibels_pm_expected") }}
+        group by
+            student_number, academic_year, expected_round_label, _dbt_source_project
+    ),
+
+    dibels_pm_scores as (
+        select
+            e.student_number,
+            e.academic_year,
+            e.administration_period,
+            e._dbt_source_project,
+            e.anchor_date,
+
+            coalesce(x.illuminate_subject_area, 'DIBELS') as subject_area,
+        from dibels_pm_expected as e
+        left join
+            {{ ref("stg_google_sheets__assessments__vendor_subject_crosswalk") }} as x
+            on x.source_system = 'amplify'
+            and x.raw_subject = 'DIBELS'
+    ),
+
     scores as (
         select
             student_number,
@@ -218,6 +249,23 @@ with
 
             'dibels' as source_type,
         from dibels_scores
+
+        union all
+
+        select
+            student_number,
+
+            cast(null as string) as `source`,
+            cast(null as int64) as canonical_assessment_id,
+
+            academic_year,
+            administration_period,
+            subject_area,
+            _dbt_source_project,
+            anchor_date,
+
+            'dibels_pm' as source_type,
+        from dibels_pm_scores
     ),
 
     scores_keyed as (

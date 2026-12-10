@@ -1,3 +1,4 @@
+import builtins
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -133,7 +134,7 @@ class FinalsiteResource(ConfigurableResource):
     def get(self, path: str, id: str | None = None, **kwargs) -> Response:
         return self._request(method="GET", path=path, id=id, **kwargs)
 
-    def list(self, path: str, **kwargs) -> list[dict]:
+    def list(self, path: str, **kwargs) -> builtins.list[dict]:
         params = kwargs.get("params", {})
 
         all_data = []

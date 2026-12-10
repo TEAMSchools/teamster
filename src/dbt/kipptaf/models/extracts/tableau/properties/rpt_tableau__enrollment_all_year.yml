@@ -105,7 +105,7 @@ models:
           out-of-district placement for the year. Not the same as living outside
           the district.
 
-      - name: resident_district_code
+      - name: resident_district
         data_type: string
         description: >-
           New Jersey district of residence code of the latest stint in the
@@ -147,7 +147,7 @@ unit_tests:
             date '2026-09-08' as entry_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district_code
+            'D1' as resident_district
           union all
           select
             'stint-s1-l2', 'student-1', 'loc-2', date '2026-11-02', 2026, 5,
@@ -246,7 +246,7 @@ unit_tests:
             date '2026-09-08' as entry_date_key,
             2026 as academic_year,
             5 as grade_level,
-            'D1' as resident_district_code
+            'D1' as resident_district
           union all
           select
             'stint-s1-b', 'student-1', 'loc-2', date '2026-11-02', 2026, 5,

@@ -13,7 +13,7 @@ with
             e.location_key,
             e.academic_year,
             e.grade_level,
-            e.resident_district_code,
+            e.resident_district,
 
             s.is_self_contained,
             s.special_education_code,
@@ -64,7 +64,7 @@ with
             ss.is_ell,
             ss.meal_eligibility,
             ss.is_out_of_district,
-            ss.resident_district_code,
+            ss.resident_district,
             ss.student_key,
 
             aggregation_level,
@@ -105,7 +105,7 @@ with
             is_ell,
             meal_eligibility,
             is_out_of_district,
-            resident_district_code,
+            resident_district,
             student_key,
         from level_stints
         where rn_level = 1
@@ -123,7 +123,7 @@ with
             is_ell,
             meal_eligibility,
             is_out_of_district,
-            resident_district_code,
+            resident_district,
 
             count(student_key) as n_students,
         from level_students
@@ -138,7 +138,7 @@ with
             is_ell,
             meal_eligibility,
             is_out_of_district,
-            resident_district_code
+            resident_district
     )
 
 select
@@ -152,7 +152,7 @@ select
     is_ell,
     meal_eligibility,
     is_out_of_district,
-    resident_district_code,
+    resident_district,
     n_students,
 
     {{
@@ -168,7 +168,7 @@ select
                 "is_ell",
                 "meal_eligibility",
                 "is_out_of_district",
-                "resident_district_code",
+                "resident_district",
             ]
         )
     }} as enrollment_all_year_key,

@@ -79,7 +79,7 @@ models:
           Whether the stints are special education out-of-district placements
           for the year. Not the same as living outside the district.
 
-      - name: resident_district_code
+      - name: resident_district
         data_type: string
         description: >-
           New Jersey district of residence code of the stints. Unknown when the

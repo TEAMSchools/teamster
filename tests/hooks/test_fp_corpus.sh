@@ -85,6 +85,14 @@ check_output "dbt accepted_values test name with short upper codes" clean \
 check_output "GitHub blob URL for a spec branch" clean mcp__github__issue_read \
 	"Spec: https://github.com/TEAMSchools/teamster/blob/cbini/fix/claude-attendance-interventions-snapshot-fanout/docs/superpowers/specs/2026-09-17-attendance-interventions-snapshot-fanout-design.md"
 
+# dbt Cloud get_job_run_details: artifact_s3_path and run_steps[].log_path are
+# Hive-partitioned S3 object keys whose opaque account id defeats the separator
+# test. Synthetic ids, built from parts so this source holds no 120-char run.
+s3_acct="account=act_2Xk9QpLmN4vRt7YbWc3HsJdFgZa/project=211862/env=70403104014899"
+s3_run="run=0f3a9c2e-7b1d-4e8a-9c6f-2d5b8e1a7c40"
+check_output "dbt Cloud run artifact and step log S3 keys" clean mcp__dbt__get_job_run_details \
+	"{\"artifact_s3_path\": \"prod-us-c1/dbtcloudruns/run-artifacts/v1/${s3_acct}/user=serviceaccts/date=2026-12-09/${s3_run}/artifacts/target\", \"log_path\": \"prod-us-c1/dbtcloudruns/stdout/run_step/v1/${s3_acct}/date=2026-12-09/${s3_run}/run_step=7e21b4c9-3a5f-4d08-b6e2-91c4f0a8d357/logs.txt\"}"
+
 # A 1Password reference names a vault; the bare scheme, or a template whose
 # vault is a placeholder, names nothing (tests/conftest.py, tests/CLAUDE.md).
 scheme="op:""//"
@@ -99,5 +107,13 @@ check_output "Asana task URL with gids" clean mcp__asana__get_task \
 	"https://app.asana.com/0/1200000000000001/1200000000000002"
 check_output "ratio then a git sha" clean "merged 1/2 files; head at 0123456789abcdef0123456789abcdef01234567"
 check_output "md5 digest after a key" clean "md5:0123456789abcdef0123456789abcdef"
+
+# A Cloud Logging long-running-operation name is one run of 120+ chars, mixed
+# case from collection names (workloadIdentityPools), with segments over 15 chars.
+gcp_op="projects/123456789012/locations/global/workloadIdentityPools/cube-pool/providers/cube-cloud/operations/bigarkmm4lmameeyrotioaq000000000"
+check_output "GCP workload identity provider operation name" clean mcp__gcp-observability__list_log_entries \
+	"{\"response\": {\"name\": \"${gcp_op}\"}}"
+check_output "GCP operation name after an API host" clean mcp__gcp-observability__list_log_entries \
+	"https://iam.googleapis.com/v1/${gcp_op}"
 
 print_summary "FP corpus"

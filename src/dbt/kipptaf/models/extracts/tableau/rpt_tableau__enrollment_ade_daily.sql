@@ -10,7 +10,7 @@ select
     f.is_ell,
     f.meal_eligibility,
     f.is_out_of_district,
-    f.resident_district_code,
+    f.resident_district,
     f.is_target_self_contained,
     f.next_school_date,
     f.built_timestamp,

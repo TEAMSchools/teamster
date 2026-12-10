@@ -40,7 +40,7 @@ with
             se.last_enrolled_date_key,
             se.academic_year,
             se.grade_level,
-            se.resident_district_code,
+            se.resident_district,
 
             dl.region_key,
         from {{ ref("dim_student_enrollments") }} as se
@@ -60,7 +60,7 @@ with
             ss.entry_date_key,
             ss.academic_year,
             ss.grade_level,
-            ss.resident_district_code,
+            ss.resident_district,
             ss.region_key,
 
             ses.is_self_contained,
@@ -112,7 +112,7 @@ with
             st.academic_year,
             st.grade_level,
             st.is_out_of_district,
-            st.resident_district_code,
+            st.resident_district,
             st.is_self_contained,
             st.special_education_code,
             st.is_ell,
@@ -225,7 +225,7 @@ select
                 "is_ell",
                 "meal_eligibility",
                 "is_out_of_district",
-                "resident_district_code",
+                "resident_district",
             ]
         )
     }} as enrollment_ade_daily_key,
@@ -239,7 +239,7 @@ select
     is_ell,
     meal_eligibility,
     is_out_of_district,
-    resident_district_code,
+    resident_district,
     is_target_self_contained,
     rounding_rule,
     next_school_date,
@@ -268,7 +268,7 @@ group by
     is_ell,
     meal_eligibility,
     is_out_of_district,
-    resident_district_code,
+    resident_district,
     is_target_self_contained,
     rounding_rule,
     next_school_date
