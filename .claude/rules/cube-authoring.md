@@ -427,8 +427,10 @@ daily view's ADA, so it must not reuse the name.
 
 **Point-in-time enrollment headcount is a pinned date on
 `student_attendance_enrollment_daily_view`.** The fact carries a row for every
-enrolled calendar day, break days included, so any date resolves — no anchor
-flag, and none available. Pin `attendance_date`, not `dates_date_day` (see the
+enrolled calendar day, break days included, and for the days after exit until
+the student's next stint in the region, so any date resolves — no anchor flag,
+and none available. `count_students` filters `is_enrolled`; a new student count
+on this cube must too. Pin `attendance_date`, not `dates_date_day` (see the
 partition-pruning rule above).
 
 **Nested-aggregate and rank multi-stage measures are viable on both attendance

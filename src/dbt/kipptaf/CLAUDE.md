@@ -210,8 +210,11 @@ or not their attendance has been recorded; rates divide by
 `count_students_measured` instead. There are no anchor measures and no anchor
 columns — pin `dates_date_day` to a date for a point-in-time figure, leave it
 open for ever-enrolled over a range. `fct_student_attendance_enrollment_daily`
-carries a row for every calendar day inside a stint, break days included, so any
-date resolves for every school.
+carries a row for every calendar day inside a stint, break days included, and
+for the days after it ends until the student's next stint in the region, so any
+date resolves for every school. Post-exit rows have `is_enrolled` false, and the
+`count_students` measure filters to `is_enrolled`; any other headcount over the
+fact must too.
 
 **Each stint's day window is clamped to its school's academic year, and that
 clamp is load-bearing.** PowerSchool rolls NJ stints over on 1 July while Focus
