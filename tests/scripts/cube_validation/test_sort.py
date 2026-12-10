@@ -860,6 +860,37 @@ def _cause_decision(
                     **kw)  # fmt: skip
 
 
+def test_a_stale_cause_decision_s_line_names_the_owner_s_answer(tmp_path):
+    run = _fp_run(_groups("Newark"))
+    (key,) = open_items(run)
+    item = _item(key, _explanation_file(tmp_path), ("cube", NO_SECTION, 30))
+    d = _cause_decision("a", NO_SECTION, call="fix_dashboard", explanation="old",
+                        task="#7", answer="fix_dashboard")  # fmt: skip
+
+    mark_decided(run, [item], [d], note=True)
+
+    assert item["decided"] is False
+    assert item["evidence"][0] == (
+        "decision a: the explanation changed since the decision; re-approve; "
+        "it holds the owner's answer (fix_dashboard)"
+    )
+
+
+def test_a_cause_decision_decides_its_item_through_changed_sql(tmp_path):
+    run = _fp_run(_groups("Newark"))
+    run.fingerprints = {"enrollment": {"cube": "c2", "dashboard": "d2"}}
+    (key,) = open_items(run)
+    explanation = _explanation_file(tmp_path)
+    item = _item(key, explanation, ("cube", NO_SECTION, 30))
+    d = _cause_decision("a", NO_SECTION, explanation=explanation["fingerprint"])
+
+    mark_decided(run, [item], [d], note=True)
+
+    assert item["decided"] is True
+    assert item["decisions"] == {f"cube: {NO_SECTION}": "a"}
+    assert item["evidence"] == ["proof line"]
+
+
 def test_a_split_group_stays_undecided_until_both_causes_are_decided(tmp_path):
     run = _fp_run(_groups("Newark"))
     (key,) = open_items(run)
@@ -928,18 +959,17 @@ def test_a_changed_explanation_file_re_opens_the_decision(tmp_path):
     )
 
 
-def test_a_cause_decision_on_other_sql_does_not_decide(tmp_path):
+def test_a_cause_decision_on_another_explanation_does_not_decide(tmp_path):
     run = _fp_run(_groups("Newark"))
     (key,) = open_items(run)
     explanation = _explanation_file(tmp_path)
-    stale = _cause_decision("a", NO_SECTION, explanation=explanation["fingerprint"],
-                            fps={"cube": "old"})  # fmt: skip
+    stale = _cause_decision("a", NO_SECTION, explanation="old")
     item = _item(key, explanation, ("cube", NO_SECTION, 30))
 
     mark_decided(run, [item], [stale], note=True)
 
     assert item["decided"] is False
-    assert "SQL changed since the decision" in item["evidence"][0]
+    assert "explanation changed since the decision" in item["evidence"][0]
 
 
 def _group_decision(call, fps=FPS):
@@ -1549,3 +1579,248 @@ def test_a_filter_gap_looks_up_its_candidates_once(monkeypatch):
 
     assert s.candidates == ("v_region",)
     assert calls == ["Region"]
+
+
+def test_a_run_saved_before_measure_fingerprints_and_reasons_still_loads():
+    # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+    from cube_validation import results
+
+    run = _run()
+    run.measure_fingerprints = {"enrollment": "m1"}
+    run.applied.reconfirm_why = {"d1": "the SQL changed"}
+
+    data = json.loads(results._run_json(run))
+    again = results._run_from_json(data)
+    del data["measure_fingerprints"], data["applied"]["reconfirm_why"]
+    old = results._run_from_json(data)
+
+    assert again.measure_fingerprints == {"enrollment": "m1"}
+    assert again.applied.reconfirm_why == {"d1": "the SQL changed"}
+    assert old.measure_fingerprints == {} and old.applied.reconfirm_why == {}
+
+
+# --- a cause decision no row carries ---------------------------------------------
+
+import dataclasses  # noqa: E402
+
+
+def _naming(ran, **causes):
+    """`ran` with an explanation whose bucket map is `causes` (`bucket=(side, label)`)."""
+    return dataclasses.replace(
+        ran, explanation=dataclasses.replace(ran.explanation, causes=causes)
+    )
+
+
+def _no_rows(recorded, run, *, raw=None, closed=(), current=("enrollment",),
+             complete=True, items=()):  # fmt: skip
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+    from cube_validation.sort import no_row_causes
+
+    if raw is None:
+        # C1 gives every row; C2 names `LATE` and gives none.
+        raw = [_naming(_ran_over(run)[1], C1=("cube", NO_SECTION),
+                       C2=("dashboard", LATE))]  # fmt: skip
+    return no_row_causes(recorded, list(items), list(closed), raw,
+                         set(current), complete=complete)  # fmt: skip
+
+
+def test_a_cause_no_row_carries_is_listed_only_when_the_sort_can_know(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+    from cube_validation.sort import no_row_lines
+
+    run = _fp_run(_groups("Newark"))
+    carried = _cause_decision("a", NO_SECTION, explanation="p1")
+    gone = _cause_decision("b", LATE, side="dashboard", call="fix_cube",
+                           explanation="p1", task="#6401")  # fmt: skip
+    bare = _cause_decision("c", "never explained")
+    recorded = [carried, gone, bare]
+    _, failed = _ran_over(run)
+    failed = dataclasses.replace(failed, found=None, why="saved rows gone")
+    closed = [{"comparison": "enrollment", "closed": True,
+               "cause": [{"side": "dashboard", "label": LATE, "n_rows": 5}]}]  # fmt: skip
+    (key,) = open_items(run)
+    open_item = _item(key, None, ("dashboard", LATE, 5))
+    elsewhere = [{**open_item, "comparison": "attendance"}]
+    unnamed = _naming(_ran_over(run)[1], C1=("cube", NO_SECTION))
+
+    assert _no_rows(recorded, run) == [gone]
+    assert _no_rows(recorded, run, complete=False) == []
+    assert _no_rows(recorded, run, current=()) == []
+    assert _no_rows(recorded, run, raw=[failed]) == []
+    assert _no_rows(recorded, run, closed=closed) == []
+    assert _no_rows(recorded, run, items=[open_item]) == []
+    # The same cause carried on another comparison does not carry this one's.
+    assert _no_rows(recorded, run, items=elsewhere) == [gone]
+    # No run names the cause (an unreadable file, a skipped sibling): the rows
+    # are unexplained, not gone.
+    assert _no_rows(recorded, run, raw=[unnamed]) == []
+    assert _no_rows(recorded, run, raw=[]) == []
+    assert no_row_lines([gone]) == [
+        "No longer needed (no rows carry this cause):",
+        f"- b (enrollment, dashboard cause `{LATE}`, fix_cube)",
+        "    task #6401; if the fix shipped, delete this decision",
+    ]
+    assert no_row_lines([]) == []
+
+
+def _rows_cfg():
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+    from cube_validation.config import RowSpec
+
+    cmp = Comparison(id="enrollment", measure="student_count",
+                     dims=[ColumnPair("Grade", "grade_level")],
+                     rows=RowSpec(grain=[ColumnPair("student", "lea")], values=[]))  # fmt: skip
+    return ViewConfig(view="enrollment", fact="d.t", comparisons=[cmp])
+
+
+def _stored(directory, text):
+    path = explain.explanation_path(directory, "enrollment", "dashboard_only")
+    path.write_text(text)
+
+
+def test_an_empty_bucket_s_causes_come_from_a_readable_explanation(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+    from cube_validation.sort import cause_key
+
+    late = ("enrollment", cause_key("dashboard", LATE))
+    _stored(tmp_path, explain.compose({"C2": ("dashboard", LATE)}, "SELECT 1"))
+    elsewhere = _fp_run(_groups("Newark", bucket="cube_only"))
+    closed = _fp_run([])
+    closed.applied.quiet = [(_group_decision("fix_cube"), _groups("Newark")[0])]
+
+    assert explain.empty_bucket_causes(_rows_cfg(), elsewhere, tmp_path) == {late}
+    # A closed group holds rows in the bucket.
+    assert explain.empty_bucket_causes(_rows_cfg(), closed, tmp_path) == set()
+    _stored(tmp_path, "-- reproduce\n" + explain.compose({"C2": ("dashboard", LATE)},
+                                                         "SELECT 1"))  # fmt: skip
+    assert explain.empty_bucket_causes(_rows_cfg(), elsewhere, tmp_path) == set()
+
+
+def test_a_cause_whose_bucket_emptied_is_listed_and_its_count_dropped(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+    from cube_validation.sort import count_lines, no_row_causes, saved_counts
+
+    _stored(tmp_path, explain.compose({"C2": ("dashboard", LATE)}, "SELECT 1"))
+    # The comparison now matches: no group, so `run_stored` builds no run.
+    empty = explain.empty_bucket_causes(_rows_cfg(), _fp_run([]), tmp_path)
+    gone = _cause_decision("b", LATE, side="dashboard", call="fix_cube",
+                           explanation="p1")  # fmt: skip
+    before = {"causes": {"b": 40}, "formulas": {}}
+
+    found = no_row_causes([gone], [], [], [], {"enrollment"}, complete=True,
+                          empty=empty)  # fmt: skip
+    counts = saved_counts({"causes": {}, "formulas": {}}, before, [gone],
+                          {d.id for d in found}, {"enrollment"}, complete=True)  # fmt: skip
+
+    assert found == [gone]
+    assert count_lines(counts, before, [gone]) == [
+        "Counts moved since the last sort:",
+        f"- b (enrollment, dashboard cause `{LATE}`): no rows, was 40",
+    ]
+
+
+def test_a_cause_label_matches_through_its_masked_digits():
+    run = _fp_run(_groups("Newark"))
+    gone = _cause_decision("b", "score 1234567 dated late", side="dashboard",
+                           explanation="p1")  # fmt: skip
+    raw = [_naming(_ran_over(run)[1], C1=("cube", NO_SECTION),
+                   C2=("dashboard", "score 7654321 dated late"))]  # fmt: skip
+
+    assert _no_rows([gone], run, raw=raw) == [gone]
+
+
+def test_count_lines_print_only_what_moved():
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+    from cube_validation.sort import count_lines
+
+    a = _cause_decision("a", NO_SECTION, explanation="p1")
+    b = _cause_decision("b", LATE, side="dashboard", explanation="p1")
+    f = Decision("f1", "enrollment", "domain_owner", "which?", formula=True)
+    before = {"causes": {"a": 1180, "b": 40, "same": 7},
+              "formulas": {"enrollment": {"all_rows_matched": 4}}}  # fmt: skip
+    now = {"causes": {"a": 1204, "same": 7},
+           "formulas": {"enrollment": {"all_rows_matched": 6,
+                                       "not_all_rows_matched": 2}}}  # fmt: skip
+
+    assert count_lines(now, before, [a, b, f]) == [
+        "Counts moved since the last sort:",
+        f"- a (enrollment, cube cause `{NO_SECTION}`): 1,204 rows, was 1,180",
+        f"- b (enrollment, dashboard cause `{LATE}`): no rows, was 40",
+        "- f1 (enrollment formula): all_rows_matched 6 cells, was 4; "
+        "not_all_rows_matched 2 cells, new",
+    ]
+    assert count_lines(now, now, [a, b, f]) == []
+    # A sort saved before counts: nothing to compare with.
+    assert count_lines(now, {}, [a, b, f]) == []
+    assert count_lines(now, before, [a, b, f], wanted={"ada"}) == []
+
+
+def test_previous_counts_come_from_the_replaced_sort_then_an_earlier_folder(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+    from cube_validation.sort import previous_counts
+
+    def folder(name, fact, counts=None, sort=True):
+        d = tmp_path / "v" / name
+        d.mkdir(parents=True)
+        (d / "run.json").write_text(json.dumps({"fact": fact}))
+        if sort:
+            payload = {"items": []} if counts is None else {"counts": counts}
+            (d / "sort.json").write_text(json.dumps(payload))
+        return d / "run.json"
+
+    folder("2026-10-01", "d.t", {"causes": {"a": 1}})
+    folder("2026-10-02", "d.other", {"causes": {"a": 2}})
+    new = folder("2026-10-03", "d.t", sort=False)
+    replaced = folder("2026-10-04", "d.t", {"causes": {"a": 4}})
+    old_shape = folder("2026-10-05", "d.t")
+
+    assert previous_counts(new, "d.t") == {"causes": {"a": 1}}
+    assert previous_counts(replaced, "d.t") == {"causes": {"a": 4}}
+    assert previous_counts(old_shape, "d.t") == {}
+    assert previous_counts(new, "d.none") == {}
+
+
+def test_cause_counts_sum_each_decision_s_rows_across_items(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+    from cube_validation.sort import cause_counts
+
+    run = _fp_run(_groups("Newark", "Miami"))
+    explanation = _explanation_file(tmp_path)
+    items = [_item(k, explanation, ("cube", NO_SECTION, 20), ("dashboard", LATE, 10))
+             for k in open_items(run)]  # fmt: skip
+    a = _cause_decision("a", NO_SECTION, explanation=explanation["fingerprint"])
+    mark_decided(run, items, [a])
+
+    assert cause_counts(items) == {"a": 40}
+
+
+def test_saved_counts_keep_what_the_sort_cannot_know():
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+    from cube_validation.sort import count_lines, saved_counts
+
+    a = _cause_decision("a", NO_SECTION, explanation="p1")
+    b = _cause_decision("b", LATE, side="dashboard", explanation="p1")
+    f = Decision("f1", "enrollment", "domain_owner", "which?", formula=True)
+    recorded = [a, b, f]
+    before = {"causes": {"a": 10, "b": 40, "orphan": 5},
+              "formulas": {"enrollment": {"all_rows_matched": 4},
+                           "other": {"all_rows_matched": 9}}}  # fmt: skip
+    fresh = {"causes": {}, "formulas": {"enrollment": {"all_rows_matched": 6}}}
+
+    # Not complete: the baseline stands, so nothing reads as moved.
+    kept = saved_counts(fresh, before, recorded, set(), {"enrollment"}, complete=False)
+    assert kept == before
+    assert count_lines(kept, before, recorded) == []
+
+    # Complete, no row carries b (gone); a is unknown to this sort (carried).
+    got = saved_counts(fresh, before, recorded, {"b"}, set(), complete=True)
+    assert got == {"causes": {"a": 10},
+                   "formulas": {"enrollment": {"all_rows_matched": 4}}}  # fmt: skip
+    assert count_lines(got, before, recorded) == [
+        "Counts moved since the last sort:",
+        f"- b (enrollment, dashboard cause `{LATE}`): no rows, was 40",
+    ]
+
+    # Complete, no baseline: the fresh counts, for comparisons that are current.
+    first = saved_counts(fresh, {}, recorded, set(), {"enrollment"}, complete=True)
+    assert first == {"causes": {}, "formulas": fresh["formulas"]}

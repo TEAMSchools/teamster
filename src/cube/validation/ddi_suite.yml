@@ -238,11 +238,15 @@ comparisons:
         Head Of School: head_of_school
         Student Tier: nj_student_tier
 
-  # Off until the validator compares text values: rebuild-sheet reads every
-  # export value as a number. grade_goal_distance carries the same goal logic.
   - id: grade_goal_status__dki_table
     <<: *ddi
     confirmed: false
+    why_off:
+      reason:
+        The validator cannot compare text values, since rebuild-sheet reads
+        every export value as a number. grade_goal_distance carries the same
+        goal logic.
+      task: "#6739"
     measure: grade_goal_status
     sheet: DKI - Assessment Mastery Table
     sheet_field: School/Grade Goal Status
@@ -818,9 +822,11 @@ comparisons:
   # count_assessments and avg_percent_correct share one export.
   - id: count_assessments__standards_over_time
     <<: *sot
-    # Standards Over Time and Module Score Distribution are hidden on purpose
-    # (owner, 2026-12-09); not validated.
     confirmed: false
+    why_off:
+      reason:
+        Standards Over Time and Module Score Distribution are hidden on purpose
+        (owner, 2026-12-09); not validated.
     measure: count_assessments
     sheet_field: "# Asmt"
     decimals: 0
@@ -886,9 +892,11 @@ comparisons:
 
   - id: avg_percent_correct__standards_over_time
     <<: *sot
-    # Standards Over Time and Module Score Distribution are hidden on purpose
-    # (owner, 2026-12-09); not validated.
     confirmed: false
+    why_off:
+      reason:
+        Standards Over Time and Module Score Distribution are hidden on purpose
+        (owner, 2026-12-09); not validated.
     measure: avg_percent_correct
     sheet_field: Avg. Percent Correct
     decimals: 0
@@ -954,9 +962,11 @@ comparisons:
 
   - id: count_students__score_distribution
     <<: *asmt
-    # Standards Over Time and Module Score Distribution are hidden on purpose
-    # (owner, 2026-12-09); not validated.
     confirmed: false
+    why_off:
+      reason:
+        Standards Over Time and Module Score Distribution are hidden on purpose
+        (owner, 2026-12-09); not validated.
     measure: count_students
     sheet: Score Distribution - Bar Chart
     sheet_field: Distinct count of Student Number
@@ -1136,10 +1146,13 @@ comparisons:
 
   - id: pct_students_at_level__dki_bars
     <<: *ddi
-    # BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
-    # these dims, so the comparison cannot run. The sheet exports only the
-    # percent, no student count to compare count_students_banded against.
     confirmed: false
+    why_off:
+      reason:
+        BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
+        these dims, so the comparison cannot run. The sheet exports only the
+        percent, no student count to compare count_students_banded against.
+      task: "#6723"
     measure: pct_students_at_level
     sheet: DKI - Assessment Mastery Bars
     sheet_field: "% of Total Student Count"
@@ -1243,10 +1256,13 @@ comparisons:
 
   - id: pct_students_at_level__dki_standards_bars
     <<: *ddi_standard
-    # BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
-    # these dims, so the comparison cannot run. The sheet exports only the
-    # percent, no student count to compare count_students_banded against.
     confirmed: false
+    why_off:
+      reason:
+        BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
+        these dims, so the comparison cannot run. The sheet exports only the
+        percent, no student count to compare count_students_banded against.
+      task: "#6723"
     measure: pct_students_at_level
     sheet: DKI - Standards Mastery Bars
     sheet_field: "% of Total Student Count"
@@ -1749,15 +1765,13 @@ decisions:
   - id: ddi-094
     comparison: pct_students_at_level__dki_bars
     cause:
-      {
-        side: dashboard,
-        label:
-          "the dashboard groups band numbers into 3 levels by fixed numbers
-          (ES/MS 1-2 Below, 3 Approaching, 4-5 At/Above; HS 1 Below, 2
-          Approaching, 3-5 At/Above; other numbers stay as themselves); Cube
-          sets mastery_level relative to each band set's mastery band",
-      }
-    call: domain_owner
+      side: dashboard
+      label:
+        the dashboard groups band numbers into 3 levels by fixed numbers (ES/MS
+        1-2 Below, 3 Approaching, 4-5 At/Above; HS 1 Below, 2 Approaching, 3-5
+        At/Above; other numbers stay as themselves); Cube sets mastery_level
+        relative to each band set's mastery band
+    call: fix_dashboard
     reason:
       "The dashboard groups band numbers into 3 levels by fixed numbers; Cube
       sets mastery_level relative to each band set's mastery band. Which
@@ -1765,15 +1779,17 @@ decisions:
       decision on the band-to-level rule (fixed band numbers vs each set's
       mastery band); about 5% of SY26 results change level, not just bands 6-8.
       Memo:
-      https://docs.google.com/document/d/13Z2UOD9yV5P6BG0hBbQQYNwZ89EhIZ9WPQ_pvfRX89s/edit"
+      https://docs.google.com/document/d/13Z2UOD9yV5P6BG0hBbQQYNwZ89EhIZ9WPQ_pvfRX89s/edit
+      Owner: Decided December 1, 2026 with Teaching & Learning: each
+      assessment's mastery band (Cube's rule), with one exception. On Focus's
+      '6-12 FAST (QAs)' and 'K-4 FAST (QAs)' band sets, Low 2 and High 2 both
+      count as Approaching."
     fingerprints:
-      {
-        cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9,
-        dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9,
-        explanation: abc4f85d38c0225e4efe9b7e65989181718f834a504756e02abaee4e8bd94295,
-      }
-    answer: domain_owner
-    task: "#6415"
+      cube: c67def6e5df305c30f2dc8475bbf92f68a810b2e7093e9d0c9863b54f59434a9
+      dashboard: 8e62ccde46f50f682ea9f420f20b251895600b2b47f819e0a7cb2d286ffb5da9
+      explanation: abc4f85d38c0225e4efe9b7e65989181718f834a504756e02abaee4e8bd94295
+    answer: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-095
     comparison: pct_students_at_level__dki_standards_bars
     cause:
@@ -1901,15 +1917,13 @@ decisions:
   - id: ddi-100
     comparison: pct_students_at_level__dki_standards_bars
     cause:
-      {
-        side: dashboard,
-        label:
-          "the dashboard groups band numbers into 3 levels by fixed numbers
-          (ES/MS 1-2 Below, 3 Approaching, 4-5 At/Above; HS 1 Below, 2
-          Approaching, 3-5 At/Above; other numbers stay as themselves); Cube
-          sets mastery_level relative to each band set's mastery band",
-      }
-    call: domain_owner
+      side: dashboard
+      label:
+        the dashboard groups band numbers into 3 levels by fixed numbers (ES/MS
+        1-2 Below, 3 Approaching, 4-5 At/Above; HS 1 Below, 2 Approaching, 3-5
+        At/Above; other numbers stay as themselves); Cube sets mastery_level
+        relative to each band set's mastery band
+    call: fix_dashboard
     reason:
       "The dashboard groups band numbers into 3 levels by fixed numbers; Cube
       sets mastery_level relative to each band set's mastery band. Which
@@ -1917,15 +1931,17 @@ decisions:
       decision on the band-to-level rule (fixed band numbers vs each set's
       mastery band); about 5% of SY26 results change level, not just bands 6-8.
       Memo:
-      https://docs.google.com/document/d/13Z2UOD9yV5P6BG0hBbQQYNwZ89EhIZ9WPQ_pvfRX89s/edit"
+      https://docs.google.com/document/d/13Z2UOD9yV5P6BG0hBbQQYNwZ89EhIZ9WPQ_pvfRX89s/edit
+      Owner: Decided December 1, 2026 with Teaching & Learning: each
+      assessment's mastery band (Cube's rule), with one exception. On Focus's
+      '6-12 FAST (QAs)' and 'K-4 FAST (QAs)' band sets, Low 2 and High 2 both
+      count as Approaching."
     fingerprints:
-      {
-        cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44,
-        dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08,
-        explanation: abc4f85d38c0225e4efe9b7e65989181718f834a504756e02abaee4e8bd94295,
-      }
-    answer: domain_owner
-    task: "#6415"
+      cube: 7d360cc79f30d506f02012dc6bd7ea1ba0ee575d62961a0e03cc0c324b6b0a44
+      dashboard: 065d0590b16edbb677420cb3fd90b51ba0cc0392155576b02d3c5a980e9bfc08
+      explanation: abc4f85d38c0225e4efe9b7e65989181718f834a504756e02abaee4e8bd94295
+    answer: fix_dashboard
+    task: https://app.asana.com/0/0/1220348719767537
   - id: ddi-101
     comparison: count_assessments__standards_over_time
     all_groups: true

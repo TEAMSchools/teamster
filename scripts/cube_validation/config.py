@@ -36,7 +36,7 @@ CAUSE_SIDES = ("dashboard", "cube")
 _ID_RUN = re.compile(r"\d+(?:[-.,/:]\d+)*")
 _YEAR_OR_DATE = re.compile(r"\d{4}-(?:\d{2}|\d{4})|\d{4}-\d{2}-\d{2}")
 # Digits split by spaces, dashes, commas or dots, for scrubbing free text
-# (`report.safe_reason`, `answers.NOTE_REFUSALS`).
+# (`report.safe_reason`, `config.NOTE_REFUSALS`).
 SEPARATED_DIGITS = re.compile(r"\d[\d\-\s,.]{3,}\d")
 
 
@@ -55,6 +55,38 @@ def mask_digits(text: str) -> str:
         return "<n>"
 
     return _ID_RUN.sub(masked, text)
+
+
+# Dates and school years (`2023-24`, `2023-2024`) are removed before the
+# checks, so an owner may cite them.
+_CITED_DATES = (
+    re.compile(r"\d{4}-\d{2}-\d{2}"),
+    re.compile(r"\b\d{4}-\d{4}\b"),
+    re.compile(r"\b\d{4}-\d{2}\b"),
+)
+# What a note cannot carry into a committed reason, as (what, pattern, the
+# fewest digits a match must hold). An ID or phone number refuses; a rate,
+# a grade list or a count of a few digits does not. A person's name cannot be
+# told from other words by code; both skills check for names before anything
+# is posted or written.
+NOTE_REFUSALS = (
+    ("an email address", re.compile(r"\S+@\S+\.\w+"), 0),
+    ("a run of 5 or more digits", re.compile(r"\d{5,}"), 0),
+    ("a number of 7 or more digits", SEPARATED_DIGITS, 7),
+    ("5 or more digits joined by spaces or dashes", re.compile(r"\d[\d\s-]*\d"), 5),
+)
+
+
+def note_refusal(note: str) -> str | None:
+    """Name what `note` carries that `NOTE_REFUSALS` keeps out, else None."""
+    text = note
+    for cited in _CITED_DATES:
+        text = cited.sub("", text)
+    for what, pattern, fewest in NOTE_REFUSALS:
+        for match in pattern.finditer(text):
+            if sum(ch.isdigit() for ch in match[0]) >= fewest:
+                return what
+    return None
 
 
 TASK_REF = re.compile(r"https://\S+|#\d+")
@@ -139,10 +171,39 @@ class RebuildCheck:
 
 
 @dataclass(frozen=True)
+class Off:
+    """Why a comparison with `confirmed: false` stays off.
+
+    `task` empty: off on purpose, nothing owed. `task` set: the comparison waits
+    on that fix.
+    """
+
+    reason: str
+    task: str = ""
+
+
+# How an off comparison reads in the result, in `compare`'s skip line and in the
+# owner review issue's Notes. One place, so the three cannot drift.
+OFF_PURPOSE_HEADING = "Off on purpose:"
+OFF_WAITING_HEADING = "Off, waiting on a fix:"
+OFF_UNRECORDED_HEADING = "Off, no reason recorded (add `why_off:` to the comparison):"
+SKIP_PURPOSE = "Skipping comparison {id!r}: off on purpose ({reason})."
+SKIP_WAITING = "Skipping comparison {id!r}: off, waiting on {task} ({reason})."
+SKIP_UNRECORDED = (
+    "Skipping comparison {id!r}: off, no reason recorded; add "
+    "why_off: {{reason: ...}} to it, with a task if it waits on a fix."
+)
+NOTE_PURPOSE = "`{id}` in `{view}`{file}: not compared: off on purpose: {reason}"
+NOTE_WAITING = "`{id}` in `{view}`{file}: not compared: waiting on {task}: {reason}"
+
+
+@dataclass(frozen=True)
 class Comparison:
     id: str
     measure: str
     confirmed: bool = False
+    # Words for the analyst and the notes; no result depends on them.
+    off: Off | None = None
     workbook: str | None = None
     sheet: str | None = None
     dashboard_view: str | None = None
@@ -184,15 +245,41 @@ class Comparison:
     unpublished: bool = False
 
 
+def off_comparisons(comparisons: Iterable[Comparison]) -> dict[str, dict[str, str]]:
+    """Each comparison with `confirmed: false` as `{reason, task}`.
+
+    Both are empty for one that records no `why_off:`.
+    """
+    return {
+        c.id: {"reason": c.off.reason, "task": c.off.task}
+        if c.off
+        else {"reason": "", "task": ""}
+        for c in comparisons
+        if not c.confirmed
+    }
+
+
+def skip_line(comparison: Comparison) -> str:
+    """What `compare` prints for a comparison it skips for being off."""
+    off = comparison.off
+    if off is None:
+        return SKIP_UNRECORDED.format(id=comparison.id)
+    if off.task:
+        return SKIP_WAITING.format(id=comparison.id, task=off.task, reason=off.reason)
+    return SKIP_PURPOSE.format(id=comparison.id, reason=off.reason)
+
+
 def fingerprint_data(comparison: Comparison) -> dict:
     """What a comparison's entry and checkpoint fingerprints hash.
 
-    Its `definitions` are left out: words for the owner change no result.
-    `unpublished` when False and `rebuild_check.published` when None are left
-    out too, so a file written before those keys keeps the fingerprints, and
-    every saved result, it already has.
+    Its `definitions` and `off` are left out: words for the owner and the
+    analyst change no result. `unpublished` when False and
+    `rebuild_check.published` when None are left out too, so a file written
+    before those keys keeps the fingerprints, and every saved result, it
+    already has.
     """
     data = asdict(replace(comparison, definitions={}))
+    del data["off"]
     if not comparison.unpublished:
         del data["unpublished"]
     if data["rebuild_check"] is not None and data["rebuild_check"]["published"] is None:
@@ -221,15 +308,21 @@ def explanation_key(comparison: Comparison) -> str | None:
     )
 
 
-# A formula decision's `fingerprints` key: how many cells the formula check
-# had filed in the diff when it was decided (`CellDiff.matched_only`), as
-# text; absent reads as 0. A decision without `FORMULA_CELLS` is sent to
-# re-confirm when more are filed since.
+# A formula decision's `fingerprints` key: the kinds of difference it covered,
+# `KIND_NAMES` sorted and joined by `,` (`decisions.kind_counts`). A decision
+# with it holds while both formulas and the comparison's `definitions:` are
+# unchanged and the run shows no kind outside the list; one without it is an
+# old-rule decision, which holds while the SQL fingerprints do.
+FORMULA_KINDS = "kinds"
+# The kinds of formula difference: every row of the cell matched, or the formula
+# check filed a cell that holds unmatched rows too.
+KIND_NAMES = ("all_rows_matched", "not_all_rows_matched")
+# An old-rule formula decision's `fingerprints` key: how many cells the formula
+# check had filed when it was decided, as text; absent reads as 0. It sets the
+# kinds the decision covers (both when above 0) and is never compared.
 MATCHED_ONLY = "matched_only"
-# A formula decision's `fingerprints` key: which cells the diff held when it
-# was decided, as `decisions.formula_cells_hash`, a digest of their refs
-# salted with the decision's SQL fingerprints; it carries no cell value. A
-# changed set of cells sends the decision to re-confirm.
+# An old-rule formula decision's `fingerprints` key: a digest of the cells it
+# held, as a sha256 hex digest. It is loaded and never compared.
 FORMULA_CELLS = "formula_cells"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -253,14 +346,13 @@ class Decision:
     # is read from the latest sort, never stored here;
     # `fingerprints.explanation` is the explanation file's.
     cause: dict[str, Any] = field(default_factory=dict)
-    # Covers the comparison's formula difference, in place of `group`: its
-    # differing cells that hold no unmatched row and the cells the formula
-    # check filed, while they are the cells `fingerprints.formula_cells`
-    # recorded (without it, any cell of the first kind and the second up to
-    # `fingerprints.matched_only`).
+    # Covers the comparison's formula difference, in place of `group`, while
+    # the kinds of difference the run shows are among `fingerprints.kinds` and
+    # the measure's and the sheet's formulas and `definitions:` are as recorded.
     formula: bool = False
-    # The call the owner answered a cause decision with; set by
-    # `record-answers`, so `ask-owner` asks it no more.
+    # Who made the call the decision holds now: the owner, when set. Written by
+    # `record-answers` and a relaying `decide` entry; `ask-owner` asks it no
+    # more. No rule reads it to decide whether a decision holds.
     answer: str = ""
     # Covers every row group of its comparison no `group` decision closes,
     # explained or not, in place of `group`; never cells. Only `deliberate`,
@@ -513,10 +605,16 @@ def _comparison(reader: _Reader) -> Comparison:
             "split_rows", f"must be one of {', '.join(SPLIT_ROWS)}; got {split_rows!r}"
         )
 
+    confirmed = reader.get("confirmed", bool, default=False)
+    off = _off(reader)
+    if off is not None and confirmed:
+        reader.fail("why_off", "is only for a comparison with confirmed: false")
+
     return Comparison(
         id=reader.get("id", str, required=True),
         measure=_identifier(reader, "measure", required=True),
-        confirmed=reader.get("confirmed", bool, default=False),
+        confirmed=confirmed,
+        off=off,
         workbook=reader.get("workbook", str),
         sheet=reader.get("sheet", str),
         dashboard_view=_table_ref(reader, "dashboard_view"),
@@ -544,6 +642,43 @@ def _comparison(reader: _Reader) -> Comparison:
         dashboard_columns=_dashboard_columns(reader),
         unpublished=reader.get("unpublished", bool, default=False),
     )
+
+
+def _task_ref(reader: _Reader) -> str:
+    """The `task` key: empty, or the link or issue a review issue may post.
+
+    The review issue posts it to GitHub as written, so it may only be a link,
+    never free text that could name a person.
+    """
+    task = reader.get("task", str, default="")
+    if task and not TASK_REF.fullmatch(task):
+        reader.fail("task", f"must be an https:// link or #<issue>; got {task!r}")
+    return task
+
+
+def _off(reader: _Reader) -> Off | None:
+    """The `why_off:` mapping of a comparison: `reason`, and `task` if it waits on a fix."""
+    # YAML 1.1 reads a bare `off` key (and `no`, `false`) as the boolean False,
+    # so that key is never the one a file writes.
+    if False in reader.data or "off" in reader.data:
+        reader.fail(
+            "off",
+            "write why_off:, not off: (YAML reads a bare off, no or false key as false)",
+        )
+    raw = reader.data.get("why_off")
+    if raw is None:
+        return None
+    off = reader.child("why_off", raw)
+    for key in off.data:
+        if key not in ("reason", "task"):
+            off.fail(str(key), "must be reason or task")
+    reason = off.get("reason", str, required=True)
+    if not reason.strip():
+        off.fail("reason", "is required")
+    # The reason reaches GitHub through the review issue's Notes.
+    if what := note_refusal(reason):
+        off.fail("reason", f"has {what}; reword it")
+    return Off(reason=reason.strip(), task=_task_ref(off))
 
 
 def _dashboard_columns(reader: _Reader) -> dict[str, str]:
@@ -728,13 +863,9 @@ def _decision(
     call = reader.get("call", str, required=True)
     if call not in CALLS:
         reader.fail("call", f"must be one of {', '.join(CALLS)}; got {call!r}")
-    task = reader.get("task", str, default="")
+    task = _task_ref(reader)
     if call in CALLS_NEEDING_TASK and not task.strip():
         reader.fail("task", f"is required when call is {call}")
-    # The review issue posts `task` to GitHub as written, so it may only be a
-    # link, never free text that could name a person.
-    if task and not TASK_REF.fullmatch(task):
-        reader.fail("task", f"must be an https:// link or #<issue>; got {task!r}")
     if "cells" in reader.data:
         reader.fail(
             "cells",
@@ -789,6 +920,18 @@ def _decision(
             reader.child("fingerprints", fingerprints).fail(
                 MATCHED_ONLY, "must be a whole number; `decide` writes it"
             )
+    if FORMULA_KINDS in fingerprints:
+        child = reader.child("fingerprints", fingerprints)
+        if not formula:
+            child.fail(FORMULA_KINDS, "belongs to a formula decision")
+        kinds = str(fingerprints[FORMULA_KINDS])
+        parts = kinds.split(",")
+        if kinds != ",".join(sorted(set(parts))) or not set(parts) <= set(KIND_NAMES):
+            child.fail(
+                FORMULA_KINDS,
+                f"must be {' and/or '.join(KIND_NAMES)}, sorted and comma-joined; "
+                "`decide` writes it",
+            )
     if FORMULA_CELLS in fingerprints:
         if not formula:
             reader.child("fingerprints", fingerprints).fail(
@@ -799,8 +942,8 @@ def _decision(
                 FORMULA_CELLS, "must be a sha256 hex digest; `decide` writes it"
             )
     answer = reader.get("answer", str, default="")
-    if answer and not cause:
-        reader.fail("answer", "belongs to a cause decision")
+    if answer and not (cause or formula):
+        reader.fail("answer", "belongs to a cause or formula decision")
     if answer and answer not in CALLS:
         reader.fail("answer", f"must be one of {', '.join(CALLS)}; got {answer!r}")
     return Decision(
@@ -1084,7 +1227,7 @@ def _editable_comparison(
         return found
     try:
         comparisons = (yaml.safe_load("\n".join(lines)) or {}).get("comparisons")
-    except (yaml.YAMLError, AttributeError):
+    except yaml.YAMLError, AttributeError:
         comparisons = None
     if isinstance(comparisons, list) and any(
         isinstance(c, dict) and c.get("id") == comparison_id for c in comparisons
@@ -1259,8 +1402,11 @@ def _holds(d: Decision, asked: dict[str, Any]) -> bool:
     )
 
 
-def write_decision(path: Path, decision: dict[str, Any]) -> None:
+def write_decision(path: Path, decision: dict[str, Any], *, replaces: str = "") -> None:
     """Replace the `decisions:` item with `decision`'s id, or append it.
+
+    With `replaces`, the item with that id is replaced instead, by `decision`
+    under its own, different id.
 
     The edit is line-based like `write_rebuild_check`, so comments and layout outside
     that item survive. The item is written in block style, so the next line
@@ -1271,13 +1417,14 @@ def write_decision(path: Path, decision: dict[str, Any]) -> None:
     Args:
         path: The validation file.
         decision: The whole decision, `id` first, as the file holds it.
+        replaces: The id of the item `decision` takes the place of.
 
     Raises:
         ConfigError: The file does not load afterwards, or does not hold the
             values asked for (the original text is restored either way);
-            `decisions:` is not a block list (see `_decisions_block`); or a
+            `decisions:` is not a block list (see `_decisions_block`); a
             decision with that id loads but no list item carries it, so a
-            line edit cannot find it.
+            line edit cannot find it; or no list item carries `replaces`.
     """
     path = Path(path)
     decision_id = decision.get("id")
@@ -1298,7 +1445,11 @@ def write_decision(path: Path, decision: dict[str, Any]) -> None:
     block = yaml.safe_dump([decision], default_flow_style=False, sort_keys=False)
     new = [" " * indent + line for line in block.splitlines()]
 
-    found = _list_item(lines, head, end, decision_id)
+    found = _list_item(lines, head, end, replaces or decision_id)
+    if found is None and replaces:
+        raise ConfigError(
+            f"{path}: decisions: no list item carries {replaces!r} to replace"
+        )
     if found is None:
         if any(d.id == decision_id for d in load_view_config(path).decisions):
             raise ConfigError(

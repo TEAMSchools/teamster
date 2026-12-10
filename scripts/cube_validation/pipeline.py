@@ -604,6 +604,9 @@ class Sides:
     groups: list[Group] = dataclasses.field(default_factory=list)
     sql: dict[str, tuple[str, str]] = dataclasses.field(default_factory=dict)
     fingerprints: dict[str, dict[str, str]] = dataclasses.field(default_factory=dict)
+    # Per comparison, the Cube measure's own fingerprint (`measure_fingerprint`),
+    # kept apart from `fingerprints`, which `checkpoint_fingerprint` hashes.
+    measures: dict[str, str] = dataclasses.field(default_factory=dict)
     moved: dict[str, bool] = dataclasses.field(default_factory=dict)
     # Per comparison and cut label, the [dashboard, Cube] SQL run and its price.
     cell_sql: dict[str, dict[str, list[str]]] = dataclasses.field(default_factory=dict)
@@ -626,6 +629,7 @@ class Sides:
         for name in (
             "sql",
             "fingerprints",
+            "measures",
             "cell_sql",
             "cell_sql_usd",
             "students",
@@ -642,6 +646,7 @@ class Sides:
             "groups": [dataclasses.asdict(g) for g in self.groups],
             "sql": {k: list(v) for k, v in self.sql.items()},
             "fingerprints": self.fingerprints,
+            "measures": self.measures,
             "moved": self.moved,
             "cell_sql": self.cell_sql,
             "cell_sql_usd": self.cell_sql_usd,
@@ -665,6 +670,7 @@ class Sides:
             groups=[group_from_json(g) for g in data["groups"]],
             sql={k: (v[0], v[1]) for k, v in data["sql"].items()},
             fingerprints=data["fingerprints"],
+            measures=data.get("measures", {}),
             moved=data["moved"],
             cell_sql=data["cell_sql"],
             cell_sql_usd=data["cell_sql_usd"],
@@ -977,6 +983,64 @@ def measure_expression(sql: str, view: str, measure: str) -> str:
     head = sql if end < 0 else sql[:end]
     head = re.sub(r"^\s*SELECT\s+", "", head, flags=re.IGNORECASE)
     return head.replace(f"`{view}__{measure}`", "").strip()
+
+
+def _select_items(select_list: str) -> list[str]:
+    """Split a select list on its commas outside parentheses and quoted text."""
+    items: list[str] = []
+    depth = 0
+    quote = ""
+    start = 0
+    i = 0
+
+    while i < len(select_list):
+        ch = select_list[i]
+
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = ""
+        elif ch in "'\"`":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            items.append(select_list[start:i])
+            start = i + 1
+
+        i += 1
+
+    return [*items, select_list[start:]]
+
+
+def measure_fingerprint(cfg: ViewConfig, comparison: Comparison, ex: Expand) -> str:
+    """Fingerprint of the measure's own SELECT expression in the cell query.
+
+    A view or dim edit under the measure changes Cube's SQL but not this, so
+    it tells a changed formula from a changed source. It reads the cell query
+    `compare` already compiled, never a measure-only one: Cube answers that
+    from a rollup when it can, and the rollup's SQL sums stored columns in
+    place of the formula. A query Cube compiles in stages (`WITH ...`) selects
+    the measure as a column of its last stage, so there, and wherever the
+    measure's item is not found, everything ahead of the outer FROM is
+    fingerprinted: the stages hold the formula, and with it the dims, the
+    filters and the viewer's school list, so such a decision also re-opens
+    when any of those change, a school added to the network included.
+    """
+    sql = ex.cube_sql(cell_query(cfg.view, comparison, {}), keep_limit=True)
+    end = _outer_from(sql)
+    head = (sql if end < 0 else sql[:end]).strip()
+    alias = f"`{cfg.view}__{comparison.measure}`"
+    expr = head
+    if not re.match(r"WITH\b", head, re.IGNORECASE):
+        select_list = re.sub(r"^SELECT\s+", "", head, flags=re.IGNORECASE)
+        own = [i for i in _select_items(select_list) if i.rstrip().endswith(alias)]
+        if len(own) == 1:
+            expr = own[0].rstrip()[: -len(alias)]
+    return decisions.sql_fingerprint(sort_school_filters(expr.strip()))
 
 
 def utc(value: str) -> datetime:

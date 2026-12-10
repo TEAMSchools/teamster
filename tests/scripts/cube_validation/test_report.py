@@ -30,6 +30,7 @@ from cube_validation.report import (
     MeasureResult,
     RunResult,
     mask,
+    off_notes,
     render_local,
     render_review_issue,
     save_local,
@@ -488,6 +489,28 @@ def test_local_result_lists_cell_differences_with_candidate_causes():
 
 def _formula(id, comparison, reason, **kw):
     return Decision(id, comparison, "domain_owner", reason, formula=True, **kw)
+
+
+def test_to_re_confirm_names_each_reason_and_an_owner_s_answer():
+    stale = dataclasses.replace(
+        _formula("f1", "enrollment", "Cube is right"),
+        call="fix_dashboard", task="#7", answer="fix_dashboard",
+    )  # fmt: skip
+    old = _formula("f2", "ada", "which formula?")
+    run = _run()
+    run.applied.reconfirm = [stale, old]
+    run.applied.reconfirm_why = {"f1": "Cube's formula for the measure changed"}
+
+    text = report.render_local(run)
+
+    assert "To re-confirm (approve each again through `decide`):" in text
+    assert (
+        "`f1` (enrollment formula, fix_dashboard): Cube is right; re-confirm: "
+        "Cube's formula for the measure changed; holds the owner's answer "
+        "(fix_dashboard)"
+    ) in text
+    assert "`f2` (ada formula, domain_owner): which formula?\n" in text
+    assert "the SQL changed, or a formula difference's cells did" not in text
 
 
 def _formula_diff(comparison, n):
@@ -1783,3 +1806,102 @@ def test_one_file_on_a_view_shows_no_key():
         "`c2` in `v`",
     ]
     assert "- c1 in v: 2026-10-24 06:00 to 2026-10-24 06:05 UTC" in moments
+
+
+def test_an_answered_formula_decision_is_asked_no_more():
+    asked = _formula("f1", "enrollment", "which formula?")
+    done = dataclasses.replace(
+        _formula("f2", "ada", "which formula?"), answer="domain_owner"
+    )
+    run = _run(
+        applied=Applied(
+            quiet_cells=[
+                (asked, _formula_diff("enrollment", 12)),
+                (done, _formula_diff("ada", 12)),
+            ]
+        )
+    )
+
+    (q,) = report.owner_questions([run])
+
+    assert [d.id for _, d in q["decisions"]] == ["f1"]
+
+
+# --- comparisons that are off ---------------------------------------------------
+
+
+def _off_run():
+    kept = [
+        dataclasses.replace(_decision(id=i), comparison=c)
+        for i, c in (
+            ("kept", "retired-sheet"),
+            ("kept-wait", "plan-limit"),
+            ("kept-draft", "draft"),
+        )
+    ]
+    return _run(
+        applied=Applied(off=kept),
+        off_comparisons={
+            "retired-sheet": {"reason": "the owner retired the sheet", "task": ""},
+            "plan-limit": {"reason": "BigQuery cannot plan it", "task": "#6705"},
+            "draft": {"reason": "", "task": ""},
+        },
+    )
+
+
+def _off_section(text):
+    return text.split("## Comparisons off\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_the_result_lists_the_off_comparisons_in_three_groups():
+    text = render_local(_off_run())
+
+    assert text.index("## Decisions") < text.index("## Comparisons off")
+    assert _off_section(text).strip().splitlines() == [
+        "Off on purpose:",
+        "- retired-sheet: the owner retired the sheet (decisions kept: kept)",
+        "Off, waiting on a fix:",
+        "- plan-limit: #6705: BigQuery cannot plan it (decisions kept: kept-wait)",
+        "Off, no reason recorded (add `why_off:` to the comparison):",
+        "- draft (decisions kept: kept-draft)",
+    ]
+    reconfirm = text.split("To re-confirm", 1)[1].split("No longer needed", 1)[0]
+    assert "`kept" not in reconfirm
+
+
+def test_a_result_with_no_off_comparison_prints_none_under_each_group():
+    assert _off_section(render_local(_run())).strip().splitlines() == [
+        "Off on purpose:",
+        "None.",
+        "Off, waiting on a fix:",
+        "None.",
+        "Off, no reason recorded (add `why_off:` to the comparison):",
+        "None.",
+    ]
+
+
+def test_the_notes_name_the_first_two_off_groups_and_not_the_third():
+    names = {"v": "enrollment_view"}
+
+    lines = off_notes({"v": _off_run().off_comparisons}, names)
+
+    assert lines == [
+        "`plan-limit` in `enrollment_view`: not compared: waiting on #6705: "
+        "BigQuery cannot plan it",
+        "`retired-sheet` in `enrollment_view`: not compared: off on purpose: "
+        "the owner retired the sheet",
+    ]
+
+
+def test_run_json_keeps_the_off_comparisons_and_reads_an_older_one_without_them():
+    run = _off_run()
+
+    loaded = results._run_from_json(json.loads(results._run_json(run)))
+    assert loaded.off_comparisons == run.off_comparisons
+    assert [d.id for d in loaded.applied.off] == ["kept", "kept-wait", "kept-draft"]
+
+    data = json.loads(results._run_json(_run()))
+    assert "off_comparisons" not in data and "off" not in data["applied"]
+    older = results._run_from_json(data)
+    assert older.off_comparisons == {} and older.applied.off == []
+    assert "Off on purpose:\nNone." in render_local(older)

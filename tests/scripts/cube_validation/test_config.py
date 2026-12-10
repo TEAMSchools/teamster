@@ -9,12 +9,15 @@ from cube_validation import decisions, latest, pipeline
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
+    Comparison,
     ConfigError,
+    Off,
     ViewConfig,
     comparison_item,
     find_comparison,
     load_view_config,
     mask_digits,
+    skip_line,
     with_fact_dataset,
     write_decision,
     write_rebuild_check,
@@ -827,6 +830,18 @@ def test_a_formula_decision_loads(tmp_path):
     assert d.fingerprints == {"cube": "abc", "dashboard": "def"} and d.group == {}
 
 
+def test_only_a_cause_or_formula_decision_takes_an_answer(tmp_path):
+    group = EXAMPLE.replace('    task: ""\n', '    task: ""\n    answer: fix_cube\n')
+    formula = EXAMPLE + FORMULA_DECISION.replace(
+        "    call: domain_owner\n", "    call: domain_owner\n    answer: domain_owner\n"
+    )
+
+    with pytest.raises(ConfigError, match=r"answer.*cause or formula decision"):
+        load_view_config(_write(tmp_path, group))
+    (*_, d) = load_view_config(_write(tmp_path, formula)).decisions
+    assert (d.formula, d.answer) == (True, "domain_owner")
+
+
 def test_a_formula_decision_needs_a_comparison(tmp_path):
     text = EXAMPLE + FORMULA_DECISION.replace("    comparison: ada-y1-region\n", "")
     with pytest.raises(ConfigError, match=r"comparison: is required"):
@@ -904,6 +919,45 @@ def test_a_formula_decision_loads_its_recorded_cells(tmp_path):
 def test_a_bad_recorded_cells_hash_is_refused(tmp_path, decision, value, match):
     text = EXAMPLE + decision.replace("def }", f"def, formula_cells: {value} }}")
     with pytest.raises(ConfigError, match=rf"fingerprints\.formula_cells: {match}"):
+        load_view_config(_write(tmp_path, text))
+
+
+CAUSE_DECISION = """\
+  - id: no-section
+    comparison: ada-y1-region
+    cause:
+      side: cube
+      label: score has no section on the anchor date
+    call: domain_owner
+    reason: the owner says whether a score with no section counts
+    fingerprints: { cube: abc, dashboard: def, explanation: "0f0f" }
+"""
+
+
+@pytest.mark.parametrize(
+    "kinds", ["all_rows_matched", "all_rows_matched,not_all_rows_matched"]
+)
+def test_a_formula_decision_loads_its_kinds(tmp_path, kinds):
+    text = EXAMPLE + FORMULA_DECISION.replace(
+        "{ cube: abc, dashboard: def }",
+        f'{{ kinds: "{kinds}", measure: m1, sheet: s1 }}',
+    )
+    (*_, d) = load_view_config(_write(tmp_path, text)).decisions
+    assert d.fingerprints == {"kinds": kinds, "measure": "m1", "sheet": "s1"}
+
+
+@pytest.mark.parametrize(
+    ("decision", "kinds", "match"),
+    [
+        (FORMULA_DECISION, "some_rows", "all_rows_matched"),
+        (FORMULA_DECISION, "not_all_rows_matched,all_rows_matched", "all_rows_matched"),
+        (FORMULA_DECISION, "", "all_rows_matched"),
+        (CAUSE_DECISION, "all_rows_matched", "belongs to a formula decision"),
+    ],
+)
+def test_bad_kinds_are_refused(tmp_path, decision, kinds, match):
+    text = EXAMPLE + decision.replace("{ cube: abc", f'{{ kinds: "{kinds}", cube: abc')
+    with pytest.raises(ConfigError, match=rf"fingerprints\.kinds: .*{match}"):
         load_view_config(_write(tmp_path, text))
 
 
@@ -1091,6 +1145,21 @@ def test_asana_dashboard_must_be_a_gid(tmp_path, value):
 
     with pytest.raises(ConfigError, match=r"asana_dashboard.*digits"):
         load_view_config(path)
+
+
+def test_write_decision_replaces_another_id(tmp_path):
+    path = _write(tmp_path, EXAMPLE + CAUSE_DECISION)
+    new = {"id": "ask-again", "comparison": "ada-y1-region",
+           "cause": {"side": "cube", "label": "score has no section on the anchor date"},
+           "call": "domain_owner", "reason": "asked again",
+           "fingerprints": {"explanation": "0f0f"}}  # fmt: skip
+
+    write_decision(path, new, replaces="no-section")
+
+    ids = [d.id for d in load_view_config(path).decisions]
+    assert len(ids) == 2 and "ask-again" in ids and "no-section" not in ids
+    with pytest.raises(ConfigError, match="no-section"):
+        write_decision(path, {**new, "id": "third"}, replaces="no-section")
 
 
 def test_write_decision_replaces_by_id_and_keeps_comments(tmp_path):
@@ -1297,17 +1366,6 @@ def test_write_decision_refuses_a_decisions_key_it_cannot_extend(tmp_path, line)
 
 # --- cause decisions (T17) ---------------------------------------------------
 
-CAUSE_DECISION = """\
-  - id: no-section
-    comparison: ada-y1-region
-    cause:
-      side: cube
-      label: score has no section on the anchor date
-    call: domain_owner
-    reason: the owner says whether a score with no section counts
-    fingerprints: { cube: abc, dashboard: def, explanation: "0f0f" }
-"""
-
 
 def test_cause_decision_loads(tmp_path):
     d = load_view_config(_write(tmp_path, EXAMPLE + CAUSE_DECISION)).decisions[1]
@@ -1340,13 +1398,6 @@ def test_cause_decision_shape_is_checked(tmp_path, old, new, match):
     text = EXAMPLE + CAUSE_DECISION.replace(old, new)
 
     with pytest.raises(ConfigError, match=match):
-        load_view_config(_write(tmp_path, text))
-
-
-def test_only_a_cause_decision_takes_an_answer(tmp_path):
-    text = EXAMPLE.replace('    task: ""\n', '    task: ""\n    answer: fix_cube\n')
-
-    with pytest.raises(ConfigError, match=r"answer.*cause decision"):
         load_view_config(_write(tmp_path, text))
 
 
@@ -1795,3 +1846,87 @@ def test_a_file_named_for_its_view_keeps_the_view_as_key(tmp_path):
     path = _write(tmp_path, EXAMPLE, name=f"{view}.yml")
 
     assert load_view_config(path).key == view
+
+
+VALIDATION_FILES = sorted(
+    (Path(__file__).resolve().parents[3] / "src" / "cube" / "validation").glob("*.yml")
+)
+
+
+@pytest.mark.parametrize("path", VALIDATION_FILES, ids=lambda p: p.name)
+def test_every_committed_validation_file_loads(path):
+    assert load_view_config(path).comparisons
+
+
+def test_there_is_a_committed_validation_file_to_load():
+    assert VALIDATION_FILES
+
+
+# --- comparisons that are off ---------------------------------------------------
+
+SECOND = "  - id: second\n    measure: other\n"
+
+
+@pytest.mark.parametrize(
+    ("entry", "off", "error"),
+    [
+        ("    why_off: { reason: retired }\n", Off("retired"), None),
+        (
+            "    why_off: { reason: needs a fix, task: '#6705' }\n",
+            Off("needs a fix", "#6705"),
+            None,
+        ),
+        (
+            "    why_off: { reason: needs a fix, task: https://example.org/issues/1 }\n",
+            Off("needs a fix", "https://example.org/issues/1"),
+            None,
+        ),
+        ("", None, None),
+        ("    why_off: { task: '#6705' }\n", None, "why_off.reason: is required"),
+        ("    why_off: { reason: '' }\n", None, "why_off.reason: is required"),
+        (
+            "    why_off: { reason: x, why: y }\n",
+            None,
+            "why_off.why: must be reason or task",
+        ),
+        (
+            "    why_off: { reason: x, task: soon }\n",
+            None,
+            "why_off.task: must be an https:// link or #<issue>",
+        ),
+        (
+            "    why_off: { reason: x }\n    confirmed: true\n",
+            None,
+            "why_off: is only for a comparison with confirmed: false",
+        ),
+        ("    why_off: { reason: mail a@b.org }\n", None, "an email address"),
+        ("    why_off: { reason: student 1234567 }\n", None, "digits"),
+        # A bare `off` is YAML's boolean False; a quoted one is the string.
+        ("    off: { reason: x }\n", None, r"write why_off:, not off: \(YAML"),
+        ("    'off': { reason: x }\n", None, r"write why_off:, not off: \(YAML"),
+    ],
+)
+def test_a_comparison_off_loads_or_refuses(tmp_path, entry, off, error):
+    path = _write(tmp_path, EXAMPLE.replace(SECOND, SECOND + entry))
+
+    if error:
+        with pytest.raises(ConfigError, match=error):
+            load_view_config(path)
+        return
+    second = load_view_config(path).comparisons[1]
+    assert second.off == off
+
+
+@pytest.mark.parametrize(
+    ("off", "line"),
+    [
+        (None, "Skipping comparison 'c1': off, no reason recorded; add why_off: "),
+        (Off("retired"), "Skipping comparison 'c1': off on purpose (retired)."),
+        (
+            Off("needs a fix", "#6705"),
+            "Skipping comparison 'c1': off, waiting on #6705 (needs a fix).",
+        ),
+    ],
+)
+def test_the_skip_line_says_why_a_comparison_is_off(off, line):
+    assert skip_line(Comparison(id="c1", measure="m", off=off)).startswith(line)

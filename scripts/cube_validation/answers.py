@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -25,13 +26,11 @@ from typing import Any
 from . import coverage, explain, pipeline, sort
 from .config import (
     CALLS,
-    FORMULA_CELLS,
-    MATCHED_ONLY,
-    SEPARATED_DIGITS,
     TASK_REF,
     Decision,
     ViewConfig,
     mask_digits,
+    note_refusal,
 )
 from .cube_client import sql_literal
 from .decisions import cause_state
@@ -469,7 +468,7 @@ def reproduce_json(
         stored = (source.base / path) if source else None
         try:
             explanation = explain.read_explanation(stored) if stored else None
-        except (OSError, Refusal):
+        except OSError, Refusal:
             explanation = None
         explanations.append(
             {
@@ -832,36 +831,6 @@ class Answer:
 _JSON_BLOCK = re.compile(
     r"^[ \t]*```json[ \t]*\n(.*?)^[ \t]*```[ \t]*$", re.MULTILINE | re.DOTALL
 )
-# Dates and school years (`2023-24`, `2023-2024`) are removed before the
-# checks, so an owner may cite them.
-_CITED_DATES = (
-    re.compile(r"\d{4}-\d{2}-\d{2}"),
-    re.compile(r"\b\d{4}-\d{4}\b"),
-    re.compile(r"\b\d{4}-\d{2}\b"),
-)
-# What a note cannot carry into a committed reason, as (what, pattern, the
-# fewest digits a match must hold). An ID or phone number refuses; a rate,
-# a grade list or a count of a few digits does not. A person's name cannot be
-# told from other words by code; both skills check for names before anything
-# is posted or written.
-NOTE_REFUSALS = (
-    ("an email address", re.compile(r"\S+@\S+\.\w+"), 0),
-    ("a run of 5 or more digits", re.compile(r"\d{5,}"), 0),
-    ("a number of 7 or more digits", SEPARATED_DIGITS, 7),
-    ("5 or more digits joined by spaces or dashes", re.compile(r"\d[\d\s-]*\d"), 5),
-)
-
-
-def note_refusal(note: str) -> str | None:
-    """Name what `note` carries that `NOTE_REFUSALS` keeps out, else None."""
-    text = note
-    for cited in _CITED_DATES:
-        text = cited.sub("", text)
-    for what, pattern, fewest in NOTE_REFUSALS:
-        for match in pattern.finditer(text):
-            if sum(ch.isdigit() for ch in match[0]) >= fewest:
-                return what
-    return None
 
 
 def _text(entry: dict, key: str, where: str, *, required: bool = True) -> str:
@@ -1039,6 +1008,28 @@ def answer_changes(
 _STUB_KEYS = ("comparison", "formula", "missing_cut", "missing_filter")
 
 
+def _owner(entry: dict, where: str) -> bool:
+    """Whether the entry relays the owner's call (`"owner": true`)."""
+    owner = entry.get("owner", False)
+    if not isinstance(owner, bool):
+        raise AnswerError(f"{where}: `owner` must be true or false")
+    return owner
+
+
+def answered(decision: dict, call: str, reason: str, task: str) -> dict:
+    """The file's decision with the owner's call and reason written in.
+
+    `task` is set when not empty. A cause or formula decision also takes
+    `answer`, so `ask-owner` asks it no more; no other kind does.
+    """
+    out = {**decision, "call": call, "reason": reason}
+    if task:
+        out["task"] = task
+    if out.get("cause") or out.get("formula"):
+        out["answer"] = call
+    return out
+
+
 def _file_cause(d: Decision) -> dict:
     """A cause decision from the file as the dict `write_decision` takes."""
     out: dict = {
@@ -1152,8 +1143,9 @@ def approved_decisions(
     loaded: dict,
     fingerprints: dict[str, dict[str, str]],
     existing: list[Decision] | tuple[Decision, ...] = (),
-    formula_cells: dict[str, int] | None = None,
-    formula_hashes: dict[str, str] | None = None,
+    formulas: dict[str, dict[str, str]] | None = None,
+    *,
+    held: Iterable[str] = (),
 ) -> list[dict]:
     """Turn an approved sort batch into decisions, in the file's key order.
 
@@ -1163,43 +1155,54 @@ def approved_decisions(
     reason, task, fingerprints}`, whose fingerprints are the comparison's and
     the explanation's. An item with several causes takes one entry per cause, each
     naming it in `cause`, so each cause gets its own call; the item is
-    decided once every cause is. A cause already decided keeps its decision,
-    which must have the entry's call; entries on one cause merge into one
-    decision. One whose SQL or explanation changed since is re-approved on the
-    current ones, unless the owner has answered it. A label's ID-shaped
-    numbers are written `<n>`. No order of the entries changes the result.
+    decided once every cause is. A cause or formula difference already decided
+    keeps its decision unless the entry says `"owner": true`, which re-approves
+    it in place, whatever call it holds; without it, a cause entry must have
+    the decision's call and a formula entry refuses. An owner entry names a
+    held formula difference as `<comparison>:formula` even when the sort no
+    longer lists it. A cause or formula decision that no longer holds is
+    re-approved by approving its item again, whoever made the call: call,
+    reason, task and fingerprints are rewritten, under its own id unless the
+    new call is `domain_owner`, which takes the entry's id (not in the file).
+    The owner's `answer:` says who made the call the decision holds, so a
+    re-approval drops it, and an entry with `"owner": true` writes
+    `answer: <call>`, on a new decision too. Entries on one cause must agree on
+    the call and merge into one decision, with the reason, task and any new id
+    of the first entry that says `owner`, else of the first entry; whether it
+    gets `answer:` never depends on their order. A label's ID-shaped numbers
+    are written `<n>`.
 
     Every other item takes its key fields from the sort item's `stub`,
     which holds its real values; a formula difference's is `formula: true`.
-    Either kind takes the comparison's `{cube, dashboard}` from the run's
-    fingerprints; a formula difference also records which cells it holds
-    (`fingerprints.formula_cells`, a digest of their refs salted with those
-    fingerprints) and, when there are any, how many the formula check filed
-    in it (`fingerprints.matched_only`), so a changed set of cells later
-    sends it to re-confirm (`decisions.apply`). A missing cut
-    or filter covers the view, so it takes neither a comparison nor
-    fingerprints. A cell set takes no decision.
+    Any other kind takes the comparison's `{cube, dashboard}` from the run's
+    fingerprints. A formula difference records instead what holds it by kind
+    of difference (`decisions.formula_fingerprints`, passed as `formulas`) and
+    no SQL fingerprint, so a changed formula or kind later sends it to
+    re-confirm (`decisions.apply`). A missing cut or filter covers the view,
+    so it takes neither a comparison nor fingerprints. A cell set takes no
+    decision.
 
     An entry naming a `comparison` in place of an `item` is a comparison
     decision (`_comparison_decision`): `deliberate` only, it closes every
     open row group of the comparison, those still in `investigate` too.
 
     Args:
-        approved: `[{"id", "call", "reason", "task", "item", "cause"}]`;
-            `item` is a sort item id, `task` may be empty, and `cause` (the
-            cause's words) is needed only on an item with several causes. Or
+        approved: `[{"id", "call", "reason", "task", "item", "cause", "owner"}]`;
+            `item` is a sort item id, `task` may be empty, `cause` (the
+            cause's words) is needed only on an item with several causes, and
+            `owner` (a boolean, default false) says the call is the owner's,
+            relayed by the analyst. Or
             `{"id", "comparison", "call": "deliberate", "reason"}`.
         loaded: The view's `sort.json`, marked by `sort.mark_decided`.
         fingerprints: The latest run's fingerprints per comparison id.
         existing: The file's decisions.
-        formula_cells: Per comparison, the cells the formula check filed in
-            the run's formula difference (`CellDiff.matched_only`).
-        formula_hashes: Per comparison, which cells the run's formula
-            difference holds (`decisions.formula_cells_hash`).
+        formulas: Per comparison, what a new formula decision records
+            (`decisions.formula_fingerprints`).
+        held: The comparisons whose formula decision holds in the run.
 
     Returns:
-        The decisions to write: new ones, and the file's cause decisions
-        re-approved, each under its own id.
+        The decisions to write: new ones, and the file's cause and formula
+        decisions re-approved (`replaced` names the ones that change id).
 
     Raises:
         AnswerError: An entry is malformed, repeats an id or an (item,
@@ -1207,28 +1210,44 @@ def approved_decisions(
             `NOTE_REFUSALS` keeps out, names an item the sort does not list,
             an item still in `investigate`, a cell set, a row group no explanation
             decides, or a cause the item lacks, leaves out `cause` on an item
-            with several, names a comparison the run has no fingerprints for,
-            or has a cause with no words, words 2 explanations share, a decision
-            with another call, or an answered decision whose SQL or explanation
-            changed.
+            with several, names a comparison the run has no fingerprints for
+            or a formula item whose saved result records no formula for the
+            measure or whose decision holds and the entry is not `owner`, or
+            has a cause with no words, words 2 explanations share, a decision
+            with another call, or `owner` that is not a boolean, is true with
+            `domain_owner`, or is true on a missing cut, a missing filter or a
+            comparison decision.
     """
     items = {item.get("id"): item for item in loaded.get("items", [])}
     explanations = _explanations_by_cause(list(items.values()))
     taken = {d.id for d in existing}
+    held = set(held)
+    held_by = {d.comparison: d for d in existing if d.formula and d.comparison in held}
     out: list[dict] = []
     # Each cause's decision as this batch leaves it, by (comparison, side, words).
     decided: dict[tuple, dict] = {}
     ids: set[str] = set()
     seen: set[tuple[str, str]] = set()
+    entries: list[tuple[str, dict, bool]] = []
     for i, entry in enumerate(approved):
         if not isinstance(entry, dict):
             raise AnswerError(f"approved entry {i + 1}: must be an object")
         where = f"approved entry {i + 1}"
+        entries.append((where, entry, _owner(entry, where)))
+    # The owner's entries first: a cause several entries land on is then
+    # written with `answer:` and the owner's reason whatever the batch's order.
+    entries.sort(key=lambda e: not e[2])
+    for where, entry, owner in entries:
         decision_id = _text(entry, "id", where)
         if decision_id in ids:
             raise AnswerError(f"{where}: id {decision_id!r} repeats")
         ids.add(decision_id)
         if "comparison" in entry:
+            if owner:
+                raise AnswerError(
+                    f"{where}: a comparison decision is the analyst's; `owner` "
+                    "does not apply"
+                )
             out.append(
                 _comparison_decision(
                     entry, where, decision_id, loaded, fingerprints, existing, out
@@ -1236,9 +1255,15 @@ def approved_decisions(
             )
             continue
         item_id = _text(entry, "item", where)
-        if item_id not in items:
+        if item_id in items:
+            item = items[item_id]
+        elif (c := item_id.removesuffix(":formula")) != item_id and c in held_by:
+            # A holding formula decision quiets its difference, so a sort
+            # taken after it lists no item for it; the comparison is enough.
+            item = {"id": item_id, "kind": "formula", "comparison": c,
+                    "stub": {"comparison": c, "formula": True}}  # fmt: skip
+        else:
             raise AnswerError(f"{where}: the sort lists no item {item_id!r}")
-        item = items[item_id]
         if item.get("suggestion") == "investigate":
             raise AnswerError(
                 f"{where}: item {item_id!r} is still in `investigate`; run `explain` "
@@ -1253,6 +1278,15 @@ def approved_decisions(
         if what := note_refusal(reason):
             raise AnswerError(f"{where}: the reason has {what}; reword it")
         task = _text(entry, "task", where, required=False)
+        if owner and call == "domain_owner":
+            raise AnswerError(
+                f"{where}: `owner` relays the owner's answer, which is a call, "
+                "not `domain_owner`"
+            )
+        if owner and (stub.get("missing_cut") or stub.get("missing_filter")):
+            raise AnswerError(
+                f"{where}: `owner` does not apply to a missing cut or filter"
+            )
         fp: dict[str, str] = {}
         comparison = str(stub.get("comparison") or item.get("comparison") or "")
         # A missing cut or filter covers the view, wherever the sort found it and
@@ -1282,7 +1316,26 @@ def approved_decisions(
             if (item_id, "") in seen:
                 raise AnswerError(f"{where}: item {item_id!r} is approved twice")
             seen.add((item_id, ""))
-            if decision_id in taken:
+            # One formula decision per comparison: a re-approval rewrites it.
+            was = (
+                next(
+                    (d for d in existing if d.formula and d.comparison == comparison),
+                    None,
+                )
+                if stub.get("formula")
+                else None
+            )
+            # A decision that holds is rewritten only on the owner's relayed
+            # call, as a holding cause decision is.
+            if was is not None and comparison in held_by and not owner:
+                raise AnswerError(
+                    f"{where}: the formula difference of {comparison!r} is already "
+                    f'decided by {was.id!r}; add `"owner": true` to record the '
+                    "owner's answer on it"
+                )
+            if was is not None and call != "domain_owner":
+                decision_id = was.id
+            elif decision_id in taken:
                 raise AnswerError(
                     f"{where}: decisions already has {decision_id!r}; pick a new id"
                 )
@@ -1291,17 +1344,18 @@ def approved_decisions(
             decision["call"], decision["reason"] = call, reason
             if task:
                 decision["task"] = task
-            if fp:
+            if owner:
+                decision["answer"] = call
+            if stub.get("formula"):
+                if not (recorded := (formulas or {}).get(comparison)):
+                    raise AnswerError(
+                        f"{where}: the saved result of {comparison!r} records no "
+                        f"formula for the measure; run `compare --comparison "
+                        f"{comparison}`, then sort"
+                    )
+                decision["fingerprints"] = dict(recorded)
+            elif fp:
                 decision["fingerprints"] = fp
-            if stub.get("formula") and (n := (formula_cells or {}).get(comparison)):
-                decision["fingerprints"] = {**fp, MATCHED_ONLY: str(n)}
-            if stub.get("formula") and (
-                cells := (formula_hashes or {}).get(comparison)
-            ):
-                decision["fingerprints"] = {
-                    **decision.get("fingerprints", fp),
-                    FORMULA_CELLS: cells,
-                }
             out.append(decision)
             continue
 
@@ -1342,41 +1396,38 @@ def approved_decisions(
             target = decided.get(key)
             if target is None:
                 found = sort.cause_decision(existing, comparison, side, label)
-                if found is not None:
+                if (
+                    found is not None
+                    and not owner
+                    and cause_state(found, explanation, same) == "holds"
+                ):
                     target = decided[key] = _file_cause(found)
-                    state = cause_state(found, explanation, fp, same)
-                    if state != "holds":
-                        if found.answer:
+                else:
+                    # A decision that no longer holds, or one the owner's
+                    # relayed call replaces, is re-approved on the current
+                    # explanation: the old answer and task do not carry over.
+                    # It keeps its id unless the new call asks the owner again.
+                    new_id = found.id if found and call != "domain_owner" else ""
+                    if not new_id:
+                        new += 1
+                        new_id = decision_id if new == 1 else f"{decision_id}-{new}"
+                        if new_id in taken or any(d["id"] == new_id for d in out):
                             raise AnswerError(
-                                f"{where}: the owner answered {found.id!r} before "
-                                f"its {'SQL' if state == 'sql' else 'explanation'} "
-                                f"changed; delete it to ask again"
+                                f"{where}: decisions already has {new_id!r}; "
+                                "pick a new id"
                             )
-                        # Re-approved on the current SQL and explanation.
-                        target.update(call=call, reason=reason)
-                        target.pop("task", None)
-                        if task:
-                            target["task"] = task
-                        target["fingerprints"] = {**fp, "explanation": explanation}
-                        out.append(target)
-            if target is None:
-                new += 1
-                new_id = decision_id if new == 1 else f"{decision_id}-{new}"
-                if new_id in taken or any(d["id"] == new_id for d in out):
-                    raise AnswerError(
-                        f"{where}: decisions already has {new_id!r}; pick a new id"
-                    )
-                target = decided[key] = {
-                    "id": new_id,
-                    "comparison": comparison,
-                    "cause": {"side": side, "label": label},
-                    "call": call,
-                    "reason": reason,
-                    **({"task": task} if task else {}),
-                    "fingerprints": {**fp, "explanation": explanation},
-                }
-                out.append(target)
-            elif target["call"] != call:
+                    target = decided[key] = {
+                        "id": new_id,
+                        "comparison": comparison,
+                        "cause": {"side": side, "label": label},
+                        "call": call,
+                        "reason": reason,
+                        **({"task": task} if task else {}),
+                        **({"answer": call} if owner else {}),
+                        "fingerprints": {"explanation": explanation},
+                    }
+                    out.append(target)
+            if target["call"] != call:
                 raise AnswerError(
                     f"{where}: the {side} cause {label!r} is decided "
                     f"{target['call']} in {target['id']!r}, not {call}"
@@ -1387,3 +1438,68 @@ def approved_decisions(
                     "the explanation; re-run `sort`"
                 )
     return out
+
+
+def replaced(decisions: list[dict], existing: Iterable[Decision]) -> dict[str, str]:
+    """The id each written decision takes the place of, for `write_decision`.
+
+    A decision whose id the file lacks, on a cause or formula an existing
+    decision already names, replaces that decision.
+
+    Args:
+        decisions: What `approved_decisions` returned.
+        existing: The file's decisions.
+
+    Returns:
+        New id to the id it replaces; a decision that keeps its id is left out.
+    """
+    existing = list(existing)
+    ids = {d.id for d in existing}
+    out: dict[str, str] = {}
+    for d in decisions:
+        if d["id"] in ids:
+            continue
+        if cause := d.get("cause"):
+            old = sort.cause_decision(
+                existing, d["comparison"], cause["side"], cause["label"]
+            )
+        elif d.get("formula"):
+            old = next(
+                (e for e in existing if e.formula and e.comparison == d["comparison"]),
+                None,
+            )
+        else:
+            old = None
+        if old is not None:
+            out[d["id"]] = old.id
+    return out
+
+
+def written_line(
+    decision: dict, existing: Iterable[Decision], swaps: dict[str, str]
+) -> str:
+    """What `decide` prints for one written decision.
+
+    Args:
+        decision: A decision `approved_decisions` returned.
+        existing: The file's decisions, as read before the write.
+        swaps: What `replaced` returned.
+
+    Returns:
+        `wrote <id> (<call>)`, or `re-approved <id> (<call>)` (`re-approved
+        <old id> as <id> (<call>)` when the id changed), with
+        `; it held the owner's answer (<answer>)` when the decision it
+        rewrote had one.
+    """
+    by_id = {d.id: d for d in existing}
+    new_id: str = decision["id"]
+    old_id = swaps.get(new_id, new_id)
+    old = by_id.get(old_id)
+    call = decision["call"]
+    if old is None:
+        return f"wrote {decision['id']} ({call})"
+    named = old_id if old_id == decision["id"] else f"{old_id} as {decision['id']}"
+    line = f"re-approved {named} ({call})"
+    if old.answer:
+        line += f"; it held the owner's answer ({old.answer})"
+    return line

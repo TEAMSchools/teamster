@@ -265,6 +265,16 @@ reads 1 of 2 ways:
 A formula difference usually goes to the owner, who decides which calculation is
 right. Give the comparison `definitions:` so the owner sees both formulas.
 
+A decision on a formula difference covers the kind it was made on, in the plain
+words above:
+
+- `all_rows_matched`: every row in the cell matched, and the numbers differ.
+- `not_all_rows_matched`: the cell holds unmatched rows, and still differs on
+  the matched ones.
+
+More or fewer cells of a covered kind re-open nothing. A cell of a kind the
+decision did not cover does.
+
 ### "formulas not compared"
 
 A cell reads `formulas not compared: <why>` when the formula check could not
@@ -309,10 +319,33 @@ none either: it closes once the row groups in its cells close.
 Only `domain_owner` decisions become questions for the owner. The other calls
 are listed in the owner review issue under "Also decided (no answer needed)".
 
-A decision holds while the SQL on both sides stays the same. When either side's
-SQL or the explanation changes, the decision waits to be confirmed again. When
-the analyst decides a whole comparison is not worth explaining further, 1
-`deliberate` decision can close all of its open row groups.
+What a decision holds on depends on its kind:
+
+- a cause decision holds while its explanation still gives the cause the same
+  rows; changed SQL alone re-opens nothing
+- a formula decision holds while the difference is of a kind it covered, Cube's
+  measure and the sheet's formula are unchanged, and so are the `definitions:`
+  it recorded; one written before the kind rule also holds only while the SQL on
+  both sides stays the same
+- a group or whole-comparison decision holds while the SQL on both sides stays
+  the same
+
+A cause, formula or whole-comparison decision that no longer holds waits to be
+confirmed again. The analyst approves it again through `decide`, whoever made
+the call: the owner's answer is not kept unless the approved entry says it is
+the owner's, and a `domain_owner` call is asked again. When the analyst decides
+a whole comparison is not worth explaining further, 1 `deliberate` decision can
+close all of its open row groups.
+
+A comparison with `confirmed: false` is never compared, so a decision on it
+cannot be confirmed again. Give it `why_off: {reason: ..., task: ...}`: no
+`task` means off on purpose, a `task` (an issue or link) means it waits on that
+fix. The decisions on it are kept as written, listed under "Comparisons off" in
+the result and not to re-confirm, and they apply again when the comparison is
+turned on. `compare` says why it skips an off comparison, and the owner review
+issue's "Notes" list the ones with a reason, so the reason must never name a
+person. The tool files no issue for the fix: Claude drafts one for the analyst
+to approve, and its body says which comparison to turn back on when it closes.
 
 ## When a comparison is skipped
 

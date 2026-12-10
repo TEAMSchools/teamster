@@ -35,6 +35,7 @@ from . import (
     answers,
     builder,
     compare,
+    decisions,
     describe,
     explain,
     find_field,
@@ -60,7 +61,6 @@ from .config import (
     write_decision,
 )
 from .cube_client import Cube, CubeError, CubeRefusal
-from .decisions import formula_cells_hash
 from .moment import MomentError, utcnow
 
 EXPOSURES = (
@@ -798,12 +798,19 @@ def _reapply_written(
         print(RUN_AGAIN)
 
 
-def _write_all(writes: list[tuple[Path, dict]]) -> None:
-    """Write each decision, restoring every file if any write fails."""
+def _write_all(
+    writes: list[tuple[Path, dict]], swaps: dict[str, str] | None = None
+) -> None:
+    """Write each decision, restoring every file if any write fails.
+
+    `swaps` maps a decision's id to the id it replaces (`answers.replaced`).
+    """
     originals = {path: path.read_text() for path, _ in writes}
     try:
         for path, decision in writes:
-            write_decision(path, decision)
+            write_decision(
+                path, decision, replaces=(swaps or {}).get(decision["id"], "")
+            )
     except BaseException:
         for path, text in originals.items():
             replace_text(path, text)
@@ -823,12 +830,14 @@ def _write_or_say_nothing(write) -> None:
         raise
 
 
-def _check_claims(writes: list[tuple[Path, dict]], also=None) -> None:
+def _check_claims(
+    writes: list[tuple[Path, dict]], also=None, swaps: dict[str, str] | None = None
+) -> None:
     """Refuse, before writing, a batch whose decisions would claim one item twice.
 
     The writes are rehearsed on copies, so the check reads the decisions the
     way the loader will read the real file. `also(cfg)`, when given, checks
-    each rehearsed file's config too.
+    each rehearsed file's config too. `swaps` is as in `_write_all`.
     """
     with tempfile.TemporaryDirectory() as tmp:
         copies: dict[Path, Path] = {}
@@ -838,7 +847,9 @@ def _check_claims(writes: list[tuple[Path, dict]], also=None) -> None:
             copy.write_text(path.read_text())
             copies[path] = copy
         for path, decision in writes:
-            write_decision(copies[path], decision)
+            write_decision(
+                copies[path], decision, replaces=(swaps or {}).get(decision["id"], "")
+            )
         for path, copy in copies.items():
             try:
                 rehearsed = load_view_config(copy)
@@ -872,41 +883,38 @@ def _decide(
     run, run_json = results.latest_run(cfg, cache_root())
     saved = sort.checked_sort(run, run_json, cfg.decisions, path.parent)
 
-    decisions = answers.approved_decisions(
+    current = decisions.formula_current(cfg.comparisons, run.measure_fingerprints)
+    # A decided formula difference is quiet, not open: an owner's relayed
+    # answer re-approves it on the same current fingerprints.
+    quiet = [diff for _, diff in run.applied.quiet_cells]
+    written = answers.approved_decisions(
         approved,
         saved,
         run.fingerprints,
         existing=cfg.decisions,
-        formula_cells={
-            d.comparison_id: d.matched_only
-            for d in run.applied.open_cells
-            if d.kind == "formula"
-        },
-        formula_hashes={
-            d.comparison_id: formula_cells_hash(
-                run.diff_cells,
-                d.comparison_id,
-                run.fingerprints.get(d.comparison_id) or {},
+        formulas={
+            d.comparison_id: decisions.formula_fingerprints(
+                d, current.get(d.comparison_id, {})
             )
-            for d in run.applied.open_cells
+            for d in [*run.applied.open_cells, *quiet]
             if d.kind == "formula"
         },
+        held={d.comparison for d, _ in run.applied.quiet_cells},
     )
-    writes = [(path, d) for d in decisions]
+    writes = [(path, d) for d in written]
+    swaps = answers.replaced(written, cfg.decisions)
 
     def agree(rehearsed: ViewConfig) -> None:
         items = copy.deepcopy(saved.get("items", []))
         sort.mark_decided(run, items, rehearsed.decisions, refuse=True)
 
     def write() -> None:
-        _check_claims(writes, agree)
-        _write_all(writes)
+        _check_claims(writes, agree, swaps)
+        _write_all(writes, swaps)
 
     _write_or_say_nothing(write)
-    had = {d.id for d in cfg.decisions}
-    for d in decisions:
-        done = "re-approved" if d["id"] in had else "wrote"
-        print(f"{path}: {done} {d['id']} ({d['call']})")
+    for d in written:
+        print(f"{path}: {answers.written_line(d, cfg.decisions, swaps)}")
     _reapply_written([path], known=known)
     return 0
 
@@ -959,15 +967,10 @@ def _record_answers(
     for c in changes:
         path = Path(c.path)
         raw = yaml.safe_load(path.read_text())["decisions"]
-        decision = dict(next(d for d in raw if d.get("id") == c.decision))
-        decision.update(call=c.call[1], reason=c.reason[1])
-        if c.task[1]:
-            decision["task"] = c.task[1]
-        if decision.get("cause"):
-            # Answered: `ask-owner` asks it no more, and it is never
-            # re-approved on a changed explanation.
-            decision["answer"] = c.call[1]
-        writes.append((path, decision))
+        decision = next(d for d in raw if d.get("id") == c.decision)
+        writes.append(
+            (path, answers.answered(decision, c.call[1], c.reason[1], c.task[1]))
+        )
     if not writes:
         print("Nothing to write; every answer is already recorded.")
         return 0

@@ -31,7 +31,14 @@ from google.api_core.exceptions import GoogleAPIError
 
 from . import checkpoints, decisions, latest, pipeline, results, trace
 from .bq import CostCapError, Warehouse
-from .config import Comparison, Decision, RebuildCheck, ViewConfig, mask_digits
+from .config import (
+    KIND_NAMES,
+    Comparison,
+    Decision,
+    RebuildCheck,
+    ViewConfig,
+    mask_digits,
+)
 from .cube_client import Cube, MemberDoc, member_docs, network_schools
 from .find_field import name_tokens
 from .moment import Build, utcnow
@@ -640,7 +647,7 @@ def check_closed(run: RunResult, run_json: Path, recorded: list[Decision]) -> No
     """
     try:
         loaded = json.loads((run_json.parent / FILE).read_text())
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         loaded = None
     if isinstance(loaded, dict) and loaded.get("moment") == _moment(run):
         mark_decided(run, _closed(loaded), recorded, refuse=True)
@@ -654,7 +661,6 @@ def check_closed(run: RunResult, run_json: Path, recorded: list[Decision]) -> No
 
 # Why a cause decision no longer decides an item it names.
 _STALE = {
-    "sql": "the SQL changed since the decision; re-approve",
     "explanation": "the explanation changed since the decision; re-approve",
 }
 
@@ -720,8 +726,9 @@ def mark_decided(
 
     A decidable item gets `decisions`, `{cause_key: decision id or None}`, and
     `decided`, true only when every one of its causes has a decision that
-    holds: the comparison's SQL and the item's explanation file are the ones it was
-    made on. A decision that no longer holds counts as none.
+    holds: the item's explanation file is the one it was made on, or one that gave
+    the cause the same rows. Changed SQL does not unseat it. A decision that no
+    longer holds counts as none.
 
     A cell set in `cause` on its covering groups (`explanation.kind` `cells`) gets
     `decided`, true when every item its explanation names (`explanation.groups`) is
@@ -751,7 +758,6 @@ def mark_decided(
     for item in items:
         if not decidable(item):
             continue
-        current = run.fingerprints.get(item["comparison"]) or {}
         explanation = item["explanation"].get("fingerprint", "")
         found: dict[str, str | None] = {}
         held: list[Decision] = []
@@ -760,7 +766,7 @@ def mark_decided(
             key = cause_key(c["side"], c["label"])
             d = cause_decision(recorded, item["comparison"], c["side"], c["label"])
             state = (
-                decisions.cause_state(d, explanation, current, c.get("unchanged") or ())
+                decisions.cause_state(d, explanation, c.get("unchanged") or ())
                 if d
                 else ""
             )
@@ -768,7 +774,10 @@ def mark_decided(
             if d and state == "holds":
                 held.append(d)
             elif d:
-                lines.append(f"decision {d.id}: {_STALE[state]}")
+                held_answer = (
+                    f"; it holds the owner's answer ({d.answer})" if d.answer else ""
+                )
+                lines.append(f"decision {d.id}: {_STALE[state]}{held_answer}")
         item["decisions"] = found
         item["decided"] = all(found.values())
         g = groups.get(item.get("key", ""))
@@ -1579,6 +1588,256 @@ def _closed_item(g: Group) -> dict:
             "evidence_posted": [], "cause": None, "explanation": None}  # fmt: skip
 
 
+def no_row_causes(
+    recorded: list[Decision],
+    items: list[dict],
+    closed: list[dict],
+    raw: list,
+    current: set[str],
+    *,
+    complete: bool,
+    empty: Iterable[tuple[str, str]] = (),
+) -> list[Decision]:
+    """The cause decisions whose cause no row carries, as far as this sort can know.
+
+    Lists on positive evidence: an explanation that names the cause ran over
+    the decision's comparison and gave it no row, or a readable one names it
+    for a bucket the comparison holds no group in (`empty`). A run that never
+    happened over rows (an unreadable file, a sibling skipped for a missing
+    column, a missing directory) leaves no run to read, and those rows are
+    unexplained, not gone, so such a comparison lists nothing. For the same
+    reason a cause no explanation file names (a sheet filter's) and one its
+    explanation has stopped naming are never listed. Only cause decisions with
+    `fingerprints.explanation` are candidates, and none is listed when this
+    run did not compare its comparison, any explanation run over it failed, or
+    the sort was narrowed by `--comparison` or ran without explanations.
+
+    Args:
+        recorded: Every decision.
+        items: The sort's items, each with its `cause` list.
+        closed: The closed groups' entries (`closed_groups`), each with a `cause`
+            list.
+        raw: `explain.run_stored`'s runs over `with_closed(run)`.
+        current: The comparison ids this run composed and the sort did not find
+            stale.
+        complete: The explanations ran and no `--comparison` narrowed the sort.
+        empty: `explain.empty_bucket_causes` over the run.
+    """
+    if not complete:
+        return []
+    carried: set[tuple[str, str]] = set()
+    unknown: set[str] = set()
+    named: set[tuple[str, str]] = set(empty)
+    for entry in [*items, *closed]:
+        for c in entry.get("cause") or []:
+            carried.add((entry.get("comparison", ""), cause_key(c["side"], c["label"])))
+    for r in raw:
+        if not r.items:
+            continue
+        comparison = r.items[0][1].comparison_id
+        if r.found is None:
+            unknown.add(comparison)
+            continue
+        named |= {
+            (comparison, cause_key(side, label))
+            for side, label in r.explanation.causes.values()
+        }
+        for outcome in r.found.values():
+            for bucket, n in outcome.counts.items():
+                if n and bucket in r.explanation.causes:
+                    side, label = r.explanation.causes[bucket]
+                    carried.add((comparison, cause_key(side, label)))
+    return [
+        d
+        for d in recorded
+        if d.cause
+        and d.fingerprints.get("explanation")
+        and d.comparison in current
+        and d.comparison not in unknown
+        and (d.comparison, cause_key(d.cause["side"], d.cause["label"])) in named
+        and (d.comparison, cause_key(d.cause["side"], d.cause["label"])) not in carried
+    ]
+
+
+def no_row_lines(found: list[Decision]) -> list[str]:
+    """The lines `sort` prints for the decisions `no_row_causes` lists."""
+    if not found:
+        return []
+    lines = ["No longer needed (no rows carry this cause):"]
+    for d in found:
+        lines.append(
+            f"- {d.id} ({d.comparison}, {d.cause['side']} cause "
+            f"`{d.cause['label']}`, {d.call})"
+        )
+        if d.call.startswith("fix_"):
+            task = f"task {d.task}; " if d.task else ""
+            lines.append(f"    {task}if the fix shipped, delete this decision")
+    return lines
+
+
+def cause_counts(items: list[dict]) -> dict[str, int]:
+    """Per cause decision id, the rows its causes carry across the items.
+
+    Reads the marks `mark_decided` set, and counts as `cause_asks` does. The
+    counts are exact: they go to the terminal and `sort.json` only.
+    """
+    out: dict[str, int] = {}
+    for item in items:
+        if not decidable(item):
+            continue
+        marks = item.get("decisions") or {}
+        for c in item["cause"]:
+            if id_ := marks.get(cause_key(c["side"], c["label"])):
+                out[id_] = out.get(id_, 0) + (c.get("n_rows") or 0)
+    return out
+
+
+def formula_counts(run: RunResult) -> dict[str, dict[str, int]]:
+    """Per comparison with a holding formula decision, its difference's cells
+    by kind (`decisions.kind_counts`). Exact: terminal and `sort.json` only."""
+    return {
+        d.comparison: decisions.kind_counts(diff) for d, diff in run.applied.quiet_cells
+    }
+
+
+def previous_counts(run_json: Path, fact: str) -> dict:
+    """The `counts` of the last sort of `fact` to compare this one with.
+
+    That is the `sort.json` beside `run_json`, else the one in the newest
+    earlier run folder of the same file whose `run.json` records `fact`. A
+    file that cannot be read, or holds no `counts`, reads as `{}` and ends the
+    search; an earlier folder with no `sort.json` is passed over.
+    """
+
+    def read(path: Path) -> dict:
+        try:
+            counts = json.loads(path.read_text(encoding="utf-8")).get("counts")
+        except OSError, ValueError, AttributeError:
+            return {}
+        return counts if isinstance(counts, dict) else {}
+
+    own = run_json.parent / FILE
+    if own.is_file():
+        return read(own)
+    try:
+        earlier = sorted(
+            (
+                d
+                for d in run_json.parent.parent.iterdir()
+                if d.is_dir() and d.name < run_json.parent.name
+            ),
+            key=lambda d: d.name,
+            reverse=True,
+        )
+    except OSError:
+        return {}
+    for folder in earlier:
+        try:
+            recorded = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        except OSError, ValueError:
+            continue
+        if isinstance(recorded, dict) and recorded.get("fact") == fact:
+            if (folder / FILE).is_file():
+                return read(folder / FILE)
+    return {}
+
+
+def saved_counts(
+    fresh: dict,
+    before: dict,
+    recorded: list[Decision],
+    gone: set[str],
+    current: set[str],
+    *,
+    complete: bool,
+) -> dict:
+    """The counts this sort saves, and compares with `before`.
+
+    A sort that did not explain everything (`complete` False) cannot say what
+    moved, so `before` stands as the baseline. A complete one takes its fresh
+    cause counts, and carries a cause `before` has that it did not count unless
+    `gone` (`no_row_causes`) says no row carries it: `no rows, was N` prints
+    only for a cause `sort` lists as no longer needed. It takes a comparison's
+    fresh formula counts only when that comparison is in `current`, else carries
+    `before`'s. A carried count is the last one a complete sort saw. A count
+    with no decision in `recorded` is dropped.
+    """
+    if not complete:
+        return before
+    cause_ids = {d.id for d in recorded if d.cause}
+    formula_ids = {d.comparison for d in recorded if d.formula}
+    was_causes, was_formulas = before.get("causes", {}), before.get("formulas", {})
+    causes = {i: n for i, n in fresh["causes"].items() if i in cause_ids}
+    causes |= {
+        i: n
+        for i, n in was_causes.items()
+        if i in cause_ids and i not in causes and i not in gone
+    }
+    formulas = {
+        c: k for c, k in fresh["formulas"].items() if c in current and c in formula_ids
+    }
+    formulas |= {
+        c: k for c, k in was_formulas.items() if c in formula_ids and c not in formulas
+    }
+    return {"causes": causes, "formulas": formulas}
+
+
+def count_lines(
+    now: dict,
+    before: dict,
+    recorded: list[Decision],
+    wanted: set[str] | None = None,
+) -> list[str]:
+    """The lines `sort` prints for the decided counts that moved since `before`.
+
+    Empty without `before` or when nothing moved. A decision the file no
+    longer holds is skipped, and with `wanted` only those comparisons' decisions
+    print. A formula line names only the kinds that moved.
+    """
+    if not before:
+        return []
+    causes, was_causes = now.get("causes", {}), before.get("causes", {})
+    formulas, was_formulas = now.get("formulas", {}), before.get("formulas", {})
+    lines = []
+    seen = set()
+    for d in recorded:
+        if wanted is not None and d.comparison not in wanted:
+            continue
+        if d.cause:
+            n, was = causes.get(d.id), was_causes.get(d.id)
+            if n == was:
+                continue
+            what = (
+                f"{d.id} ({d.comparison}, {d.cause['side']} cause `{d.cause['label']}`)"
+            )
+            if n is None:
+                lines.append(f"- {what}: no rows, was {was:,}")
+            else:
+                lines.append(
+                    f"- {what}: {n:,} rows, "
+                    + ("new" if was is None else f"was {was:,}")
+                )
+        elif d.formula and d.comparison not in seen:
+            seen.add(d.comparison)
+            n_kinds = formulas.get(d.comparison, {})
+            was_kinds = was_formulas.get(d.comparison, {})
+            parts = []
+            for kind in KIND_NAMES:
+                n, was = n_kinds.get(kind), was_kinds.get(kind)
+                if n == was:
+                    continue
+                if n is None:
+                    parts.append(f"{kind} no cells, was {was:,}")
+                else:
+                    parts.append(
+                        f"{kind} {n:,} cells, "
+                        + ("new" if was is None else f"was {was:,}")
+                    )
+            if parts:
+                lines.append(f"- {d.id} ({d.comparison} formula): {'; '.join(parts)}")
+    return ["Counts moved since the last sort:", *lines] if lines else []
+
+
 def sort_run(
     cfg: ViewConfig,
     *,
@@ -1731,8 +1990,7 @@ def sort_run(
         # Closed groups go through the explanations too, so a cause decision that
         # disagrees with the `group` decision closing one refuses when it is
         # written (`check_closed`).
-        ran, closed = closed_groups(
-            run,
+        raw = (
             explain.run_stored(
                 cfg,
                 with_closed(run),
@@ -1746,9 +2004,9 @@ def sort_run(
                 also_usd=usd,
             )
             if explanations is not None
-            else [],
-            cfg,
+            else []
         )
+        ran, closed = closed_groups(run, raw, cfg)
         run = _run_formula_jobs(
             cfg, run, run_json, cache_root, checks, jobs, wh=wh, cube=cube,
             ticker=ticker, sorted_on=sorted_on, keep=keep,
@@ -1781,8 +2039,21 @@ def sort_run(
         unchecked = formula.label(items, checks)
         mark_decided(run, items, cfg.decisions, note=True)
         found = [_from_json(i) for i in items]
+        current = set(run.moments) - set(stale)
+        complete = explanations is not None and wanted is None
+        no_rows = no_row_causes(
+            cfg.decisions, items, closed, raw, current, complete=complete,
+            empty=explain.empty_bucket_causes(cfg, run, explanations)
+            if complete and explanations is not None else (),
+        )  # fmt: skip
 
     out = run_json.parent / FILE
+    fresh = {"causes": cause_counts(items), "formulas": formula_counts(run)}
+    before = previous_counts(run_json, cfg.fact)
+    counts = saved_counts(
+        fresh, before, cfg.decisions, {d.id for d in no_rows}, current,
+        complete=complete,
+    )  # fmt: skip
     checkpoints.write_text(
         out,
         json.dumps(
@@ -1800,6 +2071,10 @@ def sort_run(
                 "cause_students": kept.get("cause_students", {}),
                 # Each comparison whose latest result is missing or stale.
                 "stale": stale,
+                # Cause decisions no row carries (`no_row_causes`), by id.
+                "no_rows": [d.id for d in no_rows],
+                # Decided counts, exact: read by the next sort's `count_lines`.
+                "counts": counts,
                 # Per comparison, the cells the formula check left to coverage,
                 # counted per reason (`formula.label`).
                 "formulas_not_compared": unchecked,
@@ -1821,6 +2096,10 @@ def sort_run(
             f"{len(found) - len(shown):,} other items are in {out.name}."
         )
     print("\n".join(batch_lines(run, shown)))
+    if lines := no_row_lines(no_rows):
+        print("\n".join(["", *lines]))
+    if lines := count_lines(counts, before, cfg.decisions, wanted):
+        print("\n".join(["", *lines]))
     print(f"Saved {out}")
     return found
 
@@ -1891,7 +2170,7 @@ def stored_check(held: latest.Latest) -> Check | None:
         return None
     try:
         return formula.Check.from_json(data)
-    except (AttributeError, KeyError, TypeError, ValueError):
+    except AttributeError, KeyError, TypeError, ValueError:
         return None
 
 

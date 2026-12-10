@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import answers, report, sort
-from .config import ViewConfig
+from .config import ViewConfig, off_comparisons
 from .pipeline import Refusal
 from .results import latest_run
 
@@ -96,6 +96,8 @@ def ask_owner(
         },
         names,
     )
+    off = {cfg.key: off_comparisons(cfg.comparisons) for cfg in configs}
+    notes += report.off_notes(off, names)
     # One question per unanswered owner cause, over the groups it decides.
     causes = {
         run.key: sort.cause_asks(
@@ -179,6 +181,14 @@ def ask_owner(
                 "in its result",
                 file=sys.stderr,
             )
+    for cfg in configs:
+        if bare := [c for c, why in off[cfg.key].items() if not why["reason"]]:
+            # stderr, so the note never lands in the issue body.
+            print(
+                f"{cfg.view}: off with no reason recorded, left out of the notes: "
+                f"{', '.join(bare)}; add `why_off: {{reason: ...}}` to each",
+                file=sys.stderr,
+            )
     if waiting := report.untasked(d for cfg in configs for d in cfg.decisions):
         # stderr, so the reminder never lands in the issue body.
         print(
@@ -243,7 +253,7 @@ def _review_file(path: Path, data: list[dict] | str) -> str:
     try:
         text = path.read_text()
         held = text.split() if isinstance(data, str) else json.loads(text)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         held = None
     if held != (data.split() if isinstance(data, str) else data):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -279,7 +289,7 @@ def committed_link(path: Path) -> str | None:
         pushed = _git(base, "branch", "-r", "--contains", sha)
         remote = _git(base, "remote", "get-url", "origin")
         relative = path.resolve().relative_to(top.resolve())
-    except (OSError, ValueError, subprocess.CalledProcessError):
+    except OSError, ValueError, subprocess.CalledProcessError:
         return None
     found = _GITHUB.search(remote)
     if changed or not tracked or not pushed or not found:
@@ -315,7 +325,7 @@ def explanation_source(view_file: Path) -> answers.ExplanationSource:
         branch = _git(base, "branch", "--show-current")
         remote = _git(base, "remote", "get-url", "origin")
         relative = view_file.resolve().relative_to(top.resolve())
-    except (OSError, ValueError, subprocess.CalledProcessError):
+    except OSError, ValueError, subprocess.CalledProcessError:
         return answers.ExplanationSource(str(view_file), base)
     found = _GITHUB.search(remote)
     blob = None

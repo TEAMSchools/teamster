@@ -16,7 +16,7 @@ from google.api_core.exceptions import GoogleAPIError
 
 from . import checkpoints, coverage, latest, reconcile, report, saved, tableau
 from .bq import CostCapError, Warehouse, job_failure, permanent_failure
-from .config import Comparison, ViewConfig
+from .config import Comparison, ViewConfig, skip_line
 from .cube_client import Cube, network_schools
 from .moment import (
     WINDOW,
@@ -48,6 +48,7 @@ from .pipeline import (
     expanded_fingerprints,
     grouped_dims,
     inline_unmatched,
+    measure_fingerprint,
     reconcile_args,
     row_pairs,
     row_query,
@@ -281,6 +282,7 @@ class _Plan:
 
     comparison: Comparison
     fingerprints: dict[str, str]
+    measure: str
     cuts: list[_CutPlan]
     rows: RowSides | None
     # The save script's rows as 1 query (`inline_unmatched`), to price it.
@@ -333,6 +335,7 @@ def _plan_one(
     ex = Expand(cfg, cube, schools, wh)
     cube_sql, at = ex.cube_sql, ex.at
     fingerprints = expanded_fingerprints(cfg, comparison, ex, build)
+    measure = measure_fingerprint(cfg, comparison, ex)
     cube_tables: set[str] = set()
     live: set[str] = set()
     cuts: list[_CutPlan] = []
@@ -389,6 +392,7 @@ def _plan_one(
     return _Plan(
         comparison=comparison,
         fingerprints=fingerprints,
+        measure=measure,
         cuts=cuts,
         rows=rows,
         unmatched_sql=unmatched_sql,
@@ -444,6 +448,7 @@ def _execute(
         cube_tables=set(plan.cube_tables), live=set(plan.live), moved=dict(plan.moved)
     )
     sides.fingerprints[comparison.id] = plan.fingerprints
+    sides.measures[comparison.id] = plan.measure
     price = iter(prices)
     for cut, step in zip(comparison_cuts(comparison), plan.cuts, strict=True):
         sides.cell_sql.setdefault(comparison.id, {})[step.label] = [
@@ -847,7 +852,7 @@ def compare(
         raise Refusal("`--comparison` and `--all` pick the comparisons; pass one")
     comparisons = [c for c in cfg.comparisons if c.confirmed]
     for skipped in (c for c in cfg.comparisons if not c.confirmed):
-        print(f"Skipping comparison {skipped.id!r}: not confirmed.")
+        print(skip_line(skipped))
     if not comparisons:
         raise Refusal(f"{cfg.view}: no confirmed comparison to run")
     if only and (unknown := sorted(set(only) - {c.id for c in comparisons})):

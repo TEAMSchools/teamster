@@ -177,7 +177,7 @@ def file_fingerprint(path: Path) -> str | None:
     unreadable."""
     try:
         return read_explanation(path).fingerprint
-    except (OSError, pipeline.Refusal):
+    except OSError, pipeline.Refusal:
         return None
 
 
@@ -308,7 +308,7 @@ def _cause(line: str) -> tuple[str, str, str]:
     return _checked(m["bucket"], m["side"], m["words"])
 
 
-# Digit groups joined by single spaces. `answers.NOTE_REFUSALS` refuses any such
+# Digit groups joined by single spaces. `config.NOTE_REFUSALS` refuses any such
 # run of 5 digits, which would also refuse a grade list (`9 10 11 12`), so a cause
 # refuses only a run holding a group of 3+ digits, and lets a run of years
 # (`2024 2025 2026`) through.
@@ -1355,14 +1355,14 @@ def same_rows_sql(
 def _no_rows_check(stored: Path, why: str) -> pipeline.Refusal:
     """The refusal when the rows check against the stored version cannot run.
 
-    Saving without it would ask every decision on the file again, an owner's
-    answer included, which is never re-approved. Deleting the stored file is
-    the explicit way to accept that.
+    Saving without it would re-open every decision on the file, an owner's
+    answer included. Deleting the stored file is the explicit way to accept
+    that.
     """
     return pipeline.Refusal(
         f"Rows check against the stored {stored.name} cannot run: {why}. Nothing "
         f"was saved. To save the draft without it, delete {stored} and run "
-        "`explain` again: every decision on it is then asked again"
+        "`explain` again: every decision on it then re-opens, to approve again"
     )
 
 
@@ -1770,6 +1770,47 @@ def _shared(
         for c in siblings(cfg, comparison)
         if not explanation_path(directory, c.id, explanation.bucket).is_file()
     ]
+
+
+def empty_bucket_causes(
+    cfg: ViewConfig, run: RunResult, directory: Path
+) -> set[tuple[str, str]]:
+    """The `(comparison, sort.cause_key)` pairs no row can carry: every cause an
+    explanation names for a bucket the comparison holds no group in, open or
+    closed. Runs no query.
+
+    `run_stored` builds no run over an empty bucket, so this is what lets
+    `sort.no_row_causes` list a cause whose fix removed the bucket's last rows.
+    It takes the files `run_stored` would run there (the comparison's own,
+    else its siblings' that read no column it lacks); a file it cannot read
+    gives nothing, since its causes are unknown. A comparison without `rows`
+    saves no groups, so its buckets say nothing.
+    """
+    by_id = {c.id: c for c in cfg.comparisons}
+    held = sort.with_closed(run)
+    out: set[tuple[str, str]] = set()
+    for path in sorted(directory.glob("*__*.sql")) if directory.is_dir() else []:
+        try:
+            explanation = read_explanation(path)
+        except OSError, pipeline.Refusal:
+            continue
+        if (own := by_id.get(explanation.comparison)) is None:
+            continue
+        for comparison in [own, *_shared(cfg, directory, explanation, own)]:
+            if (
+                comparison.rows is None
+                or _bucket_items(held, comparison.id, explanation.bucket)
+                or (
+                    comparison is not own
+                    and missing_columns(explanation.body, comparison)
+                )
+            ):
+                continue
+            out |= {
+                (comparison.id, sort.cause_key(side, label))
+                for side, label in explanation.causes.values()
+            }
+    return out
 
 
 def run_stored(
@@ -2272,7 +2313,7 @@ def explain(
             f"Restore the saved version (`git checkout -- {stored}` if it is "
             "committed), put the edit in a draft file and pass `--sql <draft>`. "
             "Or delete its `-- saved` line to run it anyway: every decision on "
-            "it is then asked again"
+            "it then re-opens, to approve again"
         )
     for b, query in reproduce.items():
         if b not in block:

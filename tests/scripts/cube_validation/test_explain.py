@@ -725,7 +725,7 @@ def test_a_rows_check_that_cannot_run_refuses_and_leaves_the_stored_file(
     with pytest.raises(pipeline.Refusal, match="cannot run") as refused:
         _explain_edit(tmp_path, duck, run, cfg, causes, body, wh=wh)
 
-    # Saving would ask every decision on the file again, the owner's answer too.
+    # Saving would re-open every decision on the file, the owner's answer too.
     assert stored.read_bytes() == before
     assert sort_json.read_text() == sorted_before
     assert f"delete {stored}" in str(refused.value)

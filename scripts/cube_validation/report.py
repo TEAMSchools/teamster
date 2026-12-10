@@ -19,7 +19,15 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import SEPARATED_DIGITS, Decision
+from .config import (
+    NOTE_PURPOSE,
+    NOTE_WAITING,
+    OFF_PURPOSE_HEADING,
+    OFF_UNRECORDED_HEADING,
+    OFF_WAITING_HEADING,
+    SEPARATED_DIGITS,
+    Decision,
+)
 from .decisions import Applied
 from .moment import Build
 from .reconcile import Gap, Group
@@ -91,6 +99,8 @@ class RunResult:
     reshaped: dict[str, str] = field(default_factory=dict)
     clauses: dict[str, list[str]] = field(default_factory=dict)
     fingerprints: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Comparison id to the Cube measure's own fingerprint.
+    measure_fingerprints: dict[str, str] = field(default_factory=dict)
     # The `decisions:` block the run applied; `ask-owner` refuses a changed one.
     decisions_fingerprint: str = ""
     # Comparisons whose rebuild check predates missing cuts and filters.
@@ -126,6 +136,10 @@ class RunResult:
     # The comparisons this compare process skipped, each `{comparison, why}`
     # (`pipeline.Skip`); each keeps its latest result from before.
     skipped: list[dict] = field(default_factory=list)
+    # Comparison id to `{reason, task}` for each comparison with `confirmed:
+    # false`, from the file as the run (or `reapply`) read it; empty strings
+    # when it carries no `why_off:`. A run saved before the key reads as empty.
+    off_comparisons: dict[str, dict[str, str]] = field(default_factory=dict)
     # The validation file's name, which keys the run's folder; `view` stays
     # the Cube view. Empty reads as the view.
     key: str = ""
@@ -259,6 +273,74 @@ def gap_line(g: Gap) -> str:
     )
 
 
+def _reconfirm_line(applied, d):
+    """A decision to approve again: why it re-opened, and the owner's answer it holds."""
+    line = _decision_line(d)
+    why = applied.reconfirm_why.get(d.id)
+    if why:
+        line += f"; re-confirm: {why}"
+    if d.answer:
+        line += f"; holds the owner's answer ({d.answer})"
+    return line
+
+
+def _off_lines(run: RunResult) -> list[str]:
+    """The `## Comparisons off` section: 3 groups, each comparison with the
+    decisions kept on it."""
+    kept: dict[str, list[str]] = {}
+    for d in run.applied.off:
+        kept.setdefault(d.comparison, []).append(d.id)
+    groups: dict[str, list[str]] = {"purpose": [], "waiting": [], "unrecorded": []}
+    for cid, off in sorted(run.off_comparisons.items()):
+        ids = kept.get(cid)
+        tail = f" (decisions kept: {', '.join(ids)})" if ids else ""
+        if not off.get("reason"):
+            groups["unrecorded"].append(f"{cid}{tail}")
+        elif off.get("task"):
+            groups["waiting"].append(f"{cid}: {off['task']}: {off['reason']}{tail}")
+        else:
+            groups["purpose"].append(f"{cid}: {off['reason']}{tail}")
+    out = ["", "## Comparisons off", ""]
+    for heading, key in (
+        (OFF_PURPOSE_HEADING, "purpose"),
+        (OFF_WAITING_HEADING, "waiting"),
+        (OFF_UNRECORDED_HEADING, "unrecorded"),
+    ):
+        out += [heading, *_bullets(groups[key])]
+    return out
+
+
+def off_notes(
+    off: dict[str, dict[str, dict[str, str]]], names: dict[str, str]
+) -> list[str]:
+    """One note per off comparison that records a reason, for the review's Notes.
+
+    Args:
+        off: Per validation file's key, each off comparison's `{reason, task}`
+            (`config.off_comparisons`). One with no reason is left out: it is
+            named on stderr, never in the body.
+        names: Each key's view, with the key when 2 files share that view.
+    """
+    out = []
+    for key, comparisons in sorted(off.items()):
+        for cid, why in sorted(comparisons.items()):
+            if not why.get("reason"):
+                continue
+            reason = safe_reason(why["reason"], [])
+            where = {
+                "id": cid,
+                "view": names.get(key, key),
+                "file": _file_note(key, names),
+                "reason": reason,
+            }
+            out.append(
+                NOTE_WAITING.format(task=why["task"], **where)
+                if why.get("task")
+                else NOTE_PURPOSE.format(**where)
+            )
+    return out
+
+
 def render_local(run: RunResult) -> str:
     """Render the full result for the analyst's terminal and cache.
 
@@ -352,9 +434,9 @@ def render_local(run: RunResult) -> str:
     )
     out += [
         "",
-        "To re-confirm (the SQL changed, or a formula difference's cells did):",
+        "To re-confirm (approve each again through `decide`):",
     ]
-    out += _bullets([_decision_line(d) for d in run.applied.reconfirm])
+    out += _bullets([_reconfirm_line(run.applied, d) for d in run.applied.reconfirm])
     out += ["", "No longer needed (no group matches):"]
     out += _bullets([_decision_line(d) for d in run.applied.no_longer_needed])
     out += ["", "Partly no longer needed (some values match no group):"]
@@ -390,6 +472,8 @@ def render_local(run: RunResult) -> str:
             for cid, fp in sorted(run.fingerprints.items())
         ]
     )
+
+    out += _off_lines(run)
 
     out += ["", "## Sources read live", ""]
     out += _bullets([f"`{s}`" for s in run.live_sources])
@@ -1111,7 +1195,9 @@ def owner_questions(
             questions[key].setdefault("asks", []).append((run.key, ask))
             questions[key]["head"] = _cause_head(ask)
         # Only a `formula` decision quiets cells: a formula difference.
-        for decisions, diffs in _by_reason(run.applied.quiet_cells):
+        for decisions, diffs in _by_reason(
+            [(d, c) for d, c in run.applied.quiet_cells if not d.answer]
+        ):
             add(
                 run.key,
                 "formula",
