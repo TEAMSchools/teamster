@@ -23,10 +23,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import checkpoints, coverage, local_main, pipeline, results, sort
+from . import checkpoints, coverage, latest, local_main, pipeline, results, sort
 from .config import DEFAULT_FACT_DATASET, Comparison, ViewConfig
 from .formula import NO_ROWS
 from .moment import Build
+from .reconcile import FORMULA_CHECK
 from .report import RunResult, run_stamp
 
 # Beside the validation file: `<its folder>/verdicts/<key>.json`.
@@ -409,6 +410,38 @@ SORT_ELSEWHERE = (
 )
 
 
+# Why a recorded Cube may not vouch for a run's verdicts now (`vouches_now`).
+ELSEWHERE = "elsewhere"  # not the tree of the run against main's Cube source
+NOT_PRODUCTION = "not production"  # a deployed Cube other than production
+MAIN_MOVED = "main moved"  # a local Cube of a src/cube main no longer has
+
+
+def vouches_now(run: RunResult, on: dict, *, main_tree: Callable[[], str]) -> str:
+    """Empty when work done on the recorded Cube `on` (`{cube_host, tree}`)
+    may vouch for `run`'s verdicts now, a run `not_production` passed; else
+    why not: `ELSEWHERE`, `NOT_PRODUCTION`, `MAIN_MOVED`, or why main's tree
+    could not be read.
+
+    A run against `main`'s Cube source needs work on that same tree. A run
+    against production Cube needs work on production, or on a local server
+    of `main`'s current `src/cube` (`main_tree`, called only then). The one
+    reading of "may vouch" for a verdict write: `may_vouch` is the looser
+    one for what a sort keeps and a compose files, which has no main tree at
+    hand, so it takes any tree for a run against production Cube.
+    """
+    if run.cube_source:
+        return "" if on.get("tree") == run.cube_source["tree"] else ELSEWHERE
+    if on.get("cube_host") == PRODUCTION_CUBE_HOST:
+        return ""
+    if not on.get("tree"):
+        return NOT_PRODUCTION
+    try:
+        tree = main_tree()
+    except pipeline.Refusal as exc:
+        return f"main's src/cube could not be read: {exc}"
+    return "" if tree == on["tree"] else MAIN_MOVED
+
+
 def sorted_elsewhere(
     run: RunResult, loaded: dict, *, main_tree: Callable[[], str]
 ) -> str:
@@ -417,39 +450,76 @@ def sorted_elsewhere(
 
     A sort's explanations, value checks and formula check query its own Cube,
     and the formula check recomposes `run.json` through it, so a sort must
-    query a model the run's verdicts may vouch for (`sort.sort_run` records
-    it as `sorted_on`). A run against `main`'s Cube source needs a sort of
-    that same tree. A run against production Cube needs a sort against
-    production, or against a local server of `main`'s current `src/cube`
-    (`main_tree`, called only then). A sort that recorded no Cube came from
-    an older validator: production's sorts then were production's, a local
-    run's cannot be told apart.
+    query a model the run's verdicts may vouch for (`vouches_now`;
+    `sort.sort_run` records it as `sorted_on`). A sort that recorded no Cube
+    came from an older validator: production's sorts then were production's,
+    a local run's cannot be told apart.
     """
     on = loaded.get("sorted_on")
     on = on if isinstance(on, dict) else None
-    if run.cube_source:
-        if on is None:
+    if on is None:
+        if run.cube_source:
             return "the sort records no Cube it queried; sort again with --local-main"
-        if on.get("tree") != run.cube_source["tree"]:
-            return SORT_ELSEWHERE
-        return ""
-    if on is None or on.get("cube_host") == PRODUCTION_CUBE_HOST:
         return ""
     host = on.get("cube_host") or "an unrecorded Cube"
-    if not on.get("tree"):
+    why = vouches_now(run, on, main_tree=main_tree)
+    if why == ELSEWHERE:
+        return SORT_ELSEWHERE
+    if why == NOT_PRODUCTION:
         return (
             f"this sort queried {host}, not production Cube; sort again against "
             "production Cube or with --local-main"
         )
-    try:
-        tree = main_tree()
-    except pipeline.Refusal as exc:
-        return f"main's src/cube could not be read: {exc}"
-    if tree != on["tree"]:
+    if why == MAIN_MOVED:
         return (
             f"this sort queried {host}, a local Cube of a src/cube main no "
             "longer has; sort again against production Cube or with --local-main"
         )
+    return why
+
+
+FORMULA_MAIN_MOVED = (
+    "a formula check was computed on Cube code main no longer has; sort again"
+)
+
+
+def formula_checked_elsewhere(
+    cfg: ViewConfig, run: RunResult, cache_root: Path, *, main_tree: Callable[[], str]
+) -> str:
+    """Why a cell `run.json` files on a formula check's word may not stand in
+    `run`'s verdicts; empty when every one may.
+
+    A compose files a kept check by `may_vouch`, which takes any tree for a
+    run against production Cube; a check run on a tree main has since left
+    stays filed until a sort runs it again, which it does not for cells
+    already filed (they hold no row group). So each comparison whose cells
+    are filed so must keep a check whose `computed_on` vouches now
+    (`vouches_now`); one that records no Cube, or no check, does not.
+    """
+    cids = sorted(
+        {
+            c["comparison"]
+            for c in run.diff_cells
+            if c.get("kind") == "formula" and c.get("origin") == FORMULA_CHECK
+        }
+    )
+    if not cids:
+        return ""
+    held = latest.read_all(latest.folder(cache_root / cfg.key, cfg.fact), cfg.fact)
+    for cid in cids:
+        data = held[cid].data.get("formula_check") if cid in held else None
+        on = data.get("computed_on") if isinstance(data, dict) else None
+        if not isinstance(on, dict):
+            return f"the formula check of {cid} records no Cube it ran on; sort again"
+        why = vouches_now(run, on, main_tree=main_tree)
+        if why == MAIN_MOVED:
+            return FORMULA_MAIN_MOVED
+        if why:
+            host = on.get("cube_host") or "an unrecorded Cube"
+            return (
+                f"the formula check of {cid} was computed on {host}, which may "
+                "not vouch for this run; sort again"
+            )
     return ""
 
 
@@ -466,10 +536,13 @@ def may_vouch(
     `cube_host` and `cube_source`.
 
     A run of production facts may come to write verdicts, so it takes work
-    only from a Cube that could vouch for one (`sorted_elsewhere`): of its own
-    tree for a run against `main`'s Cube source; else production Cube or a
-    local server of `main`'s `src/cube` (only `--local-main` records a tree,
-    and it serves `main`'s). That holds whatever Cube the run itself was
+    only from a Cube that could vouch for one: of its own tree for a run
+    against `main`'s Cube source; else production Cube or a local server of
+    `main`'s `src/cube` (only `--local-main` records a tree, and it served
+    `main`'s then). Looser than `vouches_now`, which a verdict write applies:
+    keeping and composing have no main tree at hand (reading it fetches), so
+    any recorded tree passes here, and the write refuses work on a tree main
+    has since left (`sorted_elsewhere`, `formula_checked_elsewhere`). That holds whatever Cube the run itself was
     compared on: production facts share their latest results, so a later
     production run can be composed from them. An unrecorded Cube may not. A
     dev build's run takes work from any recorded Cube: no verdict is written
@@ -537,7 +610,9 @@ def write(
         another tree or a deployed Cube (`SORT_ELSEWHERE`), since its
         explanations and checks queried that Cube; and so does any write from
         a sort whose recorded Cube may not vouch for the run
-        (`sorted_elsewhere`). A run with no usable sort
+        (`sorted_elsewhere`), or whose `run.json` files cells from a formula
+        check computed on such a Cube or on a tree main has since left
+        (`formula_checked_elsewhere`). A run with no usable sort
         (`sort.checked_sort` refuses) marks the old file stale (`mark_stale`),
         since the change that asked for the write may change its verdicts.
         Stderr says why.
@@ -572,6 +647,9 @@ def write(
     # After the gate, so a sort too old to use still marks the file stale; a
     # usable sort from the wrong Cube leaves it as it is.
     if why := sorted_elsewhere(run, loaded, main_tree=main_tree):
+        say_not_production(cfg, why)
+        return None
+    if why := formula_checked_elsewhere(cfg, run, cache_root, main_tree=main_tree):
         say_not_production(cfg, why)
         return None
     target = path(cfg, base)

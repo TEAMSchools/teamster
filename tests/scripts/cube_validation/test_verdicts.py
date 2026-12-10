@@ -899,6 +899,69 @@ def test_a_production_sort_drops_cells_a_check_that_cannot_vouch_filed(
     assert _check_filed(tmp_path) == []
 
 
+@pytest.mark.parametrize(
+    ("main_now", "why"),
+    [
+        ("u" * 40, verdicts.FORMULA_MAIN_MOVED),
+        (TREE, ""),
+    ],
+)
+def test_a_formula_check_on_a_tree_main_left_writes_no_verdict(
+    tmp_path, monkeypatch, request, capsys, main_now, why
+):
+    fx = request.getfixturevalue("fakes")
+    _in_a_repo(tmp_path)
+    path = _formula_differs(fx, tmp_path)
+    real = cli._cube_session
+    _local_main(monkeypatch, TREE)
+    _sort(path)
+    assert _kept_check(tmp_path)["computed_on"]["tree"] == TREE
+    assert len(_check_filed(tmp_path)) == 2
+    assert _verdicts_file(tmp_path).exists()
+
+    # A plain production sort: the filed cells hold no row group, so the
+    # check is not run again and its cells stay filed from tree TREE.
+    monkeypatch.setattr(cli, "_cube_session", real)
+    monkeypatch.setenv("CUBE_REST_URL", PRODUCTION_URL)
+    monkeypatch.setattr(local_main, "main_tree", lambda repo: main_now)
+    _verdicts_file(tmp_path).unlink()
+    capsys.readouterr()
+    since = len(fx.bq.log)
+
+    _sort(path)
+
+    assert _formula_runs(fx.bq, since) == []
+    assert len(_check_filed(tmp_path)) == 2
+    err = capsys.readouterr().err
+    if why:
+        assert f"verdicts left as they are: {why}" in err
+        assert not _verdicts_file(tmp_path).exists()
+    else:
+        assert "verdicts left as they are" not in err
+        assert _verdicts_file(tmp_path).exists()
+
+
+def test_a_formula_check_that_records_no_cube_writes_no_verdict(
+    tmp_path, capsys, request
+):
+    fx = request.getfixturevalue("fakes")
+    path = _formula_differs(fx, tmp_path)
+    _sort(path)
+    assert len(_check_filed(tmp_path)) == 2
+    # As a check kept before checks recorded their Cube, its cells filed.
+    held = latest.folder(tmp_path / "cache" / "v", "kipptaf_marts.fct_f")
+    legacy = {k: v for k, v in _kept_check(tmp_path).items() if k != "computed_on"}
+    latest.add_formula_check(held, "ada-region", legacy)
+    _verdicts_file(tmp_path).unlink()
+    capsys.readouterr()
+
+    assert cli.main(["reapply", str(path)]) == 0
+
+    err = capsys.readouterr().err
+    assert "the formula check of ada-region records no Cube it ran on" in err
+    assert not _verdicts_file(tmp_path).exists()
+
+
 def test_a_production_facts_run_against_a_hand_started_cube_keeps_nothing(
     tmp_path, monkeypatch, request
 ):

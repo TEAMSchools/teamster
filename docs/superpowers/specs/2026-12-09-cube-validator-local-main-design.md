@@ -169,3 +169,8 @@ The whole-branch review changed the design in these places:
   production Cube or a `--local-main` server, of the run's own tree for a
   `--local-main` run. A check that records no Cube files nothing, and a sort
   composes the run again when it files a cell no standing check files.
+- That rule takes any recorded tree, since keeping and composing have no main
+  tree at hand. The verdict write applies the stricter one it shares with the
+  sort check: each comparison whose cells `run.json` files on a formula check's
+  word needs a kept check computed on production Cube or on main's current
+  fingerprint, else verdicts are left as they are.

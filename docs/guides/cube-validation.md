@@ -139,9 +139,11 @@ Cube and the production marts, or from a `--local-main` run (below) while
 marts on any Cube but production Cube or a `--local-main` one of `main`'s
 `src/cube` (the run's own tree, for a `--local-main` run) leaves `run.json` as
 it is and keeps no formula check, and a compose files only the formula checks
-such a Cube computed. A trial build neither writes it nor changes it. A
-validation file whose last run predates verdict files needs a fresh production
-`compare` and `sort` before its verdicts can be written.
+such a Cube computed. Verdicts are left as they are while `run.json` files cells
+from a formula check run on a `src/cube` main no longer has; sort again. A trial
+build neither writes it nor changes it. A validation file whose last run
+predates verdict files needs a fresh production `compare` and `sort` before its
+verdicts can be written.
 
 ### Running without Cube Cloud
 
