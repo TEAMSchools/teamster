@@ -16,6 +16,7 @@ with
         select
             student_number,
             _dbt_source_project,
+            region,
             academic_year,
             entrydate,
             schoolid,
@@ -34,6 +35,7 @@ with
         select
             student_number,
             _dbt_source_project,
+            region,
             academic_year,
             entrydate,
             schoolid,
@@ -66,6 +68,7 @@ with
         select
             s.student_number,
             s._dbt_source_project,
+            s.region,
             s.academic_year,
             s.entrydate,
             s.schoolid,
@@ -99,6 +102,7 @@ with
         select
             student_number,
             _dbt_source_project,
+            region,
             academic_year,
             entrydate,
             schoolid,
@@ -138,6 +142,8 @@ select
     t.term,
     t.semester,
 
+    ar.full_year_credit_date,
+
     w.academic_year - 1990 as yearid,
 
     coalesce(cd.is_in_session, false) as is_in_session_day,
@@ -168,3 +174,7 @@ left join
     and w._dbt_source_project = t._dbt_source_project
     and d.date_key between t.term_start_date and t.term_end_date
     and t.term is not null
+left join
+    {{ ref("int_finance__ade_rules") }} as ar
+    on w.region = ar.region
+    and w.academic_year = ar.academic_year

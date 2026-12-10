@@ -14,8 +14,7 @@ with
             t.term_key,
 
             ed.is_enrolled,
-
-            ar.full_year_credit_date,
+            ed.full_year_credit_date,
 
             -- Post-exit rows keep the calendar's membershipvalue and may meet a
             -- stray attendance row, so every value is gated on is_enrolled here,
@@ -60,13 +59,6 @@ with
             and ed.term = t.term_name
             and ed.academic_year = t.academic_year
             and t.`type` = 'RT'
-        left join
-            {{ ref("dim_regions") }} as dr
-            on ed._dbt_source_project = dr.dagster_code_location
-        left join
-            {{ ref("int_finance__ade_rules") }} as ar
-            on dr.name = ar.region
-            and ed.academic_year = ar.academic_year
     ),
 
     -- Partitioned per STUDENT, deliberately without location_key: chronic

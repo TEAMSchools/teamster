@@ -451,15 +451,16 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            true as is_enrolled
+            true as is_enrolled,
+            cast(null as date) as full_year_credit_date
           union all
-          select 2, 'kippnewark', 2025, date '2025-09-01', date '2025-09-01', date '2025-09-01', 100, cast(null as string), true, 1.0, true
+          select 2, 'kippnewark', 2025, date '2025-09-01', date '2025-09-01', date '2025-09-01', 100, cast(null as string), true, 1.0, true, cast(null as date)
           union all
-          select 3, 'kippnewark', 2025, date '2025-09-01', date '2025-09-01', date '2025-09-01', 100, cast(null as string), true, 1.0, true
+          select 3, 'kippnewark', 2025, date '2025-09-01', date '2025-09-01', date '2025-09-01', 100, cast(null as string), true, 1.0, true, cast(null as date)
           union all
-          select 4, 'kippnewark', 2025, date '2025-09-01', date '2025-09-01', date '2025-09-01', 100, cast(null as string), true, 1.0, true
+          select 4, 'kippnewark', 2025, date '2025-09-01', date '2025-09-01', date '2025-09-01', 100, cast(null as string), true, 1.0, true, cast(null as date)
           union all
-          select 5, 'kippnewark', 2025, date '2025-09-01', date '2025-09-01', date '2025-09-01', 100, cast(null as string), true, 1.0, true
+          select 5, 'kippnewark', 2025, date '2025-09-01', date '2025-09-01', date '2025-09-01', 100, cast(null as string), true, 1.0, true, cast(null as date)
 
       - input: ref('int_students__attendance_daily')
         format: sql
@@ -507,15 +508,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'x' as dagster_code_location, 'x' as name from unnest([1]) where false
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'x' as region, 1 as academic_year, date '2025-01-01' as full_year_credit_date, 'x' as self_contained_handling from unnest([1]) where false
     expect:
       format: sql
       rows: |
@@ -620,11 +612,12 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            true as is_enrolled
+            true as is_enrolled,
+            cast(null as date) as full_year_credit_date
           union all
-          select 1, 'kippmiami', 2025, date '2025-09-01', date '2025-09-06', date '2025-09-01', 100, cast(null as string), false, 0.0, true
+          select 1, 'kippmiami', 2025, date '2025-09-01', date '2025-09-06', date '2025-09-01', 100, cast(null as string), false, 0.0, true, cast(null as date)
           union all
-          select 1, 'kippmiami', 2025, date '2025-09-01', date '2025-09-08', date '2025-09-08', 100, cast(null as string), true, 1.0, true
+          select 1, 'kippmiami', 2025, date '2025-09-01', date '2025-09-08', date '2025-09-08', 100, cast(null as string), true, 1.0, true, cast(null as date)
 
       - input: ref('int_students__attendance_daily')
         format: sql
@@ -666,15 +659,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'x' as dagster_code_location, 'x' as name from unnest([1]) where false
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'x' as region, 1 as academic_year, date '2025-01-01' as full_year_credit_date, 'x' as self_contained_handling from unnest([1]) where false
     expect:
       rows:
         - date_key: 2025-09-05
@@ -710,14 +694,15 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            true as is_enrolled
+            true as is_enrolled,
+            cast(null as date) as full_year_credit_date
           from unnest(generate_date_array(
             date '2025-09-01', date '2025-09-05'
           )) as d
           union all
           select
             1, 'kippnewark', 2025, date '2025-09-01', d, date '2025-09-01',
-            200, cast(null as string), true, 1.0, true
+            200, cast(null as string), true, 1.0, true, cast(null as date)
           from unnest(generate_date_array(
             date '2025-09-06', date '2025-09-10'
           )) as d
@@ -765,15 +750,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'x' as dagster_code_location, 'x' as name from unnest([1]) where false
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'x' as region, 1 as academic_year, date '2025-01-01' as full_year_credit_date, 'x' as self_contained_handling from unnest([1]) where false
     expect:
       format: sql
       rows: |
@@ -915,7 +891,8 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            true as is_enrolled
+            true as is_enrolled,
+            cast(null as date) as full_year_credit_date
           from unnest(generate_date_array(
             date '2025-09-01', date '2025-09-03'
           )) as d
@@ -966,15 +943,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'x' as dagster_code_location, 'x' as name from unnest([1]) where false
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'x' as region, 1 as academic_year, date '2025-01-01' as full_year_credit_date, 'x' as self_contained_handling from unnest([1]) where false
     expect:
       rows:
         - date_key: 2025-09-01
@@ -1010,12 +978,13 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            d <= date '2025-09-02' as is_enrolled
+            d <= date '2025-09-02' as is_enrolled,
+            cast(null as date) as full_year_credit_date
           from unnest(generate_date_array(date '2025-09-01', date '2025-09-03')) as d
           union all
           select
             1, 'kippcamden', 2025, date '2025-09-04', date '2025-09-04',
-            date '2025-09-04', 100, cast(null as string), true, 1.0, true
+            date '2025-09-04', 100, cast(null as string), true, 1.0, true, cast(null as date)
 
       - input: ref('int_students__attendance_daily')
         format: sql
@@ -1059,16 +1028,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'kippcamden' as dagster_code_location, 'Camden' as name
-
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'x' as region, 1 as academic_year, date '2025-01-01' as full_year_credit_date, 'x' as self_contained_handling from unnest([1]) where false
     expect:
       rows:
         - date_key: 2025-09-01
@@ -1173,7 +1132,8 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            d <= date '2025-05-15' as is_enrolled
+            d <= date '2025-05-15' as is_enrolled,
+            date '2025-04-30' as full_year_credit_date
           from unnest([date '2025-04-30', date '2025-05-15', date '2025-05-16', date '2025-05-17']) as d
 
       - input: ref('int_students__attendance_daily')
@@ -1216,16 +1176,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'kippcamden' as dagster_code_location, 'Camden' as name
-
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'Camden' as region, 2024 as academic_year, date '2025-04-30' as full_year_credit_date, 'x' as self_contained_handling
     expect:
       rows:
         - date_key: 2025-04-30
@@ -1262,7 +1212,8 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            d <= date '2025-04-15' as is_enrolled
+            d <= date '2025-04-15' as is_enrolled,
+            date '2025-04-30' as full_year_credit_date
           from unnest([date '2025-04-15', date '2025-04-16', date '2025-04-19', date '2025-04-30', date '2025-05-01']) as d
 
       - input: ref('int_students__attendance_daily')
@@ -1305,16 +1256,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'kippcamden' as dagster_code_location, 'Camden' as name
-
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'Camden' as region, 2024 as academic_year, date '2025-04-30' as full_year_credit_date, 'x' as self_contained_handling
     expect:
       rows:
         - date_key: 2025-04-15
@@ -1353,7 +1294,8 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            d <= date '2025-05-15' as is_enrolled
+            d <= date '2025-05-15' as is_enrolled,
+            date '2025-04-26' as full_year_credit_date
           from unnest([date '2025-04-26', date '2025-05-15', date '2025-05-16']) as d
 
       - input: ref('int_students__attendance_daily')
@@ -1396,16 +1338,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'kippcamden' as dagster_code_location, 'Camden' as name
-
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'Camden' as region, 2024 as academic_year, date '2025-04-26' as full_year_credit_date, 'x' as self_contained_handling
     expect:
       rows:
         - date_key: 2025-04-26
@@ -1440,7 +1372,8 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            d <= date '2025-05-15' as is_enrolled
+            d <= date '2025-05-15' as is_enrolled,
+            date '2025-05-14' as full_year_credit_date
           from unnest([date '2025-05-14', date '2025-05-16']) as d
           union all
           select
@@ -1454,7 +1387,8 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            d <= date '2025-05-23' as is_enrolled
+            d <= date '2025-05-23' as is_enrolled,
+            date '2025-05-14' as full_year_credit_date
           from unnest([date '2025-05-19', date '2025-05-23', date '2025-05-24']) as d
 
       - input: ref('int_students__attendance_daily')
@@ -1497,16 +1431,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'kippcamden' as dagster_code_location, 'Camden' as name
-
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'Camden' as region, 2024 as academic_year, date '2025-05-14' as full_year_credit_date, 'x' as self_contained_handling
     expect:
       rows:
         - date_key: 2025-05-14
@@ -1545,7 +1469,8 @@ unit_tests:
             cast(null as string) as term,
             true as is_in_session_day,
             1.0 as membershipvalue,
-            d <= date '2025-05-15' as is_enrolled
+            d <= date '2025-05-15' as is_enrolled,
+            cast(null as date) as full_year_credit_date
           from unnest([date '2025-05-14', date '2025-05-15', date '2025-05-16', date '2025-05-17']) as d
 
       - input: ref('int_students__attendance_daily')
@@ -1588,16 +1513,6 @@ unit_tests:
             1900 as academic_year,
             'RT' as `type`,
             'term-none' as term_key
-
-      - input: ref('dim_regions')
-        format: sql
-        rows: |
-          select 'kippcamden' as dagster_code_location, 'Camden' as name
-
-      - input: ref('int_finance__ade_rules')
-        format: sql
-        rows: |
-          select 'x' as region, 1 as academic_year, date '2025-01-01' as full_year_credit_date, 'x' as self_contained_handling from unnest([1]) where false
     expect:
       rows:
         - date_key: 2025-05-14
