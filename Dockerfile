@@ -32,6 +32,12 @@ COPY --from=uv /uv /bin/
 COPY --chown=1234:1234 uv.lock pyproject.toml /app/
 RUN uv sync --frozen --no-dev --no-install-project --no-editable
 
+# dbt downloads its BigQuery driver on first connect; bake it in so runs need no
+# download. install-drivers fetches every warehouse's driver, so keep only ours.
+RUN dbt system install-drivers \
+    && find "${HOME}/.cache/com.getdbt/adbc" -name 'libadbc_driver_*' \
+    ! -name 'libadbc_driver_bigquery-*' -delete
+
 # copy & install dagster project
 COPY --chown=1234:1234 src/teamster/ /app/src/teamster/
 RUN uv sync --frozen --no-dev --no-editable
