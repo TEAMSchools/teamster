@@ -16,7 +16,8 @@ dependencies = [
   "dagster-gcp",
   "dagster-k8s",
   "dagster-ssh",
-  "dbt>=2.0,<2.1",
+  # 2.0.5 stops BigQuery incremental models being recreated (dbt-labs/dbt#16331)
+  "dbt>=2.0.5,<2.1",
   "beautifulsoup4>=4.12.2",
   "cramjam>=2.7",
   "dlt>=1.10",

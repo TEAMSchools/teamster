@@ -3126,7 +3126,7 @@ requires-dist = [
     { name = "dagster-gcp" },
     { name = "dagster-k8s" },
     { name = "dagster-ssh" },
-    { name = "dbt", specifier = ">=2.0,<2.1" },
+    { name = "dbt", specifier = ">=2.0.5,<2.1" },
     { name = "dlt", specifier = ">=1.10" },
     { name = "fastavro", specifier = ">=1.9" },
     { name = "ldap3", specifier = ">=2.9" },
