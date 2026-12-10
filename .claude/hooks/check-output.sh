@@ -202,7 +202,7 @@ done
 # carries a vpcServiceControlsTroubleshootToken / troubleshootToken: an opaque
 # id Google's troubleshooter decodes, not a credential, and long enough to trip
 # the run test below. Blank only that key's value; named patterns still scan it.
-entropy_input=$(echo "${entropy_input}" | sed -E 's#((vpcServiceControlsT|t)roubleshootToken\\?"[[:space:]]*:[[:space:]]*\\?")[A-Za-z0-9+/=_-]+#\1#g')
+[[ ${entropy_input} == *roubleshootToken* ]] && entropy_input=$(echo "${entropy_input}" | sed -E 's#(\\?"(vpcServiceControlsT|t)roubleshootToken\\?"[[:space:]]*:[[:space:]]*\\?")[A-Za-z0-9+/=_-]+#\1#g')
 
 # Connector output skips this heuristic: claude.ai connector and Context7 ids and
 # cursors (Outlook, Drive) are long opaque runs. Named patterns above still scan

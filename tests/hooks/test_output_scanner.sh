@@ -369,5 +369,7 @@ check_output "blob beside an exempted VPC-SC token still redacted" deny mcp__gcp
 	"{\"vpcServiceControlsTroubleshootToken\":\"${vpcsc_tok}\",\"note\":\"${gg60}${gg60}\"}"
 check_output "same blob under a non-exempt key still redacted" deny mcp__gcp-observability__list_log_entries \
 	"{\"debugToken\":\"${vpcsc_tok}\"}"
+check_output "key that only ends in troubleshootToken still redacted" deny mcp__gcp-observability__list_log_entries \
+	"{\"debug_troubleshootToken\":\"${vpcsc_tok}\"}"
 
 print_summary "Output Scanner"
