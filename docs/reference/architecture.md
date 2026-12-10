@@ -62,12 +62,12 @@ dependencies are resolved against.
 
 ### PowerSchool integration
 
-PowerSchool has two live integration paths, plus a retired one:
+PowerSchool has two live integration paths, plus two retired ones:
 
-| Integration    | Protocol               | Schools        | Notes                                              |
-| -------------- | ---------------------- | -------------- | -------------------------------------------------- |
-| SIS via dlt    | Oracle over SSH tunnel | Newark, Camden | Current pattern; replaces the ODBC path below      |
-| Enrollment API | REST                   | All            | Separate from SIS; handles form submission records |
+| Integration    | Protocol               | Schools    | Notes                                              |
+| -------------- | ---------------------- | ---------- | -------------------------------------------------- |
+| SIS via dlt    | Oracle over SSH tunnel | NJ regions | Current pattern; replaces the ODBC path below      |
+| Enrollment API | REST                   | All        | Separate from SIS; handles form submission records |
 
 **Miami** no longer runs a live PowerSchool SIS integration — its pre-Focus
 PowerSchool data is archived in the frozen BigQuery dataset
