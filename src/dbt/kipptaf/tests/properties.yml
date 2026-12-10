@@ -1469,3 +1469,19 @@ data_tests:
         dagster:
           ref:
             name: stg_kippadb__contact
+
+  - name: stg_google_sheets__finance__ade_rules__covers_window
+    description: >-
+      The ADE rules sheet has no row for a region and academic year inside the
+      five-year window ending at the current academic year, so the enrollment
+      mart cannot apply that region's counting rules. Fix it by adding the row
+      to the ADE Attrition Rules tab of the finance sheet. Owner: data model
+      owner.
+    config:
+      severity: warn
+      tags:
+        - google_sheet
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__finance__ade_rules
