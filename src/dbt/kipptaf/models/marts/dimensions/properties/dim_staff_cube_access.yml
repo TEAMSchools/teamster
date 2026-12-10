@@ -17,12 +17,13 @@ models:
       A non-employee row also requires a Google directory account that is
       neither suspended nor archived. Read by cube.js's resolveAccess, matched
       on google_email, to build the securityContext groups and the allow-lists
-      that each view's access_policy reads; not exposed as a Cube. The staff
-      directory is open to every employee — these scopes only constrain
-      sensitive fields — but a non-employee reaches it only through an
-      individual-exception grant that carries the staff axis, so a grant row
-      that widens nothing yields a viewer who is denied everything. Unresolved
-      roles emit 'none' (deny), never NULL.
+      that each view's access_policy reads; not exposed as a Cube. Also read by
+      rpt_schoolmint_grow__users, matched on staff_key, to grant Grow roles from
+      staff_observations_scope. The staff directory is open to every employee —
+      these scopes only constrain sensitive fields — but a non-employee reaches
+      it only through an individual-exception grant that carries the staff axis,
+      so a grant row that widens nothing yields a viewer who is denied
+      everything. Unresolved roles emit 'none' (deny), never NULL.
     data_tests:
       # A remit-scoped PII scope (all_in_scope / teaching_staff) with a none
       # location AND no additional-location grant, or a none department, is a
@@ -219,7 +220,9 @@ models:
 
       - name: staff_observations_scope
         data_type: string
-        description: Staff observation field visibility (same vocabulary).
+        description: >-
+          Staff observation field visibility (same vocabulary). Also grants Grow
+          School Assistant Admin; the rule is on rpt_schoolmint_grow__users.
         data_tests:
           - not_null
           - accepted_values:
