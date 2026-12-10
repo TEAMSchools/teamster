@@ -1,0 +1,283 @@
+# Cube validation decisions that hold through unchanged causes: design
+
+Issue: #6716, proposals 1 and 2. Proposals 3 (one `validate` command) and 4 (a
+thinner skill) come later, so the PR says `Refs #6716` and the issue stays open.
+
+## Intent
+
+Validating a dashboard again is slow even when nothing about its differences
+changed. A decision is tied to the exact compiled SQL of both sides, so a dbt
+refactor, a Cube model change or a `scope` edit sends it back to "re-confirm". A
+formula decision is also tied to its exact set of cells.
+
+On the DDI Suite revalidation, one `scope` edit forced 49 cause decisions to be
+deleted and decided again. All 49 were owner answers, which the validator cannot
+re-approve. 32 came back with the same comparison, side and words. The file went
+from 68 owner-answered decisions to 19, because a re-decided decision carries no
+`answer:`.
+
+The SQL tie guards against an approval quietly outliving the logic it approved.
+For a cause decision, the stored explanation already guards that: every `sort`
+runs it again, and an item whose rows it stops explaining returns to
+`investigate`. This design moves each decision onto the guard that fits it.
+
+## Goals
+
+- A cause decision holds while its stored explanation still explains every row
+  filed under its cause. An upstream SQL change alone re-opens nothing.
+- An owner's answer on a cause decision carries through the same way.
+- A formula decision holds while the difference is of a kind it covered and
+  neither side's formula changed.
+- `sort` shows how each decided cause's row count and each formula item's cell
+  count moved since the previous sort.
+- Every decision in an existing validation file loads without an edit.
+
+## Non-goals
+
+- The `validate` command and the thinner skill (proposals 3 and 4).
+- Restoring the `answer:` keys the DDI revalidation already lost.
+- Any change to `group`, `all_groups`, `missing_cut` or `missing_filter`
+  decisions.
+- Any change to the provenance gates from #6704 (`verdicts.not_production`,
+  `sorted_elsewhere`, `formula_checked_elsewhere`). They decide which Cube may
+  vouch for a run, not which decisions hold.
+
+## Anti-goals
+
+- A decision that stands after its cause changed, with nothing on screen to show
+  it.
+- A validator that rewrites committed decisions on its own. Only `decide`,
+  `record-answers` and a hand edit change the `decisions:` block.
+- A count in anything committed or posted that is not already there today.
+
+## Constraints
+
+- No validation file is on `main`. The files live on test branches:
+  `cristinabaldor/test/claude-ddi-fresh-validation` (109 decisions: 61 cause, 41
+  missing filter, 4 formula, 3 `all_groups`) and
+  `cristinabaldor/test/claude-lit-dashboard-validation` (2 files, 5 decisions
+  each, no formula decision). "Keeps loading" is tested against those files.
+- `answer:` is allowed only on a cause decision. An owner's answer on a formula
+  decision rewrites its call and leaves no marker.
+- `decide` re-approves in place only a cause decision or a comparison decision.
+  For any other decision it refuses an id the file already has. The owner's
+  session also skips a question whose decision id an earlier answers comment
+  named, so a formula decision that is asked again needs a new id.
+- `decide`, `reapply`, `ask-owner` and `record-answers` run offline. Whatever a
+  decision is checked against must be in the saved run or the validation file.
+- Exact counts may appear in the terminal and in `sort.json`. They never reach
+  `evidence_posted`, a review file, a decision or a verdict file.
+
+## How a decision holds today
+
+- A cause decision records `fingerprints: {cube, dashboard, explanation}`.
+  `decisions.cause_state` returns `sql` when either SQL fingerprint differs from
+  the run's, `explanation` when the explanation changed the cause's rows, and
+  `holds` otherwise. It has 3 callers: `decisions.apply`, `sort.mark_decided`
+  and `answers.approved_decisions`.
+- `answers.approved_decisions` re-approves a stale cause decision in place,
+  unless it has an `answer:`. Then it refuses: "delete it to ask again".
+- A formula decision records `{cube, dashboard, formula_cells}` and, when the
+  formula check filed cells, `matched_only`. `decisions.apply` sends it to
+  re-confirm when either SQL fingerprint differs or the digest of its cells
+  does.
+- A formula cell is 1 of 2 kinds. A `no unmatched row` cell holds only rows both
+  sides matched. A `differs on matched rows` cell holds unmatched rows too, and
+  the formula check found it still differs once those are left out.
+
+## Approaches
+
+### Cause decisions
+
+One way fits: check the explanation fingerprint only.
+
+Rejected: keep the SQL fingerprints and have `sort` rewrite them whenever the
+explanation still explains every row. The result is the same, and the committed
+file changes on every run.
+
+### Formula decisions
+
+- **A. Kinds plus `definitions:`.** The decision records the kinds it covered
+  and a fingerprint of the comparison's `definitions:`. An edit to the Cube
+  measure or the workbook calc goes unseen unless someone also edits
+  `definitions:` by hand.
+- **B. A plus a narrow formula fingerprint. Chosen.** The decision also records
+  the Cube measure's own expression and the sheet's formula fingerprint. It
+  re-opens when either formula is edited, and not on a dbt refactor or a `scope`
+  edit. Both pieces exist already.
+- **C. Keep the SQL tie, relax only the cell list.** Smallest change. Any
+  upstream SQL change still re-opens every formula decision, which is most of
+  what #6716 asks to stop.
+
+The analyst picked B: a formula decision has no explanation behind it, so
+without a formula fingerprint nothing notices that the formula itself changed.
+
+## Design
+
+### Cause decisions
+
+- A cause decision holds when its `fingerprints.explanation` is the item's
+  explanation fingerprint, or one of the cause's `unchanged` fingerprints. The
+  `sql` state goes away, in all 3 callers.
+- In `decisions.apply`, which runs with no sort at hand, a cause decision is
+  listed under `causes` when it has an explanation fingerprint. The sort still
+  says which items it decides.
+- `decide` writes a new cause decision with `fingerprints: {explanation}` only.
+  Nothing would read a SQL fingerprint on it.
+- A decision that already has `cube` and `dashboard` keeps them. The loader
+  accepts them and nothing reads them. No command rewrites the decision.
+- The `explanation` state works as it does today. An unanswered decision is
+  re-approved through `decide`. An answered one refuses, and the analyst deletes
+  it to ask again. That is correct: the cause's rows moved, so the owner
+  answered about a different set.
+- `sort` names each cause decision that decides nothing in the run. Today such a
+  decision surfaces only because its SQL changed. Without the SQL tie it would
+  sit in the file unseen. A decision is named only when both of these are true:
+  - This sort ran every explanation of the decision's comparison on a current
+    result. A sort narrowed with `--comparison`, or a comparison that is stale
+    or skipped, names nothing.
+  - The cause appears on no item of that comparison and on none of its `closed`
+    groups. A cause that sits only on a group a `group` or `all_groups` decision
+    closed still feeds `sort.check_closed`, so its decision is not named.
+
+  The line informs. No command deletes the decision.
+
+### Formula decisions
+
+`decide` writes a formula decision with 4 fingerprints and no others:
+
+| Key           | What it records                                                                           | Where it comes from                                            |
+| ------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `kinds`       | The kinds of formula cell the run held: `no_unmatched_row`, `matched_rows`, or both       | The run's formula difference and its `matched_only` count      |
+| `measure`     | `sql_fingerprint` of the Cube measure's own expression                                    | `pipeline.measure_expression` on the measure-only compiled SQL |
+| `sheet`       | The sheet's formula fingerprint: every calc the sheet depends on, and the sheet's filters | The comparison's `rebuild_check.fingerprint`                   |
+| `definitions` | A digest of the comparison's `definitions:` mapping; left out when it has none            | The validation file                                            |
+
+`kinds` is one string, sorted and comma-joined, since `fingerprints` maps text
+to text.
+
+The decision holds while all of these are true:
+
+- Every kind the run's formula difference holds is in `kinds`. A kind that went
+  away re-opens nothing.
+- `measure` equals the run's.
+- `sheet` equals the comparison's current `rebuild_check.fingerprint`.
+- `definitions`, when the decision has one, equals the digest of the
+  comparison's current `definitions:`. A decision made while the comparison had
+  none is not checked on them, so adding `definitions:` afterwards re-opens
+  nothing. The runbook already says to write them before deciding.
+
+Otherwise it goes to re-confirm, and the line says which check failed. The
+analyst picked the steps that exist today for what follows: delete the decision,
+`reapply`, `sort`, then `decide` the item under a new id. After this change a
+formula decision reaches re-confirm only when a formula, a kind or the
+definitions really changed, and an owner who answered must then be asked again,
+which needs the new id. In-place re-approval was rejected: it needs a marker for
+owner-answered formula decisions and a change to the owner's session. Proposal 3
+can fold the steps into one command.
+
+The measure-only compiled query carries no filters, so a `scope` edit leaves
+`measure` alone. That query is already compiled in `results._cell_diffs`.
+`compare` saves the fingerprint in the comparison's result, so the offline
+commands can read it. A result saved before the key existed has none: `decide`
+refuses to write a formula decision from it, and a decision that needs it reads
+re-confirm, both with "compare again".
+
+With no formula difference in the run, the decision reads "no longer needed", as
+today. The rule "read a formula decision's state only after a full `sort`"
+stays: `compare` drops the formula check's cells until a `sort` files them
+again.
+
+`sheet` changes when a sheet filter changes, not only a calc. That re-opens the
+formula decision. The same edit already forces a new `rebuild-sheet`, so it is
+rare and never silent.
+
+### Existing formula decisions
+
+A formula decision with no `kinds` key was written under the old rule. It keeps
+loading, and holds while both of these are true:
+
+- Its `cube` and `dashboard` SQL fingerprints equal the run's. It has no formula
+  fingerprint, so the SQL tie is the only guard it has.
+- The run's kinds are within the kinds read from it: both kinds when
+  `matched_only` is above 0, otherwise `no_unmatched_row` only.
+
+Its `formula_cells` digest is no longer compared, so a changed cell count alone
+re-opens nothing. When it does go to re-confirm, it is deleted and decided again
+under a new id, as above, and the new decision carries the new keys. The loader
+keeps accepting `formula_cells` and `matched_only`.
+`decisions.formula_cells_hash` and its callers go away.
+
+### What `sort` shows
+
+- For each decided cause, `sort` prints its row count beside the count in the
+  previous sort when the 2 differ: the cause's words, the comparison, both
+  counts. A cause that is new, or gone, since the previous sort is listed the
+  same way.
+- For each decided formula item it prints the cell count per kind, now and
+  before, when they differ.
+- `sort` rewrites `sort.json` in place, and a run folder is named for the file
+  and the moment, so a second sort of one run shares its folder with the first.
+  The previous counts are therefore read before the new file is written: from
+  the `sort.json` this sort replaces, or, when the run folder has none, from the
+  newest one in an earlier run folder of the same validation file and fact. With
+  neither, nothing is printed.
+- A formula decision that holds leaves no item in `sort.json`, so the per-kind
+  cell counts need a key of their own there. The first sort after this change
+  has no earlier counts for a formula item and prints none.
+- These lines go to the terminal and to `sort.json` only. `evidence_posted`, the
+  review files, decisions and verdicts do not change.
+
+This is the guard that replaces the SQL tie for one case: an upstream change
+drops rows for a new reason, and an old cause's predicate happens to match them.
+The explanation still explains every row, so nothing re-opens. The count line is
+where the analyst sees it.
+
+### Wording
+
+- `sort._STALE` loses `sql`.
+- The result's "To re-confirm" heading stops saying "the SQL changed, or a
+  formula difference's cells did". Each line names its own reason.
+- Rule text that restates the old behavior is corrected where it stands: step 7
+  of `.claude/skills/cube-validation/SKILL.md`, "Decisions" and "A formula
+  difference" in `docs/guides/cube-validation.md`, and the comments on
+  `Decision` in `config.py`. Search `.claude/` and `docs/guides/` for other
+  copies before editing. The restructure of the skill is proposal 4.
+
+## Testing and done
+
+- Unit tests in `tests/scripts/cube_validation/` cover: a cause decision that
+  holds through a changed SQL fingerprint; an answered one that holds the same
+  way; one that goes to re-confirm when its explanation moves its rows; a
+  formula decision under each of the 4 checks; a formula decision written under
+  the old rule, holding and not; the loader accepting every key an existing file
+  uses.
+- Each validation file on the 2 test branches loads on this branch.
+- Done when a re-run of the DDI validation file, unchanged, leaves every cause
+  and formula decision standing. A second check uses the cached DDI run: the
+  decisions at `ca637eda4b^` (before the re-decide), re-applied to a run after
+  the `scope` edit, keep the cause decisions whose explanations still explain
+  their rows.
+
+## Left to the builder
+
+- Where the measure fingerprint sits in the saved result, and whether adding it
+  changes `checkpoint_fingerprint` (it should not send every comparison back to
+  "never compared").
+- The exact wording and order of the count lines.
+- The name and shape of the `sort.json` key that holds a formula item's cell
+  counts per kind.
+- Whether the "decides nothing in this run" line belongs in `sort`'s output, the
+  result, or both.
+
+## Calls made without asking
+
+- New cause decisions record `explanation` only.
+- `definitions` is recorded only when the comparison has them at decide time. A
+  decision made without them is never checked on them.
+- Kinds are a plain set. A decision made on `matched_rows` cells alone re-opens
+  when a `no_unmatched_row` cell appears, and the reverse.
+- An old-rule formula decision keeps its SQL tie until it is decided again.
+- `sort` reports cause decisions that decide nothing, under the 2 conditions
+  above.
+- The previous counts are read from the `sort.json` a sort replaces.
