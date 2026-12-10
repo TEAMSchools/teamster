@@ -10,31 +10,18 @@ with
             is_foundations,
             _dbt_source_project,
             last_enrolled_date,
+            discipline,
 
-            coalesce(discipline, core_subject) as discipline,
+            illuminate_subject_area as subject_area,
 
-            -- Focus carries no advanced-math flag; null would drop its rows from
-            -- the scaffold's `not is_advanced_math_student` gate
+            -- a course missing from the crosswalk has no flag; null would drop
+            -- its rows from the scaffold's `not is_advanced_math_student` gate
             coalesce(is_advanced_math, false) as is_advanced_math,
 
             -- Focus has no credit type; its homerooms are flagged by title only
             coalesce(
                 courses_credittype, if(is_homeroom, 'HR', null)
             ) as courses_credittype,
-
-            -- TODO(#5750): the crosswalk gives Focus courses only core_subject.
-            -- int_assessments__resolved_section_enrollments keeps the reverse
-            -- map (state subject to discipline) under TODO(#5715)
-            coalesce(
-                illuminate_subject_area,
-                case
-                    core_subject
-                    when 'ELA'
-                    then 'Text Study'
-                    when 'Math'
-                    then 'Mathematics'
-                end
-            ) as subject_area,
         from {{ ref("int_students__course_enrollments") }}
         where not is_dropped_course
     ),

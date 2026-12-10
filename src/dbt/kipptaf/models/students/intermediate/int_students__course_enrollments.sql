@@ -123,6 +123,10 @@ with
             c.short_name as cc_course_number,
             s._dbt_source_project,
 
+            csc.illuminate_subject_area,
+            csc.is_foundations,
+            csc.is_advanced_math,
+            csc.discipline,
             csc.standard_course_name,
             csc.core_subject,
 
@@ -134,19 +138,9 @@ with
                 sr_ein.powerschool_teacher_number, sr_email.powerschool_teacher_number
             ) as teachernumber,
 
-            -- TODO(#5750): the crosswalk's Focus ELA and Math rows carry only
-            -- core_subject; drop the fallback once the sheet fills
-            -- Illuminate_Subject_Area for them
-            coalesce(
-                csc.illuminate_subject_area,
-                case
-                    csc.core_subject
-                    when 'ELA'
-                    then 'Text Study'
-                    when 'Math'
-                    then 'Mathematics'
-                end
-            ) as illuminate_subject_area,
+            if(
+                csc.discipline = 'SOC', 'Civics', csc.discipline
+            ) as standardized_discipline,
 
             -- Focus's homeroom boolean is null on every row; identified by
             -- title instead, matching int_focus__advisory. See #4868.
@@ -709,16 +703,16 @@ with
             cast(null as string) as school_code_override,
             cast(null as int64) as sla_include_tf,
             illuminate_subject_area,
-            cast(null as bool) as is_foundations,
-            cast(null as bool) as is_advanced_math,
-            cast(null as string) as discipline,
+            is_foundations,
+            is_advanced_math,
+            discipline,
             standard_course_name,
             core_subject,
             last_enrolled_date,
             region,
             cast(null as string) as courses_credittype,
             is_ap_course,
-            cast(null as string) as standardized_discipline,
+            standardized_discipline,
             is_homeroom,
             rn_student_year_illuminate_subject_desc,
             cast(null as int64) as rn_ap_course_subject_year,
