@@ -73,6 +73,10 @@ lint:
       linters:
         - osv-scanner
     - paths:
+        - src/dbt/*/package-lock.yml
+      linters:
+        - prettier
+    - paths:
         - .k8s/**/values.yaml
       linters:
         - ALL
