@@ -105,7 +105,7 @@ class CoupaResource(ConfigurableResource):
     def post(self, resource: str, **kwargs) -> Response:
         return self._request(method="POST", resource=resource, **kwargs)
 
-    def list(self, resource: str, **kwargs) -> list[dict]:
+    def list(self, resource: str, **kwargs) -> builtins.list[dict]:
         all_data = []
         offset = 0
 
