@@ -16,11 +16,12 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from . import coverage, explain, pipeline, sort
 from .config import (
@@ -1183,15 +1184,18 @@ def approved_decisions(
     the explanation's. An item with several causes takes one entry per cause, each
     naming it in `cause`, so each cause gets its own call; the item is
     decided once every cause is. A cause already decided keeps its decision,
-    which must have the entry's call; entries on one cause merge into one
-    decision. A cause or formula decision that no longer holds is re-approved
-    by approving its item again, whoever made the call: call, reason, task and
-    fingerprints are rewritten, under its own id unless the new call is
-    `domain_owner`, which takes the entry's id (not in the file). The owner's
-    `answer:` says who made the call the decision holds, so a re-approval
-    drops it, and an entry with `"owner": true` writes `answer: <call>`, on a
-    new decision too. A label's ID-shaped numbers are written `<n>`. No order
-    of the entries changes the result.
+    which must have the entry's call, unless the entry says `"owner": true`:
+    that re-approves it in place, whatever call it holds. A cause or formula
+    decision that no longer holds is re-approved by approving its item again,
+    whoever made the call: call, reason, task and fingerprints are rewritten,
+    under its own id unless the new call is `domain_owner`, which takes the
+    entry's id (not in the file). The owner's `answer:` says who made the call
+    the decision holds, so a re-approval drops it, and an entry with
+    `"owner": true` writes `answer: <call>`, on a new decision too. Entries on
+    one cause must agree on the call and merge into one decision, with the
+    reason, task and any new id of the first entry that says `owner`, else of
+    the first entry; whether it gets `answer:` never depends on their order. A label's
+    ID-shaped numbers are written `<n>`.
 
     Every other item takes its key fields from the sort item's `stub`,
     which holds its real values; a formula difference's is `formula: true`.
@@ -1230,8 +1234,9 @@ def approved_decisions(
             `NOTE_REFUSALS` keeps out, names an item the sort does not list,
             an item still in `investigate`, a cell set, a row group no explanation
             decides, or a cause the item lacks, leaves out `cause` on an item
-            with several, names a comparison the run has no fingerprints for,
-            or has a cause with no words, words 2 explanations share, a decision
+            with several, names a comparison the run has no fingerprints for
+            or a formula item whose saved result records no formula for the
+            measure, or has a cause with no words, words 2 explanations share, a decision
             with another call, or `owner` that is not a boolean, is true with
             `domain_owner`, or is true on a missing cut, a missing filter or a
             comparison decision.
@@ -1244,15 +1249,20 @@ def approved_decisions(
     decided: dict[tuple, dict] = {}
     ids: set[str] = set()
     seen: set[tuple[str, str]] = set()
+    entries: list[tuple[str, dict, bool]] = []
     for i, entry in enumerate(approved):
         if not isinstance(entry, dict):
             raise AnswerError(f"approved entry {i + 1}: must be an object")
         where = f"approved entry {i + 1}"
+        entries.append((where, entry, _owner(entry, where)))
+    # The owner's entries first: a cause several entries land on is then
+    # written with `answer:` and the owner's reason whatever the batch's order.
+    entries.sort(key=lambda e: not e[2])
+    for where, entry, owner in entries:
         decision_id = _text(entry, "id", where)
         if decision_id in ids:
             raise AnswerError(f"{where}: id {decision_id!r} repeats")
         ids.add(decision_id)
-        owner = _owner(entry, where)
         if "comparison" in entry:
             if owner:
                 raise AnswerError(
@@ -1348,7 +1358,8 @@ def approved_decisions(
                 if not (recorded := (formulas or {}).get(comparison)):
                     raise AnswerError(
                         f"{where}: the saved result of {comparison!r} records no "
-                        "formula for the measure; compare it again, then sort"
+                        f"formula for the measure; run `compare --comparison "
+                        f"{comparison}`, then sort"
                     )
                 decision["fingerprints"] = dict(recorded)
             elif fp:
@@ -1393,15 +1404,17 @@ def approved_decisions(
             target = decided.get(key)
             if target is None:
                 found = sort.cause_decision(existing, comparison, side, label)
-                if found is not None and cause_state(found, explanation, same) == (
-                    "holds"
+                if (
+                    found is not None
+                    and not owner
+                    and cause_state(found, explanation, same) == "holds"
                 ):
                     target = decided[key] = _file_cause(found)
                 else:
-                    # A decision that no longer holds is re-approved on the
-                    # current explanation, whoever made the call: the owner's
-                    # answer and its task do not carry over. It keeps its id
-                    # unless the new call asks the owner again.
+                    # A decision that no longer holds, or one the owner's
+                    # relayed call replaces, is re-approved on the current
+                    # explanation: the old answer and task do not carry over.
+                    # It keeps its id unless the new call asks the owner again.
                     new_id = found.id if found and call != "domain_owner" else ""
                     if not new_id:
                         new += 1

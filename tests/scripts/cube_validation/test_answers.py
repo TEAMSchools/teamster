@@ -763,7 +763,7 @@ def test_a_formula_decision_records_its_kind_and_formulas_and_no_sql():
 def test_a_formula_decision_from_a_result_with_no_measure_fingerprint_refuses():
     with pytest.raises(
         AnswerError,
-        match="'ada' records no formula for the measure; compare it again, then sort",
+        match="'ada' records no formula for the measure; run `compare --comparison ada`",
     ):
         approved_decisions([FORMULA_ENTRY], SORTED, FPS, formulas={"ada": {}})
 
@@ -1434,6 +1434,50 @@ def test_a_domain_owner_re_approval_takes_the_entry_s_id():
             [_ok("no-section", "k2")], {"items": [STALE_ITEM]}, CAUSE_FPS,
             existing=[stale],
         )  # fmt: skip
+
+
+def test_an_owner_entry_re_approves_a_holding_cause_decision_in_place():
+    held = _existing(task="#3")
+    entry = {**_ok("new", "k2", call="deliberate", reason="fine as is"), "owner": True}
+
+    (d,) = approved_decisions(
+        [entry], {"items": [STALE_ITEM]}, CAUSE_FPS, existing=[held]
+    )
+
+    assert d == {"id": "no-section", "comparison": "enrollment",
+                 "cause": {"side": "cube", "label": NO_SECTION},
+                 "call": "deliberate", "reason": "fine as is",
+                 "answer": "deliberate", "fingerprints": {"explanation": "p1"}}  # fmt: skip
+    assert replaced([d], [held]) == {}
+    assert written_line(d, [held], {}) == "re-approved no-section (deliberate)"
+
+
+def test_an_owner_entry_on_a_holding_decision_of_its_own_call_writes_answer():
+    held = _existing(call="fix_cube", task="#3")
+    entry = {**_ok("new", "k2", call="fix_cube", reason="the owner agrees"),
+             "task": "#3", "owner": True}  # fmt: skip
+
+    (d,) = approved_decisions(
+        [entry], {"items": [STALE_ITEM]}, CAUSE_FPS, existing=[held]
+    )
+
+    assert (d["id"], d["call"], d["answer"]) == ("no-section", "fix_cube", "fix_cube")
+
+
+def test_two_entries_on_one_cause_give_one_result_in_either_order():
+    items = [_cause_item(k, _cause_entry(NO_SECTION)) for k in ("k2", "k3")]
+    owner = {**_ok("a", "k2", call="deliberate", reason="the owner's"), "owner": True}
+    plain = _ok("b", "k3", call="deliberate", reason="the analyst's")
+
+    for existing in ([], [_existing()], [_existing(explanation="old")]):
+        first, second = (
+            approved_decisions(order, {"items": items}, CAUSE_FPS, existing=existing)
+            for order in ([owner, plain], [plain, owner])
+        )
+        assert first == second
+        assert [(d["reason"], d["answer"]) for d in first] == [
+            ("the owner's", "deliberate")
+        ]
 
 
 def test_a_formula_decision_is_re_approved_under_its_own_id():

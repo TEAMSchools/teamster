@@ -7128,6 +7128,27 @@ def test_a_changed_explanation_re_opens_a_cause_decision_for_re_approval(
     assert "re-approved a" in capsys.readouterr().out
 
 
+def test_decide_replaces_a_re_opened_cause_decision_asked_again(
+    fakes, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    _sorted_run(path, tmp_path)
+    fix = {"id": "a", "call": "fix_cube", "reason": "r", "task": "#1", "item": MIAMI}
+    assert _approve(path, tmp_path, fix) == 0
+    explanation_file = Path(STORED_EXPLANATION["path"])
+    explanation_file.write_text(EXPLANATION_TEXT.replace("1 AS n", "2 AS n"))
+    STORED_EXPLANATION.update(_explanation_of(explanation_file))
+    _sorted_run(path, tmp_path)
+    capsys.readouterr()
+    ask = {"id": "b", "call": "domain_owner", "reason": "which?", "item": MIAMI}
+
+    assert _approve(path, tmp_path, ask) == 0, capsys.readouterr().err
+
+    (d,) = load_view_config(path).decisions
+    assert (d.id, d.call, d.task) == ("b", "domain_owner", "")
+    assert "re-approved a as b (domain_owner)" in capsys.readouterr().out
+
+
 def test_a_trace_refusal_comes_before_any_explanation_runs(
     fakes, tmp_path, monkeypatch, capsys
 ):
