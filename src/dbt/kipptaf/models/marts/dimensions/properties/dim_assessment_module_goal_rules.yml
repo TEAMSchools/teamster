@@ -8,6 +8,7 @@ models:
       match keep their lookup goal. Region is part of the key but not a column;
       a rule's region is reached through the score that points at it.
     config:
+      enabled: false
       materialized: table
       meta:
         dagster:
