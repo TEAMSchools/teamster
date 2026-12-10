@@ -239,9 +239,10 @@ own, so a call that worked under your user credential can still 403 under ADC.
   mount options were not used — they are not supported on all Codespaces hosts.
 - **`--cap-add` stripped**: Codespaces silently strips `--cap-add` from
   `runArgs` — namespace-based sandboxing (bwrap, unshare) will not work.
-- **dbt Core Tools extension**: activates on
-  `workspaceContains:**/dbt_project.yml` and parses projects on startup. Risk:
-  extension may activate before `uv sync` installs dbt.
+- **dbt extension**: dbt Labs' `dbtLabsInc.dbt` activates on
+  `workspaceContains:**/dbt_project.yml` and runs the repo's `.venv/bin/dbt`
+  (`dbt.dbtPath` in `devcontainer.json`). It may activate before `uv sync`
+  installs dbt; reload the window once setup finishes.
 - **uv cache lives outside the repo**: `UV_CACHE_DIR` points at
   `/workspaces/.uv-cache` so the cache sits on the same filesystem as the venvs,
   letting `UV_LINK_MODE=hardlink` share package files instead of copying them

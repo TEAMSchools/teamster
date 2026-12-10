@@ -66,13 +66,6 @@
     "tag:yaml.org,2002:python/name:material.extensions.emoji.twemoji scalar",
     "tag:yaml.org,2002:python/name:material.extensions.emoji.to_svg scalar"
   ],
-  "dbtCoreTools.profilesDir": ".dbt",
-  "dbtCoreTools.deferManifestPath": {
-    "kipptaf": "src/dbt/kipptaf/target/prod",
-    "kippnewark": "src/dbt/kippnewark/target/prod",
-    "kippcamden": "src/dbt/kippcamden/target/prod",
-    "kippmiami": "src/dbt/kippmiami/target/prod",
-    "kipppaterson": "src/dbt/kipppaterson/target/prod"
-  },
+  "dbt.flag.state": "target/prod",
   "python.analysis.include": ["src/teamster", "src/cube", "tests", "scripts"]
 }
