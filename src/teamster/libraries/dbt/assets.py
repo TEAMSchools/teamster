@@ -208,9 +208,8 @@ def build_dbt_assets(
         # build models
         dbt_build = dbt_cli.cli(args=["build"], context=context, raise_on_error=False)
 
-        for event in dbt_build.stream().fetch_column_metadata(
-            with_column_lineage=False
-        ):
+        # column schema comes from the dagster package's post-hook in each project
+        for event in dbt_build.stream():
             if (
                 isinstance(event, AssetCheckResult)
                 and event.metadata["status"].value == "error"

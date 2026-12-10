@@ -52,7 +52,15 @@ vars:
   # before bumping this.
   finalsite_recruitment_year: 2026
 
+snapshots:
+  +post-hook:
+    - "{{ dagster.log_column_level_metadata(false) }}"
+
 models:
+  # dbt v2 has no adapter for dagster-dbt to read columns with, so the macro
+  # logs each model's column schema and dagster-dbt attaches it to the event
+  +post-hook:
+    - "{{ dagster.log_column_level_metadata(false) }}"
   # Each +grant_access_to lists the datasets that folder's views read for
   # Tableau (kipptaf_tableau) and Cube (kipptaf_marts): when a view builds in
   # prod, dbt authorizes it on each one, so those accounts read through the view

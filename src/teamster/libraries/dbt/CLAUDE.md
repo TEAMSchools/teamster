@@ -34,6 +34,10 @@ the pass. dagster-dbt re-joins any `--select` values into one argv string, so
 splitting them does not dodge Linux's 128 KiB per-argument cap; a selection over
 `MAX_RETRY_SELECTION_BYTES` skips the retry.
 
+Column schema comes from the `dagster` dbt package's `log_column_level_metadata`
+post-hook in each kipp\* `dbt_project.yml`, which `stream()` reads.
+`fetch_column_metadata()` and `fetch_row_counts()` do nothing on dbt v2.
+
 The `dbt build` stream drops every `AssetObservation` (reason in the code
 comment), so a dbt test reaches Dagster only as a check. Singular-test
 requirements: `.claude/rules/dbt-yaml.md`.

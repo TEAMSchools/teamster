@@ -30,6 +30,10 @@ issue.
 - If `git -C <wt> status --porcelain` is empty, nothing changed. Report that,
   then remove the leftovers so tomorrow's run starts fresh:
   `git worktree remove <wt>` and `git branch -D <branch>`.
+- If `dagster` moved in `uv.lock`, set the `dagster` git package's `revision:`
+  in every `src/dbt/kipp*/packages.yml` to the new version and run `dbt deps` in
+  each. The script cannot bump a git revision, and the macro must match
+  dagster-dbt.
 - Otherwise commit the bumps on their own, so later fixes stay separate:
   `git -C <wt> add -u && git -C <wt> commit -m "chore: update dependencies"`.
 
