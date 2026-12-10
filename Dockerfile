@@ -13,6 +13,7 @@ ENV PATH="/app/.venv/bin:${PATH}"
 ENV UV_LINK_MODE=copy
 ENV UV_COMPILE_BYTECODE=1
 ENV UV_NO_CACHE=1
+ENV DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false
 
 # create non-root user
 RUN groupadd -g 1234 teamster \
