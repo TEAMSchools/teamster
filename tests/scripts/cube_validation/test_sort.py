@@ -1582,6 +1582,7 @@ def test_a_filter_gap_looks_up_its_candidates_once(monkeypatch):
 
 
 def test_a_run_saved_before_measure_fingerprints_and_reasons_still_loads():
+    # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
     from cube_validation import results
 
     run = _run()
@@ -1612,6 +1613,7 @@ def _naming(ran, **causes):
 
 def _no_rows(recorded, run, *, raw=None, closed=(), current=("enrollment",),
              complete=True, items=()):  # fmt: skip
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.sort import no_row_causes
 
     if raw is None:
@@ -1623,6 +1625,7 @@ def _no_rows(recorded, run, *, raw=None, closed=(), current=("enrollment",),
 
 
 def test_a_cause_no_row_carries_is_listed_only_when_the_sort_can_know(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.sort import no_row_lines
 
     run = _fp_run(_groups("Newark"))
@@ -1661,6 +1664,7 @@ def test_a_cause_no_row_carries_is_listed_only_when_the_sort_can_know(tmp_path):
 
 
 def _rows_cfg():
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.config import RowSpec
 
     cmp = Comparison(id="enrollment", measure="student_count",
@@ -1675,6 +1679,7 @@ def _stored(directory, text):
 
 
 def test_an_empty_bucket_s_causes_come_from_a_readable_explanation(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.sort import cause_key
 
     late = ("enrollment", cause_key("dashboard", LATE))
@@ -1692,6 +1697,7 @@ def test_an_empty_bucket_s_causes_come_from_a_readable_explanation(tmp_path):
 
 
 def test_a_cause_whose_bucket_emptied_is_listed_and_its_count_dropped(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.sort import count_lines, no_row_causes, saved_counts
 
     _stored(tmp_path, explain.compose({"C2": ("dashboard", LATE)}, "SELECT 1"))
@@ -1724,6 +1730,7 @@ def test_a_cause_label_matches_through_its_masked_digits():
 
 
 def test_count_lines_print_only_what_moved():
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.sort import count_lines
 
     a = _cause_decision("a", NO_SECTION, explanation="p1")
@@ -1749,6 +1756,7 @@ def test_count_lines_print_only_what_moved():
 
 
 def test_previous_counts_come_from_the_replaced_sort_then_an_earlier_folder(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.sort import previous_counts
 
     def folder(name, fact, counts=None, sort=True):
@@ -1773,6 +1781,7 @@ def test_previous_counts_come_from_the_replaced_sort_then_an_earlier_folder(tmp_
 
 
 def test_cause_counts_sum_each_decision_s_rows_across_items(tmp_path):
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.sort import cause_counts
 
     run = _fp_run(_groups("Newark", "Miami"))
@@ -1786,6 +1795,7 @@ def test_cause_counts_sum_each_decision_s_rows_across_items(tmp_path):
 
 
 def test_saved_counts_keep_what_the_sort_cannot_know():
+    # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
     from cube_validation.sort import count_lines, saved_counts
 
     a = _cause_decision("a", NO_SECTION, explanation="p1")
