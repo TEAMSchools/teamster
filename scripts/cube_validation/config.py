@@ -36,7 +36,7 @@ CAUSE_SIDES = ("dashboard", "cube")
 _ID_RUN = re.compile(r"\d+(?:[-.,/:]\d+)*")
 _YEAR_OR_DATE = re.compile(r"\d{4}-(?:\d{2}|\d{4})|\d{4}-\d{2}-\d{2}")
 # Digits split by spaces, dashes, commas or dots, for scrubbing free text
-# (`report.safe_reason`, `answers.NOTE_REFUSALS`).
+# (`report.safe_reason`, `config.NOTE_REFUSALS`).
 SEPARATED_DIGITS = re.compile(r"\d[\d\-\s,.]{3,}\d")
 
 
@@ -55,6 +55,38 @@ def mask_digits(text: str) -> str:
         return "<n>"
 
     return _ID_RUN.sub(masked, text)
+
+
+# Dates and school years (`2023-24`, `2023-2024`) are removed before the
+# checks, so an owner may cite them.
+_CITED_DATES = (
+    re.compile(r"\d{4}-\d{2}-\d{2}"),
+    re.compile(r"\b\d{4}-\d{4}\b"),
+    re.compile(r"\b\d{4}-\d{2}\b"),
+)
+# What a note cannot carry into a committed reason, as (what, pattern, the
+# fewest digits a match must hold). An ID or phone number refuses; a rate,
+# a grade list or a count of a few digits does not. A person's name cannot be
+# told from other words by code; both skills check for names before anything
+# is posted or written.
+NOTE_REFUSALS = (
+    ("an email address", re.compile(r"\S+@\S+\.\w+"), 0),
+    ("a run of 5 or more digits", re.compile(r"\d{5,}"), 0),
+    ("a number of 7 or more digits", SEPARATED_DIGITS, 7),
+    ("5 or more digits joined by spaces or dashes", re.compile(r"\d[\d\s-]*\d"), 5),
+)
+
+
+def note_refusal(note: str) -> str | None:
+    """Name what `note` carries that `NOTE_REFUSALS` keeps out, else None."""
+    text = note
+    for cited in _CITED_DATES:
+        text = cited.sub("", text)
+    for what, pattern, fewest in NOTE_REFUSALS:
+        for match in pattern.finditer(text):
+            if sum(ch.isdigit() for ch in match[0]) >= fewest:
+                return what
+    return None
 
 
 TASK_REF = re.compile(r"https://\S+|#\d+")
@@ -139,10 +171,39 @@ class RebuildCheck:
 
 
 @dataclass(frozen=True)
+class Off:
+    """Why a comparison with `confirmed: false` stays off.
+
+    `task` empty: off on purpose, nothing owed. `task` set: the comparison waits
+    on that fix.
+    """
+
+    reason: str
+    task: str = ""
+
+
+# How an off comparison reads in the result, in `compare`'s skip line and in the
+# owner review issue's Notes. One place, so the three cannot drift.
+OFF_PURPOSE_HEADING = "Off on purpose:"
+OFF_WAITING_HEADING = "Off, waiting on a fix:"
+OFF_UNRECORDED_HEADING = "Off, no reason recorded (add `off:` to the comparison):"
+SKIP_PURPOSE = "Skipping comparison {id!r}: off on purpose ({reason})."
+SKIP_WAITING = "Skipping comparison {id!r}: off, waiting on {task} ({reason})."
+SKIP_UNRECORDED = (
+    "Skipping comparison {id!r}: off, no reason recorded; add "
+    "off: {{reason: ...}} to it, with a task if it waits on a fix."
+)
+NOTE_PURPOSE = "`{id}` in `{view}`{file}: not compared: off on purpose: {reason}"
+NOTE_WAITING = "`{id}` in `{view}`{file}: not compared: waiting on {task}: {reason}"
+
+
+@dataclass(frozen=True)
 class Comparison:
     id: str
     measure: str
     confirmed: bool = False
+    # Words for the analyst and the notes; no result depends on them.
+    off: Off | None = None
     workbook: str | None = None
     sheet: str | None = None
     dashboard_view: str | None = None
@@ -184,15 +245,41 @@ class Comparison:
     unpublished: bool = False
 
 
+def off_comparisons(comparisons: Iterable[Comparison]) -> dict[str, dict[str, str]]:
+    """Each comparison with `confirmed: false` as `{reason, task}`.
+
+    Both are empty for one that records no `off:`.
+    """
+    return {
+        c.id: {"reason": c.off.reason, "task": c.off.task}
+        if c.off
+        else {"reason": "", "task": ""}
+        for c in comparisons
+        if not c.confirmed
+    }
+
+
+def skip_line(comparison: Comparison) -> str:
+    """What `compare` prints for a comparison it skips for being off."""
+    off = comparison.off
+    if off is None:
+        return SKIP_UNRECORDED.format(id=comparison.id)
+    if off.task:
+        return SKIP_WAITING.format(id=comparison.id, task=off.task, reason=off.reason)
+    return SKIP_PURPOSE.format(id=comparison.id, reason=off.reason)
+
+
 def fingerprint_data(comparison: Comparison) -> dict:
     """What a comparison's entry and checkpoint fingerprints hash.
 
-    Its `definitions` are left out: words for the owner change no result.
-    `unpublished` when False and `rebuild_check.published` when None are left
-    out too, so a file written before those keys keeps the fingerprints, and
-    every saved result, it already has.
+    Its `definitions` and `off` are left out: words for the owner and the
+    analyst change no result. `unpublished` when False and
+    `rebuild_check.published` when None are left out too, so a file written
+    before those keys keeps the fingerprints, and every saved result, it
+    already has.
     """
     data = asdict(replace(comparison, definitions={}))
+    del data["off"]
     if not comparison.unpublished:
         del data["unpublished"]
     if data["rebuild_check"] is not None and data["rebuild_check"]["published"] is None:
@@ -518,10 +605,16 @@ def _comparison(reader: _Reader) -> Comparison:
             "split_rows", f"must be one of {', '.join(SPLIT_ROWS)}; got {split_rows!r}"
         )
 
+    confirmed = reader.get("confirmed", bool, default=False)
+    off = _off(reader)
+    if off is not None and confirmed:
+        reader.fail("off", "is only for a comparison with confirmed: false")
+
     return Comparison(
         id=reader.get("id", str, required=True),
         measure=_identifier(reader, "measure", required=True),
-        confirmed=reader.get("confirmed", bool, default=False),
+        confirmed=confirmed,
+        off=off,
         workbook=reader.get("workbook", str),
         sheet=reader.get("sheet", str),
         dashboard_view=_table_ref(reader, "dashboard_view"),
@@ -549,6 +642,37 @@ def _comparison(reader: _Reader) -> Comparison:
         dashboard_columns=_dashboard_columns(reader),
         unpublished=reader.get("unpublished", bool, default=False),
     )
+
+
+def _task_ref(reader: _Reader) -> str:
+    """The `task` key: empty, or the link or issue a review issue may post.
+
+    The review issue posts it to GitHub as written, so it may only be a link,
+    never free text that could name a person.
+    """
+    task = reader.get("task", str, default="")
+    if task and not TASK_REF.fullmatch(task):
+        reader.fail("task", f"must be an https:// link or #<issue>; got {task!r}")
+    return task
+
+
+def _off(reader: _Reader) -> Off | None:
+    """The `off:` mapping of a comparison: `reason`, and `task` if it waits on a fix."""
+    # YAML 1.1 reads a bare `off` key as the boolean False.
+    raw = reader.data.get("off", reader.data.get(False))
+    if raw is None:
+        return None
+    off = reader.child("off", raw)
+    for key in off.data:
+        if key not in ("reason", "task"):
+            off.fail(str(key), "must be reason or task")
+    reason = off.get("reason", str, required=True)
+    if not reason.strip():
+        off.fail("reason", "is required")
+    # The reason reaches GitHub through the review issue's Notes.
+    if what := note_refusal(reason):
+        off.fail("reason", f"has {what}; reword it")
+    return Off(reason=reason.strip(), task=_task_ref(off))
 
 
 def _dashboard_columns(reader: _Reader) -> dict[str, str]:
@@ -736,10 +860,7 @@ def _decision(
     task = reader.get("task", str, default="")
     if call in CALLS_NEEDING_TASK and not task.strip():
         reader.fail("task", f"is required when call is {call}")
-    # The review issue posts `task` to GitHub as written, so it may only be a
-    # link, never free text that could name a person.
-    if task and not TASK_REF.fullmatch(task):
-        reader.fail("task", f"must be an https:// link or #<issue>; got {task!r}")
+    task = _task_ref(reader)
     if "cells" in reader.data:
         reader.fail(
             "cells",

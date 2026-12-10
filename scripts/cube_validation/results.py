@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import checkpoints, coverage, decisions, latest, reconcile, report, sort
 from .bq import Warehouse
-from .config import Comparison, Decision, ViewConfig
+from .config import Comparison, Decision, ViewConfig, off_comparisons
 from .cube_client import Cube, CubeError
 from .decisions import Applied
 from .moment import Build
@@ -567,6 +567,7 @@ def compose_run(
             gaps=gaps,
             cell_diffs=cell_diffs,
             formulas=decisions.formula_current(cfg.comparisons, sides.measures),
+            off=_off_ids(cfg),
         )
     except ValueError as exc:
         raise Refusal(str(exc)) from exc
@@ -628,6 +629,7 @@ def compose_run(
         entries={c.id: results[c.id].entry for c in composed},
         missing=left_out,
         skipped=[dataclasses.asdict(s) for s in skipped],
+        off_comparisons=off_comparisons(cfg.comparisons),
     )
     if not save:
         return result
@@ -780,6 +782,12 @@ def _run_json(result: RunResult) -> str:
     if data["cube_source"] is None:
         del data["cube_source"]
     applied = data["applied"]
+    # Left out while empty, so a run with no off comparison saves as it did
+    # before the keys; `_run_from_json` reads each back as empty.
+    if not data["off_comparisons"]:
+        del data["off_comparisons"]
+    if not applied["off"]:
+        del applied["off"]
     for diff in [*applied["open_cells"], *(d for _, d in applied["quiet_cells"])]:
         if not diff["matched_only"]:
             del diff["matched_only"]
@@ -835,6 +843,7 @@ def _run_from_json(data: dict) -> RunResult:
                 (Decision(**d), _gap(g)) for d, g in applied.get("quiet_gaps", [])
             ],
             causes=[Decision(**d) for d in applied.get("causes", [])],
+            off=[Decision(**d) for d in applied.get("off", [])],
         ),
         live_sources=data["live_sources"],
         changed_dims=data["changed_dims"],
@@ -861,6 +870,7 @@ def _run_from_json(data: dict) -> RunResult:
         entries=data.get("entries", {}),
         missing=data.get("missing", []),
         skipped=data.get("skipped", []),
+        off_comparisons=data.get("off_comparisons", {}),
     )
 
 
@@ -963,6 +973,11 @@ def _reapplicable(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
         raise _older(cfg, run_json) from exc
 
 
+def _off_ids(cfg: ViewConfig) -> set[str]:
+    """The ids of the comparisons with `confirmed: false`."""
+    return {c.id for c in cfg.comparisons if not c.confirmed}
+
+
 def _apply_saved(cfg: ViewConfig, saved: RunResult) -> Applied:
     """Sort everything the saved run found by the file's decisions."""
     was = saved.applied
@@ -976,6 +991,7 @@ def _apply_saved(cfg: ViewConfig, saved: RunResult) -> Applied:
             formulas=decisions.formula_current(
                 cfg.comparisons, saved.measure_fingerprints
             ),
+            off=_off_ids(cfg),
         )
     except ValueError as exc:
         raise Refusal(str(exc)) from exc
@@ -1056,6 +1072,7 @@ def reapply(cfg: ViewConfig, cache_root: Path) -> RunResult:
             saved.missing,
         ),
         decisions_fingerprint=decisions.decisions_fingerprint(cfg.decisions),
+        off_comparisons=off_comparisons(cfg.comparisons),
     )
     # The cells section needs every cell the run held; decisions
     # never change them, so the saved report's copy is kept.

@@ -16,7 +16,7 @@ from google.api_core.exceptions import GoogleAPIError
 
 from . import checkpoints, coverage, latest, reconcile, report, saved, tableau
 from .bq import CostCapError, Warehouse, job_failure, permanent_failure
-from .config import Comparison, ViewConfig
+from .config import Comparison, ViewConfig, skip_line
 from .cube_client import Cube, network_schools
 from .moment import (
     WINDOW,
@@ -852,7 +852,7 @@ def compare(
         raise Refusal("`--comparison` and `--all` pick the comparisons; pass one")
     comparisons = [c for c in cfg.comparisons if c.confirmed]
     for skipped in (c for c in cfg.comparisons if not c.confirmed):
-        print(f"Skipping comparison {skipped.id!r}: not confirmed.")
+        print(skip_line(skipped))
     if not comparisons:
         raise Refusal(f"{cfg.view}: no confirmed comparison to run")
     if only and (unknown := sorted(set(only) - {c.id for c in comparisons})):

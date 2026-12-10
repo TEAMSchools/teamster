@@ -308,7 +308,7 @@ def _cause(line: str) -> tuple[str, str, str]:
     return _checked(m["bucket"], m["side"], m["words"])
 
 
-# Digit groups joined by single spaces. `answers.NOTE_REFUSALS` refuses any such
+# Digit groups joined by single spaces. `config.NOTE_REFUSALS` refuses any such
 # run of 5 digits, which would also refuse a grade list (`9 10 11 12`), so a cause
 # refuses only a run holding a group of 3+ digits, and lets a run of years
 # (`2024 2025 2026`) through.

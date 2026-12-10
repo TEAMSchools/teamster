@@ -26,11 +26,11 @@ from typing import Any
 from . import coverage, explain, pipeline, sort
 from .config import (
     CALLS,
-    SEPARATED_DIGITS,
     TASK_REF,
     Decision,
     ViewConfig,
     mask_digits,
+    note_refusal,
 )
 from .cube_client import sql_literal
 from .decisions import cause_state
@@ -831,36 +831,6 @@ class Answer:
 _JSON_BLOCK = re.compile(
     r"^[ \t]*```json[ \t]*\n(.*?)^[ \t]*```[ \t]*$", re.MULTILINE | re.DOTALL
 )
-# Dates and school years (`2023-24`, `2023-2024`) are removed before the
-# checks, so an owner may cite them.
-_CITED_DATES = (
-    re.compile(r"\d{4}-\d{2}-\d{2}"),
-    re.compile(r"\b\d{4}-\d{4}\b"),
-    re.compile(r"\b\d{4}-\d{2}\b"),
-)
-# What a note cannot carry into a committed reason, as (what, pattern, the
-# fewest digits a match must hold). An ID or phone number refuses; a rate,
-# a grade list or a count of a few digits does not. A person's name cannot be
-# told from other words by code; both skills check for names before anything
-# is posted or written.
-NOTE_REFUSALS = (
-    ("an email address", re.compile(r"\S+@\S+\.\w+"), 0),
-    ("a run of 5 or more digits", re.compile(r"\d{5,}"), 0),
-    ("a number of 7 or more digits", SEPARATED_DIGITS, 7),
-    ("5 or more digits joined by spaces or dashes", re.compile(r"\d[\d\s-]*\d"), 5),
-)
-
-
-def note_refusal(note: str) -> str | None:
-    """Name what `note` carries that `NOTE_REFUSALS` keeps out, else None."""
-    text = note
-    for cited in _CITED_DATES:
-        text = cited.sub("", text)
-    for what, pattern, fewest in NOTE_REFUSALS:
-        for match in pattern.finditer(text):
-            if sum(ch.isdigit() for ch in match[0]) >= fewest:
-                return what
-    return None
 
 
 def _text(entry: dict, key: str, where: str, *, required: bool = True) -> str:

@@ -1,11 +1,12 @@
+import hashlib
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
-from cube_validation import decisions, pipeline
-from cube_validation.config import Comparison
+from cube_validation import decisions, latest, pipeline
+from cube_validation.config import Comparison, Off
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.cube_client import sort_school_filters
@@ -61,6 +62,26 @@ def test_merging_slices_adds_every_part():
     assert [c.comparison for c in a.cells] == ["c", "d"]
     assert set(a.fingerprints) == {"c", "d"}
     assert a.moved == {"m.dim": False, "m.other": True}
+
+
+def test_an_off_key_leaves_both_fingerprints_as_they_were():
+    plain = Comparison(id="c", measure="m", decimals=2)
+    off = replace(plain, off=Off("retired", "#6705"))
+    fp = {"cube": "1", "dashboard": "2"}
+    # What the fingerprints hashed before the comparison had an `off` field.
+    before = asdict(plain)
+    del before["off"], before["unpublished"]
+
+    assert (
+        pipeline.checkpoint_fingerprint(plain, fp)
+        == hashlib.sha256(
+            json.dumps([before, fp], sort_keys=True, default=str).encode()
+        ).hexdigest()
+    )
+    assert pipeline.checkpoint_fingerprint(off, fp) == pipeline.checkpoint_fingerprint(
+        plain, fp
+    )
+    assert latest.entry_fingerprint(off) == latest.entry_fingerprint(plain)
 
 
 def test_a_changed_comparison_entry_changes_its_checkpoint_fingerprint():

@@ -9,12 +9,15 @@ from cube_validation import decisions, latest, pipeline
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
+    Comparison,
     ConfigError,
+    Off,
     ViewConfig,
     comparison_item,
     find_comparison,
     load_view_config,
     mask_digits,
+    skip_line,
     with_fact_dataset,
     write_decision,
     write_rebuild_check,
@@ -1857,3 +1860,66 @@ def test_every_committed_validation_file_loads(path):
 
 def test_there_is_a_committed_validation_file_to_load():
     assert VALIDATION_FILES
+
+
+# --- comparisons that are off ---------------------------------------------------
+
+SECOND = "  - id: second\n    measure: other\n"
+
+
+@pytest.mark.parametrize(
+    ("entry", "off", "error"),
+    [
+        ("    off: { reason: retired }\n", Off("retired"), None),
+        (
+            "    off: { reason: needs a fix, task: '#6705' }\n",
+            Off("needs a fix", "#6705"),
+            None,
+        ),
+        (
+            "    off: { reason: needs a fix, task: https://example.org/issues/1 }\n",
+            Off("needs a fix", "https://example.org/issues/1"),
+            None,
+        ),
+        ("", None, None),
+        ("    off: { task: '#6705' }\n", None, "off.reason: is required"),
+        ("    off: { reason: '' }\n", None, "off.reason: is required"),
+        ("    off: { reason: x, why: y }\n", None, "off.why: must be reason or task"),
+        (
+            "    off: { reason: x, task: soon }\n",
+            None,
+            "off.task: must be an https:// link or #<issue>",
+        ),
+        (
+            "    off: { reason: x }\n    confirmed: true\n",
+            None,
+            "off: is only for a comparison with confirmed: false",
+        ),
+        ("    off: { reason: mail a@b.org }\n", None, "an email address"),
+        ("    off: { reason: student 1234567 }\n", None, "digits"),
+    ],
+)
+def test_a_comparison_off_loads_or_refuses(tmp_path, entry, off, error):
+    path = _write(tmp_path, EXAMPLE.replace(SECOND, SECOND + entry))
+
+    if error:
+        with pytest.raises(ConfigError, match=error):
+            load_view_config(path)
+        return
+    second = load_view_config(path).comparisons[1]
+    assert second.off == off
+
+
+@pytest.mark.parametrize(
+    ("off", "line"),
+    [
+        (None, "Skipping comparison 'c1': off, no reason recorded; add off: "),
+        (Off("retired"), "Skipping comparison 'c1': off on purpose (retired)."),
+        (
+            Off("needs a fix", "#6705"),
+            "Skipping comparison 'c1': off, waiting on #6705 (needs a fix).",
+        ),
+    ],
+)
+def test_the_skip_line_says_why_a_comparison_is_off(off, line):
+    assert skip_line(Comparison(id="c1", measure="m", off=off)).startswith(line)

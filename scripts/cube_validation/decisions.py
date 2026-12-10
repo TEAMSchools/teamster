@@ -20,7 +20,7 @@ import dataclasses
 import hashlib
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
 from .config import FORMULA_KINDS, KIND_NAMES, MATCHED_ONLY, Comparison, Decision
@@ -47,6 +47,9 @@ class Applied:
     quiet_cells: list[tuple[Decision, CellDiff]] = field(default_factory=list)
     # Cause decisions that record an explanation; the sort says what they cover.
     causes: list[Decision] = field(default_factory=list)
+    # Decisions on a comparison that is off: kept as written, not applied, never
+    # listed to re-confirm. They act again when the comparison is turned on.
+    off: list[Decision] = field(default_factory=list)
 
 
 _OPEN = re.compile(r"(?i:rb|br|r|b)?('''|\"\"\"|'|\"|`)")
@@ -298,6 +301,7 @@ def apply(
     gaps: list[Gap] | tuple[Gap, ...] = (),
     cell_diffs: list[CellDiff] | tuple[CellDiff, ...] = (),
     formulas: dict[str, dict[str, str]] | None = None,
+    off: Collection[str] = (),
 ) -> Applied:
     """Sort groups and decisions by what the recorded decisions still cover.
 
@@ -315,6 +319,9 @@ def apply(
             coverage closes.
         formulas: Each comparison's current `{measure, sheet, definitions}`
             (`formula_current`); none reads as empty.
+        off: The ids of the comparisons with `confirmed: false`. No `compare`
+            can run one, so a decision naming one is kept in `Applied.off`
+            and nothing else happens to it.
 
     Returns:
         Groups still open or quieted, decisions to reconfirm because the SQL
@@ -341,6 +348,9 @@ def apply(
     whole: list[Decision] = []
 
     for decision in decisions:
+        if decision.comparison and decision.comparison in off:
+            applied.off.append(decision)
+            continue
         if decision.all_groups:
             whole.append(decision)
             continue

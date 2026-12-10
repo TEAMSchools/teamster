@@ -576,3 +576,54 @@ def test_comparison_decisions_leave_the_decisions_fingerprint_unchanged():
     assert decisions_fingerprint([*recorded, _whole()]) != decisions_fingerprint(
         recorded
     )
+
+
+_OFF_KINDS = {
+    "group": {"group": {"column": "region", "values": ["Newark"]}},
+    "cause": {
+        "cause": {"side": "cube", "label": "late rows"},
+        "fingerprints": {"explanation": "e1"},
+    },
+    "formula": {"formula": True, "fingerprints": {"measure": "m1", "sheet": "s1"}},
+    "all_groups": {"all_groups": True},
+}
+
+
+@pytest.mark.parametrize("kind", _OFF_KINDS)
+def test_a_decision_on_an_off_comparison_is_kept_and_nothing_else(kind):
+    d = Decision(
+        id="d1",
+        comparison="enrollment",
+        call="deliberate",
+        reason="known",
+        **{"fingerprints": dict(FP), **_OFF_KINDS[kind]},
+    )
+    diff = CellDiff("enrollment", {"differs": 1}, (), "formula")
+
+    off = apply([d], [_group()], {}, cell_diffs=[diff], off={"enrollment"})
+    on = apply([d], [_group()], {}, cell_diffs=[diff], off=())
+
+    assert off.off == [d]
+    for name in (
+        "quiet",
+        "reconfirm",
+        "causes",
+        "quiet_cells",
+        "no_longer_needed",
+        "partly_stale",
+    ):
+        assert not getattr(off, name)
+    assert off.open == [_group()] and off.open_cells == [diff]
+    # With the comparison on, the same decision is judged as before.
+    assert not on.off
+    assert on.reconfirm or on.causes or on.quiet or on.quiet_cells
+
+
+def test_a_missing_cut_decision_is_not_held_by_an_off_comparison():
+    d = Decision(
+        id="d1", comparison="", call="deliberate", reason="x", missing_cut="Team"
+    )
+
+    applied = apply([d], [], {}, gaps=[Gap("cut", "Team", ("s",), ("c",))], off={""})
+
+    assert not applied.off and applied.quiet_gaps
