@@ -487,6 +487,32 @@ models:
           the academic year (the following calendar year). The same value sits
           on every stint the student has that year; for a count by school or
           grade as of the date, use is_enrolled_mar15_stint.
+      - name: school_last_in_session_date
+        data_type: date
+        description: >-
+          The last in-session day of the academic year at the stint's school.
+          Null when the school has no calendar for the year.
+      - name: enrolled_window_start_date
+        data_type: date
+        description: >-
+          The first day the stint can count as enrolled: the later of its entry
+          date and its school's first in-session day of the year. Null when the
+          school has no calendar for the year.
+      - name: enrolled_window_end_date
+        data_type: date
+        description: >-
+          The last day the stint can count as enrolled: the earlier of its last
+          enrolled day and its school's last in-session day of the year, or that
+          last in-session day for a stint still open. Not capped at today. Null
+          when the school has no calendar for the year.
+      - name: has_enrolled_day
+        data_type: boolean
+        description: >-
+          TRUE when the stint has at least 1 enrolled day through today: its
+          enrolled window is not empty once capped at today. FALSE for a stint
+          that has not started yet, one that falls outside its school's
+          in-session year (such as a summer-only stint), one that ends before it
+          starts, and one at a school with no calendar for the year.
       - name: is_enrolled_oct01_stint
         data_type: boolean
         description: >-
@@ -1012,7 +1038,11 @@ unit_tests:
       A PowerSchool stint subtracts a day from its exit date, clipped to the
       next stint's entry date when the two overlap; a Focus stint passes its
       exit date through. The PowerSchool stints come from the Newark fixture;
-      the Camden and Paterson fixtures are required inputs and stay empty.
+      the Camden and Paterson fixtures are required inputs and stay empty. The
+      enrolled window clamps each Focus stint to its school's first and last
+      in-session day, and a summer-only stint gets no enrolled day. A mocked
+      PowerSchool source carries no region, so those stints match no calendar
+      row and show the no-calendar case, with no window and no enrolled day.
     model: int_students__student_enrollments
     given:
       - input:
@@ -1064,6 +1094,30 @@ unit_tests:
               rn_year: 1,
               startdate: 2025-08-12,
               exitdate: 2026-06-30,
+            }
+          - {
+              _dbt_source_project: kippmiami,
+              network_student_number: 4,
+              student_number: 4,
+              academic_year: 2025,
+              schoolid: 30,
+              ps_schoolid: 30,
+              grade_level: 5,
+              rn_year: 1,
+              startdate: 2025-08-12,
+              exitdate: 2025-12-19,
+            }
+          - {
+              _dbt_source_project: kippmiami,
+              network_student_number: 5,
+              student_number: 5,
+              academic_year: 2025,
+              schoolid: 30,
+              ps_schoolid: 30,
+              grade_level: 5,
+              rn_year: 1,
+              startdate: 2025-07-01,
+              exitdate: 2025-07-31,
             }
       - input: ref('int_students__calendar_week')
         rows: []
@@ -1133,25 +1187,82 @@ unit_tests:
         rows: []
       - input: ref('int_students__course_enrollments')
         rows: []
+      - input: ref('int_students__calendar_day')
+        rows:
+          - {
+              schoolid: 30,
+              _dbt_source_project: kippmiami,
+              academic_year: 2025,
+              date_value: 2026-06-12,
+              insession: 0,
+            }
+          - {
+              schoolid: 30,
+              _dbt_source_project: kippmiami,
+              academic_year: 2025,
+              date_value: 2025-08-13,
+              insession: 1,
+            }
+          - {
+              schoolid: 30,
+              _dbt_source_project: kippmiami,
+              academic_year: 2025,
+              date_value: 2026-06-05,
+              insession: 1,
+            }
     expect:
       rows:
         - {
             student_number: 1,
             entrydate: 2025-09-02,
             last_enrolled_date: 2026-01-15,
+            enrolled_window_start_date: null,
+            enrolled_window_end_date: null,
+            school_last_in_session_date: null,
+            has_enrolled_day: false,
           }
         - {
             student_number: 2,
             entrydate: 2025-09-02,
             last_enrolled_date: 2026-01-31,
+            enrolled_window_start_date: null,
+            enrolled_window_end_date: null,
+            school_last_in_session_date: null,
+            has_enrolled_day: false,
           }
         - {
             student_number: 2,
             entrydate: 2026-02-01,
             last_enrolled_date: 2026-06-19,
+            enrolled_window_start_date: null,
+            enrolled_window_end_date: null,
+            school_last_in_session_date: null,
+            has_enrolled_day: false,
           }
         - {
             student_number: 3,
             entrydate: 2025-08-12,
             last_enrolled_date: 2026-06-30,
+            enrolled_window_start_date: 2025-08-13,
+            enrolled_window_end_date: 2026-06-05,
+            school_last_in_session_date: 2026-06-05,
+            has_enrolled_day: true,
+          }
+        - {
+            student_number: 4,
+            entrydate: 2025-08-12,
+            last_enrolled_date: 2025-12-19,
+            enrolled_window_start_date: 2025-08-13,
+            enrolled_window_end_date: 2025-12-19,
+            school_last_in_session_date: 2026-06-05,
+            has_enrolled_day: true,
+          }
+        - {
+            student_number: 5,
+            entrydate: 2025-07-01,
+            last_enrolled_date: 2025-07-31,
+            enrolled_window_start_date: 2025-08-13,
+            enrolled_window_end_date: 2025-07-31,
+            school_last_in_session_date: 2026-06-05,
+            has_enrolled_day: false,
           }

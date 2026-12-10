@@ -1,17 +1,4 @@
 with
-    school_year_bounds as (
-        select
-            schoolid,
-            _dbt_source_project,
-            academic_year,
-
-            min(date_value) as year_first_in_session,
-            max(date_value) as year_last_in_session,
-        from {{ ref("int_students__calendar_day") }}
-        where insession = 1
-        group by schoolid, _dbt_source_project, academic_year
-    ),
-
     stints as (
         select
             student_number,
@@ -22,8 +9,9 @@ with
             schoolid,
             grade_level,
             enroll_status,
-
-            last_enrolled_date as stint_last_day,
+            enrolled_window_start_date,
+            enrolled_window_end_date,
+            school_last_in_session_date,
 
             -- a stint that ends before it starts never attended
             coalesce(last_enrolled_date >= entrydate, true) as is_attended,
@@ -41,7 +29,9 @@ with
             schoolid,
             grade_level,
             enroll_status,
-            stint_last_day,
+            enrolled_window_start_date,
+            enrolled_window_end_date,
+            school_last_in_session_date,
 
             date_sub(
                 lead(entrydate) over (
@@ -64,38 +54,34 @@ with
         where date_key <= current_date('{{ var("local_timezone") }}')
     ),
 
+    -- the enrolled window comes from int_students__student_enrollments, which
+    -- also derives has_enrolled_day from it; a stint whose school has no
+    -- calendar has a null window and joins no days below
     stint_ends as (
         select
-            s.student_number,
-            s._dbt_source_project,
-            s.region,
-            s.academic_year,
-            s.entrydate,
-            s.schoolid,
-            s.grade_level,
-            s.enroll_status,
+            student_number,
+            _dbt_source_project,
+            region,
+            academic_year,
+            entrydate,
+            schoolid,
+            grade_level,
+            enroll_status,
 
-            greatest(s.entrydate, b.year_first_in_session) as window_start,
+            enrolled_window_start_date as window_start,
 
             least(
-                coalesce(s.stint_last_day, b.year_last_in_session),
-                b.year_last_in_session,
-                current_date('{{ var("local_timezone") }}')
+                enrolled_window_end_date, current_date('{{ var("local_timezone") }}')
             ) as enrolled_end,
 
             -- the tail runs to the student's next stint in the region, else to
             -- the school's last day
             least(
-                coalesce(s.next_entry_eve, b.year_last_in_session),
-                b.year_last_in_session,
+                coalesce(next_entry_eve, school_last_in_session_date),
+                school_last_in_session_date,
                 current_date('{{ var("local_timezone") }}')
             ) as tail_end,
-        from stint_bounds as s
-        inner join
-            school_year_bounds as b
-            on s.schoolid = b.schoolid
-            and s._dbt_source_project = b._dbt_source_project
-            and s.academic_year = b.academic_year
+        from stint_bounds
     ),
 
     enrollment_windows as (

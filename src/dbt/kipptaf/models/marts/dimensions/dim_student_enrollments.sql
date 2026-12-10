@@ -1,16 +1,14 @@
 select
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "enr.student_number",
-                "enr._dbt_source_project",
-                "enr.academic_year",
-                "enr.entrydate",
-            ]
+        student_enrollment_key(
+            "enr.student_number",
+            "enr._dbt_source_project",
+            "enr.academic_year",
+            "enr.entrydate",
         )
     }} as student_enrollment_key,
 
-    {{ dbt_utils.generate_surrogate_key(["enr.student_number"]) }} as student_key,
+    {{ student_key("enr.student_number") }} as student_key,
 
     sch.location_key,
 
@@ -22,6 +20,7 @@ select
     enr.cohort_primary as graduation_year,
     enr.is_retained_year,
     enr.year_in_network,
+    enr.has_enrolled_day,
 
     coalesce(enr.districtcoderesident_stint, 'Unknown') as resident_district,
 
