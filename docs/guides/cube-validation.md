@@ -325,14 +325,17 @@ What a decision holds on depends on its kind:
   rows; changed SQL alone re-opens nothing
 - a formula decision holds while the difference is of a kind it covered, Cube's
   measure and the sheet's formula are unchanged, and so are the `definitions:`
+  it recorded; one written before the kind rule also holds only while the SQL on
+  both sides stays the same
 - a group or whole-comparison decision holds while the SQL on both sides stays
   the same
 
 A decision that no longer holds waits to be confirmed again. The analyst
 approves it again through `decide`, whoever made the call: the owner's answer is
-not kept, and a `domain_owner` call is asked again. When the analyst decides a
-whole comparison is not worth explaining further, 1 `deliberate` decision can
-close all of its open row groups.
+not kept unless the approved entry says it is the owner's, and a `domain_owner`
+call is asked again. When the analyst decides a whole comparison is not worth
+explaining further, 1 `deliberate` decision can close all of its open row
+groups.
 
 ## When a comparison is skipped
 
