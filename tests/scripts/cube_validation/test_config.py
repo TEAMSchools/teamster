@@ -907,6 +907,45 @@ def test_a_bad_recorded_cells_hash_is_refused(tmp_path, decision, value, match):
         load_view_config(_write(tmp_path, text))
 
 
+CAUSE_DECISION = """\
+  - id: no-section
+    comparison: ada-y1-region
+    cause:
+      side: cube
+      label: score has no section on the anchor date
+    call: domain_owner
+    reason: the owner says whether a score with no section counts
+    fingerprints: { cube: abc, dashboard: def, explanation: "0f0f" }
+"""
+
+
+@pytest.mark.parametrize(
+    "kinds", ["all_rows_matched", "all_rows_matched,not_all_rows_matched"]
+)
+def test_a_formula_decision_loads_its_kinds(tmp_path, kinds):
+    text = EXAMPLE + FORMULA_DECISION.replace(
+        "{ cube: abc, dashboard: def }",
+        f'{{ kinds: "{kinds}", measure: m1, sheet: s1 }}',
+    )
+    (*_, d) = load_view_config(_write(tmp_path, text)).decisions
+    assert d.fingerprints == {"kinds": kinds, "measure": "m1", "sheet": "s1"}
+
+
+@pytest.mark.parametrize(
+    ("decision", "kinds", "match"),
+    [
+        (FORMULA_DECISION, "some_rows", "all_rows_matched"),
+        (FORMULA_DECISION, "not_all_rows_matched,all_rows_matched", "all_rows_matched"),
+        (FORMULA_DECISION, "", "all_rows_matched"),
+        (CAUSE_DECISION, "all_rows_matched", "belongs to a formula decision"),
+    ],
+)
+def test_bad_kinds_are_refused(tmp_path, decision, kinds, match):
+    text = EXAMPLE + decision.replace("{ cube: abc", f'{{ kinds: "{kinds}", cube: abc')
+    with pytest.raises(ConfigError, match=rf"fingerprints\.kinds: .*{match}"):
+        load_view_config(_write(tmp_path, text))
+
+
 def test_formula_must_be_true(tmp_path):
     text = EXAMPLE + FORMULA_DECISION.replace("formula: true", "formula: false")
     with pytest.raises(ConfigError, match=r"formula: must be true"):
@@ -1296,17 +1335,6 @@ def test_write_decision_refuses_a_decisions_key_it_cannot_extend(tmp_path, line)
 
 
 # --- cause decisions (T17) ---------------------------------------------------
-
-CAUSE_DECISION = """\
-  - id: no-section
-    comparison: ada-y1-region
-    cause:
-      side: cube
-      label: score has no section on the anchor date
-    call: domain_owner
-    reason: the owner says whether a score with no section counts
-    fingerprints: { cube: abc, dashboard: def, explanation: "0f0f" }
-"""
 
 
 def test_cause_decision_loads(tmp_path):

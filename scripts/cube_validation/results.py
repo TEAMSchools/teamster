@@ -566,7 +566,7 @@ def compose_run(
             sides.fingerprints,
             gaps=gaps,
             cell_diffs=cell_diffs,
-            diff_cells=diff_cells,
+            formulas=decisions.formula_current(cfg.comparisons, sides.measures),
         )
     except ValueError as exc:
         raise Refusal(str(exc)) from exc
@@ -973,7 +973,9 @@ def _apply_saved(cfg: ViewConfig, saved: RunResult) -> Applied:
             saved.fingerprints,
             gaps=was.open_gaps + [g for _, g in was.quiet_gaps],
             cell_diffs=was.open_cells + [d for _, d in was.quiet_cells],
-            diff_cells=saved.diff_cells,
+            formulas=decisions.formula_current(
+                cfg.comparisons, saved.measure_fingerprints
+            ),
         )
     except ValueError as exc:
         raise Refusal(str(exc)) from exc

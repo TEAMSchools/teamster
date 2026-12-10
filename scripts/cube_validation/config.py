@@ -221,15 +221,21 @@ def explanation_key(comparison: Comparison) -> str | None:
     )
 
 
-# A formula decision's `fingerprints` key: how many cells the formula check
-# had filed in the diff when it was decided (`CellDiff.matched_only`), as
-# text; absent reads as 0. A decision without `FORMULA_CELLS` is sent to
-# re-confirm when more are filed since.
+# A formula decision's `fingerprints` key: the kinds of difference it covered,
+# `KIND_NAMES` sorted and joined by `,` (`decisions.kind_counts`). A decision
+# with it holds while both formulas and the comparison's `definitions:` are
+# unchanged and the run shows no kind outside the list; one without it is an
+# old-rule decision, which holds while the SQL fingerprints do.
+FORMULA_KINDS = "kinds"
+# The kinds of formula difference: every row of the cell matched, or the formula
+# check filed a cell that holds unmatched rows too.
+KIND_NAMES = ("all_rows_matched", "not_all_rows_matched")
+# An old-rule formula decision's `fingerprints` key: how many cells the formula
+# check had filed when it was decided, as text; absent reads as 0. It sets the
+# kinds the decision covers (both when above 0) and is never compared.
 MATCHED_ONLY = "matched_only"
-# A formula decision's `fingerprints` key: which cells the diff held when it
-# was decided, as `decisions.formula_cells_hash`, a digest of their refs
-# salted with the decision's SQL fingerprints; it carries no cell value. A
-# changed set of cells sends the decision to re-confirm.
+# An old-rule formula decision's `fingerprints` key: a digest of the cells it
+# held, as a sha256 hex digest. It is loaded and never compared.
 FORMULA_CELLS = "formula_cells"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -253,11 +259,9 @@ class Decision:
     # is read from the latest sort, never stored here;
     # `fingerprints.explanation` is the explanation file's.
     cause: dict[str, Any] = field(default_factory=dict)
-    # Covers the comparison's formula difference, in place of `group`: its
-    # differing cells that hold no unmatched row and the cells the formula
-    # check filed, while they are the cells `fingerprints.formula_cells`
-    # recorded (without it, any cell of the first kind and the second up to
-    # `fingerprints.matched_only`).
+    # Covers the comparison's formula difference, in place of `group`, while
+    # the kinds of difference the run shows are among `fingerprints.kinds` and
+    # the measure's and the sheet's formulas and `definitions:` are as recorded.
     formula: bool = False
     # The call the owner answered a cause decision with; set by
     # `record-answers`, so `ask-owner` asks it no more.
@@ -789,6 +793,18 @@ def _decision(
             reader.child("fingerprints", fingerprints).fail(
                 MATCHED_ONLY, "must be a whole number; `decide` writes it"
             )
+    if FORMULA_KINDS in fingerprints:
+        child = reader.child("fingerprints", fingerprints)
+        if not formula:
+            child.fail(FORMULA_KINDS, "belongs to a formula decision")
+        kinds = str(fingerprints[FORMULA_KINDS])
+        parts = kinds.split(",")
+        if kinds != ",".join(sorted(set(parts))) or not set(parts) <= set(KIND_NAMES):
+            child.fail(
+                FORMULA_KINDS,
+                f"must be {' and/or '.join(KIND_NAMES)}, sorted and comma-joined; "
+                "`decide` writes it",
+            )
     if FORMULA_CELLS in fingerprints:
         if not formula:
             reader.child("fingerprints", fingerprints).fail(
@@ -1084,7 +1100,7 @@ def _editable_comparison(
         return found
     try:
         comparisons = (yaml.safe_load("\n".join(lines)) or {}).get("comparisons")
-    except (yaml.YAMLError, AttributeError):
+    except yaml.YAMLError, AttributeError:
         comparisons = None
     if isinstance(comparisons, list) and any(
         isinstance(c, dict) and c.get("id") == comparison_id for c in comparisons

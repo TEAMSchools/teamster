@@ -48,9 +48,6 @@ from cube_validation.config import (
 from cube_validation.cube_client import Compiled, CubeError
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.decisions import formula_cells_hash
-
-# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.formula import (
     NO_ROWS,
     NOT_COMPARED,
@@ -69,6 +66,9 @@ from cube_validation.tableau import Snapshot, formula_fingerprint
 from cube_validation.timetravel import utc_literal
 from google.api_core.exceptions import BadRequest, NotFound
 from google.auth.exceptions import RefreshError
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+
 
 FIXTURES = Path(__file__).parent / "fixtures"
 REAL_TABLEAU_SESSION = cli.tableau_session
@@ -4901,59 +4901,6 @@ def test_a_cell_whose_rows_all_match_is_a_formula_difference(fakes, tmp_path):
     assert "ada-region:cells" not in items
 
 
-def test_a_cell_that_gains_a_row_leaves_the_formula_claim(fakes, tmp_path, capsys):
-    # Run 1: Newark (cell A) and Camden (cell B) differ with every row matched.
-    fakes.bq.sheet_query = [{"region": "Newark", "value": 0.9123},
-                      {"region": "Camden", "value": 0.9}]  # fmt: skip
-    fakes.bq.cells = [{"regions_region_name": "Newark", "value": 0.95},
-                      {"regions_region_name": "Camden", "value": 0.95}]  # fmt: skip
-    fakes.bq.reconcile = NEWARK_MATCHES
-    path = _file(tmp_path, DEFINED)
-    assert cli.main(["compare", str(path)]) == 0
-    assert set(_sorted_items(path, tmp_path)) == {"ada-region:formula"}
-    approved = _approved(tmp_path, [{"id": "which-rate", "call": "domain_owner",
-                                     "reason": "Which rate is right?",
-                                     "item": "ada-region:formula"}])  # fmt: skip
-    assert cli.main(["decide", str(path), str(approved)]) == 0
-    (decision,) = load_view_config(path).decisions
-    assert decision.formula
-    fp = _saved_fingerprints(tmp_path)
-    run = json.loads(_latest_run(tmp_path).read_text())
-    assert decision.fingerprints == {
-        **fp,
-        "formula_cells": formula_cells_hash(run["diff_cells"], "ada-region", fp),
-    }
-
-    # Run 2: an unexplained Cube-only group lands in Newark under the default cut.
-    fakes.bq.reconcile = NEWARK_MATCHES + [
-        {"bucket": "cube_only", "regions_region_name": "Newark", "n_rows": 5,
-         "n_students": 5, "__s_k0_c_rows": 5, "__s_k0_d_rows": 0,
-         "__s_k1_c_rows": 0, "__s_k1_d_rows": 0},
-    ]  # fmt: skip
-    # Changed data alone leaves the result current: compare it again on purpose.
-    assert cli.main(["compare", str(path), "--all"]) == 0
-
-    saved = json.loads(_latest_run(tmp_path).read_text())
-    applied = saved["applied"]
-    cells, formula = applied["open_cells"]
-    assert (cells["kind"], cells["counts"]) == ("cells", {"differs": 1})
-    kinds = {(c["cut"], c["key"]): c["kind"] for c in saved["diff_cells"]}
-    assert kinds == {
-        ("{}", "regions_region_name=Camden"): "formula",
-        ("{}", "regions_region_name=Newark"): "cells",
-        ('{"Region": "Miami"}', "regions_region_name=Camden"): "formula",
-        ('{"Region": "Miami"}', "regions_region_name=Newark"): "formula",
-    }
-    # Camden under both cuts, Newark under the Miami cut, where it has no row:
-    # fewer cells than the decision was made on, so it is asked again.
-    assert (formula["kind"], formula["counts"]) == ("formula", {"differs": 3})
-    assert applied["quiet_cells"] == []
-    assert [d["id"] for d in applied["reconfirm"]] == ["which-rate"]
-    items = _sorted_items(path, tmp_path)
-    assert items["ada-region:cells"]["suggestion"] == "investigate"
-    assert "ada-region:formula" in items
-
-
 def test_a_run_saved_before_formula_differences_reads_its_cells_as_cell_sets(
     fakes, tmp_path
 ):
@@ -5857,143 +5804,6 @@ def test_sort_files_a_decided_cell_whose_formulas_differ_as_formula(fakes, tmp_p
     (diff,) = after["applied"]["open_cells"]
     assert (diff["kind"], diff["matched_only"]) == ("formula", 2)
     assert _loaded_sort(tmp_path)["formulas_not_compared"] == {}
-
-
-def test_a_formula_decision_is_asked_again_once_the_check_files_more_cells(
-    fakes, tmp_path, capsys
-):
-    _miami_differs(fakes, tmp_path)
-    path = _with_decision(_saved_fingerprints(tmp_path), tmp_path, call="fix_cube")
-    assert cli.main(["reapply", str(path)]) == 0
-    fakes.bq.formula = {
-        "dashboard": [{"region": "Newark", "value": 0.9123},
-                      {"region": "Miami", "value": 0.6}],
-        "cube": [{"regions_region_name": "Newark", "value": 0.91234},
-                 {"regions_region_name": "Miami", "value": 0.95}],
-    }  # fmt: skip
-    assert "ada-region:formula" in _sorted_items(path, tmp_path)
-    approved = _approved(tmp_path, [{"id": "which-rate", "call": "domain_owner",
-                                     "reason": "Which rate is right?",
-                                     "item": "ada-region:formula"}])  # fmt: skip
-
-    assert cli.main(["decide", str(path), str(approved)]) == 0
-
-    (decision,) = [d for d in load_view_config(path).decisions if d.formula]
-    run = json.loads(_latest_run(tmp_path).read_text())
-    cells = formula_cells_hash(
-        run["diff_cells"], "ada-region", _saved_fingerprints(tmp_path)
-    )
-    assert decision.fingerprints == {
-        **_saved_fingerprints(tmp_path),
-        "matched_only": "2",
-        "formula_cells": cells,
-    }
-    assert [d["id"] for d, _ in run["applied"]["quiet_cells"]] == ["which-rate"]
-
-    def asked_again():
-        assert cli.main(["reapply", str(path)]) == 0
-        applied = json.loads(_latest_run(tmp_path).read_text())["applied"]
-        assert [d["id"] for d in applied["reconfirm"]] == ["which-rate"]
-        assert applied["quiet_cells"] == []
-        assert [d["kind"] for d in applied["open_cells"]] == ["formula"]
-
-    # Recorded on other cells than the run's formula difference holds now.
-    text = path.read_text()
-    path.write_text(text.replace(cells, "ab" * 32))
-    asked_again()
-
-    # Recorded before decisions recorded their cells, with fewer cells than
-    # the check has filed since: asked again.
-    older = re.sub(r",?\s*formula_cells: '?[0-9a-f]{64}'?", "", text)
-    path.write_text(older.replace("matched_only: '2'", "matched_only: '1'"))
-    (decision,) = [d for d in load_view_config(path).decisions if d.formula]
-    assert decision.fingerprints == {
-        **_saved_fingerprints(tmp_path), "matched_only": "1",
-    }  # fmt: skip
-    asked_again()
-    # Out of the questions while it waits; ask-owner says so on stderr.
-    assert "ada-region:formula" in _sorted_items(path, tmp_path)
-    capsys.readouterr()
-    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
-    out, err = capsys.readouterr()
-    assert ("v: 1 decision to re-confirm, left out of the questions: which-rate") in err
-    assert "re-confirm" not in out
-
-    # As the runbook says: delete it and decide the item again under a new
-    # id, so the owner's session does not skip it as answered.
-    path.write_text(text)
-    with_it = load_view_config(path)
-    lines = text.splitlines()
-    (start,) = [i for i, line in enumerate(lines) if line.endswith("- id: which-rate")]
-    item = lines[start][: lines[start].index("-")]
-    stop = next(
-        (
-            i
-            for i in range(start + 1, len(lines))
-            if not lines[i].startswith(item + " ")
-        ),
-        len(lines),
-    )
-    path.write_text("\n".join(lines[:start] + lines[stop:]) + "\n")
-    assert [d.id for d in load_view_config(path).decisions] == [
-        d.id for d in with_it.decisions if d.id != "which-rate"
-    ]
-    assert cli.main(["reapply", str(path)]) == 0
-    assert "ada-region:formula" in _sorted_items(path, tmp_path)
-    again = _approved(tmp_path, [{"id": "which-rate-2", "call": "domain_owner",
-                                  "reason": "Which rate is right?",
-                                  "item": "ada-region:formula"}])  # fmt: skip
-    assert cli.main(["decide", str(path), str(again)]) == 0
-    (decision,) = [d for d in load_view_config(path).decisions if d.formula]
-    assert decision.id == "which-rate-2"
-    assert decision.fingerprints["matched_only"] == "2"
-
-
-def test_a_formula_decision_reads_re_confirm_after_compare_until_a_full_sort(
-    fakes, tmp_path
-):
-    # A mixed formula difference: Newark differs with every row matched, and
-    # Miami, whose group a decision closes, still differs on matched rows.
-    fakes.bq.sheet_query = [{"region": "Newark", "value": 0.9123},
-                            {"region": "Miami", "value": 0.5}]  # fmt: skip
-    fakes.bq.cells = [{"regions_region_name": "Newark", "value": 0.95},
-                      {"regions_region_name": "Miami", "value": 0.95}]  # fmt: skip
-    assert cli.main(["compare", str(_file(tmp_path))]) == 0
-    path = _with_decision(_saved_fingerprints(tmp_path), tmp_path, call="fix_cube")
-    assert cli.main(["reapply", str(path)]) == 0
-    fakes.bq.formula = {
-        "dashboard": [{"region": "Newark", "value": 0.9123},
-                      {"region": "Miami", "value": 0.6}],
-        "cube": [{"regions_region_name": "Newark", "value": 0.91234},
-                 {"regions_region_name": "Miami", "value": 0.95}],
-    }  # fmt: skip
-    assert "ada-region:formula" in _sorted_items(path, tmp_path)
-    approved = _approved(tmp_path, [{"id": "which-rate", "call": "domain_owner",
-                                     "reason": "Which rate is right?",
-                                     "item": "ada-region:formula"}])  # fmt: skip
-    assert cli.main(["decide", str(path), str(approved)]) == 0
-
-    def state():
-        applied = json.loads(_latest_run(tmp_path).read_text())["applied"]
-        return (
-            [d["id"] for d in applied["reconfirm"]],
-            [d["id"] for d, _ in applied["quiet_cells"]],
-        )
-
-    applied = json.loads(_latest_run(tmp_path).read_text())["applied"]
-    ((_, diff),) = applied["quiet_cells"]
-    # Both kinds of cell: some the check filed, some with no unmatched row.
-    assert 0 < diff["matched_only"] < sum(diff["counts"].values())
-    assert state() == ([], ["which-rate"])
-
-    # The same data compared again: the new result drops the kept check, so
-    # its cells read as cell sets and the decision as re-confirm...
-    assert cli.main(["compare", str(path), "--all"]) == 0
-    assert state() == (["which-rate"], [])
-
-    # ...until a full sort files them again.
-    assert "ada-region:formula" not in _sorted_items(path, tmp_path)
-    assert state() == ([], ["which-rate"])
 
 
 def _mixed_formula_item(fakes, tmp_path):
