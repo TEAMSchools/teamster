@@ -217,7 +217,7 @@ holds the answer nobody moved.
 
 The dashboard's direct read of the goals `stg_` models is a legacy edge, tracked
 in `src/dbt/kipptaf/standard-baseline.tsv`. Do not copy it: a new goal read goes
-through `fct_assessment_goals`.
+through `dim_assessment_goals`.
 
 Paste target: named range `src_google_sheets__dibels__bm_goals`, spreadsheet
 `15u_nUWcJY5-3V2xT0ZvICkQ1nrpGuMI2LAy5UMmUbNs`. Source of the rows:
@@ -300,8 +300,8 @@ that table. It would also give the BM calculation, which holds only the current
 year, a history. For the first paste, ask T&L for the foundation goals as a CSV
 or other structured export rather than a document to transcribe. Neither is
 built. Whatever replaces a paste keeps the additive, per-region rule above.
-Downstream of the frozen table, the goals are group goals, so they reach Cube as
-rows in `fct_assessment_goals`, the PM cohort targets included.
+Downstream of the frozen table, the goals are group goals, so they reach Cube
+through `dim_assessment_goals`, the PM cohort targets included.
 
 ## Nobody sets the internal PM goals -- they are derived from the cohort
 

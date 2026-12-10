@@ -532,7 +532,7 @@ here moves those consumers too):
 | AppSheet assessment tagging        | ADs; QC: Marya Shukla | everything (`is_internal_assessment`)                                                      | frequent; turned over every year         |
 | Standard domains named range       | Marya Shukla          | report-card domains, DDI dashboard                                                         | largely static                           |
 | Academic goals named range         | data team             | goals on the DDI dashboard, `dim_assessment_goals`                                         | once a year in theory, several each fall |
-| Module goal rules named range      | data team, with T&L   | `*_goal_differentiated` on the DDI dashboard                                               | when T&L change an ET, CRQ or TP rule    |
+| Module goal rules named range      | data team, with T&L   | `*_goal_differentiated` on the DDI dashboard and `dim_assessment_goals`                    | when T&L change an ET, CRQ or TP rule    |
 | Course subject crosswalk           | data team             | `int_assessments__course_enrollments`, `dim_courses`, `int_assessments__module_goal_rules` | annual audit (below)                     |
 | Vendor subject crosswalk           | data team             | state/vendor branches of the star                                                          | rare                                     |
 | QBLs / Power Standards named range | nobody (retired)      | `rpt_tableau__ddi_dashboard.is_qbl` ([#5656])                                              | none                                     |

@@ -134,7 +134,9 @@ adding a sibling.
 
 Intermediates and marts stay long: 1 row per fact at its natural grain. A pivot
 to a wide layout for 1 tool lives inside that tool's `rpt_`. An `int_` pivot is
-fine when its output grain is reused.
+fine when its output grain is reused. A goals dimension may carry a fixed list
+(goal levels, raw and adjusted variants) as columns; see _Grain_ in
+`.claude/rules/dbt-marts.md`.
 
 - Why: long data serves every consumer; a wide layout serves 1.
 - Good: a fact with 1 row per student, test, and subject.
