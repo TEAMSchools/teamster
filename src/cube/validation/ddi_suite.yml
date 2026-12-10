@@ -3111,3 +3111,34 @@ decisions:
       cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
       dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
       formula_cells: aa93fe1db39bb8820d27abee9b5324d755ad4c2b2685ebac493a96dd1fb6281f
+  - id: ddi-174
+    comparison: pct_taken__assessments_over_time
+    cause:
+      side: cube
+      label:
+        Cube's reporting scope leaves out internal scores of students with an
+        out-of-district placement in the score's year (is_in_reporting_scope);
+        the dashboard counts them
+    call: fix_dashboard
+    reason:
+      "The redesigned completion sheet counts out-of-district students' internal
+      scores; the owner decided they are out of scope (Q2, #6415), which Cube
+      applies through is_in_reporting_scope."
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: 787cee18ef1e379842b474d0f0903c9429c56336f943ea2ea7eee3b1ae20a2c4
+      dashboard: 81e5030f985777b8dde67767e139f2e6fd236bfb486a38ec0d1595dbb7118f9a
+      explanation: 7964c39616820fc0ee143f8975441a809a02bed56bbdc56c112a6e4150f873ad
+  - id: ddi-175
+    comparison: school_goal_distance__lines_all
+    formula: true
+    call: fix_dashboard
+    reason:
+      The sheet's school-goal calc gives K-2 the QA goal only for QA and CRQ
+      modules; since b455b327c1, T&L's QA goal also covers MQQ, which Cube
+      follows. Add MQQ to the sheet's calc.
+    task: https://app.asana.com/0/0/1220348719767537
+    fingerprints:
+      cube: f15797fa242421925c0c1a865cc8e87b17d9bdf4683edef207a951354498d042
+      dashboard: 39633b115c3023a648355a8ce4bc664b7bf45d488ad058ce8ac2b296a29969f8
+      formula_cells: 37818c0e281440c1b988e66b167621afc449058608536e17a4f2bb2f11752c51
