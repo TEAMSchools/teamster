@@ -751,16 +751,29 @@ def _path_in(path: Path, sql: str, tables: list[str]) -> tuple[str, dict[str, st
     the query under BigQuery's size limit when both sides read every view
     from a `WITH` clause. Any other is copied under its own name: one `sql`
     lacks or defines at another moment, one that reads a table of `tables`
-    (the rewrite filters `sql`'s copy of it), and one that reads a copy.
-    A copy's entries are copied too, so copies read only each other.
+    (the rewrite filters `sql`'s copy of it), one that reads a copy, and one
+    `sql` defines after an entry that reads a table of `tables`, since the
+    rewrite puts the joins inside that entry and BigQuery reads no entry
+    before its definition. A copy's entries are copied too, so copies read
+    only each other.
     """
     own = _entries(sql)
     filtered = [re.compile(re.escape(f"`{PROJECT}.{t}`"), re.I) for t in tables]
+    place = {name: i for i, name in enumerate(own)}
+    joined_at = min(
+        (
+            place[name]
+            for name, body in own.items()
+            if body is not None and any(f.search(body) for f in filtered)
+        ),
+        default=len(own),
+    )
     copied: set[str] = set()
     for name, body in path.ctes.items():
         if (
             own.get(name) != body
             or any(f.search(body) for f in filtered)
+            or place[name] > joined_at
             or copied.intersection(_HOISTED.findall(body))
         ):
             copied.add(name)

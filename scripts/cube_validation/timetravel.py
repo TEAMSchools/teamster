@@ -314,6 +314,7 @@ def _rewrite(sql: str, ts: datetime, catalog: Catalog, *, hoist: bool) -> AsOf:
 def with_ctes(ctes: dict[str, str], sql: str) -> str:
     """`sql` with `ctes` ahead of it: in its own `WITH` clause when it opens
     with one, since BigQuery takes one `WITH` per query."""
+    # `formula._entries` parses this layout back; keep the two in step.
     hoisted = ",\n".join(f"`{name}` AS (\n{body}\n)" for name, body in ctes.items())
     if head := _WITH_HEAD.match(sql):
         return f"{sql[: head.end()].strip()} {hoisted},\n{sql[head.end() :]}"

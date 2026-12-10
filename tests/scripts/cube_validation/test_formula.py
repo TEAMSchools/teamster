@@ -2350,6 +2350,9 @@ def test_cube_side_through_a_view_the_cells_read_from_their_own_with_clause(
 def test_path_copies_a_with_entry_the_cells_define_at_another_moment(monkeypatch):
     # The row SQL reads enroll_base at the build start, the cells at its end:
     # the path reads its own copy, so it keeps the row SQL's moment.
+    # This checks the rewrite only: BigQuery refuses 1 table at 2 moments,
+    # and `_pinned_cell` repins the cells' tables the dashboard shares, as
+    # the row SQL's are, so the check never sends such a query.
     _hoisted(monkeypatch)
     sides = _joined_sides(JOINED_CFG, JOINED, frozenset({"m.enroll_base"}))
     grain = _joined_grain()
@@ -2459,6 +2462,34 @@ def test_path_copies_the_entries_a_copy_reads_even_when_the_cells_share_them():
 
     assert "`__hop__as_of__m__a` AS (\nselect * from `__hop__as_of__m__b` x" in sql
     assert sql.index("`__hop__as_of__m__b` AS (") < sql.index("`__as_of__m__b` AS (")
+
+
+def test_path_entries_are_defined_before_a_fact_read_in_an_earlier_entry():
+    # The cells read the fact only inside entry x, ahead of a and b, so the
+    # path's joins land inside x: every entry they name must come before it.
+    grain, path = _chained_path(_base("bb", START))
+    fact_in_x = (
+        "select * from `teamster-332318.m.fct` AS `f` "
+        f"FOR SYSTEM_TIME AS OF TIMESTAMP '{END}'"
+    )
+    cells = (
+        f"WITH {_entry('x', fact_in_x)},\n{_entry('b', _base('bb', START))},\n"
+        f"{_entry('a', _A_READS_B)}\nselect * from `__as_of__m__x` AS `f`"
+    )
+
+    sql = formula.rewrite_cube_sql(
+        cells, [grain.table], grain.columns, [False], keep=False, path=path
+    )
+
+    names = set(re.findall(r"`((?:__hop)?__as_of__\w+)`", sql))
+    for name in names:
+        defined = sql.index(f"`{name}` AS (")
+        reads = [
+            m.start()
+            for m in re.finditer(re.escape(f"`{name}`"), sql)
+            if m.start() != defined
+        ]
+        assert all(defined < r for r in reads), name
 
 
 def test_path_shares_every_entry_the_cells_define_alike():
