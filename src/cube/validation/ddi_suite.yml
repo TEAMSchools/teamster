@@ -3,6 +3,7 @@ fact: kipptaf_marts.fct_assessment_scores_enrollment_scoped
 # Weeks are the only date on any compared sheet; rows cast this to DATE on both sides.
 time_dimension: school_week_start_date
 # The DDI dashboard's task in "Data Marts + Semantic Layer"; asana_sync.py tags its rows validated from this file's verdicts.
+# trunk-ignore(gitleaks/asana-client-id): an Asana task gid, not a credential
 asana_dashboard: "1213823831345180"
 
 # Where a fix_cube or fix_dashboard answer's task points: the Cube-fix issue and
