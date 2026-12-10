@@ -230,8 +230,16 @@ def formula_state(
             )
         if d.fingerprints.get("measure") != current["measure"]:
             return "Cube's formula for the measure changed"
+        if not current.get("sheet"):
+            return (
+                "the comparison has no rebuild check; run "
+                f"`rebuild-sheet --comparison {d.comparison}`"
+            )
         if d.fingerprints.get("sheet") != current.get("sheet"):
             return "the sheet's formula changed"
+        # A decision made before the comparison had `definitions:` is not
+        # checked on them: the runbook has the analyst write them for the
+        # owner after deciding, and that must not re-open the decision.
         if (words := d.fingerprints.get("definitions")) and words != current.get(
             "definitions"
         ):

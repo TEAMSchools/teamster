@@ -839,7 +839,9 @@ every command of the check) for each `also_facts` table read in production.
    it), so the owner's session asks it. Nothing is deleted by hand. `answer:`
    (allowed on a cause or formula decision) says who made the call the decision
    holds now: a re-approval drops it and `task` unless the entry supplies them
-   (`"owner": true` writes `answer`). A decision on an off comparison is kept
+   (`"owner": true` writes `answer`). When the owner's call still stands, mark
+   the entry `"owner": true`, or the file stops saying the owner made it and a
+   `domain_owner` call is asked again. A decision on an off comparison is kept
    and listed under "Comparisons off", not to re-confirm. The result's "To
    re-confirm" line gives the reason and, when there is one, the owner's answer
    it holds; a cause decision whose explanation moved is not listed there: its

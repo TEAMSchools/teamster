@@ -315,6 +315,9 @@ def _kinds(**fingerprints):
         (_kinds(), FORMULA, {**NOW, "measure": "m2"},
          "Cube's formula for the measure changed"),
         (_kinds(), FORMULA, {**NOW, "sheet": "s2"}, "the sheet's formula changed"),
+        (_kinds(), FORMULA, {"measure": "m1", "definitions": "x1"},
+         "the comparison has no rebuild check; run "
+         "`rebuild-sheet --comparison enrollment`"),
         (_kinds(), FORMULA, {**NOW, "definitions": "x2"},
          "the comparison's definitions changed"),
         (_kinds(), FORMULA, {"measure": "m1", "sheet": "s1"},

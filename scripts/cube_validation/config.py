@@ -658,10 +658,13 @@ def _task_ref(reader: _Reader) -> str:
 
 def _off(reader: _Reader) -> Off | None:
     """The `why_off:` mapping of a comparison: `reason`, and `task` if it waits on a fix."""
-    # YAML 1.1 reads a bare `off` key as the boolean False, so that key is never
-    # the one a file writes.
+    # YAML 1.1 reads a bare `off` key (and `no`, `false`) as the boolean False,
+    # so that key is never the one a file writes.
     if False in reader.data or "off" in reader.data:
-        reader.fail("off", "write why_off:, not off: (YAML reads a bare off as false)")
+        reader.fail(
+            "off",
+            "write why_off:, not off: (YAML reads a bare off, no or false key as false)",
+        )
     raw = reader.data.get("why_off")
     if raw is None:
         return None

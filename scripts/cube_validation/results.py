@@ -567,7 +567,7 @@ def compose_run(
             gaps=gaps,
             cell_diffs=cell_diffs,
             formulas=decisions.formula_current(cfg.comparisons, sides.measures),
-            off=_off_ids(cfg),
+            off=set(off_comparisons(cfg.comparisons)),
         )
     except ValueError as exc:
         raise Refusal(str(exc)) from exc
@@ -973,11 +973,6 @@ def _reapplicable(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
         raise _older(cfg, run_json) from exc
 
 
-def _off_ids(cfg: ViewConfig) -> set[str]:
-    """The ids of the comparisons with `confirmed: false`."""
-    return {c.id for c in cfg.comparisons if not c.confirmed}
-
-
 def _apply_saved(cfg: ViewConfig, saved: RunResult) -> Applied:
     """Sort everything the saved run found by the file's decisions."""
     was = saved.applied
@@ -991,7 +986,7 @@ def _apply_saved(cfg: ViewConfig, saved: RunResult) -> Applied:
             formulas=decisions.formula_current(
                 cfg.comparisons, saved.measure_fingerprints
             ),
-            off=_off_ids(cfg),
+            off=set(off_comparisons(cfg.comparisons)),
         )
     except ValueError as exc:
         raise Refusal(str(exc)) from exc
