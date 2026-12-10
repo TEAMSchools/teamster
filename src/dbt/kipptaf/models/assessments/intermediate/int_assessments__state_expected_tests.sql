@@ -55,6 +55,10 @@ with
             coalesce(
                 p.first_proficient_date < a.window_start_date, false
             ) as has_prior_njgpa_pass,
+
+            -- the tests whose rule reads a course
+            a.module_code
+            in ('ALG01', 'ALG02', 'GEO01', 'MAT08', 'SOC08') as is_course_rule_test,
         from {{ ref("int_students__student_enrollments") }} as e
         inner join
             administrations as a
@@ -101,8 +105,8 @@ with
             and c._dbt_source_project = ce._dbt_source_project
             and c.academic_year = ce.cc_academic_year
             and c.window_start_date between ce.cc_dateenrolled and ce.last_enrolled_date
-        -- the tests whose rule reads a course
-        where c.module_code in ('ALG01', 'ALG02', 'GEO01', 'MAT08', 'SOC08')
+            and not ce.is_dropped_section
+        where c.is_course_rule_test
         group by
             c.student_number,
             c._dbt_source_project,

@@ -18,10 +18,10 @@ models:
       is owed by grade 8 students not in Algebra I or Algebra I MS. ALG01, ALG02
       and GEO01 are owed by students in the matching course on the window's
       first day. SOC08, the Florida civics EOC, is owed by grade 7 students in a
-      Social Studies course, since Miami files civics under Social Studies.
-      ELAGP and MATGP (NJGPA) in Spring are owed by grade 11. In Fall they are
-      owed by grade 12 students with no proficient NJGPA score in that subject
-      before the window.
+      Social Studies course, since Miami files civics under Social Studies. A
+      dropped section counts for none of these course rules. ELAGP and MATGP
+      (NJGPA) in Spring are owed by grade 11. In Fall they are owed by grade 12
+      students with no proficient NJGPA score in that subject before the window.
 
       A student owes every window of a test their rule covers, so FAST PM1, PM2
       and PM3 each get a row.
@@ -182,6 +182,7 @@ unit_tests:
             illuminate_subject_area: Algebra I MS
             cc_dateenrolled: 2025-09-02
             last_enrolled_date: 2026-06-15
+            is_dropped_section: false
           - {
               <<: *course,
               students_student_number: 102,
@@ -376,7 +377,7 @@ unit_tests:
       Geometry section ended the day before the window and owes nothing. 104
       enrolled on the window's first day, in Geometry, and owes GEO01. In Miami,
       105 in grade 7 Social Studies owes SOC08 and 106 in grade 8 Social Studies
-      does not.
+      does not. 107 dropped their Geometry section and owes nothing.
     model: int_assessments__state_expected_tests
     given:
       - input: ref("int_assessments__state_scores")
@@ -430,6 +431,7 @@ unit_tests:
               student_number: 106,
               grade_level: 8,
             }
+          - { <<: *course_stint, student_number: 107 }
       - input: ref("int_students__course_enrollments")
         rows:
           - &section
@@ -439,6 +441,7 @@ unit_tests:
             illuminate_subject_area: Algebra II
             cc_dateenrolled: 2025-09-02
             last_enrolled_date: 2026-06-15
+            is_dropped_section: false
           - {
               <<: *section,
               students_student_number: 102,
@@ -467,6 +470,12 @@ unit_tests:
               _dbt_source_project: kippmiami,
               students_student_number: 106,
               illuminate_subject_area: Social Studies,
+            }
+          - {
+              <<: *section,
+              students_student_number: 107,
+              illuminate_subject_area: Geometry,
+              is_dropped_section: true,
             }
     expect:
       rows:
