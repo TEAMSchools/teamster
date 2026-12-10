@@ -92,9 +92,6 @@ models:
           whichever SIS the region uses. For internal tests, the section the
           scaffold matched; for DIBELS and state, the section the resolved
           section enrollments model picks. Null when there is none.
-        config:
-          meta:
-            source_column: int_assessments__scaffold.cc_dcid
       - name: section_enrollment_source_project
         description: >-
           District code location of the course enrollment. Null when

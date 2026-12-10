@@ -1,9 +1,8 @@
 with
-    -- parts of 1 canonical test collapse to 1 row per student, section and
-    -- canonical test. Every grouped column is constant within that key; the
-    -- per-part administered date is not, so the canonical's date stands in.
-    -- The administration key reads academic_year_clean from the members
-    -- model, never the scaffold's copy (marts CLAUDE.md, hash-change
+    -- grain projection, not dup-masking: 1 row per student, project, source,
+    -- canonical, cc_dcid, cc_source_project; every other column is constant
+    -- within it. The administration key reads academic_year_clean from the
+    -- members model, never the scaffold's copy (marts CLAUDE.md, hash-change
     -- discipline).
     internal_tests as (
         select
@@ -57,8 +56,7 @@ with
             administration_period,
             illuminate_subject,
 
-            -- matches the scores fact's state scope: Florida (Miami, the only
-            -- Florida region) every year, New Jersey from its year floor on
+            -- twin of fct_assessment_scores_enrollment_scoped's state_union filter
             _dbt_source_project = 'kippmiami'
             or academic_year
             >= {{ var("current_academic_year") - 7 }} as is_in_scores_fact_scope,
