@@ -17,8 +17,8 @@ models:
       # A table, not a view: as a view, every Cube query that joins it inlines
       # its whole upstream view chain, and a multi_stage measure on the
       # student_assessment_scores cube repeats that query until BigQuery can't
-      # plan it. Shares int_assessments__response_rollup's cron minute so one
-      # run builds it with the assessment marts. Refs #6723
+      # plan it. Shares int_assessments__response_rollup's cron tick so one run
+      # builds it with the assessment marts. Refs #6723
       materialized: table
       meta:
         dagster:
