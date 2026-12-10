@@ -55,6 +55,7 @@
     resources:
       - projects/624231820004
 # The callers below have no fixed IPs, so these rules pin identity only.
+# Cube holds no key: it reaches cube-cloud@ through workload identity.
 - title: cube-cloud-bigquery-storage
   ingressFrom:
     identities:
@@ -71,6 +72,8 @@
           - method: "*"
     resources:
       - projects/624231820004
+# AppSheet and Airbyte Cloud both require a key. Drop airbyte@ once its
+# Salesforce and Zendesk syncs move to dlt (#2330, #2439).
 - title: appsheet-airbyte-bigquery
   ingressFrom:
     identities:
@@ -85,6 +88,9 @@
           - method: "*"
     resources:
       - projects/624231820004
+# Couchdrop's only GCS use is the ADP payroll drop at
+# /teamster-kipptaf/couchdrop/adp/payroll; once that folder moves to Drive,
+# delete this rule and couchdrop@'s key.
 - title: couchdrop-storage
   ingressFrom:
     identities:

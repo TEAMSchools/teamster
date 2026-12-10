@@ -25,3 +25,8 @@ gcloud access-context-manager perimeters dry-run update "${perimeter}" \
 
 gcloud access-context-manager perimeters dry-run describe "${perimeter}" \
 	--policy="${policy}"
+
+# This changes only the dry-run spec. Once the perimeter is enforced, check the
+# dry-run violation logs, then promote the spec with:
+#   gcloud access-context-manager perimeters dry-run enforce teamster_data \
+#     --policy=879547694886

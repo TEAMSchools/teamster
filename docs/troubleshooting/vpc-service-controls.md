@@ -65,8 +65,12 @@ Common reasons:
    replaces the whole list.
 3. Open a pull request with the change.
 4. A person with Access Context Manager rights runs
-   `bash .gcloud/vpc-sc/apply.sh`.
-5. Repeat the request. A rule change can take a minute to reach every service.
+   `bash .gcloud/vpc-sc/apply.sh`. The script changes only the perimeter's
+   dry-run settings.
+5. Once the perimeter is enforced, the change does nothing until it is promoted.
+   Check that the dry-run logs show no new violations, then run
+   `gcloud access-context-manager perimeters dry-run enforce teamster_data --policy=879547694886`.
+6. Repeat the request. A rule change can take a minute to reach every service.
 
 ---
 
