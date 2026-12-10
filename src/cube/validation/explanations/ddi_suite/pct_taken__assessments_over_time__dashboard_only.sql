@@ -3,9 +3,13 @@
 -- cause C3 = cube: Cube keeps only internal assessments (where rr.is_internal_assessment)
 -- cause C6 = cube: Cube keeps a score only when it resolves to a section enrollment (inner join to int_assessments__resolved_section_enrollments); the dashboard needs only the student's year enrollment
 -- cause C7 = cube: the score's section enrollment attaches to no school enrollment stint (its student_enrollment_key is null or matches no dim_student_enrollments row), so Cube reaches no student or school and its school access filter drops the score
+-- cause C8 = cube: Cube's reporting scope leaves out internal assessments with no module type (is_in_reporting_scope); the dashboard counts them
 -- unchanged C3 since 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b
+-- unchanged C3 since 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
 -- unchanged C6 since 2e047da162dc7df95edd6ab3d931bf233c5957ca5cf7b2e736b0348882e77a0b
--- saved 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+-- unchanged C6 since 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+-- unchanged C7 since 44d713f124db4b75a97079f863455ac1cf0aa5743dfafb12e3dd36d430fe597f
+-- saved 35356d9748988131d866523dbc515785d2746d8f448011e54bd1251a401be7ef
 
 WITH chain AS (
   SELECT
@@ -13,7 +17,8 @@ WITH chain AS (
     CAST(rr.assessment_id AS STRING) AS assessment,
     LOGICAL_OR(rr.is_internal_assessment) AS is_internal,
     LOGICAL_OR(sr.student_number IS NOT NULL) AS has_section,
-    LOGICAL_AND(IF(sr.student_number IS NULL, NULL, se.student_enrollment_key IS NULL)) AS no_stint
+    LOGICAL_AND(IF(sr.student_number IS NULL, NULL, se.student_enrollment_key IS NULL)) AS no_stint,
+    LOGICAL_AND(da.module_type_null) AS untagged
   FROM `teamster-332318`.`kipptaf_assessments`.`int_assessments__response_rollup` AS rr
   LEFT JOIN `teamster-332318`.`kipptaf_assessments`.`int_assessments__resolved_section_enrollments` AS sr
     ON rr.student_number = sr.student_number
@@ -25,6 +30,13 @@ WITH chain AS (
     ON sse.student_section_enrollment_key = sr.student_section_enrollment_key
   LEFT JOIN `teamster-332318`.`kipptaf_marts`.`dim_student_enrollments` AS se
     ON se.student_enrollment_key = sse.student_enrollment_key
+  LEFT JOIN (
+    SELECT source_assessment_id, LOGICAL_AND(module_type IS NULL) AS module_type_null
+    FROM `teamster-332318`.`kipptaf_marts`.`dim_assessments`
+    WHERE is_internal_assessment
+    GROUP BY source_assessment_id
+  ) AS da
+    ON da.source_assessment_id = rr.assessment_id
   WHERE rr.academic_year >= 2025
   GROUP BY student, assessment
 )
@@ -35,6 +47,7 @@ SELECT
     WHEN NOT ch.is_internal THEN 'C3'
     WHEN NOT ch.has_section THEN 'C6'
     WHEN ch.no_stint THEN 'C7'
+    WHEN ch.untagged THEN 'C8'
     ELSE 'UNEXPLAINED'
   END AS cause
 FROM {unmatched} AS u
