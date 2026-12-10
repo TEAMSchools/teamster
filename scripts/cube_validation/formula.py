@@ -50,10 +50,18 @@ NOT_COMPARED = "formulas not compared"
 REWRITE_DIFFERS = "the rewrite does not reproduce the run's cells"
 NO_ROWS = "no rows both sides hold"
 FANS_OUT = "a join on the grain's path repeats the fact's rows"
-SAVED_GONE = "its saved rows are gone or of another run; compare it again"
-SQL_MOVED = "its SQL changed since the run; compare it again"
+SAVED_GONE = (
+    "its saved rows are gone or of another run; compare it again with "
+    "`compare --comparison`"
+)
+SQL_MOVED = (
+    "its SQL changed since the run; compare it again with `compare --comparison`"
+)
 CUBE_REFUSED = "Cube refused its SQL; sort again"
-NOT_COMPOSED = "the run is not composed from the latest results; compare it again"
+NOT_COMPOSED = (
+    "the run is not composed from the latest results; compare it again with "
+    "`compare --comparison`"
+)
 OUTSIDE = "not run: outside --comparison; sort it"
 CAPPED = "a cap stopped it; sort again with a higher --max-usd"
 # An error no reason above names, from code that builds the check's SQL.
@@ -1247,7 +1255,7 @@ def plan(
         why = str(exc)
     except pipeline.Refusal:
         why = refused
-    except (CubeRefusal, CubeError):
+    except CubeRefusal, CubeError:
         why = CUBE_REFUSED
     except ViewHistoryError:
         why = SQL_MOVED
@@ -1291,7 +1299,7 @@ def run_job(job: Job, comparison: Comparison, wh: Warehouse) -> Check:
             comparison, job.fingerprint, job.cells,
             got["dashboard"], got["cube"], got["dashboard_self"], got["cube_self"],
         )  # fmt: skip
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         return not_compared(job.comparison, job.fingerprint, job.cells,
                             REWRITE_DIFFERS)  # fmt: skip
 
