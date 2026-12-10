@@ -1,4 +1,6 @@
 # Applied with --set-ingress-policies, which replaces the whole ingress list.
+# Autopilot node image pulls reach Artifact Registry with a private caller IP
+# and no VPC network, so the perimeter treats them as outside callers.
 - title: gke-nodes-pull-own-images
   ingressFrom:
     identities:
@@ -91,6 +93,24 @@
       - accessLevel: "*"
   ingressTo:
     operations:
+      - serviceName: storage.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+# Staff, including the claude.ai BigQuery connector, which signs in as the
+# person. IAM still decides what each one can read; an IP limit would block
+# the connector and remote work.
+- title: staff-users
+  ingressFrom:
+    identityType: ANY_USER_ACCOUNT
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
       - serviceName: storage.googleapis.com
         methodSelectors:
           - method: "*"

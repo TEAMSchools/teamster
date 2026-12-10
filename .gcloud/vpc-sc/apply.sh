@@ -10,17 +10,18 @@ cd "$(dirname "$0")"
 policy=879547694886
 perimeter=teamster_data
 
-# Access levels already exist; to change one, swap `create` for `update`.
-# gcloud access-context-manager levels create dbt_cloud_us1 --policy="${policy}" \
-#   --title="dbt Cloud US1" --basic-level-spec=level-dbt-cloud-us1.yaml
-# gcloud access-context-manager levels create tableau_server --policy="${policy}" \
-#   --title="Tableau Server (KIPP Foundation)" --basic-level-spec=level-tableau-server.yaml
+# The access levels were made once with `levels create` and the same flags
+# plus --title; update keeps them in step with the IP files.
+gcloud access-context-manager levels update dbt_cloud_us1 \
+	--policy="${policy}" --basic-level-spec=level-dbt-cloud-us1.yaml
+gcloud access-context-manager levels update tableau_server \
+	--policy="${policy}" --basic-level-spec=level-tableau-server.yaml
 
 # Each flag replaces its whole list, so the files must hold every rule.
 gcloud access-context-manager perimeters dry-run update "${perimeter}" \
-	--policy="${policy}" --set-ingress-policies=ingress.yaml
-gcloud access-context-manager perimeters dry-run update "${perimeter}" \
-	--policy="${policy}" --set-egress-policies=egress.yaml
+	--policy="${policy}" \
+	--set-ingress-policies=ingress.yaml \
+	--set-egress-policies=egress.yaml
 
 gcloud access-context-manager perimeters dry-run describe "${perimeter}" \
 	--policy="${policy}"
