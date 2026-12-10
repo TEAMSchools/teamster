@@ -99,7 +99,7 @@ deployments. Developers use `<repo-root>/.dbt/profiles.yml` (not
   with `state=DONE` and one job id in `JOBS_BY_PROJECT` fails the model; only
   the Dagster run-retry recovers it. Upstream: dbt-labs/dbt-adapters#2120.
 - **On dbt v2, `job_retries` is parsed but never applied** (dbt-labs/dbt#16309).
-  `build_dbt_assets` stands in: when every errored node's message ends in one of
+  `build_dbt_assets` stands in: when every errored node's message names one of
   the reasons above, it rebuilds those nodes and their skipped dependents once
   in the same step (`src/teamster/libraries/dbt/CLAUDE.md`).
 - **`job_execution_timeout_seconds`**: Set to `900` on the `prod` output of all

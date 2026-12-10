@@ -1,4 +1,7 @@
-from teamster.libraries.dbt.assets import get_transient_retry_selection
+from teamster.libraries.dbt.assets import (
+    MAX_RETRY_SELECTION_BYTES,
+    get_transient_retry_selection,
+)
 
 MANIFEST = {
     "nodes": {
@@ -40,11 +43,10 @@ def test_transient_error_selects_errored_and_skipped_nodes():
         ("unit_test.p.a.u", "skipped", None),
     )
 
-    assert get_transient_retry_selection(run_results, MANIFEST) == [
-        "p.staging.a",
-        "p.marts.b",
-        "p.marts.t",
-    ]
+    assert (
+        get_transient_retry_selection(run_results, MANIFEST)
+        == "p.staging.a p.marts.b p.marts.t"
+    )
 
 
 def test_any_permanent_error_means_no_retry():
@@ -80,3 +82,18 @@ def test_failed_test_beside_transient_error_means_no_retry():
     )
 
     assert get_transient_retry_selection(run_results, MANIFEST) is None
+
+
+def test_error_outside_manifest_nodes_means_no_retry():
+    # e.g. an on-run-end hook; an empty --select would build everything
+    run_results = _results(("p.on-run-end.0", "error", TRANSIENT))
+
+    assert get_transient_retry_selection(run_results, MANIFEST) is None
+
+
+def test_oversized_selection_means_no_retry():
+    fqn = ["p", "staging", "x" * MAX_RETRY_SELECTION_BYTES]
+    manifest = {"nodes": {"model.p.a": {"fqn": fqn}}}
+    run_results = _results(("model.p.a", "error", TRANSIENT))
+
+    assert get_transient_retry_selection(run_results, manifest) is None

@@ -28,7 +28,9 @@ a transient BigQuery reason (`TRANSIENT_BIGQUERY_ERROR`), the step runs one more
 reason into the message, so on dbt 1.x this never fires. The second build runs
 without `context`: with it, dagster-dbt unions `--select` with the step's whole
 selection. Its events are converted with `context` by hand, and a check already
-reported by the first build is dropped.
+reported by the first build is dropped. dagster-dbt re-joins any `--select`
+values into one argv string, so splitting them does not dodge Linux's 128 KiB
+per-argument cap; a selection over `MAX_RETRY_SELECTION_BYTES` skips the retry.
 
 The `dbt build` stream drops every `AssetObservation` (reason in the code
 comment), so a dbt test reaches Dagster only as a check. Singular-test

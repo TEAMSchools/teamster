@@ -11,19 +11,22 @@ from dagster import (
 from dagster_dbt import DagsterDbtTranslator, DbtCliResource, dbt_assets
 from dagster_shared import check
 
-# The BigQuery error reasons dbt's own engine treats as transient. dbt v2 ends a
-# failed node's run_results message with the reason (`googleapi: Error 500:
-# ..., backendError`); dbt 1.x messages carry no reason, so this never matches.
+# The BigQuery error reasons dbt's own engine treats as transient. dbt v2 names
+# the reason in a failed node's run_results message (`googleapi: Error 500:
+# ..., backendError (Query: ...)`); dbt 1.x messages carry no reason, so this
+# never matches.
 # shortcut: drop once a dbt v2 release retries these itself (dbt-labs/dbt#16309).
 TRANSIENT_BIGQUERY_ERROR = re.compile(
     r"\b(?:backendError|internalError|rateLimitExceeded"
     r"|jobBackendError|jobInternalError|jobRateLimitExceeded)\b"
 )
 
+# dagster-dbt passes --select to dbt as one argv string, and Linux caps one
+# argument at 128 KiB (MAX_ARG_STRLEN). Past this, fail as before the retry.
+MAX_RETRY_SELECTION_BYTES = 120_000
 
-def get_transient_retry_selection(
-    run_results: dict, manifest: Mapping
-) -> list[str] | None:
+
+def get_transient_retry_selection(run_results: dict, manifest: Mapping) -> str | None:
     """Return the nodes to rebuild when every dbt build error is transient.
 
     Args:
@@ -31,9 +34,10 @@ def get_transient_retry_selection(
         manifest: The dbt manifest the build ran against.
 
     Returns:
-        The dot-joined fqns of the errored nodes and the nodes dbt skipped
-        because of them, or None when there is no error, any error is not a
-        transient BigQuery failure, or any test failed.
+        A --select value naming the errored nodes and the nodes dbt skipped
+        because of them by dot-joined fqn, or None when there is no error, any
+        error is not a transient BigQuery failure, any test failed, or the
+        value is empty or longer than MAX_RETRY_SELECTION_BYTES.
     """
     results = run_results["results"]
     errors = [r for r in results if r["status"] == "error"]
@@ -46,13 +50,19 @@ def get_transient_retry_selection(
     ):
         return None
 
-    return [
+    selection = " ".join(
         ".".join(manifest["nodes"][r["unique_id"]]["fqn"])
         for r in results
         # unit tests live under manifest["unit_tests"]; the model's rebuild
         # selects them again
         if r["status"] in ("error", "skipped") and r["unique_id"] in manifest["nodes"]
-    ]
+    )
+
+    # an empty --select would build the whole project
+    if not selection or len(selection.encode()) > MAX_RETRY_SELECTION_BYTES:
+        return None
+
+    return selection
 
 
 def build_dbt_assets(
@@ -171,9 +181,9 @@ def build_dbt_assets(
         # a selected check: one pulled in by dbt's eager indirect selection, or
         # a multi-parent singular test with no meta.dagster.ref. It lands on
         # every parent and pushes real materializations out of the asset
-        # catalog. The test result stays in the dbt logs. Verified against
-        # dagster-dbt 0.29.26 (_to_observation_events_for_test); recheck on
-        # upgrade. A check already reported is not reported again by the retry.
+        # catalog. The test result stays in the dbt logs. Recheck
+        # _to_observation_events_for_test on a dagster-dbt upgrade. A check
+        # already reported is not reported again by the retry.
         reported_checks = set()
 
         def _keep(event) -> bool:
@@ -207,14 +217,24 @@ def build_dbt_assets(
             raise check.not_none(dbt_build.get_error())
 
         context.log.warning(
-            msg=f"Rebuilding after transient BigQuery errors: {retry_selection}"
+            msg=(
+                "Rebuilding after transient BigQuery errors: "
+                f"{len(retry_selection.split())} nodes"
+            )
         )
 
         # Without context: dagster-dbt would union --select with the whole
         # step's selection. Every name here was in the step's selection, so
         # converting the events with context below stays within its outputs.
+        # `empty` keeps eager selection from adding tests the step never ran.
         dbt_retry = dbt_cli.cli(
-            args=["build", "--select", " ".join(retry_selection)],
+            args=[
+                "build",
+                "--select",
+                retry_selection,
+                "--indirect-selection",
+                "empty",
+            ],
             manifest=dbt_build.manifest,
             dagster_dbt_translator=dbt_build.dagster_dbt_translator,
             raise_on_error=False,
