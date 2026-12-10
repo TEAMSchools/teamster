@@ -1,0 +1,118 @@
+---
+name: update-dependencies
+description:
+  "Use when asked to update, upgrade, or bump the repo's dependencies, to run
+  `update-dependencies.sh` or the VS Code dependency-update task, or to check a
+  `chore/update-dependencies-<date>` branch for deprecated calls or for code a
+  new release now makes redundant (uv.lock, dbt package-lock.yml, src/cube
+  package.json, trunk)."
+---
+
+# Update dependencies
+
+`.vscode/scripts/update-dependencies.sh` upgrades uv, trunk, the Cube npm
+packages, and each dbt project's packages, then commits and pushes one
+`chore: update dependencies` commit. The review below finds what those bumps
+deprecate or make redundant in our code. Mechanical fixes go on the same branch.
+For each larger one, the user picks in-session: fix it now or file an issue.
+
+## 1. Run the script
+
+- The script makes its worktree from the checkout it runs in, at that checkout's
+  `HEAD`. Run it from the main checkout, never from a worktree (that nests the
+  new worktree inside it). First check
+  `git -C /workspaces/teamster branch --show-current` is `main` and matches
+  `origin/main` after a fetch. If not, stop and tell the user: the branch would
+  carry the wrong base.
+- Run it with `Bash(run_in_background=true)`:
+  `cd /workspaces/teamster && bash .vscode/scripts/update-dependencies.sh`. It
+  takes several minutes. Wait for the exit notification.
+- Worktree:
+  `/workspaces/teamster/.claude/worktrees/<gh-user>/chore/update-dependencies-<YYYY-MM-DD>`.
+  Every later step runs there, per the root CLAUDE.md worktree rule.
+- Exit 1 at `git commit` with "nothing to commit" means nothing changed. Report
+  that and stop. A pre-push trunk failure leaves the commit local: fix the lint
+  finding, commit, push.
+
+## 2. List what changed
+
+Run each in the worktree:
+
+- Python:
+  `uv run python .claude/skills/update-dependencies/scripts/uv_lock_diff.py`
+  (compares `HEAD~1` to disk; columns are bump kind, package, old, new,
+  `direct`).
+- dbt packages: `git diff HEAD~1 -- 'src/dbt/*/package-lock.yml'`.
+- Cube: `git diff HEAD~1 -- src/cube/package.json`.
+- Trunk only bumps linters. It changes lint output, never our runtime code, so
+  skip it here; step 5's Trunk CI check catches new findings.
+
+## 3. Pick what to review
+
+Review a bump when either holds:
+
+- It is `major` or `minor`, and our code imports it. Check with
+  `rg -l '^\s*(from|import) <module>' src tests scripts` (module name can differ
+  from the package: `google-cloud-bigquery` is `google.cloud.bigquery`).
+- It is in the core set, at any bump size: `dagster*`, `dbt-core`,
+  `dbt-bigquery`, `dbt-adapters`, `dlt`, every dbt package, and every
+  `@cubejs-backend/*` package. Dagster and dbt deprecate inside patch releases,
+  and `dagster-*` libraries version as `0.x`, where a minor bump can break.
+
+Skip the rest. A transitive package nobody imports cannot break our calls.
+
+## 4. Check each picked bump
+
+1. Read the release notes for every version from old to new, not only the
+   newest. Sources: `mcp__github__list_releases` or the repo's `CHANGELOG.md`,
+   then context7, then a web search. Note each item under Deprecated, Removed,
+   Breaking, and Added or New.
+2. Deprecated or removed: `rg` the codebase for each named symbol, argument, or
+   config key. Include `src/dbt/**/*.yml` and `dbt_project.yml` for dbt config
+   keys.
+3. Added: ask whether we hand-built the same thing. Likely homes:
+   `src/teamster/core/utils/`, `src/teamster/libraries/`,
+   `src/dbt/dbt_overrides/` macros (against `dbt_utils` or `dbt_external_tables`
+   releases), and custom retry or pagination wrappers. A match needs the same
+   behavior, not a similar name.
+4. Confirm by running the code, since release notes miss things:
+   - dbt:
+     `uv run dbt parse --project-dir src/dbt/kipptaf 2>&1 | rg -i deprecat`.
+     Repeat for any project whose packages changed.
+   - Dagster:
+     `uv run pytest tests/test_dagster_definitions.py -W always::DeprecationWarning 2>&1 | rg -i 'deprecat|superseded|warning' | sort -u | head -40`.
+
+## 5. Act on findings
+
+Sort each finding into one bucket:
+
+| Bucket         | Test                                                                            | Action                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Mechanical fix | One-for-one rename, moved import, swapped argument; behavior unchanged          | Fix on the update branch, one commit per package: `refactor(<area>): replace deprecated <thing>`                                                             |
+| Refactor       | Changes behavior, touches many files, or replaces our helper with the library's | Ask the user (below)                                                                                                                                         |
+| Breaks now     | A removed API we still call, or a failing parse or test                         | Fix if mechanical. Otherwise ask the user (below); pinning below the breaking version in `pyproject.toml` or `packages.yml` and re-locking is a third option |
+
+For each refactor, ask with `AskUserQuestion`, one question per finding, before
+opening the PR. The question names the package and version, what our code does
+now, what the release offers, and which files would change. Options:
+
+- Fix now: make the change on the update branch, as its own commit.
+- File an issue: open one from `.github/ISSUE_TEMPLATE/feature_request.md` per
+  the root CLAUDE.md issue rules, and add `Refs #N` to the PR body.
+
+Before each fix, read the nearest CLAUDE.md for the touched path. Verify with
+the root CLAUDE.md suite rule (`uv run pytest <touched tests>`,
+`uv run dbt build --select <model>+`).
+
+Then push and open the PR from `.github/pull_request_template.md`. In Summary,
+list the notable bumps and each fix. In Reviewer Notes, list each filed issue
+with its `Refs #N`. When nothing turned up, say which packages you checked.
+
+## Common mistakes
+
+- Reading only the newest release's notes. A skipped middle version often holds
+  the deprecation.
+- Treating a matching name as a match. The library's version may differ on
+  nulls, retries, or timezones; that is a decision, not a mechanical fix.
+- Grepping only `src/teamster`. dbt config keys live in YAML, and `scripts/` and
+  `tests/` import libraries too.
