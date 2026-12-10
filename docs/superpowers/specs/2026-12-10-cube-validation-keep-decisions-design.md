@@ -137,17 +137,23 @@ without a formula fingerprint nothing notices that the formula itself changed.
   re-approved through `decide`. An answered one refuses, and the analyst deletes
   it to ask again. That is correct: the cause's rows moved, so the owner
   answered about a different set.
-- `sort` names each cause decision that decides nothing in the run. Today such a
-  decision surfaces only because its SQL changed. Without the SQL tie it would
-  sit in the file unseen. A decision is named only when both of these are true:
+- `sort` lists each cause decision whose cause no row carries in the run, under
+  "No longer needed", the heading the result already uses for a decision that
+  matches no group. Today such a decision surfaces only because its SQL changed.
+  Without the SQL tie it would sit in the file unseen. A decision is listed only
+  when both of these are true:
   - This sort ran every explanation of the decision's comparison on a current
     result. A sort narrowed with `--comparison`, or a comparison that is stale
     or skipped, names nothing.
   - The cause appears on no item of that comparison and on none of its `closed`
     groups. A cause that sits only on a group a `group` or `all_groups` decision
-    closed still feeds `sort.check_closed`, so its decision is not named.
+    closed still feeds `sort.check_closed`, so its decision is not listed.
 
-  The line informs. No command deletes the decision.
+  The line says what the run shows: "no rows carry this cause". It does not say
+  "fixed", which the tool cannot know: a cause can also have no rows because the
+  data has none this run, or because an explanation edit renamed it. For a
+  `fix_` call the line adds the decision's task and "if the fix shipped, delete
+  this decision". No command deletes the decision.
 
 ### Formula decisions
 
@@ -304,7 +310,7 @@ where the analyst sees it.
 - The exact wording and order of the count lines.
 - The name and shape of the `sort.json` key that holds a formula item's cell
   counts per kind.
-- Whether the "decides nothing in this run" line belongs in `sort`'s output, the
+- Whether the "no rows carry this cause" line belongs in `sort`'s output, the
   result, or both.
 - How `decide` finds the formula decision to re-approve: by the comparison, as
   it finds a cause decision by its cause, or by the approved entry naming the
@@ -325,6 +331,6 @@ where the analyst sees it.
 - An old-rule formula decision keeps its SQL tie until it is decided again.
 - An old-rule formula decision is never re-approved in place, since nothing in
   it says who decided. No command adds `answer:` to one after the fact.
-- `sort` reports cause decisions that decide nothing, under the 2 conditions
-  above.
+- `sort` lists cause decisions whose cause no row carries, under the 2
+  conditions above.
 - The previous counts are read from the `sort.json` a sort replaces.
