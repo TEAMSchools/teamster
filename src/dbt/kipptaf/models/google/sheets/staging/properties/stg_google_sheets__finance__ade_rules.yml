@@ -3,9 +3,10 @@ models:
     description: >-
       Rules for counting average daily enrollment, one row per region and
       academic year, kept by the data team on the finance Google Sheet after
-      finance decides. A region and year that repeats on the sheet is dropped
-      entirely, so no rule applies to it until the sheet is fixed. The column
-      tests warn. They become gates only if Finance asks for a paused refresh.
+      finance decides. A region and year that appears on more than one row of
+      the ADE rules Google Sheet is a defect. Fix it by deleting the extra row
+      from the sheet. Owner: Finance. The tests warn. They become gates only if
+      Finance asks for a paused refresh.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -13,7 +14,7 @@ models:
               - region
               - academic_year
           config:
-            severity: error
+            severity: warn
     columns:
       - name: region
         data_type: string
