@@ -1152,7 +1152,7 @@ comparisons:
         BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
         these dims, so the comparison cannot run. The sheet exports only the
         percent, no student count to compare count_students_banded against.
-      task: "#6705"
+      task: "#6723"
     measure: pct_students_at_level
     sheet: DKI - Assessment Mastery Bars
     sheet_field: "% of Total Student Count"
@@ -1262,7 +1262,7 @@ comparisons:
         BigQuery cannot plan Cube's multi-stage SQL for pct_students_at_level at
         these dims, so the comparison cannot run. The sheet exports only the
         percent, no student count to compare count_students_banded against.
-      task: "#6705"
+      task: "#6723"
     measure: pct_students_at_level
     sheet: DKI - Standards Mastery Bars
     sheet_field: "% of Total Student Count"
