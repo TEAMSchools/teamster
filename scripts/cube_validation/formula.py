@@ -35,7 +35,14 @@ from .config import Comparison, ViewConfig
 from .cube_client import Cube, CubeError, CubeRefusal
 from .moment import Build
 from .report import RunResult, mask
-from .timetravel import NOT_ALIAS, PROJECT, closing_paren, repin
+from .timetravel import (
+    CTE_PREFIX,
+    NOT_ALIAS,
+    PROJECT,
+    closing_paren,
+    repin,
+    with_ctes,
+)
 
 # A cell the check could not recompute closes by coverage under this label,
 # followed by one of the reasons below.
@@ -636,20 +643,47 @@ _PIVOT_AFTER = re.compile(
 class Path:
     """A grain off the fact (`Grain` with `hops`) and its hops as SQL: each
     join's table read as the run's Cube rows read it, moment included, and
-    Cube's own ON clause (`path_joins`)."""
+    Cube's own ON clause (`path_joins`). `ctes` holds the `WITH` entries the
+    joins read, as the row SQL defines them (`path_ctes`)."""
 
     grain: Grain
     joins: str
+    ctes: dict[str, str] = field(default_factory=dict)
+
+
+# A view `as_of` read from its `WITH` clause: a read of its entry, and the
+# entry's definition.
+_HOISTED = re.compile(rf"`({re.escape(CTE_PREFIX)}\w+)`")
+_ENTRY = re.compile(rf"`({re.escape(CTE_PREFIX)}\w+)`\s+AS\s+\(")
+# A path entry the SQL it joins into cannot share is copied under this
+# prefix, beside that SQL's own entry of the same view.
+_COPY = "__hop"
+
+
+def _unknown_form(table: str) -> NotCompared:
+    return NotCompared(f"Cube's SQL reads {table} in a form the rewrite does not know")
+
+
+def _entries(sql: str) -> dict[str, str | None]:
+    """Each `WITH` entry `as_of` wrote into `sql`, its body by name; None for
+    a name defined more than once."""
+    found: dict[str, str | None] = {}
+    for m in _ENTRY.finditer(sql):
+        open_at = m.end() - 1
+        body = sql[open_at + 1 : closing_paren(sql, open_at)].strip("\n")
+        found[m[1]] = None if m[1] in found else body
+    return found
 
 
 def _pinned_read(pinned_sql: str, hop: Hop) -> str:
-    """How `pinned_sql` reads `hop`'s table: the pinned table and its alias,
-    or, for a view `as_of` inlined, the view's SQL in parentheses and its
+    """How `pinned_sql` reads `hop`'s table: the pinned table and its alias;
+    for a view `as_of` inlined, the view's SQL in parentheses and its alias;
+    for a view `as_of` read from its `WITH` clause, that entry's name and the
     alias.
 
     Raises:
-        NotCompared: It is read in neither form exactly once, such as an
-            external table read live.
+        NotCompared: It is read in none of these forms exactly once, such as
+            an external table read live.
     """
     ds, name = hop.table.split(".", 1)
     alias = re.escape(f"`{hop.alias}`")
@@ -664,11 +698,96 @@ def _pinned_read(pinned_sql: str, hop: Hop) -> str:
         named = re.compile(rf"\s+AS\s+{alias}").match(pinned_sql, close + 1)
         if named:
             found.append(pinned_sql[join.end() - 1 : named.end()])
+    # The entry's name keeps the view's case, as `_ENTRY` reads it.
+    hoisted = re.compile(
+        r"\b(?i:JOIN)\s+("
+        + re.escape(f"`{CTE_PREFIX}{ds}__{name}`")
+        + rf"\s+(?i:AS)\s+{alias})"
+    )
+    found += [m[1] for m in hoisted.finditer(pinned_sql)]
     if len(found) != 1:
-        raise NotCompared(
-            f"Cube's SQL reads {hop.table} in a form the rewrite does not know"
-        )
+        raise _unknown_form(hop.table)
     return found[0]
+
+
+def path_ctes(joins: str, pinned_rows_sql: str) -> dict[str, str]:
+    """The `WITH` entries `joins` (`path_joins`) reads, as `pinned_rows_sql`
+    defines them: each view a hop reads from the `WITH` clause, and every
+    view those read in turn.
+
+    Copied as the row SQL holds them, the entries keep its moments, as the
+    inline form's view SQL does.
+
+    Returns:
+        The entries by name, each after the entries it reads (`with_ctes`
+        order); empty when no hop reads one.
+
+    Raises:
+        NotCompared: An entry a hop reads is not defined exactly once.
+    """
+    defined = _entries(pinned_rows_sql)
+    ctes: dict[str, str] = {}
+
+    def add(name: str) -> None:
+        if name in ctes:
+            return
+        body = defined.get(name)
+        if body is None:
+            raise _unknown_form(name.removeprefix(CTE_PREFIX).replace("__", ".", 1))
+        for read in _HOISTED.findall(body):
+            add(read)
+        # Set after the entries it reads, which must come first.
+        ctes[name] = body
+
+    for name in _HOISTED.findall(joins):
+        add(name)
+    return ctes
+
+
+def _path_in(path: Path, sql: str, tables: list[str]) -> tuple[str, dict[str, str]]:
+    """`path.joins` as `sql` reads them, and the entries `sql` must gain.
+
+    An entry `sql` defines exactly as the row SQL does is shared, which keeps
+    the query under BigQuery's size limit when both sides read every view
+    from a `WITH` clause. Any other is copied under its own name: one `sql`
+    lacks or defines at another moment, one that reads a table of `tables`
+    (the rewrite filters `sql`'s copy of it), one that reads a copy, and one
+    `sql` defines after an entry that reads a table of `tables`, since the
+    rewrite puts the joins inside that entry and BigQuery reads no entry
+    before its definition. A copy's entries are copied too, so copies read
+    only each other.
+    """
+    own = _entries(sql)
+    filtered = [re.compile(re.escape(f"`{PROJECT}.{t}`"), re.I) for t in tables]
+    place = {name: i for i, name in enumerate(own)}
+    joined_at = min(
+        (
+            place[name]
+            for name, body in own.items()
+            if body is not None and any(f.search(body) for f in filtered)
+        ),
+        default=len(own),
+    )
+    copied: set[str] = set()
+    for name, body in path.ctes.items():
+        if (
+            own.get(name) != body
+            or any(f.search(body) for f in filtered)
+            or place[name] > joined_at
+            or copied.intersection(_HOISTED.findall(body))
+        ):
+            copied.add(name)
+    for name in reversed(path.ctes):
+        if name in copied:
+            copied.update(_HOISTED.findall(path.ctes[name]))
+
+    def named(text: str) -> str:
+        return _HOISTED.sub(
+            lambda m: f"`{_COPY}{m[1]}`" if m[1] in copied else m[0], text
+        )
+
+    entries = {f"{_COPY}{n}": named(b) for n, b in path.ctes.items() if n in copied}
+    return named(path.joins), entries
 
 
 def path_joins(grain: Grain, pinned_rows_sql: str, *, left: bool = False) -> str:
@@ -682,7 +801,9 @@ def path_joins(grain: Grain, pinned_rows_sql: str, *, left: bool = False) -> str
         left: Write every hop as a LEFT JOIN, whatever Cube's kind.
 
     Returns:
-        One `<kind> <table> ON <on>` per hop, in Cube's order.
+        One `<kind> <table> ON <on>` per hop, in Cube's order. A view the
+        row SQL read from its `WITH` clause is read by its entry's name, which
+        the SQL around the joins must define (`path_ctes`).
 
     Raises:
         NotCompared: A hop's table is read in a form `_pinned_read` does not
@@ -745,12 +866,14 @@ def fanout_sql(pinned_cells: list[str], grain: Grain, pinned_rows_sql: str) -> s
     )
     if not reads:
         raise NotCompared(f"Cube's SQL does not read {grain.table}")
-    return "\nUNION ALL\n".join(
+    counts = "\nUNION ALL\n".join(
         # trunk-ignore(bandit/B608): the tables, joins and timestamps are Cube's own, as the run read them
         f"SELECT (SELECT COUNT(*) FROM {r}\n{joins}) AS __joined, "
         f"(SELECT COUNT(*) FROM {r}) AS __fact"
         for r in reads
     )
+    ctes = path_ctes(joins, pinned_rows_sql)
+    return with_ctes(ctes, counts) if ctes else counts
 
 
 def rewrite_cube_sql(
@@ -798,6 +921,7 @@ def rewrite_cube_sql(
         # trunk-ignore(bandit/B608): the grain columns are Cube's own columns, quoted
         f"{key} IN (SELECT __key FROM __matched)" if keep else "TRUE"
     )
+    joins, entries = _path_in(path, sql, tables) if path is not None else ("", {})
 
     def read(m: re.Match[str]) -> str:
         at = f"FOR SYSTEM_TIME AS OF TIMESTAMP '{m['at']}'"
@@ -808,7 +932,7 @@ def rewrite_cube_sql(
         fact = f"`{path.grain.alias}`"
         return (
             # trunk-ignore(bandit/B608): the tables, joins and timestamps are Cube's own, as the run read them
-            f"(SELECT {fact}.* FROM {m['ref']} AS {fact} {at}\n{path.joins}\n"
+            f"(SELECT {fact}.* FROM {m['ref']} AS {fact} {at}\n{joins}\n"
             f"WHERE {predicate}){m['alias']}"
         )
 
@@ -830,6 +954,9 @@ def rewrite_cube_sql(
             # Cube's columns name the table, which a subquery would hide.
             raise NotCompared(f"Cube's SQL reads {t} with no alias")
         sql = pattern.sub(read, sql)
+    if entries:
+        # Copies read only each other, so they may go first.
+        sql = with_ctes(entries, sql)
     return sql
 
 
@@ -885,7 +1012,10 @@ def cube_side_sql(
     dims = [d.cube for d in comparison.dims]
     # The hops are read as the row SQL `matched_ctes` reads them, so each
     # table keeps that moment and nothing is expanded again.
-    path = Path(grain, path_joins(grain, sides.cube_rows_sql)) if grain.hops else None
+    path = None
+    if grain.hops:
+        joins = path_joins(grain, sides.cube_rows_sql)
+        path = Path(grain, joins, path_ctes(joins, sides.cube_rows_sql))
     parts = []
     for cut in cuts:
         sql = _pinned_cell(cfg, comparison, cut, build, ex=ex, sides=sides)
