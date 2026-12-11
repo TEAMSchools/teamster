@@ -22,11 +22,11 @@ models:
       when its dates cover anchor_date, even if it was dropped later.
 
       ALG01, GEO01 and ALG02 follow the NJ test coordination manual. A student
-      owes at most 1 of them a window, in that order. A student does not retake
-      a test they passed in an earlier year, and a high school student does not
-      retake a test first sat in middle school. In high school, GEO01 and ALG02
-      are owed only by students with no earlier high school math test, the
-      students who took Algebra I in middle school. Two-year courses are not
+      owes at most 1 of them a window, in that order. A student owes a test
+      until they pass it, so a student who missed the cut score in middle school
+      owes it again in high school while in the course. In high school, GEO01
+      and ALG02 are owed only by students with no earlier high school math test,
+      the students who took Algebra I in middle school. Two-year courses are not
       told apart, so their first year still owes the test.
 
       SOC08, the Florida civics EOC, is owed by grade 7 students in a Social
@@ -587,6 +587,8 @@ unit_tests:
       ALG01 last year and owes nothing. 105, grade 10 in Algebra I, sat ALG01 in
       grade 9 without passing and owes it again. 106, grade 8 in Geometry, owes
       GEO01 and not MAT08. 107, grade 7 in Algebra I, owes ALG01 and not MAT07.
+      108, grade 9 in Algebra I, missed the cut score on ALG01 in grade 8 and
+      owes it again.
     model: int_assessments__state_expected_tests
     given:
       - input: ref("int_assessments__state_scores")
@@ -615,6 +617,7 @@ unit_tests:
           - { <<: *prior, student_number: 103, grade_level_when_assessed: 8 }
           - { <<: *prior, student_number: 104, is_proficient: true }
           - { <<: *prior, student_number: 105 }
+          - { <<: *prior, student_number: 108, grade_level_when_assessed: 8 }
       - input: ref("int_students__student_enrollments")
         rows:
           - &eoc_stint
@@ -631,6 +634,7 @@ unit_tests:
           - { <<: *eoc_stint, student_number: 105, grade_level: 10 }
           - { <<: *eoc_stint, student_number: 106, grade_level: 8 }
           - { <<: *eoc_stint, student_number: 107, grade_level: 7 }
+          - { <<: *eoc_stint, student_number: 108 }
       - input: ref("int_students__course_enrollments")
         rows:
           - &eoc_section
@@ -664,6 +668,7 @@ unit_tests:
               students_student_number: 107,
               illuminate_subject_area: Algebra I MS,
             }
+          - { <<: *eoc_section, students_student_number: 108 }
     expect:
       rows:
         - { student_number: 101, module_code: ALG01 }
@@ -671,3 +676,4 @@ unit_tests:
         - { student_number: 105, module_code: ALG01 }
         - { student_number: 106, module_code: GEO01 }
         - { student_number: 107, module_code: ALG01 }
+        - { student_number: 108, module_code: ALG01 }
