@@ -10,6 +10,16 @@ models:
       enrollment spans several reporting quarters, so
       bridge_course_section_terms is the grain-correct link from a section to
       its quarters.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            homeroom_rank:
+              reason: >-
+                Flags the current homeroom per enrollment stint (active section
+                first, then the latest end and entry dates), the business rule
+                behind is_current_homeroom; no row is dropped.
+              sha: b7949d23dac7
     columns:
       - name: student_section_enrollment_key
         data_type: string
@@ -100,12 +110,13 @@ models:
           meta:
             contains_pii: true
 
-      - name: exit_date
+      - name: last_enrolled_date
         data_type: date
         description: >-
-          Date this section enrollment ends. The date the student left the
-          section, or the section's scheduled end while the student is still
-          enrolled. Never null.
+          The last day the student is enrolled in this section: the last day
+          before the student left it, or the section's scheduled last day while
+          the student is still enrolled. A section dropped the day it starts
+          ends the day before entry_date. Never null.
         config:
           meta:
             contains_pii: true

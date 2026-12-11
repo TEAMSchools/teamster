@@ -212,21 +212,22 @@ region and entity. A large drop means the source covered fewer test codes than
 the official file will, which is expected for an interim load but should be said
 out loud so it gets replaced.
 
-Finally confirm the comparisons actually resolve — a row that finds no Region
-partner reads `false`, indistinguishable from a genuine loss:
+Finally confirm the comparisons actually resolve — a row with no Region partner,
+or no rate of its own, reads null on all three booleans:
 
 ```sql
 select comparison_entity, comparison_demographic_subgroup,
-       count(*) as n, countif(region_outperformed) as outperformed
+       count(*) as n, countif(region_outperformed) as outperformed,
+       countif(region_outperformed is null) as not_compared
 from `teamster-332318`.kipptaf_tableau.rpt_tableau__state_assessments_dashboard_comps
 where academic_year = <year> and region = '<region>'
 group by 1, 2
 order by 1, 2
 ```
 
-A subgroup with `n > 0` and `outperformed = 0` across every test code is the
-signature of a vocabulary mismatch, not of poor performance. Check the spelling
-before reporting the result.
+A subgroup with `not_compared = n` across every test code is either a vocabulary
+mismatch or a subgroup the region has no KTAF rows for. Check the spelling
+first, then whether the subgroup has `Region` rows for that year.
 
 ### Step 7 — say plainly that the data is provisional
 

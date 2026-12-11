@@ -20,6 +20,12 @@ check Focus's
 for its unique keys and join targets; it predates the live database, so trust a
 staged column it lacks.
 
+Focus allowlists only the GKE cluster's egress IP, so the codespace and pytest
+cannot connect. For a table we do not sync, or a check BigQuery cannot answer,
+hand the user `scripts/focus-db-query.sh` (see
+`src/teamster/libraries/dlt/focus/CLAUDE.md` → _Querying the database
+directly_).
+
 The kipptaf `rpt_focus__*` SFTP extracts keep a `trunk-ignore(sqlfluff/ST06)` —
 the Focus import column order is contract-fixed. ST06 firing is
 expression-shape-dependent, so keep the ignore even when a diff makes it look

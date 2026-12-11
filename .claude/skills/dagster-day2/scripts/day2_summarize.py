@@ -148,7 +148,7 @@ def main() -> int:
     print()
     if errored:
         print(
-            f"ERROR GATE: {len(errored)} step(s) errored — re-run collector before drawing conclusions:"
+            f"ERROR GATE: {len(errored)} step(s) errored — re-run collector with --retry-errored before drawing conclusions:"
         )
         for k in errored:
             print(f"  - {k}: {data[k].get('error')}")

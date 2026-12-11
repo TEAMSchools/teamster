@@ -3,10 +3,10 @@ import dataclasses
 import pytest
 from cube_validation.config import Decision
 from cube_validation.decisions import (
-    FORMULA_CELLS,
-    MATCHED_ONLY,
     apply,
-    formula_cells_hash,
+    definitions_digest,
+    formula_current,
+    formula_fingerprints,
     sql_fingerprint,
 )
 
@@ -112,6 +112,7 @@ def test_changed_sql_asks_to_reconfirm():
     for changed in ({"cube": "x", "dashboard": "d1"}, {"cube": "c1", "dashboard": "x"}):
         applied = apply([d], [g], {"enrollment": changed})
         assert applied.reconfirm == [d]
+        assert applied.reconfirm_why == {"d1": "the SQL changed"}
         assert applied.open == [g]
         assert applied.quiet == []
         assert applied.no_longer_needed == []
@@ -164,6 +165,9 @@ def test_missing_current_fingerprint_reconfirms():
     d, g = _decision(), _group()
     applied = apply([d], [g], {})
     assert applied.reconfirm == [d]
+    assert applied.reconfirm_why == {
+        "d1": "its comparison is not in the run; compare it"
+    }
     assert applied.open == [g]
     assert applied.quiet == []
 
@@ -282,139 +286,101 @@ def test_a_formula_decision_quiets_its_comparison_s_formula_cells():
     assert applied.reconfirm == applied.no_longer_needed == []
 
 
-def test_a_formula_decision_reconfirms_when_sql_changed():
-    d = _formula(fingerprints={**FP, "cube": "old"})
-
-    applied = apply([d], [], {"enrollment": FP}, cell_diffs=[FORMULA])
-
-    assert applied.reconfirm == [d] and applied.quiet_cells == []
-    assert applied.open_cells == [FORMULA]
-
-
 def _checked(n):
     """The formula diff with `n` cells the formula check filed."""
     return dataclasses.replace(FORMULA, matched_only=n)
 
 
-@pytest.mark.parametrize("now", [2, 1])
-def test_a_formula_decision_quiets_its_diff_while_the_check_filed_no_more(now):
-    d = _formula(fingerprints={**FP, MATCHED_ONLY: "2"})
-    diff = _checked(now)
-
-    applied = apply([d], [], {"enrollment": FP}, cell_diffs=[diff])
-
-    assert applied.quiet_cells == [(d, diff)] and applied.reconfirm == []
+NOW = {"measure": "m1", "sheet": "s1", "definitions": "x1"}
+KEPT = {"kinds": "all_rows_matched", **NOW}
+MOVED = "the difference is now of a kind it did not cover (not_all_rows_matched)"
 
 
-def test_a_formula_decision_reconfirms_when_the_check_filed_more_cells():
-    d = _formula(fingerprints={**FP, MATCHED_ONLY: "2"})
-    diff = _checked(3)
-
-    applied = apply([d], [], {"enrollment": FP}, cell_diffs=[diff])
-
-    assert applied.reconfirm == [d] and applied.quiet_cells == []
-    assert applied.open_cells == [diff]
-
-
-def test_a_formula_decision_with_no_recorded_count_reads_as_zero():
-    d = _formula()
-    assert MATCHED_ONLY not in d.fingerprints
-
-    filed = apply([d], [], {"enrollment": FP}, cell_diffs=[_checked(1)])
-    assert filed.reconfirm == [d] and filed.quiet_cells == []
-
-    none = apply([d], [], {"enrollment": FP}, cell_diffs=[_checked(0)])
-    assert none.quiet_cells == [(d, _checked(0))] and none.reconfirm == []
-
-
-def _cell(key, kind="formula", comparison="enrollment", cut="Region"):
-    """A cell as run.json's `diff_cells` saves it, values left out."""
-    return {"comparison": comparison, "cut": cut, "key": key, "kind": kind}
-
-
-CELLS = [_cell("Newark"), _cell("Miami")]
-
-
-def _hashed():
-    """A formula decision recording that it covered `CELLS`."""
-    return _formula(
-        fingerprints={
-            **FP, FORMULA_CELLS: formula_cells_hash(CELLS, "enrollment", FP),
-        }
-    )  # fmt: skip
-
-
-def test_the_formula_cells_hash_is_a_salted_digest_of_the_refs():
-    digest = formula_cells_hash(CELLS, "enrollment", FP)
-
-    assert len(digest) == 64 and set(digest) <= set("0123456789abcdef")
-    # Its comparison's formula cells only, in any order.
-    assert digest == formula_cells_hash(
-        [CELLS[1], _cell("Camden", kind="cells"),
-         _cell("Paterson", comparison="other"), CELLS[0]],
-        "enrollment", FP,
-    )  # fmt: skip
-    assert digest != formula_cells_hash(CELLS, "other", FP)
-    # Salted with both SQL fingerprints.
-    assert digest != formula_cells_hash(CELLS, "enrollment", {**FP, "cube": "c2"})
-    assert digest != formula_cells_hash(CELLS, "enrollment", {**FP, "dashboard": "d2"})
-
-
-def test_a_formula_decision_quiets_its_diff_while_its_cells_are_the_same():
-    d = _hashed()
-    # The count no longer decides: the same cells, however many were filed.
-    diff = _checked(2)
-
-    applied = apply(
-        [d], [], {"enrollment": FP}, cell_diffs=[diff], diff_cells=CELLS[::-1]
-    )
-
-    assert applied.quiet_cells == [(d, diff)] and applied.reconfirm == []
+def _kinds(**fingerprints):
+    return _formula(fingerprints={**KEPT, **fingerprints})
 
 
 @pytest.mark.parametrize(
-    "now",
+    ("decision", "diff", "now", "why"),
     [
-        pytest.param([CELLS[0], _cell("Camden")], id="same size, other cells"),
-        pytest.param([CELLS[0]], id="fewer"),
-        pytest.param([*CELLS, _cell("Camden")], id="more"),
-        pytest.param([CELLS[0], _cell("Miami", cut="School")], id="other cut"),
+        (_kinds(), FORMULA, NOW, ""),
+        (_kinds(kinds="all_rows_matched,not_all_rows_matched"), FORMULA, NOW, ""),
+        # More cells of a kind it covered re-open nothing.
+        (_kinds(), dataclasses.replace(FORMULA, counts={"differs": 90}), NOW, ""),
+        (_kinds(kinds="all_rows_matched,not_all_rows_matched"), _checked(2), NOW, ""),
+        # `definitions:` written after the decision is no change to it.
+        (_formula(fingerprints={k: v for k, v in KEPT.items() if k != "definitions"}),
+         FORMULA, NOW, ""),
+        (_kinds(), _checked(2), NOW, MOVED),
+        (_kinds(), FORMULA, {**NOW, "measure": "m2"},
+         "Cube's formula for the measure changed"),
+        (_kinds(), FORMULA, {**NOW, "sheet": "s2"}, "the sheet's formula changed"),
+        (_kinds(), FORMULA, {"measure": "m1", "definitions": "x1"},
+         "the comparison has no rebuild check; run "
+         "`rebuild-sheet --comparison enrollment`"),
+        (_kinds(), FORMULA, {**NOW, "definitions": "x2"},
+         "the comparison's definitions changed"),
+        (_kinds(), FORMULA, {"measure": "m1", "sheet": "s1"},
+         "the comparison's definitions changed"),
+        (_kinds(), FORMULA, {"sheet": "s1", "definitions": "x1"},
+         "the saved result records no formula for the measure; run "
+         "`compare --comparison enrollment`"),
     ],
-)
-def test_a_formula_decision_reconfirms_when_its_cells_change(now):
-    d = _hashed()
+)  # fmt: skip
+def test_a_formula_decision_holds_while_no_check_fails(decision, diff, now, why):
+    # The run's SQL fingerprints are none the decision ever saw.
+    applied = apply(
+        [decision], [], {"enrollment": {"cube": "c9", "dashboard": "d9"}},
+        cell_diffs=[diff], formulas={"enrollment": now},
+    )  # fmt: skip
 
-    applied = apply([d], [], {"enrollment": FP}, cell_diffs=[FORMULA], diff_cells=now)
-
-    assert applied.reconfirm == [d] and applied.quiet_cells == []
-    assert applied.open_cells == [FORMULA]
-
-
-def test_a_formula_decision_with_no_recorded_cells_keeps_the_count_rule():
-    # Written before decisions recorded their cells: other cells change
-    # nothing, and any cell the check filed sends it back.
-    d = _formula()
-    other = [_cell("Camden")]
-
-    none = apply([d], [], {"enrollment": FP}, cell_diffs=[FORMULA], diff_cells=other)
-    assert none.quiet_cells == [(d, FORMULA)] and none.reconfirm == []
-
-    filed = apply(
-        [d], [], {"enrollment": FP}, cell_diffs=[_checked(1)], diff_cells=other
-    )
-    assert filed.reconfirm == [d] and filed.quiet_cells == []
+    if why:
+        assert applied.reconfirm == [decision] and applied.open_cells == [diff]
+        assert applied.reconfirm_why == {"f1": why}
+    else:
+        assert applied.quiet_cells == [(decision, diff)] and applied.reconfirm == []
 
 
-def test_recorded_cells_leave_older_decisions_fingerprint_unchanged():
+def test_an_old_rule_formula_decision_holds_through_a_changed_cell_count():
+    old = _formula(fingerprints={**FP, "formula_cells": "ab" * 32, "matched_only": "2"})
+    more = dataclasses.replace(_checked(3), counts={"differs": 40})
+    plain = _formula()
+
+    held = apply([old], [], {"enrollment": FP}, cell_diffs=[more])
+    stale = apply([old], [], {"enrollment": {**FP, "cube": "c2"}}, cell_diffs=[more])
+    outside = apply([plain], [], {"enrollment": FP}, cell_diffs=[_checked(1)])
+
+    assert held.quiet_cells == [(old, more)]
+    assert stale.reconfirm_why == {"f1": "the SQL changed"}
+    # With no recorded count it covered cells whose rows all matched, no other.
+    assert outside.reconfirm_why == {"f1": MOVED}
+
+
+def test_what_a_formula_decision_records():
     # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-    from cube_validation.decisions import decisions_fingerprint
+    from cube_validation.config import Comparison, RebuildCheck
 
-    counted = _formula("f", fingerprints={**FP, MATCHED_ONLY: "2"})
+    words = {"dashboard": "codes ET, T", "cube": "codes T%"}
+    check = RebuildCheck(fingerprint="s1", cells=None, matched_at="2026-10-27")
+    defined = Comparison("ada", "avg_ada", rebuild_check=check, definitions=words)
+    bare = Comparison("enrollment", "n", rebuild_check=check)
 
-    # The digest of this decision before decisions recorded their cells.
-    assert decisions_fingerprint([counted]) == (
-        "aef82d813f60925f61fd678d41a18a5739d37252faaa5ccc32f0870a0d81a846"
-    )
+    current = formula_current([defined, bare], {"ada": "m1", "enrollment": "m2"})
+
+    assert current == {
+        "ada": {
+            "measure": "m1",
+            "sheet": "s1",
+            "definitions": definitions_digest(words),
+        },
+        "enrollment": {"measure": "m2", "sheet": "s1"},
+    }
+    assert len(definitions_digest(words)) == 64
+    assert definitions_digest(words) != definitions_digest({**words, "cube": "T"})
+    assert formula_fingerprints(_checked(2), NOW) == {
+        "kinds": "all_rows_matched,not_all_rows_matched", **NOW}  # fmt: skip
+    # A result saved before the measure fingerprint: nothing to record.
+    assert formula_fingerprints(FORMULA, {"sheet": "s1"}) == {}
 
 
 def test_a_formula_decision_never_quiets_a_cells_diff():
@@ -477,16 +443,14 @@ def _cause(id="c1", call="deliberate", fingerprints=None):
     )
 
 
-def test_cause_state_names_what_changed():
+def test_cause_state_reads_the_explanation_only():
     d = _cause()
 
-    assert cause_state(d, "p1", FP) == "holds"
-    assert cause_state(d, "p2", FP) == "explanation"
-    assert cause_state(d, "p1", {**FP, "cube": "c2"}) == "sql"
-    assert cause_state(_cause(fingerprints=dict(FP)), "p1", FP) == "explanation"
+    assert cause_state(d, "p1") == "holds"
+    assert cause_state(d, "p2") == "explanation"
+    assert cause_state(_cause(fingerprints={}), "p1") == "explanation"
     # An edit that left the cause's rows alone keeps a decision made before it.
-    assert cause_state(d, "p2", FP, ["p0", "p1"]) == "holds"
-    assert cause_state(d, "p2", {**FP, "cube": "c2"}, ["p1"]) == "sql"
+    assert cause_state(d, "p2", ["p0", "p1"]) == "holds"
 
 
 def test_apply_never_quiets_a_group_from_a_cause_decision():
@@ -499,13 +463,20 @@ def test_apply_never_quiets_a_group_from_a_cause_decision():
     assert applied.causes == [_cause()] and applied.reconfirm == []
 
 
-def test_apply_reconfirms_a_cause_decision_whose_sql_changed_or_has_no_explanation():
-    stale = _cause(fingerprints={**FP, "cube": "old", "explanation": "p1"})
-    bare = _cause("c2", fingerprints=dict(FP))
+def test_a_cause_decision_holds_through_changed_sql():
+    moved = _cause(
+        fingerprints={"cube": "old", "dashboard": "old", "explanation": "p1"}
+    )
+    new = _cause("c2", fingerprints={"explanation": "p1"})
+    bare = _cause("c3", fingerprints=dict(FP))
 
-    applied = apply([stale, bare], [_group()], {"enrollment": FP})
+    applied = apply([moved, new, bare], [_group()], {"enrollment": FP})
+    elsewhere = apply([new], [], {})
 
-    assert applied.reconfirm == [stale, bare] and applied.causes == []
+    assert applied.causes == [moved, new] and applied.reconfirm == [bare]
+    assert applied.reconfirm_why == {"c3": "it records no explanation"}
+    # A comparison the run did not compare re-opens no cause decision.
+    assert elsewhere.causes == [new] and elsewhere.reconfirm == []
 
 
 def test_group_and_cause_decisions_coexist_in_apply():
@@ -609,3 +580,60 @@ def test_comparison_decisions_leave_the_decisions_fingerprint_unchanged():
     assert decisions_fingerprint([*recorded, _whole()]) != decisions_fingerprint(
         recorded
     )
+
+
+_OFF_KINDS = {
+    "group": {"group": {"column": "region", "values": ["Newark"]}},
+    "cause": {
+        "cause": {"side": "cube", "label": "late rows"},
+        "fingerprints": {"explanation": "e1"},
+    },
+    "formula": {"formula": True, "fingerprints": {"measure": "m1", "sheet": "s1"}},
+    "all_groups": {"all_groups": True},
+}
+
+
+@pytest.mark.parametrize("kind", _OFF_KINDS)
+def test_a_decision_on_an_off_comparison_is_kept_and_nothing_else(kind):
+    d = Decision(
+        id="d1",
+        comparison="enrollment",
+        call="deliberate",
+        reason="known",
+        **{"fingerprints": dict(FP), **_OFF_KINDS[kind]},
+    )
+    diff = CellDiff("enrollment", {"differs": 1}, (), "formula")
+
+    off = apply([d], [_group()], {}, cell_diffs=[diff], off={"enrollment"})
+    on = apply([d], [_group()], {}, cell_diffs=[diff], off=())
+
+    assert off.off == [d]
+    for name in (
+        "quiet",
+        "reconfirm",
+        "causes",
+        "quiet_cells",
+        "no_longer_needed",
+        "partly_stale",
+    ):
+        assert not getattr(off, name)
+    assert off.open == [_group()] and off.open_cells == [diff]
+    # With the comparison on, the same decision is judged as before.
+    assert not on.off
+    # The run holds no SQL fingerprints, so a decision that rests on them
+    # re-confirms; a cause decision rests on its explanation alone.
+    expected = "causes" if kind == "cause" else "reconfirm"
+    assert getattr(on, expected) == [d]
+    for name in ("quiet", "causes", "reconfirm", "quiet_cells", "no_longer_needed"):
+        if name != expected:
+            assert not getattr(on, name)
+
+
+def test_a_missing_cut_decision_is_not_held_by_an_off_comparison():
+    d = Decision(
+        id="d1", comparison="", call="deliberate", reason="x", missing_cut="Team"
+    )
+
+    applied = apply([d], [], {}, gaps=[Gap("cut", "Team", ("s",), ("c",))], off={""})
+
+    assert not applied.off and applied.quiet_gaps

@@ -65,6 +65,7 @@ principal itself.
 | `analytics-engineers` | maintain  | `src/dbt/`, `src/cube/`, `docs/launch/`                                                                                |
 | `analysts`            | write     | kipptaf folders without staging models (see CODEOWNERS)                                                                |
 | `data-team`           | write     | docs, `.claude/skills/` except scripts and SQL                                                                         |
+| `data-model`          | write     | Extra owner on `models/marts/`; role in `.claude/rules/dbt-architecture.md`                                            |
 
 - GitHub API uses `push` (not `write`) for the permission field when setting
   team repo access.

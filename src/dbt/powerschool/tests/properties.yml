@@ -221,6 +221,24 @@ data_tests:
             name: stg_powerschool__u_storedgrades_de
             package: powerschool
 
+  - name: int_powerschool__spenrollments__no_overlapping_same_program
+    description: >-
+      A PowerSchool student has 2 enrollments in the same special program this
+      school year that overlap: the same enter date, or a second one entered
+      before the first one exits. Usually the program was entered twice. Delete
+      the extra special-program record in PowerSchool, or end the earlier one on
+      or before the later one's enter date. Until then,
+      rn_student_program_year_current keeps one row per student and program, so
+      consumers such as kipptaf's rpt_deanslist__designations list the program
+      once.
+    config:
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: int_powerschool__spenrollments
+            package: powerschool
+
   - name: int_powerschool__spenrollments__no_concurrent_bucket_per_subject
     description: >-
       A PowerSchool student holds 2 different Bucket special programs for the

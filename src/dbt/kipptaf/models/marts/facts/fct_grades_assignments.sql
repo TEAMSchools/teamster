@@ -6,7 +6,7 @@ with
             cc_schoolid,
             cc_dcid,
             cc_dateenrolled,
-            cc_dateleft,
+            last_enrolled_date,
             sections_dcid,
             students_student_number,
             region,
@@ -21,8 +21,8 @@ with
             academic_year,
             student_number,
             entrydate,
-            exitdate,
-        from {{ ref("int_students__student_enrollment_union") }}
+            last_enrolled_date,
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     reporting_terms as (
@@ -101,10 +101,7 @@ inner join
     -- moves. The surrogate key still reads asg.students_dcid.
     and asg.student_number = ce.students_student_number
     and asg.duedate >= ce.cc_dateenrolled
-    -- cc_dateleft is null on 18,582 of 19,398 Miami AY2026 course enrollments
-    -- and on 0 NJ rows: `duedate < null` is null, which would drop nearly every
-    -- Miami row. Miami-only in effect.
-    and asg.duedate < coalesce(ce.cc_dateleft, date '9999-12-31')
+    and asg.duedate <= ce.last_enrolled_date
     and asg._dbt_source_project = ce._dbt_source_project
 -- retained as a row-population filter (assignment must fall within a covering
 -- school enrollment); enrollment linkage now flows via
@@ -117,7 +114,7 @@ inner join
     -- has no Focus equivalent, and the swap is 1:1 for all 3 NJ regions.
     and ce.cc_academic_year = enr.academic_year
     and asg.duedate >= enr.entrydate
-    and asg.duedate < enr.exitdate
+    and asg.duedate <= enr.last_enrolled_date
     and ce._dbt_source_project = enr._dbt_source_project
 left join
     reporting_terms as rt

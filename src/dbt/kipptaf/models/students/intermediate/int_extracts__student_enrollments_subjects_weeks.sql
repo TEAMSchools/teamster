@@ -58,7 +58,6 @@ select
     co.grade_level,
     co.schoolid,
     co.entrydate,
-    co.exitdate,
     co.last_enrolled_date,
     co.entrycode,
     co.exitcode,

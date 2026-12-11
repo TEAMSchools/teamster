@@ -16,12 +16,12 @@ models:
       Keyed on `student_number` rather than PowerSchool's `studentid`.
       `base_powerschool__final_grades` carries `studentid` but no
       `student_number`, and the Focus branch has no PowerSchool `studentid` at
-      all — `int_students__student_enrollment_union` leaves `studentid` and
-      `yearid` null on all 10,075 Miami rows. `student_number` is the only
-      student key both branches share, so `fct_grades_term` joins enrollment on
-      it. The swap is row-identical for all 3 NJ regions, measured against prod:
-      `(studentid, yearid)` and `(student_number, academic_year)` are exactly
-      1:1 inside every district.
+      all — `int_students__student_enrollments` leaves `studentid` and `yearid`
+      null on all 10,075 Miami rows. `student_number` is the only student key
+      both branches share, so `fct_grades_term` joins enrollment on it. The swap
+      is row-identical for all 3 NJ regions, measured against prod: `(studentid,
+      yearid)` and `(student_number, academic_year)` are exactly 1:1 inside
+      every district.
 
 
       `cc_dcid` resolves 1:1 with no orphans and no fan-out — every AY2026 Focus

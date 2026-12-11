@@ -3,49 +3,47 @@ models:
     description: >-
       Amplify mCLASS DIBELS progress monitoring aimline data, one row per probe,
       enriched with region, school abbreviation, and PowerSchool school ID from
-      the location crosswalk (left join on school name). Currently sources the
-      Newark file only. device_date falls back to sync_date, which is dropped.
-      _dbt_source_relation is rewritten to the school's dagster_code_location,
-      so it routes by school rather than by the district file it came from.
+      the location crosswalk (left join on school name). Reads only Newark's
+      copy because Amplify exports one network account into Newark's bucket, so
+      that file already carries Camden, Miami and Paterson schools. Paterson has
+      no aimline file of its own. device_date falls back to sync_date, which is
+      dropped.
+
+      One row per probe, keyed by region, student, school year, PM period,
+      measure, assessment grade and probe number. When Amplify files more than
+      one row under that key (2 children sharing an account), every row of the
+      probe is dropped, so it carries no aimline downstream. The amplify
+      package's copy of this model warns on those rows.
     config:
       meta:
         contains_pii: true
     data_tests:
       - dbt_utils.unique_combination_of_columns:
-          description: >-
-            Amplify mCLASS filed more than one aimline row under one student ID
-            for the same probe, day and grade. The kipptaf aimline intermediate
-            ignores every colliding aimline row. Fix it in mCLASS by moving the
-            result to the right student.
           arguments:
             combination_of_columns:
+              - region
               - student_primary_id
               - school_year
               - pm_period
               - measure
-              - probe_number
-              - device_date
               - assessment_grade
+              - probe_number
           config:
-            severity: warn
+            severity: error
     columns:
-      - name: school_name
-        data_type: string
-        description: School name as provided in the vendor file.
-      - name: _dbt_source_relation
+      - name: region
         data_type: string
         description: >-
-          Source relation with its kipp region prefix replaced by the school's
-          dagster_code_location from the location crosswalk. Null when the
-          school name has no crosswalk match, which fails the not_null test. To
-          fix, add the vendor's school name to the locations Google Sheet.
+          Region from the location crosswalk. Null when the school name has no
+          crosswalk match, which fails the not_null test. To fix, add the
+          vendor's school name to the locations Google Sheet.
         data_tests:
           - not_null:
               config:
                 severity: error
-      - name: region
+      - name: school_name
         data_type: string
-        description: Region derived from the location crosswalk.
+        description: School name as provided in the vendor file.
       - name: school
         data_type: string
         description: School abbreviation from the location crosswalk.

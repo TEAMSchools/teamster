@@ -1,0 +1,498 @@
+models:
+  - name: int_assessments__dibels_all_assessments
+    description: >-
+      Every scored DIBELS row. Benchmark rows (model_type BM) come whole from
+      int_assessments__dibels_benchmark_student_summary, one per student,
+      period, measure and assessed grade. PM rows (model_type PM) are 1 per
+      published probe from int_amplify__mclass__pm_student_summary, with both
+      methods' inputs side by side and no expectation or eligibility filter: the
+      round the probe fell in (null outside every round window), the student's
+      overall_probe_eligible for the internal method and
+      overall_aimline_composite_level for the aimline method, and rn_highest,
+      which marks each round's best probe per measure. Each reader applies its
+      own method gate -- rn_highest = 1, a round, the measure on that method's
+      expectation sheet, and the method's eligibility -- so a PM count without a
+      gate counts every probe. Scored rows only; an expected but untested
+      measure is the participation roster's job.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            # assessment_grade_int is in the key: each grade is its own
+            # administration
+            combination_of_columns:
+              - academic_year
+              - student_number
+              - period
+              - measure_standard
+              - assessment_grade_int
+          config:
+            severity: error
+            where: assessment_type = 'Benchmark'
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            # the Amplify probe key
+            combination_of_columns:
+              - student_number
+              - academic_year
+              - period
+              - measure_standard
+              - probe_number
+              - client_date
+              - assessment_grade
+          config:
+            severity: error
+            where: assessment_type = 'PM'
+    columns:
+      - name: academic_year
+        data_type: int64
+        description:
+          Starting calendar year of the school year, extracted from school_year
+          (e.g., 2025 from '2025-2026').
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary
+            source_column: academic_year
+      - name: region
+        data_type: string
+        description:
+          The city form of the region -- Newark, Camden, Miami, Paterson.
+      - name: student_number
+        data_type: int64
+        description: Student number assigned by the school.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_type
+        data_type: string
+        description:
+          Whether the row is a Benchmark administration or a PM round.
+      - name: assessment_grade
+        data_type: string
+        description: Grade level of the assessment administered.
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary
+            source_column: assessment_grade
+      - name: assessment_grade_int
+        data_type: int64
+        description: Assessment grade as integer (K mapped to 0).
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary
+            source_column: assessment_grade_int
+      - name: period
+        data_type: string
+        description:
+          For a Benchmark row the administration -- BOY, MOY or EOY. For a PM
+          row the PM season, BOY->MOY or MOY->EOY.
+      - name: round_number
+        data_type: int64
+        description:
+          Round number. On a PM row, the round whose window holds the probe's
+          device date, from the PM rows of the expectation sheet; null when no
+          window holds it (After EOY, years with no PM rounds). Round numbers
+          run consecutively across the year rather than restarting each season.
+      - name: month_round
+        data_type: string
+        description:
+          Calendar month the round's window falls in, from the expectation
+          sheet.
+      - name: start_date
+        data_type: date
+        description: First day of the round or administration window.
+      - name: end_date
+        data_type: date
+        description: Last day of the round or administration window.
+      - name: matching_season
+        data_type: string
+        description:
+          On a PM row, the benchmark administration the round is measured toward
+          -- BOY->MOY aims at MOY, MOY->EOY at EOY. On a Benchmark row, the PM
+          season the administration opens, from the expectation gate.
+      - name: client_date
+        data_type: date
+        description: Date the assessment or probe was administered.
+      - name: sync_date
+        data_type: date
+        description: Date the assessment data was synced.
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary
+            source_column: sync_date
+      - name: measure_name
+        data_type: string
+        description:
+          Full measure name derived from measure_name_code (e.g., 'Oral Reading
+          Fluency').
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary
+            source_column: measure_name
+      - name: measure_name_code
+        data_type: string
+        description:
+          Short measure abbreviation extracted from the expanded measure name
+          parenthetical (e.g., 'ORF' from 'Reading Fluency (ORF)').
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary
+            source_column: measure_name_code
+      - name: measure_standard
+        data_type: string
+        description:
+          The individual measure evaluated -- Reading Fluency (ORF) and Reading
+          Accuracy (ORF-Accu) are separate standards under one code.
+      - name: measure_standard_score
+        data_type: float64
+        description: Raw assessment score, cast from the source score column.
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary
+            source_column: measure_standard_score
+      - name: measure_standard_level
+        data_type: string
+        description:
+          Amplify's benchmark level for the score -- Above, At, Below or Well
+          Below Benchmark. 'NA' on PM rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level_int
+        data_type: int64
+        description: >-
+          measure_standard_level as 1 to 4, Well Below through Above. Null on PM
+          rows.
+      - name: measure_percentile
+        data_type: float64
+        description: National percentile for the score. Null on PM rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_semester_growth
+        data_type: string
+        description: Amplify's semester growth classification. 'NA' on PM rows.
+      - name: measure_year_growth
+        data_type: string
+        description: Amplify's year growth classification. 'NA' on PM rows.
+      - name: probe_number
+        data_type: int64
+        description: Probe sequence number within the PM period.
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary
+            source_column: probe_number
+      - name: total_number_of_probes
+        data_type: int64
+        description: Total number of probes expected in the PM period.
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary
+            source_column: total_number_of_probes
+      - name: score_change
+        data_type: numeric
+        description:
+          Change in score from the student's previous probe, as provided by
+          Amplify. Read by the internal method; null on Benchmark rows.
+      - name: aimline_status
+        data_type: string
+        description: >-
+          Amplify's own verdict on whether the probe sat at or above the
+          student's individual aimline -- At or Above, Below, or null. Null on
+          every Benchmark row, and on PM rows before Amplify published aimlines
+          (the API years). Amplify leaves some aimline probes without a status
+          even where a goal is present, and those are not failures.
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary_aimline
+            source_column: aimline_status
+      - name: aimline_season_student_goal
+        data_type: numeric
+        description: >-
+          The aimline target this probe was measured against, drawn from the
+          student's own starting score rather than a cohort average. The
+          per-student counterpart to the internal method's
+          cumulative_growth_words. PM rows only.
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary_aimline
+            source_column: goal
+      - name: aimline_value_by_date
+        data_type: numeric
+        description: >-
+          Where the student's aimline sits on the day the probe was administered
+          — Amplify's own wording is the score that is on the aimline on the day
+          that the PM test is administered. It climbs across the season toward
+          aimline_season_student_goal, which makes it the true analogue of the
+          internal method's cumulative_growth_words, and it is what
+          aimline_status is computed against. PM rows only.
+        config:
+          meta:
+            source_system: Amplify
+            source_model: stg_amplify__mclass__sftp__pm_student_summary_aimline
+            source_column: aimline_value_by_date
+            contains_pii: true
+      - name: met_measure_standard_goal
+        data_type: int64
+        description: >-
+          aimline_status as a flag — 1 for At or Above, 0 for Below, null where
+          Amplify published no verdict. Derived here rather than downstream so
+          every consumer reads one translation, and null is a real third value
+          rather than a miss. PM rows only; read by the aimline method.
+      - name: boy_probe_eligible
+        data_type: string
+        description:
+          Whether the student's BOY composite made them eligible for progress
+          monitoring.
+      - name: moy_probe_eligible
+        data_type: string
+        description:
+          Whether the student's MOY composite made them eligible for progress
+          monitoring.
+      - name: boy_composite
+        data_type: string
+        description: The student's BOY composite level.
+        config:
+          meta:
+            contains_pii: true
+      - name: moy_composite
+        data_type: string
+        description: The student's MOY composite level.
+        config:
+          meta:
+            contains_pii: true
+      - name: eoy_composite
+        data_type: string
+        description: The student's EOY composite level.
+        config:
+          meta:
+            contains_pii: true
+      - name: model_type
+        data_type: string
+        description: >-
+          BM for a Benchmark row, PM for a progress-monitoring probe. A PM row
+          belongs to no method until a reader applies that method's gate.
+      - name: _dbt_source_project
+        data_type: string
+        description: >-
+          Dagster code location, passed through from
+          int_assessments__dibels_benchmark_student_summary on every row (PM
+          rows take it from the student's benchmark administration). There it is
+          the crosswalk location_dagster_code_location on mCLASS rows, and
+          derived from region on the frozen SY24 grade 7/8 DDS rows.
+      - name: benchmark_goal_season
+        data_type: string
+        description:
+          The administration a BOY or MOY score is compared against for goal
+          setting -- BOY maps to MOY, MOY to EOY. Null on EOY rows, 'NA' on PM
+          rows.
+      - name: aggregated_measure_standard_level
+        data_type: string
+        description:
+          This row's measure level collapsed to At/Above versus Below/Well
+          Below. Null on PM rows.
+      - name: foundation_measure_standard_level
+        data_type: string
+        description:
+          This row's measure level collapsed to At/Above, Below, or Well Below,
+          for the Foundation goal types. Null on PM rows.
+      - name: overall_probe_eligible
+        data_type: string
+        description: >-
+          The internal method's eligibility. On a Benchmark row it is Yes or No
+          for BOY and MOY and null for EOY. On a PM row it is the student's
+          value for the season that opened the PM period, from the kept
+          Benchmark sitting at the probe's grade; null when no sitting matches.
+          The internal gate keeps PM rows where it is Yes.
+      - name: overall_aimline_composite_level
+        data_type: string
+        description: >-
+          The aimline method's cohort key -- the student's composite level for
+          the season that opened the PM period, from the kept Benchmark sitting
+          at the probe's grade. The aimline gate matches it to the by-levels
+          sheet's measure_standard_level, so At/Above and a null match no round.
+          Null on Benchmark rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_latest_in_year
+        data_type: boolean
+        description:
+          True on a Benchmark row that is the student's latest sitting of this
+          measure in the academic year, within one region. A higher score wins a
+          same-day tie. Null on PM rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: rn_highest
+        data_type: int64
+        description: >-
+          On a PM row, the probe's rank among the student's probes of the same
+          measure in the same round, period and grade -- highest score first,
+          then the later device date, then the higher probe number. 1 is the
+          probe a method counts, the T&L scoring rule. The rank lives here, not
+          in the mCLASS PM models, because the round comes from the expectation
+          sheet's windows, joined in this model. Null on Benchmark rows.
+      - name: is_internal_gate_probe
+        data_type: boolean
+        description: >-
+          True on a PM probe that passes the internal method's gate before the
+          expectation join -- the round's best probe for its measure (rn_highest
+          = 1) by a student the Benchmark sitting made probe eligible
+          (overall_probe_eligible = Yes). Each internal-method reader still
+          joins the expectation sheet. False on Benchmark rows.
+      - name: actual_row_count
+        data_type: int64
+        description:
+          On a Benchmark row, how many scored rows the student has in this
+          region, grade and period. Null on PM rows; the participation roster
+          counts each method's tested measures per round.
+      - name: measure_standard_level_change_since_boy
+        data_type: int64
+        description: >-
+          On a MOY or EOY Benchmark row, measure_standard_level_int minus the
+          student's level on the same measure in that year's BOY window, in any
+          region. Positive is growth. The 2 sittings can be at different grades.
+          Null on BOY rows, when the student has no BOY sitting, and on PM rows.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level_change_since_moy
+        data_type: int64
+        description: >-
+          On an EOY Benchmark row, measure_standard_level_int minus the
+          student's level on the same measure in that year's MOY window, in any
+          region. The 2 sittings can be at different grades. Null on BOY and MOY
+          rows, when the student has no MOY sitting, and on PM rows.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: test_dibels_all_assessments_level_change
+    description: >-
+      Benchmark level changes compare each MOY and EOY sitting with the same
+      student's BOY sitting, and each EOY sitting with the MOY sitting. A
+      missing window gives null rather than falling back to an earlier one, and
+      BOY rows carry no change.
+    model: int_assessments__dibels_all_assessments
+    given:
+      - input: ref("int_amplify__mclass__pm_student_summary")
+        rows: []
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        rows: []
+      - input: ref("int_assessments__dibels_benchmark_student_summary")
+        rows:
+          # every window
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: BOY,
+              measure_standard_level_int: 1,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: MOY,
+              measure_standard_level_int: 3,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 1,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: EOY,
+              measure_standard_level_int: 2,
+            }
+          # no BOY
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 2,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: MOY,
+              measure_standard_level_int: 2,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 2,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: EOY,
+              measure_standard_level_int: 4,
+            }
+          # no MOY
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 3,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: BOY,
+              measure_standard_level_int: 2,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              student_number: 3,
+              academic_year: 2025,
+              measure_standard: Composite,
+              period: EOY,
+              measure_standard_level_int: 3,
+            }
+    expect:
+      rows:
+        - {
+            student_number: 1,
+            period: BOY,
+            measure_standard_level_change_since_boy: null,
+            measure_standard_level_change_since_moy: null,
+          }
+        - {
+            student_number: 1,
+            period: MOY,
+            measure_standard_level_change_since_boy: 2,
+            measure_standard_level_change_since_moy: null,
+          }
+        - {
+            student_number: 1,
+            period: EOY,
+            measure_standard_level_change_since_boy: 1,
+            measure_standard_level_change_since_moy: -1,
+          }
+        - {
+            student_number: 2,
+            period: MOY,
+            measure_standard_level_change_since_boy: null,
+            measure_standard_level_change_since_moy: null,
+          }
+        - {
+            student_number: 2,
+            period: EOY,
+            measure_standard_level_change_since_boy: null,
+            measure_standard_level_change_since_moy: 2,
+          }
+        - {
+            student_number: 3,
+            period: BOY,
+            measure_standard_level_change_since_boy: null,
+            measure_standard_level_change_since_moy: null,
+          }
+        - {
+            student_number: 3,
+            period: EOY,
+            measure_standard_level_change_since_boy: 1,
+            measure_standard_level_change_since_moy: null,
+          }

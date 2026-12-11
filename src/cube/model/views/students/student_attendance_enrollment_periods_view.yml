@@ -99,7 +99,7 @@ views:
           - grade_level
           - graduation_year
           - entry_date
-          - exit_date
+          - last_enrolled_date
           - is_retained_year
 
       - join_path: student_attendance_enrollment_periods.student_school_enrollments.students
@@ -213,7 +213,7 @@ views:
             - grade_level
             - graduation_year
             - entry_date
-            - exit_date
+            - last_enrolled_date
             - is_retained_year
         - name: Teacher
           members:

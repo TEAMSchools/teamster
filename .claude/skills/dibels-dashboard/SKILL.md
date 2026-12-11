@@ -57,6 +57,7 @@ reading the page end to end.
 | Changing a model, a column, or a join in either PM chain                                                                                                                                                                                                                                                                                   | [references/model-architecture.md](references/model-architecture.md)                                                                                                                                                                                                   |
 | Explaining a number that looks wrong, or verifying a change before reporting it                                                                                                                                                                                                                                                            | [references/diagnosing.md](references/diagnosing.md)                                                                                                                                                                                                                   |
 | A dbt test on a family model fired (for example `rpt_tableau__dibels_dashboard__measure_code_sat_all_or_none`): the diagnosis query and fix are with the model's section                                                                                                                                                                   | [references/model-architecture.md](references/model-architecture.md)                                                                                                                                                                                                   |
+| Changing the dashboard's Benchmark branch or `int_assessments__benchmark_expected_tests`                                                                                                                                                                                                                                                   | [references/model-architecture.md](references/model-architecture.md) -> _The Benchmark branch reads one intermediate_                                                                                                                                                  |
 | Finishing a change -- what to check, and what else must be updated                                                                                                                                                                                                                                                                         | [references/diagnosing.md](references/diagnosing.md)                                                                                                                                                                                                                   |
 | The sight words dashboard (`rpt_tableau__sight_words_dashboard`): each quiz T&L creates in Illuminate is a new repository the data team adds by hand, or every student shows as untested on it; at rollover, ask the MD of Teaching & Learning (Sabine Vilsaint) whether it is still used, then move the dashboard's academic year forward | the reference doc, [`rpt_tableau__sight_words_dashboard`](../../../docs/models/dibels-dashboard-data-model.md#rpt_tableau__sight_words_dashboard); the places to add a quiz are in [models/illuminate/CLAUDE.md](../../../src/dbt/kipptaf/models/illuminate/CLAUDE.md) |
 | The NJDOE universal screener extract (`rpt_gsheets__njdoe_universal_screener_data`): in this family until the data team has a data-sharing agreement for NJDOE to pull from the vendor                                                                                                                                                     | its own reference page, [docs/models/njdoe-universal-screener-data-model.md](../../../docs/models/njdoe-universal-screener-data-model.md)                                                                                                                              |
@@ -74,7 +75,9 @@ than an error.
 
 1. **`assessment_type = 'PM'` is not a filter on its own.** It spans both
    methods, so any PM count must also filter `model_type`, or it double-counts.
-   See [references/model-architecture.md](references/model-architecture.md).
+   The exception is `int_assessments__dibels_all_assessments`: its PM rows are 1
+   per probe with `model_type = 'PM'`, so apply the method's gate there. See
+   [references/model-architecture.md](references/model-architecture.md).
 2. **Slice on the `expected_*` columns, never on a scores-side column.**
    Filtering on a scores-side column silently drops the students who were never
    tested, which is usually the population the question is about. Same file.
@@ -113,20 +116,31 @@ What to write down, beyond the change itself:
   scratchpad or the PR body; they go stale in a skill.
 - A dead end: an MCP that cannot reach a source, a check that proves nothing.
 
+What not to guard: the data model owner's structural choices (which model holds
+a grain, which section rule PM rows use, whether 2 models merge). The owner can
+revisit them at any time. Put their reason in the model's properties yml, and
+keep this skill and the reference document pointing at where the logic lives
+now, but do not write them up as rules a later session must not change.
+
 Put column and model semantics in the model's properties yml, workflow and
 reasoning here, and the narrative in the reference document. The repo's yml
 conventions still apply to descriptions.
 
-**Ask before every push.** When the user asks to push, commit and push, or
-update the PR, and the branch changes any `src/dbt/` file with `dibels` or
-`amplify` in its path, stop before pushing and ask, in these words:
+**Ask before a push that touches a domain decision.** Before pushing, ask the
+user, in these words:
 
 > We need to update the skill and ref doc — do you authorize the update checks?
+
+Ask only when the commits being pushed change a T&L or academics decision (met
+and status logic, goals, cut scores, labels, expectation sheets, aimline
+categories), or the session settled a question with academics or found a new
+dead end or trap. Do not ask for a push of model structure alone or of review
+fixes: keep both documents accurate as part of that work, and push.
 
 On yes, check both files against what the branch changed and what the session
 learned, update what is missing, then push. On no, push as asked and say in the
 PR body that the reference doc and skill were not updated for this change. Ask
-again on the next push; one answer does not cover the branch.
+again on the next push that qualifies; one answer does not cover the branch.
 
 Covers the whole DIBELS dashboard suite: foundation and BM goals, the two PM
 methods (internal and aimline, #3834), participation, the sight words dashboard

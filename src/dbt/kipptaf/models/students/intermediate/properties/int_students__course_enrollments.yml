@@ -10,8 +10,8 @@ models:
       derived from the Focus schedule rather than hardcoded, so a Focus backfill
       of an earlier year moves it instead of double-counting that year. The
       Focus branch carries course name, section, teacher, course row number, and
-      the crosswalked Illuminate subject area (falling back to the core-subject
-      mapping for Focus ELA and Math courses), conformed to the same columns the
+      the course-subject crosswalk columns (Illuminate subject area, discipline,
+      foundations and advanced-math flags), conformed to the same columns the
       PowerSchool branch has always populated. Replaces
       `base_powerschool__course_enrollments` as the canonical
       course-enrollment-grain source.
@@ -38,41 +38,25 @@ models:
               - cc_dcid
               - _dbt_source_project
     columns:
-      - name: exit_date
+      - name: last_enrolled_date
         description: >-
-          When this section enrollment ends, whether or not the student left
-          early. Non-null on every row in both SIS branches, so a consumer
-          bounding an enrollment window reads this rather than `cc_dateleft`.
-          `dim_student_section_enrollments.exit_date` is this value.
-
-          The two SIS record it differently and neither is wrong. PowerSchool
-          has no separate departure date, so `cc_dateleft` is already this
-          concept -- the actual leave date when the student left the class or
-          the school, the term end plus a day while the enrollment is open.
-          Focus keeps the two apart and leaves seats open when a student
-          withdraws, so this is the Focus schedule `effective_end_date` plus a
-          day -- the earliest of the drop date, the term end and the student's
-          withdrawal, so a Miami seat ends at withdrawal as a NJ seat does. Both
-          SIS therefore give the first day the student is no longer enrolled, so
-          a window is `date >= cc_dateenrolled and date < exit_date` in every
-          region. A consumer that compares `cc_dateleft` instead drops every
-          open Focus enrollment, because the comparison is unknown.
+          The last day the student is enrolled in this section, whether or not
+          they left early. Non-null on every row in both SIS branches, so a
+          window is `date between cc_dateenrolled and last_enrolled_date` in
+          every region. PowerSchool records the first day the student is no
+          longer enrolled, so its value is one day earlier than the SIS date,
+          except a section whose PowerSchool date is the term's last day, which
+          ends on that day (since AY2024 many full-term sections are entered
+          that way). Focus records the last day itself; its value is the
+          schedule's effective end date, the earliest of the drop date, the term
+          end and the student's withdrawal, so a Miami seat ends at withdrawal
+          as a New Jersey seat does. A dropped section that ends the day it
+          starts ends the day before its start date here.
         data_type: date
         data_tests:
           - not_null:
               config:
                 severity: error
-      - name: cc_dateleft
-        description: >-
-          The date the student left the section, where the SIS records one. For
-          PowerSchool this doubles as the scheduled end, because PowerSchool
-          conflates the two. For Miami it is the Focus schedule `end_date` plus
-          a day (Focus records the last day enrolled; PowerSchool the first day
-          not enrolled), which is null while the enrollment is open -- the
-          normal state, true of 95.8% of Miami AY2026 rows. Read `exit_date`
-          instead of coalescing this one; #5043 added it for exactly that
-          purpose.
-        data_type: date
       - name: cc_dcid
         description: >-
           Course enrollment identifier. For Miami, the Focus
@@ -164,19 +148,19 @@ models:
       - name: standardized_discipline
         description: >-
           Course subject discipline with 'SOC' normalized to 'Civics'; all other
-          discipline values pass through unchanged. Null for Miami's Focus
-          branch, which has no equivalent field.
+          discipline values pass through unchanged. Null for a course missing
+          from the course-subject crosswalk.
         data_type: string
       - name: rn_student_year_illuminate_subject_desc
         description: >-
           Row number of value partitioned by `_dbt_source_relation`,
           `cc_studyear`, `illuminate_subject_area` ordered by `cc_termid`,
-          `cc_dateenrolled`, `cc_dateleft`, all descending. The Focus branch
-          computes its own window over `_dbt_source_project`,
+          `cc_dateenrolled`, and the PowerSchool leave date, all descending. The
+          Focus branch computes its own window over `_dbt_source_project`,
           `students_student_number`, `cc_academic_year`,
           `illuminate_subject_area` ordered by non-dropped sections first, then
-          `cc_dateenrolled` and `exit_date` descending, with `cc_dcid` as the
-          tie-break.
+          `cc_dateenrolled` and `last_enrolled_date` descending, with `cc_dcid`
+          as the tie-break.
         data_type: int64
       - name: rn_ap_course_subject_year
         description: >-
@@ -249,15 +233,135 @@ models:
           number, most recent first. For PowerSchool, the `powerschool`
           package's per-district `base_powerschool__course_enrollments`
           definition: partitioned by `cc_studyear`, `cc_course_number`, ordered
-          by `cc_termid`, `cc_dateenrolled`, `cc_dateleft`, all descending. For
-          Miami's Focus branch, the same definition without `cc_termid` (Focus
-          has no term id), ordered by `cc_dateenrolled` then `exit_date`, both
-          descending, then `cc_dcid` ascending to break ties deterministically
-          -- Focus dates a section to its marking period, so multiple sections
-          in the same course commonly share both dates.
+          by `cc_termid`, `cc_dateenrolled` and the leave date, all descending.
+          For Miami's Focus branch, the same definition without `cc_termid`
+          (Focus has no term id), ordered by `cc_dateenrolled` then
+          `last_enrolled_date`, both descending, then `cc_dcid` ascending to
+          break ties deterministically -- Focus dates a section to its marking
+          period, so multiple sections in the same course commonly share both
+          dates.
         data_type: int64
       - name: courses_gradescale_name
         description: >-
           Name of the course's grade scale, from the scale's own PowerSchool
           gradescaleitem row. Null for Focus.
         data_type: string
+
+unit_tests:
+  - name: test_course_enrollments_literal_end
+    description: >-
+      last_enrolled_date is the last day the student is enrolled in the section.
+      A PowerSchool row subtracts a day from its leave date, unless the leave
+      date is the term's last day, which counts as enrolled through the term; a
+      Focus row passes its effective end date through. A dropped PowerSchool
+      section, which leaves the day it starts, ends the day before it starts and
+      is kept.
+    model: int_students__course_enrollments
+    given:
+      - input: ref('int_powerschool__course_enrollments_union')
+        rows:
+          - {
+              _dbt_source_project: kippnewark,
+              cc_dcid: 101,
+              cc_academic_year: 2025,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2026-01-16,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              cc_dcid: 102,
+              cc_academic_year: 2025,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2025-09-02,
+              is_dropped_section: true,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              cc_dcid: 103,
+              cc_academic_year: 2025,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2026-06-19,
+              terms_lastday: 2026-06-19,
+              is_dropped_section: false,
+            }
+          - {
+              _dbt_source_project: kippnewark,
+              cc_dcid: 104,
+              cc_academic_year: 2025,
+              cc_dateenrolled: 2025-09-02,
+              cc_dateleft: 2026-06-20,
+              terms_lastday: 2026-06-19,
+              is_dropped_section: false,
+            }
+      - input: ref('int_focus__schedule')
+        rows:
+          - {
+              _dbt_source_project: kippmiami,
+              student_schedule_id: 201,
+              academic_year: 2025,
+              student_id: 1,
+              course_id: 1,
+              schoolid: 1,
+              start_date: 2025-08-12,
+              end_date: null,
+              effective_end_date: 2026-01-15,
+              is_dropped: false,
+            }
+      - input: ref('int_focus__students')
+        rows:
+          - { student_id: 1, student_number: 84000001 }
+      - input: ref('int_focus__courses')
+        rows:
+          - { course_id: 1, short_name: X1 }
+      - input: ref('int_focus__schools')
+        rows:
+          - { id: 1 }
+      - input: ref('stg_powerschool__s_nj_crs_x')
+        rows: []
+      - input: ref('stg_google_sheets__assessments__course_subject_crosswalk')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as powerschool_course_number,
+            cast(null as string) as sis,
+            cast(null as string) as illuminate_subject_area,
+            cast(null as bool) as is_foundations,
+            cast(null as bool) as is_advanced_math,
+            cast(null as string) as discipline,
+            cast(null as string) as standard_course_name,
+            cast(null as string) as core_subject
+          limit 0
+      - input: ref('stg_google_sheets__people__locations')
+        rows: []
+      - input: ref('int_focus__users')
+        rows: []
+      - input: ref('int_people__staff_roster')
+        rows: []
+    expect:
+      rows:
+        - {
+            cc_dcid: 101,
+            _dbt_source_project: kippnewark,
+            last_enrolled_date: 2026-01-15,
+          }
+        - {
+            cc_dcid: 102,
+            _dbt_source_project: kippnewark,
+            last_enrolled_date: 2025-09-01,
+          }
+        - {
+            cc_dcid: 103,
+            _dbt_source_project: kippnewark,
+            last_enrolled_date: 2026-06-19,
+          }
+        - {
+            cc_dcid: 104,
+            _dbt_source_project: kippnewark,
+            last_enrolled_date: 2026-06-19,
+          }
+        - {
+            cc_dcid: 201,
+            _dbt_source_project: kippmiami,
+            last_enrolled_date: 2026-01-15,
+          }

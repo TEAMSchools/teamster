@@ -77,8 +77,17 @@ Always prefix dbt commands with `uv run` and pass `--project-dir`:
 uv run dbt build --select {model} --project-dir=src/dbt/kipptaf
 ```
 
+## "Request is prohibited by organization's policy"
+
+A build that fails with a `403` carrying this message and a
+`vpcServiceControlsUniqueIdentifier` was refused by the VPC Service Controls
+perimeter, not by IAM. This can happen in dbt Cloud, in Dagster, or in a local
+build in the codespace. See
+[Troubleshooting VPC Service Controls](vpc-service-controls.md).
+
 ---
 
 **See also:** [dbt Conventions](../reference/dbt-conventions.md) ·
 [Google Sheets & Forms](../guides/google-sheets.md) ·
-[Troubleshooting VS Code](vscode.md)
+[Troubleshooting VS Code](vscode.md) ·
+[Troubleshooting VPC Service Controls](vpc-service-controls.md)

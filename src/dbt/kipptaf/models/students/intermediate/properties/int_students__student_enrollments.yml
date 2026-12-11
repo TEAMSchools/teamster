@@ -36,6 +36,8 @@ models:
               - academic_year
               - schoolid
               - entrydate
+          config:
+            severity: error
       - dbt_utils.expression_is_true:
           arguments:
             expression: grade_level != 99 or rn_undergrad is null
@@ -200,30 +202,13 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: entrydate
-      - name: exitdate
-        data_type: date
-        description:
-          The date the student exited for the current/last enrollment. This is
-          the day after a student-attended class. For example, if the last day
-          the student is in school is a Wednesday, Thursdayis the exit day.
-          Indexed.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: exitdate
       - name: last_enrolled_date
         data_type: date
         description:
-          Inclusive last day the student was enrolled in this stint. PowerSchool
-          records exitdate as the first day the student is no longer enrolled,
-          so PowerSchool stints use the day before exitdate, after cutting an
-          earlier stint back to the next stint's entry date when the two overlap
-          (exitdate_clipped in the PowerSchool package); Focus trims each stint
-          to the day before the next one starts, so Focus stints use exitdate
-          unchanged. Null for graduate placeholder rows, which carry no exit
-          date. Use this column, not exitdate, for any "enrolled on date X"
-          test.
+          The student's last enrolled day in the stint, clipped to the day
+          before any next stint starts. Null for graduate placeholder rows,
+          which carry no exit date. A date-range test is inclusive on both ends
+          — `d between entrydate and last_enrolled_date`.
       - name: entrycode
         data_type: string
         description:
@@ -464,6 +449,15 @@ models:
         data_type: int64
       - name: rn_school
         data_type: int64
+      - name: rn_school_level
+        data_type: int64
+        description: >-
+          Row number of the enrollment stint within student and school level,
+          ordered by latest academic year, then latest entry date, then latest
+          exit date, then school number so ties resolve the same way every
+          build; 1 marks the student's most recent stint at that level. Filter
+          school_level and rn_school_level = 1 for the school a student last
+          attended at a level, such as their middle school.
       - name: grade_level_prev
         data_type: int64
       - name: yearid_prev
@@ -493,6 +487,32 @@ models:
           the academic year (the following calendar year). The same value sits
           on every stint the student has that year; for a count by school or
           grade as of the date, use is_enrolled_mar15_stint.
+      - name: school_last_in_session_date
+        data_type: date
+        description: >-
+          The last in-session day of the academic year at the stint's school.
+          Null when the school has no calendar for the year.
+      - name: enrolled_window_start_date
+        data_type: date
+        description: >-
+          The first day the stint can count as enrolled: the later of its entry
+          date and its school's first in-session day of the year. Null when the
+          school has no calendar for the year.
+      - name: enrolled_window_end_date
+        data_type: date
+        description: >-
+          The last day the stint can count as enrolled: the earlier of its last
+          enrolled day and its school's last in-session day of the year, or that
+          last in-session day for a stint still open. Not capped at today. Null
+          when the school has no calendar for the year.
+      - name: has_enrolled_day
+        data_type: boolean
+        description: >-
+          TRUE when the stint has at least 1 enrolled day through today: its
+          enrolled window is not empty once capped at today. FALSE for a stint
+          that has not started yet, one that falls outside its school's
+          in-session year (such as a summer-only stint), one that ends before it
+          starts, and one at a school with no calendar for the year.
       - name: is_enrolled_oct01_stint
         data_type: boolean
         description: >-
@@ -788,6 +808,17 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: districtcoderesident_stint
+        data_type: string
+        description: >-
+          The New Jersey district of residence recorded for this stint, from the
+          past-enrollment record for an earlier stint and from the student
+          record for the current one. `districtcoderesident` is the student
+          record's value alone. Null for Miami, and for a New Jersey stint whose
+          record has no code.
+        config:
+          meta:
+            contains_pii: true
       - name: is_tutoring
         data_type: boolean
         description: >-
@@ -797,7 +828,7 @@ models:
         config:
           meta:
             contains_pii: true
-            source_column: int_powerschool__spenrollments.specprog_name
+            source_column: int_students__program_enrollments.specprog_name
       - name: is_sipps
         data_type: boolean
         description: >-
@@ -807,7 +838,7 @@ models:
         config:
           meta:
             contains_pii: true
-            source_column: base_powerschool__course_enrollments.courses_course_number
+            source_column: int_students__course_enrollments.courses_course_number
       - name: is_fldoe_fte_2
         data_type: boolean
         description: Conditional on region, survey_2.
@@ -999,3 +1030,239 @@ models:
           Projected graduation year from the Salesforce contact's actual or
           expected high school graduation date, using a July academic-year
           cutoff.
+
+unit_tests:
+  - name: test_student_enrollments_literal_end
+    description: >-
+      last_enrolled_date is the last day the student is enrolled in the school.
+      A PowerSchool stint subtracts a day from its exit date, clipped to the
+      next stint's entry date when the two overlap; a Focus stint passes its
+      exit date through. The PowerSchool stints come from the Newark fixture;
+      the Camden and Paterson fixtures are required inputs and stay empty. The
+      enrolled window clamps each Focus stint to its school's first and last
+      in-session day, and a summer-only stint gets no enrolled day. A mocked
+      PowerSchool source carries no region, so those stints match no calendar
+      row and show the no-calendar case, with no window and no enrolled day.
+    model: int_students__student_enrollments
+    given:
+      - input:
+          source('kippnewark_powerschool',
+          'base_powerschool__student_enrollments')
+        rows:
+          - {
+              student_number: 1,
+              academic_year: 2025,
+              schoolid: 10,
+              entrydate: 2025-09-02,
+              exitdate: 2026-01-16,
+              exitdate_clipped: 2026-01-16,
+            }
+          - {
+              student_number: 2,
+              academic_year: 2025,
+              schoolid: 10,
+              entrydate: 2025-09-02,
+              exitdate: 2026-06-20,
+              exitdate_clipped: 2026-02-01,
+            }
+          - {
+              student_number: 2,
+              academic_year: 2025,
+              schoolid: 20,
+              entrydate: 2026-02-01,
+              exitdate: 2026-06-20,
+              exitdate_clipped: 2026-06-20,
+            }
+      - input:
+          source('kippcamden_powerschool',
+          'base_powerschool__student_enrollments')
+        rows: []
+      - input:
+          source('kipppaterson_powerschool',
+          'base_powerschool__student_enrollments')
+        rows: []
+      - input: ref('int_focus__student_enrollment_roster')
+        rows:
+          - {
+              _dbt_source_project: kippmiami,
+              network_student_number: 3,
+              student_number: 3,
+              academic_year: 2025,
+              schoolid: 30,
+              ps_schoolid: 30,
+              grade_level: 5,
+              rn_year: 1,
+              startdate: 2025-08-12,
+              exitdate: 2026-06-30,
+            }
+          - {
+              _dbt_source_project: kippmiami,
+              network_student_number: 4,
+              student_number: 4,
+              academic_year: 2025,
+              schoolid: 30,
+              ps_schoolid: 30,
+              grade_level: 5,
+              rn_year: 1,
+              startdate: 2025-08-12,
+              exitdate: 2025-12-19,
+            }
+          - {
+              _dbt_source_project: kippmiami,
+              network_student_number: 5,
+              student_number: 5,
+              academic_year: 2025,
+              schoolid: 30,
+              ps_schoolid: 30,
+              grade_level: 5,
+              rn_year: 1,
+              startdate: 2025-07-01,
+              exitdate: 2025-07-31,
+            }
+      - input: ref('int_students__calendar_week')
+        rows: []
+      - input: ref('int_focus__students')
+        rows: []
+      - input: ref('int_focus__advisory')
+        rows: []
+      - input: ref('stg_powerschool__u_studentsuserfields')
+        rows: []
+      # sql format: the union view fixes its columns when built, so a stale
+      # copy of it can lack columns this model reads.
+      - input: ref('stg_powerschool__s_nj_stu_x')
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as studentsdcid,
+            cast(null as string) as _dbt_source_project,
+            cast(null as string) as districtcoderesident,
+            cast(null as date) as referral_date,
+            cast(null as date) as parental_consent_eval_date,
+            cast(null as date) as eligibility_determ_date,
+            cast(null as date) as initial_iep_meeting_date,
+            cast(null as date) as parent_consent_intial_iep_date,
+            cast(null as date) as annual_iep_review_meeting_date,
+            cast(null as date) as reevaluation_date,
+            cast(null as string) as parent_consent_obtain_code,
+            cast(null as string) as initial_process_delay_reason,
+            cast(null as string) as special_education_placement,
+            cast(null as string) as time_in_regular_program,
+            cast(null as string) as early_intervention_yn,
+            cast(null as string) as determined_ineligible_yn,
+            cast(null as string) as counseling_services_yn,
+            cast(null as string) as occupational_therapy_serv_yn,
+            cast(null as string) as physical_therapy_services_yn,
+            cast(null as string) as speech_lang_theapy_services_yn,
+            cast(null as string) as other_related_services_yn,
+            cast(null as date) as lepbegindate,
+            cast(null as date) as lependdate,
+            cast(null as int64) as lep_tf,
+            cast(null as date) as liep_parent_refusal_date,
+            cast(null as string) as programtypecode,
+            cast(null as string) as home_language,
+            cast(null as string) as gifted_and_talented,
+            cast(null as bool) as is_504,
+            cast(null as int64) as homelessprimarynighttimeres,
+          from unnest([1])
+          where false
+      - input: ref('stg_powerschool__s_nj_ren_x')
+        rows: []
+      - input: ref('stg_people__student_logins')
+        rows: []
+      - input: ref('int_people__staff_roster')
+        rows: []
+      - input: ref('int_edplan__njsmart_powerschool_union')
+        rows: []
+      - input: ref('stg_titan__person_data')
+        rows: []
+      - input: ref('int_fldoe__fte_pivot')
+        rows: []
+      - input: ref('stg_kippadb__contact')
+        rows: []
+      - input: ref('stg_kippadb__user')
+        rows: []
+      - input: ref('stg_illuminate__public__students')
+        rows: []
+      - input: ref('int_students__program_enrollments')
+        rows: []
+      - input: ref('int_students__course_enrollments')
+        rows: []
+      - input: ref('int_students__calendar_day')
+        rows:
+          - {
+              schoolid: 30,
+              _dbt_source_project: kippmiami,
+              academic_year: 2025,
+              date_value: 2026-06-12,
+              insession: 0,
+            }
+          - {
+              schoolid: 30,
+              _dbt_source_project: kippmiami,
+              academic_year: 2025,
+              date_value: 2025-08-13,
+              insession: 1,
+            }
+          - {
+              schoolid: 30,
+              _dbt_source_project: kippmiami,
+              academic_year: 2025,
+              date_value: 2026-06-05,
+              insession: 1,
+            }
+    expect:
+      rows:
+        - {
+            student_number: 1,
+            entrydate: 2025-09-02,
+            last_enrolled_date: 2026-01-15,
+            enrolled_window_start_date: null,
+            enrolled_window_end_date: null,
+            school_last_in_session_date: null,
+            has_enrolled_day: false,
+          }
+        - {
+            student_number: 2,
+            entrydate: 2025-09-02,
+            last_enrolled_date: 2026-01-31,
+            enrolled_window_start_date: null,
+            enrolled_window_end_date: null,
+            school_last_in_session_date: null,
+            has_enrolled_day: false,
+          }
+        - {
+            student_number: 2,
+            entrydate: 2026-02-01,
+            last_enrolled_date: 2026-06-19,
+            enrolled_window_start_date: null,
+            enrolled_window_end_date: null,
+            school_last_in_session_date: null,
+            has_enrolled_day: false,
+          }
+        - {
+            student_number: 3,
+            entrydate: 2025-08-12,
+            last_enrolled_date: 2026-06-30,
+            enrolled_window_start_date: 2025-08-13,
+            enrolled_window_end_date: 2026-06-05,
+            school_last_in_session_date: 2026-06-05,
+            has_enrolled_day: true,
+          }
+        - {
+            student_number: 4,
+            entrydate: 2025-08-12,
+            last_enrolled_date: 2025-12-19,
+            enrolled_window_start_date: 2025-08-13,
+            enrolled_window_end_date: 2025-12-19,
+            school_last_in_session_date: 2026-06-05,
+            has_enrolled_day: true,
+          }
+        - {
+            student_number: 5,
+            entrydate: 2025-07-01,
+            last_enrolled_date: 2025-07-31,
+            enrolled_window_start_date: 2025-08-13,
+            enrolled_window_end_date: 2025-07-31,
+            school_last_in_session_date: 2026-06-05,
+            has_enrolled_day: false,
+          }

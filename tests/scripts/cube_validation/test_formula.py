@@ -11,7 +11,7 @@ import pytest
 from cube_validation import compare, formula, latest, pipeline, report, results
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.bq import JOB_ID, CostCapError
+from cube_validation.bq import JOB_ID, CostCapError, QueryTooLarge
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import ColumnPair, Comparison, RowSpec, ViewConfig
@@ -1020,7 +1020,7 @@ class _Ex:
     """`pipeline.Expand` over a toy Cube: `AVG(score_c)` from `cube_t` by the
     query's dims, under its equals filters, expanded as of a moment."""
 
-    def cube_sql(self, query, rows=False):
+    def cube_sql(self, query):
         dims = [m.split(".", 1)[1] for m in query["dimensions"]]
         where = " AND ".join(
             f"`c`.{f['member'].split('.', 1)[1]} = {pipeline.lit(f['values'][0])}"
@@ -1192,10 +1192,11 @@ class _JoinEx:
     def __init__(self, **kw):
         self.__dict__.update(kw)
 
-    def cube_sql(self, query, rows=False):
+    def cube_sql(self, query):
         members = [m.split(".", 1)[1] for m in query["dimensions"]]
         select = [f"{_MEMBER[m]} `v__{m}`" for m in members]
-        if rows:
+        # A row query (`pipeline.row_query`) is the ungrouped one.
+        if query.get("ungrouped"):
             return f"SELECT {', '.join(select)} FROM  m.fct_s  AS `scores`\n{_JOINS}"
         where = " AND ".join(
             f"{_MEMBER[f['member'].split('.', 1)[1]]} = {pipeline.lit(f['values'][0])}"
@@ -1238,7 +1239,7 @@ def _joined_sides(cfg, comparison, shared) -> pipeline.RowSides:
     """The row SQL `compare` reconciles over the toy DDI, pinned as
     `pipeline.row_sides` pins it; the dashboard's rows read `shared`."""
     ex = _JoinEx()
-    cube = ex.at(ex.cube_sql(pipeline.row_query("v", comparison), rows=True), BUILD.end)
+    cube = ex.at(ex.cube_sql(pipeline.row_query("v", comparison)), BUILD.end)
     return pipeline.RowSides(
         cube=cube,
         dashboard=AsOf(pipeline.dashboard_rows_sql(cfg, comparison), shared,
@@ -1260,7 +1261,7 @@ def _joined_cells(
     _save(duck, cfg, sides)
     ex = ex or _JoinEx()
     grain = formula.fact_grain(
-        ex.cube_sql(pipeline.row_query("v", comparison), rows=True),
+        ex.cube_sql(pipeline.row_query("v", comparison)),
         "v",
         [p.cube for p in comparison.rows.grain],
         [cfg.fact],
@@ -1353,7 +1354,7 @@ def test_cube_side_through_joins_reads_each_table_at_one_moment(duck):
 
 def _joined_grain(comparison=JOINED, cfg=JOINED_CFG):
     return formula.fact_grain(
-        _JoinEx().cube_sql(pipeline.row_query("v", comparison), rows=True),
+        _JoinEx().cube_sql(pipeline.row_query("v", comparison)),
         "v",
         [p.cube for p in comparison.rows.grain],
         [cfg.fact, *cfg.also_facts],
@@ -1668,13 +1669,17 @@ FILED_CFG = replace(CFG, comparisons=[FILED])
 
 
 def _checked(fingerprint="fp1"):
-    """A formula check of the result `_keep_result` keeps, filing its cell."""
-    return formula.Check(
-        "mastery",
-        fingerprint,
-        formula=[("{}", "abbreviation=X")],
-        lines=["{} abbreviation=X: dashboard 0.7, Cube 0.4 on matched rows"],
-    ).to_json()
+    """A formula check of the result `_keep_result` keeps, filing its cell,
+    computed on the Cube `_compose` records."""
+    return {
+        **formula.Check(
+            "mastery",
+            fingerprint,
+            formula=[("{}", "abbreviation=X")],
+            lines=["{} abbreviation=X: dashboard 0.7, Cube 0.4 on matched rows"],
+        ).to_json(),
+        "computed_on": {"cube_host": "h", "tree": None},
+    }
 
 
 class _MeasureCube:
@@ -1767,6 +1772,56 @@ def test_compose_ignores_a_check_of_another_result(tmp_path):
     assert "matched_only" not in plain_json.read_text()
 
 
+def test_compose_ignores_a_check_that_records_no_cube(tmp_path):
+    # As a check kept before checks recorded their Cube.
+    legacy = {k: v for k, v in _checked().items() if k != "computed_on"}
+    run, run_json = _compose(tmp_path / "b", _keep_result(tmp_path / "b", legacy))
+    _, plain_json = _compose(tmp_path / "a", _keep_result(tmp_path / "a"))
+
+    [diff] = run.applied.open_cells
+    assert diff.kind == "cells"
+    assert run_json.read_text() == plain_json.read_text()
+
+
+@pytest.mark.parametrize(
+    ("on", "filed"),
+    [
+        ({"cube_host": "localhost:4000", "tree": None}, False),
+        ({"cube_host": "localhost:4123", "tree": "t" * 40}, True),
+    ],
+)
+def test_compose_of_production_facts_files_only_a_check_that_may_vouch(
+    tmp_path, monkeypatch, on, filed
+):
+    prod = replace(FILED_CFG, fact="kipptaf_marts.fct")
+    monkeypatch.setattr("cube_validation.verdicts.PRODUCTION_CUBE_HOST", "prod")
+    cache = tmp_path / "cache"
+    held = latest.folder(cache / "v", prod.fact)
+    _keep_result(cache, {**_checked(), "computed_on": on})
+    # `_keep_result` keeps it under CFG's dataset; move it under prod's.
+    held.parent.mkdir(parents=True, exist_ok=True)
+    (latest.folder(cache / "v", CFG.fact)).rename(held)
+    for path in held.glob("*.json"):
+        path.write_text(path.read_text().replace('"m.fct"', '"kipptaf_marts.fct"'))
+
+    run = results.compose_run(
+        prod,
+        [FILED],
+        held,
+        cube=_MeasureCube(),
+        cube_host="prod",
+        totals=[],
+        cache_root=cache,
+        build=BUILD,
+        folder=report.run_dir(cache, "v", BUILD),
+        cost=0.0,
+        echo=False,
+    )
+
+    [diff] = run.applied.open_cells
+    assert (diff.kind == "formula") is filed
+
+
 # The run.json of the result `_keep_two_cells` keeps with no formula check,
 # pinned byte for byte: a run with no check saves no `origin`. Its `.txt` suffix
 # keeps the commit hook's JSON formatter from rewriting the pinned bytes.
@@ -1849,6 +1904,54 @@ def test_recompose_refuses_when_the_latest_results_moved_on(tmp_path):
         results.recompose(FILED_CFG, cache, run, run_json, cube=_MeasureCube())
 
 
+@pytest.mark.parametrize("recorded", [None, ["m.fct_other"]])
+def test_recompose_keeps_the_runs_recorded_also_facts(tmp_path, recorded):
+    # None: a run saved before runs recorded their also_facts, which stays
+    # unrecorded, so `verdicts` never reads it as the file's production run.
+    cache = tmp_path / "cache"
+    held = _keep_result(cache)
+    run, run_json = _compose(cache, held)
+    data = json.loads(run_json.read_text())
+    data["also_facts"] = recorded
+    run_json.write_text(json.dumps(data))
+    latest.add_formula_check(held, "mastery", _checked())
+
+    again = results.recompose(
+        FILED_CFG,
+        cache,
+        replace(run, also_facts=recorded),
+        run_json,
+        cube=_MeasureCube(),
+    )
+
+    assert again.also_facts == recorded
+    assert json.loads(run_json.read_text())["also_facts"] == recorded
+
+
+def test_recompose_keeps_the_runs_cube_source(tmp_path):
+    # A local run of main's Cube source: `verdicts` vouches for it only while
+    # the recorded tree is main's, so a recompose must not drop it.
+    source = {"commit": "c" * 40, "tree": "t" * 40}
+    cache = tmp_path / "cache"
+    held = _keep_result(cache)
+    run, run_json = _compose(cache, held)
+    data = json.loads(run_json.read_text())
+    data["cube_source"] = source
+    run_json.write_text(json.dumps(data))
+    latest.add_formula_check(held, "mastery", _checked())
+
+    again = results.recompose(
+        FILED_CFG,
+        cache,
+        replace(run, cube_source=source),
+        run_json,
+        cube=_MeasureCube(),
+    )
+
+    assert again.cube_source == source
+    assert json.loads(run_json.read_text())["cube_source"] == source
+
+
 # --- planning and running the check in `sort` ---------------------------------
 
 PLANNED = replace(SIDE, confirmed=True, decimals=2)
@@ -1868,8 +1971,8 @@ class _RowsEx(_Ex):
 
     lea = "`c`.lea"
 
-    def cube_sql(self, query, rows=False):
-        if not rows:
+    def cube_sql(self, query):
+        if not query.get("ungrouped"):
             return super().cube_sql(query)
         columns = [m.split(".", 1)[1] for m in query["dimensions"]]
         select = ", ".join(
@@ -2046,7 +2149,7 @@ def test_plan_refuses_a_join_that_repeats_fact_rows_a_measure_hides(duck, monkey
 
 
 def test_plan_says_cube_refused_when_cube_refuses_its_sql(duck, offline, monkeypatch):
-    def refused(query, rows=False):
+    def refused(query):
         raise CubeRefusal("the compiled query reads another fact")
 
     monkeypatch.setattr(offline, "cube_sql", refused)
@@ -2059,7 +2162,7 @@ def test_plan_says_cube_refused_when_cube_refuses_its_sql(duck, offline, monkeyp
 def test_plan_says_unbuilt_on_an_error_no_reason_names(
     duck, offline, monkeypatch, capsys
 ):
-    def broken(query, rows=False):
+    def broken(query):
         raise RuntimeError("a bug in the SQL builder")
 
     monkeypatch.setattr(offline, "cube_sql", broken)
@@ -2105,6 +2208,309 @@ def test_run_job_falls_back_on_a_bigquery_error_with_its_job_only():
     assert formula.run_job(_job(), DECIMALS, Capped()).not_compared == {
         "a cap stopped it; sort again with a higher --max-usd": [REF]
     }
+
+
+@pytest.mark.parametrize(
+    ("exc", "why"),
+    [
+        (
+            BadRequest(
+                "query is too complex", errors=[{"reason": "resourcesExceeded"}]
+            ),
+            "BigQuery refused it (job ?, resourcesExceeded): the query needs more "
+            "than BigQuery gives one query, such as a model read too many times; "
+            "sorting again will not help",
+        ),
+        (
+            QueryTooLarge(2_000_000),
+            "BigQuery refused it (job ?, queryTooLarge): the SQL passes BigQuery's "
+            "1024K-character query limit; sorting again will not help",
+        ),
+    ],
+)
+def test_a_refusal_retrying_cannot_fix_says_so(exc, why):
+    assert formula.bigquery_refused(exc) == why
+
+
+def test_a_view_hop_read_twice_from_a_with_clause_is_not_compared():
+    # Two reads under the path's alias: the rewrite cannot tell which one
+    # Cube's join means, so it refuses rather than guess.
+    hop = formula.Hop("schools", "kipptaf_marts.dim_schools", "LEFT JOIN", "TRUE")
+    read = "LEFT JOIN `__as_of__kipptaf_marts__dim_schools` AS `schools` ON TRUE"
+    sql = (
+        "WITH `__as_of__kipptaf_marts__dim_schools` AS (select 1 as a)\n"
+        f"select * from f {read} {read}"
+    )
+
+    with pytest.raises(formula.NotCompared, match="in a form the rewrite does not"):
+        formula.path_joins(
+            formula.Grain("kipptaf_marts.fct_f", "f", (("schools", "a"),), (hop,)), sql
+        )
+
+
+def test_a_view_hop_read_from_a_with_clause_it_does_not_define_is_not_compared():
+    hop = formula.Hop("schools", "kipptaf_marts.dim_schools", "LEFT JOIN", "TRUE")
+    sql = (
+        "select * from f LEFT JOIN `__as_of__kipptaf_marts__dim_schools` "
+        "AS `schools` ON TRUE"
+    )
+    grain = formula.Grain("kipptaf_marts.fct_f", "f", (("schools", "a"),), (hop,))
+
+    with pytest.raises(formula.NotCompared, match="in a form the rewrite does not"):
+        formula.path_ctes(formula.path_joins(grain, sql), sql)
+
+
+def test_a_view_hop_read_from_a_with_clause_matches_the_view_name_s_case():
+    # BigQuery's table names keep case, so the entry of view dim_Schools is
+    # not the entry of dim_schools; the join keyword may take any case.
+    hop = formula.Hop("schools", "kipptaf_marts.dim_Schools", "LEFT JOIN", "TRUE")
+    grain = formula.Grain("kipptaf_marts.fct_f", "f", (("schools", "a"),), (hop,))
+    read = "`__as_of__kipptaf_marts__dim_schools` AS `schools` ON TRUE"
+    sql = (
+        "WITH `__as_of__kipptaf_marts__dim_schools` AS (select 1 as a)\n"
+        f"select * from f left join {read}"
+    )
+
+    with pytest.raises(formula.NotCompared, match="in a form the rewrite does not"):
+        formula.path_joins(grain, sql)
+    assert "left join" not in formula.path_joins(
+        replace(grain, hops=(replace(hop, table="kipptaf_marts.dim_schools"),)), sql
+    )
+
+
+def _hoisted(monkeypatch):
+    """Make `as_of` read every view from its `WITH` clause, as it does past
+    `INLINE_MAX_CHARS`."""
+    monkeypatch.setattr("cube_validation.timetravel.INLINE_MAX_CHARS", 0)
+
+
+def test_a_view_hop_read_from_a_with_clause_reads_what_the_inline_form_reads(
+    monkeypatch,
+):
+    # The view on the path, dim_enrollments, is read once in a WITH clause.
+    # The path carries that entry as the row SQL defines it, so each table
+    # keeps the row SQL's moment, as the inline form's does.
+    shared = frozenset({"m.enroll_base"})
+    grain = _joined_grain()
+    inline = formula.path_joins(
+        grain, _joined_sides(JOINED_CFG, JOINED, shared).cube_rows_sql
+    )
+    _hoisted(monkeypatch)
+    rows_sql = _joined_sides(JOINED_CFG, JOINED, shared).cube_rows_sql
+
+    joins = formula.path_joins(grain, rows_sql)
+    ctes = formula.path_ctes(joins, rows_sql)
+
+    assert "`__as_of__m__dim_enrollments` AS (" in rows_sql
+    assert list(ctes) == ["__as_of__m__dim_enrollments"]
+    assert "LEFT JOIN `__as_of__m__dim_enrollments` AS `enrollments`" in joins
+    assert _moments(joins + "\n".join(ctes.values())) == _moments(inline)
+    assert _moments(inline)["m.enroll_base"] == {START}
+    # The entry holds the view's SQL the inline form reads in parentheses.
+    body = ctes["__as_of__m__dim_enrollments"].strip()
+    assert f"LEFT JOIN ({body}) AS `enrollments`" in inline
+
+
+def test_cube_side_through_a_view_read_from_a_with_clause(duck, monkeypatch):
+    # The run's Cube SQL passed `INLINE_MAX_CHARS`, so every view on it is
+    # read once from a WITH clause; the check keeps what the inline form keeps.
+    _joined_tables(duck)
+    inline, _ = _joined_cells(duck)
+    _hoisted(monkeypatch)
+
+    run = _joined_run(duck)
+    whole, _ = _joined_cells(duck, keep=False)
+    kept, sql = _joined_cells(duck)
+
+    assert "`__as_of__m__dim_enrollments` AS (" in sql
+    assert whole == run
+    assert kept == inline == {("{}", "X"): pytest.approx(0.75)}
+
+
+def test_cube_side_through_a_view_the_cells_read_from_their_own_with_clause(
+    duck, monkeypatch
+):
+    # The cells join the same view, so their own WITH clause defines its
+    # entry; the path's copy sits beside it under its own name.
+    _joined_tables(duck)
+    ex = _JoinEx(cells_from=f"FROM  m.fct_s  AS `scores`\n{_JOINS}")
+    _hoisted(monkeypatch)
+
+    run = _joined_run(duck, ex=ex)
+    whole, _ = _joined_cells(duck, keep=False, ex=ex)
+    kept, sql = _joined_cells(duck, ex=ex)
+
+    # The cells define the view as the row SQL does, so the path reads their
+    # entry rather than a copy: the query stays under BigQuery's limit.
+    assert "__hop__" not in sql
+    assert whole == run
+    assert kept == {("{}", "X"): pytest.approx(0.75)}
+
+
+def test_path_copies_a_with_entry_the_cells_define_at_another_moment(monkeypatch):
+    # The row SQL reads enroll_base at the build start, the cells at its end:
+    # the path reads its own copy, so it keeps the row SQL's moment.
+    # This checks the rewrite only: BigQuery refuses 1 table at 2 moments,
+    # and `_pinned_cell` repins the cells' tables the dashboard shares, as
+    # the row SQL's are, so the check never sends such a query.
+    _hoisted(monkeypatch)
+    sides = _joined_sides(JOINED_CFG, JOINED, frozenset({"m.enroll_base"}))
+    grain = _joined_grain()
+    ex = _JoinEx(cells_from=f"FROM  m.fct_s  AS `scores`\n{_JOINS}")
+    cells = ex.at(ex.cube_sql(pipeline.cell_query("v", JOINED, {})), BUILD.end).sql
+    joins = formula.path_joins(grain, sides.cube_rows_sql)
+    path = formula.Path(grain, joins, formula.path_ctes(joins, sides.cube_rows_sql))
+
+    sql = formula.rewrite_cube_sql(
+        cells, [grain.table], grain.columns, [False] * 3, keep=False, path=path
+    )
+
+    assert "LEFT JOIN `__hop__as_of__m__dim_enrollments` AS `enrollments`" in sql
+    assert _moments(sql)["m.enroll_base"] == {START, END}
+
+
+def _entry(name, body):
+    """A `WITH` entry as `as_of` writes a hoisted view of dataset `m`."""
+    return f"`__as_of__m__{name}` AS (\n{body}\n)"
+
+
+def _base(table, at):
+    """A dbt view's read of base table `m.<table>`, pinned at `at`."""
+    return (
+        f"select * from `teamster-332318.m.{table}` AS `z` "
+        f"FOR SYSTEM_TIME AS OF TIMESTAMP '{at}'"
+    )
+
+
+# The fact, read by Cube's cells at the build end.
+_FACT_READ = (
+    "select * from `teamster-332318.m.fct` AS `f` "
+    f"FOR SYSTEM_TIME AS OF TIMESTAMP '{END}'"
+)
+_A_READS_B = "select * from `__as_of__m__b` x"
+
+
+def _chained_path(b_body):
+    """A path whose one hop, view a, reads view b, which reads `b_body`, both
+    hoisted into the row SQL's WITH clause."""
+    hop = formula.Hop("a", "m.a", "LEFT JOIN", "`a`.k = `f`.k")
+    grain = formula.Grain("m.fct", "f", (("a", "k"),), (hop,))
+    rows = (
+        f"WITH {_entry('b', b_body)},\n{_entry('a', _A_READS_B)}\n{_FACT_READ} "
+        f"LEFT JOIN `__as_of__m__a` AS `a` ON {hop.on}"
+    )
+    joins = formula.path_joins(grain, rows)
+    return grain, formula.Path(grain, joins, formula.path_ctes(joins, rows))
+
+
+def _rewrite_through(path, grain, b_body):
+    """The cells, which define a as the row SQL does and b as `b_body`, read
+    through `path`."""
+    cells = f"WITH {_entry('b', b_body)},\n{_entry('a', _A_READS_B)}\n{_FACT_READ}"
+    return formula.rewrite_cube_sql(
+        cells, [grain.table], grain.columns, [False], keep=False, path=path
+    )
+
+
+def test_path_entries_are_ordered_after_the_entries_they_read():
+    _, path = _chained_path(_base("bb", START))
+
+    assert list(path.ctes) == ["__as_of__m__b", "__as_of__m__a"]
+
+
+def test_path_copies_an_entry_whose_read_entry_the_cells_define_otherwise():
+    # The cells define a exactly as the row SQL does, but b at the build end:
+    # a shared would read the cells' b, so a is copied too, reading b's copy.
+    grain, path = _chained_path(_base("bb", START))
+
+    sql = _rewrite_through(path, grain, _base("bb", END))
+
+    assert "LEFT JOIN `__hop__as_of__m__a` AS `a`" in sql
+    assert "`__hop__as_of__m__b` AS (" in sql
+    assert "`__hop__as_of__m__a` AS (\nselect * from `__hop__as_of__m__b` x" in sql
+    # Each copy comes before the cells' own entries, after the copy it reads.
+    assert (
+        sql.index("`__hop__as_of__m__b` AS (")
+        < sql.index("`__hop__as_of__m__a` AS (")
+        < sql.index("`__as_of__m__b` AS (")
+    )
+    assert _moments(sql)["m.bb"] == {START, END}
+
+
+def test_path_copies_an_entry_that_reads_the_filtered_fact():
+    # b reads the fact, which the rewrite filters in the cells' own b: the
+    # path copies b, and a with it, so it reads the fact whole, as the
+    # inline form's view SQL does.
+    grain, path = _chained_path(_base("fct", END))
+
+    sql = _rewrite_through(path, grain, _base("fct", END))
+
+    assert "LEFT JOIN `__hop__as_of__m__a` AS `a`" in sql
+    assert "`__hop__as_of__m__a` AS (\nselect * from `__hop__as_of__m__b` x" in sql
+    assert f"`__hop__as_of__m__b` AS (\n{_base('fct', END)}\n)" in sql
+
+
+def test_path_copies_the_entries_a_copy_reads_even_when_the_cells_share_them():
+    # The cells never join a, so a is copied; its copy goes ahead of the
+    # cells' entries, where their b is not yet defined, so b is copied too.
+    grain, path = _chained_path(_base("bb", START))
+    cells = f"WITH {_entry('b', _base('bb', START))}\n{_FACT_READ}"
+
+    sql = formula.rewrite_cube_sql(
+        cells, [grain.table], grain.columns, [False], keep=False, path=path
+    )
+
+    assert "`__hop__as_of__m__a` AS (\nselect * from `__hop__as_of__m__b` x" in sql
+    assert sql.index("`__hop__as_of__m__b` AS (") < sql.index("`__as_of__m__b` AS (")
+
+
+def test_path_entries_are_defined_before_a_fact_read_in_an_earlier_entry():
+    # The cells read the fact only inside entry x, ahead of a and b, so the
+    # path's joins land inside x: every entry they name must come before it.
+    grain, path = _chained_path(_base("bb", START))
+    fact_in_x = (
+        "select * from `teamster-332318.m.fct` AS `f` "
+        f"FOR SYSTEM_TIME AS OF TIMESTAMP '{END}'"
+    )
+    cells = (
+        f"WITH {_entry('x', fact_in_x)},\n{_entry('b', _base('bb', START))},\n"
+        f"{_entry('a', _A_READS_B)}\nselect * from `__as_of__m__x` AS `f`"
+    )
+
+    sql = formula.rewrite_cube_sql(
+        cells, [grain.table], grain.columns, [False], keep=False, path=path
+    )
+
+    names = set(re.findall(r"`((?:__hop)?__as_of__\w+)`", sql))
+    for name in names:
+        defined = sql.index(f"`{name}` AS (")
+        reads = [
+            m.start()
+            for m in re.finditer(re.escape(f"`{name}`"), sql)
+            if m.start() != defined
+        ]
+        assert all(defined < r for r in reads), name
+
+
+def test_path_shares_every_entry_the_cells_define_alike():
+    grain, path = _chained_path(_base("bb", START))
+
+    sql = _rewrite_through(path, grain, _base("bb", START))
+
+    assert "__hop__" not in sql
+    assert "LEFT JOIN `__as_of__m__a` AS `a`" in sql
+
+
+def test_fanout_through_a_view_read_from_a_with_clause(duck, monkeypatch):
+    _joined_tables(duck)
+    _hoisted(monkeypatch)
+    sides = _joined_sides(JOINED_CFG, JOINED, frozenset())
+    ex = _JoinEx()
+    cells = [ex.at(ex.cube_sql(pipeline.cell_query("v", JOINED, {})), BUILD.end).sql]
+
+    rows = duck.rows(formula.fanout_sql(cells, _joined_grain(), sides.cube_rows_sql))
+
+    assert rows == [{"__joined": 5, "__fact": 5}]
 
 
 def test_run_job_falls_back_when_its_warehouse_fails_outside_bigquery(capsys):

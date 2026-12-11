@@ -39,8 +39,6 @@ cubes:
         sql: student_day_key
         type: string
         primary_key: true
-        meta:
-          contains_pii: true
 
       - name: is_in_session_day
         description: >-
@@ -52,8 +50,16 @@ cubes:
         sql: is_in_session_day
         type: boolean
         public: true
-        meta:
-          contains_pii: true
+
+      - name: is_enrolled
+        description: >-
+          Whether the student was enrolled at this school on this day. False on
+          the rows after the student's exit, which carry no attendance and a
+          membership_value of zero. Filter this to true on any count of rows or
+          students that should cover enrolled days only.
+        sql: is_enrolled
+        type: boolean
+        public: true
 
       - name: attendance_date
         description: >-
@@ -71,8 +77,6 @@ cubes:
         sql: CAST({CUBE}.date_key AS TIMESTAMP)
         type: time
         public: true
-        meta:
-          contains_pii: true
 
       - name: attendance_code
         description:
@@ -80,8 +84,6 @@ cubes:
         sql: attendance_code
         type: string
         public: true
-        meta:
-          contains_pii: true
 
       - name: attendance_category
         description: >-
@@ -93,8 +95,6 @@ cubes:
         sql: attendance_category
         type: string
         public: true
-        meta:
-          contains_pii: true
 
       - name: attendance_value
         description: >-
@@ -106,8 +106,6 @@ cubes:
         sql: attendance_value
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: membership_value
         description: >-
@@ -118,8 +116,6 @@ cubes:
         sql: membership_value
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: present_weight
         description: >-
@@ -128,8 +124,6 @@ cubes:
         sql: present_weight
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: is_absent
         description:
@@ -137,8 +131,6 @@ cubes:
         sql: is_absent
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: is_tardy
         description:
@@ -146,8 +138,6 @@ cubes:
         sql: is_tardy
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: is_ontime
         description: >-
@@ -157,8 +147,6 @@ cubes:
         sql: is_ontime
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: is_oss
         description: >-
@@ -167,8 +155,6 @@ cubes:
         sql: is_oss
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: is_iss
         description: >-
@@ -177,8 +163,6 @@ cubes:
         sql: is_iss
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: is_suspended
         description: >-
@@ -187,8 +171,6 @@ cubes:
         sql: is_suspended
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: is_truant
         description: >-
@@ -209,8 +191,6 @@ cubes:
         sql: is_truant
         type: boolean
         public: true
-        meta:
-          contains_pii: true
 
       - name: n_membership_days_ytd
         description: >-
@@ -223,8 +203,6 @@ cubes:
         sql: n_membership_days_ytd
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: n_present_days_ytd
         description: >-
@@ -237,8 +215,6 @@ cubes:
         sql: n_present_days_ytd
         type: number
         public: true
-        meta:
-          contains_pii: true
 
       - name: n_absent_days_rolling_90
         description: >-
@@ -248,7 +224,8 @@ cubes:
           record, not calendar days, so it differs from a count over the 90
           calendar days before a date; a day on the record with no recorded
           attendance still takes one of the 91 places. Accumulates per student
-          per year and does not reset when the student changes schools.
+          per year and does not reset when the student changes schools. Null
+          after exit.
 
           Carried across break days and gated on n_membership_days_ytd exactly
           like is_truant, so the count and the flag resolve on the same rows.
@@ -257,7 +234,6 @@ cubes:
         type: number
         public: true
         meta:
-          contains_pii: true
           ai_context: >-
             A per-student value: group by student and pin attendance_date to
             read each student's count as of that date. Never sum it across
@@ -279,8 +255,6 @@ cubes:
         sql: ada_tier
         type: string
         public: true
-        meta:
-          contains_pii: true
 
       - name: is_chronically_absent
         description: >-
@@ -291,15 +265,14 @@ cubes:
         sql: is_chronically_absent
         type: boolean
         public: true
-        meta:
-          contains_pii: true
 
     measures:
       - name: count_students
         description: >-
-          Distinct students enrolled in the queried slice, by entry and exit
-          dates, whether or not their attendance has been recorded. This is the
-          enrollment headcount.
+          Distinct students enrolled on the days in the queried slice, by entry
+          and exit dates, whether or not their attendance has been recorded.
+          Counts only days the student was enrolled, never the rows after exit.
+          This is the enrollment headcount.
 
           Leave the date open for an ever-enrolled count over a range; pin
           attendance_date to a single date for a point-in-time headcount as of
@@ -315,8 +288,8 @@ cubes:
         sql: "{student_school_enrollments.student_key}"
         type: count_distinct
         public: true
-        meta:
-          contains_pii: false
+        filters:
+          - sql: "{CUBE}.is_enrolled"
 
       - name: count_students_measured
         description: >-
@@ -332,8 +305,6 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.n_membership_days_ytd > 0"
-        meta:
-          contains_pii: false
 
       # Numerator and denominator must span the SAME set of days, or days
       # present in one and absent from the other silently become absences.
@@ -358,8 +329,6 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.membership_value = 1"
-        meta:
-          contains_pii: false
 
       - name: sum_membership_value
         description: >-
@@ -370,8 +339,6 @@ cubes:
         sql: membership_value
         type: sum
         public: true
-        meta:
-          contains_pii: false
 
       - name: count_membership_days
         description: >-
@@ -385,8 +352,6 @@ cubes:
         filters:
           - sql: "{CUBE}.membership_value = 1"
           - sql: "{CUBE}.attendance_value IS NOT NULL"
-        meta:
-          contains_pii: false
 
       - name: avg_daily_attendance
         description: >-
@@ -399,8 +364,6 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       # Same numerator/denominator symmetry as ADA: a tardy code recorded on a
       # day with no attendance value is excluded here, because
@@ -420,8 +383,6 @@ cubes:
         filters:
           - sql: "{CUBE}.membership_value = 1"
           - sql: "{CUBE}.attendance_value IS NOT NULL"
-        meta:
-          contains_pii: false
 
       - name: count_present_days
         description: >-
@@ -435,8 +396,6 @@ cubes:
         filters:
           - sql: "{CUBE}.membership_value = 1"
           - sql: "{CUBE}.is_absent = 0"
-        meta:
-          contains_pii: false
 
       - name: pct_tardy
         description: >-
@@ -455,8 +414,6 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       - name: pct_ontime
         description: >-
@@ -477,8 +434,6 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       - name: count_absent_days
         description: >-
@@ -491,8 +446,6 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.membership_value > 0"
-        meta:
-          contains_pii: false
 
       # The fallback keys on is_tardy being null, never on region, so Miami
       # tardies count here with no edit once the fact carries them.
@@ -509,8 +462,6 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.membership_value > 0"
-        meta:
-          contains_pii: false
 
       # TODO(#4927): Miami tardy codes score here once the fact carries them.
       - name: attendance_points
@@ -530,8 +481,6 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.membership_value > 0"
-        meta:
-          contains_pii: false
 
       # TODO(#4927): drop the Miami sentence from both descriptions once the
       # fact carries Miami suspension codes.
@@ -545,8 +494,6 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.membership_value > 0"
-        meta:
-          contains_pii: false
 
       - name: count_oss_days
         description: >-
@@ -559,8 +506,6 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.membership_value > 0"
-        meta:
-          contains_pii: false
 
       # 0.105 is 1 - 0.895: the target is 89.5%, the lowest ADA that rounds to
       # 90%. Matches the Attendance Dashboard's Days to 90% calc.
@@ -574,7 +519,6 @@ cubes:
         type: number
         public: true
         meta:
-          contains_pii: false
           ai_context: >-
             Answers per student: group by student over the academic year to
             date. Summed over a school it is the school's days to 90%, not a
@@ -605,8 +549,6 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.is_chronically_absent"
-        meta:
-          contains_pii: false
 
       - name: pct_chronically_absent
         description: >-
@@ -624,8 +566,6 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       - name: count_truants
         description: >-
@@ -642,8 +582,6 @@ cubes:
         public: true
         filters:
           - sql: "{CUBE}.is_truant"
-        meta:
-          contains_pii: false
 
       - name: pct_truant
         description: >-
@@ -658,5 +596,3 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false

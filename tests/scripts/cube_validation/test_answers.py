@@ -12,6 +12,7 @@ from cube_validation.answers import (
     AnswerError,
     HandCheck,
     _covers,
+    answered,
     approved_decisions,
     cell_causes,
     example_cell,
@@ -19,6 +20,8 @@ from cube_validation.answers import (
     note_refusal,
     parse_answers,
     questions_json,
+    replaced,
+    written_line,
 )
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
@@ -723,6 +726,13 @@ SORTED = {
     ]
 }  # fmt: skip
 FPS = {"ada": {"cube": "c1", "dashboard": "d1"}}
+FORMULAS = {"ada": {"kinds": "all_rows_matched", "measure": "m1", "sheet": "s1"}}
+FORMULA_ENTRY = {
+    "id": "f",
+    "call": "domain_owner",
+    "reason": "r",
+    "item": "ada:formula",
+}
 
 
 def test_approved_decisions_take_the_stub_and_the_run_fingerprints():
@@ -733,43 +743,29 @@ def test_approved_decisions_take_the_stub_and_the_run_fingerprints():
          "item": "ada:formula"},
     ]  # fmt: skip
 
-    team, formula = approved_decisions(approved, SORTED, FPS)
+    team, formula = approved_decisions(approved, SORTED, FPS, formulas=FORMULAS)
 
     assert team == {"id": "team", "missing_cut": "Team", "call": "deliberate",
                     "reason": "r2"}  # fmt: skip
     assert formula == {"id": "formula", "comparison": "ada", "formula": True,
                        "call": "domain_owner", "reason": "r3",
-                       "fingerprints": FPS["ada"]}  # fmt: skip
+                       "fingerprints": FORMULAS["ada"]}  # fmt: skip
 
 
-def test_a_formula_decision_records_the_cells_the_check_filed():
-    entry = {"id": "f", "call": "domain_owner", "reason": "r", "item": "ada:formula"}
+def test_a_formula_decision_records_its_kind_and_formulas_and_no_sql():
+    (f,) = approved_decisions([FORMULA_ENTRY], SORTED, FPS, formulas=FORMULAS)
 
-    (filed,) = approved_decisions([entry], SORTED, FPS, formula_cells={"ada": 3})
-    (none,) = approved_decisions([entry], SORTED, FPS, formula_cells={"ada": 0})
-
-    assert filed["fingerprints"] == {**FPS["ada"], "matched_only": "3"}
-    # None filed reads as 0 with the key left out, as before the count existed.
-    assert none["fingerprints"] == FPS["ada"]
+    assert f == {"id": "f", "comparison": "ada", "formula": True,
+                 "call": "domain_owner", "reason": "r",
+                 "fingerprints": FORMULAS["ada"]}  # fmt: skip
 
 
-def test_a_formula_decision_records_which_cells_it_covers():
-    entry = {"id": "f", "call": "domain_owner", "reason": "r", "item": "ada:formula"}
-    digest = "ab" * 32
-
-    (f,) = approved_decisions(
-        [entry], SORTED, FPS, formula_cells={"ada": 3},
-        formula_hashes={"ada": digest, "other": "cd" * 32},
-    )  # fmt: skip
-    (team,) = approved_decisions(
-        [{"id": "t", "call": "deliberate", "reason": "r", "item": "cut:Team"}],
-        SORTED, FPS, formula_hashes={"ada": digest},
-    )  # fmt: skip
-
-    assert f["fingerprints"] == {
-        **FPS["ada"], "matched_only": "3", "formula_cells": digest,
-    }  # fmt: skip
-    assert "fingerprints" not in team
+def test_a_formula_decision_from_a_result_with_no_measure_fingerprint_refuses():
+    with pytest.raises(
+        AnswerError,
+        match="'ada' records no formula for the measure; run `compare --comparison ada`",
+    ):
+        approved_decisions([FORMULA_ENTRY], SORTED, FPS, formulas={"ada": {}})
 
 
 def test_a_cell_set_takes_no_decision():
@@ -967,7 +963,7 @@ def test_an_explained_group_becomes_a_decision_on_its_cause():
         "cause": {"side": "cube", "label": "score dated after week <n>"},
         "call": "domain_owner",
         "reason": "r",
-        "fingerprints": {"cube": "c1", "dashboard": "d1", "explanation": "p1"},
+        "fingerprints": {"explanation": "p1"},
     }
     assert "20250701" not in json.dumps(decision)
 
@@ -1003,11 +999,7 @@ def test_a_cause_decision_on_a_changed_explanation_is_re_approved():
 
     assert (decision["id"], decision["call"], decision["reason"]) == (
         "no-section", "fix_cube", "fresh")  # fmt: skip
-    assert decision["fingerprints"] == {
-        "cube": "c1",
-        "dashboard": "d1",
-        "explanation": "p1",
-    }
+    assert decision["fingerprints"] == {"explanation": "p1"}
 
 
 def test_an_answered_cause_decision_holds_on_an_edit_that_left_its_rows_alone():
@@ -1080,12 +1072,6 @@ def test_a_split_group_is_decided_only_once_every_cause_is():
     "existing, entry, match",
     [
         (_existing(call="fix_cube", task="#1"), {}, "decided fix_cube"),
-        (
-            _existing(explanation="old", answer="fix_cube"),
-            {},
-            "answered.*explanation changed",
-        ),
-        (_existing(cube="old", answer="deliberate"), {}, "answered.*SQL changed"),
         (_existing(id="taken", label="other"), {"id": "taken"}, "already has"),
     ],
 )  # fmt: skip
@@ -1389,6 +1375,176 @@ def test_a_split_group_shows_only_each_causes_own_rows():
 
 # --- reproducing a cause ---------------------------------------------------------------
 
+STALE_ITEM = _cause_item("k2", _cause_entry(NO_SECTION))
+
+
+def test_an_answered_cause_decision_is_re_approved_in_place():
+    answered = _existing(call="fix_dashboard", explanation="old", task="#12",
+                         answer="fix_dashboard")  # fmt: skip
+
+    (d,) = approved_decisions(
+        [_ok("new", "k2", call="deliberate", reason="fresh")],
+        {"items": [STALE_ITEM]}, CAUSE_FPS, existing=[answered],
+    )  # fmt: skip
+
+    # The analyst's call now: neither the owner's answer nor its task stays.
+    assert d == {"id": "no-section", "comparison": "enrollment",
+                 "cause": {"side": "cube", "label": NO_SECTION},
+                 "call": "deliberate", "reason": "fresh",
+                 "fingerprints": {"explanation": "p1"}}  # fmt: skip
+    assert written_line(d, [answered], {}) == (
+        "re-approved no-section (deliberate); it held the owner's answer (fix_dashboard)"
+    )
+
+
+def test_an_entry_relaying_the_owner_s_call_writes_answer():
+    entry = {**_ok("new", "k2", call="deliberate", reason="fresh"), "owner": True}
+
+    (again,) = approved_decisions(
+        [entry], {"items": [STALE_ITEM]}, CAUSE_FPS,
+        existing=[_existing(explanation="old")],
+    )  # fmt: skip
+    (first,) = approved_decisions([entry], {"items": [STALE_ITEM]}, CAUSE_FPS)
+
+    assert again["answer"] == first["answer"] == "deliberate"
+    assert list(again)[-2:] == ["answer", "fingerprints"]
+    for bad in ({**entry, "call": "domain_owner"}, {**entry, "owner": "yes"},
+                {"id": "t", "call": "deliberate", "reason": "r", "item": "cut:Team",
+                 "owner": True}):  # fmt: skip
+        with pytest.raises(AnswerError, match="owner"):
+            approved_decisions([bad], {"items": [STALE_ITEM, *SORTED["items"]]},
+                               {**CAUSE_FPS, **FPS})  # fmt: skip
+
+
+def test_a_domain_owner_re_approval_takes_the_entry_s_id():
+    stale = _existing(call="deliberate", explanation="old", answer="deliberate")
+
+    (d,) = approved_decisions(
+        [_ok("ask-again", "k2")], {"items": [STALE_ITEM]}, CAUSE_FPS, existing=[stale]
+    )
+
+    assert (d["id"], d["call"]) == ("ask-again", "domain_owner") and "answer" not in d
+    assert replaced([d], [stale]) == {"ask-again": "no-section"}
+    assert written_line(d, [stale], {"ask-again": "no-section"}) == (
+        "re-approved no-section as ask-again (domain_owner); "
+        "it held the owner's answer (deliberate)"
+    )
+    with pytest.raises(AnswerError, match="pick a new id"):
+        approved_decisions(
+            [_ok("no-section", "k2")], {"items": [STALE_ITEM]}, CAUSE_FPS,
+            existing=[stale],
+        )  # fmt: skip
+
+
+def test_an_owner_entry_re_approves_a_holding_cause_decision_in_place():
+    held = _existing(task="#3")
+    entry = {**_ok("new", "k2", call="deliberate", reason="fine as is"), "owner": True}
+
+    (d,) = approved_decisions(
+        [entry], {"items": [STALE_ITEM]}, CAUSE_FPS, existing=[held]
+    )
+
+    assert d == {"id": "no-section", "comparison": "enrollment",
+                 "cause": {"side": "cube", "label": NO_SECTION},
+                 "call": "deliberate", "reason": "fine as is",
+                 "answer": "deliberate", "fingerprints": {"explanation": "p1"}}  # fmt: skip
+    assert replaced([d], [held]) == {}
+    assert written_line(d, [held], {}) == "re-approved no-section (deliberate)"
+
+
+def test_an_owner_entry_on_a_holding_decision_of_its_own_call_writes_answer():
+    held = _existing(call="fix_cube", task="#3")
+    entry = {**_ok("new", "k2", call="fix_cube", reason="the owner agrees"),
+             "task": "#3", "owner": True}  # fmt: skip
+
+    (d,) = approved_decisions(
+        [entry], {"items": [STALE_ITEM]}, CAUSE_FPS, existing=[held]
+    )
+
+    assert (d["id"], d["call"], d["answer"]) == ("no-section", "fix_cube", "fix_cube")
+
+
+def test_two_entries_on_one_cause_give_one_result_in_either_order():
+    items = [_cause_item(k, _cause_entry(NO_SECTION)) for k in ("k2", "k3")]
+    owner = {**_ok("a", "k2", call="deliberate", reason="the owner's"), "owner": True}
+    plain = _ok("b", "k3", call="deliberate", reason="the analyst's")
+
+    for existing in ([], [_existing()], [_existing(explanation="old")]):
+        first, second = (
+            approved_decisions(order, {"items": items}, CAUSE_FPS, existing=existing)
+            for order in ([owner, plain], [plain, owner])
+        )
+        assert first == second
+        assert [(d["reason"], d["answer"]) for d in first] == [
+            ("the owner's", "deliberate")
+        ]
+
+
+def test_a_formula_decision_is_re_approved_under_its_own_id():
+    old = Decision("f-old", "ada", "domain_owner", "which?", formula=True,
+                   fingerprints={**FPS["ada"], "formula_cells": "ab" * 32,
+                                 "matched_only": "2"})  # fmt: skip
+    entry = {"id": "ignored", "call": "fix_dashboard", "reason": "Cube is right",
+             "task": "#7", "item": "ada:formula", "owner": True}  # fmt: skip
+
+    (d,) = approved_decisions([entry], SORTED, FPS, existing=[old], formulas=FORMULAS)
+    (asked,) = approved_decisions(
+        [{**FORMULA_ENTRY, "id": "f-new"}], SORTED, FPS, existing=[old],
+        formulas=FORMULAS,
+    )  # fmt: skip
+
+    # The new fingerprints, and none of the old-rule keys.
+    assert d == {"id": "f-old", "comparison": "ada", "formula": True,
+                 "call": "fix_dashboard", "reason": "Cube is right", "task": "#7",
+                 "answer": "fix_dashboard", "fingerprints": FORMULAS["ada"]}  # fmt: skip
+    assert asked["id"] == "f-new" and replaced([asked], [old]) == {"f-new": "f-old"}
+    assert written_line(d, [old], {}) == "re-approved f-old (fix_dashboard)"
+
+
+HELD_FORMULA = Decision(
+    "f-held", "ada", "domain_owner", "which?", formula=True,
+    fingerprints={**FORMULAS["ada"], "kinds": "all_rows_matched,not_all_rows_matched"},
+)  # fmt: skip
+OWNER_FORMULA = {"id": "ignored", "call": "fix_dashboard", "reason": "Cube is right",
+                 "task": "#7", "item": "ada:formula", "owner": True}  # fmt: skip
+NO_FORMULA_ITEM = {"items": [i for i in SORTED["items"] if i["id"] != "ada:formula"]}
+
+
+def test_an_owner_entry_re_approves_a_holding_formula_decision_in_place():
+    (d,) = approved_decisions(
+        [OWNER_FORMULA], SORTED, FPS, existing=[HELD_FORMULA], formulas=FORMULAS,
+        held={"ada"},
+    )  # fmt: skip
+
+    assert d == {"id": "f-held", "comparison": "ada", "formula": True,
+                 "call": "fix_dashboard", "reason": "Cube is right", "task": "#7",
+                 "answer": "fix_dashboard", "fingerprints": FORMULAS["ada"]}  # fmt: skip
+
+
+def test_an_entry_without_owner_on_a_holding_formula_decision_refuses():
+    plain = {**FORMULA_ENTRY, "call": "deliberate"}
+
+    for loaded in (SORTED, NO_FORMULA_ITEM):
+        with pytest.raises(AnswerError, match="already decided by 'f-held'") as refused:
+            approved_decisions([plain], loaded, FPS, existing=[HELD_FORMULA],
+                               formulas=FORMULAS, held={"ada"})  # fmt: skip
+        assert "compare" not in str(refused.value)
+
+
+def test_an_owner_entry_on_a_holding_formula_decision_needs_no_sort_item():
+    (d,) = approved_decisions(
+        [OWNER_FORMULA], NO_FORMULA_ITEM, FPS, existing=[HELD_FORMULA],
+        formulas=FORMULAS, held={"ada"},
+    )  # fmt: skip
+
+    assert (d["id"], d["call"], d["answer"]) == ("f-held", "fix_dashboard",
+                                                 "fix_dashboard")  # fmt: skip
+    # No formula decision on the comparison: the item must be listed.
+    with pytest.raises(AnswerError, match="the sort lists no item 'ada:formula'"):
+        approved_decisions([OWNER_FORMULA], NO_FORMULA_ITEM, FPS,
+                           formulas=FORMULAS, held={"ada"})  # fmt: skip
+
+
 from dataclasses import replace as _replace  # noqa: E402
 
 from cube_validation import explain as explain_mod  # noqa: E402
@@ -1511,6 +1667,38 @@ def test_a_cause_with_no_reproduce_block_says_so(tmp_path):
     assert block["queries"] == [] and block["cube"] == []
     text = "\n".join(_reproduce_lines("Q2", block))
     assert f"- Cause `C1` in `{path}` (no count query yet)" in text
+
+
+def test_a_cause_on_2_files_of_one_view_shows_only_the_chosen_file_s_example(
+    monkeypatch,
+):
+    ask = _ask(())
+    cause = sort_mod.cause_key("dashboard", "the sheet drops WPP")
+    # Every differing cell holds 30 of the cause's students.
+    monkeypatch.setattr(
+        "cube_validation.answers.cell_causes",
+        lambda run, cfg, cid, items, recorded: [
+            (c, {cause: 30}) for c in run.diff_cells
+        ],
+    )
+    camden = [["regions_region_name", "Camden"], ["grade_level", "7"]]
+    # Same view, same comparison id; file_b's cell has the wider gap, so the
+    # question's one example is file_b's.
+    near = dataclasses.replace(_run([_cell("a", 10, 12)]), key="file_a")
+    far = dataclasses.replace(_run([_cell("b", 10, 20, dims=camden)]), key="file_b")
+    configs = [dataclasses.replace(_cause_cfg(), key=k) for k in ("file_a", "file_b")]
+
+    (question,) = questions_json(
+        [near, far], configs, {}, {}, START, {"file_a": [ask], "file_b": [ask]}
+    )
+
+    (check,) = question["hand_checks"]
+    assert check["view"] == "enrollment" and check["cube"] == "20"
+    (example,) = question["reproduce"]["cube"]
+    # The owner's JSON keeps its fields: no file key is added.
+    assert set(example) == {"view", "comparison", "query"}
+    assert {"member": "enrollment.regions_region_name", "operator": "equals",
+            "values": ["Camden"]} in example["query"]["filters"]  # fmt: skip
 
 
 def test_an_explanation_source_links_the_branch_and_never_the_remote_s_credentials(
@@ -1680,3 +1868,16 @@ def test_a_question_reads_its_comparison_s_own_moment():
     assert questions[0]["moment"]["job_id"] == "j0"
     assert questions[0]["expires"] == (earlier.start + timedelta(days=7)).isoformat()
     assert check.expires == earlier.start + timedelta(days=7)
+
+
+def test_an_owner_s_answer_marks_a_cause_or_formula_decision():
+    formula = {"id": "f", "comparison": "ada", "formula": True, "call": "domain_owner",
+               "reason": "which?", "fingerprints": FORMULAS["ada"]}  # fmt: skip
+    gap = {"id": "g", "missing_cut": "Team", "call": "domain_owner", "reason": "?"}
+
+    assert answered(formula, "fix_dashboard", "Cube is right", "#7") == {
+        **formula, "call": "fix_dashboard", "reason": "Cube is right", "task": "#7",
+        "answer": "fix_dashboard"}  # fmt: skip
+    assert answered(gap, "deliberate", "fine", "") == {
+        **gap, "call": "deliberate", "reason": "fine"}  # fmt: skip
+    assert formula["call"] == "domain_owner"

@@ -74,8 +74,8 @@ models:
         description: >
           Cohort the expectation applies to -- Below Benchmark or Well Below
           Benchmark. Written with the full benchmark-level names so it matches
-          int_amplify__all_assessments.measure_standard_level and the enrollment
-          extract's composite columns without a mapping step.
+          int_assessments__dibels_all_assessments.measure_standard_level and the
+          enrollment extract's composite columns without a mapping step.
 
           This is the column that makes the range by-levels, and it is what a
           consumer must match a student on. It is part of the key, so a round

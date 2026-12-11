@@ -1,0 +1,414 @@
+models:
+  - name: int_assessments__goals
+    description: >-
+      Every assessment goal, as 1 row per scope and the grain its goal sheet
+      sets it at. state rows are the academic goals sheet's goals for a state
+      test, matched on the state test code. internal rows are the same sheet's
+      goals for an internal assessment subject, 1 row per module type, with the
+      DDI module goal rule applied. A goal the sheet sets for every grade covers
+      grades 9 to 12 only, unless the sheet sets that grade's goal itself; at a
+      school with no high school grades it matches no score. dibels rows are the
+      DIBELS Benchmark goals sheet's counts of students needed At or Above
+      Benchmark, for a school and its region. Region values repeat on every
+      school row in the region.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - goal_scope
+              - academic_year
+              - school_id
+              - state_assessment_code
+              - grade_level
+              - illuminate_subject_area
+              - module_type
+              - administration_period
+          config:
+            severity: error
+    columns:
+      - name: goal_scope
+        description: >-
+          Which results the goal is for. state for a state test, internal for an
+          internal assessment, dibels for a DIBELS Benchmark administration.
+      - name: academic_year
+        description: Academic year the goal applies to.
+      - name: school_id
+        description: School number of the school the goal is for.
+      - name: location_key
+        description: >-
+          The goal's school in the locations sheet. Set on dibels rows only.
+      - name: code_location
+        description: >-
+          District code location of the goal's school. Set on dibels rows only.
+      - name: region
+        description: Region of the goal's school.
+      - name: grade_level
+        description: Grade level (0 is kindergarten) the goal is for.
+      - name: illuminate_subject_area
+        description: >-
+          Internal assessment subject the goal is for. Null on dibels rows.
+      - name: state_assessment_code
+        description: >-
+          State test code the goal row carries on the academic goals sheet. Null
+          on dibels rows and on sheet rows with no state test.
+      - name: module_type
+        description: >-
+          Internal assessment module type the goal is for, null for a module
+          with no type. Set on internal rows only.
+      - name: administration_period
+        description: >-
+          DIBELS Benchmark window, BOY, MOY or EOY. Set on dibels rows only.
+      - name: grade_goal
+        description: Target percent proficient for this grade level.
+      - name: school_goal
+        description: Target percent proficient for this school.
+      - name: region_goal
+        description: Target percent proficient for this region.
+      - name: organization_goal
+        description: Organization-wide target percent proficient.
+      - name: grade_band_goal
+        description: Target percent proficient for this grade band (ES, MS, HS).
+      - name: assessment_band_goal
+        description: Target percent proficient for this assessment band.
+      - name: quarterly_assessment_goal
+        description: >-
+          Target mastery rate on quarterly assessment (QA), Constructed Response
+          Questions (CRQ) and MQQ modules for this grade and subject.
+      - name: grade_goal_differentiated
+        description: >-
+          Grade-level goal adjusted by the DDI goal rule for the module type:
+          the rule's fixed goal; otherwise, on QA, CRQ and MQQ modules, the
+          quarterly assessment goal; otherwise the grade goal plus the rule's
+          offset. A module type no rule covers uses the grade goal. internal
+          rows only.
+      - name: school_goal_differentiated
+        description: >-
+          School-level goal adjusted by the DDI goal rule for the module type,
+          by the same rule as grade_goal_differentiated. internal rows only.
+      - name: region_goal_differentiated
+        description: >-
+          Region-level goal adjusted by the DDI goal rule for the module type,
+          by the same rule as grade_goal_differentiated. internal rows only.
+      - name: school_students_needed_count
+        description: >-
+          Students the school's goal needs scoring At or Above Benchmark. dibels
+          rows only.
+      - name: school_students_needed_count_iep
+        description: >-
+          Students with an IEP the school's goal needs scoring At or Above
+          Benchmark. dibels rows only.
+      - name: school_students_needed_count_mll
+        description: >-
+          Multilingual learners the school's goal needs scoring At or Above
+          Benchmark. dibels rows only.
+      - name: region_students_needed_count
+        description: >-
+          Students the region's goal needs scoring At or Above Benchmark, the
+          same on every school row in the region. Null when the sheet's school
+          rows disagree. dibels rows only.
+      - name: region_students_needed_count_iep
+        description: >-
+          Students with an IEP the region's goal needs scoring At or Above
+          Benchmark, the same on every school row in the region. Null when the
+          sheet's school rows disagree. dibels rows only.
+      - name: region_students_needed_count_mll
+        description: >-
+          Multilingual learners the region's goal needs scoring At or Above
+          Benchmark, the same on every school row in the region. Null when the
+          sheet's school rows disagree. dibels rows only.
+
+unit_tests:
+  - name: unit_int_assessments__goals_applies_module_rule
+    description: >-
+      1 sheet row with a subject and a state test code gives 1 state row and 1
+      internal row per module type. CRQ takes its rule's fixed goal over the
+      quarterly goal, QA takes the quarterly goal, CMA adds its subject rule's
+      offset, and a module with no type keeps the raw goals.
+    model: int_assessments__goals
+    given:
+      - input: ref("int_assessments__academic_goals")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            101 as school_id,
+            5 as grade_level,
+            'MAT05' as state_assessment_code,
+            'Math' as illuminate_subject_area,
+            0.5 as grade_goal,
+            0.25 as school_goal,
+            0.75 as region_goal,
+            cast(null as float64) as organization_goal,
+            cast(null as float64) as grade_band_goal,
+            cast(null as float64) as assessment_band_goal,
+            0.875 as qa_goal,
+            'MS' as school_level,
+            'Newark' as region
+      - input: ref("int_assessments__module_goal_rules")
+        format: sql
+        rows: |
+          select
+            'Newark' as region,
+            'CMA' as module_type,
+            3 as grade_min,
+            8 as grade_max,
+            cast(null as float64) as goal,
+            0.125 as goal_offset,
+            'Math' as illuminate_subject_area
+          union all
+          select 'Newark', 'CRQ', 3, 8, 0.9, null, null
+      - input: ref("int_assessments__assessments_members")
+        format: sql
+        rows: |
+          select 'QA' as module_type
+          union all select 'CMA'
+          union all select 'CRQ'
+          union all select cast(null as string)
+      - input: ref("stg_google_sheets__dibels_bm_goals")
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as academic_year,
+            cast(null as string) as region,
+            cast(null as string) as school,
+            cast(null as int64) as assessment_grade_int,
+            cast(null as string) as period,
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected,
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll
+          from unnest([1]) where false
+      - input: ref("int_google_sheets__dibels_bm_goals_region_rollup")
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as academic_year,
+            cast(null as string) as region,
+            cast(null as int64) as grade_level,
+            cast(null as string) as administration_period,
+            cast(null as int64) as region_all,
+            cast(null as int64) as region_iep,
+            cast(null as int64) as region_mll
+          from unnest([1]) where false
+      - input: ref("stg_google_sheets__people__locations")
+        format: sql
+        rows: |
+          select
+            cast(null as string) as location_key,
+            cast(null as string) as abbreviation,
+            cast(null as int64) as powerschool_school_id,
+            cast(null as string) as dagster_code_location
+          from unnest([1]) where false
+    expect:
+      rows:
+        - {
+            goal_scope: state,
+            module_type: null,
+            grade_goal: 0.5,
+            grade_goal_differentiated: null,
+            school_goal_differentiated: null,
+            region_goal_differentiated: null,
+          }
+        - {
+            goal_scope: internal,
+            module_type: QA,
+            grade_goal: 0.5,
+            grade_goal_differentiated: 0.875,
+            school_goal_differentiated: 0.875,
+            region_goal_differentiated: 0.875,
+          }
+        - {
+            goal_scope: internal,
+            module_type: CRQ,
+            grade_goal: 0.5,
+            grade_goal_differentiated: 0.9,
+            school_goal_differentiated: 0.9,
+            region_goal_differentiated: 0.9,
+          }
+        - {
+            goal_scope: internal,
+            module_type: CMA,
+            grade_goal: 0.5,
+            grade_goal_differentiated: 0.625,
+            school_goal_differentiated: 0.375,
+            region_goal_differentiated: 0.875,
+          }
+        - {
+            goal_scope: internal,
+            module_type: null,
+            grade_goal: 0.5,
+            grade_goal_differentiated: 0.5,
+            school_goal_differentiated: 0.25,
+            region_goal_differentiated: 0.75,
+          }
+
+  - name: unit_int_assessments__goals_expands_hs_null_grade
+    description: >-
+      A high school goal set for every grade covers grades 10 to 12. Grade 9
+      keeps the goal the sheet sets for grade 9 itself.
+    model: int_assessments__goals
+    given:
+      - input: ref("int_assessments__academic_goals")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            202 as school_id,
+            cast(null as int64) as grade_level,
+            cast(null as string) as state_assessment_code,
+            'English' as illuminate_subject_area,
+            0.5 as grade_goal,
+            cast(null as float64) as school_goal,
+            cast(null as float64) as region_goal,
+            cast(null as float64) as organization_goal,
+            cast(null as float64) as grade_band_goal,
+            cast(null as float64) as assessment_band_goal,
+            cast(null as float64) as qa_goal,
+            'HS' as school_level,
+            'Newark' as region
+          union all
+          select
+            2026, 202, 9, null, 'English', 0.25, null, null, null, null, null,
+            null, 'HS', 'Newark'
+      - input: ref("int_assessments__module_goal_rules")
+        format: sql
+        rows: |
+          select
+            cast(null as string) as region,
+            cast(null as string) as module_type,
+            cast(null as int64) as grade_min,
+            cast(null as int64) as grade_max,
+            cast(null as float64) as goal,
+            cast(null as float64) as goal_offset,
+            cast(null as string) as illuminate_subject_area
+          from unnest([1]) where false
+      - input: ref("int_assessments__assessments_members")
+        format: sql
+        rows: |
+          select cast(null as string) as module_type
+      - input: ref("stg_google_sheets__dibels_bm_goals")
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as academic_year,
+            cast(null as string) as region,
+            cast(null as string) as school,
+            cast(null as int64) as assessment_grade_int,
+            cast(null as string) as period,
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected,
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_iep,
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll
+          from unnest([1]) where false
+      - input: ref("int_google_sheets__dibels_bm_goals_region_rollup")
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as academic_year,
+            cast(null as string) as region,
+            cast(null as int64) as grade_level,
+            cast(null as string) as administration_period,
+            cast(null as int64) as region_all,
+            cast(null as int64) as region_iep,
+            cast(null as int64) as region_mll
+          from unnest([1]) where false
+      - input: ref("stg_google_sheets__people__locations")
+        format: sql
+        rows: |
+          select
+            cast(null as string) as location_key,
+            cast(null as string) as abbreviation,
+            cast(null as int64) as powerschool_school_id,
+            cast(null as string) as dagster_code_location
+          from unnest([1]) where false
+    expect:
+      rows:
+        - { goal_scope: internal, grade_level: 9, grade_goal: 0.25 }
+        - { goal_scope: internal, grade_level: 10, grade_goal: 0.5 }
+        - { goal_scope: internal, grade_level: 11, grade_goal: 0.5 }
+        - { goal_scope: internal, grade_level: 12, grade_goal: 0.5 }
+
+  - name: unit_int_assessments__goals_dibels_counts
+    description: >-
+      A DIBELS goals sheet row gives 1 dibels row carrying the school's counts
+      and its region's counts, with the school's number from the locations
+      sheet. A blank count stays null.
+    model: int_assessments__goals
+    given:
+      - input: ref("int_assessments__academic_goals")
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as academic_year,
+            cast(null as int64) as school_id,
+            cast(null as int64) as grade_level,
+            cast(null as string) as state_assessment_code,
+            cast(null as string) as illuminate_subject_area,
+            cast(null as float64) as grade_goal,
+            cast(null as float64) as school_goal,
+            cast(null as float64) as region_goal,
+            cast(null as float64) as organization_goal,
+            cast(null as float64) as grade_band_goal,
+            cast(null as float64) as assessment_band_goal,
+            cast(null as float64) as qa_goal,
+            cast(null as string) as school_level,
+            cast(null as string) as region
+          from unnest([1]) where false
+      - input: ref("int_assessments__module_goal_rules")
+        format: sql
+        rows: |
+          select
+            cast(null as string) as region,
+            cast(null as string) as module_type,
+            cast(null as int64) as grade_min,
+            cast(null as int64) as grade_max,
+            cast(null as float64) as goal,
+            cast(null as float64) as goal_offset,
+            cast(null as string) as illuminate_subject_area
+          from unnest([1]) where false
+      - input: ref("int_assessments__assessments_members")
+        format: sql
+        rows: |
+          select cast(null as string) as module_type from unnest([1]) where false
+      - input: ref("stg_google_sheets__dibels_bm_goals")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Newark' as region,
+            'ABC' as school,
+            1 as assessment_grade_int,
+            'BOY' as period,
+            30 as n_admin_season_school_gl_at_above_expected,
+            5 as n_admin_season_school_gl_at_above_expected_iep,
+            cast(null as int64) as n_admin_season_school_gl_at_above_expected_mll
+      - input: ref("stg_google_sheets__people__locations")
+        rows:
+          - location_key: L1
+            abbreviation: ABC
+            powerschool_school_id: 303
+            dagster_code_location: kippnewark
+      - input: ref("int_google_sheets__dibels_bm_goals_region_rollup")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Newark' as region,
+            1 as grade_level,
+            'BOY' as administration_period,
+            100 as region_all,
+            20 as region_iep,
+            cast(null as int64) as region_mll
+    expect:
+      rows:
+        - {
+            goal_scope: dibels,
+            school_id: 303,
+            location_key: L1,
+            code_location: kippnewark,
+            administration_period: BOY,
+            school_students_needed_count: 30,
+            school_students_needed_count_iep: 5,
+            school_students_needed_count_mll: null,
+            region_students_needed_count: 100,
+            region_students_needed_count_iep: 20,
+            region_students_needed_count_mll: null,
+          }

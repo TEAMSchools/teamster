@@ -20,10 +20,13 @@ reported at, and where our wording departs from T&L's.
 
 ## The aimline sibling, and the three traps in it
 
-`int_amplify__pm_met_criteria_aimline` mirrors the internal model stage for
-stage. Only the first stage differs: `met_measure_standard_goal` translates
-Amplify's `aimline_status` instead of comparing a score to a cohort target.
-Inputs are `int_amplify__all_assessments` (`model_type = 'Aimline'`, which
+The Aimline branch of the `pm_results` step in
+`int_assessments__dibels_pm_expected` (its `aimline_results` CTE; formerly the
+model `int_assessments__dibels_pm_met_criteria_aimline`) mirrors the Internal
+branch stage for stage. Only the first stage differs:
+`met_measure_standard_goal` translates Amplify's `aimline_status` instead of
+comparing a score to a cohort target. Inputs are the PM rows of
+`int_assessments__dibels_all_assessments` through the aimline gate (each probe
 carries `aimline_status`, `aimline_season_student_goal` and
 `met_measure_standard_goal` -- the translation lives there so every consumer
 reads one flag, under the SAME name the internal method uses), the by-levels
@@ -146,9 +149,9 @@ points).
 
 ## The met/not-met flags have labelled twins, and the workbook needs a change
 
-`int_amplify__pm_met_criteria` emits three `*_status` strings beside its flags:
-`pm_round_status` (`Met` / `Not Met` / `Round Incomplete`),
-`measure_standard_goal_status` (`Met` / `Not Met`) and
+The Internal branch of the expected model's `pm_results` step emits three
+`*_status` strings beside its flags: `pm_round_status` (`Met` / `Not Met` /
+`Round Incomplete`), `measure_standard_goal_status` (`Met` / `Not Met`) and
 `admin_benchmark_goal_status` (`Met Benchmark` / `Did Not Meet Benchmark`).
 `rpt_tableau__dibels_dashboard` passes all three through and coalesces the
 untested gap to `Not Tested`, so on a PM row they are never null and null now
@@ -280,9 +283,9 @@ one grain with a flag from the other.
 
 T&L's canonical definitions live in the "Definitions Needed" table of "SY26 -
 KIPP NJ - DIBELS PM Rounds + Goals" (owner mtambawala). The model matches it
-everywhere except two places, both settled by the dashboard owner on 2026-09-19
-after reading the doc against the model. **Do not "correct" either one back to
-the doc.**
+everywhere except two places, both settled by the dashboard owner (Anthony
+Walters) on 2026-09-19 after reading the doc against the model. **Do not
+"correct" either one back to the doc.**
 
 - **`Meeting Aimline, Meeting Benchmark`** -- the doc says "On Track and Meeting
   Aimline". Academics chose this wording on 2026-09-24; it read
@@ -326,8 +329,8 @@ and keeping the multiplier -- which is what `if(period = 'BOY', 5, 0)` already
 does. Implemented, seasonal, and matching the note.
 
 So the PM `+3` is correct as shipped and that block never referred to it.
-Confirmed by the owner 2026-09-19. Do not re-open it from the doc text, and do
-not read "double padded" as a PM instruction.
+Confirmed by Anthony Walters 2026-09-19. Do not re-open it from the doc text,
+and do not read "double padded" as a PM instruction.
 
 ## Regions are not on the same round, and round numbers are not unique
 
@@ -345,14 +348,15 @@ Two consequences. `expected_round_selection` exists so a view can say "wherever
 each cohort actually is" instead of hard-coding a number -- it reads `Current`
 on the latest round whose window has OPENED, partitioned by year, region and
 grade, and carries that round's label on every other row. Benchmark rows are
-`Current` only while their window is open (owner decision, 2026-09-29): a closed
-BOY left tagged `Current` blended its near-100% completion into the landing
-page's PM-round participation. A string, not a boolean, so one filter selection
-follows each region; the cost is that a round that is current somewhere is no
-longer selectable by number on this field, so "everyone's round 3" comes from
-`expected_round_number` or `expected_round_label`. And `expected_round_label` is
-load-bearing, NOT cosmetic: a filter on the bare round number silently mixes NJ
-students mid-first-half with Miami students in their second half.
+`Current` only while their window is open (Anthony Walters's decision,
+2026-09-29): a closed BOY left tagged `Current` blended its near-100% completion
+into the landing page's PM-round participation. A string, not a boolean, so one
+filter selection follows each region; the cost is that a round that is current
+somewhere is no longer selectable by number on this field, so "everyone's round
+3" comes from `expected_round_number` or `expected_round_label`. And
+`expected_round_label` is load-bearing, NOT cosmetic: a filter on the bare round
+number silently mixes NJ students mid-first-half with Miami students in their
+second half.
 
 This is live: Miami produces rows in the extract. Do not "simplify" the label
 away on the grounds that round numbers look unique -- they only look unique in a
@@ -395,8 +399,8 @@ in ⏳ and in the tile for their verdict, so the tiles can add to more than 100%
 and on a closed round that lasts for every student who never finished it. At
 Round they do not overlap: the unfinished round reads `Round Incomplete` in
 `aimline_round_category`. Academics asked on 2026-11-24 to keep the Round
-Incomplete headline as is; the dashboard owner then chose this overlap, to keep
-the still-testing count on the default view. Do not repoint the tile at
+Incomplete headline as is; Anthony Walters then chose this overlap, to keep the
+still-testing count on the default view. Do not repoint the tile at
 `BAN Category`, and do not read a total over 100% at Measure Standard or Measure
 as a defect. The tile's calc reads no aimline column, so it relies on its
 sheet's `model_type = 'Aimline'` filter; both ⏳ sheets carry one, and a copy
@@ -412,8 +416,8 @@ the season.
 `<grain>_<lens>_status`; the four older ones do not. Aligning all nine was
 considered and DEFERRED on the day, because three of the older names are shared
 with Internal and renaming them forces a rebind of the internal Tableau tabs
-too. It is recorded in the reference document as a follow-up. Additive was the
-owner's explicit choice for timing.
+too. It is recorded in the reference document as a follow-up. Additive was
+Anthony Walters's explicit choice for timing.
 
 **Coarser grains are strictly stricter.** AY2025 Aimline benchmark: 8,731 met at
 measure standard, 5,197 at name code, 3,004 at round, zero rows where a coarser
@@ -643,14 +647,14 @@ So read a missing aimline as one of three tiers, not three independent gaps:
 | Season goal only, no by-date value, status | 12.8% | An endpoint, but no line placing the student |
 | All three null                             |  4.4% | No aimline at all                            |
 
-The coalesce against the base PM file in
-`int_amplify__mclass__pm_student_summary_aimline` fired on zero AY2025 rows, so
-do not read it as recovering anything. By the extract, 3,312 of 35,482 sat
-Aimline rows (9.3%) have no status: the gate drops a disproportionate share of
-the null rows, it does not repair them. Status nulls skew to Reading Accuracy
-(35.2%, against 8.4% for Reading Fluency on the same row count). The file also
-carries one `Irregular Words (DEC-IW)` row, outside every measure the gates
-know.
+The coalesce against the base PM file (then in
+`int_amplify__mclass__pm_student_summary_aimline`, now in
+`int_amplify__mclass__pm_student_summary`) fired on zero AY2025 rows, so do not
+read it as recovering anything. By the extract, 3,312 of 35,482 sat Aimline rows
+(9.3%) have no status: the gate drops a disproportionate share of the null rows,
+it does not repair them. Status nulls skew to Reading Accuracy (35.2%, against
+8.4% for Reading Fluency on the same row count). The file also carries one
+`Irregular Words (DEC-IW)` row, outside every measure the gates know.
 
 ## What the aimline verdict is judged against, and why it is not ours to change
 
@@ -659,10 +663,10 @@ so lead with it when anyone asks what "Meeting Aimline" means.
 
 **We do not compute the verdict.** `met_measure_standard_goal` on the Aimline
 branch is Amplify's own `aimline_status` translated at
-`int_amplify__all_assessments.sql` -- `'At or Above'` to 1, `'Below'` to 0, and
-null for anything else. `aimline_status` and `aimline_value_by_date` are both
-raw columns in Amplify's PM SFTP file; the staging model only casts the type.
-There is no comparison in our code to change.
+`int_assessments__dibels_all_assessments.sql` -- `'At or Above'` to 1, `'Below'`
+to 0, and null for anything else. `aimline_status` and `aimline_value_by_date`
+are both raw columns in Amplify's PM SFTP file; the staging model only casts the
+type. There is no comparison in our code to change.
 
 **Amplify judges against the by-date value, not the season goal.** On AY2025
 scored rows carrying both targets:
@@ -721,12 +725,12 @@ reached their end-of-season goal. Those are different students, and on ORF it is
    PM file on 121 of 121, the verdict model on 32,999 of 32,999. All 2,401 rows
    where the score equals the by-date value read At or Above, so the rule is
    `>=`.
-5. `int_amplify__mclass__pm_student_summary_aimline` coalesces `aimline_status`
-   and `aimline_value_by_date` from the two Amplify files independently. Today
-   each year carries both columns in one file only, so a row cannot pair one
-   file's status with the other's target. If Amplify ever ships both columns in
-   both files, re-run the raw-file check before trusting the verdict.
+5. `int_amplify__mclass__pm_student_summary` coalesces `aimline_status` and
+   `aimline_value_by_date` from the two Amplify files independently. Today each
+   year carries both columns in one file only, so a row cannot pair one file's
+   status with the other's target. If Amplify ever ships both columns in both
+   files, re-run the raw-file check before trusting the verdict.
 
-The existing note on `aimline_season_student_goal` in
-`int_amplify__pm_met_criteria_aimline.yml` already says not to derive the
-verdict from that column, and it is right. Read it before proposing otherwise.
+The note on `aimline_season_student_goal` in
+`int_assessments__dibels_pm_expected.yml` already says not to derive the verdict
+from that column, and it is right. Read it before proposing otherwise.

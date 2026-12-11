@@ -604,6 +604,9 @@ class Sides:
     groups: list[Group] = dataclasses.field(default_factory=list)
     sql: dict[str, tuple[str, str]] = dataclasses.field(default_factory=dict)
     fingerprints: dict[str, dict[str, str]] = dataclasses.field(default_factory=dict)
+    # Per comparison, the Cube measure's own fingerprint (`measure_fingerprint`),
+    # kept apart from `fingerprints`, which `checkpoint_fingerprint` hashes.
+    measures: dict[str, str] = dataclasses.field(default_factory=dict)
     moved: dict[str, bool] = dataclasses.field(default_factory=dict)
     # Per comparison and cut label, the [dashboard, Cube] SQL run and its price.
     cell_sql: dict[str, dict[str, list[str]]] = dataclasses.field(default_factory=dict)
@@ -626,6 +629,7 @@ class Sides:
         for name in (
             "sql",
             "fingerprints",
+            "measures",
             "cell_sql",
             "cell_sql_usd",
             "students",
@@ -642,6 +646,7 @@ class Sides:
             "groups": [dataclasses.asdict(g) for g in self.groups],
             "sql": {k: list(v) for k, v in self.sql.items()},
             "fingerprints": self.fingerprints,
+            "measures": self.measures,
             "moved": self.moved,
             "cell_sql": self.cell_sql,
             "cell_sql_usd": self.cell_sql_usd,
@@ -665,6 +670,7 @@ class Sides:
             groups=[group_from_json(g) for g in data["groups"]],
             sql={k: (v[0], v[1]) for k, v in data["sql"].items()},
             fingerprints=data["fingerprints"],
+            measures=data.get("measures", {}),
             moved=data["moved"],
             cell_sql=data["cell_sql"],
             cell_sql_usd=data["cell_sql_usd"],
@@ -689,11 +695,16 @@ class Expand:
         self._compiled: dict[tuple[str, bool], str] = {}
         self._expanded: dict[tuple[str, datetime], AsOf] = {}
 
-    def cube_sql(self, query: dict, rows: bool = False) -> str:
-        key = (json.dumps(query, sort_keys=True), rows)
+    def cube_sql(self, query: dict, *, keep_limit: bool = False) -> str:
+        """Cube's SQL for a query, as it runs: without Cube's default limit.
+
+        `keep_limit` is for fingerprints only, which hash the SQL as Cube
+        compiles it so saved fingerprints stay valid; never run that SQL.
+        """
+        key = (json.dumps(query, sort_keys=True), keep_limit)
         if key not in self._compiled:
             self._compiled[key] = _cube_sql(
-                self._cfg, self._cube, query, self._schools, rows=rows
+                self._cfg, self._cube, query, self._schools, keep_limit=keep_limit
             )
         return self._compiled[key]
 
@@ -711,7 +722,10 @@ def expanded_fingerprints(
     or member edit changes them and a new moment does not."""
     cube_parts = [
         _masked(
-            ex.at(ex.cube_sql(cell_query(cfg.view, comparison, {})), build.end),
+            ex.at(
+                ex.cube_sql(cell_query(cfg.view, comparison, {}), keep_limit=True),
+                build.end,
+            ),
             build.end,
         )
     ]
@@ -721,9 +735,7 @@ def expanded_fingerprints(
     if comparison.rows is not None:
         cube_parts.append(
             _masked(
-                ex.at(
-                    ex.cube_sql(row_query(cfg.view, comparison), rows=True), build.end
-                ),
+                ex.at(ex.cube_sql(row_query(cfg.view, comparison)), build.end),
                 build.end,
             )
         )
@@ -798,7 +810,7 @@ def _cube_sql(
     query: dict,
     schools: set[str],
     *,
-    rows: bool = False,
+    keep_limit: bool = False,
 ) -> str:
     compiled = cube.compiled(query)
     refuse_unless_safe(
@@ -808,7 +820,9 @@ def _cube_sql(
         also_facts=cfg.also_facts,
     )
     bound = bind(compiled)
-    return drop_limit(bound) if rows else bound
+
+    # Cube's default limit would drop the lowest-ranked cells.
+    return bound if keep_limit else drop_limit(bound)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -854,7 +868,7 @@ def row_sides(
     rows_of(comparison, "trace")
 
     ex = Expand(cfg, cube, schools, wh)
-    cube_at = ex.at(ex.cube_sql(row_query(cfg.view, comparison), rows=True), build.end)
+    cube_at = ex.at(ex.cube_sql(row_query(cfg.view, comparison)), build.end)
     dash_at = ex.at(dashboard_rows_sql(cfg, comparison), build.start)
     now = expanded_fingerprints(cfg, comparison, ex, build)
     changed = sorted(k for k in now if now[k] != fingerprints.get(k))
@@ -969,6 +983,64 @@ def measure_expression(sql: str, view: str, measure: str) -> str:
     head = sql if end < 0 else sql[:end]
     head = re.sub(r"^\s*SELECT\s+", "", head, flags=re.IGNORECASE)
     return head.replace(f"`{view}__{measure}`", "").strip()
+
+
+def _select_items(select_list: str) -> list[str]:
+    """Split a select list on its commas outside parentheses and quoted text."""
+    items: list[str] = []
+    depth = 0
+    quote = ""
+    start = 0
+    i = 0
+
+    while i < len(select_list):
+        ch = select_list[i]
+
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = ""
+        elif ch in "'\"`":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            items.append(select_list[start:i])
+            start = i + 1
+
+        i += 1
+
+    return [*items, select_list[start:]]
+
+
+def measure_fingerprint(cfg: ViewConfig, comparison: Comparison, ex: Expand) -> str:
+    """Fingerprint of the measure's own SELECT expression in the cell query.
+
+    A view or dim edit under the measure changes Cube's SQL but not this, so
+    it tells a changed formula from a changed source. It reads the cell query
+    `compare` already compiled, never a measure-only one: Cube answers that
+    from a rollup when it can, and the rollup's SQL sums stored columns in
+    place of the formula. A query Cube compiles in stages (`WITH ...`) selects
+    the measure as a column of its last stage, so there, and wherever the
+    measure's item is not found, everything ahead of the outer FROM is
+    fingerprinted: the stages hold the formula, and with it the dims, the
+    filters and the viewer's school list, so such a decision also re-opens
+    when any of those change, a school added to the network included.
+    """
+    sql = ex.cube_sql(cell_query(cfg.view, comparison, {}), keep_limit=True)
+    end = _outer_from(sql)
+    head = (sql if end < 0 else sql[:end]).strip()
+    alias = f"`{cfg.view}__{comparison.measure}`"
+    expr = head
+    if not re.match(r"WITH\b", head, re.IGNORECASE):
+        select_list = re.sub(r"^SELECT\s+", "", head, flags=re.IGNORECASE)
+        own = [i for i in _select_items(select_list) if i.rstrip().endswith(alias)]
+        if len(own) == 1:
+            expr = own[0].rstrip()[: -len(alias)]
+    return decisions.sql_fingerprint(sort_school_filters(expr.strip()))
 
 
 def utc(value: str) -> datetime:

@@ -1,10 +1,9 @@
 from datetime import datetime, timezone
 
 from dagster import (
+    AssetRecordsFilter,
     AssetsDefinition,
-    DagsterEventType,
     DynamicPartitionsDefinition,
-    EventRecordsFilter,
     RunRequest,
     ScheduleEvaluationContext,
     schedule,
@@ -48,14 +47,12 @@ def build_pse_submission_records_schedule(
         for pa_id in partitions_def.get_partition_keys(
             dynamic_partitions_store=context.instance
         ):
-            latest_materialization_event = context.instance.get_event_records(
-                EventRecordsFilter(
-                    asset_key=target.key,
-                    event_type=DagsterEventType.ASSET_MATERIALIZATION,
-                    asset_partitions=[pa_id],
+            latest_materialization_event = context.instance.fetch_materializations(
+                records_filter=AssetRecordsFilter(
+                    asset_key=target.key, asset_partitions=[pa_id]
                 ),
                 limit=1,
-            )
+            ).records
 
             if latest_materialization_event:
                 materialization_metadata = check.not_none(

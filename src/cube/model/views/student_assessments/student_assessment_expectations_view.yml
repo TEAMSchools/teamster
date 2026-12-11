@@ -1,0 +1,181 @@
+views:
+  - name: student_assessment_expectations_view
+    description: >-
+      DIBELS Benchmark participation, one row per student and Benchmark window
+      the student was expected to test in, under the student's ELA section.
+      Tested means a Composite score, round incomplete means some measure scores
+      but no Composite, and not tested means no score. A student with no ELA
+      section in a window is not here. Contains direct student identifiers; see
+      access_policy for PII gating.
+
+    cubes:
+      - join_path: student_assessment_expectations
+        includes:
+          - count_expected
+          - count_tested
+          - count_round_incomplete
+          - count_not_tested
+          - pct_tested
+          - assessment_expectation_key
+          - round_status
+
+      - join_path: student_assessment_expectations.student_assessment_administrations
+        includes:
+          - academic_year
+          - administration_period
+          - window_start_date
+          - window_end_date
+
+      - join_path: >-
+          student_assessment_expectations.student_assessment_administrations.student_assessments
+        includes:
+          - title
+          - assessment_type
+
+      - join_path: student_assessment_expectations.student_section_enrollments
+        includes:
+          - student_section_enrollment_key
+          - lead_teacher_staff_key
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.staff_lead_teacher
+        prefix: true
+        includes:
+          - full_name
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments
+        includes:
+          - grade_level
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments.student_enrollment_status
+        includes:
+          - is_ell
+          - is_iep
+          - is_504
+          - is_sipps
+          - is_tutoring
+          - homeroom_name
+          - name: ela_bucket
+            meta:
+              ai_context: >-
+                DIBELS is a reading assessment, so ela_bucket is the bucket for
+                every row of this view, and it keeps the students who never
+                tested. For assessment scores, slice by bucket on
+                student_assessment_scores_view instead; it picks this member or
+                math_bucket by each assessment's subject. A null before 2025-26
+                is not an unbucketed student: the bucket model starts that year.
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments.students
+        includes:
+          - student_key
+          - full_name
+          - lea_student_identifier
+          - state_student_identifier
+          - enrollment_status
+          - is_gifted
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments.locations
+        includes:
+          - location_name
+          - abbreviation
+          - region_key
+          - name: grade_band
+            meta:
+              ai_context: >-
+                A grade_band filter is a school filter. For a student's grade,
+                use grade_level.
+          - head_of_school_staff_key
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments.locations.staff_head_of_school
+        prefix: true
+        includes:
+          - name: full_name
+            meta:
+              ai_context: >-
+                Stored Last, First. Resolve a name against staff_directory
+                before filtering; a zero-row result is not proof the head of
+                school has no schools.
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments.locations.regions
+        includes:
+          - region_name
+          - state
+
+    meta:
+      ai_context: >-
+        A window reads all not tested until it opens, so report only windows
+        that have started. Students with no ELA section are left out, so counts
+        can sit below the roster; treat a gap as a data quality flag, not a
+        participation result. Slice by grade with grade_level, the student's
+        enrolled grade. A scores-side grade drops the students who never tested,
+        the population participation is about.
+      folders:
+        - name: Assessment
+          members:
+            - title
+            - assessment_type
+            - academic_year
+            - administration_period
+            - window_start_date
+            - window_end_date
+            - round_status
+            - assessment_expectation_key
+        - name: Location
+          members:
+            - location_name
+            - abbreviation
+            - region_key
+            - region_name
+            - state
+            - grade_band
+            - head_of_school_staff_key
+            - staff_head_of_school_full_name
+        - name: Student
+          members:
+            - student_key
+            - full_name
+            - lea_student_identifier
+            - state_student_identifier
+            - enrollment_status
+            - is_gifted
+        - name: Status
+          members:
+            - is_ell
+            - is_iep
+            - is_504
+            - ela_bucket
+            - is_sipps
+            - is_tutoring
+            - homeroom_name
+        - name: Enrollment
+          members:
+            - student_section_enrollment_key
+            - grade_level
+        - name: Teacher
+          members:
+            - lead_teacher_staff_key
+            - staff_lead_teacher_full_name
+
+    access_policy:
+      # Student row-level scoping, as on student_assessment_scores_view; this
+      # view's locations join is unprefixed, so the member is bare
+      # abbreviation. The second filter is scope, not access: the bridge also
+      # holds internal and state test expectations, which these measures do
+      # not define. Row-level filters are ANDed.
+      - group: student
+        member_level:
+          includes: "*"
+        row_level:
+          filters:
+            - member: abbreviation
+              operator: equals
+              values: "{ securityContext.allowed_student_abbreviations }"
+            - member: assessment_type
+              operator: equals
+              values: [dibels]

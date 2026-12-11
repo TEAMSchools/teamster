@@ -108,7 +108,7 @@ with
             row_number() over (
                 partition by academic_year, student_number order by client_date desc
             ) as rn_composite,
-        from {{ ref("int_amplify__all_assessments") }}
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark' and measure_name_code = 'Composite'
     ),
 
@@ -466,7 +466,7 @@ with
                 then 'Off-Track'
                 else 'On-Track'
             end as academic_status,
-        from {{ ref("base_powerschool__student_enrollments") }} as co
+        from {{ ref("int_students__student_enrollments") }} as co
         inner join
             {{ ref("stg_google_sheets__reporting__terms") }} as rt
             on co.academic_year = rt.academic_year

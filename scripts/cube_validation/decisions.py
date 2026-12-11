@@ -1,13 +1,16 @@
 """Apply recorded decisions to the differences a run finds.
 
-A decision quiets the groups it names only while the SQL on both sides is the
-SQL it was made against. A `group` decision names its groups by one column's
-value. A `formula` decision names its comparison's formula difference: the
-differing cells no unmatched row lies in, and those the formula check filed,
-while they are the cells it recorded. A `cause` decision names an explained
-cause, never a group: the latest sort, which re-runs every stored explanation,
-says which items it decides (`sort.mark_decided`), so `apply` only checks
-its SQL. A comparison decision (`all_groups`) names every row group of its
+A `group` or comparison decision quiets what it names only while the SQL on
+both sides is the SQL it was made against. A `group` decision names its groups
+by one column's value. A `formula` decision names its comparison's formula
+difference and holds while Cube's measure, the sheet's formula and the
+comparison's `definitions:` are as it recorded and the run shows no kind of
+difference it did not cover (`formula_state`); one saved without `kinds` holds
+while the SQL does. A `cause` decision names an explained
+cause, never a group, and holds on its explanation alone, so changed SQL never
+re-opens it: the latest sort, which re-runs every stored explanation, says which
+items it decides (`sort.mark_decided`), so `apply` only checks that the decision
+records an explanation. A comparison decision (`all_groups`) names every row group of its
 comparison that no `group` decision claims, and never cells. Pure: no I/O.
 """
 
@@ -17,11 +20,15 @@ import dataclasses
 import hashlib
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
-from .config import FORMULA_CELLS, MATCHED_ONLY, Decision
+from .config import FORMULA_KINDS, KIND_NAMES, MATCHED_ONLY, Comparison, Decision
 from .reconcile import CellDiff, Gap, Group
+
+NO_EXPLANATION = "it records no explanation"
+SQL_CHANGED = "the SQL changed"
+NOT_IN_RUN = "its comparison is not in the run; compare it"
 
 
 @dataclass
@@ -29,6 +36,8 @@ class Applied:
     open: list[Group] = field(default_factory=list)
     quiet: list[tuple[Decision, Group]] = field(default_factory=list)
     reconfirm: list[Decision] = field(default_factory=list)
+    # Decision id to why it reads re-confirm.
+    reconfirm_why: dict[str, str] = field(default_factory=dict)
     no_longer_needed: list[Decision] = field(default_factory=list)
     # A decision some of whose values match no group, with those values.
     partly_stale: list[tuple[Decision, list[str]]] = field(default_factory=list)
@@ -36,8 +45,11 @@ class Applied:
     quiet_gaps: list[tuple[Decision, Gap]] = field(default_factory=list)
     open_cells: list[CellDiff] = field(default_factory=list)
     quiet_cells: list[tuple[Decision, CellDiff]] = field(default_factory=list)
-    # Cause decisions whose SQL still holds; the sort says what they cover.
+    # Cause decisions that record an explanation; the sort says what they cover.
     causes: list[Decision] = field(default_factory=list)
+    # Decisions on a comparison that is off: kept as written, not applied, never
+    # listed to re-confirm. They act again when the comparison is turned on.
+    off: list[Decision] = field(default_factory=list)
 
 
 _OPEN = re.compile(r"(?i:rb|br|r|b)?('''|\"\"\"|'|\"|`)")
@@ -137,38 +149,118 @@ def decisions_fingerprint(decisions: list[Decision]) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def formula_cells_hash(
-    diff_cells: Iterable[dict], comparison: str, sql: dict[str, str]
-) -> str:
-    """Hash which cells a comparison's formula difference holds.
+def kind_counts(diff: CellDiff) -> dict[str, int]:
+    """Count a formula diff's cells by kind of difference, leaving out a kind at 0.
 
     Args:
-        diff_cells: Cells as run.json's `diff_cells` saves them.
-        comparison: The comparison id.
-        sql: The comparison's `{cube, dashboard}` SQL fingerprints, the salt.
+        diff: A comparison's formula difference.
 
     Returns:
-        The sha256 hex digest of the sorted `(cut, key)` refs of the
-        comparison's `formula` cells, both those holding no unmatched row and
-        those the formula check filed, salted with both SQL fingerprints. It
-        carries no cell value; the salt sits beside it in the decision, so
-        it does not stop a guessed key being checked against it.
+        `all_rows_matched` (cells whose rows all matched) and
+        `not_all_rows_matched` (cells the formula check filed, which hold
+        unmatched rows too).
     """
-    refs = sorted(
-        {
-            (str(c.get("cut")), str(c.get("key")))
-            for c in diff_cells
-            if c.get("comparison") == comparison and c.get("kind") == "formula"
+    filed = diff.matched_only
+    counts = {KIND_NAMES[0]: sum(diff.counts.values()) - filed, KIND_NAMES[1]: filed}
+    return {k: n for k, n in counts.items() if n}
+
+
+def definitions_digest(definitions: dict[str, str]) -> str:
+    """Hash a comparison's `definitions:`; empty text when it has none."""
+    if not definitions:
+        return ""
+    return hashlib.sha256(json.dumps(definitions, sort_keys=True).encode()).hexdigest()
+
+
+def formula_current(
+    comparisons: Iterable[Comparison], measures: dict[str, str]
+) -> dict[str, dict[str, str]]:
+    """Each comparison's current formulas, as `apply` takes them.
+
+    Args:
+        comparisons: The view's comparisons.
+        measures: Cube's measure fingerprint per comparison id.
+
+    Returns:
+        Per comparison id, its `measure`, its `sheet` (the rebuild check's
+        fingerprint) and its `definitions` digest; a key with no value is
+        left out.
+    """
+    out: dict[str, dict[str, str]] = {}
+    for c in comparisons:
+        check = c.rebuild_check
+        values = {
+            "measure": measures.get(c.id, ""),
+            "sheet": check.fingerprint if check else "",
+            "definitions": definitions_digest(c.definitions),
         }
-    )
-    salt = [sql.get("cube", ""), sql.get("dashboard", "")]
-    return hashlib.sha256(json.dumps([salt, refs]).encode()).hexdigest()
+        out[c.id] = {k: v for k, v in values.items() if v}
+    return out
+
+
+def formula_fingerprints(diff: CellDiff, current: dict[str, str]) -> dict[str, str]:
+    """What `decide` records for a formula decision; empty without both formulas."""
+    if not current.get("measure") or not current.get("sheet"):
+        return {}
+    return {FORMULA_KINDS: ",".join(sorted(kind_counts(diff))), **current}
+
+
+def formula_state(
+    d: Decision, diff: CellDiff, sql: dict[str, str], current: dict[str, str]
+) -> str:
+    """Why a formula decision no longer holds, or empty text when it does.
+
+    Args:
+        d: A formula decision.
+        diff: Its comparison's formula difference in this run.
+        sql: The comparison's current `{cube, dashboard}` SQL fingerprints.
+        current: The comparison's current `{measure, sheet, definitions}`.
+
+    Returns:
+        The reason to re-confirm. A decision with `kinds` is judged by the
+        formulas and `definitions:`, an old-rule one by the SQL; both by the
+        kinds of difference the run shows.
+    """
+    recorded = d.fingerprints.get(FORMULA_KINDS)
+    if recorded is not None:
+        if not current.get("measure"):
+            return (
+                "the saved result records no formula for the measure; run "
+                f"`compare --comparison {d.comparison}`"
+            )
+        if d.fingerprints.get("measure") != current["measure"]:
+            return "Cube's formula for the measure changed"
+        if not current.get("sheet"):
+            return (
+                "the comparison has no rebuild check; run "
+                f"`rebuild-sheet --comparison {d.comparison}`"
+            )
+        if d.fingerprints.get("sheet") != current.get("sheet"):
+            return "the sheet's formula changed"
+        # A decision made before the comparison had `definitions:` is not
+        # checked on them: the runbook has the analyst write them for the
+        # owner after deciding, and that must not re-open the decision.
+        if (words := d.fingerprints.get("definitions")) and words != current.get(
+            "definitions"
+        ):
+            return "the comparison's definitions changed"
+        covered = set(recorded.split(","))
+    else:
+        if any(
+            not d.fingerprints.get(s) or d.fingerprints[s] != sql.get(s)
+            for s in ("cube", "dashboard")
+        ):
+            return SQL_CHANGED
+        both = int(d.fingerprints.get(MATCHED_ONLY) or 0) > 0
+        covered = set(KIND_NAMES) if both else {KIND_NAMES[0]}
+    if new := set(kind_counts(diff)) - covered:
+        return f"the difference is now of a kind it did not cover ({','.join(sorted(new))})"
+    return ""
 
 
 def cause_state(
     d: Decision,
     explanation: str,
-    current: dict[str, str],
     unchanged: Iterable[str] = (),
 ) -> str:
     """Whether a cause decision still holds for an item explained by `explanation`.
@@ -177,21 +269,14 @@ def cause_state(
         d: A cause decision.
         explanation: The fingerprint of the stored explanation the item's cause
             rests on.
-        current: The comparison's current `{cube, dashboard}` fingerprints.
         unchanged: The earlier explanation fingerprints under which the cause
             gave the same rows (the cause's `unchanged` in the sort): a
             decision made on one still holds.
 
     Returns:
-        `holds`, `sql` (either side's SQL changed since the decision) or
-        `explanation` (the explanation changed the cause's rows since the
-        decision).
+        `holds` or `explanation` (the explanation changed the cause's rows
+        since the decision, or the decision records none). SQL never decides it.
     """
-    if any(
-        not d.fingerprints.get(side) or d.fingerprints[side] != current.get(side)
-        for side in ("cube", "dashboard")
-    ):
-        return "sql"
     made_on = d.fingerprints.get("explanation")
     if not made_on or (made_on != explanation and made_on not in set(unchanged)):
         return "explanation"
@@ -223,7 +308,8 @@ def apply(
     fingerprints: dict[str, dict[str, str]],
     gaps: list[Gap] | tuple[Gap, ...] = (),
     cell_diffs: list[CellDiff] | tuple[CellDiff, ...] = (),
-    diff_cells: list[dict] | tuple[dict, ...] = (),
+    formulas: dict[str, dict[str, str]] | None = None,
+    off: Collection[str] = (),
 ) -> Applied:
     """Sort groups and decisions by what the recorded decisions still cover.
 
@@ -236,18 +322,18 @@ def apply(
             and field quiets it; it carries no fingerprints, because a re-run of
             `rebuild-sheet` rewrites the list it matches.
         cell_diffs: Each comparison's differing cells. A `formula` decision
-            quiets its comparison's `formula` diff while both fingerprints
-            hold and the diff holds the cells the decision recorded
-            (`FORMULA_CELLS`). A formula decision recorded without them
-            quiets the diff while the formula check has filed no more cells
-            than it recorded (`MATCHED_ONLY`). No decision quiets a `cells`
-            diff, which coverage closes.
-        diff_cells: The run's cells as run.json's `diff_cells` saves them,
-            which say which cells each formula diff holds.
+            quiets its comparison's `formula` diff while `formula_state` finds
+            nothing to re-confirm. No decision quiets a `cells` diff, which
+            coverage closes.
+        formulas: Each comparison's current `{measure, sheet, definitions}`
+            (`formula_current`); none reads as empty.
+        off: The ids of the comparisons with `confirmed: false`. No `compare`
+            can run one, so a decision naming one is kept in `Applied.off`
+            and nothing else happens to it.
 
     Returns:
         Groups still open or quieted, decisions to reconfirm because the SQL
-        changed or a formula diff's cells did (their groups or diff stay
+        or a formula decision's basis changed (their groups or diff stay
         open), decisions matching no group, and decisions only some of
         whose values match a group, with the values that match none. The
         values that do match stay quiet.
@@ -270,18 +356,19 @@ def apply(
     whole: list[Decision] = []
 
     for decision in decisions:
+        if decision.comparison and decision.comparison in off:
+            applied.off.append(decision)
+            continue
         if decision.all_groups:
             whole.append(decision)
             continue
         if decision.cause:
-            # Its own explanation stands in for the item's: here only the SQL, and
-            # that it has an explanation at all, can fail.
-            state = cause_state(
-                decision,
-                decision.fingerprints.get("explanation", ""),
-                fingerprints.get(decision.comparison) or {},
-            )
-            (applied.causes if state == "holds" else applied.reconfirm).append(decision)
+            # The sort judges the explanation itself; here only a missing one fails.
+            if decision.fingerprints.get("explanation"):
+                applied.causes.append(decision)
+            else:
+                applied.reconfirm.append(decision)
+                applied.reconfirm_why[decision.id] = NO_EXPLANATION
             continue
         if (named := _gap_of(decision)) is not None:
             gap = next((g for g in gaps if (g.kind, g.field) == named), None)
@@ -306,17 +393,12 @@ def apply(
                     f"{decision.comparison!r}"
                 )
             formula_claims[decision.comparison] = decision
-        current = fingerprints.get(decision.comparison) or {}
-        if any(
-            not decision.fingerprints.get(side)
-            or not current.get(side)
-            or decision.fingerprints[side] != current[side]
-            for side in ("cube", "dashboard")
-        ):
-            applied.reconfirm.append(decision)
-            continue
-
         if decision.formula:
+            sql = fingerprints.get(decision.comparison)
+            if not sql:
+                applied.reconfirm.append(decision)
+                applied.reconfirm_why[decision.id] = NOT_IN_RUN
+                continue
             diff = next(
                 (
                     d
@@ -328,23 +410,23 @@ def apply(
             if diff is None:
                 applied.no_longer_needed.append(decision)
                 continue
-            # The answer covered one set of cells; once the set changes (a
-            # cell added, gone or swapped), it is not the set the answer was
-            # given on: ask again. Without a record of its cells, only a cell
-            # the check filed since counts.
-            if recorded := decision.fingerprints.get(FORMULA_CELLS):
-                # Both fingerprints held above, so the decision's salt is the
-                # run's, as `decide` wrote it.
-                changed = recorded != formula_cells_hash(
-                    diff_cells, decision.comparison, decision.fingerprints
-                )
-            else:
-                filed = int(decision.fingerprints.get(MATCHED_ONLY) or 0)
-                changed = diff.matched_only > filed
-            if changed:
+            current = (formulas or {}).get(decision.comparison, {})
+            if why := formula_state(decision, diff, sql, current):
                 applied.reconfirm.append(decision)
+                applied.reconfirm_why[decision.id] = why
                 continue
             applied.quiet_cells.append((decision, diff))
+            continue
+
+        current = fingerprints.get(decision.comparison) or {}
+        if any(
+            not decision.fingerprints.get(side)
+            or not current.get(side)
+            or decision.fingerprints[side] != current[side]
+            for side in ("cube", "dashboard")
+        ):
+            applied.reconfirm.append(decision)
+            applied.reconfirm_why[decision.id] = SQL_CHANGED if current else NOT_IN_RUN
             continue
 
         column = decision.group.get("column")
@@ -395,6 +477,7 @@ def apply(
             for side in ("cube", "dashboard")
         ):
             applied.reconfirm.append(decision)
+            applied.reconfirm_why[decision.id] = SQL_CHANGED if current else NOT_IN_RUN
             continue
         # A group a `group` decision names stays that decision's, stale or
         # not: open until it is re-confirmed, never this decision's call.

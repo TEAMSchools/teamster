@@ -121,9 +121,12 @@ models:
       - name: category
         data_type: string
         description: >-
-          Assessment category based on format and content (Ed-Fi
-          assessment_category_descriptor). Examples: CMA, CGI for internal;
-          NJSLA, FAST for state; SAT, ACT for college.
+          What kind of assessment this is; the meaning depends on the source.
+          For internal assessments, the assessment format (for example CMA -
+          End-of-Module or CGI Quiz). For state tests, i-Ready, STAR and DIBELS,
+          the subject discipline (ELA, Math, Science or Civics), with Algebra I,
+          Algebra II and Geometry counted as Math. For college tests, the test
+          (SAT, ACT, PSAT 10, PSAT 8/9 or PSAT NMSQT). For AP exams, AP.
         config:
           meta:
             contains_pii: false
@@ -237,10 +240,10 @@ models:
         description: >-
           `'Official'` for college-entrance assessments delivered by the test
           vendor (SAT, ACT, PSAT). `'Practice'` for mock administrations of the
-          same assessments delivered through Illuminate. Null for Illuminate,
-          Focus Assessments, state, and AP rows. Discriminator in
-          `assessment_key` so Official and Practice sittings of the same test
-          family don't collide.
+          same assessments delivered through Illuminate. `'Benchmark'` for
+          DIBELS. Null for every other source. Discriminator in `assessment_key`
+          so Official and Practice sittings of the same test family don't
+          collide.
         config:
           meta:
             contains_pii: false
@@ -303,7 +306,7 @@ unit_tests:
             overall_scale_score: 520
       - input: ref("stg_renlearn__star")
         rows: []
-      - input: ref("int_amplify__all_assessments")
+      - input: ref("int_assessments__dibels_all_assessments")
         rows: []
       - input: ref("int_assessments__college_assessment")
         rows:

@@ -13,7 +13,7 @@ with
             _dbt_source_project,
 
             min(entrydate) as school_entrydate,
-            max(exitdate) as school_exitdate,
+            max(last_enrolled_date) as school_exitdate,
         from {{ ref("int_extracts__student_enrollments") }}
         group by studentid, schoolid, _dbt_source_relation, _dbt_source_project
     ),
@@ -94,6 +94,7 @@ with
         left join
             {{ ref("int_powerschool__gpa_term") }} as gpa
             on co.studentid = gpa.studentid
+            and co.schoolid = gpa.schoolid
             and co.yearid = gpa.yearid
             and co._dbt_source_project = gpa._dbt_source_project
             and gpa.is_current

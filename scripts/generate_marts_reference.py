@@ -87,6 +87,11 @@ def _warn_if_legacy_expression(constraint: Mapping[str, object], source: str) ->
         )
 
 
+def _is_enabled(model: Mapping[str, object]) -> bool:
+    """A retired mart keeps its properties file with config.enabled: false."""
+    return (model.get("config") or {}).get("enabled", True) is not False
+
+
 def parse_fk_edges(yaml_path: Path) -> list[FkEdge]:
     """Return one FkEdge per foreign_key constraint in the file.
 
@@ -113,6 +118,8 @@ def parse_fk_edges(yaml_path: Path) -> list[FkEdge]:
     doc = yaml.safe_load(yaml_path.read_text(encoding="utf-8")) or {}
     edges: list[FkEdge] = []
     for model in doc.get("models", []):
+        if not _is_enabled(model):
+            continue
         source = model["name"]
 
         # Column-level FK constraints.
@@ -173,7 +180,7 @@ def collect_fact_names(marts_dir: Path) -> list[str]:
         names.extend(
             model["name"]
             for model in doc.get("models", [])
-            if model["name"].startswith("fct_")
+            if model["name"].startswith("fct_") and _is_enabled(model)
         )
     return sorted(names)
 

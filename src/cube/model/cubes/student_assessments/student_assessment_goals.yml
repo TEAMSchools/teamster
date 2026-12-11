@@ -3,23 +3,21 @@ cubes:
     public: false
     sql_table: kipptaf_marts.dim_assessment_goals
 
-    # Reached only from student_assessment_scores, on the fact's
-    # assessment_goal_key. No join to locations: the goal row's school is the
-    # score's enrolled school by construction (the dbt match keys on it), and
-    # a second path would make a diamond with
-    # student_section_enrollments.student_school_enrollments.locations.
+    # Reached only from student_assessment_expectations, on the bridge's
+    # assessment_goal_key; scores reach it through that cube. No join to
+    # locations: the goal row's school is the expectation's enrolled school by
+    # construction (the dbt match keys on it), and a second path would make a
+    # diamond with student_section_enrollments.student_school_enrollments.locations.
 
     dimensions:
       - name: assessment_goal_key
         description: >-
-          Surrogate key derived from academic_year, school_id,
-          state_assessment_code, grade_level, and illuminate_subject_area.
-          Primary key.
+          Surrogate key derived from the goal scope, academic_year, school_id,
+          state_assessment_code, grade_level, illuminate_subject_area,
+          module_type and administration_period. Primary key.
         sql: assessment_goal_key
         type: string
         primary_key: true
-        meta:
-          contains_pii: false
 
       - name: grade_goal
         description: >-
@@ -28,8 +26,6 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       - name: school_goal
         description: >-
@@ -38,8 +34,6 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       - name: region_goal
         description: >-
@@ -48,8 +42,6 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       - name: organization_goal
         description: >-
@@ -58,8 +50,6 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       - name: grade_band_goal
         description: >-
@@ -68,8 +58,6 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       - name: assessment_band_goal
         description: >-
@@ -78,18 +66,48 @@ cubes:
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
 
       - name: quarterly_assessment_goal
         description: >-
-          Target mastery rate on quarterly assessment (QA) and Constructed
-          Response Questions (CRQ) modules for this grade and subject. Null
-          where no quarterly assessment goal is set. A row that carries only
-          this goal has every other goal blank.
+          Target mastery rate on quarterly assessment (QA), Constructed Response
+          Questions (CRQ) and MQQ modules for this grade and subject. Null where
+          no quarterly assessment goal is set. A row that carries only this goal
+          has every other goal blank.
         sql: quarterly_assessment_goal
         type: number
         format: percent
         public: true
-        meta:
-          contains_pii: false
+
+      # dbt applies the DDI goal rule for the module type; the scores cube
+      # exposes these through its own *_goal_differentiated members.
+      - name: grade_goal_differentiated
+        description: >-
+          Grade-level goal adjusted by the DDI goal rule for the module type:
+          the rule's fixed goal; otherwise, on QA, CRQ and MQQ modules, the
+          quarterly assessment goal; otherwise the grade goal plus the rule's
+          offset. A module type no rule covers uses the grade goal. Internal
+          assessment goals only.
+        sql: grade_goal_differentiated
+        type: number
+        format: percent
+        public: false
+
+      - name: school_goal_differentiated
+        description: >-
+          School-level goal adjusted by the DDI goal rule for the module type,
+          by the same rule as grade_goal_differentiated. Internal assessment
+          goals only.
+        sql: school_goal_differentiated
+        type: number
+        format: percent
+        public: false
+
+      - name: region_goal_differentiated
+        description: >-
+          Region-level goal adjusted by the DDI goal rule for the module type,
+          by the same rule as grade_goal_differentiated. The same on every
+          school row in the region. Internal assessment goals only.
+        sql: region_goal_differentiated
+        type: number
+        format: percent
+        public: false

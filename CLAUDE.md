@@ -171,7 +171,9 @@ accept a subagent's self-report without the checks there.
   throwaway `tests/**/test_zz_*.py`, run `uv run pytest <path> -s`, delete it. A
   plain `uv run python` gets no secrets; do not read that failure as a missing
   credential, and do not call `op` (hook-blocked). See
-  [tests/CLAUDE.md](tests/CLAUDE.md).
+  [tests/CLAUDE.md](tests/CLAUDE.md). A database behind an IP allowlist (Focus)
+  is unreachable from the codespace even under pytest; its source's CLAUDE.md
+  names the in-cluster route.
 - Arm the Monitor in the same turn you say you will watch something. An exited
   monitor and a waiting one are both silent.
 - The Claude CLI is not on `$PATH`. The user runs `claude` commands, including

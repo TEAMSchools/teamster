@@ -3,6 +3,23 @@ cubes:
     public: false
     sql_table: kipptaf_marts.dim_students
 
+    joins:
+      # Role cubes over dim_student_enrollments, each filtered to the one stint
+      # its flag marks, so the student's current grade and middle school come
+      # from the stint that owns them instead of a copy on dim_students.
+      - name: student_latest_enrollments
+        sql: >-
+          {student_latest_enrollments.student_key} = {CUBE}.student_key AND
+          {student_latest_enrollments.is_latest_enrollment}
+        relationship: one_to_one
+
+      - name: student_latest_middle_school_enrollments
+        sql: >-
+          {student_latest_middle_school_enrollments.student_key} =
+          {CUBE}.student_key AND
+          {student_latest_middle_school_enrollments.is_latest_middle_school_enrollment}
+        relationship: one_to_one
+
     dimensions:
       - name: student_key
         description: >-

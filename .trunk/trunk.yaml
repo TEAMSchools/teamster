@@ -12,17 +12,17 @@ lint:
     - actionlint@1.7.12
     - git-diff-check
     - gitleaks@8.30.1
-    - hadolint@2.15.1
+    - hadolint@2.16.1
     - isort@9.0.2
     - markdownlint@0.50.1
     - osv-scanner@2.7.1
     - oxipng@10.2.1
-    - prettier@3.10.1
+    - prettier@3.10.2
     - pyright@1.1.414
-    - ruff@0.17.6
-    - shellcheck@0.11.0
-    - shfmt@3.14.1
-    - sqlfluff@4.5.0
+    - ruff@0.17.7
+    - shellcheck@0.12.0
+    - shfmt@3.15.0
+    - sqlfluff@4.6.0
     - sqlfmt@0.32.0
     - svgo@4.1.0
     - taplo@0.10.0
@@ -73,6 +73,10 @@ lint:
       linters:
         - osv-scanner
     - paths:
+        - src/dbt/*/package-lock.yml
+      linters:
+        - prettier
+    - paths:
         - .k8s/**/values.yaml
       linters:
         - ALL
@@ -80,6 +84,10 @@ lint:
         - .claude/skills/zendesk-help-articles/references/design-system/**
       linters:
         - ALL
+    - paths:
+        - src/cube/validation/verdicts/**
+      linters:
+        - gitleaks
   definitions:
     - name: ruff
       commands:

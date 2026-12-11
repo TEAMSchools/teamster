@@ -8,8 +8,7 @@ from googleapiclient.errors import HttpError
 
 from teamster.libraries.google.directory.resources import (
     GoogleDirectoryResource,
-    _batch_by_distinct_org_unit,
-    _retryable_execute,
+    _execute_batch_envelope,
     _TransientHttpError,
     members_for_created_users,
 )
@@ -56,80 +55,69 @@ def _make_batch_side_effect(responses_per_batch: list[list[tuple]]):
     return new_batch
 
 
-# ── _retryable_execute ────────────────────────────────────────────────────────
+# ── _execute_batch_envelope ───────────────────────────────────────────────────
 
 
-def test_retryable_execute_returns_response_on_success():
-    mock_request = MagicMock()
-    mock_request.execute.return_value = {"kind": "admin#directory#user"}
-    assert _retryable_execute(mock_request)() == {"kind": "admin#directory#user"}
+@pytest.fixture
+def no_envelope_wait(monkeypatch) -> MagicMock:
+    """Replace the envelope retry's sleep with a mock that records each wait."""
+    mock_sleep = MagicMock()
+    monkeypatch.setattr(_execute_batch_envelope.retry, "sleep", mock_sleep)
+    return mock_sleep
 
 
 @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
-def test_retryable_execute_wraps_transient_codes_as_TransientHttpError(status: int):
-    mock_request = MagicMock()
-    mock_request.execute.side_effect = _http_error(status)
+def test_batch_envelope_raises_TransientHttpError_after_exhausting_retries(
+    status: int, no_envelope_wait: MagicMock
+):
+    mock_batch = MagicMock()
+    mock_batch.execute.side_effect = _http_error(status)
     with pytest.raises(_TransientHttpError):
-        _retryable_execute(mock_request)()
+        _execute_batch_envelope(mock_batch)
+    assert mock_batch.execute.call_count == 7
 
 
-def test_retryable_execute_does_not_wrap_client_error():
-    mock_request = MagicMock()
-    mock_request.execute.side_effect = _http_error(404)
+def test_batch_envelope_does_not_retry_client_error(no_envelope_wait: MagicMock):
+    mock_batch = MagicMock()
+    mock_batch.execute.side_effect = _http_error(404)
     with pytest.raises(HttpError) as exc_info:
-        _retryable_execute(mock_request)()
+        _execute_batch_envelope(mock_batch)
     assert type(exc_info.value) is HttpError  # not a _TransientHttpError subclass
+    assert mock_batch.execute.call_count == 1
 
 
-# ── _list ─────────────────────────────────────────────────────────────────────
-
-
-def test_list_retries_on_503_mid_pagination():
-    resource, mock_api = _make_resource()
-    mock_execute = mock_api.users.return_value.list.return_value.execute
-    mock_execute.side_effect = [
-        {"users": [{"id": "u1"}], "nextPageToken": "token1"},
-        _http_error(503),
-        {"users": [{"id": "u2"}]},
-    ]
-
-    with patch("dagster._utils.backoff.time.sleep"):
-        data = resource._list("users", customer="C123")
-
-    assert data == [{"id": "u1"}, {"id": "u2"}]
-    assert mock_execute.call_count == 3
-
-
-def test_list_outlasts_a_sustained_429():
-    """A per-minute rateLimitExceeded needs a retry budget measured in tens of
-    seconds, not the dagster.backoff default of 1.5s across 5 attempts."""
-    resource, mock_api = _make_resource()
-    mock_execute = mock_api.users.return_value.list.return_value.execute
-    mock_execute.side_effect = [_http_error(429)] * 6 + [{"users": [{"id": "u1"}]}]
-
-    with patch("dagster._utils.backoff.time.sleep") as mock_sleep:
-        data = resource._list("users", customer="C123")
-
-    assert data == [{"id": "u1"}]
-    assert mock_execute.call_count == 7
-    assert sum(c.args[0] for c in mock_sleep.call_args_list) >= 60
-
-
-def test_batch_envelope_outlasts_a_sustained_429():
-    """The whole-batch ``execute()`` shares the 63s budget with ``_list``."""
+def test_batch_envelope_outlasts_a_sustained_429(no_envelope_wait: MagicMock):
+    """A per-minute rateLimitExceeded needs a retry budget of about 60s."""
     resource, mock_api = _make_resource()
     mock_batch = MagicMock()
     mock_batch.execute.side_effect = [_http_error(429)] * 6 + [None]
     mock_api.new_batch_http_request.return_value = mock_batch
 
-    with patch("dagster._utils.backoff.time.sleep") as mock_sleep:
-        failures = resource._execute_batch_with_retry(
-            [{"primaryEmail": "a@x.org"}], request_factory=MagicMock()
-        )
+    failures = resource._execute_batch_with_retry(
+        [{"primaryEmail": "a@x.org"}], request_factory=MagicMock()
+    )
 
     assert failures == []
     assert mock_batch.execute.call_count == 7
-    assert sum(c.args[0] for c in mock_sleep.call_args_list) >= 60
+    assert sum(c.args[0] for c in no_envelope_wait.call_args_list) >= 60
+
+
+# ── _list ─────────────────────────────────────────────────────────────────────
+
+
+def test_list_passes_num_retries_on_every_page():
+    """googleapiclient retries each page itself (5xx, 429) when given num_retries."""
+    resource, mock_api = _make_resource()
+    mock_execute = mock_api.users.return_value.list.return_value.execute
+    mock_execute.side_effect = [
+        {"users": [{"id": "u1"}], "nextPageToken": "token1"},
+        {"users": [{"id": "u2"}]},
+    ]
+
+    data = resource._list("users", customer="C123")
+
+    assert data == [{"id": "u1"}, {"id": "u2"}]
+    assert [c.kwargs for c in mock_execute.call_args_list] == [{"num_retries": 7}] * 2
 
 
 def test_list_returns_single_page():
@@ -272,9 +260,8 @@ def test_batch_insert_users_sleeps_between_batches_not_after_last():
 
 def test_batch_insert_users_retries_transient_subrequest_and_succeeds():
     # A transient 503 on an individual sub-request must be retried, not recorded
-    # as a permanent error. Regression: only the outer batch envelope was wrapped
-    # in backoff, but a sub-request failure is delivered to the callback and never
-    # raised out of execute(), so it was never retried.
+    # as a permanent error. A sub-request failure is delivered to the callback and
+    # never raised out of execute(), so the envelope retry alone never sees it.
     resource, mock_api = _make_resource()
     transient = _http_error(503, b"Backend Error")
     mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
@@ -452,10 +439,21 @@ def test_batch_update_users_retries_transient_subrequest_and_succeeds():
 # ── batch_insert_members ──────────────────────────────────────────────────────
 
 
+def _make_identity_resource() -> tuple[GoogleDirectoryResource, MagicMock]:
+    """Return a resource whose Cloud Identity client is a MagicMock."""
+    resource, _ = _make_resource()
+    mock_api = MagicMock()
+    mock_api.groups.return_value.lookup.return_value.execute.return_value = {
+        "name": "groups/g1"
+    }
+    resource._identity = mock_api
+    return resource, mock_api
+
+
 def test_batch_insert_members_returns_empty_on_all_success():
-    resource, mock_api = _make_resource()
+    resource, mock_api = _make_identity_resource()
     mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
-        [[({"email": "a@b.com"}, None)]]
+        [[({"done": True}, None)]]
     )
     assert (
         resource.batch_insert_members([{"groupKey": "g@b.com", "email": "a@b.com"}])
@@ -463,8 +461,70 @@ def test_batch_insert_members_returns_empty_on_all_success():
     )
 
 
+def test_batch_insert_members_creates_membership_under_looked_up_group():
+    resource, mock_api = _make_identity_resource()
+    mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
+        [[({"done": True}, None), ({"done": True}, None)]]
+    )
+    resource.batch_insert_members(
+        [
+            {"groupKey": "g@b.com", "email": "a@b.com"},
+            {"groupKey": "g@b.com", "email": "c@b.com"},
+        ]
+    )
+    mock_api.groups.return_value.lookup.assert_called_once_with(groupKey_id="g@b.com")
+    mock_api.groups.return_value.memberships.return_value.create.assert_any_call(
+        parent="groups/g1",
+        body={"preferredMemberKey": {"id": "a@b.com"}, "roles": [{"name": "MEMBER"}]},
+    )
+
+
+def test_batch_insert_members_reports_members_of_a_group_whose_lookup_fails():
+    resource, mock_api = _make_identity_resource()
+    mock_api.groups.return_value.lookup.return_value.execute.side_effect = _http_error(
+        403, b"Permission denied"
+    )
+    exceptions = resource.batch_insert_members(
+        [
+            {"groupKey": "g@b.com", "email": "a@b.com"},
+            {"groupKey": "g@b.com", "email": "c@b.com"},
+        ]
+    )
+    assert len(exceptions) == 2
+    mock_api.new_batch_http_request.assert_not_called()
+
+
+def test_batch_insert_members_still_adds_to_groups_whose_lookup_succeeds():
+    resource, mock_api = _make_identity_resource()
+
+    def lookup(groupKey_id):
+        request = MagicMock()
+        if groupKey_id == "bad@b.com":
+            request.execute.side_effect = _http_error(404, b"Not found")
+        else:
+            request.execute.return_value = {"name": "groups/good"}
+        return request
+
+    mock_api.groups.return_value.lookup.side_effect = lookup
+    mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
+        [[({"done": True}, None)]]
+    )
+    exceptions = resource.batch_insert_members(
+        [
+            {"groupKey": "bad@b.com", "email": "a@b.com"},
+            {"groupKey": "bad@b.com", "email": "c@b.com"},
+            {"groupKey": "good@b.com", "email": "d@b.com"},
+        ]
+    )
+    assert len(exceptions) == 2
+    mock_api.groups.return_value.memberships.return_value.create.assert_called_once_with(
+        parent="groups/good",
+        body={"preferredMemberKey": {"id": "d@b.com"}, "roles": [{"name": "MEMBER"}]},
+    )
+
+
 def test_batch_insert_members_retries_transient_subrequest_and_succeeds():
-    resource, mock_api = _make_resource()
+    resource, mock_api = _make_identity_resource()
     transient = _http_error(503, b"Backend Error")
     mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
         [
@@ -478,134 +538,6 @@ def test_batch_insert_members_retries_transient_subrequest_and_succeeds():
         )
     assert exceptions == []
     assert mock_api.new_batch_http_request.call_count == 2
-
-
-# ── batch_insert_role_assignments ─────────────────────────────────────────────
-
-
-def test_batch_insert_role_assignments_returns_empty_on_all_success():
-    resource, mock_api = _make_resource()
-    mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
-        [[({"roleAssignmentId": "ra1"}, None)]]
-    )
-    assert (
-        resource.batch_insert_role_assignments(
-            [{"assignedTo": "uid", "roleId": "rid", "scopeType": "CUSTOMER"}]
-        )
-        == []
-    )
-
-
-def test_batch_insert_role_assignments_retries_transient_subrequest_and_succeeds():
-    resource, mock_api = _make_resource()
-    transient = _http_error(503, b"Backend Error")
-    mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
-        [
-            [(None, transient)],
-            [({"roleAssignmentId": "ra1"}, None)],
-        ]
-    )
-    with patch("teamster.libraries.google.directory.resources.time.sleep"):
-        exceptions = resource.batch_insert_role_assignments(
-            [{"assignedTo": "uid", "roleId": "rid", "scopeType": "CUSTOMER"}]
-        )
-    assert exceptions == []
-    assert mock_api.new_batch_http_request.call_count == 2
-
-
-# ── _batch_by_distinct_org_unit ───────────────────────────────────────────────
-
-
-def test_batch_by_distinct_org_unit_never_repeats_an_org_unit_in_a_batch():
-    role_assignments = [
-        {"assignedTo": f"uid{i}", "orgUnitId": org_unit_id}
-        for org_unit_id, count in [("ou_a", 56), ("ou_b", 33), ("ou_c", 3)]
-        for i in range(count)
-    ]
-
-    batches = list(
-        _batch_by_distinct_org_unit(role_assignments=role_assignments, size=10)
-    )
-
-    for batch in batches:
-        org_unit_ids = [ra["orgUnitId"] for ra in batch]
-        assert len(org_unit_ids) == len(set(org_unit_ids))
-        assert len(batch) <= 10
-
-    flat = [ra for batch in batches for ra in batch]
-    assert len(flat) == len(role_assignments)
-
-    for org_unit_id in ("ou_a", "ou_b", "ou_c"):
-        assert [ra for ra in flat if ra["orgUnitId"] == org_unit_id] == [
-            ra for ra in role_assignments if ra["orgUnitId"] == org_unit_id
-        ]
-
-
-def test_batch_by_distinct_org_unit_yields_every_item_exactly_once():
-    role_assignments = [
-        {"assignedTo": f"uid{i}", "orgUnitId": "ou_a"} for i in range(5)
-    ]
-
-    batches = list(
-        _batch_by_distinct_org_unit(role_assignments=role_assignments, size=10)
-    )
-
-    assert batches == [[ra] for ra in role_assignments]
-
-
-def test_batch_by_distinct_org_unit_packs_customer_scoped_items_to_size():
-    role_assignments = [
-        {"assignedTo": f"uid{i}", "scopeType": "CUSTOMER"} for i in range(25)
-    ]
-
-    batches = list(
-        _batch_by_distinct_org_unit(role_assignments=role_assignments, size=10)
-    )
-
-    assert [len(batch) for batch in batches] == [10, 10, 5]
-
-
-def test_batch_insert_role_assignments_splits_same_org_unit_across_batches():
-    resource, mock_api = _make_resource()
-    mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(
-        [[({"roleAssignmentId": f"ra{i}"}, None)] for i in range(3)]
-    )
-
-    with patch("teamster.libraries.google.directory.resources.time.sleep"):
-        exceptions = resource.batch_insert_role_assignments(
-            [
-                {"assignedTo": f"uid{i}", "roleId": "rid", "orgUnitId": "ou_a"}
-                for i in range(3)
-            ]
-        )
-
-    assert exceptions == []
-    assert mock_api.new_batch_http_request.call_count == 3
-
-
-# ── list_roles / list_role_assignments default params ─────────────────────────
-
-
-def test_list_roles_uses_max_results_100_and_items_key():
-    resource, mock_api = _make_resource()
-    mock_api.roles.return_value.list.return_value.execute.return_value = {
-        "items": [{"roleId": "r1"}]
-    }
-    data = resource.list_roles()
-    assert data == [{"roleId": "r1"}]
-    _, call_kwargs = mock_api.roles.return_value.list.call_args
-    assert call_kwargs["maxResults"] == 100
-
-
-def test_list_role_assignments_uses_max_results_200_and_items_key():
-    resource, mock_api = _make_resource()
-    mock_api.roleAssignments.return_value.list.return_value.execute.return_value = {
-        "items": [{"roleAssignmentId": "ra1"}]
-    }
-    data = resource.list_role_assignments()
-    assert data == [{"roleAssignmentId": "ra1"}]
-    _, call_kwargs = mock_api.roleAssignments.return_value.list.call_args
-    assert call_kwargs["maxResults"] == 200
 
 
 def test_list_groups_uses_max_results_200():
@@ -635,7 +567,7 @@ def _created_user(
 
 
 def _member(email: str) -> dict:
-    return {"groupKey": "g@x.org", "email": email, "delivery_settings": "DISABLED"}
+    return {"groupKey": "g@x.org", "email": email}
 
 
 def test_members_for_created_users_all_succeeded():
@@ -718,7 +650,6 @@ def get_google_directory_resource() -> GoogleDirectoryResource:
         resources={
             "directory": GoogleDirectoryResource(
                 customer_id=EnvVar("GOOGLE_WORKSPACE_CUSTOMER_ID"),
-                delegated_account=EnvVar("GOOGLE_DIRECTORY_DELEGATED_ACCOUNT"),
                 # service_account_file_path=(
                 #     "/etc/secret-volume/gcloud_dagster_service_account.json"
                 # ),
@@ -743,24 +674,6 @@ def test_get_orgunit():
     data = google_directory.get_orgunit(org_unit_path="")
 
     with open(file="env/org_unit.json", mode="w") as f:
-        json.dump(data, f)
-
-
-def test_list_roles():
-    google_directory = get_google_directory_resource()
-
-    data = google_directory.list_roles()
-
-    with open(file="env/roles.json", mode="w") as f:
-        json.dump(data, f)
-
-
-def test_list_role_assignments():
-    google_directory = get_google_directory_resource()
-
-    data = google_directory.list_role_assignments()
-
-    with open(file="env/role_assignments.json", mode="w") as f:
         json.dump(data, f)
 
 
@@ -877,27 +790,10 @@ def test_batch_insert_members():
             {
                 "groupKey": "datatest@apps.teamschools.org",
                 "email": "datarobot_test_1@apps.teamschools.org",
-                "delivery_settings": "DISABLED",
             },
             {
                 "groupKey": "datatest@apps.teamschools.org",
                 "email": "datarobot_test_2@apps.teamschools.org",
-                "delivery_settings": "DISABLED",
             },
-        ]
-    )
-
-
-def test_batch_insert_role_assignments():
-    google_directory = get_google_directory_resource()
-
-    google_directory.batch_insert_role_assignments(
-        [
-            {
-                "assignedTo": "102120740905198094274",
-                "roleId": "6403551156764679",
-                "scopeType": "ORG_UNIT",
-                "orgUnitId": "01km0r9l4dd2g7e",  # Service Accounts
-            }
         ]
     )
