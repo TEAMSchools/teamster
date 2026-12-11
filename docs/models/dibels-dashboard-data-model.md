@@ -890,10 +890,13 @@ group over each: `proficiency_level_growth_since_first_period` and
 `proficiency_level_growth_since_second_period`. The groups are the workbook's:
 2+ Level Growth (2 or more), 1 Level Growth, No Change, and 1+ Negative Growth
 (below 0). A null change has no group; the workbook's Missing Assessment group
-comes from the expectation bridges. `dibels_benchmark_expectation` reads a level
-as the workbook's Composite Expectations: Exceeded (Above), Met (At) or Not Met
-(Below and Well Below). A composite level in one window is `proficiency_level`
-on the `overall` row, grouped by `administration_period`.
+comes from the expectation bridges. `pct_students_by_growth_since_first_period`
+and `_since_second_period` give each group's share of the students with a
+change. The workbook's shares also count Missing Assessment students in the
+total, so Cube's shares read higher. `dibels_benchmark_expectation` reads a
+level as the workbook's Composite Expectations: Exceeded (Above), Met (At) or
+Not Met (Below and Well Below). A composite level in one window is
+`proficiency_level` on the `overall` row, grouped by `administration_period`.
 
 ### Progress monitoring goes into the same marts
 

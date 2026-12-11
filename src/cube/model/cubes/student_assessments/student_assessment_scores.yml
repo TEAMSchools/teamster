@@ -839,6 +839,107 @@ cubes:
             denominator and read 100%. For the Below share alone, use
             pct_students_below.
 
+      # Composite growth shares (#6691), built like pct_students_at_level. The
+      # total holds only students with a level change, so a student who missed
+      # either window is in neither side; the Literacy Dashboard's total also
+      # counts them (Missing Assessment), so these shares read higher.
+      - name: _count_students_with_growth_since_first_period
+        description: >-
+          Distinct students (per student-year) with a level change since the
+          first period. Numerator of pct_students_by_growth_since_first_period.
+        sql: "{student_section_enrollments.student_enrollment_key}"
+        type: count_distinct
+        public: false
+        filters:
+          - sql:
+              "{CUBE}.proficiency_level_change_since_first_period IS NOT NULL"
+
+      - name: _count_students_with_growth_since_first_period_all_groups
+        description: >-
+          _count_students_with_growth_since_first_period over every growth group
+          of the query's other dimensions. Denominator of
+          pct_students_by_growth_since_first_period.
+        multi_stage: true
+        sql: "{_count_students_with_growth_since_first_period}"
+        type: sum
+        reduce_by:
+          - proficiency_level_growth_since_first_period
+        public: false
+
+      - name: pct_students_by_growth_since_first_period
+        description: >-
+          Of the students with a level change since the first period in a slice,
+          the percent in each proficiency_level_growth_since_first_period group.
+          Leaves out students who missed either window, so it reads higher than
+          a share whose total counts them. Read it grouped by
+          proficiency_level_growth_since_first_period.
+        multi_stage: true
+        sql:
+          "1.0 * {_count_students_with_growth_since_first_period} /
+          NULLIF({_count_students_with_growth_since_first_period_all_groups}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          ai_context: >-
+            Group by proficiency_level_growth_since_first_period, filter
+            response_type to overall for the composite, and filter
+            administration_period to MOY (BOY to MOY) or EOY (BOY to EOY). Group
+            by the growth group rather than filtering on it: a filter can reach
+            the denominator and read 100%. The Literacy Dashboard's growth
+            shares also count students who missed a window (Missing Assessment),
+            so this reads higher than the dashboard.
+
+      - name: _count_students_with_growth_since_second_period
+        description: >-
+          Distinct students (per student-year) with a level change since the
+          second period. Numerator of
+          pct_students_by_growth_since_second_period.
+        sql: "{student_section_enrollments.student_enrollment_key}"
+        type: count_distinct
+        public: false
+        filters:
+          - sql:
+              "{CUBE}.proficiency_level_change_since_second_period IS NOT NULL"
+
+      - name: _count_students_with_growth_since_second_period_all_groups
+        description: >-
+          _count_students_with_growth_since_second_period over every growth
+          group of the query's other dimensions. Denominator of
+          pct_students_by_growth_since_second_period.
+        multi_stage: true
+        sql: "{_count_students_with_growth_since_second_period}"
+        type: sum
+        reduce_by:
+          - proficiency_level_growth_since_second_period
+        public: false
+
+      - name: pct_students_by_growth_since_second_period
+        description: >-
+          Of the students with a level change since the second period in a
+          slice, the percent in each
+          proficiency_level_growth_since_second_period group. Leaves out
+          students who missed either window, so it reads higher than a share
+          whose total counts them. Read it grouped by
+          proficiency_level_growth_since_second_period.
+        multi_stage: true
+        sql:
+          "1.0 * {_count_students_with_growth_since_second_period} /
+          NULLIF({_count_students_with_growth_since_second_period_all_groups},
+          0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          ai_context: >-
+            MOY to EOY growth. Group by
+            proficiency_level_growth_since_second_period and filter
+            response_type to overall for the composite. Group by the growth
+            group rather than filtering on it: a filter can reach the
+            denominator and read 100%. The Literacy Dashboard's growth shares
+            also count students who missed a window (Missing Assessment), so
+            this reads higher than the dashboard.
+
       - name: _count_students_below
         description: >-
           Distinct students (per student-year) with a score at the Below level.
