@@ -6832,19 +6832,28 @@ def _comment(tmp_path, answers):
     return path
 
 
-def _answer(decisions, call, note="", task=""):
-    out = {"question": "Q1", "decisions": decisions, "call": call, "note": note}
+APPROVAL = "https://app.asana.com/0/1/2"
+APPROVED = f" (approved: {APPROVAL})"
+
+
+def _answer(decisions, call, note="n", task="", approval=APPROVAL):
+    out = {
+        "question": "Q1",
+        "decisions": decisions,
+        "call": call,
+        "note": note,
+        "approval": approval,
+    }
     return {**out, "task": task} if task else out
 
 
 def _record(path, comment, *extra):
     return cli.main(
-        ["record-answers", *map(str, path), "--comment", str(comment),
-         "--author", "owner-login", *extra]
-    )  # fmt: skip
+        ["record-answers", *map(str, path), "--answers", str(comment), *extra]
+    )
 
 
-def test_record_answers_dry_run_prints_author_and_changes_writes_nothing(
+def test_record_answers_dry_run_prints_the_file_and_changes_writes_nothing(
     tmp_path, capsys
 ):
     path = _owner_file(tmp_path)
@@ -6856,12 +6865,20 @@ def test_record_answers_dry_run_prints_author_and_changes_writes_nothing(
     assert _record([path], comment) == 0
 
     out = capsys.readouterr().out
-    assert out.startswith("Comment by owner-login\n")
+    assert out.startswith("Answers from comment.md\n")
     assert "miami-scope: call domain_owner -> fix_cube" in out
     assert "miami-scope: task #7 -> #6150" in out
-    assert "Owner: the fact drops them" in out
+    assert f"Owner: the fact drops them{APPROVED}" in out
     assert "--yes" in out.rstrip().splitlines()[-1]
     assert path.read_text() == before
+
+
+def test_record_answers_refuses_the_author_flag(tmp_path, capsys):
+    path = _owner_file(tmp_path)
+    comment = _comment(tmp_path, [_answer(["miami-scope"], "fix_cube")])
+
+    assert _record([path], comment, "--author", "x") != 0
+    assert "unrecognized arguments: --author" in capsys.readouterr().err
 
 
 def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
@@ -6872,8 +6889,7 @@ def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
             _answer(["miami-scope"], "fix_cube", "the fact drops them"),
             _answer(["newark-scope"], "fix_dashboard", "the sheet double counts"),
             _answer(["camden-scope"], "fix_source", "tardies coded wrong", "#9001"),
-            _answer(["paterson-scope"], "domain_owner", "need to talk on 2026-11-02"),
-            _answer(["no-team"], "deliberate"),
+            _answer(["no-team"], "deliberate", "no team in Cube"),
         ],
     )
 
@@ -6885,7 +6901,8 @@ def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
         "#6150",
     )
     assert by_id["miami-scope"].reason == (
-        "The dashboard keeps Miami rows the fact drops. Owner: the fact drops them"
+        "The dashboard keeps Miami rows the fact drops. "
+        f"Owner: the fact drops them{APPROVED}"
     )
     assert (by_id["newark-scope"].call, by_id["newark-scope"].task) == (
         "fix_dashboard",
@@ -6895,14 +6912,11 @@ def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
         "fix_source",
         "#9001",
     )
-    paterson = by_id["paterson-scope"]
-    assert (paterson.call, paterson.task) == ("domain_owner", "#7")
-    assert paterson.reason.endswith("Owner: need to talk on 2026-11-02")
     no_team = by_id["no-team"]
     assert (no_team.call, no_team.task, no_team.reason) == (
         "deliberate",
         "#7",
-        "Cube has no team.",
+        f"Cube has no team. Owner: no team in Cube{APPROVED}",
     )
     assert by_id["settled"].reason == "A label only."
     # No saved run: the decisions are written, and stderr says to `compare`.
@@ -6988,7 +7002,11 @@ def test_record_answers_refuses_email_and_number_runs_in_notes(
     if refused:
         assert "Q1" in err and path.read_text() == before
     else:
-        assert load_view_config(path).decisions[0].reason.endswith(note)
+        assert (
+            load_view_config(path)
+            .decisions[0]
+            .reason.endswith(f"Owner: {note}{APPROVED}")
+        )
 
 
 def test_record_answers_restores_every_file_when_a_later_write_fails(
@@ -7048,7 +7066,7 @@ def test_record_answers_re_applies_to_the_saved_run_offline(
 def test_record_answers_twice_adds_the_note_once(tmp_path, capsys):
     path = _owner_file(tmp_path)
     comment = _comment(
-        tmp_path, [_answer(["paterson-scope"], "domain_owner", "need to talk")]
+        tmp_path, [_answer(["paterson-scope"], "deliberate", "need to talk")]
     )
 
     assert _record([path], comment, "--yes") == 0
@@ -7056,7 +7074,7 @@ def test_record_answers_twice_adds_the_note_once(tmp_path, capsys):
 
     by_id = {d.id: d for d in load_view_config(path).decisions}
     assert by_id["paterson-scope"].reason == (
-        "Paterson counts differ. Owner: need to talk"
+        f"Paterson counts differ. Owner: need to talk{APPROVED}"
     )
     assert "already recorded" in capsys.readouterr().out
 
@@ -7085,7 +7103,7 @@ def test_record_answers_writes_onto_the_cause_decision(tmp_path, capsys):
 
     (d,) = load_view_config(path).decisions
     assert (d.call, d.task, d.answer) == ("fix_cube", "#6150", "fix_cube")
-    assert d.reason.endswith("Owner: a score needs its section")
+    assert d.reason.endswith(f"Owner: a score needs its section{APPROVED}")
     assert d.cause == {"side": "cube", "label": "score has no section"}
     assert d.fingerprints == {"cube": "abc", "dashboard": "def", "explanation": "0f"}
 
@@ -7112,7 +7130,7 @@ def test_record_answers_updates_a_missing_filter_decision_decide_wrote(
 
     (d,) = load_view_config(path).decisions
     assert (d.missing_filter, d.call) == ("Team", "deliberate")
-    assert d.reason == "Ask. Owner: a label only"
+    assert d.reason == f"Ask. Owner: a label only{APPROVED}"
 
 
 def test_record_answers_ends_stdout_with_nothing_written_when_a_write_refuses(

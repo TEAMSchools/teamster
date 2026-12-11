@@ -609,6 +609,7 @@ def test_parse_answers_reads_the_one_json_block():
                 "decisions": ["a", "b"],
                 "call": "fix_cube",
                 "note": "the fact drops them",
+                "approval": "https://app.asana.com/0/1/11",
             },
             {
                 "question": "Q2",
@@ -616,14 +617,43 @@ def test_parse_answers_reads_the_one_json_block():
                 "call": "fix_source",
                 "note": "Miami entered tardies wrong",
                 "task": "#9001",
+                "approval": "https://app.asana.com/0/1/12",
             },
         ]  # fmt: skip
     )
 
     assert parse_answers(body) == [
-        Answer("Q1", ("a", "b"), "fix_cube", "the fact drops them"),
-        Answer("Q2", ("c",), "fix_source", "Miami entered tardies wrong", "#9001"),
+        Answer(
+            "Q1",
+            ("a", "b"),
+            "fix_cube",
+            "the fact drops them",
+            approval="https://app.asana.com/0/1/11",
+        ),
+        Answer(
+            "Q2",
+            ("c",),
+            "fix_source",
+            "Miami entered tardies wrong",
+            "#9001",
+            "https://app.asana.com/0/1/12",
+        ),
     ]
+
+
+_OK = "https://app.asana.com/0/1/11"
+
+
+def _entry(**over):
+    entry = {
+        "question": "Q1",
+        "decisions": ["a"],
+        "call": "deliberate",
+        "note": "n",
+        "approval": _OK,
+    }
+    entry.update(over)
+    return [{k: v for k, v in entry.items() if v is not None}]
 
 
 @pytest.mark.parametrize(
@@ -631,45 +661,15 @@ def test_parse_answers_reads_the_one_json_block():
     [
         ("no block here", "1 fenced json block"),
         (_body([], []), "1 fenced json block"),
-        (
-            _body(
-                [{"question": "Q1", "decisions": ["a"], "call": "fix_it", "note": ""}]
-            ),
-            "fix_it",
-        ),  # fmt: skip
-        (
-            _body(
-                [
-                    {
-                        "question": "Q1",
-                        "decisions": ["a"],
-                        "call": "fix_source",
-                        "note": "n",
-                    }
-                ]
-            ),
-            "fix_source needs a task",
-        ),  # fmt: skip
-        (
-            _body(
-                [
-                    {
-                        "question": "Q1",
-                        "decisions": ["a"],
-                        "call": "fix_source",
-                        "note": "n",
-                        "task": "ask Ana",
-                    }
-                ]
-            ),
-            "https://",
-        ),  # fmt: skip
-        (
-            _body(
-                [{"question": "Q1", "decisions": [], "call": "deliberate", "note": "n"}]
-            ),
-            "decision id",
-        ),  # fmt: skip
+        (_body(_entry(call="fix_it")), "fix_it"),
+        (_body(_entry(call="fix_source")), "fix_source needs a task"),
+        (_body(_entry(call="fix_source", task="ask Ana")), "https://"),
+        (_body(_entry(decisions=[])), "decision id"),
+        (_body(_entry(approval=None)), "approval"),
+        (_body(_entry(approval="#6716")), "app.asana.com"),
+        (_body(_entry(approval="https://github.com/x/y/issues/1")), "app.asana.com"),
+        (_body(_entry(call="domain_owner")), "domain_owner"),
+        (_body(_entry(note="")), "note"),
         (_body({"question": "Q1"}), "list"),
         (_body([]), "at least 1 answer"),
         ("```json\n{not json\n```", "not JSON"),
@@ -893,18 +893,20 @@ def test_approved_decisions_refuse_a_taken_id_for_a_comparison_decision():
 
 def test_parse_answers_reads_a_crlf_comment():
     body = _body([{"question": "Q1", "decisions": ["a"], "call": "deliberate",
-                   "note": "n"}]).replace("\n", "\r\n")  # fmt: skip
+                   "note": "n", "approval": _OK}]).replace("\n", "\r\n")  # fmt: skip
 
-    assert parse_answers(body) == [Answer("Q1", ("a",), "deliberate", "n")]
+    assert parse_answers(body) == [
+        Answer("Q1", ("a",), "deliberate", "n", approval=_OK)
+    ]
 
 
 def test_parse_answers_reads_a_block_indented_under_a_list_item():
-    block = json.dumps(
-        [{"question": "Q1", "decisions": ["a"], "call": "deliberate", "note": "n"}]
-    )
+    block = json.dumps(_entry())
     body = f"- Q1: intended.\n\n  ```json\n  {block}\n  ```\n"
 
-    assert parse_answers(body) == [Answer("Q1", ("a",), "deliberate", "n")]
+    assert parse_answers(body) == [
+        Answer("Q1", ("a",), "deliberate", "n", approval=_OK)
+    ]
 
 
 def test_approved_decisions_refuse_a_reason_a_note_could_not_carry():

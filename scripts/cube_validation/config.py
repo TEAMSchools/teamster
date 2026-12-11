@@ -93,6 +93,16 @@ def note_refusal(note: str) -> str | None:
 
 
 TASK_REF = re.compile(r"https://\S+|#\d+")
+# The approved Asana subtask that carries an owner's answer.
+APPROVAL_REF = re.compile(r"https://app\.asana\.com/\S+")
+# An approved subtask always proposes 1 of these calls, never free text.
+ANSWER_CALLS = ("deliberate", "fix_dashboard", "fix_cube", "fix_source")
+CALL_LABELS = {
+    "deliberate": "deliberate",
+    "fix_dashboard": "fix the dashboard",
+    "fix_cube": "fix Cube",
+    "fix_source": "fix the source",
+}
 # Filter operators for `scope` (Cube side) and `dashboard_filters` (dashboard
 # side). The comparisons take exactly 1 number; `set` means not null.
 SCOPE_OPERATORS = ("equals", "not_equals", "gt", "gte", "lt", "lte", "set")

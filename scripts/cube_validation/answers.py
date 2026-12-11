@@ -25,7 +25,8 @@ from typing import Any
 
 from . import coverage, explain, pipeline, sort
 from .config import (
-    CALLS,
+    ANSWER_CALLS,
+    APPROVAL_REF,
     TASK_REF,
     Decision,
     ViewConfig,
@@ -806,19 +807,20 @@ def questions_json(
 
 
 class AnswerError(Exception):
-    """An approved batch or an answers comment cannot be written as decisions.
+    """An approved batch or an approved-answers file cannot be written as decisions.
 
-    Raised before anything is written, so nothing from that batch or comment
+    Raised before anything is written, so nothing from that batch or file
     lands in any file.
     """
 
 
 @dataclass(frozen=True)
 class Answer:
-    """One answer in the owner's comment, to the question with id `question`.
+    """One approved answer, to the question with id `question`.
 
-    `call` is one of `config.CALLS`; `domain_owner` is a free-text answer.
-    `task` is the issue the owner's session opened for `fix_source`.
+    `call` is one of `config.ANSWER_CALLS`. `approval` is the approved Asana
+    subtask that carries the owner's answer. `task` is the issue opened for
+    `fix_source`.
     """
 
     question: str
@@ -826,6 +828,7 @@ class Answer:
     call: str
     note: str
     task: str = ""
+    approval: str = ""
 
 
 # A fence may be indented, as under a list item.
@@ -842,17 +845,18 @@ def _text(entry: dict, key: str, where: str, *, required: bool = True) -> str:
 
 
 def parse_answers(body: str) -> list[Answer]:
-    """Read the answers from the one fenced `json` block of an answers comment.
+    """Read the approved answers from the one fenced `json` block of a file.
 
     The block is a list of `{"question": "Q<n>", "decisions": [<id>, ...],
-    "call": <call>, "note": <text>, "task": <link>}`; `task` is needed only for
-    `fix_source` and refused on any other call.
+    "call": <call>, "note": <text>, "approval": <link>, "task": <link>}`;
+    `task` is needed only for `fix_source` and refused on any other call.
 
     Raises:
-        AnswerError: The comment has no or several `json` blocks, the block is
-            not a non-empty list of answers, a call is not in `config.CALLS`,
-            or a task is missing, misplaced, or not an https:// link or
-            #<issue>.
+        AnswerError: The file has no or several `json` blocks, the block is
+            not a non-empty list of answers, a call is not in
+            `config.ANSWER_CALLS`, a note is empty, an approval is not an
+            https://app.asana.com/ link, or a task is missing, misplaced, or
+            not an https:// link or #<issue>.
     """
     # A comment body from GitHub often ends its lines with CRLF.
     blocks = _JSON_BLOCK.findall(body.replace("\r\n", "\n"))
@@ -881,9 +885,20 @@ def parse_answers(body: str) -> list[Answer]:
         ):
             raise AnswerError(f"{where}: `decisions` must list at least 1 decision id")
         call = _text(entry, "call", where)
-        if call not in CALLS:
+        if call == "domain_owner":
             raise AnswerError(
-                f"{where}: call must be one of {', '.join(CALLS)}; got {call!r}"
+                f"{where}: an approved subtask always proposes 1 of "
+                f"{', '.join(ANSWER_CALLS)}; got domain_owner"
+            )
+        if call not in ANSWER_CALLS:
+            raise AnswerError(
+                f"{where}: call must be one of {', '.join(ANSWER_CALLS)}; got {call!r}"
+            )
+        approval = _text(entry, "approval", where, required=False)
+        if not APPROVAL_REF.fullmatch(approval):
+            raise AnswerError(
+                f"{where}: approval must be an https://app.asana.com/ link to "
+                f"the approved subtask; got {approval!r}"
             )
         task = _text(entry, "task", where, required=False)
         if call == "fix_source" and not task:
@@ -899,8 +914,9 @@ def parse_answers(body: str) -> list[Answer]:
                 question=question,
                 decisions=tuple(decisions),
                 call=call,
-                note=_text(entry, "note", where, required=False),
+                note=_text(entry, "note", where),
                 task=task,
+                approval=approval,
             )
         )
     return out
@@ -923,23 +939,23 @@ def answer_changes(
 ) -> list[Change]:
     """Match each answer to its decisions and say what it changes.
 
-    The new reason is `<old reason> Owner: <note>`, unless the reason already
-    ends that way: recording the same comment twice adds the note once. The
-    new task is the file's
+    The new reason is `<old reason> Owner: <note> (approved: <link>)`, unless
+    the reason already ends that way: recording the same file twice adds it
+    once. The new task is the file's
     `tasks.cube_fix` for `fix_cube`, `tasks.dashboard_fix` for
     `fix_dashboard`, the answer's own task for `fix_source`, and unchanged for
-    the others. A free-text (`domain_owner`) answer keeps its call.
+    `deliberate`.
 
     Args:
-        answers: The parsed comment.
+        answers: The parsed approved answers.
         configs: Each validation file's path and config.
 
     Raises:
         AnswerError: Any answer does not fit, which refuses the whole comment:
             a decision id is in none of the files or in several, is not a
             `domain_owner` decision, or is answered twice; a note carries what
-            `NOTE_REFUSALS` keeps out; a free-text answer has no note; or a fix
-            call's file has no `tasks:` entry for it.
+            `NOTE_REFUSALS` keeps out; or a fix call's file has no `tasks:`
+            entry for it.
     """
     out = []
     seen: set[str] = set()
@@ -948,8 +964,6 @@ def answer_changes(
             raise AnswerError(
                 f"{a.question}: the note has {what}; ask the owner to reword it"
             )
-        if a.call == "domain_owner" and not a.note:
-            raise AnswerError(f"{a.question}: a free-text answer needs its note")
         for decision_id in a.decisions:
             if decision_id in seen:
                 raise AnswerError(
@@ -973,7 +987,10 @@ def answer_changes(
                     "is unclear"
                 )
             ((path, cfg, d),) = found
-            if d.call != "domain_owner":
+            owner = f" Owner: {a.note} (approved: {a.approval})"
+            if d.call != "domain_owner" and not (
+                d.call == a.call and d.reason.endswith(owner)
+            ):
                 raise AnswerError(
                     f"{a.question}: decision {decision_id!r} is {d.call}, not "
                     "domain_owner; it no longer matches the question"
@@ -989,9 +1006,8 @@ def answer_changes(
                 task = cfg.tasks[key]
             elif a.call == "fix_source":
                 task = a.task
-            owner = f" Owner: {a.note}"
             reason = d.reason
-            if a.note and not reason.endswith(owner):
+            if not reason.endswith(owner):
                 reason = reason.rstrip() + owner
             out.append(
                 Change(

@@ -504,13 +504,15 @@ def _parser() -> argparse.ArgumentParser:
     validation_file(p)
 
     p = sub.add_parser(
-        "record-answers", help="write a domain owner's answers comment as decisions"
+        "record-answers", help="write a domain owner's approved answers as decisions"
     )
     p.add_argument("views", type=Path, nargs="+", help="validation files")
     p.add_argument(
-        "--comment", type=Path, required=True, help="the answers comment's body"
+        "--answers",
+        type=Path,
+        required=True,
+        help="the approved answers, 1 fenced json block",
     )
-    p.add_argument("--author", required=True, help="the comment author's login")
     p.add_argument(
         "--yes", action="store_true", help="write; without it, only print the changes"
     )
@@ -894,9 +896,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "record-answers":
-        return _record_answers(
-            args.views, args.comment, args.author, args.yes, known=known
-        )
+        return _record_answers(args.views, args.answers, args.yes, known=known)
 
     if args.command == "members":
         with _cube_session(args) as (cube, host, source):
@@ -1188,25 +1188,24 @@ def _decide(
 
 def _record_answers(
     views: list[Path],
-    comment: Path,
-    author: str,
+    answers_file: Path,
     yes: bool,
     *,
     known: dict[Path, str] | None = None,
 ) -> int:
-    """Print what an answers comment changes; write it only with `yes`.
+    """Print what the approved answers change; write them only with `yes`.
 
-    Any answer that does not fit refuses the whole comment, and a failed
-    write restores every file, so a comment is written whole or not at all.
+    Any answer that does not fit refuses the whole file, and a failed
+    write restores every file, so the answers are written whole or not at all.
     """
-    if not comment.is_file():
-        raise pipeline.Refusal(f"{comment}: no such comment file")
+    if not answers_file.is_file():
+        raise pipeline.Refusal(f"{answers_file}: no such answers file")
     configs = [(str(v), _load(v)) for v in views]
     changes = answers.answer_changes(
-        answers.parse_answers(comment.read_text(encoding="utf-8")), configs
+        answers.parse_answers(answers_file.read_text(encoding="utf-8")), configs
     )
 
-    print(f"Comment by {author}")
+    print(f"Answers from {answers_file.name}")
     pending = []
     for c in changes:
         if (
