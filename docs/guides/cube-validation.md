@@ -41,10 +41,11 @@ owner review issue. Cube never loads these files.
 
 A dashboard is validated in at most 2 waves, each a GitHub issue under the
 validate issue, `test(cube): validate <dashboard> in Cube`. Wave 1 holds every
-sheet Cube can already answer; wave 2 holds every sheet that waits on a build,
-grouped by what it waits on, and each group runs once that work lands. A
-dashboard whose sheets are all of one kind has no wave issues: the validate
-issue holds them.
+sheet Cube can already answer that no planned build touches; wave 2 holds every
+sheet that waits on a build, or reads a view or mart a build will change,
+grouped by what it waits on, and each group runs once that work lands. Each
+sheet is validated once. A dashboard whose sheets are all of one kind has no
+wave issues: the validate issue holds them.
 
 ## What a validation checks
 

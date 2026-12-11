@@ -179,10 +179,13 @@ Then Claude:
 - plans a build that several dashboards need once (see
   [Items shared across dashboards](#items-shared-across-dashboards));
 - splits the sheet map's rows into at most 2 waves, across every view. Wave 1,
-  "comparable now", holds every sheet Cube can already answer and runs before
-  any build. Wave 2, "after builds", holds every blocked sheet, grouped by
-  blocker; each group runs once its blockers close. A dashboard whose sheets are
-  all of one kind gets no wave issues: the validate issue holds its sheets.
+  "comparable now", holds every sheet Cube can already answer that no planned
+  build touches, and runs before any build. Wave 2, "after builds", holds every
+  other sheet, grouped by blocker; each group runs once its blockers close. A
+  sheet Cube can answer today but whose view or marts a planned build changes
+  goes to wave 2, so it is validated once, after that build. A dashboard whose
+  sheets are all of one kind gets no wave issues: the validate issue holds its
+  sheets.
 
 What you approve: the hub draft. Claude posts nothing until you approve. The
 draft holds:
@@ -318,9 +321,10 @@ before its wave runs.
 
 ## Validate a wave
 
-Wave 1 (or, with no wave issues, every sheet) runs before any build. Wave 2 runs
-1 group at a time: close-out reports each group whose blockers have closed. The
-work goes on the dashboard's validation branch.
+Wave 1 runs before any build. Wave 2 (or, with no wave issues, the validate
+issue's sheet groups) runs 1 group at a time: close-out reports each group whose
+blockers have closed. Each sheet is validated once, after the last build that
+changes what it reads. The work goes on the dashboard's validation branch.
 
 Claude runs [the validator's steps](cube-validation.md#the-steps) with you:
 

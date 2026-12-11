@@ -235,10 +235,15 @@ _Build_ step 4.
 
 3. Split the sheet map's rows into at most 2 waves, across every view:
    - wave 1, `Validate <dashboard> in Cube: wave 1, comparable now`: every
-     `comparable now` sheet; it runs before any build;
+     `comparable now` sheet that no planned work issue touches (its view, the
+     view's cubes, or a mart or model under them); it runs before any build;
    - wave 2, `Validate <dashboard> in Cube: wave 2, after builds`: every blocked
      sheet, grouped in its body by blocker, with one `Blocked by #<work issue>`
      line per blocker. Each group runs once its blockers close.
+
+   A `comparable now` sheet that a planned work issue touches goes to wave 2,
+   blocked by that work issue: each sheet is validated once, after the last
+   build that changes what it reads, never before and again after.
 
    Each body names, per sheet group, its view and validation file. Open both
    waves only when the dashboard has sheets of both kinds. Otherwise open none:
@@ -274,8 +279,8 @@ _Build_ step 4.
 
    Then ask for the `asana_sync.py --apply` run in _Sweep_ step 4.
 
-7. Once the plan is approved and the wave issues are open, start wave 1 with the
-   `cube-validation` runbook, before any build.
+7. Once the plan is approved and the wave issues are open, start wave 1, when
+   there is one, with the `cube-validation` runbook, before any build.
 
 ## Build
 
@@ -472,10 +477,11 @@ for its wave; take it to the analyst before the wave runs.
 ## Finish
 
 1. Run _Midway check_ before each wave. Then run the sheets through the
-   `cube-validation` runbook, `validate` included: wave 1 (or, with no waves,
-   every sheet) before any build, and each wave 2 group as _Close-out_ reports
-   its blockers closed (`cube-validation` runbook step 9 says which issue closes
-   when); the owner answers with the `cube-validation-answers` skill.
+   `cube-validation` runbook, `validate` included: wave 1 before any build, and
+   each wave 2 group (or, with no waves, each sheet group in the validate issue)
+   as _Close-out_ reports its blockers closed (`cube-validation` runbook step 9
+   says which issue closes when); the owner answers with the
+   `cube-validation-answers` skill.
 2. When the validate issue closes, with the analyst's approval, record the
    validation result on the dashboard's task in the Asana project "Data Marts +
    Semantic Layer".
