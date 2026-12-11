@@ -1109,3 +1109,24 @@ def latest_run(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
             f"{run_json}; `reapply` it, or `compare` it again with --all"
         )
     return run_result, run_json
+
+
+def set_run_measures(run_json: Path, values: dict[str, str]) -> None:
+    """Set `measure_fingerprints[id]` for each of `values` in `run_json`, in
+    place, keeping every other key."""
+    data = json.loads(run_json.read_text())
+    data["measure_fingerprints"] = {
+        **(data.get("measure_fingerprints") or {}),
+        **values,
+    }
+    checkpoints.write_json(run_json, data)
+
+
+def saved_decisions_fingerprint(cfg: ViewConfig, cache_root: Path) -> str:
+    """The latest saved run's `decisions_fingerprint`; "" when `cfg` has no
+    saved run."""
+    try:
+        data, _ = _saved_run(cfg, cache_root)
+    except Refusal:
+        return ""
+    return data.get("decisions_fingerprint", "")
