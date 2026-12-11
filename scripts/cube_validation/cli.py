@@ -520,6 +520,130 @@ def _load(path: Path) -> ViewConfig:
     return load_view_config(path)
 
 
+def _compare_in(
+    args: argparse.Namespace,
+    cfg: ViewConfig,
+    own: ViewConfig,
+    session: tuple[Cube, str, dict | None],
+    known: dict[Path, str],
+) -> report.RunResult | None:
+    """Compare `cfg` against the Cube of an open `_cube_session`, then record
+    the run's verdict as `verdicts.mark_compared` or a refusal note.
+
+    Returns:
+        The run, or None when `compare.compare` made none.
+    """
+    cube, host, source = session
+    wh = _warehouse(args)
+    # Tableau, for the workbook check before any query.
+    with tableau_session() as tbl:
+        run = compare.compare(
+            cfg,
+            wh=wh,
+            cube=cube,
+            now=utcnow(),
+            requested=args.moment,
+            max_usd=args.max_usd,
+            cache_root=cache_root(),
+            tbl=tbl,
+            cube_host=host,
+            cube_source=source,
+            resume=args.resume,
+            restart=args.restart,
+            clock=utcnow,
+            ticker=report.Ticker(utcnow, utcnow()),
+            only=args.only,
+            every=args.every,
+        )
+    if run is None:
+        return None
+    if not verdicts.from_production(cfg, own):
+        verdicts.say_dev_build(cfg)
+    elif why := verdicts.not_production(
+        run, own, main_tree=verdicts.main_tree_of(args.view.parent, known)
+    ):
+        verdicts.say_not_production(cfg, why)
+    else:
+        # Its verdicts speak for the run before: failing until `sort`.
+        verdicts.mark_compared(cfg, args.view.parent, run.moment)
+    return run
+
+
+def _sort_check(cfg: ViewConfig, own: ViewConfig) -> Callable[[str | None], None]:
+    """The `check` for a sort's `_cube_session`: refuses a Cube tree other
+    than the one the latest run was queried on."""
+    # A sort of a run against main's Cube source on any other Cube
+    # would leave a sort.json from that Cube, so it refuses before a
+    # local server starts. A dev build's sort is not refused: it writes
+    # no verdicts itself, but its sort.json lands beside the latest run
+    # of `cfg.fact`, which may be a production run's
+    # (`--keep-also-fact`). On a Cube that may not vouch for that run,
+    # its `sorted_on` fails closed: later production writes refuse
+    # (`verdicts.sorted_elsewhere`) until that run is sorted again, and
+    # run.json and the kept formula checks stay as they are
+    # (`verdicts.sort_may_keep`).
+    sorting = None
+    if verdicts.from_production(cfg, own):
+        try:
+            sorting, _ = results.latest_run(cfg, cache_root())
+        except pipeline.Refusal:
+            # `sort_run` refuses with the same reason.
+            sorting = None
+
+    def same_tree(tree: str | None) -> None:
+        if sorting and sorting.cube_source and tree != sorting.cube_source["tree"]:
+            raise pipeline.Refusal(
+                f"{cfg.key}: {verdicts.SORT_ELSEWHERE}; nothing sorted"
+            )
+
+    return same_tree
+
+
+def _sort_in(
+    args: argparse.Namespace,
+    cfg: ViewConfig,
+    own: ViewConfig,
+    session: tuple[Cube, str, dict | None],
+    *,
+    trace: bool,
+    comparisons: list[str] | None,
+    manifest: Path,
+    trace_max_minutes: float,
+    explanations: bool,
+) -> None:
+    """Sort `cfg`'s latest run against the Cube of an open `_cube_session`,
+    then write its verdicts.
+
+    `explanations` re-runs the stored explanations of `args.view`.
+    """
+    cube, host, served = session
+    tree = (served or {}).get("tree")
+    sort.sort_run(
+        cfg,
+        wh=_warehouse(args),
+        cube=cube,
+        max_usd=args.max_usd,
+        cache_root=cache_root(),
+        trace_rows=trace,
+        manifest=manifest,
+        trace_max_minutes=trace_max_minutes,
+        explanations=(
+            explain.explanations_dir(args.view, cfg.key) if explanations else None
+        ),
+        comparisons=comparisons,
+        now=utcnow(),
+        sorted_on={"cube_host": host, "tree": tree},
+    )
+    verdicts.write(
+        cfg,
+        cache_root(),
+        args.view.parent,
+        own,
+        queried_cube=True,
+        served=served,
+    )
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     # Main's served fingerprint, by repository, read at most once in this
     # command (`verdicts.main_tree_of`); never kept past it.
@@ -579,94 +703,23 @@ def _dispatch(args: argparse.Namespace) -> int:
         cfg = with_fact_dataset(cfg, args.fact_dataset, args.keep_also_fact)
 
     if args.command == "compare":
-        with _cube_session(args, known) as (cube, host, source):
-            wh = _warehouse(args)
-            # Tableau, for the workbook check before any query.
-            with tableau_session() as tbl:
-                run = compare.compare(
-                    cfg,
-                    wh=wh,
-                    cube=cube,
-                    now=utcnow(),
-                    requested=args.moment,
-                    max_usd=args.max_usd,
-                    cache_root=cache_root(),
-                    tbl=tbl,
-                    cube_host=host,
-                    cube_source=source,
-                    resume=args.resume,
-                    restart=args.restart,
-                    clock=utcnow,
-                    ticker=report.Ticker(utcnow, utcnow()),
-                    only=args.only,
-                    every=args.every,
-                )
-        if run is None:
-            return 0
-        if not verdicts.from_production(cfg, own):
-            verdicts.say_dev_build(cfg)
-        elif why := verdicts.not_production(
-            run, own, main_tree=verdicts.main_tree_of(args.view.parent, known)
-        ):
-            verdicts.say_not_production(cfg, why)
-        else:
-            # Its verdicts speak for the run before: failing until `sort`.
-            verdicts.mark_compared(cfg, args.view.parent, run.moment)
+        with _cube_session(args, known) as session:
+            _compare_in(args, cfg, own, session, known)
         return 0
 
     if args.command == "sort":
-        # A sort of a run against main's Cube source on any other Cube
-        # would leave a sort.json from that Cube, so it refuses before a
-        # local server starts. A dev build's sort is not refused: it writes
-        # no verdicts itself, but its sort.json lands beside the latest run
-        # of `cfg.fact`, which may be a production run's
-        # (`--keep-also-fact`). On a Cube that may not vouch for that run,
-        # its `sorted_on` fails closed: later production writes refuse
-        # (`verdicts.sorted_elsewhere`) until that run is sorted again, and
-        # run.json and the kept formula checks stay as they are
-        # (`verdicts.sort_may_keep`).
-        sorting = None
-        if verdicts.from_production(cfg, own):
-            try:
-                sorting, _ = results.latest_run(cfg, cache_root())
-            except pipeline.Refusal:
-                # `sort_run` refuses with the same reason.
-                sorting = None
-
-        def same_tree(tree: str | None) -> None:
-            if sorting and sorting.cube_source and tree != sorting.cube_source["tree"]:
-                raise pipeline.Refusal(
-                    f"{cfg.key}: {verdicts.SORT_ELSEWHERE}; nothing sorted"
-                )
-
-        with _cube_session(args, known, same_tree) as (cube, host, served):
-            tree = (served or {}).get("tree")
-            sort.sort_run(
+        with _cube_session(args, known, _sort_check(cfg, own)) as session:
+            _sort_in(
+                args,
                 cfg,
-                wh=_warehouse(args),
-                cube=cube,
-                max_usd=args.max_usd,
-                cache_root=cache_root(),
-                trace_rows=args.trace,
+                own,
+                session,
+                trace=args.trace,
+                comparisons=args.comparison,
                 manifest=args.manifest,
                 trace_max_minutes=args.trace_max_minutes,
-                explanations=(
-                    None
-                    if args.no_explanations
-                    else explain.explanations_dir(args.view, cfg.key)
-                ),
-                comparisons=args.comparison,
-                now=utcnow(),
-                sorted_on={"cube_host": host, "tree": tree},
+                explanations=not args.no_explanations,
             )
-        verdicts.write(
-            cfg,
-            cache_root(),
-            args.view.parent,
-            own,
-            queried_cube=True,
-            served=served,
-        )
         return 0
 
     if args.command == "explain":
