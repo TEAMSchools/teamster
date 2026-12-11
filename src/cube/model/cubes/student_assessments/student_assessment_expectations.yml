@@ -32,6 +32,14 @@ cubes:
           {CUBE}.assessment_administration_key
         relationship: one_to_many
 
+      # The goal matched in dbt for this expectation. Scores reach goals only
+      # through this join.
+      - name: student_assessment_goals
+        sql: >
+          {student_assessment_goals.assessment_goal_key} =
+          {CUBE}.assessment_goal_key
+        relationship: many_to_one
+
     dimensions:
       - name: assessment_expectation_key
         description: >-

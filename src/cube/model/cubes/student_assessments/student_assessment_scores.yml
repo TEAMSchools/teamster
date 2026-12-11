@@ -36,13 +36,18 @@ cubes:
         sql: "{terms.term_key} = {CUBE}.term_key"
         relationship: many_to_one
 
-      # The goal row matched in dbt (school, year, grade, subject and module
-      # type for internal assessments; school, year and state test code for
-      # state tests).
-      - name: student_assessment_goals
+      # The expected test this score sits: the bridge is 1 row per section
+      # enrollment and administration, so each score reaches at most 1. Goals
+      # are reached only through it (student_assessment_expectations joins
+      # student_assessment_goals). Expectations also joins back to scores,
+      # one-to-many, for its sub_query dimensions; each view routes 1 way, so
+      # neither direction forms a diamond.
+      - name: student_assessment_expectations
         sql: >
-          {student_assessment_goals.assessment_goal_key} =
-          {CUBE}.assessment_goal_key
+          {student_assessment_expectations}.student_section_enrollment_key =
+          {CUBE}.student_section_enrollment_key AND
+          {student_assessment_expectations}.assessment_administration_key =
+          {CUBE}.assessment_administration_key
         relationship: many_to_one
 
     dimensions:

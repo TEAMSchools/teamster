@@ -101,7 +101,8 @@ views:
           - school_week_start_date
           - school_week_end_date
 
-      - join_path: student_assessment_scores.student_assessment_goals
+      - join_path: >-
+          student_assessment_scores.student_assessment_expectations.student_assessment_goals
         includes:
           - grade_goal
           - school_goal
