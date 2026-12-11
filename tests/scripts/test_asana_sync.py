@@ -105,6 +105,34 @@ def test_row_under_a_work_issue_under_the_hub_takes_the_issue_status(mod):
     )
 
 
+def test_row_under_a_pr_task_under_the_build_task_takes_the_pr_status(mod):
+    build = task("#6461 | feat(cube): build Literacy Dashboard in Cube")
+    pr = task("#7101 | feat(dbt): add tier to fct_x")
+    row = task("pct_tier", tags=["measure"])
+    rows, _ = mod.rows_under(
+        {"gid": "D"}, {"D": [build], build["gid"]: [pr], pr["gid"]: [row]}
+    )
+    assert rows == [(row, pr)]
+    assert mod.want_status_pr(live=False, parent=pr, parent_blockers=[]) == "needs-data"
+
+
+def test_approval_subtasks_under_the_decisions_task_are_not_rows(mod):
+    build = task("#6461 | feat(cube): build Literacy Dashboard in Cube")
+    decisions = task("Decisions: Literacy Dashboard")
+    approvals = [
+        task("Half-days count as absences (fix the dashboard)"),
+        task("Tier comes from the latest benchmark (deliberate)"),
+    ]
+    assert mod.rows_under(
+        {"gid": "D"},
+        {
+            "D": [build],
+            build["gid"]: [decisions],
+            decisions["gid"]: approvals,
+        },
+    ) == ([], [])
+
+
 def test_row_directly_under_the_hub_has_no_work_parent(mod):
     hub = task("#6461 | feat(cube): build Literacy Dashboard in Cube")
     row = task("pct_tier", tags=["measure"], notes="Needs: cube")
@@ -889,7 +917,7 @@ def test_open_rows_under_a_work_issue_list_the_members_they_miss(
     monkeypatch.setattr(mod, "git", git)
     assert mod.main(["--only", D]) == 0
     out = capsys.readouterr().out
-    section = out.split("Not live yet under a work issue")[1].split("\n\n")[0]
+    section = out.split("Not live yet under a PR task")[1].split("\n\n")[0]
     assert "% Proficient" in section and "missing pct_tier" in section
     assert "pct_proficient" not in section.split("missing", 1)[1]
 

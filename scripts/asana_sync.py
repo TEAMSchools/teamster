@@ -20,10 +20,12 @@ developer console (app.asana.com/0/my-apps), then load it without echoing it or 
 Dashboards are the project's top-level tasks tagged `dashboard`. Rows are:
   - a dashboard task's measure subtasks (tagged `measure`, or notes carrying a `Status:` line);
   - an untagged subtask of a dashboard task whose notes carry a `Used by:` line (a deferred row): a dimension;
-  - rows tagged `measure` or `dimension` at any depth below a dashboard: under its hub issue (`#NNNN | feat(cube):
-    build <dashboard> in Cube`) and the work issues under that (`#NNNN | feat(dbt|cube): <what> · <table>`), or
-    under a legacy PR task (`PR (dbt|Cube): <what> · <table>`, or a synced `#NNNN |` task directly below the
-    dashboard). A row's parent is its nearest work item; hub and validate tasks are not work items. With no stage
+  - rows tagged `measure` or `dimension` at any depth below a dashboard: under its PR task (a synced `#NNNN | <conventional
+    title>` task) below the build task (`#NNNN | feat(cube): build <dashboard> in Cube`), or under a legacy
+    layout: work issues (`#NNNN | feat(dbt|cube): <what> · <table>`) under the build task (then called the hub),
+    a legacy PR task (`PR (dbt|Cube): <what> · <table>`), or a synced `#NNNN |` task directly below the
+    dashboard. A row's parent is its nearest PR task or work item; the build task, its decisions task (approval
+    subtasks, never rows) and validate tasks are not work items. With no stage
     blockers left, a row with a parent takes its status from it: needs-data while the parent is an open dbt PR
     or an open dbt PR blocks it, needs-cube otherwise. A row with no work item above it takes the `Needs:` line.
     An untagged task below the top level whose notes carry a `Used by:` line is tagged `dimension`; any other
@@ -41,7 +43,7 @@ Each run:
      `src/cube` has changed on origin/main. Validation does not gate done. A row blocks only on the stage or addition that
      builds its own member: a cut belongs on its dimension row, so the report lists rows whose members are on main
      but a blocker is open. Every other done row is unticked, with the reason in the report. Each row under a
-     work issue that is not live is listed under "Not live yet under a work issue" with the members it misses.
+     PR task that is not live is listed under "Not live yet under a PR task" with the members it misses.
   3. Gives each open row at most one status tag; done rows carry none:
        an open mart stage or column addition -> needs-data
        otherwise an open cube / view stage   -> needs-cube
@@ -213,7 +215,8 @@ LEGACY_PR = re.compile(r"(?i)^PR\b[^:]*\((dbt|cube)\):")
 def is_work_item(task):
     """A task that does the work a row waits on: a synced `#NNNN |` task, or a legacy `PR (dbt|Cube):` placeholder.
 
-    The hub (`build <dashboard> in Cube`) and validate tasks only group their subtasks, so they are not work items.
+    The build task (`build <dashboard> in Cube`, the hub in legacy layouts), its decisions task and validate tasks
+    only group their subtasks, so they are not work items. A legacy owner review task is one.
     """
     name = task.get("name") or ""
     if m := SYNCED.match(name):
@@ -225,7 +228,7 @@ def rows_under(dashboard, tree):
     """Rows below one dashboard task at any depth, and the untagged tasks that look like rows, each with its parent.
 
     `tree` maps a task gid to its subtasks. A row is a task tagged `measure` or `dimension`; its parent is the
-    nearest ancestor that is a work item (a hub or validate task is not), or None. Below the dashboard's own
+    nearest ancestor that is a work item (a build or validate task is not), or None. Below the dashboard's own
     subtasks, an untagged task whose notes carry a `Used by:` line is a row too, a dimension, as on a table task.
     Table tasks keep their own path. Any other untagged task whose nearest work item is a PR task comes back with
     that PR task, for the report: without its kind tag it drops off the status page.
@@ -959,7 +962,7 @@ def main(argv):
             if parent is not None
         ]
         plan += [(r, kind, None) for r, kind in direct]
-        # no work item above the row (under the hub, a validate task or a holder): it takes its `Needs:` line
+        # no work item above the row (under the build task, a validate task or a holder): it takes its `Needs:` line
         plan += [
             (r, row_kind(r) or "dimension", None)
             for r, parent in nested
@@ -1016,7 +1019,7 @@ def main(argv):
         print("\n".join("  " + x for x in report_unverified))
     if report_not_live:
         print(
-            f"\nNot live yet under a work issue (the members each row misses {WHERE}) ({len(report_not_live)}):"
+            f"\nNot live yet under a PR task (the members each row misses {WHERE}) ({len(report_not_live)}):"
         )
         print("\n".join("  " + x for x in report_not_live))
     if report_untagged:
