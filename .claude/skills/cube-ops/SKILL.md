@@ -163,12 +163,13 @@ exercise it; a plain dev server silently default-denies every gated view.
   `psycopg` v3 (not `psycopg2` — see `scripts/cube_rls_matrix.py`) as the
   viewer's email in the SQL `user`, switch viewers per connection with no
   restart. (`CUBE_SQL_DEV_EMAIL=<viewer>` optionally pins every connection to
-  one alias, overriding the connecting user — change + restart to switch.) It's
-  the prod BI/Superset surface. Tesseract (`CUBEJS_TESSERACT_SQL_PLANNER`,
-  default `true`) is the planner on both APIs and joining views is supported
-  (multi-fact views): `student_attendance_enrollment_daily_view` /
-  `staff_directory` / `student_assessment_scores_view` query cleanly.
-  `checkAuth` runs in dev mode (`.claude/rules/cube-authoring.md`), so Cube's
+  one alias, overriding the connecting user — change + restart to switch. It and
+  `CUBE_GROUP_MAP` take effect only with `CUBEJS_DEV_MODE=true`.) It's the prod
+  BI/Superset surface. Tesseract (`CUBEJS_TESSERACT_SQL_PLANNER`, default
+  `true`) is the planner on both APIs and joining views is supported (multi-fact
+  views): `student_attendance_enrollment_daily_view` / `staff_directory` /
+  `student_assessment_scores_view` query cleanly. `checkAuth` runs in dev mode
+  (`.claude/rules/cube-authoring.md`), so Cube's
   `🔓 Authentication checks are disabled in developer mode` boot banner is
   misleading. To emulate over the REST Playground, paste `{"email": "<viewer>"}`
   into its Security Context editor and `resolveAccess` enriches it. Two gotchas:
@@ -177,8 +178,7 @@ exercise it; a plain dev server silently default-denies every gated view.
   token; (2) `resolveAccess` fail-closes to deny-all locally when your ADC login
   is stale, since locally it runs on ADC. Refresh it and retry.
 - **Dev mode downgrades an out-of-tier DENIAL to a quiet 0 rows — run the
-  sign-off with auth ON**
-  (`NODE_ENV=production CUBEJS_DEV_MODE=false npm run dev`). With auth on, a
+  sign-off with auth ON** (`CUBEJS_DEV_MODE=false npm run dev`). With auth on, a
   viewer requesting a member their tier excludes gets
   `You requested hidden member` (500) on REST and
   `Table or CTE with name '<view>' not found` on the SQL API; in dev mode both

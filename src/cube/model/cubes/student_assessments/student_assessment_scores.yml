@@ -701,8 +701,9 @@ cubes:
         multi_stage: true
         sql: "{count_students_banded}"
         type: sum
-        reduce_by:
-          - mastery_level
+        grain:
+          exclude:
+            - mastery_level
         public: false
 
       - name: pct_students_at_level

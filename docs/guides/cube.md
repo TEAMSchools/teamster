@@ -303,8 +303,8 @@ CUBEJS_API_SECRET=local-dev-secret
 # Who may emulate another viewer via an `act_as` claim (#4526). Unset means
 # emulation is inert, which is the correct production default.
 CUBE_IMPERSONATORS=you@apps.teamschools.org
-# Optional: pin EVERY connection to one viewer (dev-only override of the
-# connecting user). Leave it commented to resolve as the connecting SQL user
+# Optional: pin EVERY connection to one viewer (override of the connecting
+# user, honored only with CUBEJS_DEV_MODE=true). Leave it commented to resolve as the connecting SQL user
 # instead, which lets you switch viewers per connection with no restart.
 # CUBE_SQL_DEV_EMAIL=someone@apps.teamschools.org
 ```
@@ -318,9 +318,9 @@ handling a real credential. Keep it that way: never set a local value equal to a
 production secret, and never document a Cube Cloud value here.
 
 Restart the **Cube: Dev Server** task. Identity resolves from the **SQL `user`
-you connect as** (unless `CUBE_SQL_DEV_EMAIL` is set, which overrides it) — so
-put the viewer's email in `user`, and switch viewers by opening a new connection
-rather than restarting. `MEASURE()` wraps measures:
+you connect as** (unless `CUBE_SQL_DEV_EMAIL` is set and `CUBEJS_DEV_MODE=true`,
+which overrides it) — so put the viewer's email in `user`, and switch viewers by
+opening a new connection rather than restarting. `MEASURE()` wraps measures:
 
 ```bash
 uv run --with 'psycopg[binary]>=3.3' python - <<'PY'
@@ -376,7 +376,7 @@ Treat the output as PII. Summarize it ("5 viewers checked, all scopes as
 intended") rather than pasting it into a PR, issue, or Slack message.
 
 **Alternative: the REST Playground.** `checkAuth` runs in developer mode, so no
-`NODE_ENV` flip is needed: click **Edit Security Context**, paste
+mode flip is needed: click **Edit Security Context**, paste
 `{"email": "someone@apps.teamschools.org"}`, and `resolveAccess` enriches it
 into that viewer's real context. One gotcha to know before you conclude a policy
 is broken — the Playground caches its signed token in `localhost` local storage,
@@ -468,7 +468,7 @@ commit, PR, or issue. Re-run the query when the team changes — the list does n
 maintain itself, and a departure leaves a live grant behind.
 
 **Alternative: REST `/load` with your own JWT.** Sign an HS256 JWT whose `email`
-claim is the viewer (with `CUBEJS_API_SECRET`) and POST it — again no `NODE_ENV`
+claim is the viewer (with `CUBEJS_API_SECRET`) and POST it — again no mode
 change. `jsonwebtoken` stamps `iat` automatically, so mint it fresh per session
 for the same `maxAge` reason:
 
@@ -486,10 +486,10 @@ made before it was removed still carries it. It is a dev bypass that supplies
 placeholder value used group names (`cube-network-detail`,
 `cube-access-student-data`) that predate the current taxonomy (`student` /
 `staff-directory` / `staff-pii-<scope>`) — dead groups no policy matches, so
-**every view denies**. The bypass fires whenever `NODE_ENV !== production` and
-the variable is set, and it sits in the resolution path _shared_ by both auth
-hooks, so it corrupts the REST and SQL surfaces alike. Leave it unset locally;
-never set it in Cube Cloud.
+**every view denies**. The bypass fires whenever `CUBEJS_DEV_MODE=true` and the
+variable is set, and it sits in the resolution path _shared_ by both auth hooks,
+so it corrupts the REST and SQL surfaces alike. Leave it unset locally; never
+set it in Cube Cloud.
 
 **Testing branch models not yet in production.** The cubes and `resolveAccess`
 read `kipptaf_marts` (production). If your branch reworks a mart the cubes read
@@ -557,7 +557,7 @@ open a dashboard.
     So start the server with auth enabled before signing off:
 
     ```bash
-    cd src/cube && NODE_ENV=production CUBEJS_DEV_MODE=false npm run dev
+    cd src/cube && CUBEJS_DEV_MODE=false npm run dev
     ```
 
     Scoped viewers return **identical** row counts either way, so a dev-mode run

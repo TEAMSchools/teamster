@@ -1,73 +1,243 @@
 models:
   - name: stg_fldoe__fast
+    description:
+      Florida Assessment of Student Thinking (FAST) student results from the
+      FLDOE score files, grades 3 to 8 in ELA Reading and Mathematics. One row
+      per student, academic year, subject, and progress-monitoring window. FLDOE
+      gives FAST 3 times a year, at the beginning (PM1), middle (PM2), and end
+      (PM3); PM1 and PM2 are informational only, and PM3 is the summative score
+      used for school accountability (FLDOE 2026-27 FAST 3-10 Fact Sheet). Rows
+      FLDOE could not score (insufficient to score, invalidated) are dropped.
+      Grade 9 ELA Reading is held back until a downstream model is ready for it.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_id
+              - academic_year
+              - assessment_subject
+              - administration_window
+          config:
+            severity: error
     columns:
       - name: student_id
         data_type: string
+        description:
+          Florida Education Identifier (FLEID), the state student ID. Older
+          files send it in a Student ID column and newer files in an FLEID
+          column; this column takes whichever is present. Joins to Focus
+          florida_education_identifier.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - not_null:
+              config:
+                severity: error
       - name: local_id
         data_type: string
+        description: The file's Local ID column, the district student ID.
+        config:
+          meta:
+            contains_pii: true
       - name: date_taken
         data_type: date
+        description: Date the student sat the test.
       - name: test_completion_date
         data_type: date
+        description: Date the student finished the test.
       - name: achievement_level
         data_type: string
+        description:
+          FLDOE achievement level label, Level 1 (lowest) through Level 5
+          (highest); Level 3 is on grade level (FLDOE Understanding Florida
+          Reporting System Reports, April 2025, p. 6). At PM1 and PM2 a level is
+          a baseline or mid-year result, not an achievement designation (FLDOE
+          2026-27 FAST 3-10 Fact Sheet). Combined from the file's grade- and
+          subject-specific level columns.
+        config:
+          meta:
+            contains_pii: true
       - name: scale_score
         data_type: int64
+        description:
+          Scale score on the B.E.S.T. scale the State Board of Education adopted
+          in 2023. Score ranges differ by grade and subject (FLDOE Understanding
+          Florida Reporting System Reports, April 2025, p. 6). Combined from the
+          file's grade- and subject-specific score columns.
+        config:
+          meta:
+            contains_pii: true
       - name: administration_window
         data_type: string
+        description:
+          Progress-monitoring window (PM1, PM2, or PM3), parsed from the test
+          reason.
       - name: assessment_grade
         data_type: int64
+        description: Grade level of the test form, parsed from the file name.
       - name: academic_year
         data_type: int64
+        description:
+          Starting year of the school year, from the SYnn folder the file came
+          from (SY27 is 2026).
       - name: percentile_rank
         data_type: numeric
+        description:
+          Percentile rank, 1 to 99. FLDOE reports it during each PM window
+          against 2023-24 percentile ranks (FLDOE Understanding Florida
+          Reporting System Reports, April 2025, p. 4). Combined from the file's
+          grade- and subject-specific percentile columns.
+        config:
+          meta:
+            contains_pii: true
       - name: achievement_level_int
         data_type: int64
+        description: Achievement level as a number, 1 through 5.
+        config:
+          meta:
+            contains_pii: true
       - name: test_code
         data_type: string
+        description:
+          Subject and grade code, ELA or MAT plus a two-digit grade (ELA03,
+          MAT08).
       - name: assessment_subject
         data_type: string
+        description: English Language Arts or Mathematics.
       - name: season
         data_type: string
+        description: Fall for PM1, Winter for PM2, Spring for PM3.
       - name: discipline
         data_type: string
+        description: Short subject name, ELA or Math.
       - name: scale_score_prev
         data_type: int64
+        description:
+          Scale score from the student's previous window in the same academic
+          year and subject. Null for the first window of the year.
+        config:
+          meta:
+            contains_pii: true
       - name: is_proficient
         data_type: boolean
+        description:
+          True at Level 3 or above, the on-grade-level cut (FLDOE Understanding
+          Florida Reporting System Reports, April 2025, p. 6).
+        config:
+          meta:
+            contains_pii: true
       - name: algebraic_reasoning_performance
         data_type: string
+        description:
+          &reporting_category Performance in this reporting category. Below the
+          Standard is within the Level 1 or 2 range for the category, At/Near
+          the Standard within the Level 3 range, and Above the Standard within
+          the Level 4 or 5 range (FLDOE Understanding Florida Reporting System
+          Reports, April 2025, p. 17). The file also sends n/a. Null where the
+          grade and subject do not test the category.
+        config:
+          meta:
+            contains_pii: true
       - name: geometric_reasoning_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: geometric_reasoning_measurement_and_data_analysis_and_probability_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: reading_prose_and_poetry_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: reading_informational_text_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: reading_across_genres_vocabulary_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: number_sense_and_additive_reasoning_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: number_sense_and_operations_and_algebraic_reasoning_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: number_sense_and_operations_and_probability_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: number_sense_and_operations_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: number_sense_and_operations_with_whole_numbers_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: number_sense_and_multiplicative_reasoning_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: number_sense_and_operations_with_fractions_and_decimals_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: proportional_reasoning_and_relationships_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: fractional_reasoning_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: geometric_reasoning_data_analysis_and_probability_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: linear_relationships_data_analysis_and_functions_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
       - name: data_analysis_and_probability_performance
         data_type: string
+        description: *reporting_category
+        config:
+          meta:
+            contains_pii: true
