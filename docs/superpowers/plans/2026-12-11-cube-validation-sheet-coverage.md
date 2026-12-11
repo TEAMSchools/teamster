@@ -9,9 +9,9 @@
 recorded reason, the verdicts carry it, and `asana_sync.py` withholds
 `validated` until there are none.
 
-**Architecture:** A new `scripts/cube_validation/coverage.py` holds the pure
-rules (published worksheets, the dashboard's files, gaps, saved state) and the
-`validate` step. `config.py` reads an optional `not_compared:` list.
+**Architecture:** A new `scripts/cube_validation/sheet_coverage.py` holds the
+pure rules (published worksheets, the dashboard's files, gaps, saved state) and
+the `validate` step. `config.py` reads an optional `not_compared:` list.
 `verdicts.build` copies the gaps; `asana_sync.py` reads them.
 
 **Tech Stack:** Python 3, PyYAML, tableauserverclient (through the existing
@@ -61,9 +61,9 @@ rules (published worksheets, the dashboard's files, gaps, saved state) and the
 
 **Files:**
 
-- Create: `scripts/cube_validation/coverage.py`
+- Create: `scripts/cube_validation/sheet_coverage.py`
 - Modify: `scripts/cube_validation/config.py` (`ViewConfig`, `load_view_config`)
-- Test: `tests/scripts/cube_validation/test_coverage.py`,
+- Test: `tests/scripts/cube_validation/test_sheet_coverage.py`,
   `tests/scripts/cube_validation/test_config.py`
 
 **Interfaces:**
@@ -74,7 +74,7 @@ rules (published worksheets, the dashboard's files, gaps, saved state) and the
     read from the optional top-level `not_compared:` list. Each item needs
     `sheet` and `why`, both non-empty strings; any other key is refused with the
     loader's usual `ConfigError` naming the key path.
-- Produces (coverage.py):
+- Produces (sheet_coverage.py):
   - `FILE = "coverage.json"`
   - `@dataclass(frozen=True) class Coverage: checked: str; workbooks: dict[str, list[str]]`
     (`checked` is ISO 8601 UTC; `workbooks` maps workbook luid to its sorted
@@ -102,9 +102,9 @@ rules (published worksheets, the dashboard's files, gaps, saved state) and the
     `load(cache_root: Path, key: str) -> Coverage | None` reads it (None when
     absent or unreadable).
 
-- [ ] **Step 1: Write the failing tests** in `test_coverage.py`, one per rule,
-      with a small inline `.twb` string (2 worksheets on a published dashboard,
-      1 worksheet on an unpublished dashboard, 1 dashboard name):
+- [ ] **Step 1: Write the failing tests** in `test_sheet_coverage.py`, one per
+      rule, with a small inline `.twb` string (2 worksheets on a published
+      dashboard, 1 worksheet on an unpublished dashboard, 1 dashboard name):
   - `test_published_worksheets_leaves_out_dashboards_and_unpublished_sheets`
   - `test_dashboard_files_reads_siblings_sharing_the_asana_dashboard` (a sibling
     with another gid and one with none are left out)
@@ -123,12 +123,12 @@ rules (published worksheets, the dashboard's files, gaps, saved state) and the
       `test_every_committed_validation_file_still_loads` (if no such test
       exists: `load_view_config` on each `src/cube/validation/*.yml`).
 - [ ] **Step 3: Run them to see them fail.**
-      `uv run --with duckdb pytest tests/scripts/cube_validation/test_coverage.py tests/scripts/cube_validation/test_config.py -q`
+      `uv run --with duckdb pytest tests/scripts/cube_validation/test_sheet_coverage.py tests/scripts/cube_validation/test_config.py -q`
       Expected: FAIL (no module `coverage`, no `not_compared`).
 - [ ] **Step 4: Implement** `NotCompared` and its loading in `config.py`, then
-      `coverage.py` with the module docstring carrying the why (measure-first
-      files missed published sheets; gaps are computed from today's files so a
-      new comparison clears its sheet without Tableau).
+      `sheet_coverage.py` with the module docstring carrying the why
+      (measure-first files missed published sheets; gaps are computed from
+      today's files so a new comparison clears its sheet without Tableau).
 - [ ] **Step 5: Run the 2 files, then the whole suite.** Expected: PASS.
 - [ ] **Step 6: Commit** `feat(cube): sheet coverage rules and not_compared`.
 
@@ -136,9 +136,9 @@ rules (published worksheets, the dashboard's files, gaps, saved state) and the
 
 **Files:**
 
-- Modify: `scripts/cube_validation/coverage.py`,
+- Modify: `scripts/cube_validation/sheet_coverage.py`,
   `scripts/cube_validation/cli.py` (`_validate`)
-- Test: `tests/scripts/cube_validation/test_coverage.py`,
+- Test: `tests/scripts/cube_validation/test_sheet_coverage.py`,
   `tests/scripts/cube_validation/test_validate_command.py`
 
 **Interfaces:**
@@ -161,11 +161,12 @@ rules (published worksheets, the dashboard's files, gaps, saved state) and the
     `Sheets not checked: <TypeName>: <text>`. Returns None in each case.
   - In `cli._validate`: after the decisions block and before
     `print("== Sort ==")`, `print("== Sheets ==")` then
-    `coverage.coverage_step(args.view, cfg, session=tableau_session, cache_root=root, now=utcnow)`.
+    `sheet_sheet_coverage.coverage_step(args.view, cfg, session=tableau_session, cache_root=root, now=utcnow)`.
     It is outside the `try` whose refusals end the command.
 
-- [ ] **Step 1: Write the failing unit tests** in `test_coverage.py`, using
-      `test_cli.FakeTableau` (import as the other tests do) or a local fake:
+- [ ] **Step 1: Write the failing unit tests** in `test_sheet_coverage.py`,
+      using `test_cli.FakeTableau` (import as the other tests do) or a local
+      fake:
   - `test_coverage_step_saves_and_prints_the_gaps`
   - `test_coverage_step_saves_nothing_when_one_workbook_errs` (an existing
     `coverage.json` is unchanged; the line names the luid)
@@ -189,24 +190,24 @@ rules (published worksheets, the dashboard's files, gaps, saved state) and the
 **Files:**
 
 - Modify: `scripts/cube_validation/verdicts.py` (`build`, `write`),
-  `scripts/cube_validation/coverage.py`
+  `scripts/cube_validation/sheet_coverage.py`
 - Test: `tests/scripts/cube_validation/test_verdicts.py`,
-  `tests/scripts/cube_validation/test_coverage.py`
+  `tests/scripts/cube_validation/test_sheet_coverage.py`
 
 **Interfaces:**
 
 - Consumes: Task 1's `load`, `gaps`, `dashboard_files`.
 - Produces:
-  - `coverage.sheets_verdict(cfg: ViewConfig, cache_root: Path, base: Path) -> dict | None`:
+  - `sheet_coverage.sheets_verdict(cfg: ViewConfig, cache_root: Path, base: Path) -> dict | None`:
     None when `load(cache_root, cfg.key)` is None; else
     `{"checked": cov.checked, "not_covered": gaps(cov, dashboard_files(base / f"{cfg.key}.yml", cfg))}`.
   - `verdicts.build(cfg, run, loaded, *, sheets: dict | None = None) -> dict`
     adds the key `"sheets": sheets` after `"members"`. `verdicts.write` passes
-    `sheets=coverage.sheets_verdict(cfg, cache_root, base)`.
+    `sheets=sheet_coverage.sheets_verdict(cfg, cache_root, base)`.
 
 - [ ] **Step 1: Write the failing tests:**
       `test_sheets_verdict_is_none_without_a_saved_check` and
-      `test_sheets_verdict_lists_todays_gaps` (test_coverage.py);
+      `test_sheets_verdict_lists_todays_gaps` (test_sheet_coverage.py);
       `test_build_carries_sheets` and `test_write_carries_the_saved_sheet_check`
       (test_verdicts.py; the second saves a `Coverage` in the cache and checks
       the written JSON's `sheets`).
