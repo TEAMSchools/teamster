@@ -74,6 +74,9 @@ fast = build_sftp_folder_asset(
     slugify_replacements=[
         *FAST_STANDARDS_REPLACEMENTS,
         *FAST_ORDINAL_STRIP,
+        # FLDOE renamed `Student ID` to `FLEID` in the 2026-27 PM2 export. Same
+        # identifier, so keep one field and one Avro schema across terms. See #6745.
+        ["FLEID", "student_id"],
     ],
 )
 
