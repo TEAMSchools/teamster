@@ -58,8 +58,8 @@ def ask_owner(
             order (`report.subtask_draft`).
 
     Raises:
-        Refusal: A `domain_owner` decision id is in 2 of the validation files, or a view has
-            no usable saved run (see `latest_run`), or its
+        Refusal: A `domain_owner` decision id is in 2 of the validation
+            files, or a view has no usable saved run (see `latest_run`), or its
             sort is missing, stale, unreadable, or has a cause decision and
             a `group` decision disagreeing (see `sort.checked_sort`). Or
             `json_file` or the open items' file is new or changed, or its

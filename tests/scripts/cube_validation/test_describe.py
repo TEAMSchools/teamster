@@ -1,5 +1,7 @@
+import dataclasses
+
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
-from cube_validation import cli, describe
+from cube_validation import answers, cli, describe
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import ColumnPair, Comparison, Decision, ViewConfig
@@ -81,6 +83,29 @@ def test_the_approval_link_never_reaches_the_draft():
     text = describe.render([_cfg(d, d2)])
 
     assert "Owner: x" in text and "app.asana.com" not in text
+
+
+def test_describe_strips_the_suffix_record_answers_writes():
+    d = Decision(
+        id="d1",
+        comparison="count",
+        call="domain_owner",
+        reason="Both are right.",
+        missing_cut="Team",
+    )
+    answer = answers.Answer(
+        question="q1",
+        decisions=("d1",),
+        call="deliberate",
+        note="ok",
+        approval="https://app.asana.com/1/2/task/3",
+    )
+    (change,) = answers.answer_changes([answer], [("v.yml", _cfg(d))])
+    recorded = dataclasses.replace(d, call="deliberate", reason=change.reason[1])
+
+    text = describe.render([_cfg(recorded)])
+
+    assert "Owner: ok" in text and "app.asana.com" not in text
 
 
 def test_a_comparison_decision_drafts_no_cube_text():

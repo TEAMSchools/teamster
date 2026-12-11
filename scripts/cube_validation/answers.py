@@ -8,8 +8,8 @@ students stand behind it.
 
 In: turn an approved sort batch, or the answers file built from the owner's
 approved subtasks, into decisions. Their reasons are committed to git, so a
-note naming a person by email or number is refused. This module runs no queries and writes no files;
-it selects and formats saved data.
+note naming a person by email or number is refused. This module runs no
+queries and writes no files; it selects and formats saved data.
 """
 
 from __future__ import annotations
@@ -991,9 +991,13 @@ def answer_changes(
                 )
             ((path, cfg, d),) = found
             owner = f" Owner: {a.note} (approved: {a.approval})"
-            if d.call != "domain_owner" and not (
-                d.call == a.call and d.reason.endswith(owner)
-            ):
+            if d.call == a.call and not d.reason.endswith(owner):
+                raise AnswerError(
+                    f"{a.question}: decision {decision_id!r} is already {d.call} "
+                    "under another approval or note; if the owner re-approved, "
+                    "edit its reason by hand"
+                )
+            if d.call not in ("domain_owner", a.call):
                 raise AnswerError(
                     f"{a.question}: decision {decision_id!r} is {d.call}, not "
                     "domain_owner; it no longer matches the question"
