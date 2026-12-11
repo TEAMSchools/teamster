@@ -231,11 +231,12 @@ testing owner's confirmation. Sources: the NJ 2026 Test Coordination Manual
   first enrolled day in the window (`anchor_date`) supplies the grade, the
   courses and the section the resolver finds.
 - End-of-course math (ALG01, GEO01, ALG02): a student owes at most 1 a window,
-  in that order. A passed test is not retaken. A high school student does not
-  retake a test first sat in middle school. In high school, GEO01 and ALG02 are
-  owed only by students with no earlier high school math test. MAT07 and MAT08
-  are not owed by a student in any of the 3 courses. Two-year courses cannot be
-  told apart in the course data, so their first year still owes the test.
+  in that order. A test is owed until the student passes it, including after a
+  middle school sitting that missed the cut score. In high school, GEO01 and
+  ALG02 are owed only by students with no earlier high school math test. MAT07
+  and MAT08 are not owed by a student in any of the 3 courses. Two-year courses
+  cannot be told apart in the course data, so their first year still owes the
+  test.
 - NJGPA Fall stays as ruled above: owed by grade 12 students with no earlier
   pass in that subject, retakers included.
 

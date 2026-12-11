@@ -46,27 +46,6 @@ with
             ) as alg02_first_pass_year,
             min(
                 if(
-                    module_code = 'ALG01' and grade_level_when_assessed <= 8,
-                    academic_year,
-                    null
-                )
-            ) as alg01_first_ms_year,
-            min(
-                if(
-                    module_code = 'GEO01' and grade_level_when_assessed <= 8,
-                    academic_year,
-                    null
-                )
-            ) as geo01_first_ms_year,
-            min(
-                if(
-                    module_code = 'ALG02' and grade_level_when_assessed <= 8,
-                    academic_year,
-                    null
-                )
-            ) as alg02_first_ms_year,
-            min(
-                if(
                     module_code in ('ALG01', 'GEO01', 'ALG02')
                     and grade_level_when_assessed >= 9,
                     academic_year,
@@ -133,9 +112,6 @@ with
             h.alg01_first_pass_year,
             h.geo01_first_pass_year,
             h.alg02_first_pass_year,
-            h.alg01_first_ms_year,
-            h.geo01_first_ms_year,
-            h.alg02_first_ms_year,
             h.hs_math_first_year,
 
             w.illuminate_subject_area as illuminate_subject,
@@ -202,8 +178,7 @@ with
             c.administration_period
     ),
 
-    -- end-of-course math: a passed test is not retaken, and a high school
-    -- student need not retake a test first sat in middle school
+    -- end-of-course math: a test is owed until the student passes it
     math_status as (
         select
             c.*,
@@ -222,9 +197,6 @@ with
             coalesce(
                 c.alg02_first_pass_year < c.academic_year, false
             ) as has_passed_alg02,
-            coalesce(c.alg01_first_ms_year < c.academic_year, false) as has_ms_alg01,
-            coalesce(c.geo01_first_ms_year < c.academic_year, false) as has_ms_geo01,
-            coalesce(c.alg02_first_ms_year < c.academic_year, false) as has_ms_alg02,
             coalesce(
                 c.hs_math_first_year < c.academic_year, false
             ) as has_hs_math_sitting,
@@ -254,18 +226,14 @@ with
         select
             *,
 
-            is_in_algebra_i
-            and not has_passed_alg01
-            and not (is_high_school and has_ms_alg01) as is_alg01_eligible,
+            is_in_algebra_i and not has_passed_alg01 as is_alg01_eligible,
 
             is_in_geometry
             and not has_passed_geo01
-            and not (is_high_school and has_ms_geo01)
             and not (is_high_school and has_hs_math_sitting) as is_geo01_eligible,
 
             is_in_algebra_ii
             and not has_passed_alg02
-            and not (is_high_school and has_ms_alg02)
             and not (is_high_school and has_hs_math_sitting) as is_alg02_eligible,
 
             is_in_algebra_i or is_in_geometry or is_in_algebra_ii as is_in_hs_math,
