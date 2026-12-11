@@ -137,7 +137,8 @@ models:
         data_type: string
         description: >-
           Kind of administration. Official or Practice for college-entrance
-          assessments, Benchmark for DIBELS. Null for every other source.
+          assessments; Benchmark or Progress Monitoring for DIBELS. Null for
+          every other source.
         config:
           meta:
             contains_pii: false
@@ -146,8 +147,9 @@ models:
         data_type: date
         description: >-
           First day of the administration's testing window in its region. DIBELS
-          Benchmark only; null for every other source, and for a DIBELS window
-          that has scores but no expectations.
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
         config:
           meta:
             contains_pii: false
@@ -156,8 +158,9 @@ models:
         data_type: date
         description: >-
           Last day of the administration's testing window in its region. DIBELS
-          Benchmark only; null for every other source, and for a DIBELS window
-          that has scores but no expectations.
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
         config:
           meta:
             contains_pii: false

@@ -133,6 +133,13 @@ models:
           Sum of pm_round_days across every round in the season, per year,
           region and season, so a round's share of the season's growth can be
           worked out.
+      - name: assessment_include
+        data_type: boolean
+        description: >
+          The off switch. Null means the row is live; any non-null value means
+          it is excluded, and every downstream consumer expresses that as
+          assessment_include is null. Used to retire a year, a round or a grade
+          band without deleting sheet rows.
       - name: pm_goal_include
         data_type: boolean
         description: >

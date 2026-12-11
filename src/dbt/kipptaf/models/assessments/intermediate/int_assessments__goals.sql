@@ -129,6 +129,61 @@ with
             and g.region = r.region
             and g.assessment_grade_int = r.grade_level
             and g.period = r.administration_period
+    ),
+
+    dibels_pm_goals as (
+        select
+            *,
+
+            {{ dibels_pm_round_label("admin_season", "round_number") }}
+            as administration_period,
+        from {{ ref("stg_google_sheets__dibels_pm_goals") }}
+        where pm_goal_include is null
+    ),
+
+    -- grain projection, not dup-masking: 1 row per round the internal method
+    -- expects
+    internal_pm_rounds as (
+        select distinct academic_year, region, expected_round_label,
+        from {{ ref("int_assessments__dibels_pm_expected") }}
+        where model_type = 'Internal'
+    ),
+
+    dibels_pm as (
+        select
+            g.academic_year,
+            g.region,
+            g.assessment_grade_int as grade_level,
+            g.measure_standard as response_type_code,
+            g.starting_words as starting_score_goal,
+            g.round_growth_words_goal as round_growth_goal,
+            g.cumulative_growth_words as cumulative_growth_goal,
+            g.benchmark_goal,
+            g.benchmark_goal_padded,
+            g.administration_period,
+
+            s.ps_schoolid as school_id,
+
+            l.location_key,
+            l.dagster_code_location as code_location,
+        from dibels_pm_goals as g
+        -- only the internal method sets PM goals
+        inner join
+            internal_pm_rounds as r
+            on g.academic_year = r.academic_year
+            and g.region = r.region
+            and g.administration_period = r.expected_round_label
+        -- the sheet sets goals by region; every school with the grade holds them
+        inner join
+            {{ ref("int_students__school_directory") }} as s
+            on g.academic_year = s.academic_year
+            and g.region = s.region
+            and g.assessment_grade_int = s.grade_level
+            and s.school_source != 'finalsite'
+            and s.school_level_alt != 'HS'
+        inner join
+            {{ ref("stg_google_sheets__people__locations") }} as l
+            on s.school_short_name = l.abbreviation
     )
 
 select
@@ -162,6 +217,13 @@ select
     cast(null as int64) as region_students_needed_count,
     cast(null as int64) as region_students_needed_count_iep,
     cast(null as int64) as region_students_needed_count_mll,
+    cast(null as string) as response_type_code,
+    cast(null as string) as test_type,
+    cast(null as int64) as starting_score_goal,
+    cast(null as int64) as round_growth_goal,
+    cast(null as float64) as cumulative_growth_goal,
+    cast(null as float64) as benchmark_goal,
+    cast(null as float64) as benchmark_goal_padded,
 from {{ ref("int_assessments__academic_goals") }}
 where state_assessment_code is not null
 
@@ -208,6 +270,13 @@ select
     cast(null as int64) as region_students_needed_count,
     cast(null as int64) as region_students_needed_count_iep,
     cast(null as int64) as region_students_needed_count_mll,
+    cast(null as string) as response_type_code,
+    cast(null as string) as test_type,
+    cast(null as int64) as starting_score_goal,
+    cast(null as int64) as round_growth_goal,
+    cast(null as float64) as cumulative_growth_goal,
+    cast(null as float64) as benchmark_goal,
+    cast(null as float64) as benchmark_goal_padded,
 from internal_rules
 
 union all
@@ -248,4 +317,65 @@ select
     region_students_needed_count,
     region_students_needed_count_iep,
     region_students_needed_count_mll,
+
+    cast(null as string) as response_type_code,
+
+    -- DIBELS test_type, an administration key input: keep in step across models
+    'Benchmark' as test_type,
+
+    cast(null as int64) as starting_score_goal,
+    cast(null as int64) as round_growth_goal,
+    cast(null as float64) as cumulative_growth_goal,
+    cast(null as float64) as benchmark_goal,
+    cast(null as float64) as benchmark_goal_padded,
 from dibels
+
+union all
+
+select
+    academic_year,
+    school_id,
+    region,
+    grade_level,
+
+    cast(null as string) as state_assessment_code,
+    cast(null as string) as illuminate_subject_area,
+    cast(null as float64) as grade_goal,
+    cast(null as float64) as school_goal,
+    cast(null as float64) as region_goal,
+    cast(null as float64) as organization_goal,
+    cast(null as float64) as grade_band_goal,
+    cast(null as float64) as assessment_band_goal,
+
+    'dibels_pm' as goal_scope,
+
+    cast(null as float64) as quarterly_assessment_goal,
+
+    location_key,
+    code_location,
+
+    cast(null as string) as module_type,
+
+    administration_period,
+
+    cast(null as float64) as grade_goal_differentiated,
+    cast(null as float64) as school_goal_differentiated,
+    cast(null as float64) as region_goal_differentiated,
+    cast(null as int64) as school_students_needed_count,
+    cast(null as int64) as school_students_needed_count_iep,
+    cast(null as int64) as school_students_needed_count_mll,
+    cast(null as int64) as region_students_needed_count,
+    cast(null as int64) as region_students_needed_count_iep,
+    cast(null as int64) as region_students_needed_count_mll,
+
+    response_type_code,
+
+    -- DIBELS test_type, an administration key input: keep in step across models
+    'Progress Monitoring' as test_type,
+
+    starting_score_goal,
+    round_growth_goal,
+    cumulative_growth_goal,
+    benchmark_goal,
+    benchmark_goal_padded,
+from dibels_pm
