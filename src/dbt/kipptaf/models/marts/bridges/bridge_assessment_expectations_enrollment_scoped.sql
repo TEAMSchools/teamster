@@ -2,6 +2,7 @@ with
     expectations as (
         select
             assessment_goal_key,
+            response_type_code,
 
             {{
                 student_section_enrollment_key(
@@ -29,11 +30,16 @@ with
 select
     {{
         dbt_utils.generate_surrogate_key(
-            ["student_section_enrollment_key", "assessment_administration_key"]
+            [
+                "student_section_enrollment_key",
+                "assessment_administration_key",
+                "response_type_code",
+            ]
         )
     }} as assessment_expectation_key,
 
     student_section_enrollment_key,
     assessment_administration_key,
+    response_type_code,
     assessment_goal_key,
 from expectations

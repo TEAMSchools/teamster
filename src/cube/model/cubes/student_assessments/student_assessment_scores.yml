@@ -37,7 +37,9 @@ cubes:
         relationship: many_to_one
 
       # The expected test this score sits: the bridge is 1 row per section
-      # enrollment and administration, so each score reaches at most 1. Goals
+      # enrollment, administration and response_type_code, so each score
+      # reaches at most 1. A score reaches the expectation set at its own
+      # level, and a score whose level has no expectation reaches none. Goals
       # are reached only through it (student_assessment_expectations joins
       # student_assessment_goals). Expectations also joins back to scores,
       # one-to-many, for its sub_query dimensions; each view routes 1 way, so
@@ -47,7 +49,9 @@ cubes:
           {student_assessment_expectations}.student_section_enrollment_key =
           {CUBE}.student_section_enrollment_key AND
           {student_assessment_expectations}.assessment_administration_key =
-          {CUBE}.assessment_administration_key
+          {CUBE}.assessment_administration_key AND
+          {student_assessment_expectations}.response_type_code IS NOT DISTINCT
+          FROM {CUBE}.response_type_code
         relationship: many_to_one
 
     dimensions:
