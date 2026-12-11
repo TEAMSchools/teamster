@@ -25,7 +25,23 @@ rows an explanation fully explains (no `UNEXPLAINED` row) goes to `cause`. A cel
 set goes to `cause` when every group with a row in each differing cell is in
 `cause` or closed by a decision (`coverage`).
 
-The query may open with its own `WITH`. A `-- reproduce <bucket>:` block after
+The query may open with its own `WITH`. It LEFT JOINs the table that holds each
+row's record at the row's grain; a row the join misses is `'UNEXPLAINED'`, so
+the join is tested first. Each cause is a `WHEN` branch whose `THEN` is a
+quoted cause name, and the `CASE` ends in `ELSE 'UNEXPLAINED'`:
+
+    SELECT u.__row,
+      CASE
+        WHEN r.record_id IS NULL THEN 'UNEXPLAINED'
+        WHEN r.status = 'archived' THEN 'C1'
+        WHEN r.status IS NULL AND r.source = 'import' THEN 'C2'
+        ELSE 'UNEXPLAINED'
+      END AS cause
+    FROM {unmatched} AS u
+    LEFT JOIN `teamster-332318`.`kipptaf_marts`.`dim_records` AS r
+      ON r.record_id = u.record_id
+
+A `-- reproduce <bucket>:` block after
 the `-- cause` lines holds the query that shows a cause's rows to someone
 without the warehouse; it is checked (`check_reproduce`) but no part of the
 fingerprint, so adding one later re-opens nothing.
