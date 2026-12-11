@@ -131,6 +131,25 @@ with
             and g.period = r.administration_period
     ),
 
+    dibels_pm_goals as (
+        select
+            *,
+
+            -- twin of int_assessments__dibels_pm_expected.expected_round_label,
+            -- an administration key input: keep in step
+            format('%s: R%d', admin_season, round_number) as administration_period,
+        from {{ ref("stg_google_sheets__dibels_pm_goals") }}
+        where pm_goal_include is null
+    ),
+
+    -- grain projection, not dup-masking: 1 row per round the internal method
+    -- expects, the rounds dim_assessment_administrations holds
+    internal_pm_rounds as (
+        select distinct academic_year, region, expected_round_label,
+        from {{ ref("int_assessments__dibels_pm_expected") }}
+        where model_type = 'Internal'
+    ),
+
     dibels_pm as (
         select
             g.academic_year,
@@ -142,16 +161,19 @@ with
             g.cumulative_growth_words as cumulative_growth_goal,
             g.benchmark_goal,
             g.benchmark_goal_padded,
+            g.administration_period,
 
             s.ps_schoolid as school_id,
 
             l.location_key,
             l.dagster_code_location as code_location,
-
-            -- twin of int_assessments__dibels_pm_expected.expected_round_label,
-            -- an administration key input: keep in step
-            format('%s: R%d', g.admin_season, g.round_number) as administration_period,
-        from {{ ref("stg_google_sheets__dibels_pm_goals") }} as g
+        from dibels_pm_goals as g
+        -- a round the internal method does not expect has no administration
+        inner join
+            internal_pm_rounds as r
+            on g.academic_year = r.academic_year
+            and g.region = r.region
+            and g.administration_period = r.expected_round_label
         -- the sheet sets goals by region; every school with the grade holds them
         inner join
             {{ ref("int_students__school_directory") }} as s
@@ -163,7 +185,6 @@ with
         inner join
             {{ ref("stg_google_sheets__people__locations") }} as l
             on s.school_short_name = l.abbreviation
-        where g.pm_goal_include is null
     )
 
 select

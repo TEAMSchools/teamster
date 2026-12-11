@@ -60,6 +60,20 @@ models:
           config:
             severity: error
     columns:
+      - name: expected_measure_standard
+        description:
+          The measure standard the student was expected to sit. Part of the
+          grain.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+      - name: expected_round_label
+        description: "The season and round as one label, such as BOY->MOY: R2."
+        data_tests:
+          - not_null:
+              config:
+                severity: error
       - name: benchmark_goal
         description:
           "Internal rows: Amplify's published grade-level standard for the
@@ -128,10 +142,6 @@ models:
         description:
           Round number within the season on the expectations sheet. Part of the
           grain.
-      - name: expected_measure_standard
-        description:
-          The measure standard the student was expected to sit. Part of the
-          grain.
       - name: expected_measure_name_code
         description: Code of the expected measure, such as NWF or ORF.
       - name: expected_measure_name
@@ -149,8 +159,6 @@ models:
         description: First day of the round's window.
       - name: expected_end_date
         description: Last day of the round's window.
-      - name: expected_round_label
-        description: The season and round as one label, such as BOY->MOY R2.
       - name: expected_round_selection
         description:
           Current for the latest round that has started for the region and grade

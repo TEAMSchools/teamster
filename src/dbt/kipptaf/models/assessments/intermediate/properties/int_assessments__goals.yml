@@ -13,7 +13,9 @@ models:
       school row in the region. dibels_pm rows are the DIBELS Progress
       Monitoring goals sheet's word goals for a round and measure, which the
       sheet sets by region and grade; every school in the region with that grade
-      holds them, and a sheet row marked to leave out of goals gives none.
+      holds them. A sheet row marked to leave out of goals gives none, and so
+      does a round the internal method does not expect, since that round has no
+      administration.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -251,6 +253,15 @@ unit_tests:
             cast(null as float64) as benchmark_goal,
             cast(null as float64) as benchmark_goal_padded
           from unnest([1]) where false
+      - input: ref("int_assessments__dibels_pm_expected")
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as academic_year,
+            cast(null as string) as region,
+            cast(null as string) as expected_round_label,
+            cast(null as string) as model_type
+          from unnest([1]) where false
       - input: ref("int_students__school_directory")
         format: sql
         rows: |
@@ -401,6 +412,15 @@ unit_tests:
             cast(null as float64) as benchmark_goal,
             cast(null as float64) as benchmark_goal_padded
           from unnest([1]) where false
+      - input: ref("int_assessments__dibels_pm_expected")
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as academic_year,
+            cast(null as string) as region,
+            cast(null as string) as expected_round_label,
+            cast(null as string) as model_type
+          from unnest([1]) where false
       - input: ref("int_students__school_directory")
         format: sql
         rows: |
@@ -508,6 +528,15 @@ unit_tests:
             cast(null as float64) as benchmark_goal,
             cast(null as float64) as benchmark_goal_padded
           from unnest([1]) where false
+      - input: ref("int_assessments__dibels_pm_expected")
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as academic_year,
+            cast(null as string) as region,
+            cast(null as string) as expected_round_label,
+            cast(null as string) as model_type
+          from unnest([1]) where false
       - input: ref("int_students__school_directory")
         format: sql
         rows: |
@@ -540,7 +569,8 @@ unit_tests:
     description: >-
       A DIBELS PM goals sheet row gives 1 dibels_pm row per school in its region
       and grade, labelled with the round and carrying the sheet's 5 goal values.
-      A row the sheet excludes from goals gives none.
+      A row the sheet excludes from goals gives none, and so does a round the
+      internal method does not expect.
     model: int_assessments__goals
     given:
       - input: ref("int_assessments__academic_goals")
@@ -633,6 +663,20 @@ unit_tests:
           select
             2026, 'Newark', 'BOY->MOY', 1, 'ORF', 3, true, 40, 10, 60.5, 60.0,
             63.0
+          union all
+          select
+            2026, 'Newark', 'BOY->MOY', 1, 'ORF', 4, null, 40, 10, 70.5, 60.0,
+            63.0
+      - input: ref("int_assessments__dibels_pm_expected")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Newark' as region,
+            'BOY->MOY: R2' as expected_round_label,
+            'Internal' as model_type
+          union all
+          select 2026, 'Newark', 'BOY->MOY: R4', 'Aimline'
       - input: ref("int_students__school_directory")
         format: sql
         rows: |
