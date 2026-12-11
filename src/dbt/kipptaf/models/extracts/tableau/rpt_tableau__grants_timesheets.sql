@@ -1,89 +1,72 @@
-with
-    sub as (
-        -- trunk-ignore(sqlfluff/ST06): contract column order is mandated
-        select
-            sr.survey_id,
-            sr.survey_title,
-            sr.response_id,
-            sr.response_string_value,
-            sr.question_id,
-
-            ri.respondent_employee_number,
-            ri.respondent_preferred_name_lastfirst,
-
-            lc.location_clean_name,
-            lc.campus_name,
-
-            case
-                sr2.home_business_unit_name
-                when 'TEAM'
-                then 'TEAM Academy Charter School'
-                when 'KCNA'
-                then 'KIPP Cooper Norcross Academy'
-                when 'MIA'
-                then 'KIPP Miami'
-                when 'KNJ'
-                then 'KIPP TEAM and Family Schools Inc.'
-                else sr2.home_business_unit_name
-            end as home_business_unit_name,
-            sr2.home_department_name,
-            sr2.job_function,
-            sr2.job_title,
-
-            sr2.mail,
-            sr2.user_principal_name,
-            sr2.sam_account_name,
-
-            sr2.reports_to_mail,
-            sr2.reports_to_sam_account_name,
-
-            concat(
-                sr.survey_link_default,
-                '?snc=',
-                sr.response_session_id,
-                '&sg_navigate=start'
-            ) as edit_link,
-        from {{ source("alchemer", "base_alchemer__survey_results") }} as sr
-        left join
-            {{ source("surveys", "int_surveys__response_identifiers") }} as ri
-            on sr.survey_id = ri.survey_id
-            and sr.response_id = ri.response_id
-        left join
-            {{ ref("int_people__staff_roster") }} as sr2
-            on ri.respondent_employee_number = sr2.employee_number
-        left join
-            {{ ref("int_people__location_crosswalk") }} as lc
-            on sr2.home_work_location_name = lc.location_name
-        where
-            sr.survey_title = 'Federally Funded Staff Semi-Annual Certification'
-            and sr.question_id in (20, 94, 72)
-    )
-
 select
-    survey_id,
-    survey_title,
-    response_id as survey_response_id,
-    edit_link,
-    respondent_employee_number as respondent_df_employee_number,
-    respondent_preferred_name_lastfirst as respondent_preferred_name,
+    f.signature_request_key as grants_timesheet_form_key,
+    f.form_title,
+    f.sent_timestamp,
+    f.status as envelope_status,
+    f.is_completed,
+    f.is_voided_or_declined,
 
-    location_clean_name,
-    campus_name,
-    home_business_unit_name,
-    home_department_name,
-    job_function,
-    job_title,
-    mail,
-    user_principal_name,
-    sam_account_name,
-    reports_to_mail,
-    reports_to_sam_account_name,
+    ss.signer_email as staff_email,
+    ss.signer_status as staff_signer_status,
 
-    approver_email,
-    parse_date('%m/%d/%Y', teammate_signature) as teammate_signature,
-    parse_date('%m/%d/%Y', approver_signature) as approver_signature,
-from
-    sub pivot (
-        max(response_string_value) for question_id
-        in (20 as teammate_signature, 94 as approver_signature, 72 as approver_email)
-    )
+    sa.signer_email as approver_email,
+    sa.signer_status as approver_signer_status,
+
+    h.business_unit_name as home_business_unit_name,
+    h.department_name as home_department_name,
+    h.position_title as job_title,
+
+    s.full_name as staff_full_name,
+    s.work_email as mail,
+    s.active_directory_username as sam_account_name,
+    s.user_principal_name,
+
+    l.name as location_clean_name,
+    l.campus as campus_name,
+
+    m.work_email as reports_to_mail,
+    m.active_directory_username as reports_to_sam_account_name,
+
+    a.full_name as approver_full_name,
+    a.work_email as approver_mail,
+    a.active_directory_username as approver_sam_account_name,
+
+    coalesce(s.full_name, ss.signer_email) as staff_display_name,
+    coalesce(a.full_name, sa.signer_email) as approver_display_name,
+
+    -- ADP job versions before 2025 carry no job function; the assignment's
+    -- current job stands in for the missing value
+    coalesce(h.job_function_name, j.job_function_description) as job_function,
+    coalesce(h.job_function_code, j.job_function_code) as job_function_code,
+
+    ss.staff_work_history_key is not null as is_staff_matched,
+
+    case
+        when ss.is_awaiting_signature
+        then 'staff'
+        when sa.is_awaiting_signature
+        then 'approver'
+    end as pending_with,
+from {{ ref("fct_signature_requests") }} as f
+left join
+    {{ ref("fct_signature_request_signers") }} as ss
+    on f.signature_request_key = ss.signature_request_key
+    and ss.routing_order = 1
+left join
+    {{ ref("fct_signature_request_signers") }} as sa
+    on f.signature_request_key = sa.signature_request_key
+    and sa.routing_order = 2
+left join
+    {{ ref("dim_staff_work_history") }} as h
+    on ss.staff_work_history_key = h.staff_work_history_key
+left join {{ ref("dim_staff") }} as s on h.staff_key = s.staff_key
+left join {{ ref("dim_locations") }} as l on h.work_location_key = l.location_key
+left join {{ ref("dim_staff") }} as m on h.manager_staff_key = m.staff_key
+left join
+    {{ ref("dim_work_assignment_jobs") }} as j
+    on h.work_assignment_key = j.work_assignment_key
+    and j.is_current
+left join
+    {{ ref("dim_staff_work_history") }} as ha
+    on sa.staff_work_history_key = ha.staff_work_history_key
+left join {{ ref("dim_staff") }} as a on ha.staff_key = a.staff_key

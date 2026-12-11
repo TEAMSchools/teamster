@@ -1,8 +1,11 @@
-"""Load and validate the per-view Cube validation files.
+"""Load and validate the Cube validation files.
 
-Each file at `src/cube/validation/<view>.yml` records the dashboard-to-Cube
-comparisons for one Cube view and the decisions made about differences. Cube
-loads only `src/cube/model/`, so these files never reach the semantic layer.
+Each file at `src/cube/validation/<key>.yml` records the dashboard-to-Cube
+comparisons for one Cube view and the decisions made about differences. The
+file's name is its key, and the key names everything kept for the file (its
+run cache, explanations and review files); the file's `view:` says only which
+Cube view to query. Cube loads only `src/cube/model/`, so these files never
+reach the semantic layer.
 """
 
 from __future__ import annotations
@@ -21,8 +24,8 @@ from typing import Any, NoReturn
 import yaml
 
 CALLS = ("deliberate", "fix_dashboard", "fix_cube", "fix_source", "domain_owner")
-# A domain-owner decision's task is the review issue, which `ask-owner` drafts
-# from the decisions, so its task is filled in after the issue posts. A
+# A domain-owner decision's task is its approval subtask in Asana, which
+# `ask-owner` drafts per question, so it is filled in once the subtask exists. A
 # `fix_source` task is the issue opened for the source data's owner.
 CALLS_NEEDING_TASK = ("fix_dashboard", "fix_cube", "fix_source")
 # The `tasks:` block names a domain's Cube-fix issue and dashboard-fix task,
@@ -90,11 +93,25 @@ def note_refusal(note: str) -> str | None:
 
 
 TASK_REF = re.compile(r"https://\S+|#\d+")
+# The approved Asana subtask that carries an owner's answer.
+APPROVAL_REF = re.compile(r"https://app\.asana\.com/\S+")
+# An approved subtask always proposes 1 of these calls, never free text.
+ANSWER_CALLS = ("deliberate", "fix_dashboard", "fix_cube", "fix_source")
+CALL_LABELS = {
+    "deliberate": "deliberate",
+    "fix_dashboard": "fix the dashboard",
+    "fix_cube": "fix Cube",
+    "fix_source": "fix the source",
+}
 # Filter operators for `scope` (Cube side) and `dashboard_filters` (dashboard
 # side). The comparisons take exactly 1 number; `set` means not null.
 SCOPE_OPERATORS = ("equals", "not_equals", "gt", "gte", "lt", "lte", "set")
 COMPARE_OPERATORS = ("gt", "gte", "lt", "lte")
-# A dashboard filter's days past the coming Sunday, in place of `values`.
+# A dashboard filter's days past the coming Sunday, in place of `values`:
+# the filter compares a date to Tableau's `TODAY() + 8 - weekday`, read at the
+# run's moment. The week shifts if Tableau Server's clock is not Eastern, so a
+# `compare` started from 8 pm to midnight ET on a Saturday can read the wrong
+# week.
 WEEK_END_KEY = "days_from_week_end"
 # How `rebuild-sheet` treats export rows that share every mapped dim: `refuse`
 # fails the rebuild check; `sum` adds them, which is right only for a field
@@ -131,10 +148,14 @@ class RowSpec:
     # Dashboard-side row filters (`dashboard_filters` entries) for the
     # reconcile's dashboard rows only, mirroring a `scope` Cube applies: the
     # sheet query and the cells keep every row, so a cell with no rows in scope
-    # still shows (blank) on both.
+    # still shows (blank) on both. Without it, every dashboard row of the status
+    # Cube's `scope` leaves out reads dashboard-only.
     dashboard_scope: list[dict[str, Any]] = field(default_factory=list)
     # `{rule, by}`: one dashboard row per grain key before the reconcile, for a
-    # dashboard that stores 1 row per key per day. Empty keeps every row.
+    # dashboard that stores 1 row per key per day. Empty keeps every row. Rows
+    # tied on the latest `by` all stay, and show as duplicates. With
+    # `dashboard_filters`, a row every filter keeps outranks one a filter
+    # drops, then the latest `by` wins.
     reduce: dict[str, str] = field(default_factory=dict)
 
 
@@ -183,7 +204,7 @@ class Off:
 
 
 # How an off comparison reads in the result, in `compare`'s skip line and in the
-# owner review issue's Notes. One place, so the three cannot drift.
+# owner-review comment's Notes. One place, so the three cannot drift.
 OFF_PURPOSE_HEADING = "Off on purpose:"
 OFF_WAITING_HEADING = "Off, waiting on a fix:"
 OFF_UNRECORDED_HEADING = "Off, no reason recorded (add `why_off:` to the comparison):"
@@ -199,6 +220,13 @@ NOTE_WAITING = "`{id}` in `{view}`{file}: not compared: waiting on {task}: {reas
 
 @dataclass(frozen=True)
 class Comparison:
+    """One dashboard sheet compared with one Cube measure.
+
+    A comparison that runs needs `workbook`, `sheet`, `dashboard_view`,
+    exactly one of `sheet_query` or `sheet_query_sql`, `decimals`, `dims`,
+    `filters`, `defaults`, `cuts` and `rows` (its grain and values).
+    """
+
     id: str
     measure: str
     confirmed: bool = False
@@ -218,14 +246,18 @@ class Comparison:
     rows: RowSpec | None = None
     rebuild_check: RebuildCheck | None = None
     # The sheet field to compare, by its exported caption: a column header, or
-    # a `Measure Names` value in a long export.
+    # a `Measure Names` value in a long export. Required when the export has
+    # more than one value column; `rebuild.long_to_wide` refuses without it and
+    # lists them.
     sheet_field: str | None = None
     split_rows: str = "refuse"
     # Row filters on the dashboard side only, for a sheet filter Cube has no
-    # member for; each is `{dashboard: <column>, operator, values}`.
+    # member for; each is `{dashboard: <column>, operator, values}`. The result
+    # names each one, because the rows it drops would otherwise read as
+    # Cube-only.
     dashboard_filters: list[dict[str, Any]] = field(default_factory=list)
     # What each side counts, in a sentence or code list, for a domain owner to
-    # compare in the review issue: `{dashboard: ..., cube: ...}`.
+    # compare in the owner-review comment: `{dashboard: ..., cube: ...}`.
     definitions: dict[str, str] = field(default_factory=dict)
     # Workbook parameters set on the rebuild copy, `{caption: member}`, for a
     # field the sheet shows only behind a parameter value.
@@ -329,10 +361,21 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 @dataclass(frozen=True)
 class Decision:
+    """A recorded call on a difference.
+
+    Keys: `id` (unique), `comparison`, `group`, `call`, `reason`, `task`
+    (required for a `fix_` call, `CALLS_NEEDING_TASK`) and `fingerprints`
+    `{cube, dashboard}` taken from that comparison's run. The decision covers
+    its group only while both fingerprints hold, so they are never copied from
+    another run.
+    """
+
     id: str
     comparison: str
     call: str
     reason: str
+    # `{column, values}`: `column` is the Cube member name, and `values` are
+    # compared as text, so they are quoted exactly as the data holds them.
     group: dict[str, Any] = field(default_factory=dict)
     task: str = ""
     fingerprints: dict[str, str] = field(default_factory=dict)
@@ -361,6 +404,14 @@ class Decision:
 
 
 @dataclass(frozen=True)
+class NotCompared:
+    """A published sheet the file's owner chose not to compare, and why."""
+
+    sheet: str
+    why: str
+
+
+@dataclass(frozen=True)
 class ViewConfig:
     view: str
     fact: str
@@ -377,6 +428,8 @@ class ViewConfig:
     # The gid of the dashboard's task in the Asana project "Data Marts +
     # Semantic Layer", copied into the file's verdicts for `asana_sync.py`.
     asana_dashboard: str | None = None
+    # Published sheets that no comparison covers, each with the reason.
+    not_compared: list[NotCompared] = field(default_factory=list)
 
     def __post_init__(self):
         if not self.key:
@@ -645,9 +698,9 @@ def _comparison(reader: _Reader) -> Comparison:
 
 
 def _task_ref(reader: _Reader) -> str:
-    """The `task` key: empty, or the link or issue a review issue may post.
+    """The `task` key: empty, or the link or issue the owner-review comment may post.
 
-    The review issue posts it to GitHub as written, so it may only be a link,
+    The owner-review comment posts it to GitHub as written, so it may only be a link,
     never free text that could name a person.
     """
     task = reader.get("task", str, default="")
@@ -675,7 +728,7 @@ def _off(reader: _Reader) -> Off | None:
     reason = off.get("reason", str, required=True)
     if not reason.strip():
         off.fail("reason", "is required")
-    # The reason reaches GitHub through the review issue's Notes.
+    # The reason reaches GitHub through the owner-review comment's Notes.
     if what := note_refusal(reason):
         off.fail("reason", f"has {what}; reword it")
     return Off(reason=reason.strip(), task=_task_ref(off))
@@ -1016,8 +1069,31 @@ def _tasks(root: _Reader) -> dict[str, str]:
     return tasks
 
 
+def _not_compared(root: _Reader) -> list[NotCompared]:
+    """The `not_compared:` list: each item a `sheet` and a `why`, both text."""
+    items = []
+    for item in _list_of(root, "not_compared"):
+        for key in item.data:
+            if key not in ("sheet", "why"):
+                item.fail(
+                    str(key), "unknown key; `not_compared` takes only sheet and why"
+                )
+        values = {}
+        for key in ("sheet", "why"):
+            value = item.get(key, str, required=True)
+            if not value.strip():
+                item.fail(key, "must not be empty")
+            values[key] = value
+        items.append(NotCompared(**values))
+    return items
+
+
 def _asana_gid(root: _Reader, key: str) -> str | None:
-    """A gid, all digits; YAML reads an unquoted one as an int."""
+    """An Asana task gid.
+
+    The check is that the value is all digits, not a length (Asana's gids are
+    long); YAML reads an unquoted one as an int.
+    """
     value = root.data.get(key)
     if value is None:
         return None
@@ -1031,8 +1107,11 @@ def _asana_gid(root: _Reader, key: str) -> str | None:
 def load_view_config(path: Path) -> ViewConfig:
     """Read and validate one validation file.
 
+    A file named for its Cube view still loads: the file's name is its key and
+    `view:` names the view, so the two need not match.
+
     Args:
-        path: A `src/cube/validation/<dashboard>.yml` file.
+        path: A `src/cube/validation/<key>.yml` file.
 
     Returns:
         The parsed config.
@@ -1099,6 +1178,7 @@ def load_view_config(path: Path) -> ViewConfig:
         also_facts=_table_refs(root, "also_facts"),
         key=path.stem,
         asana_dashboard=_asana_gid(root, "asana_dashboard"),
+        not_compared=_not_compared(root),
     )
 
 

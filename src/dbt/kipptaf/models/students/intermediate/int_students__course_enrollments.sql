@@ -729,10 +729,36 @@ with
             cc_dateenrolled
             <= current_date('{{ var("local_timezone") }}') as is_term_started,
 
+            if(
+                courses_credittype = 'HR' or is_homeroom,
+                sections_section_number,
+                sections_external_expression
+            ) as ccr_schedule_section,
+
+            case
+                when
+                    courses_course_name like 'College and Career%' or discipline = 'CCR'
+                then 'CCR'
+                -- KIPP Newark Lab's Advisory course
+                when cc_course_number = 'SEM22106G1'
+                then 'Advisory'
+                when courses_credittype = 'HR' or is_homeroom
+                then 'Homeroom'
+            end as ccr_schedule_source,
+
             countif(not is_dropped_section) over (
                 partition by _dbt_source_project, cc_academic_year, sections_dcid
             ) as section_enrolled_count,
         from unioned
+    ),
+
+    ccr_schedule_inputs as (
+        select
+            *,
+
+            ccr_schedule_source is not null
+            and not is_dropped_section as is_ccr_schedule_candidate,
+        from core_section_inputs
     )
 
 select
@@ -983,6 +1009,8 @@ select
     is_homeroom,
     rn_student_year_illuminate_subject_desc,
     rn_ap_course_subject_year,
+    ccr_schedule_section,
+    ccr_schedule_source,
 
     if(
         is_core_section_candidate,
@@ -1003,4 +1031,21 @@ select
         ),
         null
     ) as rn_core_subject_year,
-from core_section_inputs
+
+    if(
+        is_ccr_schedule_candidate,
+        row_number() over (
+            partition by
+                students_student_number, cc_academic_year, is_ccr_schedule_candidate
+            order by
+                case
+                    ccr_schedule_source when 'CCR' then 1 when 'Advisory' then 2 else 3
+                end,
+                cc_termid desc,
+                cc_dateenrolled desc,
+                last_enrolled_date desc,
+                cc_sectionid asc
+        ),
+        null
+    ) as rn_ccr_schedule,
+from ccr_schedule_inputs

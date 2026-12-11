@@ -1,11 +1,11 @@
 cubes:
-  # The math role of fct_student_subjects_annual. Joined from
+  # The math role of fct_student_subject_status_annual. Joined from
   # student_school_enrollments on student, academic year and discipline =
   # 'Math', so each stint matches at most one row. A fresh sql_table cube,
   # not extends, per the role-cube rule.
   - name: student_subjects_annual_math
     public: false
-    sql_table: kipptaf_marts.fct_student_subjects_annual
+    sql_table: kipptaf_marts.fct_student_subject_status_annual
 
     dimensions:
       - name: student_subject_annual_key

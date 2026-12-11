@@ -65,13 +65,48 @@ models:
               config:
                 severity: error
 
+      - name: assessment_name
+        data_type: string
+        description: >-
+          State assessment test name (e.g. NJSLA, NJGPA).
+          int_assessments__state_test_comparisons drops a row whose name is not
+          on the accepted list, so a misspelled name on the sheet leaves that
+          row out of the comparisons. Fix the name on the sheet, or add a new
+          test to this list and to that model's mapping.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - NJSLA
+                  - NJGPA
+                  - NJSLA Science
+                  - FAST
+                  - FSA
+                  - Science
+                  - EOC
+              config:
+                severity: warn
+
+      - name: region
+        data_type: string
+        description: >-
+          Network region the comparison applies to (Newark, Camden, Miami,
+          Paterson). int_assessments__state_test_comparisons drops a row whose
+          region is not on the accepted list. Fix the region on the sheet.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - Newark
+                  - Camden
+                  - Paterson
+                  - Miami
+              config:
+                severity: warn
+
       - name: academic_year
         data_type: int64
         description: Academic year the benchmarks apply to.
-
-      - name: assessment_name
-        data_type: string
-        description: State assessment test name (e.g. NJSLA, NJGPA).
 
       - name: season
         data_type: string
@@ -95,12 +130,6 @@ models:
         data_type: string
         description: >
           Test code as entered on the sheet, passed through unchanged.
-
-      - name: region
-        data_type: string
-        description: >
-          Network region the comparison applies to (Newark, Camden, Miami,
-          Paterson).
 
       - name: comparison_entity
         data_type: string

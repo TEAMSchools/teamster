@@ -1786,7 +1786,7 @@ def test_sort_and_ask_owner_go_on_past_a_comparison_skipped_for_a_missing_member
     assert cli.main(["sort", str(path), "--no-trace", "--no-explanations"]) == 0
     assert f"v: comparison c2 not compared: {why}" in capsys.readouterr().out
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
-    section = capsys.readouterr().out.split("## Still with the analyst", 1)[1]
+    section = capsys.readouterr().out.split("### Still with the analyst", 1)[1]
     assert (
         "- `c2` in `v`: not compared: Cube's model has no member for "
         "v.membership_value; fix the mapping, then run rebuild-sheet again\n"
@@ -1987,7 +1987,9 @@ def test_ask_owner_posts_the_masked_lead_of_an_item_with_the_analyst(
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     body = capsys.readouterr().out
-    section = body.split("## Still with the analyst", 1)[1].split("## Proposed")[0]
+    section = body.split("### Still with the analyst", 1)[1].split(
+        "Each question has an approval subtask"
+    )[0]
     assert "- `ada-region` in `v` (group): 1 listed item\n" in section
     # The items one by one go to a file beside the review JSON, linked.
     detail = tmp_path / "reviews" / "v-still-with-analyst.md"
@@ -2016,15 +2018,15 @@ def test_ask_owner_lists_formulas_not_compared_and_record_answers_ignores_them(
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     body = capsys.readouterr().out
-    section = body.split("## Still with the analyst", 1)[1]
+    section = body.split("### Still with the analyst", 1)[1]
     assert (
         "- `ada-region` in `v`: formulas not compared: no rows both sides hold; "
         "<10 cells closed by coverage only\n" in section
     )
     assert "3 cells" not in body
-    assert "formulas not compared" not in body.split("## Still with the analyst")[0]
+    assert "formulas not compared" not in body.split("### Still with the analyst")[0]
     owner = _owner_file(tmp_path)
-    comment = _comment(tmp_path, [_answer(["miami-scope"], "fix_cube", "ok")])
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "fix_cube", "ok")])
     assert _record([owner], comment) == 0
 
 
@@ -2122,7 +2124,7 @@ def test_sort_and_ask_owner_name_a_skipped_comparison(fakes, tmp_path, capsys):
     )
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
     body = capsys.readouterr().out
-    section = body.split("## Still with the analyst", 1)[1]
+    section = body.split("### Still with the analyst", 1)[1]
     assert (
         "- `c2` in `v`: not compared: no rebuild check; run rebuild-sheet first\n"
         in section
@@ -3251,7 +3253,7 @@ def test_ask_owner_never_posts(fakes, tmp_path, monkeypatch, capsys):
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     out = capsys.readouterr().out
-    assert out.startswith("## What and why")
+    assert out.startswith("## Registrar owner review ")
     assert "The Registrar team owns the rule behind 1 question" in out
     # A region name names no person, and the group has 10+ students.
     assert "`regions_region_name` = `Miami`" in out and "10+ students" in out
@@ -3269,7 +3271,7 @@ def test_record_answers_takes_a_review_whose_counts_are_bounds(fakes, tmp_path, 
     (question,) = json.loads((tmp_path / "reviews" / "v.json").read_text())
     assert question["counts"][0].endswith("<10 row groups, 10+ rows, 10+ students")
     assert "30 rows" not in json.dumps(question)
-    comment = _comment(tmp_path, [_answer(["miami-scope"], "deliberate", "ok")])
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "deliberate", "ok")])
     capsys.readouterr()
 
     assert _record([path], comment, "--yes") == 0, capsys.readouterr().err
@@ -3540,7 +3542,7 @@ def test_ask_owner_counts_an_explained_cause_with_no_decision(fakes, tmp_path, c
 
     body = capsys.readouterr().out
     assert "Q1." not in body
-    section = body.split("## Still with the analyst", 1)[1]
+    section = body.split("### Still with the analyst", 1)[1]
     assert "- `ada-region` in `v` (dashboard_only, explained, not decided): " in section
 
 
@@ -3563,11 +3565,13 @@ def test_ask_owner_lists_items_in_investigate_still_with_the_analyst(
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     body = capsys.readouterr().out
-    section = body.split("## Still with the analyst", 1)[1].split("## Proposed")[0]
+    section = body.split("### Still with the analyst", 1)[1].split(
+        "Each question has an approval subtask"
+    )[0]
     assert "- `ada-region` in `v` (group): 2 listed items\n" in section
     text = (tmp_path / "reviews" / "v-still-with-analyst.md").read_text()
     assert "- `j`; no lead yet\n- `k`; no lead yet\n" in text
-    assert "Q1." in body.split("## Still with the analyst", 1)[0]
+    assert "Q1." in body.split("### Still with the analyst", 1)[0]
 
 
 def test_ask_owner_refuses_a_sort_from_before_the_investigate_pile(
@@ -3691,7 +3695,7 @@ def test_ask_owner_warns_when_the_body_nears_githubs_cap(
     assert "65,536" not in capsys.readouterr().err
 
     long = pipeline.report.BODY_WARN_CHARS + 1
-    monkeypatch.setattr(report, "render_review_issue", lambda *a: "x" * long)
+    monkeypatch.setattr(report, "render_owner_comment", lambda *a: "x" * long)
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
     captured = capsys.readouterr()
     assert captured.out.startswith("x" * long)
@@ -4821,8 +4825,94 @@ decisions:
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     captured = capsys.readouterr()
-    assert "team-cut" in captured.err and "fill in" in captured.err
-    assert "fill in" not in captured.out
+    assert "team-cut" in captured.err and "set `task`" in captured.err
+    assert "approval subtask" in captured.err
+    assert "set `task`" not in captured.out
+
+
+def test_ask_owner_writes_a_subtask_draft_per_question(fakes, tmp_path, capsys):
+    text = (
+        YML.replace(REBUILD_CHECK, GAP_REBUILD_CHECK)
+        + """\
+decisions:
+  - id: team-cut
+    missing_cut: Team
+    call: domain_owner
+    reason: the owner decides whether ADA needs a team cut
+"""
+    )
+    path = _file(tmp_path, text)
+    assert cli.main(["compare", str(path)]) == 0
+    _write_sorted_everywhere(tmp_path)
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    drafts = next(cli.cache_root().glob("*/owner-subtasks.md"))
+    line = next(ln for ln in drafts.read_text().splitlines() if ln.startswith("Q1 · "))
+    assert line == f"Q1 · team-cut · {path}"
+    assert (
+        f"Approval subtask drafts, 1 per question: {drafts}" in capsys.readouterr().err
+    )
+
+
+def test_ask_owner_writes_no_drafts_without_questions(fakes, tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _write_sorted_everywhere(tmp_path)
+    stale = cli.cache_root() / "v" / "owner-subtasks.md"
+    stale.write_text("old")
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    assert not stale.exists()
+    assert not list(cli.cache_root().glob("*/owner-subtasks.md"))
+    assert "owner-subtasks" not in capsys.readouterr().err
+
+
+def test_ask_owner_refuses_a_decision_id_shared_by_two_files(fakes, tmp_path, capsys):
+    text = (
+        YML
+        + """\
+decisions:
+  - id: team-cut
+    missing_cut: Team
+    call: domain_owner
+    reason: the owner decides whether ADA needs a team cut
+"""
+    )
+    a = _file(tmp_path, text, name="v")
+    b = _file(tmp_path, text, name="w")
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(a), str(b), "--domain", "Registrar"]) != 0
+
+    assert "team-cut" in capsys.readouterr().err
+
+
+def test_ask_owner_allows_an_analyst_decision_id_shared_by_two_files(
+    fakes, tmp_path, capsys
+):
+    text = (
+        YML
+        + """\
+decisions:
+  - id: team-cut
+    missing_cut: Team
+    call: deliberate
+    reason: Cube has no team cut yet
+"""
+    )
+    a = _file(tmp_path, text, name="v")
+    b = _file(tmp_path, text, name="w")
+    for p in (a, b):
+        assert cli.main(["compare", str(p)]) == 0
+    for run_json in (tmp_path / "cache").glob("*/*/run.json"):
+        _write_sorted(run_json, [])
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(a), str(b), "--domain", "Registrar"]) == 0
 
 
 def test_compare_probes_again_without_dashboard_filters_only_when_set(fakes, tmp_path):
@@ -5319,6 +5409,28 @@ def test_sort_of_one_comparison_prints_its_items_and_keeps_every_item(
     (kwargs,) = seen
     assert kwargs["comparisons"] == {"ada-region-2"}
     assert kwargs["progress_dir"] == saved.parent
+
+
+def test_a_full_sort_writes_the_inputs_key(fakes, tmp_path):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+
+    assert cli.main(["sort", str(path), "--no-trace"]) == 0
+
+    (saved,) = (tmp_path / "cache" / "v").glob("*/sort.json")
+    assert len(json.loads(saved.read_text())[sort.INPUTS_KEY]) == 64
+
+
+def test_a_narrowed_sort_writes_no_inputs_key(fakes, tmp_path, monkeypatch):
+    path = _four(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    monkeypatch.setattr(explain, "run_stored", lambda cfg, run, d, **k: [])
+
+    argv = ["sort", str(path), "--no-trace"]
+    assert cli.main([*argv, "--comparison", "ada-region-2"]) == 0
+
+    (saved,) = (tmp_path / "cache" / "v").glob("*/sort.json")
+    assert sort.INPUTS_KEY not in json.loads(saved.read_text())
 
 
 def test_sort_refuses_a_comparison_the_view_lacks(fakes, tmp_path, capsys):
@@ -6586,12 +6698,12 @@ def test_ask_owner_lists_a_comparison_decided_whole_only_once_its_entry_changed(
 
     body = capsys.readouterr().out
     if changed:
-        still = _section(body, "## Still with the analyst", "## Notes")
+        still = _section(body, "### Still with the analyst", "### Notes")
         assert "`ada-region` in `v`: stale" in still
-        notes = body.split("## Notes", 1)[1]
+        notes = body.split("### Notes", 1)[1]
         assert "`ada-region` in `v`: total rows not checked: 25 rows" in notes
     else:
-        assert "## Still with the analyst" not in body
+        assert "### Still with the analyst" not in body
         assert "(nothing left to explain)" in body
 
 
@@ -6800,8 +6912,8 @@ def _owner_file(tmp_path, tasks=TASKS, view="v"):
     return _file(tmp_path, text)
 
 
-def _comment(tmp_path, answers):
-    path = tmp_path / "comment.md"
+def _answers_file(tmp_path, answers):
+    path = tmp_path / "answers.md"
     path.write_text(
         "Thanks! My answers:\n\n- Q1: the dashboard is right\n\n```json\n"
         + json.dumps(answers, indent=1)
@@ -6810,48 +6922,64 @@ def _comment(tmp_path, answers):
     return path
 
 
-def _answer(decisions, call, note="", task=""):
-    out = {"question": "Q1", "decisions": decisions, "call": call, "note": note}
+APPROVAL = "https://app.asana.com/0/1/2"
+APPROVED = f" (approved: {APPROVAL})"
+
+
+def _answer(decisions, call, note="n", task="", approval=APPROVAL):
+    out = {
+        "question": "Q1",
+        "decisions": decisions,
+        "call": call,
+        "note": note,
+        "approval": approval,
+    }
     return {**out, "task": task} if task else out
 
 
 def _record(path, comment, *extra):
     return cli.main(
-        ["record-answers", *map(str, path), "--comment", str(comment),
-         "--author", "owner-login", *extra]
-    )  # fmt: skip
+        ["record-answers", *map(str, path), "--answers", str(comment), *extra]
+    )
 
 
-def test_record_answers_dry_run_prints_author_and_changes_writes_nothing(
+def test_record_answers_dry_run_prints_the_file_and_changes_writes_nothing(
     tmp_path, capsys
 ):
     path = _owner_file(tmp_path)
     before = path.read_text()
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["miami-scope"], "fix_cube", "the fact drops them")]
     )
 
     assert _record([path], comment) == 0
 
     out = capsys.readouterr().out
-    assert out.startswith("Comment by owner-login\n")
+    assert out.startswith("Answers from answers.md\n")
     assert "miami-scope: call domain_owner -> fix_cube" in out
     assert "miami-scope: task #7 -> #6150" in out
-    assert "Owner: the fact drops them" in out
+    assert f"Owner: the fact drops them{APPROVED}" in out
     assert "--yes" in out.rstrip().splitlines()[-1]
     assert path.read_text() == before
 
 
+def test_record_answers_refuses_the_author_flag(tmp_path, capsys):
+    path = _owner_file(tmp_path)
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "fix_cube")])
+
+    assert _record([path], comment, "--author", "x") != 0
+    assert "unrecognized arguments: --author" in capsys.readouterr().err
+
+
 def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
     path = _owner_file(tmp_path)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path,
         [
             _answer(["miami-scope"], "fix_cube", "the fact drops them"),
             _answer(["newark-scope"], "fix_dashboard", "the sheet double counts"),
             _answer(["camden-scope"], "fix_source", "tardies coded wrong", "#9001"),
-            _answer(["paterson-scope"], "domain_owner", "need to talk on 2026-11-02"),
-            _answer(["no-team"], "deliberate"),
+            _answer(["no-team"], "deliberate", "no team in Cube"),
         ],
     )
 
@@ -6863,7 +6991,8 @@ def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
         "#6150",
     )
     assert by_id["miami-scope"].reason == (
-        "The dashboard keeps Miami rows the fact drops. Owner: the fact drops them"
+        "The dashboard keeps Miami rows the fact drops. "
+        f"Owner: the fact drops them{APPROVED}"
     )
     assert (by_id["newark-scope"].call, by_id["newark-scope"].task) == (
         "fix_dashboard",
@@ -6873,14 +7002,11 @@ def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
         "fix_source",
         "#9001",
     )
-    paterson = by_id["paterson-scope"]
-    assert (paterson.call, paterson.task) == ("domain_owner", "#7")
-    assert paterson.reason.endswith("Owner: need to talk on 2026-11-02")
     no_team = by_id["no-team"]
     assert (no_team.call, no_team.task, no_team.reason) == (
         "deliberate",
         "#7",
-        "Cube has no team.",
+        f"Cube has no team. Owner: no team in Cube{APPROVED}",
     )
     assert by_id["settled"].reason == "A label only."
     # No saved run: the decisions are written, and stderr says to `compare`.
@@ -6888,10 +7014,31 @@ def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
     assert "not re-applied" in err and "`compare`" in err
 
 
+def test_record_answers_refuses_a_recorded_decision_with_another_approval(
+    tmp_path, capsys
+):
+    path = _owner_file(tmp_path)
+    link_b = "https://app.asana.com/0/1/3"
+    first = _answers_file(
+        tmp_path, [_answer(["miami-scope"], "deliberate", "ok", approval=APPROVAL)]
+    )
+    assert _record([path], first, "--yes") == 0
+    capsys.readouterr()
+    before = path.read_text()
+    second = _answers_file(
+        tmp_path, [_answer(["miami-scope"], "deliberate", "ok", approval=link_b)]
+    )
+
+    assert _record([path], second, "--yes") != 0
+
+    assert "miami-scope" in capsys.readouterr().err
+    assert path.read_text() == before
+
+
 def test_record_answers_refuses_a_fix_call_with_no_tasks_entry(tmp_path, capsys):
     path = _owner_file(tmp_path, tasks="tasks:\n  cube_fix: '#6150'\n")
     before = path.read_text()
-    comment = _comment(tmp_path, [_answer(["newark-scope"], "fix_dashboard", "n")])
+    comment = _answers_file(tmp_path, [_answer(["newark-scope"], "fix_dashboard", "n")])
 
     assert _record([path], comment, "--yes") == 1
 
@@ -6917,7 +7064,7 @@ SHARED = """\
         (_answer(["paterson-scope"], "deliberate", "mail a@b.org"), "email"),
     ],
 )
-def test_record_answers_refuses_whole_comment_on_any_mismatch(
+def test_record_answers_refuses_whole_answers_file_on_any_mismatch(
     tmp_path, capsys, bad, match
 ):
     files = []
@@ -6929,7 +7076,7 @@ def test_record_answers_refuses_whole_comment_on_any_mismatch(
         text = YML.replace("view: v\n", f"view: {view}\n") + decisions + SHARED + TASKS
         files.append(_file(tmp_path / folder, text))
     before = [f.read_text() for f in files]
-    comment = _comment(
+    comment = _answers_file(
         tmp_path,
         [
             _answer(["miami-scope"], "fix_cube", "the fact drops them"),
@@ -6958,7 +7105,7 @@ def test_record_answers_refuses_email_and_number_runs_in_notes(
 ):
     path = _owner_file(tmp_path)
     before = path.read_text()
-    comment = _comment(tmp_path, [_answer(["miami-scope"], "fix_cube", note)])
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "fix_cube", note)])
 
     assert _record([path], comment, "--yes") == (1 if refused else 0)
 
@@ -6966,7 +7113,11 @@ def test_record_answers_refuses_email_and_number_runs_in_notes(
     if refused:
         assert "Q1" in err and path.read_text() == before
     else:
-        assert load_view_config(path).decisions[0].reason.endswith(note)
+        assert (
+            load_view_config(path)
+            .decisions[0]
+            .reason.endswith(f"Owner: {note}{APPROVED}")
+        )
 
 
 def test_record_answers_restores_every_file_when_a_later_write_fails(
@@ -6989,7 +7140,7 @@ def test_record_answers_restores_every_file_when_a_later_write_fails(
         real(path, decision, **kw)
 
     monkeypatch.setattr(cli, "write_decision", flaky)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path,
         [
             _answer(["miami-scope"], "fix_cube", "the fact drops them"),
@@ -7010,7 +7161,7 @@ def test_record_answers_re_applies_to_the_saved_run_offline(
     assert cli.main(["compare", str(path)]) == 0
     calls = _client_calls(fakes)
     _no_clients(monkeypatch)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["miami-scope"], "fix_cube", "the fact drops them")]
     )
     capsys.readouterr()
@@ -7025,8 +7176,8 @@ def test_record_answers_re_applies_to_the_saved_run_offline(
 
 def test_record_answers_twice_adds_the_note_once(tmp_path, capsys):
     path = _owner_file(tmp_path)
-    comment = _comment(
-        tmp_path, [_answer(["paterson-scope"], "domain_owner", "need to talk")]
+    comment = _answers_file(
+        tmp_path, [_answer(["paterson-scope"], "deliberate", "need to talk")]
     )
 
     assert _record([path], comment, "--yes") == 0
@@ -7034,7 +7185,7 @@ def test_record_answers_twice_adds_the_note_once(tmp_path, capsys):
 
     by_id = {d.id: d for d in load_view_config(path).decisions}
     assert by_id["paterson-scope"].reason == (
-        "Paterson counts differ. Owner: need to talk"
+        f"Paterson counts differ. Owner: need to talk{APPROVED}"
     )
     assert "already recorded" in capsys.readouterr().out
 
@@ -7055,7 +7206,7 @@ decisions:
 
 def test_record_answers_writes_onto_the_cause_decision(tmp_path, capsys):
     path = _file(tmp_path, YML + CAUSE_OWNER + TASKS)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["no-section"], "fix_cube", "a score needs its section")]
     )
 
@@ -7063,7 +7214,7 @@ def test_record_answers_writes_onto_the_cause_decision(tmp_path, capsys):
 
     (d,) = load_view_config(path).decisions
     assert (d.call, d.task, d.answer) == ("fix_cube", "#6150", "fix_cube")
-    assert d.reason.endswith("Owner: a score needs its section")
+    assert d.reason.endswith(f"Owner: a score needs its section{APPROVED}")
     assert d.cause == {"side": "cube", "label": "score has no section"}
     assert d.fingerprints == {"cube": "abc", "dashboard": "def", "explanation": "0f"}
 
@@ -7082,7 +7233,7 @@ def test_record_answers_updates_a_missing_filter_decision_decide_wrote(
     assert cli.main(["decide", str(path), str(_approved(tmp_path, [entry]))]) == 0
     assert "  - id: no-team-filter\n    missing_filter: Team\n" in path.read_text()
     path.write_text(path.read_text() + TASKS)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["no-team-filter"], "deliberate", "a label only")]
     )
 
@@ -7090,7 +7241,7 @@ def test_record_answers_updates_a_missing_filter_decision_decide_wrote(
 
     (d,) = load_view_config(path).decisions
     assert (d.missing_filter, d.call) == ("Team", "deliberate")
-    assert d.reason == "Ask. Owner: a label only"
+    assert d.reason == f"Ask. Owner: a label only{APPROVED}"
 
 
 def test_record_answers_ends_stdout_with_nothing_written_when_a_write_refuses(
@@ -7103,7 +7254,7 @@ def test_record_answers_ends_stdout_with_nothing_written_when_a_write_refuses(
         raise cli.ConfigError("cannot write")
 
     monkeypatch.setattr(cli, "write_decision", refuse)
-    comment = _comment(tmp_path, [_answer(["miami-scope"], "fix_cube", "n")])
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "fix_cube", "n")])
 
     assert _record([path], comment, "--yes") == 1
 
@@ -7397,7 +7548,9 @@ def test_two_files_on_one_view_keep_their_state_apart_through_the_whole_cycle(
 
     # Each file decides its own groups: c1 for the owner, c2 as a Cube fix.
     for key in keys:
-        paths[key] = _file(tmp_path, text + _decisions_for(fp, WHY[key]), key)
+        # Decision ids are unique across the files reviewed together.
+        decided = _decisions_for(fp, WHY[key]).replace("  - id: ", f"  - id: {key[0]}-")
+        paths[key] = _file(tmp_path, text + decided, key)
         assert cli.main(["compare", str(paths[key]), "--all"]) == 0
         assert cli.main(["sort", str(paths[key]), "--no-trace"]) == 0
     capsys.readouterr()

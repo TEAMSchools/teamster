@@ -8,7 +8,7 @@ analyst. The trace (`trace.py`) only leads: a row group reaches `cause`
 when `explain` (`explain.py`) checks a classification query that names
 each of its unmatched rows' cause. A missing cut or filter the sheet carries,
 and rows the sheet's own dashboard-only filter drops, are their own explanation.
-Item ids and labels carry no value the review issue would hide. `suggest` is
+Item ids and labels carry no value the owner-review comment would hide. `suggest` is
 pure; `value_check` and `sort_run` read the warehouse and Cube.
 """
 
@@ -90,7 +90,7 @@ class Item:
     """One open item.
 
     `kind` is `group`, `cells`, `formula` or `gap`. `id` and `label` hide the
-    values the review issue hides; `label` shows exact counts and stays local.
+    values the owner-review comment hides; `label` shows exact counts and stays local.
     `stub` holds the key fields of the decision that would cover the item,
     with a group's real values: it becomes decision YAML and stays in the
     local cache, never posted.
@@ -116,10 +116,10 @@ class Suggestion:
     causes, each `{side, step, label, n_rows}`; it is None until one is
     explained. `explanation` is what the cause rests on, typed by `kind`
     (`EXPLANATION_KINDS`); a stored explanation's also names its file. `evidence`
-    shows exact counts; `posted` is the same lines masked for the review
-    issue (`report.shown_counts`), or None when it equals `evidence`. A
-    sheet filter's first evidence line says whether Cube offers it; names
-    only, never a value.
+    shows exact counts; `posted` is the same lines masked for the
+    owner-review comment (`report.shown_counts`), or None when it equals
+    `evidence`. A sheet filter's first evidence line says whether Cube offers
+    it; names only, never a value.
     """
 
     item: Item
@@ -159,7 +159,7 @@ def _stub_dim(g: Group, open_groups: list[Group]) -> tuple[str, str]:
 def _group_label(g: Group) -> str:
     """The group's label: its values as the id shows them, its exact counts.
 
-    Labels stay in the terminal and the local cache; the review issue never
+    Labels stay in the terminal and the local cache; the owner-review comment never
     shows them.
     """
     return (
@@ -322,6 +322,55 @@ def formulas_not_compared(loaded: dict) -> dict[str, dict[str, int]]:
 # so bump this whenever that masking changes: `load_sort` then refuses a
 # sort written under an older rule until `sort` runs again.
 POSTED_VERSION = 1
+
+# The `sort.json` key holding `inputs_digest`, written by a full sort only.
+INPUTS_KEY = "inputs"
+
+
+def _cube_identity(sorted_on: dict | None) -> dict | None:
+    """The part of `sorted_on` that names the Cube, by `same_cube`'s rule."""
+    if not isinstance(sorted_on, dict):
+        return None
+    if sorted_on.get("tree"):
+        return {"tree": sorted_on["tree"]}
+    return {"cube_host": sorted_on.get("cube_host")}
+
+
+def inputs_digest(
+    run: RunResult, explanations: Path | None, sorted_on: dict | None
+) -> str:
+    """A hash of the run's moments, entries, fingerprints, missing and skipped
+    lists, the stored explanation files, `sorted_on`, `formula.CHECK_VERSION`
+    and `POSTED_VERSION`. A re-key of `measure_fingerprints` or a decision
+    changes no input, so neither is in it.
+
+    `sorted_on` counts as the Cube `same_cube` reads it: a local server's
+    tree, never its port, which changes every session; a deployed Cube's host.
+
+    A same-moment re-run whose rows changed is caught by `checked_sort`'s
+    open-item check, not here. A validator update that changes sorting without
+    a version bump is not seen: `sort` forces a sort.
+    """
+    from . import formula
+
+    files = (
+        sorted(explanations.glob("*__*.sql"))
+        if explanations is not None and explanations.is_dir()
+        else []
+    )
+    parts = {
+        "moments": {k: m.to_json() for k, m in run.moments.items()},
+        "entries": run.entries,
+        "fingerprints": run.fingerprints,
+        "missing": run.missing,
+        "skipped": run.skipped,
+        "explanations": [[f.name, f.read_text()] for f in files],
+        "sorted_on": _cube_identity(sorted_on),
+        "check_version": formula.CHECK_VERSION,
+        "posted_version": POSTED_VERSION,
+    }
+    blob = json.dumps(parts, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()
 
 
 def posted_current(loaded: dict) -> bool:
@@ -901,7 +950,7 @@ def _explanation_changed(explanation: dict | None, base: Path | None = None) -> 
 
 
 def posted_sort(loaded: dict) -> dict:
-    """A sort as the review issue may quote it: each item's masked evidence.
+    """A sort as the owner-review comment may quote it: each item's masked evidence.
 
     `evidence` in `sort.json` shows exact counts for the analyst;
     `evidence_posted` holds the same lines masked (`report.shown_counts`).
@@ -1175,7 +1224,7 @@ def suggest(
         cause: list[dict] | None = None
         explanation: dict | None = None
         found: tuple[str, ...] = ()
-        # The same lines masked, for the review issue (`posted`).
+        # The same lines masked, for the owner-review comment (`posted`).
         posted: tuple[str, ...] | None = None
         posted_found: tuple[str, ...] | None = None
 
@@ -2084,6 +2133,13 @@ def sort_run(
                 # The Cube its queries and the formula check's recompose went
                 # to; verdicts are written only when it may vouch for the run.
                 "sorted_on": sorted_on,
+                # Hash of what the sort read, to skip a repeat of it; a sort
+                # narrowed by `--comparison` or without explanations has none.
+                **(
+                    {INPUTS_KEY: inputs_digest(run, explanations, sorted_on)}
+                    if complete
+                    else {}
+                ),
             },
             indent=1,
         ),

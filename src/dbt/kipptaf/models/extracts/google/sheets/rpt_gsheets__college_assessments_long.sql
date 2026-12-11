@@ -87,9 +87,9 @@ with
                and reading only the former would drop every practice row. */
             coalesce(sc.aligned_subject, sc.aligned_subject_area) as pivot_subject,
 
-            coalesce(c.ccr_course, 'No Data') as ccr_course,
-            coalesce(c.ccr_teacher_name, 'No Data') as ccr_teacher_name,
-            coalesce(c.ccr_section, 'No Data') as ccr_section,
+            coalesce(c.courses_course_name, 'No Data') as ccr_course,
+            coalesce(c.teacher_lastfirst, 'No Data') as ccr_teacher_name,
+            coalesce(c.ccr_schedule_section, 'No Data') as ccr_section,
 
             if(sc.scale_score >= g.min_score, 'Yes', 'No') as met_minimum,
             if(sc.rn_highest = 1, 'Yes', 'No') as highest_score_by_test,
@@ -104,9 +104,10 @@ with
             and sc.score_type = g.expected_score_type
         left join sat_highlights as sh on e.student_number = sh.student_number
         left join
-            {{ ref("int_students__ccr_schedule") }} as c
-            on e.student_number = c.student_number
-            and e.academic_year = c.academic_year
+            {{ ref("int_students__course_enrollments") }} as c
+            on e.student_number = c.students_student_number
+            and e.academic_year = c.cc_academic_year
+            and c.rn_ccr_schedule = 1
         /* is_current stays in the ON clause: in WHERE it would collapse this
            left join to an inner and drop every student with no PowerSchool GPA
            row, including all of Miami. */

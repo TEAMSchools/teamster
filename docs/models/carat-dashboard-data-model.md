@@ -419,8 +419,8 @@ guarded by a uniqueness test.
 - Miami has no rows on the Expected Assessments tab, so it drops out at that
   join. That is intentional: Miami has no college-testing cohort yet.
 - Attempt counts come from the participation roster, official only.
-- The course section comes from `int_students__ccr_schedule`, the student's
-  college-and-career-readiness class.
+- The course section comes from `int_students__course_enrollments`, the row with
+  `rn_ccr_schedule = 1`: the student's college-and-career-readiness class.
 - The buckets come from the buckets model (see _Supporting models_).
 
 ### `_de`: dual enrollment
@@ -808,8 +808,9 @@ Ideas that have been asked for, but not designed or built. None is a defect.
   the stored grades joined in.
 - **Percent met by CCR teacher.** `_roster` already carries the student's
   college-and-career-readiness course, section, and teacher from
-  `int_students__ccr_schedule`. `_current` and `_benchmark_calcs` don't, so the
-  met-benchmark tabs can't be cut by CCR teacher yet.
+  `int_students__course_enrollments` (`rn_ccr_schedule = 1`). `_current` and
+  `_benchmark_calcs` don't, so the met-benchmark tabs can't be cut by CCR
+  teacher yet.
 - **Results by student group.** The views carry IEP, 504, and English learner
   status, but not gender, race, or free and reduced-price lunch status. Adding
   them makes small groups likely, and the repo has no automatic small-cell

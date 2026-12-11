@@ -125,6 +125,15 @@ models:
           meta:
             contains_pii: true
 
+      - name: user_principal_name
+        data_type: string
+        description: >-
+          Staff member's Active Directory sign-in name (lowercased). Usually
+          equals work_email.
+        config:
+          meta:
+            contains_pii: true
+
       - name: google_email
         data_type: string
         description: Staff member's Google Workspace email address from LDAP.
