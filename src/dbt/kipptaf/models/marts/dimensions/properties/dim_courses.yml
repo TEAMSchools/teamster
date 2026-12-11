@@ -22,6 +22,9 @@ models:
             warn_unenforced: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: false
 
       - name: course_code
         data_type: string
@@ -36,6 +39,7 @@ models:
             source_system: PowerSchool and Focus
             source_model: int_students__courses
             source_column: course_number
+            contains_pii: false
       - name: course_title
         data_type: string
         description: >-
@@ -46,6 +50,7 @@ models:
             source_system: PowerSchool and Focus
             source_model: int_students__courses
             source_column: course_name
+            contains_pii: false
       - name: credit_type
         data_type: string
         description: >-
@@ -57,6 +62,7 @@ models:
             source_system: PowerSchool and Focus
             source_model: int_students__courses
             source_column: credittype
+            contains_pii: false
       - name: academic_subject
         data_type: string
         description: >-
@@ -69,6 +75,7 @@ models:
             source_system: Google Sheets
             source_model: stg_google_sheets__assessments__course_subject_crosswalk
             source_column: discipline
+            contains_pii: false
 
       - name: is_foundations
         data_type: boolean
@@ -81,6 +88,7 @@ models:
             source_system: Google Sheets
             source_model: stg_google_sheets__assessments__course_subject_crosswalk
             source_column: is_foundations
+            contains_pii: false
 
       - name: credits
         data_type: float64
@@ -91,3 +99,4 @@ models:
             source_system: PowerSchool and Focus
             source_model: int_students__courses
             source_column: credit_hours
+            contains_pii: false

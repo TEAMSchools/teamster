@@ -677,7 +677,7 @@ TWINS.update(
         },
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
-            for c in ["ela_bucket", "math_bucket"]
+            for c in ["ela_bucket", "math_bucket", "student_enrollment_key"]
         },
         ("student_assessment_administrations", "administration_period"): (
             "dim_assessment_administrations",
@@ -716,6 +716,12 @@ TWINS.update(
                 "grade_goal_differentiated",
                 "school_goal_differentiated",
                 "region_goal_differentiated",
+                "response_type_code",
+                "starting_score_goal",
+                "round_growth_goal",
+                "cumulative_growth_goal",
+                "benchmark_goal",
+                "benchmark_goal_padded",
             ]
         },
         **{
@@ -758,10 +764,18 @@ TWINS.update(
             "dim_assessment_administrations",
             "test_type",
         ),
-        ("student_assessment_expectations", "assessment_expectation_key"): (
-            "bridge_assessment_expectations_enrollment_scoped",
-            "assessment_expectation_key",
-        ),
+        **{
+            ("student_assessment_expectations", c): (
+                "bridge_assessment_expectations_enrollment_scoped",
+                c,
+            )
+            for c in [
+                "assessment_expectation_key",
+                "response_type_code",
+                "is_internal_expected",
+                "is_aimline_expected",
+            ]
+        },
         **{
             ("student_assessment_goal_counts", c): ("dim_assessment_goals", c)
             for c in ["assessment_goal_key", "grade_level"]

@@ -14,10 +14,13 @@ cubes:
         description: >-
           Surrogate key derived from the goal scope, academic_year, school_id,
           state_assessment_code, grade_level, illuminate_subject_area,
-          module_type and administration_period. Primary key.
+          module_type, administration_period and response_type_code. Primary
+          key.
         sql: assessment_goal_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: grade_goal
         description: >-
@@ -26,6 +29,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: school_goal
         description: >-
@@ -34,6 +39,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: region_goal
         description: >-
@@ -42,6 +49,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: organization_goal
         description: >-
@@ -50,6 +59,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: grade_band_goal
         description: >-
@@ -58,6 +69,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: assessment_band_goal
         description: >-
@@ -66,6 +79,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: quarterly_assessment_goal
         description: >-
@@ -77,6 +92,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       # dbt applies the DDI goal rule for the module type; the scores cube
       # exposes these through its own *_goal_differentiated members.
@@ -91,6 +108,8 @@ cubes:
         type: number
         format: percent
         public: false
+        meta:
+          contains_pii: false
 
       - name: school_goal_differentiated
         description: >-
@@ -101,6 +120,8 @@ cubes:
         type: number
         format: percent
         public: false
+        meta:
+          contains_pii: false
 
       - name: region_goal_differentiated
         description: >-
@@ -111,3 +132,67 @@ cubes:
         type: number
         format: percent
         public: false
+        meta:
+          contains_pii: false
+
+      - name: response_type_code
+        description: >-
+          DIBELS measure the goal is for (ORF, NWF-CLS and so on). DIBELS
+          Progress Monitoring goals only; null on every other goal.
+        sql: response_type_code
+        type: string
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: starting_score_goal
+        description: >-
+          Average words the grade started the round from, the base the round's
+          growth goals add to. DIBELS Progress Monitoring goals only.
+        sql: starting_score_goal
+        type: number
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: round_growth_goal
+        description: >-
+          Words a student is expected to gain over the round. DIBELS Progress
+          Monitoring goals only.
+        sql: round_growth_goal
+        type: number
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: cumulative_growth_goal
+        description: >-
+          Words a student is expected to reach by the end of the round, the bar
+          a Progress Monitoring measure score meets its goal against. DIBELS
+          Progress Monitoring goals only.
+        sql: cumulative_growth_goal
+        type: number
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: benchmark_goal
+        description: >-
+          Amplify's grade-level standard for the measure at the next Benchmark
+          window. DIBELS Progress Monitoring goals only.
+        sql: benchmark_goal
+        type: number
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: benchmark_goal_padded
+        description: >-
+          The grade-level standard plus academics' planning buffer, the bar the
+          at-grade-level verdict compares against. DIBELS Progress Monitoring
+          goals only.
+        sql: benchmark_goal_padded
+        type: number
+        public: true
+        meta:
+          contains_pii: false

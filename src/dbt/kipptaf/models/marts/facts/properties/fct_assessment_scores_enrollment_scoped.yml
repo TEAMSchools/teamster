@@ -58,6 +58,9 @@ models:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique
 
@@ -73,6 +76,7 @@ models:
           is null for state and vendor rows.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -93,6 +97,9 @@ models:
           not_taken (an Illuminate assessment a student was assigned and never
           sat, with no recorded response; Illuminate only). Not additive across
           values.
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - accepted_values:
               arguments:
@@ -107,6 +114,7 @@ models:
           year, region, season/window) that this score belongs to.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
@@ -122,6 +130,7 @@ models:
           subject_section rows.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_section_enrollments')
               to_columns: [student_section_enrollment_key]
@@ -137,6 +146,7 @@ models:
           that school and date.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_terms')
               to_columns: [term_key]
@@ -152,6 +162,7 @@ models:
           rows, where assessment_date_key uses the administration date.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -162,6 +173,9 @@ models:
           How the section enrollment was resolved: subject_section (the section
           for the assessment's subject, active on the test date) or homeroom
           (the student's HR section, used when no subject section resolved).
+        config:
+          meta:
+            contains_pii: true
 
       - name: scale_score
         data_type: numeric
@@ -172,12 +186,18 @@ models:
           are not comparable across sources or subjects; within i-Ready the
           scale also compresses at higher grades, so a change in score is not
           comparable between elementary and middle grades.
+        config:
+          meta:
+            contains_pii: true
 
       - name: percent_correct
         data_type: numeric
         description: >-
           Percent of questions answered correctly, on a 0 to 100 scale.
           Illuminate and Focus Assessments only; null for every other source.
+        config:
+          meta:
+            contains_pii: true
 
       - name: national_percentile
         data_type: numeric
@@ -186,6 +206,9 @@ models:
           vendor provides one (i-Ready percentile, STAR percentile rank, DIBELS
           measure percentile). This is an achievement percentile, not a growth
           percentile. Null for internal and state assessments.
+        config:
+          meta:
+            contains_pii: true
 
       - name: proficiency_level
         data_type: string
@@ -204,6 +227,9 @@ models:
           Low Level 1, Low 1). Tier-movement rates are not comparable across
           instruments: fewer, wider tiers mechanically raise the stayed-the-same
           rate.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_mastery
         data_type: boolean
@@ -219,6 +245,9 @@ models:
           DIBELS Tested Out subtests, STAR rows with no level, Focus Assessments
           tests with no band set, and a few Illuminate, Focus Assessments and
           DIBELS rows with no band or level.
+        config:
+          meta:
+            contains_pii: true
 
       # Lineage: custom_code (Illuminate standard rows), the Focus standard's
       # short_name (Apex standard rows), domain_name (i-Ready),
@@ -236,6 +265,9 @@ models:
           carry 2 spellings (CCSS.Math.Content.8.EE.C.8.b and
           CCSS.Math.Content.8.EE.C.8b), and a small share of older rows have an
           empty code (an empty string, not null).
+        config:
+          meta:
+            contains_pii: false
 
       # Lineage: an Illuminate standard's own description or its reporting-group
       # label, the Focus standard's title for Apex, the rendered i-Ready domain
@@ -248,6 +280,9 @@ models:
           and group rows, carry punctuation, capitalization or spacing variants
           of the same text. On Focus Assessments standard rows it repeats
           response_type_code.
+        config:
+          meta:
+            contains_pii: false
 
       - name: response_type_root_description
         data_type: string
@@ -258,6 +293,9 @@ models:
           aligned to Florida's own standards, whose codes do not fit the CCSS
           hierarchy. On Focus Assessments rows, the whole subject framework (for
           example Mathematics (B.E.S.T.)(Focus)), not a domain.
+        config:
+          meta:
+            contains_pii: false
 
       - name: is_replacement
         data_type: boolean
@@ -270,6 +308,9 @@ models:
           replacement-curriculum concept. Never TRUE here: no
           replacement-curriculum sitting resolves to a section enrollment, so
           none survive enrollment scoping.
+        config:
+          meta:
+            contains_pii: true
 
       - name: performance_band_label_number
         data_type: numeric
@@ -281,6 +322,9 @@ models:
           comparable across assessments, or across response types within one
           assessment: standard and group rows can carry different band labels
           than the assessment's overall rows.
+        config:
+          meta:
+            contains_pii: true
 
       # Read from int_assessments__performance_band_union on source, band set
       # id and band number.
@@ -294,6 +338,9 @@ models:
           band. Illuminate and Focus Assessments only; null for every other
           source, for not-taken rows, and when the band set's setup breaks the
           rule's assumptions.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_far_below
         data_type: boolean
@@ -302,6 +349,9 @@ models:
           Illuminate and Focus Assessments only; null for every other source,
           for not-taken rows, and when the band set's setup breaks the level
           rule's assumptions.
+        config:
+          meta:
+            contains_pii: true
 
       # Read by the Literacy Dashboard composite growth members in Cube (#6691).
       - name: proficiency_level_change_since_first_period

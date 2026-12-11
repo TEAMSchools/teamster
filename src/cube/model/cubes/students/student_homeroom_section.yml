@@ -23,11 +23,15 @@ cubes:
           FK to student_school_enrollments — the stint this section is in.
         sql: student_enrollment_key
         type: string
+        meta:
+          contains_pii: true
 
       - name: lead_teacher_staff_key
         description: FK to staff — the homeroom section's teacher.
         sql: lead_teacher_staff_key
         type: string
+        meta:
+          contains_pii: true
 
       - name: is_current_homeroom
         description: >-
@@ -35,3 +39,5 @@ cubes:
           — one row per stint, so the homeroom-teacher join does not fan out.
         sql: is_current_homeroom
         type: boolean
+        meta:
+          contains_pii: true

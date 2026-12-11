@@ -21,6 +21,7 @@ views:
         includes:
           - academic_year
           - administration_period
+          - test_type
 
       - join_path: >-
           student_assessment_goal_counts.student_assessment_administrations.student_assessments
@@ -66,6 +67,7 @@ views:
             - assessment_type
             - academic_year
             - administration_period
+            - test_type
         - name: Location
           members:
             - location_name
@@ -75,7 +77,8 @@ views:
     access_policy:
       # Location scoping, as on the student views. Region goals ride on school
       # rows, so a viewer sees a region's goal through any school of theirs in
-      # it.
+      # it. The test_type filter is scope, not access: the PM goal rows carry
+      # none of these counts. Row-level filters are ANDed.
       - group: student
         member_level:
           includes: "*"
@@ -84,3 +87,6 @@ views:
             - member: abbreviation
               operator: equals
               values: "{ securityContext.allowed_student_abbreviations }"
+            - member: test_type
+              operator: equals
+              values: [Benchmark]

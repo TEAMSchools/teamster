@@ -118,6 +118,9 @@ models:
             warn_unsupported: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: true
 
       - name: google_email
         data_type: string
@@ -146,6 +149,9 @@ models:
           have no business unit and carry unknown for the same reason.
         data_tests:
           - not_null
+        config:
+          meta:
+            contains_pii: false
 
       - name: student_location_scope
         data_type: string
@@ -162,6 +168,9 @@ models:
           - accepted_values:
               arguments:
                 values: [network, region, school, none]
+        config:
+          meta:
+            contains_pii: true
 
       - name: staff_location_scope
         data_type: string
@@ -174,6 +183,9 @@ models:
           - accepted_values:
               arguments:
                 values: [network, region, school, none]
+        config:
+          meta:
+            contains_pii: true
 
       - name: staff_department_scope
         data_type: string
@@ -185,6 +197,9 @@ models:
           - accepted_values:
               arguments:
                 values: [all, own_group, none]
+        config:
+          meta:
+            contains_pii: true
 
       - name: staff_pii_scope
         data_type: string
@@ -202,6 +217,9 @@ models:
                   - reporting_chain_or_below_rank
                   - reporting_chain
                   - teaching_staff
+        config:
+          meta:
+            contains_pii: true
 
       - name: staff_compensation_scope
         data_type: string
@@ -216,6 +234,9 @@ models:
                   - reporting_chain_or_below_rank
                   - reporting_chain
                   - teaching_staff
+        config:
+          meta:
+            contains_pii: true
 
       - name: staff_observations_scope
         data_type: string
@@ -230,6 +251,9 @@ models:
                   - reporting_chain_or_below_rank
                   - reporting_chain
                   - teaching_staff
+        config:
+          meta:
+            contains_pii: true
 
       - name: staff_benefits_scope
         data_type: string
@@ -244,6 +268,9 @@ models:
                   - reporting_chain_or_below_rank
                   - reporting_chain
                   - teaching_staff
+        config:
+          meta:
+            contains_pii: true
 
       - name: legal_entity_region_key
         data_type: string
@@ -261,6 +288,7 @@ models:
           it denies.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_regions')
               to_columns: [region_key]
@@ -272,6 +300,9 @@ models:
           expands it into allowed_abbreviations and
           allowed_student_abbreviations for a school location scope; no
           access_policy reads it directly. NULL when location does not resolve.
+        config:
+          meta:
+            contains_pii: false
 
       - name: department_group
         data_type: string
@@ -279,10 +310,16 @@ models:
           Viewer's functional department grouping from the rollup crosswalk.
           resolveAccess expands it into allowed_department_groups for an
           own_group department scope, which the staff_pii policies filter on.
+        config:
+          meta:
+            contains_pii: false
 
       - name: job_function_code
         data_type: string
         description: Current ADP job function code (CHIEF, SL, TEACH, ...).
+        config:
+          meta:
+            contains_pii: false
 
       - name: job_function_level
         data_type: int64
@@ -290,6 +327,9 @@ models:
           Org rank from the role crosswalk (1 = Chief, 6 = Teacher); drives the
           below-rank branch of reporting_chain_or_below_rank. NULL when the role
           does not resolve.
+        config:
+          meta:
+            contains_pii: false
 
       - name: is_employee
         data_type: boolean
@@ -302,6 +342,9 @@ models:
           other column distinguishes the two legs: entity is 'unknown' and
           job_function_code is NULL for unresolved employees as well, so neither
           can carry this decision.
+        config:
+          meta:
+            contains_pii: true
 
       - name: additional_location_grants
         data_type: |
@@ -317,6 +360,9 @@ models:
           into the person's normal location remit by cube.js/access.js
           (unionAdditionalGrants, once per axis), never replacing
           student_location_scope/staff_location_scope.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: test_dim_staff_cube_access_entity_from_business_unit

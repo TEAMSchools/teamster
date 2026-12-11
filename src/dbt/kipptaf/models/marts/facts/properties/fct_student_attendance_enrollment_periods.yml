@@ -118,6 +118,9 @@ models:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique
 
@@ -131,6 +134,7 @@ models:
           other value here. Null where no reporting term covers that date.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_terms')
               to_columns: [term_key]
@@ -145,6 +149,7 @@ models:
           (week_start_monday), not a derived ISO week.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -162,6 +167,7 @@ models:
           opened. Equals the calendar start whenever that day was in session.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -175,6 +181,7 @@ models:
           occurred so far, not a future scheduled end.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -197,6 +204,7 @@ models:
           than exposing it.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_enrollments')
               to_columns: [student_enrollment_key]
@@ -211,11 +219,17 @@ models:
           matters at a June 30 / July 1 boundary: dim_dates carries a pure
           calendar cutover and can disagree with the stint's own year, which is
           why this reads the fact's column and not the dates join.
+        config:
+          meta:
+            contains_pii: true
 
       - name: period_type
         data_type: string
         description: >-
           Period grain for this row: 'year', 'month', or 'week'.
+        config:
+          meta:
+            contains_pii: false
 
       - name: n_membership_days_ytd
         data_type: float64
@@ -223,6 +237,9 @@ models:
           Count of full membership days (membershipvalue = 1) with a recorded
           attendance value, accumulated from the start of the academic year
           through period_end_date_key — not within the period.
+        config:
+          meta:
+            contains_pii: true
 
       - name: n_present_days_ytd
         data_type: float64
@@ -230,6 +247,9 @@ models:
           Sum of attendancevalue on full membership days (membershipvalue = 1)
           with a recorded attendance value, accumulated from the start of the
           academic year through period_end_date_key — not within the period.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_truant
         data_type: boolean
@@ -249,6 +269,9 @@ models:
           is_truant over the period's membership days instead. Null when the
           student has no measured membership day year-to-date as of
           period_end_date_key, the same rule as ada_tier.
+        config:
+          meta:
+            contains_pii: true
 
       - name: ada_tier
         data_type: string
@@ -260,6 +283,9 @@ models:
           above 90.0 percent and below 95 percent; Tier 3 is 80 percent through
           90.0 percent inclusive; Tier 4 is below 80 percent. Null when
           n_membership_days_ytd is 0.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_chronically_absent
         data_type: boolean
@@ -268,6 +294,9 @@ models:
           independent comparison against the 90.0 percent threshold — the two
           are the same fact stated once, so they cannot disagree at exactly 90.0
           percent the way two separately-evaluated expressions did.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: test_periods_cumulative_carries_across_schools_rows_stay_per_school

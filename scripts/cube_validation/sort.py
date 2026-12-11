@@ -1439,19 +1439,20 @@ _TABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*")
 def pii_members(meta: dict, view: str) -> set[str]:
     """Name `view`'s members Cube marks `contains_pii`, by bare name.
 
-    Names ending in `_number`, `_id`, `_name` or `_email` count as PII in
-    `value_check` whether or not Cube marks them.
+    Cube serves the tag on a view member that overrides `meta` as
+    `containsPii`, so both spellings count. Names ending in `_number`, `_id`,
+    `_name` or `_email` count as PII in `value_check` whether or not Cube marks
+    them.
     """
     out: set[str] = set()
     for cube in meta.get("cubes", []):
         if cube.get("name") != view:
             continue
         for field in ("measures", "dimensions", "segments"):
-            out |= {
-                m["name"].split(".", 1)[-1]
-                for m in cube.get(field) or []
-                if (m.get("meta") or {}).get("contains_pii") is True
-            }
+            for m in cube.get(field) or []:
+                tags = m.get("meta") or {}
+                if True in (tags.get("contains_pii"), tags.get("containsPii")):
+                    out.add(m["name"].split(".", 1)[-1])
     return out
 
 

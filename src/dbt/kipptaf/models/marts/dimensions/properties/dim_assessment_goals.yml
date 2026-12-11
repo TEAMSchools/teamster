@@ -7,10 +7,13 @@ models:
       level, subject and module type, carrying the raw percent goals and the DDI
       goals adjusted for the module type. DIBELS Benchmark rows are 1 row per
       school, academic year, grade level and Benchmark window, carrying the
-      number of students needed At or Above Benchmark. A region's goal repeats
-      on every school row in the region, so take its max, never its sum, across
-      schools. "Goal", not "target": Ed-Fi's AssessmentTarget is a sub-skill or
-      standard being measured.
+      number of students needed At or Above Benchmark. DIBELS Progress
+      Monitoring rows are 1 row per school, academic year, grade level, round
+      and measure, carrying the region's word goals for that round; the sheet
+      sets them by region, so every school with the grade holds the same values.
+      A region's goal repeats on every school row in the region, so take its
+      max, never its sum, across schools. "Goal", not "target": Ed-Fi's
+      AssessmentTarget is a sub-skill or standard being measured.
     config:
       materialized: table
       meta:
@@ -27,7 +30,8 @@ models:
         description: >-
           Surrogate key derived from the goal scope, academic_year, school_id,
           state_assessment_code, grade_level, illuminate_subject_area,
-          module_type and administration_period. Primary key.
+          module_type, administration_period and response_type_code. Primary
+          key.
         constraints:
           - type: primary_key
             warn_unsupported: false
@@ -36,15 +40,18 @@ models:
           - unique:
               config:
                 severity: error
+        config:
+          meta:
+            contains_pii: false
 
       - name: location_key
         data_type: string
         description: >-
-          FK to dim_locations, the school a DIBELS Benchmark goal is for. Null
-          on state-test and internal assessment goals, which scores reach by
-          key.
+          FK to dim_locations, the school a DIBELS goal is for. Null on
+          state-test and internal assessment goals, which scores reach by key.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_locations')
               to_columns: [location_key]
@@ -53,10 +60,11 @@ models:
         data_type: string
         description: >-
           FK to dim_assessment_administrations, the region's DIBELS Benchmark
-          administration a DIBELS goal is set in. Null on state-test and
-          internal assessment goals.
+          window or Progress Monitoring round a DIBELS goal is set in. Null on
+          state-test and internal assessment goals.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
@@ -65,17 +73,26 @@ models:
         data_type: int64
         description: >-
           Academic year the goals apply to.
+        config:
+          meta:
+            contains_pii: false
 
       - name: state_assessment_code
         data_type: string
         description: >-
           State assessment test code (e.g., ELA05, ALG1, SCI08).
+        config:
+          meta:
+            contains_pii: false
 
       - name: academic_subject
         data_type: string
         description: >-
           Subject area tested (Ed-Fi academic_subject_descriptor). Sourced from
           the Illuminate subject_area label.
+        config:
+          meta:
+            contains_pii: false
 
       - name: grade_level
         data_type: int64
@@ -87,36 +104,55 @@ models:
             source_system: Google Sheets
             source_model: stg_google_sheets__assessments__academic_goals
             source_column: grade_level
+            contains_pii: false
 
       - name: grade_goal
         data_type: float64
         description: >-
           Target percent proficient for this grade level.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_goal
         data_type: float64
         description: >-
           Target percent proficient for this school.
+        config:
+          meta:
+            contains_pii: false
 
       - name: region_goal
         data_type: float64
         description: >-
           Target percent proficient for this region.
+        config:
+          meta:
+            contains_pii: false
 
       - name: organization_goal
         data_type: float64
         description: >-
           Organization-wide target percent proficient.
+        config:
+          meta:
+            contains_pii: false
 
       - name: grade_band_goal
         data_type: float64
         description: >-
           Target percent proficient for this grade band (ES, MS, HS).
+        config:
+          meta:
+            contains_pii: false
 
       - name: assessment_band_goal
         data_type: float64
         description: >-
           Target percent proficient for this assessment band.
+        config:
+          meta:
+            contains_pii: false
 
       - name: quarterly_assessment_goal
         data_type: float64
@@ -125,6 +161,9 @@ models:
           Questions (CRQ) and MQQ modules for this grade and subject. Null where
           no quarterly assessment goal is set. A row that carries only this goal
           has every other goal blank.
+        config:
+          meta:
+            contains_pii: false
 
       - name: grade_goal_differentiated
         data_type: float64
@@ -134,6 +173,9 @@ models:
           quarterly assessment goal; otherwise the grade goal plus the rule's
           offset. A module type no rule covers uses the grade goal. Internal
           assessment goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_goal_differentiated
         data_type: float64
@@ -141,6 +183,9 @@ models:
           School-level goal adjusted by the DDI goal rule for the module type,
           by the same rule as grade_goal_differentiated. Internal assessment
           goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: region_goal_differentiated
         data_type: float64
@@ -148,24 +193,36 @@ models:
           Region-level goal adjusted by the DDI goal rule for the module type,
           by the same rule as grade_goal_differentiated. The same on every
           school row in the region. Internal assessment goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_students_needed_count
         data_type: int64
         description: >-
           Students the school's goal needs scoring At or Above Benchmark. DIBELS
           Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_students_needed_count_iep
         data_type: int64
         description: >-
           Students with an IEP the school's goal needs scoring At or Above
           Benchmark. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_students_needed_count_mll
         data_type: int64
         description: >-
           Multilingual learners the school's goal needs scoring At or Above
           Benchmark. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: region_students_needed_count
         data_type: int64
@@ -173,6 +230,9 @@ models:
           Students the region's goal needs scoring At or Above Benchmark, the
           same on every school row in the region. Null when the sheet's school
           rows disagree. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: region_students_needed_count_iep
         data_type: int64
@@ -180,6 +240,9 @@ models:
           Students with an IEP the region's goal needs scoring At or Above
           Benchmark, the same on every school row in the region. Null when the
           sheet's school rows disagree. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: region_students_needed_count_mll
         data_type: int64
@@ -187,3 +250,62 @@ models:
           Multilingual learners the region's goal needs scoring At or Above
           Benchmark, the same on every school row in the region. Null when the
           sheet's school rows disagree. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: response_type_code
+        data_type: string
+        description: >-
+          DIBELS measure the goal is for (ORF, NWF-CLS and so on). DIBELS
+          Progress Monitoring goals only; null on every other goal.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: starting_score_goal
+        data_type: int64
+        description: >-
+          Average words the grade started the round from, the base the round's
+          growth goals add to. DIBELS Progress Monitoring goals only.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: round_growth_goal
+        data_type: int64
+        description: >-
+          Words a student is expected to gain over the round. DIBELS Progress
+          Monitoring goals only.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: cumulative_growth_goal
+        data_type: float64
+        description: >-
+          Words a student is expected to reach by the end of the round, the bar
+          a Progress Monitoring measure score meets its goal against. DIBELS
+          Progress Monitoring goals only.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: benchmark_goal
+        data_type: float64
+        description: >-
+          Amplify's grade-level standard for the measure at the next Benchmark
+          window. DIBELS Progress Monitoring goals only.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: benchmark_goal_padded
+        data_type: float64
+        description: >-
+          The grade-level standard plus academics' planning buffer, the bar the
+          at-grade-level verdict compares against. DIBELS Progress Monitoring
+          goals only.
+        config:
+          meta:
+            contains_pii: false

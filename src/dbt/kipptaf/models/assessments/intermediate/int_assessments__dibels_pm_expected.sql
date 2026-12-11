@@ -944,6 +944,7 @@ with
                 e.start_date between s.entrydate and s.last_enrolled_date
                 or e.end_date between s.entrydate and s.last_enrolled_date
             )
+            and e.assessment_include is null
             and e.pm_goal_include is null
 
         union all
@@ -1261,7 +1262,8 @@ with
                 pm.measure_name_code_benchmark_status, 'Not Tested'
             ) as measure_name_code_benchmark_status,
 
-            format('%s: R%d', t.admin_season, t.round_number) as expected_round_label,
+            {{ dibels_pm_round_label("t.admin_season", "t.round_number") }}
+            as expected_round_label,
 
             if(
                 t.model_type = 'Internal',
@@ -1355,7 +1357,7 @@ with
                     )
                 ) over (partition by t.academic_year, t.region, t.grade, t.model_type),
                 'Current',
-                format('%s: R%d', t.admin_season, t.round_number)
+                {{ dibels_pm_round_label("t.admin_season", "t.round_number") }}
             ) as expected_round_selection,
 
             string_agg(

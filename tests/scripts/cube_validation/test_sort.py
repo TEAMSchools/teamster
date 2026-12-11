@@ -769,6 +769,9 @@ def test_pii_members_reads_contains_pii_from_meta():
                 "dimensions": [
                     {"name": "enrollment.ssn", "meta": {"contains_pii": True}},
                     {"name": "enrollment.region", "meta": {}},
+                    # A view override serves the tag camelCased.
+                    {"name": "enrollment.key", "meta": {"containsPii": True}},
+                    {"name": "enrollment.grade_band", "meta": {"containsPii": False}},
                 ],
             },
             {
@@ -777,7 +780,7 @@ def test_pii_members_reads_contains_pii_from_meta():
             },
         ]
     }
-    assert pii_members(meta, "enrollment") == {"ssn"}
+    assert pii_members(meta, "enrollment") == {"ssn", "key"}
 
 
 def test_open_key_changes_when_a_group_or_cell_set_changes_its_counts():
