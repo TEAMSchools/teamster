@@ -715,23 +715,18 @@ select
         )
     }} as assessment_administration_key,
 
-    if(
-        rt.code is not null,
-        {{
-            dbt_utils.generate_surrogate_key(
-                [
-                    "rt.type",
-                    "rt.code",
-                    "rt.name",
-                    "rt.start_date",
-                    "rt.region",
-                    "rt.school_id",
-                    "rt.grade_band",
-                ]
-            )
-        }},
-        cast(null as string)
-    ) as term_key,
+    {{
+        term_key(
+            "rt.type",
+            "rt.code",
+            "rt.name",
+            "rt.start_date",
+            "rt.region",
+            "rt.school_id",
+            "rt.grade_band",
+            nullable="rt.code",
+        )
+    }} as term_key,
 
     sr.student_section_enrollment_key,
 
