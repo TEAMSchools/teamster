@@ -8,7 +8,7 @@ paths:
 Loads on the first read under kipptaf `models/marts/`. The section between the
 snippet markers is published on `docs/reference/dbt-conventions.md`, right after
 the architecture rules. Mart operations (hash-change discipline,
-materialization, FK constraints, pre-merge checklist):
+materialization, FK declarations, pre-merge checklist):
 `src/dbt/kipptaf/models/marts/CLAUDE.md`. Nullable FK hashing:
 `.claude/rules/dbt-sql.md` → _Nullable surrogate keys_.
 
@@ -24,6 +24,36 @@ time carries effective dates, like a type 2 dimension.
 
 ### Grain
 
+The bullets run in the order a new mart is reviewed: what kind of model it is,
+whether its grain already exists, its name, its keys, then its columns.
+
+- Fact or dimension. Each FK on a fact row names at most 1 row of its dimension
+  or parent fact (_Parent-fact inheritance_), so a dimension is only something
+  each event row carries a key to at most 1 row of. Rows of measures about a
+  population (counts, rates, published benchmark figures that many scores are
+  compared against) are a fact. Classify by that test, not by an existing
+  model's `dim_` or `fct_` prefix.
+- 1 fact per grain. Before adding a fact, check whether an existing fact has its
+  grain and keys (`fct_assessment_scores_enrollment_scoped` holds 1 row per
+  score sat, for every source). If one does, add the values there under
+  source-agnostic names (R1). A value that applies to 1 source is null on the
+  others, and its description says which; a sparse column is not a reason for a
+  new fact.
+- Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
+  (`_latest`). A period suffix (`_annual`, `_daily`, `_term`) tells apart
+  sibling facts at different periods; with no sibling, the name carries what is
+  distinctive about the grain instead.
+- "Latest" and "as of" values. When the value is an event's own value (the
+  latest test's score), keep it on the event fact and flag the event with an
+  upstream `is_latest_*` column (A5); Cube filters on the flag. A periodic
+  snapshot fact, with the period as its grain, is only for a value no single
+  event row holds (a balance, or a status as of a date).
+- A fact reaches many rows of a dimension only through a bridge. An FK target
+  finer than the fact (an enrollment stint key on a year-grain fact, when a
+  student can hold 2 stints in a year) makes the fact pick a row; change the FK
+  or the fact's grain instead.
+- A fact stores its values. It never carries a key to another fact's row to
+  reach a value, because consumers would then join 2 facts.
 - Natural grain. Every attribute lives on the model whose grain gives it exactly
   1 true value, and only there; consumers reach it by joining, never by copying.
   The test: at what grain does this value have 1 answer without choosing a row?
@@ -36,38 +66,13 @@ time carries effective dates, like a type 2 dimension.
     join the parent to the flagged child rows.
   - Across: a value that varies by subject, assessment, or period goes in a fact
     at that grain, not on the dimension.
-- Fact or dimension: a dimension is what each event row carries exactly 1 key
-  to. Rows of measures about a population (counts, rates, published benchmark
-  figures that many scores are compared against) are a fact. Classify by that
-  test, not by an existing model's `dim_` or `fct_` prefix.
-- Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
-  (`_latest`). A period suffix (`_annual`, `_daily`, `_term`) tells apart
-  sibling facts at different periods; with no sibling, the name carries what is
-  distinctive about the grain instead. When a "latest" or "as of" value is an
-  event's own value (the latest test's score), keep it on the event fact and
-  flag the event with an upstream `is_latest_*` column (A5); Cube filters on the
-  flag. A periodic snapshot fact, with the period as its grain, is only for a
-  value no single event row holds (a balance, or a status as of a date).
-- 1 fact per grain. Before adding a fact, check whether an existing fact has its
-  grain and keys (`fct_assessment_scores_enrollment_scoped` holds 1 row per
-  score sat, for every source). If one does, add the values there under
-  source-agnostic names (R1). A value that applies to 1 source is null on the
-  others, and its description says which; a sparse column is not a reason for a
-  new fact.
-- A fact stores its values. It never carries a key to another fact's row to
-  reach a value, because consumers would then join 2 facts.
-- Each FK on a fact row names at most 1 row of its dimension or parent fact
-  (_Parent-fact inheritance_); a fact reaches many rows only through a bridge. A
-  target finer than the fact (an enrollment stint key on a year-grain fact, when
-  a student can hold 2 stints in a year) makes the fact pick a row; change the
-  FK or the fact's grain instead.
 - A goal set for a group (a share proficient, a count of students needed, a cut
   score every student in a grade is held to) is a row in 1 goals dimension
   (`dim_assessment_goals`) at the grain the goal is set at. An event row carries
-  1 key to it when each event falls under exactly 1 goals row. A goal level
-  above that grain (a region's goal) is a column holding the same value on every
-  row it covers; consumers aggregate it with `max`, or with a nested aggregate
-  where it must be summed.
+  a key to it only when the fact-or-dimension test holds: each event falls under
+  at most 1 goals row. A goal level above that grain (a region's goal) is a
+  column holding the same value on every row it covers; consumers aggregate it
+  with `max`, or with a nested aggregate where it must be summed.
 - A goals dimension is wide on structure and long on data. A fixed list (goal
   levels, raw and adjusted variants, the student groups the goal sheet has
   columns for) may be columns. A list someone extends by adding sheet rows
