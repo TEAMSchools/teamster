@@ -141,7 +141,8 @@ with
                 cast(null as string)
             ) as lead_teacher_staff_key,
 
-            ccr.cc_dcid is not null as is_ccr_section,
+            ccr.cc_dcid is not null as is_ccr_roster_section,
+            ccr.ccr_course_source as ccr_section_source,
 
             row_number() over (
                 partition by
@@ -205,7 +206,8 @@ select
     course_section_key,
     student_enrollment_key,
     lead_teacher_staff_key,
-    is_ccr_section,
+    is_ccr_roster_section,
+    ccr_section_source,
 
     (course_enrollment_rank = 1) as is_current_section_enrollment,
     (is_homeroom and homeroom_rank = 1) as is_current_homeroom,

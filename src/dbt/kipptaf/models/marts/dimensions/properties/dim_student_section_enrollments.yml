@@ -117,19 +117,31 @@ models:
           resolve a student's single current homeroom section and its teacher,
           use is_current_homeroom.
 
-      - name: is_ccr_section
+      - name: is_ccr_roster_section
         data_type: boolean
         description: >-
           TRUE on the one section enrollment per student per academic year that
-          stands in for the student's College and Career Readiness (CCR) class.
-          A non-dropped CCR section wins; failing that, the Advisory course;
-          failing that, homeroom. Dropped section enrollments are never picked.
-          FALSE on every other row. A student with none of the 3 has no TRUE
-          row. Read the course, section and teacher through course_section_key
+          College and Career Readiness (CCR) reporting groups the student under.
+          The section is not always a CCR course. A non-dropped CCR section
+          wins; failing that, the Advisory course; failing that, homeroom, so
+          students not scheduled for CCR still land in a group. Dropped section
+          enrollments are never picked. FALSE on every other row. A student with
+          none of the 3 has no TRUE row. ccr_section_source says which of the 3
+          won. Read the course, section and teacher through course_section_key
           and lead_teacher_staff_key.
         config:
           meta:
             source_model: int_students__ccr_schedule
+      - name: ccr_section_source
+        data_type: string
+        description: >-
+          Which kind of course made this the student's CCR roster section — CCR,
+          Advisory or Homeroom. Filter to CCR for students actually scheduled in
+          a CCR course. Null on rows where is_ccr_roster_section is FALSE.
+        config:
+          meta:
+            source_model: int_students__ccr_schedule
+            source_column: ccr_course_source
 
       - name: is_current_section_enrollment
         data_type: boolean

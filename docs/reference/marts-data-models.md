@@ -23,6 +23,22 @@ diagram still lists them.
 > `assignee_staff_key` both to `dim_staff`) is showing role-qualified foreign
 > keys.
 
+## fct_assessment_goals
+
+```mermaid
+erDiagram
+  fct_assessment_goals }o--|| dim_assessment_administrations : "assessment_administration_key"
+  dim_assessment_administrations }o--|| dim_assessments : "assessment_key"
+```
+
+### Foreign keys
+
+| FK column                       | References                       |
+| ------------------------------- | -------------------------------- |
+| `assessment_administration_key` | `dim_assessment_administrations` |
+| `location_key`                  | `dim_locations`                  |
+| `region_key`                    | `dim_regions`                    |
+
 ## fct_assessment_scores_enrollment_scoped
 
 ```mermaid
@@ -385,11 +401,11 @@ erDiagram
 | `streak_start_date_key`  | `dim_dates`               |
 | `student_enrollment_key` | `dim_student_enrollments` |
 
-## fct_student_subjects_annual
+## fct_student_subject_status_annual
 
 ```mermaid
 erDiagram
-  fct_student_subjects_annual }o--|| dim_students : "student_key"
+  fct_student_subject_status_annual }o--|| dim_students : "student_key"
 ```
 
 ### Foreign keys

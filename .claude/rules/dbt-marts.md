@@ -36,8 +36,8 @@ time carries effective dates, like a type 2 dimension.
     join the parent to the flagged child rows.
   - Across: a value that varies by subject, assessment, or period goes in a fact
     at that grain, not on the dimension.
-- Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
-  (`_latest`). A "latest" or "as of" value per period belongs in a periodic
+- Name a fact by its grain (`fct_student_subject_status_annual`), never by a row
+  pick (`_latest`). A "latest" or "as of" value per period belongs in a periodic
   snapshot fact: the period is the grain, and an upstream `is_latest_*` flag
   picks the row (A5).
 - A fact stores its values. It never carries a key to another fact's row to

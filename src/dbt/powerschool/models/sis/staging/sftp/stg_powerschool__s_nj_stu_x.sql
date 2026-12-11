@@ -252,4 +252,8 @@ select
 
     parse_timestamp('%m/%d/%Y', whencreated) as whencreated,
     parse_timestamp('%m/%d/%Y', whenmodified) as whenmodified,
+
+    -- pathway code M: the IEP sets DLM alternate assessment as the route
+    coalesce(graduation_pathway_ela = 'M', false) as is_graduation_iep_exempt_ela,
+    coalesce(graduation_pathway_math = 'M', false) as is_graduation_iep_exempt_math,
 from {{ source("powerschool_sftp", "src_powerschool__s_nj_stu_x") }}
