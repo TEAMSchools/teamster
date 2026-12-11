@@ -150,14 +150,18 @@ def apply_rekeys(
     except BaseException:
         config.replace_text(path, original)
         raise
-    results.set_run_measures(run_json, {rk.comparison: rk.new for rk in rekeys})
+    results.set_run_measures(
+        run_json,
+        {rk.comparison: rk.new for rk in rekeys},
+        old={rk.comparison: rk.old for rk in rekeys},
+    )
     for rk in rekeys:
         latest.set_measure(results_dir, rk.comparison, rk.new)
 
 
 def rekey_lines(rekeys: list[Rekey], path: Path) -> list[str]:
     """What to print for `rekeys`: a line per comparison, then one asking for
-    the commit. Empty when there are none."""
+    the commit when a decision was rewritten. Empty when there are none."""
     if not rekeys:
         return []
     lines = [
@@ -170,7 +174,8 @@ def rekey_lines(rekeys: list[Rekey], path: Path) -> list[str]:
         )
         for rk in rekeys
     ]
-    lines.append(f"Commit {path} as a validation-file change.")
+    if any(rk.decisions for rk in rekeys):
+        lines.append(f"Commit {path} as a validation-file change.")
     return lines
 
 

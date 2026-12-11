@@ -205,6 +205,34 @@ def test_rekey_lines_name_each_comparison_and_the_file(tmp_path):
     assert validate.rekey_lines([], path) == []
 
 
+def test_rekey_lines_ask_for_no_commit_when_no_decision_changed(tmp_path):
+    path = tmp_path / "v.yml"
+    lines = validate.rekey_lines([validate.Rekey("c1", "m-old", "m-new", ())], path)
+
+    assert len(lines) == 1
+    assert "no decision held the old fingerprint" in lines[0]
+
+
+def test_set_run_measures_with_old_skips_a_run_holding_another_reading(tmp_path):
+    run = tmp_path / "run.json"
+    run.write_text(
+        json.dumps({"measure_fingerprints": {"c1": "m-older", "c2": "m-old", "c3": ""}})
+    )
+
+    results.set_run_measures(
+        run,
+        {"c1": "m-new", "c2": "m-new", "c3": "m-new", "c4": "m-new"},
+        old={"c1": "m-old", "c2": "m-old", "c3": "m-old", "c4": "m-old"},
+    )
+
+    assert json.loads(run.read_text())["measure_fingerprints"] == {
+        "c1": "m-older",
+        "c2": "m-new",
+        "c3": "m-new",
+        "c4": "m-new",
+    }
+
+
 def test_set_run_measures_and_saved_decisions_fingerprint(tmp_path):
     _, cfg = _cfg(tmp_path)
     cache = tmp_path / "cache"

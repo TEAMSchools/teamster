@@ -1115,14 +1115,21 @@ def latest_run(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
     return run_result, run_json
 
 
-def set_run_measures(run_json: Path, values: dict[str, str]) -> None:
+def set_run_measures(
+    run_json: Path, values: dict[str, str], old: dict[str, str] | None = None
+) -> None:
     """Set `measure_fingerprints[id]` for each of `values` in `run_json`, in
-    place, keeping every other key."""
+    place, keeping every other key. With `old`, an id is written only where its
+    current value is `old[id]` or missing: a run older than the saved result
+    holds another reading, which is not this re-key's to change."""
     data = json.loads(run_json.read_text())
-    data["measure_fingerprints"] = {
-        **(data.get("measure_fingerprints") or {}),
-        **values,
+    held = data.get("measure_fingerprints") or {}
+    keep = {
+        k: v
+        for k, v in values.items()
+        if old is None or not held.get(k) or held[k] == old.get(k)
     }
+    data["measure_fingerprints"] = {**held, **keep}
     checkpoints.write_json(run_json, data)
 
 

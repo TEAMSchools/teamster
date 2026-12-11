@@ -138,7 +138,8 @@ class RowSpec:
     # Dashboard-side row filters (`dashboard_filters` entries) for the
     # reconcile's dashboard rows only, mirroring a `scope` Cube applies: the
     # sheet query and the cells keep every row, so a cell with no rows in scope
-    # still shows (blank) on both.
+    # still shows (blank) on both. Without it, every dashboard row of the status
+    # Cube's `scope` leaves out reads dashboard-only.
     dashboard_scope: list[dict[str, Any]] = field(default_factory=list)
     # `{rule, by}`: one dashboard row per grain key before the reconcile, for a
     # dashboard that stores 1 row per key per day. Empty keeps every row. Rows
@@ -1049,8 +1050,11 @@ def _tasks(root: _Reader) -> dict[str, str]:
 
 
 def _asana_gid(root: _Reader, key: str) -> str | None:
-    """An Asana task gid. The check is that the value is all digits, not a length
-    (Asana's gids are long); YAML reads an unquoted one as an int."""
+    """An Asana task gid.
+
+    The check is that the value is all digits, not a length (Asana's gids are
+    long); YAML reads an unquoted one as an int.
+    """
     value = root.data.get(key)
     if value is None:
         return None

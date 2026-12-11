@@ -4,12 +4,13 @@ Commands: `find-field`, `read-sheet`, `rebuild-sheet`, `compare`, `sort`,
 `validate` (on one Cube: re-key formula decisions whose reading changed,
 `compare`, `reapply` when the decisions changed, `sort` unless the saved sort
 still fits, then report whether Cube Cloud serves the model a `--local-main`
-run validated), `explain`, `decide`, `reapply`, `ask-owner`,
-`record-answers`, `describe`, `members`, `inventory-workbook`, `inventory`. Exit codes: 0 done, 1 refused
-(the message says why), 2 usage error. This module parses arguments and builds
-the clients; the command modules (`compare`, `results`, `rebuild`, `review`)
-and their shared core, `pipeline`, do the work. Tests replace
-`make_warehouse`, `make_cube`, `tableau_session`, `utcnow` and `cache_root`.
+run validated), `explain`, `decide`, `reapply`, `ask-owner`, `record-answers`,
+`describe`, `members`, `inventory-workbook`, `inventory`. Exit codes: 0 done,
+1 refused (the message says why), 2 usage error. This module parses
+arguments and builds the clients; the command modules (`compare`, `results`,
+`rebuild`, `review`) and their shared core, `pipeline`, do the work. Tests
+replace `make_warehouse`, `make_cube`, `tableau_session`, `utcnow` and
+`cache_root`.
 """
 
 from __future__ import annotations
@@ -274,7 +275,12 @@ def _parser() -> argparse.ArgumentParser:
         )
 
     def max_usd(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--max-usd", type=float, default=5.0, help="BigQuery cap")
+        p.add_argument(
+            "--max-usd",
+            type=float,
+            default=5.0,
+            help="BigQuery cap (per step on `validate`)",
+        )
         p.add_argument(
             "--max-usd-per-day",
             type=float,

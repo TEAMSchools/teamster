@@ -330,10 +330,15 @@ INPUTS_KEY = "inputs"
 def inputs_digest(
     run: RunResult, explanations: Path | None, sorted_on: dict | None
 ) -> str:
-    """A hash of everything a full sort reads: the run's results, the stored
-    explanation files, the Cube it ran on and the check versions. A re-key
-    of `measure_fingerprints` or a decision changes no input, so neither is
-    in it."""
+    """A hash of the run's moments, entries, fingerprints, missing and skipped
+    lists, the stored explanation files, `sorted_on`, `formula.CHECK_VERSION`
+    and `POSTED_VERSION`. A re-key of `measure_fingerprints` or a decision
+    changes no input, so neither is in it.
+
+    A same-moment re-run whose rows changed is caught by `checked_sort`'s
+    open-item check, not here. A validator update that changes sorting without
+    a version bump is not seen: `sort` forces a sort.
+    """
     from . import formula
 
     files = (
