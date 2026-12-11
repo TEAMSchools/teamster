@@ -66,9 +66,9 @@ models:
       - name: pending_with
         data_type: string
         description: >-
-          Who must sign next. Null when the form is complete, voided, or
-          declined; staff when the staff signer has not completed; otherwise
-          approver.
+          Who must sign next, staff or approver — the first signer in routing
+          order who has not completed. Null when the form is complete, voided,
+          or declined, or when no signer is left to sign.
       - name: is_staff_matched
         data_type: boolean
         description: >-
@@ -198,37 +198,51 @@ models:
 unit_tests:
   - name: rpt_tableau__grants_timesheets__mart_joins
     description: >-
-      Builds each form's row from the marts. A matched form takes school,
-      campus, entity, job function, and manager from its send-date work-history
-      period. A form keeps its row with no manager, with a location outside
-      dim_locations, and with an unmatched staff signer. Job function falls back
-      to the assignment's current job when the send-date period records none.
+      Pivots each form's signers into staff and approver columns from the marts.
+      A matched staff signer takes school, campus, entity, job function, and
+      manager from their send-date work-history period. A form keeps its row
+      with no manager, with a location outside dim_locations, with an unmatched
+      staff signer, with a single signer, and with no signers. Job function
+      falls back to the assignment's current job when the send-date period
+      records none. pending_with names the signer the form waits on.
     model: rpt_tableau__grants_timesheets
     given:
-      - input: ref("fct_grants_timesheet_forms")
+      - input: ref("fct_signature_requests")
         format: sql
         rows: |
           select
-              'k1' as grants_timesheet_form_key,
-              'hM' as staff_work_history_key,
-              'sA' as approver_staff_key,
+              'k1' as signature_request_key,
               date '2025-10-01' as sent_date_key,
               timestamp '2025-10-01 13:00:00' as sent_timestamp,
               'Matched' as form_title,
               'sent' as envelope_status,
-              'sent' as staff_signer_status,
-              'created' as approver_signer_status,
               false as is_completed,
               false as is_voided_or_declined,
-              'staff' as pending_with,
-              's1@kippnj.org' as staff_signer_email,
-              'a1@kippnj.org' as approver_signer_email,
-          union all
-          select 'k2', 'hN', 'sA', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'NoManager', 'sent', 'sent', 'created', false, false, 'staff', 's2@kippnj.org', 'a1@kippnj.org',
-          union all
-          select 'k3', 'hX', null, date '2025-10-01', timestamp '2025-10-01 13:00:00', 'ExcludedLocation', 'sent', 'sent', null, false, false, 'staff', 's3@kippnj.org', null,
-          union all
-          select 'k4', null, 'sA', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'StaffUnmatched', 'sent', 'sent', 'created', false, false, 'staff', 'x@kippnj.org', 'a1@kippnj.org',
+          union all select 'k2', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'NoManager', 'sent', false, false
+          union all select 'k3', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'ExcludedLocation', 'sent', false, false
+          union all select 'k4', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'StaffUnmatched', 'sent', false, false
+          union all select 'k5', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'Single', 'sent', false, false
+          union all select 'k6', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'NoSigners', 'sent', false, false
+      - input: ref("fct_signature_request_signers")
+        format: sql
+        rows: |
+          select
+              'k1-1' as signature_request_signer_key,
+              'k1' as signature_request_key,
+              'hM' as staff_work_history_key,
+              1 as routing_order,
+              'Staff Member' as signer_role,
+              's1@kippnj.org' as signer_email,
+              'completed' as signer_status,
+              cast(null as timestamp) as signer_sent_timestamp,
+              false as is_awaiting_signature,
+          union all select 'k1-2', 'k1', 'hA', 2, 'Timesheet Approver', 'a1@kippnj.org', 'sent', null, true
+          union all select 'k2-1', 'k2', 'hN', 1, 'Staff Member', 's2@kippnj.org', 'sent', null, true
+          union all select 'k2-2', 'k2', 'hA', 2, 'Timesheet Approver', 'a1@kippnj.org', 'created', null, false
+          union all select 'k3-1', 'k3', 'hX', 1, 'Employee', 's3@kippnj.org', 'sent', null, true
+          union all select 'k4-1', 'k4', null, 1, 'Staff Member', 'x@kippnj.org', 'sent', null, true
+          union all select 'k4-2', 'k4', 'hA', 2, 'Timesheet Approver', 'a1@kippnj.org', 'created', null, false
+          union all select 'k5-1', 'k5', 'hM', 1, 'Employee', 's1@kippnj.org', 'sent', null, true
       - input: ref("dim_staff_work_history")
         format: sql
         rows: |
@@ -247,6 +261,8 @@ unit_tests:
           select 'hN', 'sS2', 'waN', null, 'lL1', 'TEAM Academy Charter School', 'Operations', 'Associate', null, null,
           union all
           select 'hX', 'sS3', 'waX', 'sM', 'lMissing', 'KIPP Miami', 'Instruction', 'Teacher', 'Teacher', 'TEACH',
+          union all
+          select 'hA', 'sA', 'waA', null, 'lL1', 'TEAM Academy Charter School', 'Instruction', 'Principal', 'Leader', 'LEAD',
       - input: ref("dim_staff")
         format: sql
         rows: |
@@ -270,66 +286,133 @@ unit_tests:
             name: School One
             campus: Campus One
       - input: ref("dim_work_assignment_jobs")
-        rows:
-          - work_assignment_key: waM
-            job_function_description: Teacher Later
-            job_function_code: LATER
-            is_current: true
-          - work_assignment_key: waN
-            job_function_description: Operations
-            job_function_code: SCOPS
-            is_current: true
+        format: sql
+        rows: |
+          select
+              'waM' as work_assignment_key,
+              'Teacher Later' as job_function_description,
+              'LATER' as job_function_code,
+              true as is_current,
+          union all select 'waN', 'Operations', 'SCOPS', true
     expect:
       rows:
-        - form_title: Matched
-          job_function_code: TEACH
-          user_principal_name: s1.upn@kippnj.org
-          is_staff_matched: true
-          staff_display_name: Staff One
-          mail: s1@kippnj.org
-          location_clean_name: School One
-          campus_name: Campus One
-          home_business_unit_name: TEAM Academy Charter School
-          job_function: Teacher
-          reports_to_mail: m1@kippnj.org
-          approver_display_name: Approver One
-          approver_mail: a1@kippnj.org
-        - form_title: NoManager
-          job_function_code: SCOPS
-          user_principal_name: s2.upn@kippnj.org
-          is_staff_matched: true
-          staff_display_name: Staff Two
-          mail: s2@kippnj.org
-          location_clean_name: School One
-          campus_name: Campus One
-          home_business_unit_name: TEAM Academy Charter School
-          job_function: Operations
-          reports_to_mail: null
-          approver_display_name: Approver One
-          approver_mail: a1@kippnj.org
-        - form_title: ExcludedLocation
-          job_function_code: TEACH
-          user_principal_name: s3.upn@kippnj.org
-          is_staff_matched: true
-          staff_display_name: Staff Three
-          mail: s3@kippnj.org
-          location_clean_name: null
-          campus_name: null
-          home_business_unit_name: KIPP Miami
-          job_function: Teacher
-          reports_to_mail: m1@kippnj.org
-          approver_display_name: null
-          approver_mail: null
-        - form_title: StaffUnmatched
-          job_function_code: null
-          user_principal_name: null
-          is_staff_matched: false
-          staff_display_name: x@kippnj.org
-          mail: null
-          location_clean_name: null
-          campus_name: null
-          home_business_unit_name: null
-          job_function: null
-          reports_to_mail: null
-          approver_display_name: Approver One
-          approver_mail: a1@kippnj.org
+        - {
+            grants_timesheet_form_key: k1,
+            form_title: Matched,
+            pending_with: approver,
+            staff_signer_status: completed,
+            approver_signer_status: sent,
+            approver_email: a1@kippnj.org,
+            job_function_code: TEACH,
+            user_principal_name: s1.upn@kippnj.org,
+            is_staff_matched: true,
+            staff_display_name: Staff One,
+            mail: s1@kippnj.org,
+            location_clean_name: School One,
+            campus_name: Campus One,
+            home_business_unit_name: TEAM Academy Charter School,
+            job_function: Teacher,
+            reports_to_mail: m1@kippnj.org,
+            approver_display_name: Approver One,
+            approver_mail: a1@kippnj.org,
+          }
+        - {
+            grants_timesheet_form_key: k2,
+            form_title: NoManager,
+            pending_with: staff,
+            staff_signer_status: sent,
+            approver_signer_status: created,
+            approver_email: a1@kippnj.org,
+            job_function_code: SCOPS,
+            user_principal_name: s2.upn@kippnj.org,
+            is_staff_matched: true,
+            staff_display_name: Staff Two,
+            mail: s2@kippnj.org,
+            location_clean_name: School One,
+            campus_name: Campus One,
+            home_business_unit_name: TEAM Academy Charter School,
+            job_function: Operations,
+            reports_to_mail: null,
+            approver_display_name: Approver One,
+            approver_mail: a1@kippnj.org,
+          }
+        - {
+            grants_timesheet_form_key: k3,
+            form_title: ExcludedLocation,
+            pending_with: staff,
+            staff_signer_status: sent,
+            approver_signer_status: null,
+            approver_email: null,
+            job_function_code: TEACH,
+            user_principal_name: s3.upn@kippnj.org,
+            is_staff_matched: true,
+            staff_display_name: Staff Three,
+            mail: s3@kippnj.org,
+            location_clean_name: null,
+            campus_name: null,
+            home_business_unit_name: KIPP Miami,
+            job_function: Teacher,
+            reports_to_mail: m1@kippnj.org,
+            approver_display_name: null,
+            approver_mail: null,
+          }
+        - {
+            grants_timesheet_form_key: k4,
+            form_title: StaffUnmatched,
+            pending_with: staff,
+            staff_signer_status: sent,
+            approver_signer_status: created,
+            approver_email: a1@kippnj.org,
+            job_function_code: null,
+            user_principal_name: null,
+            is_staff_matched: false,
+            staff_display_name: x@kippnj.org,
+            mail: null,
+            location_clean_name: null,
+            campus_name: null,
+            home_business_unit_name: null,
+            job_function: null,
+            reports_to_mail: null,
+            approver_display_name: Approver One,
+            approver_mail: a1@kippnj.org,
+          }
+        - {
+            grants_timesheet_form_key: k5,
+            form_title: Single,
+            pending_with: staff,
+            staff_signer_status: sent,
+            approver_signer_status: null,
+            approver_email: null,
+            job_function_code: TEACH,
+            user_principal_name: s1.upn@kippnj.org,
+            is_staff_matched: true,
+            staff_display_name: Staff One,
+            mail: s1@kippnj.org,
+            location_clean_name: School One,
+            campus_name: Campus One,
+            home_business_unit_name: TEAM Academy Charter School,
+            job_function: Teacher,
+            reports_to_mail: m1@kippnj.org,
+            approver_display_name: null,
+            approver_mail: null,
+          }
+        - {
+            grants_timesheet_form_key: k6,
+            form_title: NoSigners,
+            pending_with: null,
+            staff_signer_status: null,
+            approver_signer_status: null,
+            approver_email: null,
+            job_function_code: null,
+            user_principal_name: null,
+            is_staff_matched: false,
+            staff_display_name: null,
+            mail: null,
+            location_clean_name: null,
+            campus_name: null,
+            home_business_unit_name: null,
+            job_function: null,
+            reports_to_mail: null,
+            approver_display_name: null,
+            approver_mail: null,
+          }
