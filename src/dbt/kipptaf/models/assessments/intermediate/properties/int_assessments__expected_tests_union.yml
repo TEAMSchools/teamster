@@ -120,6 +120,17 @@ models:
         description: >-
           The internal test's module type, such as QA or CRQ; null for DIBELS
           and state.
+      - name: assessment_goal_key
+        description: >-
+          The goal matched to the expectation, hashed as dim_assessment_goals
+          hashes it. Internal tests match on school, academic year, grade,
+          subject and module type, a test with no module type taking the goal
+          with none; state tests on school, academic year and test code; DIBELS
+          windows on school, academic year, grade and benchmark window, so a
+          window carries the goal set in it, which the next window's results are
+          meant to meet. School, grade and the internal and state year come from
+          the resolved section enrollment. Null when no goal row matches, which
+          includes every row with no resolved section.
 
 unit_tests:
   - name: test_internal_reads_anchors
@@ -153,6 +164,8 @@ unit_tests:
       - input: ref("int_assessments__benchmark_expected_tests")
         rows: []
       - input: ref("int_assessments__state_expected_tests")
+        rows: []
+      - input: ref("int_assessments__goals")
         rows: []
       - input: ref("int_assessments__resolved_section_enrollments")
         rows:
@@ -210,6 +223,8 @@ unit_tests:
             score_source: state_nj
             window_start_date: 2026-05-12
             grade_level: 3
+      - input: ref("int_assessments__goals")
+        rows: []
       - input: ref("int_assessments__resolved_section_enrollments")
         rows: []
     expect:
@@ -250,6 +265,8 @@ unit_tests:
             rn_student_window: 1
           - { <<: *window, rn_student_window: 2 }
       - input: ref("int_assessments__state_expected_tests")
+        rows: []
+      - input: ref("int_assessments__goals")
         rows: []
       - input: ref("int_assessments__resolved_section_enrollments")
         rows:
@@ -312,9 +329,161 @@ unit_tests:
               score_source: state_fl,
               assessment_type: state_fl_fsa,
             }
+      - input: ref("int_assessments__goals")
+        rows: []
       - input: ref("int_assessments__resolved_section_enrollments")
         rows: []
     expect:
       rows:
         - { student_number: 102, admin_academic_year: 2019 }
         - { student_number: 103, admin_academic_year: 2018 }
+
+  - name: test_goal_key_per_family
+    description: >-
+      Each family takes the goal key of the goal row its rule matches on the
+      resolver's school, grade and year. An internal test with no module type
+      matches the internal goal with no module type; a state test matches on its
+      test code; a DIBELS window matches on its benchmark window. An internal
+      test whose grade has no goal row gets a null key.
+    model: int_assessments__expected_tests_union
+    given:
+      - input: ref("int_assessments__score_anchors")
+        rows:
+          - &goal_anchor
+            student_number: 101
+            _dbt_source_project: kippnewark
+            source: illuminate
+            canonical_assessment_id: 10
+            source_type: internal
+          - {
+              <<: *goal_anchor,
+              student_number: 102,
+              canonical_assessment_id: 11,
+            }
+      - input: ref("int_assessments__assessments_members")
+        rows:
+          - source: illuminate
+            assessment_id: 10
+            module_code: CUMULATIVE1
+            module_type: null
+            academic_year_clean: 2025
+          - source: illuminate
+            assessment_id: 11
+            module_code: QA1
+            module_type: QA
+            academic_year_clean: 2025
+      - input: ref("int_assessments__assessments_canonical")
+        rows:
+          - source: illuminate
+            canonical_assessment_id: 10
+            administered_date: 2025-10-01
+          - source: illuminate
+            canonical_assessment_id: 11
+            administered_date: 2025-10-01
+      - input: ref("int_assessments__benchmark_expected_tests")
+        rows:
+          - student_number: 104
+            _dbt_source_project: kippnewark
+            region: Newark
+            academic_year: 2025
+            expected_test: BOY
+            rn_student_window: 1
+      - input: ref("int_assessments__state_expected_tests")
+        rows:
+          - student_number: 103
+            _dbt_source_project: kippcamden
+            region: Camden
+            academic_year: 2025
+            assessment_type: state_nj_njsla
+            module_code: ELA03
+            administration_period: Spring
+            illuminate_subject: Text Study
+            score_source: state_nj
+      - input: ref("int_assessments__goals")
+        rows:
+          - goal_scope: internal
+            academic_year: 2025
+            school_id: 73252
+            state_assessment_code: null
+            grade_level: 5
+            illuminate_subject_area: Mathematics
+            module_type: null
+            administration_period: null
+          - goal_scope: state
+            academic_year: 2025
+            school_id: 1001
+            state_assessment_code: ELA03
+            grade_level: 3
+            illuminate_subject_area: Text Study
+            module_type: null
+            administration_period: null
+          - goal_scope: dibels
+            academic_year: 2025
+            school_id: 73252
+            state_assessment_code: null
+            grade_level: 1
+            illuminate_subject_area: null
+            module_type: null
+            administration_period: BOY
+      - input: ref("int_assessments__resolved_section_enrollments")
+        rows:
+          - &goal_resolved
+            student_number: 101
+            _dbt_source_project: kippnewark
+            source: illuminate
+            canonical_assessment_id: 10
+            source_type: internal
+            academic_year: 2025
+            administration_period: null
+            section_enrollment_id: 500
+            section_enrollment_source_project: kippnewark
+            powerschool_school_id: 73252
+            grade_level: 5
+            enrollment_academic_year: 2025
+            subject_area: Mathematics
+          - {
+              <<: *goal_resolved,
+              student_number: 102,
+              canonical_assessment_id: 11,
+              grade_level: 6,
+            }
+          - {
+              <<: *goal_resolved,
+              student_number: 103,
+              _dbt_source_project: kippcamden,
+              source: null,
+              canonical_assessment_id: null,
+              source_type: state_nj,
+              administration_period: Spring,
+              section_enrollment_source_project: kippcamden,
+              powerschool_school_id: 1001,
+              grade_level: 3,
+              subject_area: Text Study,
+            }
+          - {
+              <<: *goal_resolved,
+              student_number: 104,
+              source: null,
+              canonical_assessment_id: null,
+              source_type: dibels,
+              administration_period: BOY,
+              grade_level: 1,
+              subject_area: Text Study,
+            }
+    expect:
+      rows:
+        - expectation_family: internal
+          student_number: 101
+          # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+          assessment_goal_key: 19f4fdc4add9c8f1a66120fadf9e5049
+        - expectation_family: internal
+          student_number: 102
+          assessment_goal_key: null
+        - expectation_family: state
+          student_number: 103
+          # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+          assessment_goal_key: dd7b8cddb82492d3f36329d0e1e08d0c
+        - expectation_family: dibels
+          student_number: 104
+          # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+          assessment_goal_key: a1b9f1e4e4e1e30b260e42ec283f8a92

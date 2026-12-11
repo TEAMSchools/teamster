@@ -16,6 +16,33 @@ with
             or academic_year
             >= {{ var("current_academic_year") - 7 }} as is_in_scores_fact_scope,
         from {{ ref("int_assessments__state_expected_tests") }}
+    ),
+
+    -- int_assessments__goals' rows, keyed as dim_assessment_goals keys them
+    goals as (
+        select
+            goal_scope,
+            academic_year,
+            school_id,
+            grade_level,
+            state_assessment_code,
+            illuminate_subject_area,
+            module_type,
+            administration_period,
+
+            {{
+                assessment_goal_key(
+                    "goal_scope",
+                    "academic_year",
+                    "school_id",
+                    "state_assessment_code",
+                    "grade_level",
+                    "illuminate_subject_area",
+                    "module_type",
+                    "administration_period",
+                )
+            }} as assessment_goal_key,
+        from {{ ref("int_assessments__goals") }}
     )
 
 -- The expected internal tests are the score anchors' internal rows: 1 per
@@ -55,6 +82,8 @@ select
     rs.subject_area,
 
     a.module_type,
+
+    g.assessment_goal_key,
 from {{ ref("int_assessments__score_anchors") }} as s
 inner join
     {{ ref("int_assessments__assessments_members") }} as a
@@ -71,6 +100,16 @@ left join
     and s.canonical_assessment_id = rs.canonical_assessment_id
     and s._dbt_source_project = rs._dbt_source_project
     and rs.source_type = 'internal'
+-- the goal for the student's grade and the test's module type; a module with
+-- no type takes the goal row with no module type
+left join
+    goals as g
+    on a.module_type is not distinct from g.module_type
+    and rs.powerschool_school_id = g.school_id
+    and rs.enrollment_academic_year = g.academic_year
+    and rs.grade_level = g.grade_level
+    and rs.subject_area = g.illuminate_subject_area
+    and g.goal_scope = 'internal'
 where s.source_type = 'internal'
 
 union all
@@ -103,6 +142,8 @@ select
     rs.subject_area,
 
     cast(null as string) as module_type,
+
+    g.assessment_goal_key,
 from {{ ref("int_assessments__benchmark_expected_tests") }} as w
 left join
     {{ ref("int_assessments__resolved_section_enrollments") }} as rs
@@ -111,6 +152,14 @@ left join
     and w.expected_test = rs.administration_period
     and w._dbt_source_project = rs._dbt_source_project
     and rs.source_type = 'dibels'
+-- DIBELS goals are set per school, grade and benchmark window
+left join
+    goals as g
+    on w.academic_year = g.academic_year
+    and w.expected_test = g.administration_period
+    and rs.powerschool_school_id = g.school_id
+    and rs.grade_level = g.grade_level
+    and g.goal_scope = 'dibels'
 where w.rn_student_window = 1
 
 union all
@@ -141,6 +190,8 @@ select
     rs.subject_area,
 
     cast(null as string) as module_type,
+
+    g.assessment_goal_key,
 from state_tests as e
 -- the resolver keys state scores on the Illuminate subject, not module code
 left join
@@ -151,4 +202,11 @@ left join
     and e.administration_period = rs.administration_period
     and e.illuminate_subject = rs.subject_area
     and rs.source_type in ('state_nj', 'state_fl')
+-- state goals are keyed on the state test code, not on subject and grade
+left join
+    goals as g
+    on e.module_code = g.state_assessment_code
+    and rs.powerschool_school_id = g.school_id
+    and rs.enrollment_academic_year = g.academic_year
+    and g.goal_scope = 'state'
 where e.is_in_scores_fact_scope

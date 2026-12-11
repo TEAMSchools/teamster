@@ -3,11 +3,11 @@ cubes:
     public: false
     sql_table: kipptaf_marts.dim_assessment_goals
 
-    # Reached only from student_assessment_scores, on the fact's
-    # assessment_goal_key. No join to locations: the goal row's school is the
-    # score's enrolled school by construction (the dbt match keys on it), and
-    # a second path would make a diamond with
-    # student_section_enrollments.student_school_enrollments.locations.
+    # Reached only from student_assessment_expectations, on the bridge's
+    # assessment_goal_key; scores reach it through that cube. No join to
+    # locations: the goal row's school is the expectation's enrolled school by
+    # construction (the dbt match keys on it), and a second path would make a
+    # diamond with student_section_enrollments.student_school_enrollments.locations.
 
     dimensions:
       - name: assessment_goal_key

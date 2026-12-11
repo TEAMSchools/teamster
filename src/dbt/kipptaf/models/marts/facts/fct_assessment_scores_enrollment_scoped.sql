@@ -32,7 +32,6 @@ with
 
             a.academic_year_clean as academic_year,
             a.module_code,
-            a.module_type,
 
             c.administered_date,
 
@@ -347,33 +346,6 @@ with
             `type`, code, `name`, `start_date`, end_date, region, school_id, grade_band,
         from {{ ref("stg_google_sheets__reporting__terms") }}
         where `type` = 'RT'
-    ),
-
-    -- dim_assessment_goals' rows, with its key rebuilt through the same macro
-    goals as (
-        select
-            goal_scope,
-            academic_year,
-            school_id,
-            grade_level,
-            state_assessment_code,
-            illuminate_subject_area,
-            module_type,
-
-            {{
-                assessment_goal_key(
-                    "goal_scope",
-                    "academic_year",
-                    "school_id",
-                    "state_assessment_code",
-                    "grade_level",
-                    "illuminate_subject_area",
-                    "module_type",
-                    "administration_period",
-                )
-            }} as assessment_goal_key,
-        from {{ ref("int_assessments__goals") }}
-        where goal_scope in ('internal', 'state')
     )
 
 /* internal assessments */
@@ -423,8 +395,6 @@ select
         cast(null as string)
     ) as term_key,
 
-    g.assessment_goal_key,
-
     sr.student_section_enrollment_key,
 
     ia.test_date as test_date_key,
@@ -467,16 +437,6 @@ left join
     on sr.powerschool_school_id = rt.school_id
     and sr.region = rt.region
     and ia.assessment_date_key between rt.`start_date` and rt.end_date
--- the goal for the student's grade and the assessment's module type; a module
--- with no type takes the goal row with no module type
-left join
-    goals as g
-    on ia.module_type is not distinct from g.module_type
-    and sr.powerschool_school_id = g.school_id
-    and sr.enrollment_academic_year = g.academic_year
-    and sr.grade_level = g.grade_level
-    and sr.subject_area = g.illuminate_subject_area
-    and g.goal_scope = 'internal'
 
 union all
 
@@ -527,8 +487,6 @@ select
         cast(null as string)
     ) as term_key,
 
-    gc.assessment_goal_key,
-
     sr.student_section_enrollment_key,
 
     su.test_date as test_date_key,
@@ -573,13 +531,6 @@ left join
     on sr.powerschool_school_id = rt.school_id
     and sr.region = rt.region
     and su.test_date between rt.`start_date` and rt.end_date
--- state goals are keyed on the state test code, not on subject and grade
-left join
-    goals as gc
-    on sr.powerschool_school_id = gc.school_id
-    and sr.enrollment_academic_year = gc.academic_year
-    and su.module_code = gc.state_assessment_code
-    and gc.goal_scope = 'state'
 
 union all
 
@@ -632,8 +583,6 @@ select
         }},
         cast(null as string)
     ) as term_key,
-
-    cast(null as string) as assessment_goal_key,
 
     sr.student_section_enrollment_key,
 
