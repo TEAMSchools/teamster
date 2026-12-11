@@ -13,9 +13,10 @@ models:
       meta:
         dagster:
           automation_condition:
-            # Each fast partition is one whole FLDOE file. Some never arrive
-            # (Grade 9 before SY27) and the current PM window stays missing
-            # until FLDOE releases it, so a gap must not hold the build.
+            # Each fast partition is one whole FLDOE file. Some combinations in
+            # the partitions definition (kippmiami/fldoe/assets.py) never get a
+            # file, and the current PM window stays missing until FLDOE
+            # releases it, so a gap must not hold the build.
             allow_missing_deps: true
     data_tests:
       - dbt_utils.unique_combination_of_columns:
