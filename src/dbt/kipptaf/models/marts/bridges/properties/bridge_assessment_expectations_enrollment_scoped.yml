@@ -53,6 +53,18 @@ models:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
 
+      - name: assessment_goal_key
+        data_type: string
+        description: >-
+          FK to dim_assessment_goals. The goal the expectation is measured
+          against, at the section's school and grade. Null when no goal is set
+          for it.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_assessment_goals')
+              to_columns: [assessment_goal_key]
+
 unit_tests:
   - name: test_bridge_assessment_expectations_enrollment_scoped_scope
     description:
@@ -75,15 +87,16 @@ unit_tests:
             cast(null as string) as admin_period,
             1 as admin_source_assessment_id,
             7001 as section_enrollment_id,
-            'kippnewark' as section_enrollment_source_project
+            'kippnewark' as section_enrollment_source_project,
+            cast(null as string) as assessment_goal_key
           union all
           select
             'dibels', 'dibels', 'Composite', null, 2025, 'kippnewark', 'BOY',
-            null, null, null
+            null, null, null, null
           union all
           select
             'state', 'state_nj_njsla', 'ELA03', null, 2025, 'kippcamden',
-            'Spring', null, 7004, 'kippcamden'
+            'Spring', null, 7004, 'kippcamden', null
     expect:
       rows:
         # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret

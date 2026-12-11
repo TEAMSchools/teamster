@@ -1,6 +1,8 @@
 with
     expectations as (
         select
+            u.assessment_goal_key,
+
             {{ student_key("u.student_number") }} as student_key,
 
             {{
@@ -49,4 +51,5 @@ select
     student_key,
     assessment_administration_key,
     term_key,
+    assessment_goal_key,
 from expectations
