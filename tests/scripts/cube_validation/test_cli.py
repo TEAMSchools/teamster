@@ -2026,7 +2026,7 @@ def test_ask_owner_lists_formulas_not_compared_and_record_answers_ignores_them(
     assert "3 cells" not in body
     assert "formulas not compared" not in body.split("### Still with the analyst")[0]
     owner = _owner_file(tmp_path)
-    comment = _comment(tmp_path, [_answer(["miami-scope"], "fix_cube", "ok")])
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "fix_cube", "ok")])
     assert _record([owner], comment) == 0
 
 
@@ -3271,7 +3271,7 @@ def test_record_answers_takes_a_review_whose_counts_are_bounds(fakes, tmp_path, 
     (question,) = json.loads((tmp_path / "reviews" / "v.json").read_text())
     assert question["counts"][0].endswith("<10 row groups, 10+ rows, 10+ students")
     assert "30 rows" not in json.dumps(question)
-    comment = _comment(tmp_path, [_answer(["miami-scope"], "deliberate", "ok")])
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "deliberate", "ok")])
     capsys.readouterr()
 
     assert _record([path], comment, "--yes") == 0, capsys.readouterr().err
@@ -6888,8 +6888,8 @@ def _owner_file(tmp_path, tasks=TASKS, view="v"):
     return _file(tmp_path, text)
 
 
-def _comment(tmp_path, answers):
-    path = tmp_path / "comment.md"
+def _answers_file(tmp_path, answers):
+    path = tmp_path / "answers.md"
     path.write_text(
         "Thanks! My answers:\n\n- Q1: the dashboard is right\n\n```json\n"
         + json.dumps(answers, indent=1)
@@ -6924,14 +6924,14 @@ def test_record_answers_dry_run_prints_the_file_and_changes_writes_nothing(
 ):
     path = _owner_file(tmp_path)
     before = path.read_text()
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["miami-scope"], "fix_cube", "the fact drops them")]
     )
 
     assert _record([path], comment) == 0
 
     out = capsys.readouterr().out
-    assert out.startswith("Answers from comment.md\n")
+    assert out.startswith("Answers from answers.md\n")
     assert "miami-scope: call domain_owner -> fix_cube" in out
     assert "miami-scope: task #7 -> #6150" in out
     assert f"Owner: the fact drops them{APPROVED}" in out
@@ -6941,7 +6941,7 @@ def test_record_answers_dry_run_prints_the_file_and_changes_writes_nothing(
 
 def test_record_answers_refuses_the_author_flag(tmp_path, capsys):
     path = _owner_file(tmp_path)
-    comment = _comment(tmp_path, [_answer(["miami-scope"], "fix_cube")])
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "fix_cube")])
 
     assert _record([path], comment, "--author", "x") != 0
     assert "unrecognized arguments: --author" in capsys.readouterr().err
@@ -6949,7 +6949,7 @@ def test_record_answers_refuses_the_author_flag(tmp_path, capsys):
 
 def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
     path = _owner_file(tmp_path)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path,
         [
             _answer(["miami-scope"], "fix_cube", "the fact drops them"),
@@ -6990,10 +6990,31 @@ def test_record_answers_maps_calls_to_tasks_block(tmp_path, capsys):
     assert "not re-applied" in err and "`compare`" in err
 
 
+def test_record_answers_refuses_a_recorded_decision_with_another_approval(
+    tmp_path, capsys
+):
+    path = _owner_file(tmp_path)
+    link_b = "https://app.asana.com/0/1/3"
+    first = _answers_file(
+        tmp_path, [_answer(["miami-scope"], "deliberate", "ok", approval=APPROVAL)]
+    )
+    assert _record([path], first, "--yes") == 0
+    capsys.readouterr()
+    before = path.read_text()
+    second = _answers_file(
+        tmp_path, [_answer(["miami-scope"], "deliberate", "ok", approval=link_b)]
+    )
+
+    assert _record([path], second, "--yes") != 0
+
+    assert "miami-scope" in capsys.readouterr().err
+    assert path.read_text() == before
+
+
 def test_record_answers_refuses_a_fix_call_with_no_tasks_entry(tmp_path, capsys):
     path = _owner_file(tmp_path, tasks="tasks:\n  cube_fix: '#6150'\n")
     before = path.read_text()
-    comment = _comment(tmp_path, [_answer(["newark-scope"], "fix_dashboard", "n")])
+    comment = _answers_file(tmp_path, [_answer(["newark-scope"], "fix_dashboard", "n")])
 
     assert _record([path], comment, "--yes") == 1
 
@@ -7031,7 +7052,7 @@ def test_record_answers_refuses_whole_comment_on_any_mismatch(
         text = YML.replace("view: v\n", f"view: {view}\n") + decisions + SHARED + TASKS
         files.append(_file(tmp_path / folder, text))
     before = [f.read_text() for f in files]
-    comment = _comment(
+    comment = _answers_file(
         tmp_path,
         [
             _answer(["miami-scope"], "fix_cube", "the fact drops them"),
@@ -7060,7 +7081,7 @@ def test_record_answers_refuses_email_and_number_runs_in_notes(
 ):
     path = _owner_file(tmp_path)
     before = path.read_text()
-    comment = _comment(tmp_path, [_answer(["miami-scope"], "fix_cube", note)])
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "fix_cube", note)])
 
     assert _record([path], comment, "--yes") == (1 if refused else 0)
 
@@ -7095,7 +7116,7 @@ def test_record_answers_restores_every_file_when_a_later_write_fails(
         real(path, decision, **kw)
 
     monkeypatch.setattr(cli, "write_decision", flaky)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path,
         [
             _answer(["miami-scope"], "fix_cube", "the fact drops them"),
@@ -7116,7 +7137,7 @@ def test_record_answers_re_applies_to_the_saved_run_offline(
     assert cli.main(["compare", str(path)]) == 0
     calls = _client_calls(fakes)
     _no_clients(monkeypatch)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["miami-scope"], "fix_cube", "the fact drops them")]
     )
     capsys.readouterr()
@@ -7131,7 +7152,7 @@ def test_record_answers_re_applies_to_the_saved_run_offline(
 
 def test_record_answers_twice_adds_the_note_once(tmp_path, capsys):
     path = _owner_file(tmp_path)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["paterson-scope"], "deliberate", "need to talk")]
     )
 
@@ -7161,7 +7182,7 @@ decisions:
 
 def test_record_answers_writes_onto_the_cause_decision(tmp_path, capsys):
     path = _file(tmp_path, YML + CAUSE_OWNER + TASKS)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["no-section"], "fix_cube", "a score needs its section")]
     )
 
@@ -7188,7 +7209,7 @@ def test_record_answers_updates_a_missing_filter_decision_decide_wrote(
     assert cli.main(["decide", str(path), str(_approved(tmp_path, [entry]))]) == 0
     assert "  - id: no-team-filter\n    missing_filter: Team\n" in path.read_text()
     path.write_text(path.read_text() + TASKS)
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["no-team-filter"], "deliberate", "a label only")]
     )
 
@@ -7209,7 +7230,7 @@ def test_record_answers_ends_stdout_with_nothing_written_when_a_write_refuses(
         raise cli.ConfigError("cannot write")
 
     monkeypatch.setattr(cli, "write_decision", refuse)
-    comment = _comment(tmp_path, [_answer(["miami-scope"], "fix_cube", "n")])
+    comment = _answers_file(tmp_path, [_answer(["miami-scope"], "fix_cube", "n")])
 
     assert _record([path], comment, "--yes") == 1
 

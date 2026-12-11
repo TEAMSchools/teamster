@@ -50,8 +50,8 @@ from .test_cli import (  # noqa: F401 (`fakes` is a fixture the tests use)
     TASKS,
     YML,
     _answer,
+    _answers_file,
     _approved,
-    _comment,
     _file,
     _formula_runs,
     _four,
@@ -1469,7 +1469,7 @@ def test_record_answers_rewrites_the_verdicts(tmp_path, request):
         "ada-region: decided domain_owner"
     )
 
-    comment = _comment(
+    comment = _answers_file(
         tmp_path, [_answer(["which-rate"], "fix_dashboard", "the sheet rounds early")]
     )
     assert _record([path], comment, "--yes") == 0

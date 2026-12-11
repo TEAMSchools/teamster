@@ -795,9 +795,17 @@ def test_definitions_need_both_sides(tmp_path):
         load_view_config(_write(tmp_path, text))
 
 
-def test_domain_owner_task_can_wait_for_the_review_issue(tmp_path):
+def test_domain_owner_task_can_wait_for_its_approval_subtask(tmp_path):
     text = EXAMPLE.replace("call: deliberate", "call: domain_owner")
     assert load_view_config(_write(tmp_path, text)).decisions[0].task == ""
+
+
+def test_a_domain_owner_task_may_be_an_asana_subtask_link(tmp_path):
+    link = "https://app.asana.com/0/1213735218595734/1214000000000001"
+    text = EXAMPLE.replace("call: deliberate", "call: domain_owner").replace(
+        'task: ""', f"task: {link}"
+    )
+    assert load_view_config(_write(tmp_path, text)).decisions[0].task == link
 
 
 CELLS_DECISION = """\

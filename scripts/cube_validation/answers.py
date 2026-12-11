@@ -2,7 +2,7 @@
 
 Out: pick the example cell an owner checks by hand and pin each side's SQL to
 it. The owner pastes these queries into the BigQuery console under their own
-access, and the texts go into a GitHub issue, so the example is never one
+access, and the texts go into a GitHub comment, so the example is never one
 person's row: every dimension is a reviewed column and at least `MASK_BELOW`
 students stand behind it.
 
@@ -311,7 +311,7 @@ def hand_check(
     dash_pairs = [(names[member], value) for member, value in cell["dims"]]
     expires = run.moment_of(comparison).start + timedelta(days=TIME_TRAVEL_DAYS)
     # The cut is `pipeline.cut_label` JSON; the round trip writes a YAML date
-    # default as the text the issue's JSON block can carry.
+    # default as the text the comment's JSON block can carry.
     filters = json.loads(
         json.dumps({**cmp.defaults, **json.loads(cell["cut"])}, default=str)
     )
@@ -388,7 +388,7 @@ def _shown_number(x: float | None) -> str | None:
 
 
 def _check_json(view: str, check: HandCheck) -> dict:
-    """A hand check as JSON, its two numbers masked like the issue's counts.
+    """A hand check as JSON, its two numbers masked like the comment's counts.
 
     Two whole numbers that differ by under 10 both read `<masked>`: their
     difference would post a small count of the cell's students. The cause's
@@ -604,15 +604,15 @@ def questions_json(
     causes: dict[str, list[CauseAsk]] | None = None,
     sources: dict[str, ExplanationSource] | None = None,
 ) -> list[dict]:
-    """List the review issue's questions for the owner's Claude session.
+    """List the owner-review comment's questions for the owner's Claude session.
 
-    Every string is text the issue's markdown shows, masked the same way:
+    Every string is text the comment's markdown shows, masked the same way:
     counts, the reason and definitions come from `report`, and sort evidence
     is scrubbed like the reason. A sort item's `stub` holds real values, so
     it is read here only to match items to decisions and never copied.
 
     Args:
-        runs: The runs the issue renders.
+        runs: The runs the comment renders.
         configs: Their views' configs, for each hand check's column names.
         definitions: Per view, per comparison id, `dashboard` and `cube` text.
         sorts: Per view, its `sort.json`; a view without one has no
@@ -624,7 +624,7 @@ def questions_json(
             question's `reproduce` block.
 
     Returns:
-        One dict per question in the issue's order: `id` (`Q1`, ...),
+        One dict per question in the comment's order: `id` (`Q1`, ...),
         `reason`, `decisions` (ids), `views`, `definitions` (`dashboard` and
         `cube`, one `<comparison> in <view>: <text>` line each), `evidence`,
         `counts` (the bounded parts of its bullet), `hand_checks` (one per
@@ -858,11 +858,11 @@ def parse_answers(body: str) -> list[Answer]:
             https://app.asana.com/ link, or a task is missing, misplaced, or
             not an https:// link or #<issue>.
     """
-    # A comment body from GitHub often ends its lines with CRLF.
+    # An answers file may end its lines with CRLF.
     blocks = _JSON_BLOCK.findall(body.replace("\r\n", "\n"))
     if len(blocks) != 1:
         raise AnswerError(
-            f"the comment needs exactly 1 fenced json block; it has {len(blocks)}"
+            f"the answers file needs exactly 1 fenced json block; it has {len(blocks)}"
         )
     try:
         data = json.loads(blocks[0])
@@ -951,7 +951,7 @@ def answer_changes(
         configs: Each validation file's path and config.
 
     Raises:
-        AnswerError: Any answer does not fit, which refuses the whole comment:
+        AnswerError: Any answer does not fit, which refuses the whole answers file:
             a decision id is in none of the files or in several, is not a
             `domain_owner` decision, or is answered twice; a note carries what
             `NOTE_REFUSALS` keeps out; or a fix call's file has no `tasks:`

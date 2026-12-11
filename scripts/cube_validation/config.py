@@ -24,8 +24,8 @@ from typing import Any, NoReturn
 import yaml
 
 CALLS = ("deliberate", "fix_dashboard", "fix_cube", "fix_source", "domain_owner")
-# A domain-owner decision's task is the review issue, which `ask-owner` drafts
-# from the decisions, so its task is filled in after the issue posts. A
+# A domain-owner decision's task is its approval subtask in Asana, which
+# `ask-owner` drafts per question, so it is filled in once the subtask exists. A
 # `fix_source` task is the issue opened for the source data's owner.
 CALLS_NEEDING_TASK = ("fix_dashboard", "fix_cube", "fix_source")
 # The `tasks:` block names a domain's Cube-fix issue and dashboard-fix task,
@@ -204,7 +204,7 @@ class Off:
 
 
 # How an off comparison reads in the result, in `compare`'s skip line and in the
-# owner review issue's Notes. One place, so the three cannot drift.
+# owner-review comment's Notes. One place, so the three cannot drift.
 OFF_PURPOSE_HEADING = "Off on purpose:"
 OFF_WAITING_HEADING = "Off, waiting on a fix:"
 OFF_UNRECORDED_HEADING = "Off, no reason recorded (add `why_off:` to the comparison):"
@@ -257,7 +257,7 @@ class Comparison:
     # Cube-only.
     dashboard_filters: list[dict[str, Any]] = field(default_factory=list)
     # What each side counts, in a sentence or code list, for a domain owner to
-    # compare in the review issue: `{dashboard: ..., cube: ...}`.
+    # compare in the owner-review comment: `{dashboard: ..., cube: ...}`.
     definitions: dict[str, str] = field(default_factory=dict)
     # Workbook parameters set on the rebuild copy, `{caption: member}`, for a
     # field the sheet shows only behind a parameter value.
@@ -698,9 +698,9 @@ def _comparison(reader: _Reader) -> Comparison:
 
 
 def _task_ref(reader: _Reader) -> str:
-    """The `task` key: empty, or the link or issue a review issue may post.
+    """The `task` key: empty, or the link or issue the owner-review comment may post.
 
-    The review issue posts it to GitHub as written, so it may only be a link,
+    The owner-review comment posts it to GitHub as written, so it may only be a link,
     never free text that could name a person.
     """
     task = reader.get("task", str, default="")
@@ -728,7 +728,7 @@ def _off(reader: _Reader) -> Off | None:
     reason = off.get("reason", str, required=True)
     if not reason.strip():
         off.fail("reason", "is required")
-    # The reason reaches GitHub through the review issue's Notes.
+    # The reason reaches GitHub through the owner-review comment's Notes.
     if what := note_refusal(reason):
         off.fail("reason", f"has {what}; reword it")
     return Off(reason=reason.strip(), task=_task_ref(off))

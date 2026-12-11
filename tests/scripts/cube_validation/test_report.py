@@ -194,6 +194,12 @@ def test_review_issue_has_no_raw_small_counts():
     assert "Camden" not in body  # deliberate group, not domain owner
 
 
+def test_a_comment_with_no_questions_does_not_ask_for_approval():
+    body = render_owner_comment("Registrar", [], day="2026-12-11")
+    assert "Nothing needs review." in body
+    assert "approval subtask" not in body
+
+
 def test_owner_comment_structure_and_redaction():
     body = render_owner_comment("Registrar", [_run()], day="2026-12-11")
     assert body.startswith("## Registrar owner review 2026-12-11\n")

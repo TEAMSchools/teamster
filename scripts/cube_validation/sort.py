@@ -8,7 +8,7 @@ analyst. The trace (`trace.py`) only leads: a row group reaches `cause`
 when `explain` (`explain.py`) checks a classification query that names
 each of its unmatched rows' cause. A missing cut or filter the sheet carries,
 and rows the sheet's own dashboard-only filter drops, are their own explanation.
-Item ids and labels carry no value the review issue would hide. `suggest` is
+Item ids and labels carry no value the owner-review comment would hide. `suggest` is
 pure; `value_check` and `sort_run` read the warehouse and Cube.
 """
 
@@ -90,7 +90,7 @@ class Item:
     """One open item.
 
     `kind` is `group`, `cells`, `formula` or `gap`. `id` and `label` hide the
-    values the review issue hides; `label` shows exact counts and stays local.
+    values the owner-review comment hides; `label` shows exact counts and stays local.
     `stub` holds the key fields of the decision that would cover the item,
     with a group's real values: it becomes decision YAML and stays in the
     local cache, never posted.
@@ -116,9 +116,9 @@ class Suggestion:
     causes, each `{side, step, label, n_rows}`; it is None until one is
     explained. `explanation` is what the cause rests on, typed by `kind`
     (`EXPLANATION_KINDS`); a stored explanation's also names its file. `evidence`
-    shows exact counts; `posted` is the same lines masked for the review
-    issue (`report.shown_counts`), or None when it equals `evidence`. A
-    sheet filter's first evidence line says whether Cube offers it; names
+    shows exact counts; `posted` is the same lines masked for the
+    owner-review comment (`report.shown_counts`), or None when it equals
+    `evidence`. A sheet filter's first evidence line says whether Cube offers it; names
     only, never a value.
     """
 
@@ -159,7 +159,7 @@ def _stub_dim(g: Group, open_groups: list[Group]) -> tuple[str, str]:
 def _group_label(g: Group) -> str:
     """The group's label: its values as the id shows them, its exact counts.
 
-    Labels stay in the terminal and the local cache; the review issue never
+    Labels stay in the terminal and the local cache; the owner-review comment never
     shows them.
     """
     return (
@@ -950,7 +950,7 @@ def _explanation_changed(explanation: dict | None, base: Path | None = None) -> 
 
 
 def posted_sort(loaded: dict) -> dict:
-    """A sort as the review issue may quote it: each item's masked evidence.
+    """A sort as the owner-review comment may quote it: each item's masked evidence.
 
     `evidence` in `sort.json` shows exact counts for the analyst;
     `evidence_posted` holds the same lines masked (`report.shown_counts`).
@@ -1224,7 +1224,7 @@ def suggest(
         cause: list[dict] | None = None
         explanation: dict | None = None
         found: tuple[str, ...] = ()
-        # The same lines masked, for the review issue (`posted`).
+        # The same lines masked, for the owner-review comment (`posted`).
         posted: tuple[str, ...] | None = None
         posted_found: tuple[str, ...] | None = None
 
