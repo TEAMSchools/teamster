@@ -415,11 +415,11 @@ erDiagram
 | `streak_start_date_key`  | `dim_dates`               |
 | `student_enrollment_key` | `dim_student_enrollments` |
 
-## fct_student_subjects_annual
+## fct_student_subject_status_annual
 
 ```mermaid
 erDiagram
-  fct_student_subjects_annual }o--|| dim_students : "student_key"
+  fct_student_subject_status_annual }o--|| dim_students : "student_key"
 ```
 
 ### Foreign keys

@@ -15,6 +15,8 @@ with
             student_number,
             academic_year,
             _dbt_source_project,
+            is_graduation_iep_exempt_ela,
+            is_graduation_iep_exempt_math,
 
             -- Florida state scores are keyed on the Florida Education Identifier
             if(
@@ -56,6 +58,14 @@ select
 
     -- Low 25: below the 25.5th percentile on last spring's FAST PM3
     if(fp.fldoe_dynamic_percentile_rank < .255, true, false) as is_prior_year_low_25,
+
+    case
+        sj.discipline
+        when 'ELA'
+        then enr.is_graduation_iep_exempt_ela
+        when 'Math'
+        then enr.is_graduation_iep_exempt_math
+    end as is_graduation_iep_exempt,
 from enrollments as enr
 cross join subjects as sj
 left join

@@ -39,8 +39,8 @@ whether its grain already exists, its name, its keys, then its columns.
   source-agnostic names (R1). A value that applies to 1 source is null on the
   others, and its description says which; a sparse column is not a reason for a
   new fact.
-- Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
-  (`_latest`). A period suffix (`_annual`, `_daily`, `_term`) tells apart
+- Name a fact by its grain (`fct_student_subject_status_annual`), never by a row
+  pick (`_latest`). A period suffix (`_annual`, `_daily`, `_term`) tells apart
   sibling facts at different periods; with no sibling, the name carries what is
   distinctive about the grain instead.
 - "Latest" and "as of" values. When the value is an event's own value (the

@@ -211,8 +211,8 @@ models:
       - name: ccr_course
         description: >-
           Name of the course standing in for the student's College and Career
-          Readiness (CCR) schedule, from int_students__ccr_schedule. Falls back
-          through the tiers ccr_course_source names when the student has no
+          Readiness (CCR) schedule, from int_students__course_enrollments. Falls
+          back through the tiers ccr_course_source names when the student has no
           active CCR course.
         data_type: string
       - name: ccr_teacher_name
