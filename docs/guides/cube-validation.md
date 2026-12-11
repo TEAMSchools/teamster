@@ -233,6 +233,13 @@ their own filters, gates and table calculations, and nothing compares them. So
 `validate` ends with a `== Sheets ==` section that lists the published sheets no
 comparison covers.
 
+Only a sheet that shows a number counts: one with an aggregated measure, or
+Measure Values, on its rows, columns, marks, title or labels. Title, text,
+link-button and filter sheets have nothing to compare and are left out. A sheet
+is published when it is a view on Tableau Server or sits in the layout of a
+dashboard that is, so a sheet in a hidden container of a published dashboard
+still counts.
+
 A sheet is covered when any comparison of the dashboard names it, on or off, or
 a `not_compared` entry does. The entry is a top-level list in a validation file,
 `- {sheet: <name>, why: <reason>}`, for a published sheet that is deliberately

@@ -53,7 +53,8 @@ class Coverage:
 
 
 def published_worksheets(twb_xml: str, views: Iterable[str]) -> set[str]:
-    """The published sheets of a workbook, without its dashboards.
+    """The published sheets of a workbook that show a number
+    (`tableau.shows_a_number`), without its dashboards.
 
     Args:
         twb_xml: The workbook's `.twb` XML.
@@ -61,7 +62,9 @@ def published_worksheets(twb_xml: str, views: Iterable[str]) -> set[str]:
     """
     # trunk-ignore(bandit/B314): workbook XML comes from the org's own Tableau server over authenticated REST
     root = ET.fromstring(twb_xml)
-    names = {w.get("name") or "" for w in root.iter("worksheet")}
+    names = {
+        w.get("name") or "" for w in root.iter("worksheet") if tableau.shows_a_number(w)
+    }
     return tableau.published_sheets(root, views) & names
 
 

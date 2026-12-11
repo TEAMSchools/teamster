@@ -20,13 +20,16 @@ from cube_validation.config import (
 TWB = """\
 <workbook>
   <worksheets>
-    <worksheet name="Shown A"/>
-    <worksheet name="Shown B"/>
-    <worksheet name="Hidden"/>
+    <worksheet name="Shown A"><table><rows>[ds].[sum:n:qk]</rows></table></worksheet>
+    <worksheet name="Shown B"><table><rows>[ds].[sum:n:qk]</rows></table></worksheet>
+    <worksheet name="Hidden"><table><rows>[ds].[sum:n:qk]</rows></table></worksheet>
+    <worksheet name="Title"/>
   </worksheets>
   <dashboards>
     <dashboard name="Public">
-      <zones><zone name="Shown A"/><zone name="Shown B"/></zones>
+      <zones>
+        <zone name="Shown A"/><zone name="Shown B"/><zone name="Title"/>
+      </zones>
     </dashboard>
     <dashboard name="Draft">
       <zones><zone name="Hidden"/></zones>
@@ -75,6 +78,10 @@ def test_published_worksheets_leaves_out_dashboards_and_unpublished_sheets():
         "Shown A",
         "Shown B",
     }
+
+
+def test_published_worksheets_leave_out_sheets_that_show_no_number():
+    assert "Title" not in sheet_coverage.published_worksheets(TWB, ["Public"])
 
 
 def test_dashboard_files_reads_siblings_sharing_the_asana_dashboard(tmp_path):
