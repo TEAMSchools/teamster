@@ -4,9 +4,10 @@ cubes:
     sql_table: kipptaf_marts.dim_assessment_goals
 
     # The goals dim's DIBELS Benchmark rows, read on their own rather than
-    # through a score. Only those rows carry location_key, so the goals view's
-    # abbreviation filter drops the state-test and internal rows. regions is
-    # reached through locations only.
+    # through a score. Only DIBELS rows carry location_key, so the goals view's
+    # abbreviation filter drops the state-test and internal rows, and its
+    # test_type filter drops the PM rows, whose counts are all null. regions
+    # is reached through locations only.
     joins:
       - name: student_assessment_administrations
         sql: >
@@ -23,7 +24,8 @@ cubes:
         description: >-
           Surrogate key derived from the goal scope, academic_year, school_id,
           state_assessment_code, grade_level, illuminate_subject_area,
-          module_type and administration_period. Primary key.
+          module_type, administration_period and response_type_code. Primary
+          key.
         sql: assessment_goal_key
         type: string
         primary_key: true

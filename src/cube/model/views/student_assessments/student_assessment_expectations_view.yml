@@ -1,11 +1,12 @@
 views:
   - name: student_assessment_expectations_view
     description: >-
-      DIBELS Benchmark participation, one row per student and Benchmark window
-      the student was expected to test in, under the student's ELA section.
-      Tested means a Composite score, round incomplete means some measure scores
-      but no Composite, and not tested means no score. A student with no ELA
-      section in a window is not here. Contains direct student identifiers; see
+      DIBELS participation, one row per student and Benchmark window the student
+      was expected to test in, under the student's ELA section, plus one row per
+      Progress Monitoring round and measure the student was expected in. Tested
+      means a Composite score, round incomplete means some measure scores but no
+      Composite, and not tested means no score. A student with no ELA section in
+      a window is not here. Contains direct student identifiers; see
       access_policy for PII gating.
 
     cubes:
@@ -18,6 +19,9 @@ views:
           - pct_tested
           - assessment_expectation_key
           - round_status
+          - response_type_code
+          - is_internal_expected
+          - is_aimline_expected
 
       - join_path: student_assessment_expectations.student_assessment_administrations
         includes:
@@ -25,6 +29,7 @@ views:
           - administration_period
           - window_start_date
           - window_end_date
+          - test_type
 
       - join_path: >-
           student_assessment_expectations.student_assessment_administrations.student_assessments
@@ -109,6 +114,11 @@ views:
 
     meta:
       ai_context: >-
+        The count measures and pct_tested cover Benchmark windows only. To list
+        students by round_status, filter test_type to Benchmark: Progress
+        Monitoring rows have no scores here yet, so they all read not tested. A
+        Progress Monitoring round has a row per expected measure
+        (response_type_code) and one round row with a blank response_type_code.
         A window reads all not tested until it opens, so report only windows
         that have started. Students with no ELA section are left out, so counts
         can sit below the roster; treat a gap as a data quality flag, not a
@@ -124,7 +134,11 @@ views:
             - administration_period
             - window_start_date
             - window_end_date
+            - test_type
             - round_status
+            - response_type_code
+            - is_internal_expected
+            - is_aimline_expected
             - assessment_expectation_key
         - name: Location
           members:

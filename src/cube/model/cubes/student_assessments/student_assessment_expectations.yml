@@ -90,10 +90,38 @@ cubes:
             rates use the count measures and pct_tested, which match it. A
             window reads Not Tested until it opens.
 
+      - name: response_type_code
+        description: >-
+          The level of the test the expectation covers, matching
+          response_type_code on the scores fact. Null when it covers the whole
+          test; otherwise the 1 breakdown it covers.
+        sql: response_type_code
+        type: string
+        public: true
+
+      - name: is_internal_expected
+        description: >-
+          True when the internal progress monitoring method expects the measure
+          or round, the method T&L sets goals for. DIBELS Progress Monitoring
+          rows only; null on every other row.
+        sql: is_internal_expected
+        type: boolean
+        public: true
+
+      - name: is_aimline_expected
+        description: >-
+          True when the aimline progress monitoring method expects the measure
+          or round. DIBELS Progress Monitoring rows only; null on every other
+          row.
+        sql: is_aimline_expected
+        type: boolean
+        public: true
+
     # The bridge is 1 row per student section enrollment and administration,
-    # and also holds internal and state test expectations. Every count filters
-    # to DIBELS through the administration's assessment, so the scope holds on
-    # any view or policy, not only through the view's row filter.
+    # and also holds internal, state and DIBELS PM expectations. Every count
+    # filters to DIBELS through the administration's assessment and to
+    # Benchmark through its test_type, so the scope holds on any view or
+    # policy, not only through the view's row filter.
     measures:
       - name: count_expected
         description: >-
@@ -104,6 +132,7 @@ cubes:
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: "{student_assessment_administrations.test_type} = 'Benchmark'"
         public: true
 
       - name: count_tested
@@ -115,6 +144,7 @@ cubes:
         filters:
           - sql: "COALESCE({_n_overall_scores}, 0) > 0"
           - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: "{student_assessment_administrations.test_type} = 'Benchmark'"
         public: true
 
       - name: count_round_incomplete
@@ -128,6 +158,7 @@ cubes:
               COALESCE({_n_scores}, 0) > 0 AND COALESCE({_n_overall_scores}, 0)
               = 0
           - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: "{student_assessment_administrations.test_type} = 'Benchmark'"
         public: true
 
       - name: count_not_tested
@@ -139,6 +170,7 @@ cubes:
         filters:
           - sql: "COALESCE({_n_scores}, 0) = 0"
           - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: "{student_assessment_administrations.test_type} = 'Benchmark'"
         public: true
 
       - name: pct_tested

@@ -110,6 +110,11 @@ views:
           - grade_band_goal
           - assessment_band_goal
           - quarterly_assessment_goal
+          - starting_score_goal
+          - round_growth_goal
+          - cumulative_growth_goal
+          - benchmark_goal
+          - benchmark_goal_padded
 
       - join_path: student_assessment_scores.student_section_enrollments.course_sections.courses
         includes:
@@ -309,6 +314,11 @@ views:
             - grade_band_goal
             - assessment_band_goal
             - quarterly_assessment_goal
+            - starting_score_goal
+            - round_growth_goal
+            - cumulative_growth_goal
+            - benchmark_goal
+            - benchmark_goal_padded
             - grade_goal_differentiated
             - school_goal_differentiated
             - region_goal_differentiated
