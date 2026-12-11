@@ -1,0 +1,23 @@
+view: student_assessment_scores_view
+fact: kipptaf_marts.fct_assessment_scores_enrollment_scoped
+
+tasks:
+  dashboard_fix: https://app.asana.com/0/0/1221179394581546
+
+comparisons:
+  # A placeholder until the composite growth members ship: the sheet counts
+  # students by growth category, and Cube's category is
+  # proficiency_level_growth_since_first_period. Its Missing Assessment
+  # category has no scores-side row, so expect it dashboard-only.
+  - id: count_students__growth_by_school
+    measure: count_students
+    confirmed: false
+    why_off:
+      reason: >-
+        Waits on the composite growth members; map the sheet once they are on
+        the view.
+      task: "#6691"
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: Region Overview BM - Composite Performance Growth by School
+    sheet_field: COUNTD(Schedule Student Number)
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
