@@ -32,18 +32,19 @@ can post instead. Batches built from that client go through
 `_execute_batch_with_retry(service=self._identity)`; a batch must come from the
 same root client as its requests.
 
-**Retry pattern**: All `.execute()` calls (both `_list` and batch methods) are
-wrapped via the module-level `_retryable_execute(request)` factory +
-`_backoff(fn)`, which retries `_TransientHttpError` 6 times with delays of 1, 2,
-4, 8, 16, 32s (63s total, enough to outlast a per-minute 429). Do not call
-`dagster.backoff` directly: its defaults give up after 1.5s. Never use bare
-`errors.HttpError` — 4xx client errors must not be retried. Transient codes:
-`{429, 500, 502, 503, 504}`.
+**Retry pattern**: Single requests call `.execute(num_retries=_NUM_RETRIES)`
+(6): googleapiclient retries 5xx, 429, rate-limit 403s, and connection errors
+itself, waiting `rand() * 2**n` seconds (about 63s in all, enough to outlast a
+per-minute 429), and raises other 4xx at once. `BatchHttpRequest.execute()`
+takes no `num_retries`, so the batch envelope goes through
+`_execute_batch_envelope`, a `tenacity` retry on `_TransientHttpError` (codes
+`{429, 500, 502, 503, 504}`) with the same attempt count and budget. Never retry
+bare `errors.HttpError` there: 4xx client errors must not be retried.
 
 **Batch sub-request retry**: `BatchHttpRequest.execute()` never raises for an
 individual sub-request failure — it delivers the error to the `callback`, so the
-`backoff` wrapper alone only retries a failure of the whole batch envelope, not
-a per-sub-request 5xx. Every batch method routes through
+envelope retry alone only retries a failure of the whole batch, not a
+per-sub-request 5xx. Every batch method routes through
 `_execute_batch_with_retry`, which re-submits only the transiently-failed
 (429/5xx) sub-requests in follow-up batches (bounded by `_MAX_BATCH_ATTEMPTS`);
 already-succeeded sub-requests are not re-sent (re-sending would 409).
@@ -73,14 +74,16 @@ as `None`. Type both as `X | None`.
 
 **Unit testing**: To mock the API without live credentials, set
 `resource._resource = MagicMock()` (`resource._identity` for members) and target
-`mock_resource.<api>.return_value.list.return_value.execute`. Patch
-`dagster._utils.backoff.time.sleep` to suppress retry delays in `_list`. To test
-batch methods, set `mock_api.new_batch_http_request.side_effect` to a factory
-that captures the `callback` kwarg and calls it inside `execute()` — see
+`mock_resource.<api>.return_value.list.return_value.execute`. A mocked `execute`
+never runs googleapiclient's retry, so assert the `num_retries` kwarg rather
+than a retry count. To test batch methods, set
+`mock_api.new_batch_http_request.side_effect` to a factory that captures the
+`callback` kwarg and calls it inside `execute()` — see
 `_make_batch_side_effect()` in
 `tests/resources/test_resource_google_directory.py`. Patch
-`teamster.libraries.google.directory.resources.time.sleep` (not the backoff
-path) to suppress inter-batch delays.
+`teamster.libraries.google.directory.resources.time.sleep` to suppress
+inter-batch delays, and monkeypatch `_execute_batch_envelope.retry.sleep` to
+suppress envelope retry waits (fixture `no_envelope_wait`).
 
 **Empty-page responses**: Some API endpoints return `{}` instead of
 `{"users": []}` for pages with no items. Use `response.get(key, [])`, not

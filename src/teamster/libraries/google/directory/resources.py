@@ -1,8 +1,8 @@
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from itertools import batched
 
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
-from dagster._utils.backoff import backoff, exponential_delay_generator
 from dagster_shared import check
 from google.auth import default, load_credentials_from_file
 from google.auth.compute_engine import Credentials
@@ -11,10 +11,19 @@ from google.auth.transport import requests
 from google.oauth2 import service_account
 from googleapiclient import discovery, errors
 from pydantic import PrivateAttr
-
-from teamster.core.utils.functions import chunk
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential_jitter,
+)
 
 _TRANSIENT_HTTP_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+
+# googleapiclient retries a single request itself (5xx, 429, rate-limit 403s,
+# connection errors) with waits of rand() * 2**n seconds; 6 retries total about
+# 63s on average, past a per-minute rateLimitExceeded.
+_NUM_RETRIES: int = 6
 
 # Total attempts per batch (1 initial + retries) for sub-requests that fail with
 # a transient code.
@@ -24,60 +33,36 @@ _MAX_BATCH_ATTEMPTS: int = 5
 class _TransientHttpError(errors.HttpError):
     """``HttpError`` subclass raised only for retryable (5xx, 429) responses.
 
-    Used as the ``retry_on`` target for :func:`backoff` so that client errors
-    (4xx) propagate immediately instead of being retried.
+    The retry target of :func:`_execute_batch_envelope`, so client errors (4xx)
+    propagate immediately instead of being retried.
     """
 
 
-def _backoff(fn: Callable[[], dict]) -> dict:
-    """Retry ``fn`` on ``_TransientHttpError`` with a budget that outlasts a 429.
+@retry(
+    retry=retry_if_exception_type(_TransientHttpError),
+    stop=stop_after_attempt(_NUM_RETRIES + 1),
+    wait=wait_exponential_jitter(initial=1, max=32),
+    reraise=True,
+)
+def _execute_batch_envelope(batch_request) -> None:
+    """Execute a ``BatchHttpRequest``, retrying a transient failure of the envelope.
 
-    ``dagster.backoff``'s defaults (4 retries, delays from 0.1s) give up after
-    1.5s, inside the same rate-limit window that produced the 429. Delays of
-    1, 2, 4, 8, 16, 32s total 63s, past a per-minute ``rateLimitExceeded``.
+    ``BatchHttpRequest.execute()`` takes no ``num_retries``. Waits of 1, 2, 4, 8,
+    16, 32s plus jitter match the single-request budget.
 
     Args:
-        fn: Zero-arg callable from :func:`_retryable_execute`.
-
-    Returns:
-        The response dict from the first successful call.
+        batch_request: The ``BatchHttpRequest`` to execute.
 
     Raises:
-        _TransientHttpError: If all 7 attempts fail.
+        _TransientHttpError: If all attempts fail with a 5xx or 429.
+        HttpError: On any other error response, without retrying.
     """
-    return backoff(
-        fn=fn,
-        retry_on=(_TransientHttpError,),
-        max_retries=6,
-        delay_generator=exponential_delay_generator(base_delay=1.0),
-    )
-
-
-def _retryable_execute(request) -> Callable[[], dict]:
-    """Return a zero-arg callable that executes ``request`` and re-raises transient errors.
-
-    Calls ``request.execute()``. If an ``HttpError`` with a status code in
-    ``_TRANSIENT_HTTP_CODES`` (5xx, 429) is raised it is re-raised as
-    ``_TransientHttpError`` so that :func:`backoff` will retry it. All other
-    ``HttpError`` responses (4xx) are re-raised immediately.
-
-    Args:
-        request: Any object with an ``execute()`` method (Google API request or
-            ``BatchHttpRequest``).
-
-    Returns:
-        A zero-arg callable suitable for passing to :func:`backoff`.
-    """
-
-    def execute() -> dict:
-        try:
-            return request.execute()
-        except errors.HttpError as e:
-            if e.resp.status in _TRANSIENT_HTTP_CODES:
-                raise _TransientHttpError(e.resp, e.content) from e
-            raise
-
-    return execute
+    try:
+        batch_request.execute()
+    except errors.HttpError as e:
+        if e.resp.status in _TRANSIENT_HTTP_CODES:
+            raise _TransientHttpError(e.resp, e.content) from e
+        raise
 
 
 def _user_error(user: dict, exception: Exception) -> dict:
@@ -180,8 +165,7 @@ class GoogleDirectoryResource(ConfigurableResource):
     def _list(self, api_name: str, **kwargs) -> list[dict]:
         """Paginate through all pages of a Directory API list endpoint.
 
-        Retries each page request on transient ``HttpError`` (e.g. 503) using
-        fixed-delay backoff before raising.
+        Each page request retries through googleapiclient's ``num_retries``.
 
         Args:
             api_name: Resource name on the Directory API client (e.g.
@@ -203,12 +187,10 @@ class GoogleDirectoryResource(ConfigurableResource):
         max_results = kwargs.pop("max_results", self.max_results)
 
         while True:
-            response = _backoff(
-                _retryable_execute(
-                    getattr(self._resource, api_name)().list(
-                        pageToken=next_page_token, maxResults=max_results, **kwargs
-                    )
-                )
+            response = (
+                getattr(self._resource, api_name)()
+                .list(pageToken=next_page_token, maxResults=max_results, **kwargs)
+                .execute(num_retries=_NUM_RETRIES)
             )
 
             next_page_token = response.get("nextPageToken")
@@ -378,24 +360,23 @@ class GoogleDirectoryResource(ConfigurableResource):
         Raises:
             HttpError: If the group lookup or a page fails after retries.
         """
-        parent = _backoff(
-            _retryable_execute(
-                # trunk-ignore(pyright/reportAttributeAccessIssue)
-                self._identity.groups().lookup(groupKey_id=group_key)
-            )
-        )["name"]
+        parent = (
+            # trunk-ignore(pyright/reportAttributeAccessIssue)
+            self._identity.groups()
+            .lookup(groupKey_id=group_key)
+            .execute(num_retries=_NUM_RETRIES)["name"]
+        )
 
         memberships: list[dict] = []
         page_token = None
 
         while True:
-            response = _backoff(
-                _retryable_execute(
-                    # trunk-ignore(pyright/reportAttributeAccessIssue)
-                    self._identity.groups()
-                    .memberships()
-                    .list(parent=parent, pageSize=200, pageToken=page_token)
-                )
+            response = (
+                # trunk-ignore(pyright/reportAttributeAccessIssue)
+                self._identity.groups()
+                .memberships()
+                .list(parent=parent, pageSize=200, pageToken=page_token)
+                .execute(num_retries=_NUM_RETRIES)
             )
             memberships.extend(response.get("memberships", []))
             page_token = response.get("nextPageToken")
@@ -468,7 +449,7 @@ class GoogleDirectoryResource(ConfigurableResource):
 
     def _execute_batch_with_retry(
         self,
-        items: list[dict],
+        items: Sequence[dict],
         request_factory: Callable[[dict], object],
         service: discovery.Resource | None = None,
     ) -> list[tuple[dict, Exception]]:
@@ -476,8 +457,7 @@ class GoogleDirectoryResource(ConfigurableResource):
 
         A ``BatchHttpRequest`` never raises for an individual sub-request
         failure — the result is delivered to :meth:`callback` and ``execute()``
-        returns normally — so wrapping ``execute()`` in :func:`backoff` retries
-        only a failure of the whole batch envelope, not a per-sub-request 5xx.
+        returns normally — so :func:`_execute_batch_envelope` retries only a failure of the whole batch envelope, not a per-sub-request 5xx.
         This helper adds sub-request-level retry: after each batch, sub-requests
         that failed with a transient code (429, 5xx) are re-submitted in a
         follow-up batch with exponential backoff, up to ``_MAX_BATCH_ATTEMPTS``
@@ -495,7 +475,6 @@ class GoogleDirectoryResource(ConfigurableResource):
         """
         pending = list(items)
         failures: list[tuple[dict, Exception]] = []
-        delays = exponential_delay_generator()
 
         for attempt in range(1, _MAX_BATCH_ATTEMPTS + 1):
             self._exceptions = []
@@ -510,7 +489,7 @@ class GoogleDirectoryResource(ConfigurableResource):
 
             # Retries a transient failure of the whole batch envelope; individual
             # sub-request failures come back through self._exceptions below.
-            _backoff(_retryable_execute(batch_request))
+            _execute_batch_envelope(batch_request)
 
             if not self._exceptions:
                 return failures
@@ -532,7 +511,7 @@ class GoogleDirectoryResource(ConfigurableResource):
             if not pending:
                 break
 
-            time.sleep(next(delays))
+            time.sleep(0.1 * 2 ** (attempt - 1))
 
         return failures
 
@@ -563,7 +542,7 @@ class GoogleDirectoryResource(ConfigurableResource):
         # You cannot create more than 10 users per domain per second using the
         # Directory API
         # developers.google.com/admin-sdk/directory/v1/limits#api-limits-and-quotas
-        batches = list(chunk(obj=users, size=10))
+        batches = list(batched(users, 10, strict=False))
 
         for i, batch in enumerate(batches):
             self._log.info(msg=f"Processing batch {i + 1}")
@@ -589,14 +568,11 @@ class GoogleDirectoryResource(ConfigurableResource):
 
         time.sleep(1)
 
-        # backoff handles transient 5xx/429 within this attempt; a second 409
+        # num_retries handles transient 5xx/429 within this attempt; a second 409
         # is deliberately not retried — it propagates as HttpError to the caller.
-        backoff(
-            fn=_retryable_execute(
-                # trunk-ignore(pyright/reportAttributeAccessIssue)
-                self._resource.users().update(userKey=user["primaryEmail"], body=user)
-            ),
-            retry_on=(_TransientHttpError,),
+        # trunk-ignore(pyright/reportAttributeAccessIssue)
+        self._resource.users().update(userKey=user["primaryEmail"], body=user).execute(
+            num_retries=_NUM_RETRIES
         )
 
     def batch_update_users(self, users: list[dict]) -> list[dict]:
@@ -618,7 +594,7 @@ class GoogleDirectoryResource(ConfigurableResource):
         exceptions = []
 
         # Queries per minute per user == 2400 (40/sec)
-        batches = list(chunk(obj=users, size=40))
+        batches = list(batched(users, 40, strict=False))
 
         for i, batch in enumerate(batches):
             self._log.info(msg=f"Processing batch {i + 1}")
@@ -672,12 +648,12 @@ class GoogleDirectoryResource(ConfigurableResource):
 
         for group_key in {m["groupKey"] for m in members}:
             try:
-                group_names[group_key] = _backoff(
-                    _retryable_execute(
-                        # trunk-ignore(pyright/reportAttributeAccessIssue)
-                        self._identity.groups().lookup(groupKey_id=group_key)
-                    )
-                )["name"]
+                group_names[group_key] = (
+                    # trunk-ignore(pyright/reportAttributeAccessIssue)
+                    self._identity.groups()
+                    .lookup(groupKey_id=group_key)
+                    .execute(num_retries=_NUM_RETRIES)["name"]
+                )
             except errors.HttpError as e:
                 exceptions.extend(
                     f"{m} {e}" for m in members if m["groupKey"] == group_key
@@ -686,7 +662,7 @@ class GoogleDirectoryResource(ConfigurableResource):
         members = [m for m in members if m["groupKey"] in group_names]
 
         # Queries per minute per user == 2400 (40/sec)
-        batches = list(chunk(obj=members, size=40))
+        batches = list(batched(members, 40, strict=False))
 
         for i, batch in enumerate(batches):
             self._log.info(msg=f"Processing batch {i + 1}")
@@ -731,7 +707,7 @@ class GoogleDirectoryResource(ConfigurableResource):
             Error strings for any failed requests.
         """
         exceptions = []
-        batches = list(chunk(obj=members, size=40))
+        batches = list(batched(members, 40, strict=False))
 
         for i, batch in enumerate(batches):
             self._log.info(msg=f"Processing batch {i + 1}")
