@@ -129,6 +129,7 @@ with
 
             'dibels' as score_source,
             'amplify' as source_system,
+            -- DIBELS test_type, an administration key input: keep in step across models
             'Benchmark' as test_type,
         from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark'

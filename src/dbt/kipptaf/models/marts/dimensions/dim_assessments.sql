@@ -156,6 +156,7 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
+            -- DIBELS test_type, a key input: keep in step across models
             'Benchmark' as test_type,
         from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark' and measure_standard = 'Composite'

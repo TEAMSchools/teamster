@@ -36,6 +36,7 @@ with
             and u.region = rt.region
             and rt.type = 'RT'
         -- rows with a section live in the enrollment-scoped bridge
+        -- no response_type_code in the key: every row here is a whole-test expectation
         where u.section_enrollment_id is null
     )
 

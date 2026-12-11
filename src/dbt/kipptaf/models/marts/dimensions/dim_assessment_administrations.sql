@@ -175,6 +175,7 @@ with
             cast(null as date) as administered_date,
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
+            -- DIBELS test_type, an administration key input: keep in step across models
             'Benchmark' as test_type,
         from dibels_windows as w
         -- a window with scores but no expectations has no dates
