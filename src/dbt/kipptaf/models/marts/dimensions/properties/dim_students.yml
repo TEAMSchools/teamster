@@ -113,6 +113,48 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: gender
+      - name: street_address
+        data_type: string
+        description: >-
+          Student's home street address, with any unit line after a comma. The
+          family's enrollment-system address when it is complete (street, city,
+          state, and ZIP); otherwise the student information system's address.
+          Street, city, and postal code always come from the same one of the
+          two. Null for Miami.
+        config:
+          meta:
+            source_system: Finalsite, PowerSchool
+            source_model:
+              int_finalsite__student_address_of_record,
+              stg_powerschool__students
+            source_column: address_1, address_2, street
+            contains_pii: true
+      - name: city
+        data_type: string
+        description: >-
+          City of the student's home address, from the same source as
+          street_address. Null for Miami.
+        config:
+          meta:
+            source_system: Finalsite, PowerSchool
+            source_model:
+              int_finalsite__student_address_of_record,
+              stg_powerschool__students
+            source_column: city
+            contains_pii: true
+      - name: postal_code
+        data_type: string
+        description: >-
+          ZIP code of the student's home address, from the same source as
+          street_address. Null for Miami.
+        config:
+          meta:
+            source_system: Finalsite, PowerSchool
+            source_model:
+              int_finalsite__student_address_of_record,
+              stg_powerschool__students
+            source_column: zip
+            contains_pii: true
       - name: is_gifted
         data_type: boolean
         description: >-
