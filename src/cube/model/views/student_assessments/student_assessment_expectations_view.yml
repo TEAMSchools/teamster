@@ -64,6 +64,7 @@ views:
           - homeroom_name
           - name: ela_bucket
             meta:
+              contains_pii: true
               ai_context: >-
                 DIBELS is a reading assessment, so ela_bucket is the bucket for
                 every row of this view, and it keeps the students who never
@@ -90,6 +91,7 @@ views:
           - region_key
           - name: grade_band
             meta:
+              contains_pii: false
               ai_context: >-
                 A grade_band filter is a school filter. For a student's grade,
                 use grade_level.
@@ -101,6 +103,7 @@ views:
         includes:
           - name: full_name
             meta:
+              contains_pii: true
               ai_context: >-
                 Stored Last, First. Resolve a name against staff_directory
                 before filtering; a zero-row result is not proof the head of

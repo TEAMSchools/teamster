@@ -3,6 +3,26 @@ with
         select student_number, enroll_status,
         from {{ ref("int_focus__student_enrollment_roster") }}
         where rn_all = 1
+    ),
+
+    finalsite_address as (
+        select
+            aor.city,
+            aor.state,
+            aor.zip,
+
+            xw._dbt_source_project,
+
+            safe_cast(xw.powerschool_student_number as int64) as student_number,
+
+            array_to_string([aor.address_1, aor.address_2], ', ') as street,
+        from {{ ref("int_finalsite__student_address_of_record") }} as aor
+        inner join
+            {{ ref("int_finalsite__contact_id_attributes") }} as xw
+            on aor.finalsite_enrollment_id = xw.finalsite_enrollment_id
+            and aor._dbt_source_project = xw._dbt_source_project
+            and xw.is_latest_powerschool_student_number
+        where aor.is_complete_address
     )
 
 -- Both branches enumerate their columns in the same order. BigQuery fixes a
@@ -21,10 +41,6 @@ select
     p.web_id,
     p.web_password,
     p.dob,
-    p.street,
-    p.city,
-    p.state,
-    p.zip,
     p.guardianemail,
     p.transfercomment,
     p.guardianfax,
@@ -168,7 +184,17 @@ select
     cast(null as numeric) as powerschool_id,
     cast(null as string) as florida_student_number,
     cast(null as string) as florida_education_identifier,
+
+    -- branch on the match, not on nulls, so all four come from one source
+    if(fa.student_number is not null, fa.street, p.street) as street,
+    if(fa.student_number is not null, fa.city, p.city) as city,
+    if(fa.student_number is not null, fa.state, p.state) as state,
+    if(fa.student_number is not null, fa.zip, p.zip) as zip,
 from {{ ref("stg_powerschool__students") }} as p
+left join
+    finalsite_address as fa
+    on p.student_number = fa.student_number
+    and p._dbt_source_project = fa._dbt_source_project
 
 union all
 
@@ -186,10 +212,6 @@ select
     cast(null as string) as web_id,
     cast(null as string) as web_password,
     s.dob,
-    cast(null as string) as street,
-    cast(null as string) as city,
-    cast(null as string) as state,
-    cast(null as string) as zip,
     cast(null as string) as guardianemail,
     cast(null as string) as transfercomment,
     cast(null as string) as guardianfax,
@@ -333,6 +355,10 @@ select
     s.powerschool_id,
     s.florida_student_number,
     s.florida_education_identifier,
+    cast(null as string) as street,
+    cast(null as string) as city,
+    cast(null as string) as state,
+    cast(null as string) as zip,
 from {{ ref("int_focus__students") }} as s
 -- Joined on Focus's own prefixed id. Both sides are Focus-native, so
 -- stripping the 8400 prefix on each just to match them back up is a

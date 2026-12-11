@@ -29,6 +29,8 @@ cubes:
         type: string
         primary_key: true
         public: true
+        meta:
+          contains_pii: true
 
       # PII — visible to any viewer with student access (single student tier;
       # no separate PII gate)
@@ -43,6 +45,8 @@ cubes:
         sql: lea_student_identifier
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: full_name
         description: >-
@@ -51,11 +55,15 @@ cubes:
         sql: full_name
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: birth_date
         sql: "CAST({CUBE}.birth_date AS TIMESTAMP)"
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: state_student_identifier
         description: >-
@@ -64,6 +72,8 @@ cubes:
         sql: state_student_identifier
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: district_student_identifier
         description: >-
@@ -74,6 +84,8 @@ cubes:
           District-assigned number from the host district's perspective.
         sql: district_student_identifier
         type: string
+        meta:
+          contains_pii: true
 
       - name: salesforce_contact_id
         description: >-
@@ -82,6 +94,8 @@ cubes:
           KIPPADB consumer tools (Overgrad, alumni tracking, etc.).
         sql: salesforce_contact_id
         type: string
+        meta:
+          contains_pii: true
 
       - name: gender_identity
         description: >-
@@ -90,6 +104,8 @@ cubes:
         sql: gender_identity
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: race
         description: >-
@@ -100,6 +116,8 @@ cubes:
         sql: race
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: enrollment_status
         description: >-
@@ -109,6 +127,8 @@ cubes:
         sql: enrollment_status
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_gifted
         description: >-
@@ -117,3 +137,5 @@ cubes:
         sql: is_gifted
         type: boolean
         public: true
+        meta:
+          contains_pii: true

@@ -317,37 +317,47 @@ models:
             contains_pii: true
       - name: street
         data_type: string
-        description: Student's street address.
+        description:
+          Student's home street address, the same on every stint. For the New
+          Jersey regions it is int_students__students.street, which prefers a
+          complete Finalsite address over PowerSchool's. Null for Miami.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
+            source_system: Finalsite, PowerSchool
+            source_model: int_students__students
             source_column: street
             contains_pii: true
       - name: city
         data_type: string
-        description: City element of the students address.
+        description:
+          City of the student's home address, from the same source as street.
+          Null for Miami.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
+            source_system: Finalsite, PowerSchool
+            source_model: int_students__students
             source_column: city
             contains_pii: true
       - name: state
         data_type: string
-        description: State element of address.
+        description:
+          State of the student's home address. For the New Jersey regions it
+          comes from the same source as street; for Miami it comes from Focus.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
+            source_system: Finalsite, PowerSchool, Focus
+            source_model: int_students__students
             source_column: state
+            contains_pii: true
       - name: zip
         data_type: string
-        description: Students zip code.
+        description:
+          ZIP code of the student's home address, from the same source as
+          street. Null for Miami.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
+            source_system: Finalsite, PowerSchool
+            source_model: int_students__students
             source_column: zip
             contains_pii: true
       - name: home_phone
@@ -1186,6 +1196,8 @@ unit_tests:
       - input: ref('int_students__program_enrollments')
         rows: []
       - input: ref('int_students__course_enrollments')
+        rows: []
+      - input: ref('int_students__students')
         rows: []
       - input: ref('int_students__calendar_day')
         rows:

@@ -291,6 +291,22 @@ with
         from union_relations
     ),
 
+    -- the student spine owns the address pick (Finalsite over PowerSchool)
+    powerschool_addressed as (
+        select
+            pc.* except (street, city, state, zip),
+
+            ss.street,
+            ss.city,
+            ss.state,
+            ss.zip,
+        from powerschool_conformed as pc
+        left join
+            {{ ref("int_students__students") }} as ss
+            on pc.student_number = ss.student_number
+            and pc._dbt_source_project = ss._dbt_source_project
+    ),
+
     with_region as (
         select
             _dbt_source_relation,
@@ -377,7 +393,7 @@ with
             cast(null as string) as gifted_and_talented,
             cast(null as string) as fleid,
             cast(null as bool) as is_504,
-        from powerschool_conformed
+        from powerschool_addressed
 
         union all
 

@@ -31,6 +31,8 @@ cubes:
         sql: student_section_enrollment_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: true
 
       - name: student_enrollment_key
         description:
@@ -38,12 +40,16 @@ cubes:
         sql: student_enrollment_key
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # FKs — descriptors come from the joined cubes.
       - name: course_section_key
         description: FK to course_sections.
         sql: course_section_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: academic_year
         description: >-
@@ -53,6 +59,8 @@ cubes:
         sql: academic_year
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: entry_date
         description: >-
@@ -61,6 +69,8 @@ cubes:
         sql: CAST(entry_date AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       # Cast to TIMESTAMP for Cube time joins.
       - name: last_enrolled_date
@@ -73,6 +83,7 @@ cubes:
         type: time
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             A past last_enrolled_date can be a section's scheduled end, not a
             departure. For students who left a section early, filter
@@ -85,6 +96,8 @@ cubes:
         sql: is_dropped_section
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_dropped_course
         description: >-
@@ -92,12 +105,16 @@ cubes:
         sql: is_dropped_course
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       # Degenerate FK to staff — teacher name comes via the staff join.
       - name: lead_teacher_staff_key
         description: FK to staff — the section's Lead Teacher.
         sql: lead_teacher_staff_key
         type: string
+        meta:
+          contains_pii: true
 
       - name: is_homeroom
         description:
@@ -105,6 +122,8 @@ cubes:
         sql: is_homeroom
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_current_section_enrollment
         description: >-
@@ -114,6 +133,8 @@ cubes:
         sql: is_current_section_enrollment
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
     measures:
       - name: count_students
@@ -124,3 +145,5 @@ cubes:
         sql: "{students.student_key}"
         type: count_distinct
         public: true
+        meta:
+          contains_pii: false

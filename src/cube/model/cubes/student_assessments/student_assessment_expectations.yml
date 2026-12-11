@@ -54,6 +54,8 @@ cubes:
         type: string
         primary_key: true
         public: true
+        meta:
+          contains_pii: false
 
       - name: _n_overall_scores
         description: Overall (Composite) score rows for this student and window.
@@ -61,6 +63,8 @@ cubes:
         type: number
         sub_query: true
         public: false
+        meta:
+          contains_pii: false
 
       - name: _n_scores
         description:
@@ -69,6 +73,8 @@ cubes:
         type: number
         sub_query: true
         public: false
+        meta:
+          contains_pii: false
 
       - name: round_status
         description: >-
@@ -86,6 +92,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Use it to list students, such as who is not tested. For counts and
             rates use the count measures and pct_tested, which match it. A
@@ -99,6 +106,8 @@ cubes:
         sql: response_type_code
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: is_internal_expected
         description: >-
@@ -108,6 +117,8 @@ cubes:
         sql: is_internal_expected
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_aimline_expected
         description: >-
@@ -117,6 +128,8 @@ cubes:
         sql: is_aimline_expected
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
     # The bridge is 1 row per student section enrollment and administration,
     # and also holds internal, state and DIBELS PM expectations. Every count
@@ -135,6 +148,8 @@ cubes:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
           - sql: "{student_assessment_administrations.test_type} = 'Benchmark'"
         public: true
+        meta:
+          contains_pii: false
 
       - name: count_tested
         description: >-
@@ -147,6 +162,8 @@ cubes:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
           - sql: "{student_assessment_administrations.test_type} = 'Benchmark'"
         public: true
+        meta:
+          contains_pii: false
 
       - name: count_round_incomplete
         description: >-
@@ -161,6 +178,8 @@ cubes:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
           - sql: "{student_assessment_administrations.test_type} = 'Benchmark'"
         public: true
+        meta:
+          contains_pii: false
 
       - name: count_not_tested
         description: >-
@@ -173,6 +192,8 @@ cubes:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
           - sql: "{student_assessment_administrations.test_type} = 'Benchmark'"
         public: true
+        meta:
+          contains_pii: false
 
       - name: pct_tested
         description: >-
@@ -183,6 +204,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             This is DIBELS % participation. A window that has not opened yet
             reads 0%; say so rather than reporting low participation.

@@ -19,6 +19,8 @@ cubes:
         sql: assessment_goal_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: grade_goal
         description: >-
@@ -27,6 +29,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: school_goal
         description: >-
@@ -35,6 +39,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: region_goal
         description: >-
@@ -43,6 +49,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: organization_goal
         description: >-
@@ -51,6 +59,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: grade_band_goal
         description: >-
@@ -59,6 +69,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: assessment_band_goal
         description: >-
@@ -67,6 +79,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       - name: quarterly_assessment_goal
         description: >-
@@ -78,6 +92,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       # dbt applies the DDI goal rule for the module type; the scores cube
       # exposes these through its own *_goal_differentiated members.
@@ -92,6 +108,8 @@ cubes:
         type: number
         format: percent
         public: false
+        meta:
+          contains_pii: false
 
       - name: school_goal_differentiated
         description: >-
@@ -102,6 +120,8 @@ cubes:
         type: number
         format: percent
         public: false
+        meta:
+          contains_pii: false
 
       - name: region_goal_differentiated
         description: >-
@@ -112,6 +132,8 @@ cubes:
         type: number
         format: percent
         public: false
+        meta:
+          contains_pii: false
 
       - name: response_type_code
         description: >-
@@ -120,6 +142,8 @@ cubes:
         sql: response_type_code
         type: string
         public: false
+        meta:
+          contains_pii: false
 
       - name: starting_score_goal
         description: >-
@@ -128,6 +152,8 @@ cubes:
         sql: starting_score_goal
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: round_growth_goal
         description: >-
@@ -136,6 +162,8 @@ cubes:
         sql: round_growth_goal
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: cumulative_growth_goal
         description: >-
@@ -145,6 +173,8 @@ cubes:
         sql: cumulative_growth_goal
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: benchmark_goal
         description: >-
@@ -153,6 +183,8 @@ cubes:
         sql: benchmark_goal
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: benchmark_goal_padded
         description: >-
@@ -162,3 +194,5 @@ cubes:
         sql: benchmark_goal_padded
         type: number
         public: true
+        meta:
+          contains_pii: false
