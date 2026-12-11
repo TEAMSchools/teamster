@@ -220,6 +220,32 @@ Each PR says `Refs #6730`; the last says `Closes #6730`.
 - Approval: the state testing owner (Anthony Walters) approves these rulings
   before PR 2 and PR 3 merge.
 
+## Revision 2026-12-11: rules from published state guidance
+
+Charlie changed 3 rulings above to follow published guidance, pending the state
+testing owner's confirmation. Sources: the NJ 2026 Test Coordination Manual
+(sections 1.3.2, 1.3.3, 2.5.5, 3.2.2) and the NJDOE Fall 2025 and Fall 2026
+NJGPA notices.
+
+- Enrollment: a student owes a test when enrolled on any day from the window's
+  first to its last test date, not only the first. The stint on the student's
+  first enrolled day in the window (`anchor_date`) supplies the grade, the
+  courses and the section the resolver finds.
+- End-of-course math (ALG01, GEO01, ALG02): a student owes at most 1 a window,
+  in that order. A passed test is not retaken. A high school student does not
+  retake a test first sat in middle school. In high school, GEO01 and ALG02 are
+  owed only by students with no earlier high school math test. MAT07 and MAT08
+  are not owed by a student in any of the 3 courses. Two-year courses cannot be
+  told apart in the course data, so their first year still owes the test.
+- NJGPA Fall: owed by grade 12 students who never sat that subject. A student
+  who sat and missed the cut score may retake but does not owe it. About 90% of
+  Fall sitters in AY2023 to AY2025 are retakers, so their scores lose the goal
+  key in PR 3. Charlie chose this over keeping retakers expected.
+
+The rules apply to every year, so GEO01 and ALG02 sittings from AY2016 to AY2018
+(PARCC, when every course took its test) mostly have no expectation. Those years
+are outside the scores fact's scope.
+
 ## Open questions (Anthony Walters, state testing)
 
 1. **NJGPA retakes.** A 12th grader is expected only if they have not passed.
