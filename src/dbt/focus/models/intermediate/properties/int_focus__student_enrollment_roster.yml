@@ -192,3 +192,71 @@ models:
           Sequential count of academic years the student has been enrolled
           anywhere in the network, computed only for the canonical (rn_year = 1)
           stint each year; null otherwise.
+
+unit_tests:
+  - name: test_roster_drops_no_shows
+    description: >-
+      Drops a DNE (did not enter) stint and a stint whose exit date is before
+      its start date, keeps a same-day stint with any other exit code, and ranks
+      the survivors from the latest.
+    model: int_focus__student_enrollment_roster
+    given:
+      - input: ref("int_focus__students")
+        format: sql
+        rows: |
+          select
+            1 as student_id,
+            1 as student_number,
+            'Student' as first_name,
+            'A' as last_name,
+            'FL000' as florida_education_identifier,
+            'a@example.org' as student_e_mail_address,
+            date '2010-01-01' as dob
+      - input: ref("int_focus__student_enrollment")
+        format: sql
+        rows: |
+          select 101 as id, timestamp '2025-08-01' as created_at, 2025 as syear, 10 as school_id, date '2025-08-12' as start_date, date '2025-08-12' as end_date, 1 as student_id, 5 as grade_id, 7 as enrollment_code, 9 as drop_code, cast(null as string) as second_school, cast(null as string) as prior_district_label, cast(null as string) as prior_state_label, cast(null as string) as prior_country_label, cast(null as string) as educational_choice_label, cast(null as string) as student_offender_transfer_label
+          union all
+          select 102, timestamp '2025-08-02', 2025, 10, date '2025-08-13', date '2025-08-13', 1, 5, 7, 8, null, null, null, null, null, null
+          union all
+          select 103, timestamp '2025-08-03', 2025, 10, date '2025-08-14', null, 1, 5, 7, null, null, null, null, null, null, null
+          union all
+          select 104, timestamp '2025-08-04', 2025, 10, date '2025-09-01', date '2025-08-20', 1, 5, 7, 8, null, null, null, null, null, null
+      - input: ref("int_focus__schools")
+        format: sql
+        rows: |
+          select 10 as id, 'School A' as title, 'S1' as state_school_id, '0001' as school_number, 'FL' as state, 'ES' as school_level
+      - input: ref("stg_focus__school_gradelevels")
+        format: sql
+        rows: |
+          select 5 as id, 10 as school_id, '03' as short_name
+      - input: ref("stg_focus__student_enrollment_codes")
+        format: sql
+        rows: |
+          select 7 as id, 'E01' as short_name, cast(null as string) as grad_type
+          union all
+          select 8, 'W3A', null
+          union all
+          select 9, 'DNE', null
+      - input: ref("int_focus__school_year_first_day")
+        format: sql
+        rows: |
+          select 2025 as syear, date '2025-08-14' as first_day_of_school
+    expect:
+      rows:
+        - {
+            student_enrollment_id: 103,
+            startdate: 2025-08-14,
+            exitdate: 2026-06-30,
+            exitcode: null,
+            rn_year: 1,
+            rn_all: 1,
+          }
+        - {
+            student_enrollment_id: 102,
+            startdate: 2025-08-13,
+            exitdate: 2025-08-13,
+            exitcode: W3A,
+            rn_year: 2,
+            rn_all: 2,
+          }

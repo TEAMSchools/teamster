@@ -154,11 +154,11 @@ unit_tests:
     description: >-
       Leaders (title, department, and entity all on recruitment's lists) get the
       leader survey and lose the staff Intent to Return Survey only in a year
-      with a leader round. A title match in an unlisted department, a KTAF
-      Teacher Development Director, and the Managing Director of Talent
-      Acquisition are not leaders. KTAF never gets the staff survey. A recent
-      hire gets both intent to return surveys; a non-primary assignment gets
-      nothing.
+      with a leader round. A Dean is a leader in Miami only. A title match in an
+      unlisted department, a KTAF Teacher Development Director, the Managing
+      Director of Talent Acquisition, and a Dean outside Miami are not leaders.
+      KTAF never gets the staff survey. A recent hire gets both intent to return
+      surveys; a non-primary assignment gets nothing.
     model: rpt_tableau__survey_links
     given:
       - input: ref('int_surveys__survey_submissions')
@@ -242,6 +242,14 @@ unit_tests:
                       (
                           107, false, date '2020-08-01', 'School Leader',
                           'School Leadership', 'KIPP Miami'
+                      ),
+                      (
+                          108, true, date '2020-08-01', 'Dean',
+                          'School Leadership', 'KIPP Miami'
+                      ),
+                      (
+                          109, true, date '2020-08-01', 'Dean',
+                          'School Leadership', 'TEAM Academy Charter School'
                       )
                   ]
               ) as p
@@ -300,4 +308,24 @@ unit_tests:
             employee_number: 106,
             survey: Intent to Return Survey,
             academic_year: 2025,
+          }
+        - {
+            employee_number: 108,
+            survey: Leader Intent to Return Survey,
+            academic_year: 2026,
+          }
+        - {
+            employee_number: 108,
+            survey: Intent to Return Survey,
+            academic_year: 2025,
+          }
+        - {
+            employee_number: 109,
+            survey: Intent to Return Survey,
+            academic_year: 2025,
+          }
+        - {
+            employee_number: 109,
+            survey: Intent to Return Survey,
+            academic_year: 2026,
           }

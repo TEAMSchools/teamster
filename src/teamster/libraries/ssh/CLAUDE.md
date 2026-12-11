@@ -43,6 +43,7 @@ if isinstance(files, SkipReason):
 | `tunnel_remote_host` | `str \| None` | Remote bind host for local port forwarding                                                                                                          |
 | `test`               | `bool`        | Unused by any method on this class; kept because other resource construction paths (e.g. `tests/resources/test_resource_ssh_rekey.py`) still set it |
 | `enable_legacy_rsa`  | `bool`        | Re-enable paramiko's dropped `ssh-rsa` host-key algorithm                                                                                           |
+| `no_host_key_check`  | `bool`        | Inherited field, default flipped to `True`: dagster-ssh's `False` default fails every connect, since no known_hosts ships in the image (#6712)      |
 
 ## Notes
 

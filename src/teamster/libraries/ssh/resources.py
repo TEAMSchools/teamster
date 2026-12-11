@@ -213,6 +213,15 @@ class SSHResource(DagsterSSHResource):
     key_string: str | None = Field(default=None, repr=False)
     tunnel_remote_host: str | None = None
     test: bool = False
+    # dagster-ssh checks host keys by default; no known_hosts ships in the image,
+    # so keep accepting unknown hosts until one does. TODO(#6712)
+    no_host_key_check: bool = True
+
+    def _warn_about_host_key_options(self) -> None:
+        # dagster-ssh warns on every connect under no_host_key_check, which would
+        # log on every SFTP sensor tick; #6712 tracks the risk it describes.
+        pass
+
     # paramiko 5.0 dropped `ssh-rsa` (SHA-1 RSA host keys) from its default
     # _preferred_keys. Set True to re-enable ssh-rsa for servers that only
     # advertise it (otherwise KEX negotiation fails with IncompatiblePeer).
@@ -232,7 +241,7 @@ class SSHResource(DagsterSSHResource):
 
     @retry(
         stop=stop_after_attempt(5) | stop_after_delay(_RETRY_DEADLINE_SECONDS),
-        wait=wait_exponential_jitter(initial=2, max=30),
+        wait=wait_exponential_jitter(multiplier=2, max=30),
         # Retry true transients only — but by SUBTRACTING the deterministic
         # subclasses from SSHException rather than dropping the base class,
         # which would take the transient bare SSHExceptions with it.

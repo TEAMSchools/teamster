@@ -1,0 +1,131 @@
+cubes:
+  - name: student_assessment_goal_counts
+    public: false
+    sql_table: kipptaf_marts.dim_assessment_goals
+
+    # The goals dim's DIBELS Benchmark rows, read on their own rather than
+    # through a score. Only those rows carry location_key, so the goals view's
+    # abbreviation filter drops the state-test and internal rows. regions is
+    # reached through locations only.
+    joins:
+      - name: student_assessment_administrations
+        sql: >
+          {student_assessment_administrations.assessment_administration_key} =
+          {CUBE}.assessment_administration_key
+        relationship: many_to_one
+
+      - name: locations
+        sql: "{locations.location_key} = {CUBE}.location_key"
+        relationship: many_to_one
+
+    dimensions:
+      - name: assessment_goal_key
+        description: >-
+          Surrogate key derived from the goal scope, academic_year, school_id,
+          state_assessment_code, grade_level, illuminate_subject_area,
+          module_type and administration_period. Primary key.
+        sql: assessment_goal_key
+        type: string
+        primary_key: true
+
+      - name: grade_level
+        description: >-
+          Grade level the goal applies to (0 is kindergarten). Null on
+          state-test goals the sheet sets for every grade at the school.
+        sql: grade_level
+        type: number
+        public: true
+
+    measures:
+      - name: sum_school_students_needed
+        description: >-
+          Students the school goals need scoring At or Above Benchmark. DIBELS
+          Benchmark goals only.
+        sql: school_students_needed_count
+        type: sum
+        public: true
+
+      - name: sum_school_students_needed_iep
+        description: >-
+          Students with an IEP the school goals need scoring At or Above
+          Benchmark. DIBELS Benchmark goals only.
+        sql: school_students_needed_count_iep
+        type: sum
+        public: true
+
+      - name: sum_school_students_needed_mll
+        description: >-
+          Multilingual learners the school goals need scoring At or Above
+          Benchmark. DIBELS Benchmark goals only.
+        sql: school_students_needed_count_mll
+        type: sum
+        public: true
+
+      # A region's count repeats on every school row in the region: take it
+      # once per region, grade and administration, then sum across those.
+      - name: _max_region_students_needed
+        sql: region_students_needed_count
+        type: max
+        public: false
+
+      - name: _max_region_students_needed_iep
+        sql: region_students_needed_count_iep
+        type: max
+        public: false
+
+      - name: _max_region_students_needed_mll
+        sql: region_students_needed_count_mll
+        type: max
+        public: false
+
+      - name: sum_region_students_needed
+        description: >-
+          Students the region goals need scoring At or Above Benchmark, counted
+          once per region, grade level and Benchmark window. DIBELS Benchmark
+          goals only. A region whose school rows disagree on the count is left
+          out.
+        sql: "{_max_region_students_needed}"
+        type: sum
+        multi_stage: true
+        grain:
+          include:
+            - regions.region_key
+            - grade_level
+            - student_assessment_administrations.assessment_administration_key
+        public: true
+        meta:
+          ai_context: >-
+            A region goal is set for the region, not summed from its schools, so
+            never add sum_school_students_needed to this.
+
+      - name: sum_region_students_needed_iep
+        description: >-
+          Students with an IEP the region goals need scoring At or Above
+          Benchmark, counted once per region, grade level and Benchmark window.
+          DIBELS Benchmark goals only. A region whose school rows disagree on
+          the count is left out.
+        sql: "{_max_region_students_needed_iep}"
+        type: sum
+        multi_stage: true
+        grain:
+          include:
+            - regions.region_key
+            - grade_level
+            - student_assessment_administrations.assessment_administration_key
+        public: true
+
+      - name: sum_region_students_needed_mll
+        description: >-
+          Multilingual learners the region goals need scoring At or Above
+          Benchmark, counted once per region, grade level and Benchmark window.
+          DIBELS Benchmark goals only. A region whose school rows disagree on
+          the count is left out.
+        sql: "{_max_region_students_needed_mll}"
+        type: sum
+        multi_stage: true
+        grain:
+          include:
+            - regions.region_key
+            - grade_level
+            - student_assessment_administrations.assessment_administration_key
+        public: true

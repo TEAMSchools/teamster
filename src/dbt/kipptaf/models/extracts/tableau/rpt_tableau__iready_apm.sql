@@ -112,7 +112,7 @@ left join
     and rt.name = dr.test_round
     and dr.rn_subj_round = 1
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as cr
+    {{ ref("int_students__course_enrollments") }} as cr
     on co.student_number = cr.students_student_number
     and co.yearid = cr.cc_yearid
     and co.schoolid = cr.cc_schoolid
@@ -121,7 +121,7 @@ left join
     and not cr.is_dropped_section
     and cr.rn_credittype_year = 1
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as it
+    {{ ref("int_students__course_enrollments") }} as it
     on co.academic_year = it.cc_academic_year
     and co.student_number = it.students_student_number
     and it.courses_course_name like 'i-Ready%'

@@ -2,8 +2,11 @@
 
 Base tables get `FOR SYSTEM_TIME AS OF`, views are replaced by their own SQL
 (as of the same moment, rewritten in turn), and the wall-clock functions are
-pinned to that moment. External tables cannot be time-travelled; they are left
-as is and reported in `AsOf.live`. The module is pure: the catalog is passed in.
+pinned to that moment. A view read in many places is inlined in each, so when
+the inlined SQL passes `INLINE_MAX_CHARS` each view is written once, in a
+`WITH` clause, and read from there. External tables cannot be time-travelled;
+they are left as is and reported in `AsOf.live`. The module is pure: the
+catalog is passed in.
 """
 
 from __future__ import annotations
@@ -16,6 +19,12 @@ from typing import Literal, Protocol
 
 PROJECT = "teamster-332318"
 MAX_VIEW_DEPTH = 12
+# Past this, views move to a `WITH` clause. Half of BigQuery's query limit
+# (`bq.MAX_QUERY_CHARS`), so a query that joins 2 sides still fits. SQL under it
+# keeps the inlined form, and with it the fingerprints decisions were made on.
+INLINE_MAX_CHARS = 524_288
+# A hoisted view's CTE name; no dbt model's CTE starts with it.
+CTE_PREFIX = "__as_of__"
 
 # A word after a table that starts the next clause, not an alias.
 NOT_ALIAS = (
@@ -48,6 +57,7 @@ _REF_CANDIDATE = re.compile(
     r"\b(?:FROM|JOIN)\s+(?P<tok>[`\w-]+(?:\.[`\w-]+)+)", re.IGNORECASE
 )
 _UNNEST = re.compile(r",\s*unnest\s*\(", re.IGNORECASE)
+_WITH_HEAD = re.compile(r"\s*with(?:\s+recursive)?\s+", re.IGNORECASE)
 # BigQuery takes no `FOR SYSTEM_TIME AS OF` between a table and its PIVOT.
 _PIVOT_NEXT = re.compile(r"\s*(?:un)?pivot\b", re.IGNORECASE)
 # `extract(day from d.col)` and `is distinct from d.col` are not table refs.
@@ -202,6 +212,10 @@ def closing_paren(sql: str, open_at: int) -> int:
 def as_of(sql: str, ts: datetime, catalog: Catalog) -> AsOf:
     """Rewrite `sql` to read every table and view as it stood at `ts`.
 
+    Each view is inlined where it is read. When that SQL passes
+    `INLINE_MAX_CHARS`, each distinct view is written once instead, in a
+    `WITH` clause ahead of `sql`'s own CTEs, after the views it reads.
+
     Args:
         sql: Cube-compiled or dbt view SQL.
         ts: Timezone-aware moment; converted to UTC.
@@ -215,9 +229,19 @@ def as_of(sql: str, ts: datetime, catalog: Catalog) -> AsOf:
     Raises:
         ValueError: `ts` is naive, or views nest deeper than 12 levels.
     """
+    inlined = _rewrite(sql, ts, catalog, hoist=False)
+    if len(inlined.sql) <= INLINE_MAX_CHARS:
+        return inlined
+    return _rewrite(sql, ts, catalog, hoist=True)
+
+
+def _rewrite(sql: str, ts: datetime, catalog: Catalog, *, hoist: bool) -> AsOf:
+    """`as_of`'s rewrite, each view inlined or, with `hoist`, read from a CTE."""
     literal = utc_literal(ts)
     tables: set[str] = set()
     live: set[str] = set()
+    # Hoisted views by CTE name, each after the views its SQL reads.
+    ctes: dict[str, str] = {}
 
     def rewrite(text: str, depth: int) -> str:
         if depth > MAX_VIEW_DEPTH:
@@ -245,12 +269,20 @@ def as_of(sql: str, ts: datetime, catalog: Catalog) -> AsOf:
                 return match[0]
 
             if info.kind == "VIEW":
-                body = rewrite(
-                    pin_clock(catalog.view_sql_as_of(ds, name, ts), ts), depth + 1
-                )
                 alias = alias or f" AS {name}"
-
-                return f"{prefix}({body}){_as(alias)}"
+                if not hoist:
+                    body = rewrite(
+                        pin_clock(catalog.view_sql_as_of(ds, name, ts), ts), depth + 1
+                    )
+                    return f"{prefix}({body}){_as(alias)}"
+                cte = f"{CTE_PREFIX}{ds}__{name}"
+                if cte not in ctes:
+                    body = rewrite(
+                        pin_clock(catalog.view_sql_as_of(ds, name, ts), ts), depth + 1
+                    )
+                    # Set after its body, so the views it reads come first.
+                    ctes[cte] = body
+                return f"{prefix}`{cte}`{_as(alias)}"
 
             tables.add(key)
             pinned = f"`{PROJECT}.{ds}.{name}`"
@@ -266,6 +298,8 @@ def as_of(sql: str, ts: datetime, catalog: Catalog) -> AsOf:
         return _REF.sub(replace, text)
 
     rewritten = rewrite(pin_clock(sql, ts), 0)
+    if ctes:
+        rewritten = with_ctes(ctes, rewritten)
 
     if left := _CLOCK.search(rewritten):
         raise ValueError(f"unpinned clock function left in SQL: {left[0]!r}")
@@ -275,6 +309,16 @@ def as_of(sql: str, ts: datetime, catalog: Catalog) -> AsOf:
         tables=frozenset(tables),
         live=frozenset(live),
     )
+
+
+def with_ctes(ctes: dict[str, str], sql: str) -> str:
+    """`sql` with `ctes` ahead of it: in its own `WITH` clause when it opens
+    with one, since BigQuery takes one `WITH` per query."""
+    # `formula._entries` parses this layout back; keep the two in step.
+    hoisted = ",\n".join(f"`{name}` AS (\n{body}\n)" for name, body in ctes.items())
+    if head := _WITH_HEAD.match(sql):
+        return f"{sql[: head.end()].strip()} {hoisted},\n{sql[head.end() :]}"
+    return f"WITH {hoisted}\n{sql}"
 
 
 def repin(sql: str, tables: Iterable[str], old: datetime, new: datetime) -> str:

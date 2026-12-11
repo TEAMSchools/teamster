@@ -22,7 +22,7 @@ Data flows from source to consumer through these layers. Each layer has 1 job.
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
 | `stg_`        | 1 source table: rename, cast, filter soft-deletes, dedup source duplicates, unpivot a source that arrives wide, decode or correct a value from its own row | `<source>/staging/`      |
 | Source `int_` | Logic within 1 source system                                                                                                                               | `<source>/intermediate/` |
-| Domain `int_` | Cross-source business entities and identity resolution                                                                                                     | Domain folders (A11)     |
+| Domain `int_` | Cross-source business entities, identity resolution, and conforming 2 source systems' values to 1 shared set                                               | Domain folders (A11)     |
 | Marts         | `dim_`, `fct_`, `bridge_`: the core every consumer reads                                                                                                   | `marts/`                 |
 | `rpt_`        | Thin shaping of marts for 1 tool, including that tool's pivots                                                                                             | `extracts/<tool>/`       |
 
@@ -71,7 +71,9 @@ the missing mart in the PR.
 - Good: `rpt_gsheets__<roster>` reads `dim_staff`.
 - Bad: `rpt_gsheets__<roster>` reads `int_people__staff_roster` when `dim_staff`
   has the columns.
-- Enforced by: review.
+- Enforced by: review. The baseline can record a known A2 gap with rule `A2` and
+  its mart issue; `dbt-layer-check` keeps the line while the read exists and
+  fails it once the read is gone.
 
 #### A3. An intermediate either builds or reshapes
 
@@ -107,18 +109,34 @@ adding a sibling.
 - Why: a dedup further down hides an upstream bug instead of fixing it.
 - Good: `dbt_utils.deduplicate` in a staging model over a source that resends
   rows.
+- Good: a source `int_` ranks its rows (`rn_measure_year`), and a domain `int_`
+  filters `rn_measure_year = 1`. A filter on an upstream `rn_` column is not a
+  pick.
 - Bad: `dbt_utils.deduplicate` on the PK at the end of a mart.
-- Enforced by: `dbt-layer-check` (lines the PR changes) errors on
+- Bad: a domain `int_` or a mart that collapses rows differing only in a value
+  their source repeats on every row (`group by` keeping 1 agreed value,
+  `count(distinct) = 1`). That is a dedup too; put it in `stg_` or a source
+  `int_`. A `group by` that aggregates a measure (`sum`, `count`) is not a
+  collapse.
+- Enforced by: review for a collapse with no rank or dedup macro, which the
+  check below cannot see. `dbt-layer-check` (lines the PR changes) errors on
   `dbt_utils.deduplicate`, `qualify row_number()`, or a `row_number()` alias the
   model filters to `= 1`. That includes an edit inside a pick an older model
   already has. A pick that is the business rule (latest test per student)
-  declares `standard_exempt: {A5: <reason>}`.
+  declares `standard_exempt: {A5: {<pick>: {reason: <reason>, sha: <sha>}}}`,
+  naming the pick's alias (or `dbt_utils.deduplicate`) and pinning a hash of its
+  code, which the check prints. The exemption holds only while the pick's code
+  matches the hash, whitespace aside. Any later edit to the pick, a column
+  rename included, fails again until its author re-reads the pick and pins the
+  new hash, so the reviewer sees each change to a pick.
 
 #### A6. Long in the core, wide at the edge
 
 Intermediates and marts stay long: 1 row per fact at its natural grain. A pivot
 to a wide layout for 1 tool lives inside that tool's `rpt_`. An `int_` pivot is
-fine when its output grain is reused.
+fine when its output grain is reused. A goals dimension may carry a fixed list
+(goal levels, raw and adjusted variants) as columns; see _Grain_ in
+`.claude/rules/dbt-marts.md`.
 
 - Why: long data serves every consumer; a wide layout serves 1.
 - Good: a fact with 1 row per student, test, and subject.
@@ -168,6 +186,12 @@ exempt, because its star is the column superset and it rebuilds on its own.
 When 2 models both union regional datasets, add
 `a._dbt_source_project = b._dbt_source_project` to the join.
 
+A model unions regional datasets when it reads 2 or more district dbt projects,
+through a `sources-kipp*.yml` source or a district `union_relations`. A
+`_dbt_source_project` column alone does not make it one. The name is ambiguous:
+many models derive the column from a region name or a location crosswalk
+(amplify mClass), and the values match a real union's.
+
 - Why: ids repeat across regions; without it, rows match across regions.
 - Good:
   `on a.student_number = b.student_number and a._dbt_source_project = b._dbt_source_project`.
@@ -207,8 +231,9 @@ an extract holds, move that logic into the domain `int_` both read.
 
 - Apply the A, S, and R rules only to lines you add or change. Never propose a
   sweep of untouched models. An existing A1, A2, A8, or A12 edge is not a
-  finding. A1, A8, and A12 edges are tracked in `standard-baseline.tsv`; nothing
-  records A2 edges, so never call one tracked.
+  finding. A1, A8, and A12 edges are tracked in `standard-baseline.tsv`. An A2
+  edge is tracked only when someone added an `A2` line for it there; the check
+  never adds one, so call any other A2 edge untracked.
 - A refactor that moves an existing domain `int_` read from one model to
   another, adding no new consumer of that data, is not a new A2 edge and needs
   no mart-gap issue. A new A2 edge's issue is a deferral: ask the user before
@@ -217,3 +242,32 @@ an extract holds, move that logic into the domain `int_` both read.
   `generate_surrogate_key`.
 - Mart column naming, strict-chain traversal, and PK/FK shapes:
   `.claude/rules/dbt-marts.md` (loads under kipptaf `models/marts/`).
+
+## Data model owner decisions
+
+The data model owner is the `@TEAMSchools/data-model` team on the
+`models/marts/` line of `.github/CODEOWNERS`. These choices are the owner's: a
+new or changed mart's grain, keys, columns, or FK edges; a new dim, fact, or
+bridge; and how a domain `int_` combines source systems (branch shape, shared
+columns, keys). Business rules and what a metric means belong to the domain
+owner the relevant skill names.
+
+Unless the user says they are the data model owner:
+
+- Keep building everything else. Move the owner-scoped part to a stacked PR, or
+  to a follow-up issue when no code exists yet or the parent PR will stay open
+  for days, so the rest merges without waiting on it. A stacked PR gets no
+  `claude-review` or dbt Cloud CI until it targets `main`.
+- List each choice under an "Owner decisions" heading in that PR's Reviewer
+  Notes, as a proposal, and add the `needs-model-owner` label. The label is how
+  the owner finds the PR: CODEOWNERS requests the owner's review only for
+  `models/marts/`.
+- A choice the PR cannot work without (the grain of a new domain `int_` it
+  needs) stays in the PR. Follow the existing conventions and list it under
+  "Owner decisions" the same way.
+- Before treating a choice as open, read the latest comments on its issue. A
+  decision recorded there settles it, even while the issue stays open.
+
+The label decides who approves a choice, not whether it is checked. Author and
+reviewer still test each owner-scoped choice against the A, S, and R rules and
+_Grain_ in `.claude/rules/dbt-marts.md`, and report a violation as a finding.

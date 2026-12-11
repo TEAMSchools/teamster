@@ -31,8 +31,13 @@ with
             cast(null as bool) as is_latest_in_year,
             cast(null as string) as assessment_id,
 
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_second_period,
+
             'iready' as score_source,
             'iready' as source_system,
+
+            cast(null as string) as test_type,
         from {{ ref("int_assessments__iready_diagnostic_results") }}
 
         union all
@@ -68,8 +73,13 @@ with
 
             assessment_id,
 
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_second_period,
+
             'star' as score_source,
             'renlearn' as source_system,
+
+            cast(null as string) as test_type,
         from {{ ref("stg_renlearn__star") }}
 
         union all
@@ -95,7 +105,7 @@ with
 
             aggregated_measure_standard_level = 'At/Above' as is_proficient,
 
-            if(measure_standard = 'Composite', 'overall', 'group') as response_type,
+            if(measure_standard = 'Composite', 'overall', 'standard') as response_type,
 
             case
                 when measure_standard != 'Composite' then measure_standard
@@ -112,15 +122,23 @@ with
 
             cast(null as string) as assessment_id,
 
+            measure_standard_level_change_since_boy
+            as proficiency_level_change_since_first_period,
+            measure_standard_level_change_since_moy
+            as proficiency_level_change_since_second_period,
+
             'dibels' as score_source,
             'amplify' as source_system,
-        from {{ ref("int_amplify__all_assessments") }}
+            -- DIBELS test_type, an administration key input: keep in step across models
+            'Benchmark' as test_type,
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark'
     )
 
 select
     u.score_source,
     u.source_system,
+    u.test_type,
     u._dbt_source_project,
     u.student_number,
     u.academic_year,
@@ -142,6 +160,8 @@ select
     u.rn_subj_round,
     u.is_latest_in_year,
     u.assessment_id,
+    u.proficiency_level_change_since_first_period,
+    u.proficiency_level_change_since_second_period,
 
     coalesce(x.illuminate_subject_area, u.raw_subject) as illuminate_subject_area,
 from unioned as u

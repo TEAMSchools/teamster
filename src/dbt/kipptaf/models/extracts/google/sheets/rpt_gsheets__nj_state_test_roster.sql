@@ -12,7 +12,7 @@ with
                 when courses_credittype = 'MATH' and nces_course_id = '056'
                 then 'ALG02'
             end as math_course,
-        from {{ ref("base_powerschool__course_enrollments") }}
+        from {{ ref("int_students__course_enrollments") }}
         where rn_credittype_year = 1 and not is_dropped_section
     ),
 

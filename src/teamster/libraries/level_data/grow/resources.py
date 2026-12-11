@@ -89,7 +89,7 @@ class GrowResource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(3),
-        wait=wait_exponential_jitter(initial=5, max=30),
+        wait=wait_exponential_jitter(multiplier=5, max=30),
         retry=retry_if_exception_type(GrowServerError),
         reraise=True,
     )
@@ -129,7 +129,7 @@ class GrowResource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(3),
-        wait=wait_exponential_jitter(initial=5, max=30),
+        wait=wait_exponential_jitter(multiplier=5, max=30),
         retry=retry_if_exception_type(GrowIncompleteResponseError),
         reraise=True,
     )

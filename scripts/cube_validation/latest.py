@@ -119,6 +119,21 @@ def add_formula_check(results: Path, comparison_id: str, check: dict) -> None:
     checkpoints.write_json(path, data)
 
 
+def drop_formula_check(results: Path, comparison_id: str) -> bool:
+    """Remove the formula check kept beside the comparison's latest result
+    in `results` (`folder`), keeping the result. Returns whether one was
+    there; a result file that cannot be read is left as it is."""
+    path = _file(results, comparison_id)
+    try:
+        data = json.loads(path.read_text())
+        if data["data"].pop("formula_check", None) is None:
+            return False
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+    checkpoints.write_json(path, data)
+    return True
+
+
 def read_all(results: Path, fact: str) -> dict[str, Latest]:
     """Every comparison's latest result of `fact` in `results` (`folder`), by id.
 

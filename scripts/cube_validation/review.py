@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import answers, report, sort
-from .config import ViewConfig
+from .config import ViewConfig, off_comparisons
 from .pipeline import Refusal
 from .results import latest_run
 
@@ -67,45 +67,50 @@ def ask_owner(
     # Stored explanation paths are relative to each validation file's directory.
     bases = [f.parent for f in view_files]
     sorts = {
-        run.view: sort.checked_sort(run, run_json, cfg.decisions, base)
+        run.key: sort.checked_sort(run, run_json, cfg.decisions, base)
         for (run, run_json), cfg, base in zip(saved, configs, bases, strict=True)
     }
     found = {view: sort.posted_sort(loaded) for view, loaded in sorts.items()}
-    unsettled = [u for run in runs for u in sort.unsettled(run, found[run.view])]
+    unsettled = [u for run in runs for u in sort.unsettled(run, found[run.key])]
     waiting = {}
     for run, cfg in zip(runs, configs, strict=True):
         whole = sort.decided_whole(cfg, run)
-        waiting[run.view] = {
+        waiting[run.key] = {
             cid: why
-            for cid, why in sort.comparisons_waiting(cfg, run, sorts[run.view]).items()
+            for cid, why in sort.comparisons_waiting(cfg, run, sorts[run.key]).items()
             if cid not in whole
         }
-    still = report.still_with_analyst(unsettled, waiting)
+    # The issue names views; the dicts here are keyed by validation file.
+    names = {run.key: run.view for run in runs}
+    still = report.still_with_analyst(unsettled, waiting, names)
     # What the run left unchecked: no difference, so never "with the analyst".
     notes = report.analyst_notes(
-        {run.view: sort.formulas_not_compared(sorts[run.view]) for run in runs},
+        {run.key: sort.formulas_not_compared(sorts[run.key]) for run in runs},
         {
-            cfg.view: {
+            cfg.key: {
                 c.id: c.rebuild_check.totals_skipped
                 for c in cfg.comparisons
                 if c.confirmed and c.rebuild_check
             }
             for cfg in configs
         },
+        names,
     )
+    off = {cfg.key: off_comparisons(cfg.comparisons) for cfg in configs}
+    notes += report.off_notes(off, names)
     # One question per unanswered owner cause, over the groups it decides.
     causes = {
-        run.view: sort.cause_asks(
-            run, sorts[run.view], cfg.decisions, sort.doc_leads(cfg)
+        run.key: sort.cause_asks(
+            run, sorts[run.key], cfg.decisions, sort.doc_leads(cfg)
         )
         for run, cfg in zip(runs, configs, strict=True)
     }
     definitions = {
-        cfg.view: {c.id: c.definitions for c in cfg.comparisons if c.definitions}
+        cfg.key: {c.id: c.definitions for c in cfg.comparisons if c.definitions}
         for cfg in configs
     }
     sources = {
-        cfg.view: explanation_source(f)
+        cfg.key: explanation_source(f)
         for cfg, f in zip(configs, view_files, strict=True)
     }
     questions = answers.questions_json(
@@ -119,7 +124,7 @@ def ask_owner(
     )
     # The analyst's other calls, which the body reports without asking.
     decided = {
-        run.view: sort.cause_asks(run, sorts[run.view], cfg.decisions, owner=False)
+        run.key: sort.cause_asks(run, sorts[run.key], cfg.decisions, owner=False)
         for run, cfg in zip(runs, configs, strict=True)
     }
     files: list[tuple[Path, list[dict] | str]] = [
@@ -135,7 +140,7 @@ def ask_owner(
     link, *more = _review_files(files)
     still_link = more if unsettled else []
     unpublished = {
-        cfg.view: {c.id for c in cfg.comparisons if c.unpublished} for cfg in configs
+        cfg.key: {c.id for c in cfg.comparisons if c.unpublished} for cfg in configs
     }
     body = report.render_review_issue(
         domain,
@@ -176,6 +181,14 @@ def ask_owner(
                 "in its result",
                 file=sys.stderr,
             )
+    for cfg in configs:
+        if bare := [c for c, why in off[cfg.key].items() if not why["reason"]]:
+            # stderr, so the note never lands in the issue body.
+            print(
+                f"{cfg.view}: off with no reason recorded, left out of the notes: "
+                f"{', '.join(bare)}; add `why_off: {{reason: ...}}` to each",
+                file=sys.stderr,
+            )
     if waiting := report.untasked(d for cfg in configs for d in cfg.decisions):
         # stderr, so the reminder never lands in the issue body.
         print(
@@ -187,14 +200,20 @@ def ask_owner(
 
 def review_file(view_files: list[Path], configs: list[ViewConfig], domain: str) -> Path:
     """Where a review's questions JSON is kept: `reviews/` beside the first
-    validation file, named for its view, or for the domain across views."""
-    name = configs[0].view if len(configs) == 1 else _slug(domain)
+    validation file. A single file's review is named for its key; several
+    files' for the dashboard when every key shares one prefix before `__`,
+    else for the domain."""
+    if len(configs) == 1:
+        name = configs[0].key
+    else:
+        prefixes = {c.key.split("__")[0] for c in configs}
+        name = prefixes.pop() if len(prefixes) == 1 else _slug(domain)
     return Path(view_files[0]).parent / "reviews" / f"{name}.json"
 
 
 def still_file(json_file: Path) -> Path:
     """Where the open items are listed one by one: beside the questions JSON,
-    named for it (`reviews/<view>-still-with-analyst.md`)."""
+    named for it (`reviews/<name>-still-with-analyst.md`)."""
     return json_file.with_name(f"{json_file.stem}-still-with-analyst.md")
 
 
@@ -234,7 +253,7 @@ def _review_file(path: Path, data: list[dict] | str) -> str:
     try:
         text = path.read_text()
         held = text.split() if isinstance(data, str) else json.loads(text)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         held = None
     if held != (data.split() if isinstance(data, str) else data):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -270,7 +289,7 @@ def committed_link(path: Path) -> str | None:
         pushed = _git(base, "branch", "-r", "--contains", sha)
         remote = _git(base, "remote", "get-url", "origin")
         relative = path.resolve().relative_to(top.resolve())
-    except (OSError, ValueError, subprocess.CalledProcessError):
+    except OSError, ValueError, subprocess.CalledProcessError:
         return None
     found = _GITHUB.search(remote)
     if changed or not tracked or not pushed or not found:
@@ -306,7 +325,7 @@ def explanation_source(view_file: Path) -> answers.ExplanationSource:
         branch = _git(base, "branch", "--show-current")
         remote = _git(base, "remote", "get-url", "origin")
         relative = view_file.resolve().relative_to(top.resolve())
-    except (OSError, ValueError, subprocess.CalledProcessError):
+    except OSError, ValueError, subprocess.CalledProcessError:
         return answers.ExplanationSource(str(view_file), base)
     found = _GITHUB.search(remote)
     blob = None

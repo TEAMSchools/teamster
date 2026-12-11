@@ -38,6 +38,12 @@ for assets with failed materializations.
 - **Partitioned asset**: go to the **Partitions** tab, filter for **Failed**
   partitions, and materialize only those.
 
+### "Request is prohibited by organization's policy"
+
+A run that fails with this message, and a `vpcServiceControlsUniqueIdentifier`,
+was refused by the VPC Service Controls perimeter, not by IAM. See
+[Troubleshooting VPC Service Controls](vpc-service-controls.md).
+
 ### "Unsynced" views
 
 View assets may show as **Unsynced** in the Dagster UI after an upstream table

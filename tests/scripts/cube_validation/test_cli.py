@@ -1,5 +1,6 @@
 import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -36,13 +37,15 @@ from cube_validation import (
 from cube_validation.bq import CostCapError, Warehouse
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.config import ColumnPair, Comparison, load_view_config
+from cube_validation.config import (
+    ColumnPair,
+    Comparison,
+    ViewConfig,
+    load_view_config,
+)
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.cube_client import Compiled, CubeError
-
-# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.decisions import formula_cells_hash
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.formula import (
@@ -424,13 +427,16 @@ def fakes(monkeypatch, tmp_path):
     monkeypatch.setenv("CUBE_REST_URL", "http://cube.test/cubejs-api/v1")
     monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
     monkeypatch.setenv("CUBE_VALIDATION_EMAIL", "analyst@example.org")
+    # The fakes' Cube stands in for production: production facts keep formula
+    # checks only from a Cube that may vouch for them (`verdicts.may_vouch`).
+    monkeypatch.setattr(cli.verdicts, "PRODUCTION_CUBE_HOST", "cube.test")
     return deps
 
 
-def _file(tmp_path, text=YML):
+def _file(tmp_path, text=YML, name="v"):
     """Write a validation file, filling in each comparison's real probe
     fingerprint."""
-    path = tmp_path / "v.yml"
+    path = tmp_path / f"{name}.yml"
     path.write_text(text)
     if "PROBE_FP" in text:
         cfg = load_view_config(path)
@@ -444,6 +450,21 @@ def _file(tmp_path, text=YML):
         ]
         path.write_text("\n  - id: ".join([head, *entries]))
     return path
+
+
+def test_two_files_on_one_view_keep_their_own_runs(fakes, tmp_path):
+    a = _file(tmp_path, name="ddi_suite")
+    b = _file(tmp_path, name="lit_dashboard")
+    assert cli.main(["compare", str(a)]) == 0
+    assert cli.main(["compare", str(b)]) == 0
+    assert list((tmp_path / "cache" / "ddi_suite").glob("*/run.json"))
+    assert list((tmp_path / "cache" / "lit_dashboard").glob("*/run.json"))
+    assert not (tmp_path / "cache" / "v").exists()
+
+
+def test_a_file_named_for_its_view_keeps_its_run_under_the_view(fakes, tmp_path):
+    assert cli.main(["compare", str(_file(tmp_path))]) == 0
+    assert _latest_run(tmp_path).parent.parent.name == "v"
 
 
 def _first(pattern, text):
@@ -548,7 +569,7 @@ def test_compare_saves_each_comparison_s_unmatched_rows_to_a_labelled_table(
 
 def _four(tmp_path):
     """The view file with its comparison repeated as `ada-region-1` to `-4`."""
-    head, rest = YML.split("  - id: ada-region\n", 1)
+    head, rest = DEFINED.split("  - id: ada-region\n", 1)
     blocks = "".join(f"  - id: ada-region-{i}\n" + rest for i in range(1, 5))
     return _file(tmp_path, head + blocks)
 
@@ -1464,6 +1485,33 @@ def test_a_failed_dry_run_skips_only_its_comparison(fakes, tmp_path, capsys):
     assert latest._file(results, "c2").read_text() == before
     saved = json.loads(_latest_run(tmp_path).read_text())
     assert [s["comparison"] for s in saved["skipped"]] == ["c2"]
+
+
+def test_a_dry_run_too_long_for_bigquery_says_so(fakes, tmp_path, capsys):
+    path = _two(tmp_path, _reads_membership)
+    assert cli.main(["compare", str(path)]) == 0
+    fakes.bq.build = LATER
+    capsys.readouterr()
+    query = fakes.bq.query
+
+    def refusing(sql, job_config=None):
+        if "`v__membership_value`" in sql and job_config and job_config.dry_run:
+            raise BadRequest(
+                "The query is too large (1616.97K characters, 607201 characters "
+                "over the limit).",
+                errors=[{"reason": "invalid"}],
+            )
+        return query(sql, job_config)
+
+    fakes.bq.query = refusing
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+
+    assert (
+        "Skipping c2: its dry run failed in BigQuery (job ?, queryTooLarge): the "
+        "SQL passes BigQuery's 1024K-character query limit; comparing it again "
+        "will not help."
+    ) in capsys.readouterr().out
 
 
 def _says_nothing_of_c2(out, tmp_path):
@@ -2392,6 +2440,37 @@ def test_fact_dataset_outside_allowed_names_is_refused(
     assert fakes.signed_in == 0
 
 
+@pytest.mark.parametrize(
+    ("command", "extra"),
+    [
+        ("compare", []),
+        ("rebuild-sheet", ["--comparison", "ada-region"]),
+        ("sort", []),
+        ("explain", ["--comparison", "ada-region", "--bucket", "cube_only"]),
+    ],
+)
+def test_keep_also_fact_without_fact_dataset_is_a_usage_error(
+    fakes, tmp_path, capsys, command, extra
+):
+    argv = [command, str(_file(tmp_path)), *extra]
+
+    code = cli.main([*argv, "--keep-also-fact", "fct_g"])
+
+    assert code == 2
+    assert "--keep-also-fact needs --fact-dataset" in capsys.readouterr().err
+    assert fakes.bq.ran == []
+
+
+def test_keep_also_fact_naming_no_also_fact_is_refused(fakes, tmp_path, capsys):
+    argv = ["compare", str(_file(tmp_path)), "--fact-dataset", "zz_a_kipptaf_marts"]
+
+    code = cli.main([*argv, "--keep-also-fact", "fct_g"])
+
+    assert code == 1
+    assert "fct_g is not one of also_facts" in capsys.readouterr().err
+    assert fakes.bq.ran == []
+
+
 def test_compare_without_the_flag_uses_the_files_fact_as_written(
     fakes, tmp_path, capsys
 ):
@@ -2743,7 +2822,8 @@ def test_compare_sends_and_names_set_scopes(fakes, tmp_path, capsys):
         {"member": "v.membership_value", "operator": "equals", "values": ["1"]},
         {"member": "v.attendance_value", "operator": "set"},
     ]
-    compared = fakes.cube.compiled_queries
+    # The measure's own query carries no scope; it only fingerprints the formula.
+    compared = [q for q in fakes.cube.compiled_queries if set(q) != {"measures"}]
     assert compared
     for query in compared:
         assert all(f in query["filters"] for f in wanted)
@@ -3222,6 +3302,37 @@ def test_ask_owner_carries_sort_evidence_in_its_json(fakes, tmp_path, capsys):
     assert question["decisions"] == ["miami-scope"]
     assert question["evidence"] == ["the fact drops them"]
     assert '"stub"' not in out + block
+
+
+def test_a_renamed_file_s_moved_runs_read_as_its_new_name(fakes, tmp_path, capsys):
+    # Runs saved under `v.yml` keep no key in run.json; the folder they moved to
+    # names them after the rename.
+    assert cli.main(["compare", str(_file(tmp_path, DEFINED))]) == 0
+    old = _with_decision(_saved_fingerprints(tmp_path), tmp_path, text=DEFINED)
+    assert cli.main(["compare", str(old), "--all"]) == 0
+    _write_sorted_everywhere(tmp_path, [_sorted_item("the fact drops them")])
+    assert all(
+        "key" not in json.loads(p.read_text())
+        for p in (tmp_path / "cache" / "v").glob("*/run.json")
+    )
+    capsys.readouterr()
+    assert cli.main(["ask-owner", str(old), "--domain", "Registrar"]) == 0
+    before = capsys.readouterr().out
+    (asked,) = json.loads((tmp_path / "reviews" / "v.json").read_text())
+    assert asked["definitions"]["dashboard"] and asked["definitions"]["cube"]
+
+    path = tmp_path / "k.yml"
+    old.rename(path)
+    (tmp_path / "cache" / "v").rename(tmp_path / "cache" / "k")
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    # The same review: definitions, hand checks and notes all carried over.
+    assert capsys.readouterr().out == before.replace("v.json", "k.json")
+    assert json.loads((tmp_path / "reviews" / "k.json").read_text()) == [asked]
+    # Re-applying rewrites the moved run in its new folder.
+    assert cli.main(["reapply", str(path)]) == 0
+    assert not (tmp_path / "cache" / "v").exists()
 
 
 def test_ask_owner_quotes_the_masked_copy_of_exact_sort_evidence(
@@ -4787,59 +4898,6 @@ def test_a_cell_whose_rows_all_match_is_a_formula_difference(fakes, tmp_path):
     assert "ada-region:cells" not in items
 
 
-def test_a_cell_that_gains_a_row_leaves_the_formula_claim(fakes, tmp_path, capsys):
-    # Run 1: Newark (cell A) and Camden (cell B) differ with every row matched.
-    fakes.bq.sheet_query = [{"region": "Newark", "value": 0.9123},
-                      {"region": "Camden", "value": 0.9}]  # fmt: skip
-    fakes.bq.cells = [{"regions_region_name": "Newark", "value": 0.95},
-                      {"regions_region_name": "Camden", "value": 0.95}]  # fmt: skip
-    fakes.bq.reconcile = NEWARK_MATCHES
-    path = _file(tmp_path, DEFINED)
-    assert cli.main(["compare", str(path)]) == 0
-    assert set(_sorted_items(path, tmp_path)) == {"ada-region:formula"}
-    approved = _approved(tmp_path, [{"id": "which-rate", "call": "domain_owner",
-                                     "reason": "Which rate is right?",
-                                     "item": "ada-region:formula"}])  # fmt: skip
-    assert cli.main(["decide", str(path), str(approved)]) == 0
-    (decision,) = load_view_config(path).decisions
-    assert decision.formula
-    fp = _saved_fingerprints(tmp_path)
-    run = json.loads(_latest_run(tmp_path).read_text())
-    assert decision.fingerprints == {
-        **fp,
-        "formula_cells": formula_cells_hash(run["diff_cells"], "ada-region", fp),
-    }
-
-    # Run 2: an unexplained Cube-only group lands in Newark under the default cut.
-    fakes.bq.reconcile = NEWARK_MATCHES + [
-        {"bucket": "cube_only", "regions_region_name": "Newark", "n_rows": 5,
-         "n_students": 5, "__s_k0_c_rows": 5, "__s_k0_d_rows": 0,
-         "__s_k1_c_rows": 0, "__s_k1_d_rows": 0},
-    ]  # fmt: skip
-    # Changed data alone leaves the result current: compare it again on purpose.
-    assert cli.main(["compare", str(path), "--all"]) == 0
-
-    saved = json.loads(_latest_run(tmp_path).read_text())
-    applied = saved["applied"]
-    cells, formula = applied["open_cells"]
-    assert (cells["kind"], cells["counts"]) == ("cells", {"differs": 1})
-    kinds = {(c["cut"], c["key"]): c["kind"] for c in saved["diff_cells"]}
-    assert kinds == {
-        ("{}", "regions_region_name=Camden"): "formula",
-        ("{}", "regions_region_name=Newark"): "cells",
-        ('{"Region": "Miami"}', "regions_region_name=Camden"): "formula",
-        ('{"Region": "Miami"}', "regions_region_name=Newark"): "formula",
-    }
-    # Camden under both cuts, Newark under the Miami cut, where it has no row:
-    # fewer cells than the decision was made on, so it is asked again.
-    assert (formula["kind"], formula["counts"]) == ("formula", {"differs": 3})
-    assert applied["quiet_cells"] == []
-    assert [d["id"] for d in applied["reconfirm"]] == ["which-rate"]
-    items = _sorted_items(path, tmp_path)
-    assert items["ada-region:cells"]["suggestion"] == "investigate"
-    assert "ada-region:formula" in items
-
-
 def test_a_run_saved_before_formula_differences_reads_its_cells_as_cell_sets(
     fakes, tmp_path
 ):
@@ -5745,141 +5803,19 @@ def test_sort_files_a_decided_cell_whose_formulas_differ_as_formula(fakes, tmp_p
     assert _loaded_sort(tmp_path)["formulas_not_compared"] == {}
 
 
-def test_a_formula_decision_is_asked_again_once_the_check_files_more_cells(
-    fakes, tmp_path, capsys
-):
+def test_ask_owner_names_a_decision_left_out_to_re_confirm(fakes, tmp_path, capsys):
     _miami_differs(fakes, tmp_path)
-    path = _with_decision(_saved_fingerprints(tmp_path), tmp_path, call="fix_cube")
+    stale = {**_saved_fingerprints(tmp_path), "cube": "0" * 64}
+    path = _with_decision(stale, tmp_path, call="fix_cube")
     assert cli.main(["reapply", str(path)]) == 0
-    fakes.bq.formula = {
-        "dashboard": [{"region": "Newark", "value": 0.9123},
-                      {"region": "Miami", "value": 0.6}],
-        "cube": [{"regions_region_name": "Newark", "value": 0.91234},
-                 {"regions_region_name": "Miami", "value": 0.95}],
-    }  # fmt: skip
-    assert "ada-region:formula" in _sorted_items(path, tmp_path)
-    approved = _approved(tmp_path, [{"id": "which-rate", "call": "domain_owner",
-                                     "reason": "Which rate is right?",
-                                     "item": "ada-region:formula"}])  # fmt: skip
-
-    assert cli.main(["decide", str(path), str(approved)]) == 0
-
-    (decision,) = [d for d in load_view_config(path).decisions if d.formula]
-    run = json.loads(_latest_run(tmp_path).read_text())
-    cells = formula_cells_hash(
-        run["diff_cells"], "ada-region", _saved_fingerprints(tmp_path)
-    )
-    assert decision.fingerprints == {
-        **_saved_fingerprints(tmp_path),
-        "matched_only": "2",
-        "formula_cells": cells,
-    }
-    assert [d["id"] for d, _ in run["applied"]["quiet_cells"]] == ["which-rate"]
-
-    def asked_again():
-        assert cli.main(["reapply", str(path)]) == 0
-        applied = json.loads(_latest_run(tmp_path).read_text())["applied"]
-        assert [d["id"] for d in applied["reconfirm"]] == ["which-rate"]
-        assert applied["quiet_cells"] == []
-        assert [d["kind"] for d in applied["open_cells"]] == ["formula"]
-
-    # Recorded on other cells than the run's formula difference holds now.
-    text = path.read_text()
-    path.write_text(text.replace(cells, "ab" * 32))
-    asked_again()
-
-    # Recorded before decisions recorded their cells, with fewer cells than
-    # the check has filed since: asked again.
-    older = re.sub(r",?\s*formula_cells: '?[0-9a-f]{64}'?", "", text)
-    path.write_text(older.replace("matched_only: '2'", "matched_only: '1'"))
-    (decision,) = [d for d in load_view_config(path).decisions if d.formula]
-    assert decision.fingerprints == {
-        **_saved_fingerprints(tmp_path), "matched_only": "1",
-    }  # fmt: skip
-    asked_again()
-    # Out of the questions while it waits; ask-owner says so on stderr.
-    assert "ada-region:formula" in _sorted_items(path, tmp_path)
+    _sorted_items(path, tmp_path)
     capsys.readouterr()
+
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
     out, err = capsys.readouterr()
-    assert ("v: 1 decision to re-confirm, left out of the questions: which-rate") in err
+    assert "v: 1 decision to re-confirm, left out of the questions: miami-scope" in err
     assert "re-confirm" not in out
-
-    # As the runbook says: delete it and decide the item again under a new
-    # id, so the owner's session does not skip it as answered.
-    path.write_text(text)
-    with_it = load_view_config(path)
-    lines = text.splitlines()
-    (start,) = [i for i, line in enumerate(lines) if line.endswith("- id: which-rate")]
-    item = lines[start][: lines[start].index("-")]
-    stop = next(
-        (
-            i
-            for i in range(start + 1, len(lines))
-            if not lines[i].startswith(item + " ")
-        ),
-        len(lines),
-    )
-    path.write_text("\n".join(lines[:start] + lines[stop:]) + "\n")
-    assert [d.id for d in load_view_config(path).decisions] == [
-        d.id for d in with_it.decisions if d.id != "which-rate"
-    ]
-    assert cli.main(["reapply", str(path)]) == 0
-    assert "ada-region:formula" in _sorted_items(path, tmp_path)
-    again = _approved(tmp_path, [{"id": "which-rate-2", "call": "domain_owner",
-                                  "reason": "Which rate is right?",
-                                  "item": "ada-region:formula"}])  # fmt: skip
-    assert cli.main(["decide", str(path), str(again)]) == 0
-    (decision,) = [d for d in load_view_config(path).decisions if d.formula]
-    assert decision.id == "which-rate-2"
-    assert decision.fingerprints["matched_only"] == "2"
-
-
-def test_a_formula_decision_reads_re_confirm_after_compare_until_a_full_sort(
-    fakes, tmp_path
-):
-    # A mixed formula difference: Newark differs with every row matched, and
-    # Miami, whose group a decision closes, still differs on matched rows.
-    fakes.bq.sheet_query = [{"region": "Newark", "value": 0.9123},
-                            {"region": "Miami", "value": 0.5}]  # fmt: skip
-    fakes.bq.cells = [{"regions_region_name": "Newark", "value": 0.95},
-                      {"regions_region_name": "Miami", "value": 0.95}]  # fmt: skip
-    assert cli.main(["compare", str(_file(tmp_path))]) == 0
-    path = _with_decision(_saved_fingerprints(tmp_path), tmp_path, call="fix_cube")
-    assert cli.main(["reapply", str(path)]) == 0
-    fakes.bq.formula = {
-        "dashboard": [{"region": "Newark", "value": 0.9123},
-                      {"region": "Miami", "value": 0.6}],
-        "cube": [{"regions_region_name": "Newark", "value": 0.91234},
-                 {"regions_region_name": "Miami", "value": 0.95}],
-    }  # fmt: skip
-    assert "ada-region:formula" in _sorted_items(path, tmp_path)
-    approved = _approved(tmp_path, [{"id": "which-rate", "call": "domain_owner",
-                                     "reason": "Which rate is right?",
-                                     "item": "ada-region:formula"}])  # fmt: skip
-    assert cli.main(["decide", str(path), str(approved)]) == 0
-
-    def state():
-        applied = json.loads(_latest_run(tmp_path).read_text())["applied"]
-        return (
-            [d["id"] for d in applied["reconfirm"]],
-            [d["id"] for d, _ in applied["quiet_cells"]],
-        )
-
-    applied = json.loads(_latest_run(tmp_path).read_text())["applied"]
-    ((_, diff),) = applied["quiet_cells"]
-    # Both kinds of cell: some the check filed, some with no unmatched row.
-    assert 0 < diff["matched_only"] < sum(diff["counts"].values())
-    assert state() == ([], ["which-rate"])
-
-    # The same data compared again: the new result drops the kept check, so
-    # its cells read as cell sets and the decision as re-confirm...
-    assert cli.main(["compare", str(path), "--all"]) == 0
-    assert state() == (["which-rate"], [])
-
-    # ...until a full sort files them again.
-    assert "ada-region:formula" not in _sorted_items(path, tmp_path)
-    assert state() == ([], ["which-rate"])
 
 
 def _mixed_formula_item(fakes, tmp_path):
@@ -5899,6 +5835,27 @@ def _mixed_formula_item(fakes, tmp_path):
                  {"regions_region_name": "Miami", "value": 0.95}],
     }  # fmt: skip
     return path, _sorted_items(path, tmp_path)["ada-region:formula"]
+
+
+def test_decide_relays_the_owner_s_answer_on_a_formula_decision_just_written(
+    fakes, tmp_path, capsys
+):
+    path, _ = _mixed_formula_item(fakes, tmp_path)
+    ask = {"id": "f1", "call": "domain_owner", "reason": "which?",
+           "item": "ada-region:formula"}  # fmt: skip
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, [ask]))]) == 0
+    # The sort is the one taken before the decision: it still lists the item.
+    relayed = {**ask, "id": "x", "call": "deliberate", "reason": "the sheet is old",
+               "owner": True}  # fmt: skip
+    capsys.readouterr()
+
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, [relayed]))]) == 0, (
+        capsys.readouterr().err
+    )
+
+    (d,) = [d for d in load_view_config(path).decisions if d.formula]
+    assert (d.id, d.call, d.answer) == ("f1", "deliberate", "deliberate")
+    assert "re-approved f1 (deliberate)" in capsys.readouterr().out
 
 
 def test_sort_tags_each_local_formula_cell_with_its_origin(fakes, tmp_path):
@@ -6317,10 +6274,7 @@ def test_decide_takes_stub_from_sort_and_fingerprints_from_run(fakes, tmp_path, 
     # An explained group becomes a decision on its cause, never on the group.
     assert miami.group == {}
     assert miami.cause == {"side": "dashboard", "label": "x"}
-    assert miami.fingerprints == {
-        **_saved_fingerprints(tmp_path),
-        "explanation": STORED_EXPLANATION["fingerprint"],
-    }
+    assert miami.fingerprints == {"explanation": STORED_EXPLANATION["fingerprint"]}
     assert (team.missing_cut, team.comparison, team.fingerprints) == ("Team", "", {})
     assert cfg.comparisons[0].rebuild_check is not None
     out = capsys.readouterr().out
@@ -7029,10 +6983,10 @@ def test_record_answers_restores_every_file_when_a_later_write_fails(
     before = [f.read_text() for f in files]
     real = cli.write_decision
 
-    def flaky(path, decision):
+    def flaky(path, decision, **kw):
         if path == files[1]:
             raise OSError("disk full")
-        real(path, decision)
+        real(path, decision, **kw)
 
     monkeypatch.setattr(cli, "write_decision", flaky)
     comment = _comment(
@@ -7145,7 +7099,7 @@ def test_record_answers_ends_stdout_with_nothing_written_when_a_write_refuses(
     path = _owner_file(tmp_path)
     before = path.read_text()
 
-    def refuse(path, decision):
+    def refuse(path, decision, **kw):
         raise cli.ConfigError("cannot write")
 
     monkeypatch.setattr(cli, "write_decision", refuse)
@@ -7195,27 +7149,25 @@ def test_a_changed_explanation_re_opens_a_cause_decision_for_re_approval(
     assert "re-approved a" in capsys.readouterr().out
 
 
-def test_an_answered_cause_decision_is_never_re_approved_on_a_changed_explanation(
+def test_decide_replaces_a_re_opened_cause_decision_asked_again(
     fakes, tmp_path, capsys
 ):
     path = _file(tmp_path)
     _sorted_run(path, tmp_path)
-    assert _approve(path, tmp_path, {"id": "a", "call": "domain_owner",
-                                     "reason": "r", "item": MIAMI}) == 0  # fmt: skip
-    path.write_text(path.read_text().replace("    call: domain_owner\n",
-                                             "    call: domain_owner\n    answer: domain_owner\n"))  # fmt: skip
+    fix = {"id": "a", "call": "fix_cube", "reason": "r", "task": "#1", "item": MIAMI}
+    assert _approve(path, tmp_path, fix) == 0
     explanation_file = Path(STORED_EXPLANATION["path"])
     explanation_file.write_text(EXPLANATION_TEXT.replace("1 AS n", "2 AS n"))
     STORED_EXPLANATION.update(_explanation_of(explanation_file))
     _sorted_run(path, tmp_path)
-    before = path.read_text()
     capsys.readouterr()
+    ask = {"id": "b", "call": "domain_owner", "reason": "which?", "item": MIAMI}
 
-    assert _approve(path, tmp_path, {"id": "b", "call": "domain_owner",
-                                     "reason": "r", "item": MIAMI}) == 1  # fmt: skip
+    assert _approve(path, tmp_path, ask) == 0, capsys.readouterr().err
 
-    assert "owner answered 'a'" in capsys.readouterr().err
-    assert path.read_text() == before
+    (d,) = load_view_config(path).decisions
+    assert (d.id, d.call, d.task) == ("b", "domain_owner", "")
+    assert "re-approved a as b (domain_owner)" in capsys.readouterr().out
 
 
 def test_a_trace_refusal_comes_before_any_explanation_runs(
@@ -7308,3 +7260,542 @@ def test_skip_lines_never_end_in_a_doubled_period(capsys):
     compare._say_skips([pipeline.Skip("a", "why.")])
 
     assert capsys.readouterr().out == "Skipping a: why.\n"
+
+
+def test_review_of_one_dashboards_two_files_is_named_for_the_dashboard(tmp_path):
+    files = [
+        tmp_path / "lit_dashboard__expectations.yml",
+        tmp_path / "lit_dashboard__goals.yml",
+    ]
+    cfgs = [
+        ViewConfig(
+            view="a", fact="f", comparisons=[], key="lit_dashboard__expectations"
+        ),
+        ViewConfig(view="b", fact="f", comparisons=[], key="lit_dashboard__goals"),
+    ]
+
+    assert review.review_file(files, cfgs, "Assessments").name == "lit_dashboard.json"
+
+
+def test_review_across_two_dashboards_falls_back_to_the_domain(tmp_path):
+    files = [tmp_path / "ddi_suite.yml", tmp_path / "lit_dashboard.yml"]
+    cfgs = [
+        ViewConfig(view="v", fact="f", comparisons=[], key="ddi_suite"),
+        ViewConfig(view="v", fact="f", comparisons=[], key="lit_dashboard"),
+    ]
+
+    assert review.review_file(files, cfgs, "Assessments").name == "assessments.json"
+
+
+def test_a_single_file_review_is_named_for_its_key_not_its_view(tmp_path):
+    cfg = ViewConfig(view="v", fact="f", comparisons=[], key="lit_dashboard__goals")
+
+    path = review.review_file(
+        [tmp_path / "lit_dashboard__goals.yml"], [cfg], "Assessments"
+    )
+
+    assert path.name == "lit_dashboard__goals.json"
+
+
+def test_ask_owner_names_the_view_not_the_file_in_its_notes(fakes, tmp_path, capsys):
+    path = _file(tmp_path, name="ddi_suite")
+    assert cli.main(["compare", str(path)]) == 0
+    for run_json in (tmp_path / "cache" / "ddi_suite").glob("*/run.json"):
+        _write_sorted(run_json, [_sorted_item("e")])
+        sort_file = run_json.parent / "sort.json"
+        loaded = json.loads(sort_file.read_text())
+        loaded["formulas_not_compared"] = {"ada-region": {"no rows both sides hold": 3}}
+        sort_file.write_text(json.dumps(loaded))
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    body = capsys.readouterr().out
+    assert "- `ada-region` in `v`: formulas not compared" in body
+    assert "in `ddi_suite`" not in body
+
+
+def _decisions_for(fp, why):
+    """`c1` for the domain owner and `c2` as a Cube fix; `why` is the file's
+    own wording, free of its key."""
+    return "decisions:\n" + "".join(
+        f"""\
+  - id: {cid}-{call}
+    comparison: {cid}
+    group: {{ column: regions_region_name, values: [Miami] }}
+    call: {call}
+    reason: {why} keeps the Miami rows of {cid}.
+    task: https://github.com/example/issues/{n}
+    fingerprints: {{ cube: {fp["cube"]}, dashboard: {fp["dashboard"]} }}
+"""
+        for n, (cid, call) in enumerate(
+            [("c1", "domain_owner"), ("c2", "fix_cube")], start=1
+        )
+    )
+
+
+WHY = {"ddi_suite": "The DDI suite", "lit_dashboard": "The literacy dashboard"}
+
+
+def _of_key(tmp_path, key):
+    (run_json,) = (tmp_path / "cache" / key).glob("*/run.json")
+    return run_json
+
+
+def test_two_files_on_one_view_keep_their_state_apart_through_the_whole_cycle(
+    fakes, tmp_path, monkeypatch, capsys
+):
+    head, rest = DEFINED.split("  - id: ada-region\n", 1)
+    text = head + f"  - id: c1\n{rest}  - id: c2\n{rest}"
+    keys = ("ddi_suite", "lit_dashboard")
+    for key in keys:
+        assert cli.main(["compare", str(_file(tmp_path, text, key))]) == 0
+    fp = json.loads(_of_key(tmp_path, "ddi_suite").read_text())["fingerprints"]["c1"]
+
+    # One hand-written explanation, for ddi_suite's c1 only.
+    stored_sql = tmp_path / "explanations" / "ddi_suite" / "c1__dashboard_only.sql"
+    stored_sql.parent.mkdir(parents=True)
+    stored_sql.write_text(EXPLANATION_TEXT)
+    folders = []
+
+    def stored(cfg, run_, d, **k):
+        folders.append(d)
+        if not (d / stored_sql.name).exists():
+            return []
+        items = explain._bucket_items(run_, "c1", "dashboard_only")
+        found = {i: explain.Outcome(g.n_rows, Counter({"x": g.n_rows}))
+                 for i, g in items}  # fmt: skip
+        explanation = explain.Explanation(
+            d / stored_sql.name, "c1", "dashboard_only",
+            {"x": ("dashboard", "x")}, "SELECT 1",
+        )  # fmt: skip
+        return [explain.Ran(explanation, items, found)]
+
+    monkeypatch.setattr(explain, "run_stored", stored)
+    paths = {k: tmp_path / f"{k}.yml" for k in keys}
+    for key in keys:
+        assert cli.main(["sort", str(paths[key]), "--no-trace"]) == 0
+    assert folders == [tmp_path / "explanations" / key for key in keys]
+
+    # The cache holds one folder per file; nothing is kept under the view.
+    for key in keys:
+        saved = json.loads(_of_key(tmp_path, key).read_text())
+        assert saved["key"] == key
+        assert results._run_from_json(saved).key == key
+        assert list((tmp_path / "cache" / key / "latest").glob("*"))
+        assert (_of_key(tmp_path, key).parent / "sort.json").exists()
+    assert not (tmp_path / "cache" / "v").exists()
+
+    def explained(key):
+        loaded = json.loads((_of_key(tmp_path, key).parent / "sort.json").read_text())
+        return [i["explanation"] for i in loaded["items"] if i.get("explanation")]
+
+    assert [e["path"] for e in explained("ddi_suite")] == [
+        "explanations/ddi_suite/c1__dashboard_only.sql"
+    ]
+    assert explained("lit_dashboard") == []
+
+    # Each file decides its own groups: c1 for the owner, c2 as a Cube fix.
+    for key in keys:
+        paths[key] = _file(tmp_path, text + _decisions_for(fp, WHY[key]), key)
+        assert cli.main(["compare", str(paths[key]), "--all"]) == 0
+        assert cli.main(["sort", str(paths[key]), "--no-trace"]) == 0
+    capsys.readouterr()
+
+    for key in keys:
+        assert cli.main(["ask-owner", str(paths[key]), "--domain", "Assessments"]) == 0
+        body = capsys.readouterr().out
+        review_json = tmp_path / "reviews" / f"{key}.json"
+        questions = json.loads(review_json.read_text())
+        # The owner reads the view's name, never the file's.
+        assert {v for q in questions for v in q["views"]} == {"v"}
+        sides = [
+            t for q in questions for lines in q["definitions"].values() for t in lines
+        ]
+        assert sides and all("in `v`:" in t for t in sides)
+        views = [c["view"] for q in questions for c in q["hand_checks"] if "view" in c]
+        assert views and set(views) == {"v"}
+        assert f"`{key}`" not in body and key not in review_json.read_text()
+
+    # Each file's review is its own; neither reads the view's folder.
+    reviews = [(tmp_path / "reviews" / f"{key}.json").read_text() for key in keys]
+    assert reviews[0] != reviews[1]
+    assert not (tmp_path / "cache" / "v").exists()
+
+    # Reviewed together, each file's decided group is its own line.
+    capsys.readouterr()
+    assert (
+        cli.main(["ask-owner", *map(str, paths.values()), "--domain", "Assessments"])
+        == 0
+    )
+    also = (
+        capsys.readouterr().out.split("Also decided", 1)[1].split("Definitions", 1)[0]
+    )
+    lines = [line for line in also.splitlines() if "`fix_cube`" in line]
+    assert len(lines) == 2
+    assert [WHY[key] in line for line, key in zip(lines, keys, strict=True)] == [
+        True,
+        True,
+    ]
+
+    # Every saved unmatched-rows table is named, and labelled, for its file.
+    assert fakes.bq.saved
+    for table, labels in fakes.bq.saved.items():
+        name = table.rsplit(".", 1)[-1]
+        assert name.startswith(tuple(f"{key}__" for key in keys))
+        assert name.startswith(f"{labels['validation_file']}__")
+
+
+# --- --local-main ------------------------------------------------------------
+
+LOCAL_SOURCE = cli.local_main.Source(commit="c" * 40, tree="t" * 40)
+LOCAL_URL = "http://localhost:4999/cubejs-api/v1"
+EMAIL = "analyst@example.org"
+
+
+def _raise(exc):
+    def raiser(*args, **kwargs):
+        raise exc
+
+    return raiser
+
+
+def _help(command):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert cli.main([command, "--help"]) == 0
+    return out.getvalue()
+
+
+@pytest.fixture
+def fakes_local(fakes, monkeypatch, tmp_path):
+    """`fakes` with main's Cube source served locally, and no Cube Cloud
+    variables set: `made` lists each Cube client's arguments, `served` counts
+    servers started, and `up` is whether one is running."""
+    fakes.made = []
+    fakes.served = 0
+    fakes.up = False
+
+    def make(url, secret, email):
+        fakes.made.append((url, secret, email))
+        return fakes.cube
+
+    @contextlib.contextmanager
+    def serve(export_dir, source):
+        fakes.served += 1
+        fakes.up = True
+        try:
+            yield cli.local_main.LocalCube(LOCAL_URL, "s", source)
+        finally:
+            fakes.up = False
+
+    monkeypatch.setattr(cli, "make_cube", make)
+    monkeypatch.setattr(cli.local_main, "serve", serve)
+    monkeypatch.setattr(cli.local_main, "repo_root", lambda path: tmp_path)
+    monkeypatch.setattr(cli.local_main, "check_lockfile", lambda repo: None)
+    fakes.source = LOCAL_SOURCE
+    monkeypatch.setattr(cli.local_main, "main_source", lambda repo: fakes.source)
+
+    @contextlib.contextmanager
+    def export(repo, source, root):
+        yield tmp_path / "export"
+
+    monkeypatch.setattr(cli.local_main, "export", export)
+    monkeypatch.delenv("CUBE_REST_URL")
+    monkeypatch.delenv("CUBE_API_SECRET")
+    return fakes
+
+
+def test_compare_local_main_needs_no_cube_url_and_records_source(fakes_local, tmp_path):
+    assert cli.main(["compare", str(_file(tmp_path)), "--local-main"]) == 0
+    run = json.loads(_latest_run(tmp_path).read_text())
+    assert run["cube_host"] == "localhost:4999"
+    assert run["cube_source"] == LOCAL_SOURCE.to_json()
+
+
+def test_local_main_makes_cube_with_the_servers_url_and_secret(fakes_local):
+    assert cli.main(["members", "--local-main"]) == 0
+    assert fakes_local.made == [(LOCAL_URL, "s", EMAIL)]
+
+
+def test_members_local_main_records_the_local_host_and_source(fakes_local, tmp_path):
+    assert cli.main(["members", "--local-main"]) == 0
+    saved = json.loads((tmp_path / "cache" / "members.json").read_text())
+    assert saved["cube_host"] == "localhost:4999"
+    assert saved["cube_source"] == LOCAL_SOURCE.to_json()
+
+
+def test_local_main_refuses_before_serving_on_lockfile(fakes_local, monkeypatch):
+    monkeypatch.setattr(
+        cli.local_main,
+        "check_lockfile",
+        _raise(pipeline.Refusal("package-lock.json differs")),
+    )
+    assert cli.main(["members", "--local-main"]) == 1
+    assert fakes_local.served == 0
+
+
+def test_local_main_refuses_without_an_email_before_serving(
+    fakes_local, monkeypatch, capsys
+):
+    monkeypatch.delenv("CUBE_VALIDATION_EMAIL")
+    assert cli.main(["members", "--local-main"]) == 1
+    assert "--email" in capsys.readouterr().err
+    assert fakes_local.served == 0
+
+
+def test_every_cube_command_takes_local_main():
+    for cmd in ("members", "compare", "sort", "explain", "find-field"):
+        assert "--local-main" in _help(cmd)
+
+
+def test_without_local_main_nothing_is_served(fakes_local, monkeypatch):
+    monkeypatch.setenv("CUBE_REST_URL", "http://cube.test/cubejs-api/v1")
+    monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
+    assert cli.main(["members"]) == 0
+    assert fakes_local.served == 0
+    assert fakes_local.made == [
+        ("http://cube.test/cubejs-api/v1", "not-a-secret", EMAIL)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("command", "module", "name", "extra"),
+    [
+        ("members", "builder", "members", []),
+        ("compare", "compare", "compare", ["VIEW"]),
+        ("sort", "sort", "sort_run", ["VIEW"]),
+        (
+            "explain",
+            "explain",
+            "explain",
+            ["VIEW", "--comparison", "ada-region", "--bucket", "cube_only"],
+        ),
+        (
+            "find-field",
+            "find_field",
+            "find_field",
+            ["VIEW", "--measure", "avg_daily_attendance"],
+        ),
+    ],
+)
+def test_local_main_serves_for_the_whole_command_and_stops(
+    fakes_local, tmp_path, monkeypatch, command, module, name, extra
+):
+    seen = []
+
+    def work(*args, **kwargs):
+        seen.append(fakes_local.up)
+        return [] if module == "builder" else None
+
+    monkeypatch.setattr(getattr(cli, module), name, work)
+    argv = [str(_file(tmp_path)) if a == "VIEW" else a for a in extra]
+
+    cli.main([command, *argv, "--local-main"])
+
+    assert seen == [True]
+    assert fakes_local.served == 1
+    assert not fakes_local.up
+
+
+def test_compare_local_main_of_mains_tree_may_write_verdicts(
+    fakes_local, tmp_path, capsys
+):
+    assert cli.main(["compare", str(_file(tmp_path)), "--local-main"]) == 0
+    assert "verdicts left as they are" not in capsys.readouterr().err
+
+
+def _verdicts_file(tmp_path):
+    return tmp_path / "verdicts" / "v.json"
+
+
+def test_compare_local_main_records_a_new_tree_of_main_with_nothing_to_compare(
+    fakes_local, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="u" * 40)
+    fakes_local.bq.ran.clear()
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Composing run.json again to record the Cube it was checked against" in out
+    assert not _compared(fakes_local.bq)
+    run = json.loads(_latest_run(tmp_path).read_text())
+    assert run["cube_source"] == fakes_local.source.to_json()
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).is_file()
+
+
+def test_compare_local_main_of_the_same_tree_composes_nothing_again(
+    fakes_local, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    # A new commit to main that left src/cube alone serves the same model.
+    fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="t" * 40)
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Composing run.json again" not in out
+    assert compare.ALL_CURRENT in out
+
+
+WHOLE = [
+    {
+        "id": "whole",
+        "comparison": "ada-region",
+        "call": "deliberate",
+        "reason": "The dashboard keeps rows the fact drops.",
+    }
+]
+
+
+def _sort_json(tmp_path):
+    return _latest_run(tmp_path).parent / "sort.json"
+
+
+def test_sort_of_a_local_main_run_against_another_cube_refuses(
+    fakes_local, tmp_path, capsys, monkeypatch
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    run_before = _latest_run(tmp_path).read_text()
+    # A hand-started local Cube, its model unknown.
+    monkeypatch.setenv("CUBE_REST_URL", "http://localhost:4000/cubejs-api/v1")
+    monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
+    capsys.readouterr()
+
+    assert cli.main(["sort", str(path), "--no-trace"]) == 1
+
+    err = capsys.readouterr().err
+    assert "refused" in err and "rerun sort with --local-main" in err
+    assert not _sort_json(tmp_path).exists()
+    assert _latest_run(tmp_path).read_text() == run_before
+
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, WHOLE))]) == 1
+    assert not _verdicts_file(tmp_path).exists()
+
+
+def test_sort_local_main_of_another_tree_refuses(fakes_local, tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    served = fakes_local.served
+    # Main moved on between compare and sort.
+    fakes_local.source = cli.local_main.Source(commit="d" * 40, tree="u" * 40)
+    capsys.readouterr()
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 1
+
+    assert "rerun sort with --local-main" in capsys.readouterr().err
+    assert not _sort_json(tmp_path).exists()
+    # Refused right after the fetch: no server started for it.
+    assert fakes_local.served == served
+
+
+def test_a_command_reads_mains_fingerprint_once_and_never_the_last_ones(
+    fakes_local, tmp_path, monkeypatch
+):
+    fetched = []
+
+    def main_tree(repo):
+        fetched.append(repo)
+        return LOCAL_SOURCE.tree
+
+    monkeypatch.setattr(cli.local_main, "main_tree", main_tree)
+    path = _file(tmp_path)
+
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    # Compare took main's from its own session's fetch.
+    assert fetched == []
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    # Sort read it again before writing, after its Cube queries.
+    assert fetched == [tmp_path]
+
+    assert cli.main(["reapply", str(path)]) == 0
+    assert cli.main(["reapply", str(path)]) == 0
+    # Read again for each command: main may have moved between them.
+    assert fetched == [tmp_path] * 3
+
+
+def test_a_sort_that_main_moved_during_leaves_the_verdicts(
+    fakes_local, tmp_path, monkeypatch, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    capsys.readouterr()
+    # The session fetched main's tree; it moves while the sort queries Cube.
+    monkeypatch.setattr(cli.local_main, "main_tree", lambda repo: "u" * 40)
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+
+    err = capsys.readouterr().err
+    assert "verdicts left as they are: main's src/cube changed" in err
+    assert not _verdicts_file(tmp_path).exists()
+
+
+def test_sort_local_main_of_the_runs_tree_writes_verdicts(
+    fakes_local, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    capsys.readouterr()
+
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+
+    assert "verdicts left as they are" not in capsys.readouterr().err
+    assert _verdicts_file(tmp_path).is_file()
+    assert json.loads(_sort_json(tmp_path).read_text())["sorted_on"] == {
+        "cube_host": "localhost:4999",
+        "tree": LOCAL_SOURCE.tree,
+    }
+    _verdicts_file(tmp_path).unlink()
+
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, WHOLE))]) == 0
+
+    members = json.loads(_verdicts_file(tmp_path).read_text())["members"]
+    assert {m["verdict"] for m in members.values()} == {"pass"}
+
+
+@pytest.mark.parametrize(
+    ("sorted_on", "why"),
+    [
+        # An older validator's sort, which recorded no Cube.
+        (None, "the sort records no Cube it queried; sort again with --local-main"),
+        ({"cube_host": "localhost:4000", "tree": None}, "rerun sort with --local-main"),
+        (
+            {"cube_host": "localhost:4999", "tree": "u" * 40},
+            "rerun sort with --local-main",
+        ),
+    ],
+)
+def test_a_local_run_sorted_on_another_cube_leaves_the_verdicts(
+    fakes_local, tmp_path, capsys, sorted_on, why
+):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path), "--local-main"]) == 0
+    assert cli.main(["sort", str(path), "--no-trace", "--local-main"]) == 0
+    before = _verdicts_file(tmp_path).read_text()
+    sorted_ = _sort_json(tmp_path)
+    loaded = json.loads(sorted_.read_text())
+    if sorted_on is None:
+        del loaded["sorted_on"]
+    else:
+        loaded["sorted_on"] = sorted_on
+    sorted_.write_text(json.dumps(loaded))
+    capsys.readouterr()
+
+    assert cli.main(["reapply", str(path)]) == 0
+    assert cli.main(["decide", str(path), str(_approved(tmp_path, WHOLE))]) == 0
+
+    err = capsys.readouterr().err
+    # Both reapply and decide said why.
+    assert err.count("verdicts left as they are:") == 2 and err.count(why) == 2
+    # Left as they are, not marked stale.
+    assert _verdicts_file(tmp_path).read_text() == before

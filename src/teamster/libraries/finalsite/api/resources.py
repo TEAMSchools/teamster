@@ -1,3 +1,4 @@
+import builtins
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -91,7 +92,7 @@ class FinalsiteResource(ConfigurableResource):
     @retry(
         retry=retry_if_exception(_is_retryable),
         stop=stop_after_attempt(5),
-        wait=wait_exponential_jitter(initial=2, max=60),
+        wait=wait_exponential_jitter(multiplier=2, max=60),
         reraise=True,
     )
     def _request(self, method: str, path: str, id: str | None, **kwargs) -> Response:
@@ -133,7 +134,7 @@ class FinalsiteResource(ConfigurableResource):
     def get(self, path: str, id: str | None = None, **kwargs) -> Response:
         return self._request(method="GET", path=path, id=id, **kwargs)
 
-    def list(self, path: str, **kwargs) -> list[dict]:
+    def list(self, path: str, **kwargs) -> builtins.list[dict]:
         params = kwargs.get("params", {})
 
         all_data = []

@@ -88,7 +88,7 @@ with
             se.schoolid,
 
             ply.academic_year as ps_last_academic_year,
-        from {{ ref("base_powerschool__student_enrollments") }} as se
+        from {{ ref("int_students__student_enrollments") }} as se
         inner join ps_last_academic_year as ply on se.academic_year = ply.academic_year
         where se._dbt_source_project = 'kippmiami' and se.rn_year = 1
     ),

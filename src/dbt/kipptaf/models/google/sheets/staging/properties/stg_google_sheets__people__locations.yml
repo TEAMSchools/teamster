@@ -99,6 +99,22 @@ models:
           - unique:
               config:
                 severity: error
+      - name: abbreviation
+        data_type: string
+        description: |
+          Short location abbreviation (e.g., SPARK, NCA). Not always populated
+          for every location.
+        data_tests:
+          # Cube's row-level access and the DIBELS goal join key on it, so a
+          # repeated abbreviation leaks a school's rows or double-counts goals.
+          - unique:
+              description: >-
+                Two rows on the people locations Google Sheet share an
+                abbreviation. Give each location its own abbreviation on the
+                sheet.
+              config:
+                where: abbreviation is not null
+                severity: warn
       - name: reporting_school_id
         data_type: int64
         description: |
@@ -119,11 +135,6 @@ models:
           True when the location is a KIPP Forward post-secondary (Pathways)
           program. Pathways rows are excluded from analytics scope in
           dim_locations.
-      - name: abbreviation
-        data_type: string
-        description: |
-          Short location abbreviation (e.g., SPARK, NCA). Not always populated
-          for every location.
       - name: deanslist_school_id
         data_type: int64
         description: |

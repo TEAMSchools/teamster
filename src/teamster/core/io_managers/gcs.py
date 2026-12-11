@@ -3,14 +3,29 @@ from urllib.parse import urlparse
 
 import fastavro
 from dagster import Any, InputContext, MultiPartitionKey, OutputContext
-from dagster._utils.backoff import backoff
 from dagster_gcp.gcs import GCSPickleIOManager, PickledObjectGCSIOManager
 from dagster_shared.utils.cached_method import cached_method
 from google.api_core.exceptions import Forbidden, ServiceUnavailable, TooManyRequests
 from google.cloud.storage import Bucket
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential_jitter,
+)
 from upath import UPath
 
 from teamster.core.utils.classes import FiscalYear
+
+
+@retry(
+    retry=retry_if_exception_type((TooManyRequests, Forbidden, ServiceUnavailable)),
+    stop=stop_after_attempt(5),
+    wait=wait_exponential_jitter(initial=0.1, max=0.8, jitter=0.1),
+    reraise=True,
+)
+def _upload_from_filename(bucket: Bucket, path: UPath, filename: Any) -> None:
+    bucket.blob(blob_name=str(path)).upload_from_filename(filename=filename)
 
 
 class GCSUPathIOManager(PickledObjectGCSIOManager):
@@ -144,11 +159,7 @@ class AvroGCSIOManager(GCSUPathIOManager):
         if self.path_exists(path):
             context.log.warning(f"Existing GCS key: {path}")
 
-        backoff(
-            fn=bucket_obj.blob(blob_name=str(path)).upload_from_filename,
-            retry_on=(TooManyRequests, Forbidden, ServiceUnavailable),
-            kwargs={"filename": local_path},
-        )
+        _upload_from_filename(bucket=bucket_obj, path=path, filename=local_path)
 
 
 class FileGCSIOManager(GCSUPathIOManager):
@@ -162,11 +173,7 @@ class FileGCSIOManager(GCSUPathIOManager):
             context.log.warning(f"Removing existing GCS key: {path}")
             self.unlink(path)
 
-        backoff(
-            fn=bucket_obj.blob(blob_name=str(path)).upload_from_filename,
-            retry_on=(TooManyRequests, Forbidden, ServiceUnavailable),
-            kwargs={"filename": obj},
-        )
+        _upload_from_filename(bucket=bucket_obj, path=path, filename=obj)
 
 
 class GCSIOManager(GCSPickleIOManager):
