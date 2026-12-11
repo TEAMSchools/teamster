@@ -636,6 +636,8 @@ TWINS.update(
                 "percent_correct",
                 "is_replacement",
                 "enrollment_resolution",
+                "proficiency_level_change_since_first_period",
+                "proficiency_level_change_since_second_period",
             ]
         },
         ("student_assessments", "assessment_type"): ("dim_assessments", "type"),

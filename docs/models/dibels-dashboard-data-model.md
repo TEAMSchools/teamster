@@ -883,9 +883,17 @@ still gets a change, shown under the school of the later sitting.
 
 The 2 windows can be sat at different grades when a student is re-placed
 mid-year. The change still counts level steps, each against its own grade's cut
-points. No Cube member reads these columns yet; the growth labels that will map
-them are planned in
-[#6691](https://github.com/TEAMSchools/teamster/issues/6691).
+points.
+
+In Cube, `student_assessment_scores_view` carries both columns, plus a growth
+group over each: `proficiency_level_growth_since_first_period` and
+`proficiency_level_growth_since_second_period`. The groups are the workbook's:
+2+ Level Growth (2 or more), 1 Level Growth, No Change, and 1+ Negative Growth
+(below 0). A null change has no group; the workbook's Missing Assessment group
+comes from the expectation bridges. `dibels_benchmark_expectation` reads a level
+as the workbook's Composite Expectations: Exceeded (Above), Met (At) or Not Met
+(Below and Well Below). A composite level in one window is `proficiency_level`
+on the `overall` row, grouped by `administration_period`.
 
 ### Progress monitoring goes into the same marts
 

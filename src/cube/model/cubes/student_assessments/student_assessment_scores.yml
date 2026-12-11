@@ -132,7 +132,9 @@ cubes:
             equals "null" matches the literal string and returns zero rows.
             DIBELS rows with no verdict nearly all carry Tested Out here, not
             null. To find every row with no verdict, filter is_mastery with
-            notSet.
+            notSet. A DIBELS composite level in a window (BOY, MOY or EOY) is
+            this value on the overall row: filter response_type to overall and
+            group by administration_period.
 
       - name: performance_band_label_number
         description: >-
@@ -481,6 +483,120 @@ cubes:
           ai_context: >-
             The latest composite in the school year, not the one in force on the
             assessment date, so it can postdate the score it sits beside.
+
+      # Literacy Dashboard composite growth (#6691). The change columns come
+      # from dbt; the growth labels and the expectation labels are fixed
+      # mappings of one column each, so they live here, not in a mart.
+      - name: proficiency_level_change_since_first_period
+        description: >-
+          Levels the student moved on this measure since the year's first
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS rows in the MOY and EOY windows, against the
+          student's BOY sitting. Null on BOY rows, when the student has no BOY
+          sitting, and for every other source. The 2 sittings can be at
+          different grades; each level is against its own grade's cut points.
+        sql: proficiency_level_change_since_first_period
+        type: number
+        public: true
+        meta:
+          ai_context: >-
+            BOY to MOY is this value on MOY rows; BOY to EOY is this value on
+            EOY rows, so always filter administration_period to 1 window. For
+            the composite, filter response_type to overall. For growth groups,
+            use proficiency_level_growth_since_first_period.
+
+      - name: proficiency_level_change_since_second_period
+        description: >-
+          Levels the student moved on this measure since the year's second
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS EOY rows, against the student's MOY sitting.
+          Null on BOY and MOY rows, when the student has no MOY sitting, and for
+          every other source. The 2 sittings can be at different grades; each
+          level is against its own grade's cut points.
+        sql: proficiency_level_change_since_second_period
+        type: number
+        public: true
+        meta:
+          ai_context: >-
+            MOY to EOY growth. For the composite, filter response_type to
+            overall. For growth groups, use
+            proficiency_level_growth_since_second_period.
+
+      - name: proficiency_level_growth_since_first_period
+        description: >-
+          proficiency_level_change_since_first_period as a growth group: 2+
+          Level Growth (up 2 or more levels), 1 Level Growth, No Change, or 1+
+          Negative Growth (down 1 or more). Null wherever that change is null:
+          BOY rows, a student with no sitting in the first window, and every
+          source but DIBELS.
+        sql: >-
+          CASE
+            WHEN {CUBE}.proficiency_level_change_since_first_period >= 2
+              THEN '2+ Level Growth'
+            WHEN {CUBE}.proficiency_level_change_since_first_period = 1
+              THEN '1 Level Growth'
+            WHEN {CUBE}.proficiency_level_change_since_first_period = 0
+              THEN 'No Change'
+            WHEN {CUBE}.proficiency_level_change_since_first_period < 0
+              THEN '1+ Negative Growth'
+          END
+        type: string
+        public: true
+        meta:
+          ai_context: >-
+            The Literacy Dashboard's composite growth groups. Filter
+            administration_period to MOY for BOY to MOY, or to EOY for BOY to
+            EOY, filter response_type to overall for the composite, and count
+            with count_students. A student who missed either window has no group
+            here (a null group, or no row); the dashboard's Missing Assessment
+            group comes from student_assessment_expectations_view.
+
+      - name: proficiency_level_growth_since_second_period
+        description: >-
+          proficiency_level_change_since_second_period as a growth group: 2+
+          Level Growth (up 2 or more levels), 1 Level Growth, No Change, or 1+
+          Negative Growth (down 1 or more). Null wherever that change is null:
+          BOY and MOY rows, a student with no sitting in the second window, and
+          every source but DIBELS.
+        sql: >-
+          CASE
+            WHEN {CUBE}.proficiency_level_change_since_second_period >= 2
+              THEN '2+ Level Growth'
+            WHEN {CUBE}.proficiency_level_change_since_second_period = 1
+              THEN '1 Level Growth'
+            WHEN {CUBE}.proficiency_level_change_since_second_period = 0
+              THEN 'No Change'
+            WHEN {CUBE}.proficiency_level_change_since_second_period < 0
+              THEN '1+ Negative Growth'
+          END
+        type: string
+        public: true
+        meta:
+          ai_context: >-
+            The Literacy Dashboard's MOY to EOY growth groups. Filter
+            response_type to overall for the composite, and count with
+            count_students. A student who missed either window has no group here
+            (a null group, or no row); the dashboard's Missing Assessment group
+            comes from student_assessment_expectations_view.
+
+      - name: dibels_benchmark_expectation
+        description: >-
+          The DIBELS benchmark level read as an expectation: Exceeded (Above
+          Benchmark), Met (At Benchmark) or Not Met (Below or Well Below
+          Benchmark). Null on Tested Out rows and for every other source.
+        sql: >-
+          CASE {CUBE}.proficiency_level
+            WHEN 'Above Benchmark' THEN 'Exceeded'
+            WHEN 'At Benchmark' THEN 'Met'
+            WHEN 'Below Benchmark' THEN 'Not Met'
+            WHEN 'Well Below Benchmark' THEN 'Not Met'
+          END
+        type: string
+        public: true
+        meta:
+          ai_context: >-
+            The Literacy Dashboard's Composite Expectations: filter
+            response_type to overall and administration_period to 1 window.
 
     measures:
       # Three nested counts, widest first: assigned contains taken contains
