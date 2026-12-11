@@ -99,16 +99,16 @@ with
             studentsdcid,
 
             case
-                when graduation_pathway_math = 'M' and graduation_pathway_ela = 'M'
+                when is_graduation_iep_exempt_math and is_graduation_iep_exempt_ela
                 then 'Yes'
-                when graduation_pathway_math = 'M' and graduation_pathway_ela != 'M'
+                when is_graduation_iep_exempt_math
                 then 'Math only. No ELA match.'
-                when graduation_pathway_math != 'M' and graduation_pathway_ela = 'M'
+                when is_graduation_iep_exempt_ela
                 then 'ELA only. No Math match.'
             end as grad_iep_exempt_overall,
 
         from {{ ref("stg_powerschool__s_nj_stu_x") }}
-        where graduation_pathway_math = 'M' or graduation_pathway_ela = 'M'
+        where is_graduation_iep_exempt_math or is_graduation_iep_exempt_ela
     ),
 
     hs_honors_dated as (

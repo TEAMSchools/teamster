@@ -135,6 +135,7 @@ with
             se.student_section_enrollment_key,
             se.course_section_key,
             se.student_enrollment_key,
+            ccr.ccr_course_source as ccr_section_source,
 
             if(
                 sr.employee_number is not null,
@@ -143,7 +144,6 @@ with
             ) as lead_teacher_staff_key,
 
             ccr.cc_dcid is not null as is_ccr_roster_section,
-            ccr.ccr_course_source as ccr_section_source,
 
             row_number() over (
                 partition by
@@ -194,6 +194,7 @@ with
             {{ ref("int_students__ccr_schedule") }} as ccr
             on se.cc_dcid = ccr.cc_dcid
             and se._dbt_source_project = ccr._dbt_source_project
+            and se.academic_year = ccr.academic_year
     )
 
 select

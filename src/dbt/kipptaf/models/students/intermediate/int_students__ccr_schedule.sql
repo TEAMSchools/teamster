@@ -13,7 +13,7 @@ with
             teacher_lastfirst,
 
             if(
-                courses_credittype = 'HR',
+                courses_credittype = 'HR' or is_homeroom,
                 sections_section_number,
                 sections_external_expression
             ) as schedule_section,
