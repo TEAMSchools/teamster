@@ -833,8 +833,9 @@ _PM rounds in the marts_ below.
 | `dim_assessment_goals`                             | PM round, measure, school and grade (DIBELS PM rows)                            | The internal method's word goals for the round                                          |
 
 DIBELS rows on the bridges are the ones whose administration's assessment has
-`type = 'dibels'` in `dim_assessments`. A window lands on one bridge or the
-other, never both. The section is the one
+`type = 'dibels'` in `dim_assessments`. Benchmark rows are the DIBELS rows whose
+administration has `test_type = 'Benchmark'`; the rest are PM rows. A window
+lands on one bridge or the other, never both. The section is the one
 `int_assessments__resolved_section_enrollments` picks, the same section the
 scores fact and the dashboard's teacher use.
 
@@ -859,8 +860,9 @@ the region goal, until the goals sheet names the school by its abbreviation.
 
 ### Counting Tested, Round Incomplete and Not Tested from the marts
 
-1. Take the DIBELS rows of both bridges. Each is one student owing one Benchmark
-   window.
+1. Take the DIBELS Benchmark rows of both bridges (administration `test_type`
+   `Benchmark`). Each is one student owing one Benchmark window. Without the
+   `test_type` filter the count takes in PM rows too.
 2. For an enrollment-scoped row, take the student's score rows from
    `fct_assessment_scores_enrollment_scoped` on `assessment_administration_key`
    and `student_section_enrollment_key`. A bridge row with a null

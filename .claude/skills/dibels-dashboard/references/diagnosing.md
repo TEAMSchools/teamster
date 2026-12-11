@@ -651,8 +651,11 @@ Measured on a dev build, 2026-12-03, all years and regions. Rerun it after any
 change to the bridges, the resolver or the Benchmark intermediate, and explain
 any change in these numbers before reporting.
 
-- Every dashboard Benchmark student-window matches exactly 1 DIBELS row on one
-  of the two bridges, at the same grade, with no duplicate keys.
+- Every dashboard Benchmark student-window matches exactly 1 DIBELS Benchmark
+  row (administration `test_type = 'Benchmark'`) on one of the two bridges, at
+  the same grade, with no duplicate keys. Since 2026-12-11 the enrollment bridge
+  also holds PM rows, so a check that filters only on the DIBELS assessment
+  counts them too.
 - Fewer than 10 student-windows are on the bridges only: AY2026 Miami MOY and
   EOY, grades 6 and 8, at 1 school. Those students have no Reading row in
   `int_extracts__student_enrollments_subjects`, so the dashboard's inner join
