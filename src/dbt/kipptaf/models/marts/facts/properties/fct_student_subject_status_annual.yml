@@ -1,11 +1,11 @@
 models:
-  - name: fct_student_subjects_annual
+  - name: fct_student_subject_status_annual
     description: >-
       A student's school-year status in ELA and math, as the DDI Suite filters
       read it. One row per student, academic year and discipline (ELA, Math),
       for every student enrolled that year. Holds the latest DIBELS composite
-      level (ELA only), last school year's state test proficiency and the
-      Florida FAST Low 25 flag.
+      level (ELA only), last school year's state test proficiency, the Florida
+      FAST Low 25 flag and the New Jersey graduation IEP exemption.
     config:
       materialized: table
       meta:
@@ -71,17 +71,33 @@ models:
           meta:
             contains_pii: true
             source_column: int_assessments__fast_previous_year.fldoe_dynamic_percentile_rank
+      - name: is_graduation_iep_exempt
+        data_type: boolean
+        description: >-
+          TRUE when the student's IEP sets the Dynamic Learning Maps (DLM)
+          alternate assessment as the way to meet New Jersey's graduation
+          assessment requirement in this discipline. Filled for the current
+          academic year only; the source keeps no history, so past years are
+          null, not FALSE. Null for Miami, where New Jersey graduation pathways
+          do not apply.
+        config:
+          meta:
+            contains_pii: true
+            source_column:
+              int_students__student_enrollments.is_graduation_iep_exempt_ela /
+              _math
 
 unit_tests:
-  - name: test_fct_student_subjects_annual_by_discipline
+  - name: test_fct_student_subject_status_annual_by_discipline
     description: >-
       Gives each student 1 ELA and 1 Math row from the primary stint. A Miami
       student's state score matches on the Florida Education Identifier and an
       NJ student's on the state student number. DIBELS reaches only the ELA row
       and only from the stint's region, a missing state score reads No Test, the
-      Low 25 flag turns on below the 25.5th percentile, and a second stint or a
-      graduate placeholder adds no rows.
-    model: fct_student_subjects_annual
+      Low 25 flag turns on below the 25.5th percentile, the graduation IEP
+      exemption reaches each discipline's row from its own subject, and a second
+      stint or a graduate placeholder adds no rows.
+    model: fct_student_subject_status_annual
     given:
       - input: ref("int_students__student_enrollments")
         format: sql
@@ -93,13 +109,15 @@ unit_tests:
               'NJ7' as state_studentnumber,
               'S7' as fleid,
               1 as rn_year,
-              5 as grade_level
+              5 as grade_level,
+              cast(null as boolean) as is_graduation_iep_exempt_ela,
+              cast(null as boolean) as is_graduation_iep_exempt_math
           union all
-          select 7, 2025, 'kippmiami', 'NJ7', 'S7', 2, 5
+          select 7, 2025, 'kippmiami', 'NJ7', 'S7', 2, 5, null, null
           union all
-          select 8, 2025, 'kippnewark', 'NJ8', null, 1, 6
+          select 8, 2025, 'kippnewark', 'NJ8', null, 1, 6, true, false
           union all
-          select 9, 2025, 'kippnewark', 'NJ9', null, 1, 99
+          select 9, 2025, 'kippnewark', 'NJ9', null, 1, 99, true, true
       - input: ref("int_assessments__state_scores")
         format: sql
         rows: |
@@ -144,15 +162,19 @@ unit_tests:
           latest_dibels_composite_level: At Benchmark
           prior_year_state_test_proficiency: Level 3
           is_prior_year_low_25: false
+          is_graduation_iep_exempt: null
         - discipline: Math
           latest_dibels_composite_level: null
           prior_year_state_test_proficiency: No Test
           is_prior_year_low_25: true
+          is_graduation_iep_exempt: null
         - discipline: ELA
           latest_dibels_composite_level: null
           prior_year_state_test_proficiency: Level 4
           is_prior_year_low_25: false
+          is_graduation_iep_exempt: true
         - discipline: Math
           latest_dibels_composite_level: null
           prior_year_state_test_proficiency: No Test
           is_prior_year_low_25: false
+          is_graduation_iep_exempt: false

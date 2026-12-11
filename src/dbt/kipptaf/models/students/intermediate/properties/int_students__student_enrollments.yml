@@ -999,3 +999,27 @@ models:
           Projected graduation year from the Salesforce contact's actual or
           expected high school graduation date, using a July academic-year
           cutoff.
+      - name: is_graduation_iep_exempt_ela
+        data_type: boolean
+        description:
+          True when the student's IEP sets the Dynamic Learning Maps (DLM)
+          alternate assessment as the way to meet New Jersey's ELA graduation
+          assessment requirement. Current academic year only — the source keeps
+          no history, so past years are null. Null for Miami and for NJ students
+          with no NJ state extension record.
+        config:
+          meta:
+            contains_pii: true
+            source_column: stg_powerschool__s_nj_stu_x.is_graduation_iep_exempt_ela
+      - name: is_graduation_iep_exempt_math
+        data_type: boolean
+        description:
+          True when the student's IEP sets the Dynamic Learning Maps (DLM)
+          alternate assessment as the way to meet New Jersey's math graduation
+          assessment requirement. Current academic year only — the source keeps
+          no history, so past years are null. Null for Miami and for NJ students
+          with no NJ state extension record.
+        config:
+          meta:
+            contains_pii: true
+            source_column: stg_powerschool__s_nj_stu_x.is_graduation_iep_exempt_math

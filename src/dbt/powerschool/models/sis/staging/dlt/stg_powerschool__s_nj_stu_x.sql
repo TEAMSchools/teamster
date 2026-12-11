@@ -435,4 +435,8 @@ select
     cast(sid_excludeenrollment as int) as sid_excludeenrollment,
 
     if(pid_504_tf = 1, true, false) as is_504,
+
+    -- pathway code M: the IEP sets DLM alternate assessment as the route
+    coalesce(graduation_pathway_ela = 'M', false) as is_graduation_iep_exempt_ela,
+    coalesce(graduation_pathway_math = 'M', false) as is_graduation_iep_exempt_math,
 from {{ source("powerschool_dlt", "s_nj_stu_x") }}

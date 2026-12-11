@@ -540,7 +540,7 @@ DDI_SUITE_VIEW_MEMBERS = [
 ]
 
 # Each subject-picked flag on the scores cube: the column it reads from the ELA
-# and math role cubes of fct_student_subjects_annual.
+# and math role cubes of fct_student_subject_status_annual.
 DDI_SUITE_SUBJECT_FLAGS = {
     "is_low_25": "is_prior_year_low_25",
     "state_test_proficiency": "prior_year_state_test_proficiency",
@@ -572,7 +572,10 @@ def test_subject_role_cubes_join_on_their_discipline() -> None:
         sql = _norm(joins[name]["sql"])
         assert f"{{{name}.discipline}} = '{disc}'" in sql
         assert joins[name]["relationship"] == "many_to_one"
-        assert cubes[name]["sql_table"] == "kipptaf_marts.fct_student_subjects_annual"
+        assert (
+            cubes[name]["sql_table"]
+            == "kipptaf_marts.fct_student_subject_status_annual"
+        )
 
 
 def test_dibels_composite_reads_the_ela_role_cube() -> None:
@@ -693,7 +696,10 @@ TWINS.update(
             ]
         },
         **{
-            (f"student_subjects_annual_{role}", c): ("fct_student_subjects_annual", c)
+            (f"student_subjects_annual_{role}", c): (
+                "fct_student_subject_status_annual",
+                c,
+            )
             for role in ("ela", "math")
             for c in [
                 "student_subject_annual_key",
@@ -705,7 +711,7 @@ TWINS.update(
             ]
         },
         ("student_subjects_annual_ela", "latest_dibels_composite_level"): (
-            "fct_student_subjects_annual",
+            "fct_student_subject_status_annual",
             "latest_dibels_composite_level",
         ),
         ("courses", "is_foundations"): ("dim_courses", "is_foundations"),
