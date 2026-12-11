@@ -1,3 +1,4 @@
+import builtins
 import time
 
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
@@ -39,7 +40,7 @@ class KnowBe4Resource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(5),
-        wait=wait_exponential_jitter(initial=10, max=60),
+        wait=wait_exponential_jitter(multiplier=10, max=60),
         retry=retry_if_exception_type((RequestsConnectionError, Timeout, HTTPError)),
     )
     def _request(
@@ -74,7 +75,7 @@ class KnowBe4Resource(ConfigurableResource):
     def get(self, resource: str, id: int | None = None, **kwargs) -> Response:
         return self._request(method="GET", resource=resource, id=id, **kwargs)
 
-    def list(self, resource: str, **kwargs) -> list[dict]:
+    def list(self, resource: str, **kwargs) -> builtins.list[dict]:
         params = {"per_page": self.page_size} | kwargs.get("params", {})
 
         all_data = []

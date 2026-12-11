@@ -16,7 +16,7 @@ from google.api_core.exceptions import GoogleAPIError
 
 from . import checkpoints, coverage, latest, reconcile, report, saved, tableau
 from .bq import CostCapError, Warehouse, job_failure, permanent_failure
-from .config import Comparison, ViewConfig
+from .config import Comparison, ViewConfig, skip_line
 from .cube_client import Cube, network_schools
 from .moment import (
     WINDOW,
@@ -48,6 +48,7 @@ from .pipeline import (
     expanded_fingerprints,
     grouped_dims,
     inline_unmatched,
+    measure_fingerprint,
     reconcile_args,
     row_pairs,
     row_query,
@@ -92,6 +93,15 @@ def _skip_keys(skips: Iterable[Skip]) -> list[tuple[str, str]]:
         (s.comparison, _UTC_TIME.sub("<time>", _JOB_ID.sub("job ?", s.why)))
         for s in skips
     ]
+
+
+def _served(cube_host: str, cube_source: dict | None) -> tuple[str, str]:
+    """What a run was checked against, as verdicts read it: the tree of a
+    local server of main's src/cube, else the host. A local server's port and
+    main's commit change on every run without changing the model served."""
+    if cube_source:
+        return ("tree", cube_source["tree"])
+    return ("host", cube_host)
 
 
 def _say_skips(skips: list[Skip]) -> None:
@@ -272,6 +282,7 @@ class _Plan:
 
     comparison: Comparison
     fingerprints: dict[str, str]
+    measure: str
     cuts: list[_CutPlan]
     rows: RowSides | None
     # The save script's rows as 1 query (`inline_unmatched`), to price it.
@@ -324,6 +335,7 @@ def _plan_one(
     ex = Expand(cfg, cube, schools, wh)
     cube_sql, at = ex.cube_sql, ex.at
     fingerprints = expanded_fingerprints(cfg, comparison, ex, build)
+    measure = measure_fingerprint(cfg, comparison, ex)
     cube_tables: set[str] = set()
     live: set[str] = set()
     cuts: list[_CutPlan] = []
@@ -350,7 +362,7 @@ def _plan_one(
     rows, unmatched_sql, students_sql = None, None, None
     shared: list[str] = []
     if comparison.rows is not None:
-        cube_at = at(cube_sql(row_query(cfg.view, comparison), rows=True), build.end)
+        cube_at = at(cube_sql(row_query(cfg.view, comparison)), build.end)
         dash_at = at(dashboard_rows_sql(cfg, comparison), build.start)
         cube_tables |= cube_at.tables
         live |= cube_at.live | dash_at.live
@@ -380,6 +392,7 @@ def _plan_one(
     return _Plan(
         comparison=comparison,
         fingerprints=fingerprints,
+        measure=measure,
         cuts=cuts,
         rows=rows,
         unmatched_sql=unmatched_sql,
@@ -422,8 +435,8 @@ def _execute(
     """Run a plan's queries; return its comparison's slice of the run.
 
     The rows are reconciled in one job that also saves the unmatched ones to
-    the scratch dataset (`save_script`), labelled with the view, the moment,
-    the comparison and its `checkpoint_fingerprint`.
+    the scratch dataset (`save_script`), labelled with the validation file, the
+    moment, the comparison and its `checkpoint_fingerprint`.
 
     Args:
         prices: Each of `plan.queries()`'s dry-run prices, in its order; a
@@ -435,6 +448,7 @@ def _execute(
         cube_tables=set(plan.cube_tables), live=set(plan.live), moved=dict(plan.moved)
     )
     sides.fingerprints[comparison.id] = plan.fingerprints
+    sides.measures[comparison.id] = plan.measure
     price = iter(prices)
     for cut, step in zip(comparison_cuts(comparison), plan.cuts, strict=True):
         sides.cell_sql.setdefault(comparison.id, {})[step.label] = [
@@ -463,9 +477,9 @@ def _execute(
                 cfg,
                 comparison,
                 plan.rows,
-                saved.table_sql(saved.table_id(cfg.view, build, comparison.id)),
+                saved.table_sql(saved.table_id(cfg.key, build, comparison.id)),
                 saved.labels(
-                    cfg.view,
+                    cfg.key,
                     build,
                     comparison.id,
                     checkpoint_fingerprint(comparison, plan.fingerprints),
@@ -714,7 +728,7 @@ def _run_folder(
         build = pick_moment(
             fact_builds(wh, cfg.fact, since=now - WINDOW), now, requested, cfg.fact
         )
-        folder = report.run_dir(cache_root, cfg.view, build)
+        folder = report.run_dir(cache_root, cfg.key, build)
         there = checkpoints.unfinished(folder)
         if restart or there is None or there.fact != cfg.fact:
             checkpoints.clear(folder, keep_spend_of=None if restart else cfg.fact)
@@ -722,7 +736,7 @@ def _run_folder(
             resuming(there, build)
         return folder, build
 
-    unfinished = checkpoints.find_unfinished(cache_root, cfg.view, cfg.fact)
+    unfinished = checkpoints.find_unfinished(cache_root, cfg.key, cfg.fact)
     if unfinished is not None and restart:
         checkpoints.clear(unfinished.folder)
         unfinished = None
@@ -755,7 +769,7 @@ def _run_folder(
     build = pick_moment(
         fact_builds(wh, cfg.fact, since=now - WINDOW), now, None, cfg.fact
     )
-    folder = report.run_dir(cache_root, cfg.view, build)
+    folder = report.run_dir(cache_root, cfg.key, build)
     checkpoints.clear(folder, keep_spend_of=None if restart else cfg.fact)
     return folder, build
 
@@ -781,6 +795,7 @@ def compare(
     cache_root: Path,
     tbl: tableau.Tableau,
     cube_host: str = "",
+    cube_source: dict | None = None,
     resume: bool = False,
     restart: bool = False,
     clock: Callable[[], datetime] = utcnow,
@@ -837,7 +852,7 @@ def compare(
         raise Refusal("`--comparison` and `--all` pick the comparisons; pass one")
     comparisons = [c for c in cfg.comparisons if c.confirmed]
     for skipped in (c for c in cfg.comparisons if not c.confirmed):
-        print(f"Skipping comparison {skipped.id!r}: not confirmed.")
+        print(skip_line(skipped))
     if not comparisons:
         raise Refusal(f"{cfg.view}: no confirmed comparison to run")
     if only and (unknown := sorted(set(only) - {c.id for c in comparisons})):
@@ -858,7 +873,7 @@ def compare(
                 f"{comparison.rebuild_check.matched_at}."
             )
 
-    results_dir = latest.folder(cache_root / cfg.view, cfg.fact)
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
 
     def compose(**kwargs) -> RunResult:
         return compose_run(
@@ -867,6 +882,7 @@ def compare(
             results_dir,
             cube=cube,
             cube_host=cube_host,
+            cube_source=cube_source,
             totals=_say_caveats(comparisons, skips),
             cache_root=cache_root,
             **kwargs,
@@ -936,12 +952,22 @@ def compare(
                     "Composing run.json again to record the comparisons skipped. "
                     "Nothing is compared."
                 )
+            elif _served(
+                (last or {}).get("cube_host", ""), (last or {}).get("cube_source")
+            ) != _served(cube_host, cube_source):
+                # `stale_comparisons` just checked every result against this
+                # Cube; without this, a run of an older tree of main's
+                # src/cube keeps refusing its verdicts.
+                print(
+                    "Composing run.json again to record the Cube it was checked "
+                    "against. Nothing is compared."
+                )
             else:
                 _say_caveats(comparisons, skips)
                 print(OTHERS_CURRENT if skips else ALL_CURRENT)
                 return None
             newest = max((r.moment for r in results.values()), key=lambda m: m.end)
-            folder = report.run_dir(cache_root, cfg.view, newest)
+            folder = report.run_dir(cache_root, cfg.key, newest)
             return compose(
                 build=newest,
                 folder=folder,

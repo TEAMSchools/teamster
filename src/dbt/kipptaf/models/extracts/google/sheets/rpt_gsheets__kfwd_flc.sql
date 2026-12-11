@@ -180,7 +180,7 @@ from {{ ref("int_extracts__student_enrollments") }} as co
 left join
     {{ ref("int_kippadb__roster") }} as kt on co.student_number = kt.student_number
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as ce
+    {{ ref("int_students__course_enrollments") }} as ce
     on co.student_number = ce.students_student_number
     and co.academic_year = ce.cc_academic_year
     and ce.courses_course_name like 'College and Career%'

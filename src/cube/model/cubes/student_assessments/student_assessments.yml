@@ -12,6 +12,8 @@ cubes:
         sql: assessment_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: title
         description: >-
@@ -21,6 +23,8 @@ cubes:
         sql: title
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: academic_subject
         description: >-
@@ -40,6 +44,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Check this member's values for the source before filtering; a wrong
             label returns zero rows with no error. Which labels count as 'math'
@@ -62,6 +67,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Use this member to select a source. To select a kind of source,
             filter assessment_family instead: a school can move from illuminate
@@ -74,11 +80,17 @@ cubes:
 
       - name: category
         description: >-
-          Assessment category by format/content (e.g., CMA, CGI, NJSLA, FAST,
-          SAT).
+          What kind of assessment this is; the meaning depends on the source.
+          For internal assessments, the assessment format (for example CMA -
+          End-of-Module or CGI Quiz). For state tests, i-Ready, STAR and DIBELS,
+          the subject discipline (ELA, Math, Science or Civics), with Algebra I,
+          Algebra II and Geometry counted as Math. For college tests, the test
+          (SAT, ACT, PSAT 10, PSAT 8/9 or PSAT NMSQT). For AP exams, AP.
         sql: category
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: module_code
         description: >-
@@ -94,6 +106,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Not a subject filter on its own for Illuminate or Focus Assessments,
             where one code spans every subject in its round. Always pair it with
@@ -115,6 +128,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             pct_proficient_formative covers only QA, MQQ and CRQ.
 
@@ -128,6 +142,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             For a vendor diagnostic (i-Ready, DIBELS, STAR) or an NJSLA
             end-of-course test, filter grade_level instead; this member returns
@@ -142,6 +157,8 @@ cubes:
         sql: scope
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       # student_assessment_scores.bucket reads it to pick the ELA or math
       # bucket. The mapping lives in dbt because academic_subject is an open
@@ -163,6 +180,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Filter bucket_subject to split bucket counts or mastery by ELA and
             math.
@@ -176,6 +194,7 @@ cubes:
         type: boolean
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Filter assessment_family instead to select any kind of source,
             internal included: assessment_family = internal returns exactly the
@@ -194,6 +213,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Use this member to select a kind of source, such as
             vendor_diagnostic for the i-Ready, DIBELS and STAR diagnostics

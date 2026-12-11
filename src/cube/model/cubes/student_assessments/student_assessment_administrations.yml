@@ -21,12 +21,50 @@ cubes:
         sql: assessment_administration_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       # FK to student_assessments — descriptors come from that cube, not here.
       - name: assessment_key
         description: FK to student_assessments (canonical-representative row).
         sql: assessment_key
         type: string
+        meta:
+          contains_pii: false
+
+      - name: academic_year
+        description: >-
+          Academic year of the administration, as the calendar year it starts
+          (2025 for 2025-26), for every source.
+        sql: academic_year
+        type: number
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: window_start_date
+        description: >-
+          First day of the administration's testing window in its region. DIBELS
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
+        sql: CAST({CUBE}.window_start_date AS TIMESTAMP)
+        type: time
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: window_end_date
+        description: >-
+          Last day of the administration's testing window in its region. DIBELS
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
+        sql: CAST({CUBE}.window_end_date AS TIMESTAMP)
+        type: time
+        public: true
+        meta:
+          contains_pii: false
 
       - name: administration_period
         description: >-
@@ -43,6 +81,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Only meaningful with assessment_type scoped. A BOY/MOY/EOY filter
             drops Outside Round, so say which windows you used. For "the most
@@ -55,11 +94,14 @@ cubes:
 
       - name: test_type
         description: >-
-          Official vs Practice for college-entrance administrations. Null for
-          Illuminate, Focus Assessments, state, and AP.
+          Kind of administration. Official or Practice for college-entrance
+          assessments; Benchmark or Progress Monitoring for DIBELS. Null for
+          every other source.
         sql: test_type
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: source_assessment_id
         description: >-
@@ -71,6 +113,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             "How many times was this assessed" is a distinct count of this, not
             a row count; count_assessments is that count. Filter assessment_type

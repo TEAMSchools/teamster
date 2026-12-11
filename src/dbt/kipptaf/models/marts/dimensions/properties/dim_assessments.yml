@@ -46,6 +46,9 @@ models:
             warn_unenforced: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: false
 
       # Set as a literal in each union branch, so a new source branch must
       # name its family.
@@ -62,6 +65,9 @@ models:
           - accepted_values:
               arguments:
                 values: [internal, vendor_diagnostic, state, college, ap]
+        config:
+          meta:
+            contains_pii: false
 
       # NJ and FL state types stay separate so historical state assessments do
       # not collide on shared module_codes (for example ELA05).
@@ -78,6 +84,9 @@ models:
           list. From spring 2026, NJSLA and NJGPA are computer-adaptive, and no
           field separates adaptive from fixed-form scores. NJSLA Science did not
           change.
+        config:
+          meta:
+            contains_pii: false
 
       - name: title
         data_type: string
@@ -85,6 +94,9 @@ models:
           Display name of the assessment (Ed-Fi
           edFi_assessment.assessmentTitle). For state tests, the test name, such
           as NJSLA, NJSLA Science, NJGPA, FAST or EOC.
+        config:
+          meta:
+            contains_pii: false
 
       # Ed-Fi academic_subject_descriptor.
       - name: academic_subject
@@ -102,13 +114,22 @@ models:
           Reading, English, Science, and score names such as Combined and
           Composite. AP: the course name (for example Biology, Calculus BC).
           Distinct from the course's discipline.
+        config:
+          meta:
+            contains_pii: false
 
       - name: category
         data_type: string
         description: >-
-          Assessment category based on format and content (Ed-Fi
-          assessment_category_descriptor). Examples: CMA, CGI for internal;
-          NJSLA, FAST for state; SAT, ACT for college.
+          What kind of assessment this is; the meaning depends on the source.
+          For internal assessments, the assessment format (for example CMA -
+          End-of-Module or CGI Quiz). For state tests, i-Ready, STAR and DIBELS,
+          the subject discipline (ELA, Math, Science or Civics), with Algebra I,
+          Algebra II and Geometry counted as Math. For college tests, the test
+          (SAT, ACT, PSAT 10, PSAT 8/9 or PSAT NMSQT). For AP exams, AP.
+        config:
+          meta:
+            contains_pii: false
 
       - name: module_code
         data_type: string
@@ -121,6 +142,9 @@ models:
           ALG01; ELAGP and MATGP for NJGPA). i-Ready and STAR: the subject.
           DIBELS: Composite. College: the test and score (for example sat_math,
           act_composite, psat10_ebrw). AP: the College Board exam number.
+        config:
+          meta:
+            contains_pii: false
 
       - name: module_type
         data_type: string
@@ -132,6 +156,9 @@ models:
           Process Piece), BL, and older types. Illuminate and Focus Assessments
           share the codes. Null for an untagged assessment and for every other
           source.
+        config:
+          meta:
+            contains_pii: false
 
       - name: grade_level_tested
         data_type: int64
@@ -140,6 +167,9 @@ models:
           Assessments and state tests only; null for every other source, for the
           NJSLA end-of-course tests (Algebra I, Geometry, Algebra II), and for a
           small share of Illuminate and Focus Assessments tests.
+        config:
+          meta:
+            contains_pii: false
 
       - name: is_internal_assessment
         data_type: boolean
@@ -147,6 +177,9 @@ models:
           TRUE for the KIPP-authored interims, Illuminate and Focus Assessments;
           FALSE for every other source, including the i-Ready, DIBELS and STAR
           diagnostics KIPP administers itself.
+        config:
+          meta:
+            contains_pii: false
 
       - name: scope
         data_type: string
@@ -154,6 +187,9 @@ models:
           Determines how scores link to students: enrollment (scores are tied to
           a section enrollment) or student (scores follow the student with no
           enrollment context, e.g., SAT, ACT, AP).
+        config:
+          meta:
+            contains_pii: false
 
       - name: combined_academic_subject
         data_type: string
@@ -161,6 +197,9 @@ models:
           Cross-test-family normalized bucket for comparing scores across SAT
           and ACT (e.g., EBRW and Reading combine into EBRW/Reading). Populated
           for college-entrance assessments; null for every other source.
+        config:
+          meta:
+            contains_pii: false
 
       - name: aligned_academic_subject
         data_type: string
@@ -169,6 +208,9 @@ models:
           comparison (e.g., SAT EBRW and PSAT EBRW both align to EBRW). Ed-Fi
           academic_subject_descriptor alignment. Populated for college-entrance
           assessments; null for every other source.
+        config:
+          meta:
+            contains_pii: false
 
       - name: credit_category
         data_type: string
@@ -176,6 +218,9 @@ models:
           Ed-Fi credit_category_descriptor capturing graduation-requirement
           categorization (e.g., ENG, MATH, SCI). Populated for college-entrance
           assessments; null for every other source.
+        config:
+          meta:
+            contains_pii: false
 
       - name: source_assessment_id
         data_type: int64
@@ -186,16 +231,22 @@ models:
           together with type. Used as a discriminator in `assessment_key` so
           distinct internal assessments hash to different keys even when their
           other natural-key columns coincide.
+        config:
+          meta:
+            contains_pii: false
 
       - name: test_type
         data_type: string
         description: >-
           `'Official'` for college-entrance assessments delivered by the test
           vendor (SAT, ACT, PSAT). `'Practice'` for mock administrations of the
-          same assessments delivered through Illuminate. Null for Illuminate,
-          Focus Assessments, state, and AP rows. Discriminator in
-          `assessment_key` so Official and Practice sittings of the same test
-          family don't collide.
+          same assessments delivered through Illuminate. `'Benchmark'` or
+          `'Progress Monitoring'` for DIBELS. Null for every other source.
+          Discriminator in `assessment_key` so Official and Practice sittings of
+          the same test family don't collide.
+        config:
+          meta:
+            contains_pii: false
 
       - name: bucket_subject
         data_type: string
@@ -211,6 +262,9 @@ models:
           Official college scores from their credit category (ENG or MATH);
           Practice college scores from their subject (EBRW, English and Reading,
           or Math).
+        config:
+          meta:
+            contains_pii: false
 
 unit_tests:
   - name: test_bucket_subject_by_family
@@ -252,7 +306,7 @@ unit_tests:
             overall_scale_score: 520
       - input: ref("stg_renlearn__star")
         rows: []
-      - input: ref("int_amplify__all_assessments")
+      - input: ref("int_assessments__dibels_all_assessments")
         rows: []
       - input: ref("int_assessments__college_assessment")
         rows:
@@ -302,3 +356,7 @@ unit_tests:
           test_type: Practice
           academic_subject: Combined
           bucket_subject: null
+        - type: dibels
+          test_type: Progress Monitoring
+          academic_subject: Reading
+          bucket_subject: Reading

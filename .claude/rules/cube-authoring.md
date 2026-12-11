@@ -97,6 +97,17 @@ and diagnostics are in the `cube-ops` skill.
   around the partitioning column does NOT block pruning. Keep the `dates_*`
   members for grouping and for academic-year / month / week-of questions, where
   they are the only path.
+- **Every dimension and measure carries `meta.contains_pii`.** After adding a
+  dimension or a mart column, run
+  `uv run --with ruamel.yaml scripts/sync_cube_descriptions.py [--check]`
+  (`--check` reports drift without writing) to write it. A view override serves
+  it as `containsPii`. A `string`, `time`, or `boolean` measure, or an
+  expression that reads no column, needs a hand `contains_pii` with a one-line
+  YAML comment saying why; the sync does not write it. An expression dimension
+  or `min`/`max` measure takes `true` from anything it reads that is `true`; a
+  hand `true` on one stands even when everything it reads is `false`, so set it
+  when a combination of non-PII columns identifies a person. A member defined on
+  an `extends:` cube takes its tag from the parent's mart.
 - **Hidden helper measures** prefix with `_` and set `public: false` (see
   `_count_tier_1_2` on `student_attendance_enrollment_periods`).
 - **`description:` says what a member is; `meta.ai_context:` says how to use
@@ -115,9 +126,9 @@ and diagnostics are in the `cube-ops` skill.
   difference. Many older members are not twinned yet; leave them until you edit
   them. Edit both sides together, run `npm ci` in `src/cube` once, then run
   `uv run pytest tests/cube/` and check that nothing skipped: without
-  `node_modules` the compile test skips silently. CI does not run these tests,
-  so a drifted twin merges unless you do. dbt-only engineering notes (lineage,
-  hash roles) go in YAML comments beside the dbt column.
+  `node_modules` the compile test skips silently. The `cube-model-check`
+  workflow runs `test_cube_schema.py` on PRs. dbt-only engineering notes
+  (lineage, hash roles) go in YAML comments beside the dbt column.
 - **Where a new fact goes.** Work down the list and stop at the first match: (1)
   a point-in-time number: delete it or say it qualitatively; (2) process or
   unratified policy: the project-knowledge markdown, and Cube may say only that
@@ -290,10 +301,14 @@ views have no PII split — the `student` group sees every field.
 
 Default-deny, HR-derived, group-driven. Read [`cube.js`](cube.js) and
 [`access.js`](access.js) before modifying. All pure access helpers live in
-`access.js` (unit-tested); `cube.js` owns BigQuery reads, caching, and the two
-auth hooks. RLS itself lives entirely in per-view `access_policy` (see View
-access policies above). `cube.js` exports exactly `driverFactory`,
-`contextToGroups`, `checkAuth`, `checkSqlAuth`, and `canSwitchSqlUser`.
+`access.js` (unit-tested). `identity.js` owns the identity read and takes the
+access-table dataset as an argument; `cube.js` owns the BigQuery client,
+caching, and the two auth hooks, and always passes `kipptaf_marts`. Never make
+that dataset configurable at runtime: `zz_` dev copies are developer-writable,
+so a redirect would let anyone grant themselves access. RLS itself lives
+entirely in per-view `access_policy` (see View access policies above). `cube.js`
+exports exactly `driverFactory`, `contextToGroups`, `checkAuth`, `checkSqlAuth`,
+and `canSwitchSqlUser`.
 
 - **`resolveAccess(email)`** is the shared identity-resolution function, called
   from both auth hooks below (not from `contextToGroups`). It reads one row from
@@ -313,7 +328,7 @@ access policies above). `cube.js` exports exactly `driverFactory`,
   `jwt.verify` throws → Cube rejects the request with a 403; no `Authorization`
   header is a 401. **It runs in developer mode too**, so the local REST
   Playground resolves a pasted `{"email": ...}`; do not assume
-  `NODE_ENV=production` is needed. `jwt.verify` also enforces `maxAge: "12h"`
+  `CUBEJS_DEV_MODE=false` is needed. `jwt.verify` also enforces `maxAge: "12h"`
   derived from `iat`, which rejects a stale cached Playground token and any
   token with no `iat` at all. Cube Cloud's `iss: "cubecloud"` context never
   reaches `jwt.verify` — it bypasses `checkAuth` entirely and is handled in
@@ -325,8 +340,8 @@ access policies above). `cube.js` exports exactly `driverFactory`,
   `{ password: process.env.CUBEJS_SQL_PASSWORD, securityContext }` — Cube
   validates the presented password against the RETURNED one, so returning `null`
   rejects every connection. Identity is resolved from the connecting `user` (or
-  `CUBE_SQL_DEV_EMAIL` outside prod); the presented `password` is not compared
-  and is absent entirely on `SET USER` re-auth flows.
+  `CUBE_SQL_DEV_EMAIL` when `CUBEJS_DEV_MODE=true`); the presented `password` is
+  not compared and is absent entirely on `SET USER` re-auth flows.
 - **`contextToGroups` owns the Cube Cloud path.** Cube Cloud bypasses
   `checkAuth` and injects
   `{ cubeCloud: { username, groups, roles, userAttributes, meta, userCredentials }, iss: "cubecloud", exp }`
@@ -423,20 +438,24 @@ daily view's ADA, so it must not reuse the name.
 
 **Point-in-time enrollment headcount is a pinned date on
 `student_attendance_enrollment_daily_view`.** The fact carries a row for every
-enrolled calendar day, break days included, so any date resolves — no anchor
-flag, and none available. Pin `attendance_date`, not `dates_date_day` (see the
+enrolled calendar day, break days included, and for the days after exit until
+the student's next stint in the region, so any date resolves — no anchor flag,
+and none available. `count_students` filters `is_enrolled`; a new student count
+on this cube must too. Pin `attendance_date`, not `dates_date_day` (see the
 partition-pruning rule above).
 
 **Nested-aggregate and rank multi-stage measures are viable on both attendance
-facts, the daily one included:** `add_group_by` (a per-school ratio summed or
-averaged across schools) and `type: rank` with `reduce_by`. Other multi-stage
-types (`time_shift`, `group_by` percent-of-total) are untested here. The cost is
+facts, the daily one included:** `grain: { include: [...] }` (a per-school ratio
+summed or averaged across schools) and `type: rank` with
+`grain: { exclude: [...] }`. Other multi-stage types (`time_shift`,
+`grain: { keep_only: [...] }` percent-of-total) are untested here. The cost is
 slot time, not latency: Cube's compiled multi-stage SQL burns many times the
 slot time of the equivalent hand-written query. So precompute in dbt for cost
 when a value is a fixed period-end figure read often, and reach for multi-stage
-when the second aggregation level depends on the query's own slice. Use
-`add_group_by`/`reduce_by`; the `grain` parameter in current Cube docs replaces
-them, but check it against the deployed Cube version before relying on it.
+when the second aggregation level depends on the query's own slice. Use `grain`,
+not the superseded `add_group_by`, `reduce_by` or `group_by`. Only the Tesseract
+planner reads `grain`; the legacy planner (`CUBEJS_TESSERACT_SQL_PLANNER=false`)
+ignores it and returns wrong numbers without an error.
 
 A value pinned to a range's last date (students enrolled on that date, beside
 membership days summed over the range) is a `rolling_window` measure with

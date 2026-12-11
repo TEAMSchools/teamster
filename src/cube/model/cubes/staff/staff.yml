@@ -15,6 +15,8 @@ cubes:
         type: string
         primary_key: true
         public: true
+        meta:
+          contains_pii: true
 
       # Staff-directory identifier — visible to all staff-directory tier (internally public).
       - name: staff_unique_id
@@ -24,6 +26,8 @@ cubes:
         sql: staff_unique_id
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       # Staff-directory identifier — visible to all staff-directory tier (internally public).
       - name: full_name
@@ -31,6 +35,8 @@ cubes:
         sql: full_name
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # Staff-directory identifier — visible to all staff-directory tier (internally public).
       - name: first_name
@@ -38,6 +44,8 @@ cubes:
         sql: first_name
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # Staff-directory identifier — visible to all staff-directory tier (internally public).
       - name: last_name
@@ -45,6 +53,8 @@ cubes:
         sql: last_name
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # Gated to staff-pii — date of birth.
       - name: birth_date
@@ -52,6 +62,8 @@ cubes:
         sql: "CAST({CUBE}.birth_date AS TIMESTAMP)"
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       # Demographic — gated to staff-pii, remit-scoped in staff_pii only.
       - name: gender_identity
@@ -61,6 +73,8 @@ cubes:
         sql: gender_identity
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # Demographic — gated to staff-pii, remit-scoped in staff_pii only.
       - name: race
@@ -70,6 +84,8 @@ cubes:
         sql: race
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # Demographic — gated to staff-pii, remit-scoped in staff_pii only.
       - name: is_hispanic
@@ -79,6 +95,8 @@ cubes:
         sql: is_hispanic
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       # Staff-directory identifier — visible to all staff-directory tier (internally public).
       - name: work_email
@@ -86,6 +104,8 @@ cubes:
         sql: work_email
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # Gated to staff-pii — personal contact.
       - name: personal_email
@@ -93,6 +113,8 @@ cubes:
         sql: personal_email
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # Gated to staff-pii — personal contact.
       - name: personal_cell_phone
@@ -100,6 +122,8 @@ cubes:
         sql: personal_cell_phone
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # Staff-directory identifier — visible to all staff-directory tier (internally public).
       - name: active_directory_username
@@ -109,6 +133,8 @@ cubes:
         sql: active_directory_username
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       # Staff-directory identifier — visible to all staff-directory tier (internally public).
       - name: google_email
@@ -116,6 +142,8 @@ cubes:
         sql: google_email
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: original_hire_date
         description:
@@ -124,6 +152,8 @@ cubes:
         sql: "CAST({CUBE}.original_hire_date AS TIMESTAMP)"
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: rehire_date
         description: >-
@@ -132,3 +162,5 @@ cubes:
         sql: "CAST({CUBE}.rehire_date AS TIMESTAMP)"
         type: time
         public: true
+        meta:
+          contains_pii: true

@@ -129,9 +129,9 @@ with
 
             -- Miami's Focus migration offset, applied here rather than in the
             -- combined CTE above so the join still matches the two SFTP files
-            -- on their shared raw id. Without it every Miami PM row
-            -- misses int_amplify__benchmark_student_summary, which keys on the
-            -- network number, and the aimline method reports zero for Miami.
+            -- on their shared raw id. Without it every Miami PM row misses
+            -- int_assessments__dibels_benchmark_student_summary, which keys on
+            -- the network number, and the aimline method reports zero for Miami.
             {{
                 focus_student_number(
                     "c.student_primary_id",

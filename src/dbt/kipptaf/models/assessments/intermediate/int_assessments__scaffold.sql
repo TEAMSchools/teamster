@@ -86,7 +86,7 @@ with
             ce.student_number,
             ce.powerschool_school_id,
             ce.cc_dateenrolled,
-            ce.exit_date,
+            ce.last_enrolled_date,
             ce.discipline,
             ce.cc_dcid,
 
@@ -97,9 +97,10 @@ with
             on a.student_number = ce.student_number
             and a.region = ce.region
             and a.subject_area = ce.subject_area
-            -- TODO(#6576): closed, not half-open, while PowerSchool still records some
-            -- section ends as the last day attended instead of the first day out
-            and a.administered_at between ce.cc_dateenrolled and ce.exit_date
+            -- TODO(#6576): 1-day grace past the last enrolled day while PowerSchool
+            -- still records some section ends as the last day attended
+            and a.administered_at
+            between ce.cc_dateenrolled and ce.section_window_end_date
             and not ce.is_advanced_math_student
 
         union all
@@ -127,7 +128,7 @@ with
             ce.student_number,
             ce.powerschool_school_id,
             ce.cc_dateenrolled,
-            ce.exit_date,
+            ce.last_enrolled_date,
             ce.discipline,
             ce.cc_dcid,
 
@@ -137,9 +138,10 @@ with
             {{ ref("int_assessments__course_enrollments") }} as ce
             on a.subject_area = ce.subject_area
             and a.region = ce.region
-            -- TODO(#6576): closed, not half-open, while PowerSchool still records some
-            -- section ends as the last day attended instead of the first day out
-            and a.administered_at between ce.cc_dateenrolled and ce.exit_date
+            -- TODO(#6576): 1-day grace past the last enrolled day while PowerSchool
+            -- still records some section ends as the last day attended
+            and a.administered_at
+            between ce.cc_dateenrolled and ce.section_window_end_date
         inner join
             {{ ref("stg_illuminate__public__students") }} as s
             on ce.student_number = s.local_student_id
@@ -155,7 +157,7 @@ with
 
             row_number() over (
                 partition by source, assessment_id, illuminate_student_id
-                order by exit_date desc, cc_dateenrolled desc
+                order by last_enrolled_date desc, cc_dateenrolled desc
             ) as rn,
         from internal_assessments
     ),
@@ -180,7 +182,7 @@ with
             student_number,
             powerschool_school_id,
             cc_dateenrolled,
-            exit_date,
+            last_enrolled_date,
             discipline,
             cc_dcid,
             cc_source_project,
@@ -246,7 +248,9 @@ with
             if(
                 count(distinct ce.cc_dcid) = 1, min(ce.cc_dateenrolled), null
             ) as cc_dateenrolled,
-            if(count(distinct ce.cc_dcid) = 1, max(ce.exit_date), null) as exit_date,
+            if(
+                count(distinct ce.cc_dcid) = 1, max(ce.last_enrolled_date), null
+            ) as last_enrolled_date,
         from apex_tested as t
         inner join
             {{ ref("int_assessments__course_enrollments") }} as ce
@@ -254,7 +258,7 @@ with
             and t.subject_area = ce.subject_area
             and t._dbt_source_project = ce._dbt_source_project
             and t.date_taken >= ce.cc_dateenrolled
-            and t.date_taken < ce.exit_date
+            and t.date_taken <= ce.last_enrolled_date
         where ce.cc_dcid is not null
         group by t.student_number, t.assessment_id
     ),
@@ -274,7 +278,7 @@ with
             on t.student_number = se.student_number
             and t._dbt_source_project = se._dbt_source_project
             and t.date_taken >= se.entrydate
-            and t.date_taken < se.exitdate
+            and t.date_taken <= se.last_enrolled_date
     )
 
 select
@@ -297,7 +301,7 @@ select
     ia.cc_dcid,
     ia.cc_source_project,
     ia.cc_dateenrolled,
-    ia.exit_date,
+    ia.last_enrolled_date,
 
     ia._dbt_source_project,
     ia.canonical_assessment_id,
@@ -349,7 +353,7 @@ select
     cast(null as int64) as cc_dcid,
     cast(null as string) as cc_source_project,
     cast(null as date) as cc_dateenrolled,
-    cast(null as date) as exit_date,
+    cast(null as date) as last_enrolled_date,
 
     str.dagster_code_location as _dbt_source_project,
 
@@ -418,7 +422,7 @@ select
     cast(null as int64) as cc_dcid,
     cast(null as string) as cc_source_project,
     cast(null as date) as cc_dateenrolled,
-    cast(null as date) as exit_date,
+    cast(null as date) as last_enrolled_date,
 
     str.dagster_code_location as _dbt_source_project,
 
@@ -474,7 +478,7 @@ select
     sc.cc_dcid,
     sc.cc_source_project,
     sc.cc_dateenrolled,
-    sc.exit_date,
+    sc.last_enrolled_date,
 
     t._dbt_source_project,
 

@@ -39,27 +39,6 @@ with
             and l._dbt_source_project = 'kippmiami'
     ),
 
-    focus_ranked as (
-        /* Rank every stint, not just the current year's. The PowerSchool branch
-        uses rn_all, so restricting Focus to the current academic year would hide
-        a student whose last stint predates it -- their account could never be
-        suspended. Ordering matches int_powerschool__student_enrollment_union. */
-        select
-            student_number,
-            student_first_name,
-            student_last_name,
-            school,
-            grade_level,
-            region,
-            enroll_status,
-            academic_year,
-
-            row_number() over (
-                partition by student_number order by academic_year desc, exitdate desc
-            ) as rn_all,
-        from {{ ref("int_focus__student_enrollment_roster") }}
-    ),
-
     focus_students as (
         /* Miami's PowerSchool is a frozen archive, so Focus is the enrollment
         source. The address comes from the login generator rather than from
@@ -84,7 +63,10 @@ with
             lower(r.region) as region,
 
             if(r.enroll_status = 0, false, true) as suspended,
-        from focus_ranked as r
+        /* Every stint, not just the current year's: rn_all ranks across years,
+        so a student whose last stint predates this year can still be
+        suspended. */
+        from {{ ref("int_focus__student_enrollment_roster") }} as r
         inner join
             {{ ref("stg_people__student_logins") }} as sl
             on r.student_number = sl.student_number

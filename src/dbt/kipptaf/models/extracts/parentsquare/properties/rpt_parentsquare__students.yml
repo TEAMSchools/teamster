@@ -59,7 +59,7 @@ models:
               config:
                 severity: error
           # `grade_level = 99` (ungraded) exists upstream in
-          # base_powerschool__student_enrollments and no filter on this model
+          # int_students__student_enrollments and no filter on this model
           # excludes it — it simply never coincides with the active-enrollment
           # filter today. ParentSquare would reject a row outside -4..12, silently
           # cutting that family out of emergency comms, so assert the domain

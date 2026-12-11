@@ -37,11 +37,47 @@ time carries effective dates, like a type 2 dimension.
   - Across: a value that varies by subject, assessment, or period goes in a fact
     at that grain, not on the dimension.
 - Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
-  (`_latest`). A "latest" or "as of" value per period belongs in a periodic
-  snapshot fact: the period is the grain, and an upstream `is_latest_*` flag
-  picks the row (A5).
+  (`_latest`). When a "latest" or "as of" value is an event's own value (the
+  latest test's score), keep it on the event fact and flag the event with an
+  upstream `is_latest_*` column (A5); Cube filters on the flag. A periodic
+  snapshot fact, with the period as its grain, is only for a value no single
+  event row holds (a balance, or a status as of a date).
+- 1 fact per grain. Before adding a fact, check whether an existing fact has its
+  grain and keys (`fct_assessment_scores_enrollment_scoped` holds 1 row per
+  score sat, for every source). If one does, add the values there under
+  source-agnostic names (R1). A value that applies to 1 source is null on the
+  others, and its description says which; a sparse column is not a reason for a
+  new fact.
 - A fact stores its values. It never carries a key to another fact's row to
   reach a value, because consumers would then join 2 facts.
+- Each FK on a fact row names at most 1 row of its dimension or parent fact
+  (_Parent-fact inheritance_); a fact reaches many rows only through a bridge. A
+  target finer than the fact (an enrollment stint key on a year-grain fact, when
+  a student can hold 2 stints in a year) makes the fact pick a row; change the
+  FK or the fact's grain instead.
+- A goal set for a group (a share proficient, a count of students needed, a cut
+  score every student in a grade is held to) is a row in 1 goals dimension
+  (`dim_assessment_goals`) at the grain the goal is set at. An event row carries
+  1 key to it when each event falls under exactly 1 goals row. A goal level
+  above that grain (a region's goal) is a column holding the same value on every
+  row it covers; consumers aggregate it with `max`, or with a nested aggregate
+  where it must be summed.
+- A goals dimension is wide on structure and long on data. A fixed list (goal
+  levels, raw and adjusted variants, the student groups the goal sheet has
+  columns for) may be columns. A list someone extends by adding sheet rows
+  (subjects, module types) is part of the grain.
+- When each event row needs its own verdict against the goal (met or not), dbt
+  computes it upstream and the event row stores the result (`is_mastery`). A
+  target set for 1 student is a column on that student's event row.
+- Every column has a reader. A PR that adds a mart column names the consumer
+  that reads it (a Cube member, an `rpt_` model, an exposure). Leave the column
+  out when a consumer can derive it: through an FK (R9), or by a fixed mapping
+  from another column on the same row (`next_window` when it is always the
+  window after `window`). Matching a dashboard label is not a reason on its own.
+- A column and the key input it stands for hold the same value. When an exposed
+  column differs from the value the surrogate key hashes, change the key and
+  migrate its consumers (`src/dbt/kipptaf/models/marts/CLAUDE.md`, _Hash-change
+  discipline_); do not expose a column that disagrees with its key.
 
 ### Column-naming rubric
 
@@ -78,10 +114,16 @@ Applied to every mart column a PR adds, renames, or changes.
 
 ### Degenerate-dim rule
 
-Text columns (e.g. `incident_type`, `consequence_type`) drop `_code` / `_name`
-suffixes. Exception: when a code AND a human name coexist in the same table
-(e.g. `term_code` + `term_name`, `status_code` + `status_name`), both suffixes
-stay. Under R10, both halves also keep their entity prefix so the pair stays
+A degenerate attribute is any column on a fact or dimension that has no
+dimension of its own, whatever its data type (`incident_type`, `academic_year`,
+`window_start_date`). It follows _Grain_ like every other attribute: it sits on
+the 1 model whose grain gives it 1 value, and R9 applies where an FK already
+reaches the same value.
+
+Text degenerate attributes drop `_code` / `_name` suffixes (`consequence_type`).
+Exception: when a code AND a human name coexist in the same table (e.g.
+`term_code` + `term_name`, `status_code` + `status_name`), both suffixes stay.
+Under R10, both halves also keep their entity prefix so the pair stays
 consistent.
 
 ### Plumbing definition

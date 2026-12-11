@@ -1,0 +1,123 @@
+models:
+  - name: int_google_sheets__dibels_bm_goals_region_rollup
+    description: >-
+      The region counts on the DIBELS Benchmark goals sheet, one row per region,
+      grade and Benchmark administration. The sheet repeats a region's count on
+      every school row of the region; this model keeps 1 copy. A region count is
+      the sheet's own value, not a sum of its schools. When the school rows give
+      different values for a count, no value is right, so that count is null
+      until the sheet is fixed. A blank on some school rows is not a
+      disagreement. A school the locations sheet does not list is left out, and
+      so is its copy of the region counts.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - academic_year
+              - region
+              - grade_level
+              - administration_period
+          config:
+            severity: error
+    columns:
+      - name: academic_year
+        description: Starting calendar year of the school year.
+      - name: region
+        description: >-
+          The city form of the region, Newark, Camden, Miami or Paterson.
+      - name: business_unit_code
+        description: >-
+          Business unit code of the region, taken from its schools' locations.
+      - name: _dbt_source_project
+        description: >-
+          District code location of the region, taken from its schools'
+          locations.
+      - name: grade_level
+        description: Grade level (0 is kindergarten) the goal is for.
+      - name: administration_period
+        description: The Benchmark administration, BOY, MOY or EOY.
+      - name: region_all
+        description: >-
+          Students in the region the goal needs scoring At or Above Benchmark,
+          for all students. Null when the sheet leaves it blank or its school
+          rows disagree.
+      - name: region_iep
+        description: >-
+          The region_all count for students with an IEP. Null when the sheet
+          leaves it blank or its school rows disagree.
+      - name: region_mll
+        description: >-
+          The region_all count for multilingual learners. Null when the sheet
+          leaves it blank or its school rows disagree.
+
+unit_tests:
+  - name: test_int_google_sheets__dibels_bm_goals_region_rollup_disagree
+    description: >-
+      2 school rows of one group give different all-students region counts, 30
+      and 31, and agree on the IEP count, 5. The all-students count is null and
+      the IEP count stays. A blank MLL count on one row is not a disagreement.
+    model: int_google_sheets__dibels_bm_goals_region_rollup
+    given:
+      - input: ref("stg_google_sheets__dibels_bm_goals")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Newark' as region,
+            'Life' as school,
+            1 as assessment_grade_int,
+            'BOY' as period,
+            30 as n_admin_season_region_gl_at_above_expected,
+            5 as n_admin_season_region_gl_at_above_expected_iep,
+            4 as n_admin_season_region_gl_at_above_expected_mll
+          union all
+          select 2026, 'Newark', 'Rise', 1, 'BOY', 31, 5, null
+      - input: ref("stg_google_sheets__people__locations")
+        rows:
+          - location_key: L1
+            abbreviation: Life
+            business_unit_code: TEAM
+            dagster_code_location: kippnewark
+          - location_key: L2
+            abbreviation: Rise
+            business_unit_code: TEAM
+            dagster_code_location: kippnewark
+    expect:
+      rows:
+        - {
+            region: Newark,
+            business_unit_code: TEAM,
+            region_all: null,
+            region_iep: 5,
+            region_mll: 4,
+          }
+
+  - name: test_int_google_sheets__dibels_bm_goals_region_rollup_unmatched_school
+    description: >-
+      A school row whose name matches no location is left out, so its region
+      count, 31, does not disagree with the matched school's 30.
+    model: int_google_sheets__dibels_bm_goals_region_rollup
+    given:
+      - input: ref("stg_google_sheets__dibels_bm_goals")
+        format: sql
+        rows: |
+          select
+            2026 as academic_year,
+            'Newark' as region,
+            'Life' as school,
+            1 as assessment_grade_int,
+            'BOY' as period,
+            30 as n_admin_season_region_gl_at_above_expected,
+            cast(null as int64) as n_admin_season_region_gl_at_above_expected_iep,
+            cast(null as int64) as n_admin_season_region_gl_at_above_expected_mll
+          union all
+          select 2026, 'Newark', 'Ghost', 1, 'BOY', 31, null, null
+      - input: ref("stg_google_sheets__people__locations")
+        rows:
+          - location_key: L1
+            abbreviation: Life
+            business_unit_code: TEAM
+            dagster_code_location: kippnewark
+    expect:
+      rows:
+        - { region: Newark, region_all: 30 }

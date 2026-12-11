@@ -53,16 +53,20 @@ cubes:
         description: >-
           Surrogate key derived from student_number, _dbt_source_project,
           academic_year, and entrydate. Primary key for this dimension — matches
-          the uniqueness grain on int_powerschool__student_enrollment_union.
+          the uniqueness grain on int_students__student_enrollments.
         sql: student_enrollment_key
         type: string
         primary_key: true
         public: true
+        meta:
+          contains_pii: true
 
       - name: student_key
         description: Surrogate key derived from student_number. FK to students.
         sql: student_key
         type: string
+        meta:
+          contains_pii: true
 
       - name: location_key
         description: >-
@@ -71,6 +75,8 @@ cubes:
           grade_level 99 placeholder schools).
         sql: location_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: academic_year
         description: >-
@@ -80,6 +86,8 @@ cubes:
         sql: academic_year
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: grade_level
         description: >-
@@ -88,12 +96,16 @@ cubes:
         sql: grade_level
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: graduation_year
         description: Student graduation year.
         sql: graduation_year
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: year_in_network
         description: >-
@@ -103,16 +115,24 @@ cubes:
         sql: year_in_network
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: entry_date
         sql: CAST(entry_date_key AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
-      - name: exit_date
-        sql: CAST(exit_date_key AS TIMESTAMP)
+      - name: last_enrolled_date
+        description: >-
+          The student's last enrolled day in this enrollment.
+        sql: CAST(last_enrolled_date_key AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_retained_year
         description: >-
@@ -121,3 +141,5 @@ cubes:
         sql: is_retained_year
         type: boolean
         public: true
+        meta:
+          contains_pii: true

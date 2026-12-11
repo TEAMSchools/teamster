@@ -235,7 +235,7 @@ with
             teachernumber as teacher_powerschool_teacher_number,
             cc_course_number as course_number,
             cc_section_number as section_number,
-        from {{ ref("base_powerschool__course_enrollments") }}
+        from {{ ref("int_students__course_enrollments") }}
         where
             rn_credittype_year = 1
             and not is_dropped_section

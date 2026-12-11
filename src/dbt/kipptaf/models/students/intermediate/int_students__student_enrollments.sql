@@ -291,10 +291,22 @@ with
         from union_relations
     ),
 
-    -- Both branches list every column. UNION ALL CORRESPONDING matches by name
-    -- and errors when the two lists differ, so a column one SIS lacks has to
-    -- be written down as an explicit null here instead of being padded
-    -- silently (the FULL form did that, and hid the Miami nulls #5148 fixes).
+    -- the student spine owns the address pick (Finalsite over PowerSchool)
+    powerschool_addressed as (
+        select
+            pc.* except (street, city, state, zip),
+
+            ss.street,
+            ss.city,
+            ss.state,
+            ss.zip,
+        from powerschool_conformed as pc
+        left join
+            {{ ref("int_students__students") }} as ss
+            on pc.student_number = ss.student_number
+            and pc._dbt_source_project = ss._dbt_source_project
+    ),
+
     with_region as (
         select
             _dbt_source_relation,
@@ -381,9 +393,9 @@ with
             cast(null as string) as gifted_and_talented,
             cast(null as string) as fleid,
             cast(null as bool) as is_504,
-        from powerschool_conformed
+        from powerschool_addressed
 
-        union all corresponding
+        union all
 
         select
             _dbt_source_relation,
@@ -413,9 +425,6 @@ with
             cohort_primary,
             rn_all,
             rn_year,
-            -- Focus has no grade 99 rows, so the most recent stint is the most
-            -- recent undergraduate stint.
-            rn_all as rn_undergrad,
             grade_level_prev,
             year_in_school,
             year_in_network,
@@ -460,6 +469,12 @@ with
             cast(null as string) as track,
             cast(null as int64) as rn_school,
             cast(null as int64) as yearid_prev,
+
+            -- Focus has no grade 99 rows, so the most recent stint is the most
+            -- recent undergraduate stint.
+            rn_all as rn_undergrad,
+
+            /* PowerSchool only: no Focus source */
             cast(null as int64) as cohort_graduated,
             cast(null as int64) as prevstudentid,
             cast(null as string) as advisor_teachernumber,
@@ -501,11 +516,54 @@ with
                 true,
                 false
             ) as is_enrolled_mar15_stint,
+
+            row_number() over (
+                partition by student_number, _dbt_source_project, school_level
+                order by academic_year desc, entrydate desc, exitdate desc, schoolid asc
+            ) as rn_school_level,
         from with_region
+    ),
+
+    school_year_bounds as (
+        select
+            schoolid,
+            _dbt_source_project,
+            academic_year,
+
+            min(date_value) as school_first_in_session_date,
+            max(date_value) as school_last_in_session_date,
+        from {{ ref("int_students__calendar_day") }}
+        where insession = 1
+        group by schoolid, _dbt_source_project, academic_year
+    ),
+
+    -- the stint's enrolled days, clamped to its school's in-session year
+    stint_windows as (
+        select
+            sf.*,
+
+            syb.school_last_in_session_date,
+
+            greatest(
+                sf.entrydate, syb.school_first_in_session_date
+            ) as enrolled_window_start_date,
+
+            least(
+                coalesce(sf.last_enrolled_date, syb.school_last_in_session_date),
+                syb.school_last_in_session_date
+            ) as enrolled_window_end_date,
+        from stint_flags as sf
+        left join
+            school_year_bounds as syb
+            on sf.schoolid = syb.schoolid
+            and sf._dbt_source_project = syb._dbt_source_project
+            and sf.academic_year = syb.academic_year
     )
 
 select
     ar.* except (
+        -- PowerSchool day-after date; consumers read last_enrolled_date
+        exitdate,
         lep_status,
         lunchstatus,
         spedlep,
@@ -594,6 +652,12 @@ select
     ) as is_504,
 
     if(
+        ar.reenrollments_dcid is not null,
+        njr.districtcoderesident,
+        njs.districtcoderesident
+    ) as districtcoderesident_stint,
+
+    if(
         current_date('{{ var("local_timezone") }}')
         between tut.enter_date and tut.exit_date,
         true,
@@ -666,7 +730,7 @@ select
         then false
         when njs.lependdate < ar.entrydate
         then false
-        when njs.lepbegindate <= ar.exitdate
+        when njs.lepbegindate <= ar.last_enrolled_date
         then true
         else false
     end as lep_status,
@@ -729,6 +793,13 @@ select
         + 1
     ) as salesforce_graduation_year,
 
+    coalesce(
+        ar.enrolled_window_start_date <= ar.enrolled_window_end_date
+        and ar.enrolled_window_start_date
+        <= current_date('{{ var("local_timezone") }}'),
+        false
+    ) as has_enrolled_day,
+
     max(ar.is_enrolled_oct01_stint) over (
         partition by ar.student_number, ar.academic_year, ar._dbt_source_project
     ) as is_enrolled_oct01,
@@ -741,7 +812,7 @@ select
         partition by ar.student_number, ar.academic_year, ar._dbt_source_project
     ) as is_enrolled_mar15,
 
-from stint_flags as ar
+from stint_windows as ar
 left join
     {{ ref("stg_powerschool__u_studentsuserfields") }} as suf
     on ar.students_dcid = suf.studentsdcid
@@ -784,14 +855,14 @@ left join
     {{ ref("stg_illuminate__public__students") }} as ill
     on ar.student_number = ill.local_student_id
 left join
-    {{ ref("int_powerschool__spenrollments") }} as tut
+    {{ ref("int_students__program_enrollments") }} as tut
     on ar.studentid = tut.studentid
     and ar.academic_year = tut.academic_year
     and ar._dbt_source_project = tut._dbt_source_project
     and tut.specprog_name = 'Tutoring'
     and tut.rn_student_program_year_desc = 1
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as sip
+    {{ ref("int_students__course_enrollments") }} as sip
     on ar.student_number = sip.students_student_number
     and ar.academic_year = sip.cc_academic_year
     and ar._dbt_source_project = sip._dbt_source_project

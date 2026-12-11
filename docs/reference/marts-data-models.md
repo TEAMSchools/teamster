@@ -45,8 +45,6 @@ erDiagram
 erDiagram
   fct_assessment_scores_enrollment_scoped }o--|| dim_assessment_administrations : "assessment_administration_key"
   fct_assessment_scores_enrollment_scoped }o--|| dim_student_section_enrollments : "student_section_enrollment_key"
-  fct_assessment_scores_enrollment_scoped }o--|| dim_assessment_goals : "assessment_goal_key"
-  fct_assessment_scores_enrollment_scoped }o--|| dim_assessment_module_goal_rules : "assessment_module_goal_rule_key"
   dim_assessment_administrations }o--|| dim_assessments : "assessment_key"
   dim_student_section_enrollments }o--|| dim_staff : "lead_teacher_staff_key"
   dim_student_section_enrollments }o--|| dim_student_enrollments : "student_enrollment_key"
@@ -57,15 +55,13 @@ erDiagram
 
 ### Foreign keys
 
-| FK column                         | References                         |
-| --------------------------------- | ---------------------------------- |
-| `assessment_administration_key`   | `dim_assessment_administrations`   |
-| `assessment_date_key`             | `dim_dates`                        |
-| `assessment_goal_key`             | `dim_assessment_goals`             |
-| `assessment_module_goal_rule_key` | `dim_assessment_module_goal_rules` |
-| `student_section_enrollment_key`  | `dim_student_section_enrollments`  |
-| `term_key`                        | `dim_terms`                        |
-| `test_date_key`                   | `dim_dates`                        |
+| FK column                        | References                        |
+| -------------------------------- | --------------------------------- |
+| `assessment_administration_key`  | `dim_assessment_administrations`  |
+| `assessment_date_key`            | `dim_dates`                       |
+| `student_section_enrollment_key` | `dim_student_section_enrollments` |
+| `term_key`                       | `dim_terms`                       |
+| `test_date_key`                  | `dim_dates`                       |
 
 ## fct_assessment_scores_student_scoped
 

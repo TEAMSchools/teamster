@@ -104,7 +104,7 @@ def with_powerschool_retry[_T](
     """
     for attempt in Retrying(
         stop=stop_after_attempt(max_attempts),
-        wait=wait_exponential_jitter(initial=10, max=60),
+        wait=wait_exponential_jitter(multiplier=10, max=60),
         before_sleep=before_sleep_log(log, logging.WARNING),
         reraise=True,
     ):

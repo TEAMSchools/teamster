@@ -18,73 +18,115 @@ models:
         data_tests:
           - unique
           - not_null
+        config:
+          meta:
+            contains_pii: false
 
       - name: date_timestamp
         data_type: timestamp
         description: >-
           Timestamp cast of date_key. Required by Cube for date dimension joins.
+        config:
+          meta:
+            contains_pii: false
 
       - name: day_of_week
         data_type: int64
         description: >-
           Day of week (1=Sunday through 7=Saturday).
+        config:
+          meta:
+            contains_pii: false
 
       - name: day_of_week_name
         data_type: string
         description: >-
           Full day name (Monday, Tuesday, etc.).
+        config:
+          meta:
+            contains_pii: false
 
       - name: day_of_month
         data_type: int64
         description: >-
           Day of month (1-31).
+        config:
+          meta:
+            contains_pii: false
 
       - name: day_of_year
         data_type: int64
         description: >-
           Day of year (1-366).
+        config:
+          meta:
+            contains_pii: false
 
       - name: week_of_year
         data_type: int64
         description: >-
           ISO week number (1-53).
+        config:
+          meta:
+            contains_pii: false
 
       - name: month_number
         data_type: int64
         description: >-
           Month number (1-12).
+        config:
+          meta:
+            contains_pii: false
 
       - name: month_name
         data_type: string
         description: >-
           Full month name (January, February, etc.).
+        config:
+          meta:
+            contains_pii: false
 
       - name: quarter_number
         data_type: int64
         description: >-
           Calendar quarter (1-4).
+        config:
+          meta:
+            contains_pii: false
 
       - name: year_number
         data_type: int64
         description: >-
           Calendar year.
+        config:
+          meta:
+            contains_pii: false
 
       - name: is_weekday
         data_type: boolean
         description: >-
           TRUE for Monday through Friday.
+        config:
+          meta:
+            contains_pii: false
 
       - name: academic_year
         data_type: int64
         description: >-
           KIPP academic year (July start). The calendar year in which the
           academic year begins (e.g., 2025 for the 2025-26 school year).
+        config:
+          meta:
+            contains_pii: false
 
       - name: fiscal_year
         data_type: int64
         description: >-
           KIPP fiscal year (July start). The calendar year in which the fiscal
           year ends (e.g., 2026 for FY2026 which begins July 2025).
+        config:
+          meta:
+            contains_pii: false
 
       - name: is_current_academic_year
         data_type: boolean
@@ -92,23 +134,38 @@ models:
           TRUE if this date's academic_year matches the dbt project's
           current_academic_year var. Manually controlled — rolls over only on
           var update + mart rebuild. Use to gate "current AY only" filters.
+        config:
+          meta:
+            contains_pii: false
 
       - name: calendar_week_start_date
         data_type: date
         description: >-
           Start of the Sunday-based week containing this date.
+        config:
+          meta:
+            contains_pii: false
 
       - name: calendar_week_end_date
         data_type: date
         description: >-
           End of the Sunday-based week (Saturday) containing this date.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_week_start_date
         data_type: date
         description: >-
           Start of the Monday-based week containing this date.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_week_end_date
         data_type: date
         description: >-
           End of the Monday-based week (Sunday) containing this date.
+        config:
+          meta:
+            contains_pii: false

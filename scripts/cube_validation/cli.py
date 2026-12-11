@@ -23,7 +23,8 @@ import urllib.parse
 
 # trunk-ignore(bandit/B405): only ParseError is used; the workbook is parsed in builder
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from datetime import datetime
 from pathlib import Path
 
@@ -34,9 +35,11 @@ from . import (
     answers,
     builder,
     compare,
+    decisions,
     describe,
     explain,
     find_field,
+    local_main,
     pipeline,
     read_sheet,
     rebuild,
@@ -46,6 +49,7 @@ from . import (
     sort,
     tableau,
     trace,
+    verdicts,
 )
 from .bq import CostCapError, ViewHistoryError, Warehouse
 from .config import (
@@ -57,7 +61,6 @@ from .config import (
     write_decision,
 )
 from .cube_client import Cube, CubeError, CubeRefusal
-from .decisions import formula_cells_hash
 from .moment import MomentError, utcnow
 
 EXPOSURES = (
@@ -145,6 +148,16 @@ def cache_root() -> Path:
     return Path(os.environ.get(CACHE_VAR) or report.CACHE_ROOT)
 
 
+def _email(args: argparse.Namespace) -> str:
+    """The email Cube tokens are signed for, or a refusal naming where to set it."""
+    email = getattr(args, "email", None) or os.environ.get(EMAIL_VAR)
+    if not email:
+        raise pipeline.Refusal(
+            f"pass --email or set {EMAIL_VAR} to a network-grant email"
+        )
+    return email
+
+
 def _cube(args: argparse.Namespace) -> Cube:
     """Build the Cube client, refusing with the variable a value is missing from."""
     url = os.environ.get(URL_VAR)
@@ -153,20 +166,75 @@ def _cube(args: argparse.Namespace) -> Cube:
     secret = os.environ.get(SECRET_VAR)
     if not secret:
         raise pipeline.Refusal(f"set {SECRET_VAR} to sign Cube tokens")
-    email = getattr(args, "email", None) or os.environ.get(EMAIL_VAR)
-    if not email:
-        raise pipeline.Refusal(
-            f"pass --email or set {EMAIL_VAR} to a network-grant email"
-        )
-    return make_cube(url, secret, email)
+    return make_cube(url, secret, _email(args))
+
+
+def _host(url: str) -> str:
+    """The host and port of `url`, without any userinfo."""
+    parts = urllib.parse.urlparse(url)
+    host = parts.hostname or ""
+
+    return f"{host}:{parts.port}" if parts.port else host
 
 
 def _cube_host() -> str:
     """The host and port of `CUBE_REST_URL`, without any userinfo."""
-    parts = urllib.parse.urlparse(os.environ.get(URL_VAR, ""))
-    host = parts.hostname or ""
+    return _host(os.environ.get(URL_VAR, ""))
 
-    return f"{host}:{parts.port}" if parts.port else host
+
+@contextlib.contextmanager
+def _local_main_session(
+    args: argparse.Namespace,
+    known: dict[Path, str],
+    check: Callable[[str | None], None],
+) -> Iterator[tuple[Cube, str, dict | None]]:
+    email = _email(args)
+    # The validator's own repository; its worktrees share the main checkout's
+    # refs, and `check_lockfile` and `export` find that checkout from here.
+    repo = local_main.repo_root(Path(__file__).parent)
+    # Fetch first, so the lockfile is checked against the commit exported.
+    source = local_main.main_source(repo)
+    # Main's fingerprint for this command's verdict checks: just fetched.
+    known[repo] = source.tree
+    # Before anything starts, so a refusal starts no server.
+    check(source.tree)
+    local_main.check_lockfile(repo)
+    with (
+        local_main.export(repo, source, cache_root()) as export_dir,
+        local_main.serve(export_dir, source) as server,
+    ):
+        yield (
+            make_cube(server.url, server.secret, email),
+            _host(server.url),
+            source.to_json(),
+        )
+
+
+def _cube_session(
+    args: argparse.Namespace,
+    known: dict[Path, str] | None = None,
+    check: Callable[[str | None], None] | None = None,
+) -> AbstractContextManager[tuple[Cube, str, dict | None]]:
+    """The Cube client for the length of a block, its host for `cube_host`,
+    and the source it serves for `cube_source`.
+
+    Without `--local-main` it is the Cube that `CUBE_REST_URL` names, with no
+    source. With it, a local server of `origin/main`'s `src/cube` runs for
+    the block and stops after it, and `known`, the command's memo of main's
+    fingerprint (`verdicts.main_tree_of`), takes the one its fetch read.
+    `check` gets the tree the session will serve (None for a deployed Cube)
+    before any server starts.
+
+    Raises:
+        pipeline.Refusal: A setting is missing, `check` refused, or the local
+            server could not be started from `origin/main`.
+    """
+    known = {} if known is None else known
+    check = check or (lambda tree: None)
+    if getattr(args, "local_main", False):
+        return _local_main_session(args, known, check)
+    check(None)
+    return contextlib.nullcontext((_cube(args), _cube_host(), None))
 
 
 def _moment(value: str) -> datetime:
@@ -193,6 +261,14 @@ def _parser() -> argparse.ArgumentParser:
     def email(p: argparse.ArgumentParser) -> None:
         p.add_argument("--email", help=f"network-grant email; or set {EMAIL_VAR}")
 
+    def local_main_flag(p: argparse.ArgumentParser) -> None:
+        p.add_argument(
+            "--local-main",
+            action="store_true",
+            help="query a local Cube server of origin/main's src/cube instead of "
+            f"{URL_VAR}",
+        )
+
     def max_usd(p: argparse.ArgumentParser) -> None:
         p.add_argument("--max-usd", type=float, default=5.0, help="BigQuery cap")
         p.add_argument(
@@ -205,6 +281,7 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("find-field", help="rank workbook fields against a measure")
     validation_file(p)
     email(p)
+    local_main_flag(p)
     p.add_argument("--measure", required=True, help="Cube measure short name")
     source = p.add_mutually_exclusive_group()
     source.add_argument(
@@ -301,12 +378,14 @@ def _parser() -> argparse.ArgumentParser:
         help="compare every confirmed comparison, current or not",
     )
     email(p)
+    local_main_flag(p)
     max_usd(p)
 
     p = sub.add_parser("sort", help="sort each open item of a run into a pile")
     validation_file(p)
     fact_dataset(p)
     email(p)
+    local_main_flag(p)
     max_usd(p)
     # Opt-in: on a real dashboard the trace takes most of an hour, and
     # explanations close the items without it (#6437).
@@ -351,6 +430,7 @@ def _parser() -> argparse.ArgumentParser:
     validation_file(p)
     fact_dataset(p)
     email(p)
+    local_main_flag(p)
     max_usd(p)
     p.add_argument("--comparison", required=True, help="the comparison it explains")
     p.add_argument(
@@ -417,6 +497,7 @@ def _parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("members", help="list Cube measures and the ones sharing SQL")
     email(p)
+    local_main_flag(p)
 
     p = sub.add_parser(
         "inventory-workbook", help="list the fields each worksheet of a .twb uses"
@@ -440,6 +521,9 @@ def _load(path: Path) -> ViewConfig:
 
 
 def _dispatch(args: argparse.Namespace) -> int:
+    # Main's served fingerprint, by repository, read at most once in this
+    # command (`verdicts.main_tree_of`); never kept past it.
+    known: dict[Path, str] = {}
     if args.command == "ask-owner":
         configs = [_load(v) for v in args.views]
         comments: list[str] = []
@@ -455,7 +539,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             )
         )
         if comments:
-            folder = cache_root() / configs[0].view
+            folder = cache_root() / configs[0].key
             folder.mkdir(parents=True, exist_ok=True)
             paths = []
             for n, text in enumerate(comments, start=1):
@@ -475,10 +559,13 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "record-answers":
-        return _record_answers(args.views, args.comment, args.author, args.yes)
+        return _record_answers(
+            args.views, args.comment, args.author, args.yes, known=known
+        )
 
     if args.command == "members":
-        return _members(_cube(args))
+        with _cube_session(args) as (cube, host, source):
+            return _members(cube, source, cube_host=host)
 
     if args.command == "inventory-workbook":
         return _inventory_workbook(args.twb)
@@ -486,88 +573,135 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "inventory":
         return _inventory(args.catalog, args.slug, args.review, args.asana)
 
-    cfg = _load(args.view)
+    own = cfg = _load(args.view)
     # Without the flag the file's `fact:` is used exactly as written.
     if getattr(args, "fact_dataset", None) is not None:
         cfg = with_fact_dataset(cfg, args.fact_dataset, args.keep_also_fact)
 
     if args.command == "compare":
-        cube = _cube(args)
-        wh = _warehouse(args)
-        # Tableau, for the workbook check before any query.
-        with tableau_session() as tbl:
-            compare.compare(
-                cfg,
-                wh=wh,
-                cube=cube,
-                now=utcnow(),
-                requested=args.moment,
-                max_usd=args.max_usd,
-                cache_root=cache_root(),
-                tbl=tbl,
-                cube_host=_cube_host(),
-                resume=args.resume,
-                restart=args.restart,
-                clock=utcnow,
-                ticker=report.Ticker(utcnow, utcnow()),
-                only=args.only,
-                every=args.every,
-            )
+        with _cube_session(args, known) as (cube, host, source):
+            wh = _warehouse(args)
+            # Tableau, for the workbook check before any query.
+            with tableau_session() as tbl:
+                run = compare.compare(
+                    cfg,
+                    wh=wh,
+                    cube=cube,
+                    now=utcnow(),
+                    requested=args.moment,
+                    max_usd=args.max_usd,
+                    cache_root=cache_root(),
+                    tbl=tbl,
+                    cube_host=host,
+                    cube_source=source,
+                    resume=args.resume,
+                    restart=args.restart,
+                    clock=utcnow,
+                    ticker=report.Ticker(utcnow, utcnow()),
+                    only=args.only,
+                    every=args.every,
+                )
+        if run is None:
+            return 0
+        if not verdicts.from_production(cfg, own):
+            verdicts.say_dev_build(cfg)
+        elif why := verdicts.not_production(
+            run, own, main_tree=verdicts.main_tree_of(args.view.parent, known)
+        ):
+            verdicts.say_not_production(cfg, why)
+        else:
+            # Its verdicts speak for the run before: failing until `sort`.
+            verdicts.mark_compared(cfg, args.view.parent, run.moment)
         return 0
 
     if args.command == "sort":
-        sort.sort_run(
+        # A sort of a run against main's Cube source on any other Cube
+        # would leave a sort.json from that Cube, so it refuses before a
+        # local server starts. A dev build's sort is not refused: it writes
+        # no verdicts itself, but its sort.json lands beside the latest run
+        # of `cfg.fact`, which may be a production run's
+        # (`--keep-also-fact`). On a Cube that may not vouch for that run,
+        # its `sorted_on` fails closed: later production writes refuse
+        # (`verdicts.sorted_elsewhere`) until that run is sorted again, and
+        # run.json and the kept formula checks stay as they are
+        # (`verdicts.sort_may_keep`).
+        sorting = None
+        if verdicts.from_production(cfg, own):
+            try:
+                sorting, _ = results.latest_run(cfg, cache_root())
+            except pipeline.Refusal:
+                # `sort_run` refuses with the same reason.
+                sorting = None
+
+        def same_tree(tree: str | None) -> None:
+            if sorting and sorting.cube_source and tree != sorting.cube_source["tree"]:
+                raise pipeline.Refusal(
+                    f"{cfg.key}: {verdicts.SORT_ELSEWHERE}; nothing sorted"
+                )
+
+        with _cube_session(args, known, same_tree) as (cube, host, served):
+            tree = (served or {}).get("tree")
+            sort.sort_run(
+                cfg,
+                wh=_warehouse(args),
+                cube=cube,
+                max_usd=args.max_usd,
+                cache_root=cache_root(),
+                trace_rows=args.trace,
+                manifest=args.manifest,
+                trace_max_minutes=args.trace_max_minutes,
+                explanations=(
+                    None
+                    if args.no_explanations
+                    else explain.explanations_dir(args.view, cfg.key)
+                ),
+                comparisons=args.comparison,
+                now=utcnow(),
+                sorted_on={"cube_host": host, "tree": tree},
+            )
+        verdicts.write(
             cfg,
-            wh=_warehouse(args),
-            cube=_cube(args),
-            max_usd=args.max_usd,
-            cache_root=cache_root(),
-            trace_rows=args.trace,
-            manifest=args.manifest,
-            trace_max_minutes=args.trace_max_minutes,
-            explanations=(
-                None
-                if args.no_explanations
-                else explain.explanations_dir(args.view, cfg.view)
-            ),
-            comparisons=args.comparison,
-            now=utcnow(),
+            cache_root(),
+            args.view.parent,
+            own,
+            queried_cube=True,
+            served=served,
         )
         return 0
 
     if args.command == "explain":
-        return explain.explain(
-            cfg,
-            args.view,
-            wh=_warehouse(args),
-            cube=_cube(args),
-            max_usd=args.max_usd,
-            cache_root=cache_root(),
-            comparison=args.comparison,
-            bucket=args.bucket,
-            sql=args.sql,
-            causes=args.cause,
-            items=[i for flag in args.items for i in flag.split(",") if i],
-        )
+        with _cube_session(args) as (cube, _, _):
+            return explain.explain(
+                cfg,
+                args.view,
+                wh=_warehouse(args),
+                cube=cube,
+                max_usd=args.max_usd,
+                cache_root=cache_root(),
+                comparison=args.comparison,
+                bucket=args.bucket,
+                sql=args.sql,
+                causes=args.cause,
+                items=[i for flag in args.items for i in flag.split(",") if i],
+            )
 
     if args.command == "decide":
-        return _decide(cfg, args.view, args.approved)
+        return _decide(cfg, args.view, args.approved, known=known)
 
     if args.command == "reapply":
-        _reapply(cfg)
+        _reapply(cfg, args.view, known=known)
         return 0
 
     if args.command == "read-sheet":
         return _read_sheet(cfg, args.twb, args.sheet)
 
     if args.command == "find-field":
-        cube = _cube(args)
         if args.twb is not None and not args.twb.is_file():
             raise pipeline.Refusal(f"{args.twb}: no such workbook file")
         # A local workbook needs no Tableau sign-in; Cube still compiles the
         # measure.
         session = contextlib.nullcontext() if args.twb else tableau_session()
-        with session as tbl:
+        with _cube_session(args) as (cube, _, _), session as tbl:
             find_field.find_field(
                 cfg,
                 args.measure,
@@ -607,7 +741,7 @@ def _dispatch(args: argparse.Namespace) -> int:
                     now=utcnow(),
                     max_usd=args.max_usd,
                     captures=captures,
-                    failures_dir=cache_root() / cfg.view,
+                    failures_dir=cache_root() / cfg.key,
                 ),
             )
     return 1 if refused else 0
@@ -619,8 +753,13 @@ RUN_AGAIN = (
 )
 
 
-def _reapply(cfg: ViewConfig) -> None:
-    """Re-apply a file's decisions to its saved run and say what is open."""
+def _reapply(
+    cfg: ViewConfig, path: Path, *, known: dict[Path, str] | None = None
+) -> None:
+    """Re-apply a file's decisions to its saved run, say what is open, and
+    rewrite its verdicts, which a decision can change without a new sort.
+    `known` is the command's memo of main's fingerprint
+    (`verdicts.main_tree_of`)."""
     run = results.reapply(cfg, cache_root())
     counts = (
         f"{len(run.applied.open)} open groups, {len(run.applied.open_gaps)} open "
@@ -632,9 +771,17 @@ def _reapply(cfg: ViewConfig) -> None:
         f"Re-applied decisions to the saved run of "
         f"{run.moment.end:%Y-%m-%d %H:%M} UTC: {counts}"
     )
+    verdicts.write(
+        cfg,
+        cache_root(),
+        path.parent,
+        main_tree=verdicts.main_tree_of(path.parent, {} if known is None else known),
+    )
 
 
-def _reapply_written(paths: list[Path]) -> None:
+def _reapply_written(
+    paths: list[Path], *, known: dict[Path, str] | None = None
+) -> None:
     """Re-apply after a write; a view with no usable run says so and goes on.
 
     The decisions are already written, so a missing or older saved run is not
@@ -643,7 +790,7 @@ def _reapply_written(paths: list[Path]) -> None:
     refused = False
     for path in paths:
         try:
-            _reapply(_load(path))
+            _reapply(_load(path), path, known=known)
         except pipeline.Refusal as exc:
             print(f"{path}: not re-applied: {exc}", file=sys.stderr)
             refused = True
@@ -651,12 +798,19 @@ def _reapply_written(paths: list[Path]) -> None:
         print(RUN_AGAIN)
 
 
-def _write_all(writes: list[tuple[Path, dict]]) -> None:
-    """Write each decision, restoring every file if any write fails."""
+def _write_all(
+    writes: list[tuple[Path, dict]], swaps: dict[str, str] | None = None
+) -> None:
+    """Write each decision, restoring every file if any write fails.
+
+    `swaps` maps a decision's id to the id it replaces (`answers.replaced`).
+    """
     originals = {path: path.read_text() for path, _ in writes}
     try:
         for path, decision in writes:
-            write_decision(path, decision)
+            write_decision(
+                path, decision, replaces=(swaps or {}).get(decision["id"], "")
+            )
     except BaseException:
         for path, text in originals.items():
             replace_text(path, text)
@@ -676,12 +830,14 @@ def _write_or_say_nothing(write) -> None:
         raise
 
 
-def _check_claims(writes: list[tuple[Path, dict]], also=None) -> None:
+def _check_claims(
+    writes: list[tuple[Path, dict]], also=None, swaps: dict[str, str] | None = None
+) -> None:
     """Refuse, before writing, a batch whose decisions would claim one item twice.
 
     The writes are rehearsed on copies, so the check reads the decisions the
     way the loader will read the real file. `also(cfg)`, when given, checks
-    each rehearsed file's config too.
+    each rehearsed file's config too. `swaps` is as in `_write_all`.
     """
     with tempfile.TemporaryDirectory() as tmp:
         copies: dict[Path, Path] = {}
@@ -691,7 +847,9 @@ def _check_claims(writes: list[tuple[Path, dict]], also=None) -> None:
             copy.write_text(path.read_text())
             copies[path] = copy
         for path, decision in writes:
-            write_decision(copies[path], decision)
+            write_decision(
+                copies[path], decision, replaces=(swaps or {}).get(decision["id"], "")
+            )
         for path, copy in copies.items():
             try:
                 rehearsed = load_view_config(copy)
@@ -702,7 +860,13 @@ def _check_claims(writes: list[tuple[Path, dict]], also=None) -> None:
                 raise pipeline.Refusal(f"{path}: {exc}; nothing written") from exc
 
 
-def _decide(cfg: ViewConfig, path: Path, approved_path: Path) -> int:
+def _decide(
+    cfg: ViewConfig,
+    path: Path,
+    approved_path: Path,
+    *,
+    known: dict[Path, str] | None = None,
+) -> int:
     """Write an approved batch of sorted items into the view's `decisions:`.
 
     Stubs and explained causes come from the sort beside the latest run and
@@ -719,46 +883,50 @@ def _decide(cfg: ViewConfig, path: Path, approved_path: Path) -> int:
     run, run_json = results.latest_run(cfg, cache_root())
     saved = sort.checked_sort(run, run_json, cfg.decisions, path.parent)
 
-    decisions = answers.approved_decisions(
+    current = decisions.formula_current(cfg.comparisons, run.measure_fingerprints)
+    # A decided formula difference is quiet, not open: an owner's relayed
+    # answer re-approves it on the same current fingerprints.
+    quiet = [diff for _, diff in run.applied.quiet_cells]
+    written = answers.approved_decisions(
         approved,
         saved,
         run.fingerprints,
         existing=cfg.decisions,
-        formula_cells={
-            d.comparison_id: d.matched_only
-            for d in run.applied.open_cells
-            if d.kind == "formula"
-        },
-        formula_hashes={
-            d.comparison_id: formula_cells_hash(
-                run.diff_cells,
-                d.comparison_id,
-                run.fingerprints.get(d.comparison_id) or {},
+        formulas={
+            d.comparison_id: decisions.formula_fingerprints(
+                d, current.get(d.comparison_id, {})
             )
-            for d in run.applied.open_cells
+            for d in [*run.applied.open_cells, *quiet]
             if d.kind == "formula"
         },
+        held={d.comparison for d, _ in run.applied.quiet_cells},
     )
-    writes = [(path, d) for d in decisions]
+    writes = [(path, d) for d in written]
+    swaps = answers.replaced(written, cfg.decisions)
 
     def agree(rehearsed: ViewConfig) -> None:
         items = copy.deepcopy(saved.get("items", []))
         sort.mark_decided(run, items, rehearsed.decisions, refuse=True)
 
     def write() -> None:
-        _check_claims(writes, agree)
-        _write_all(writes)
+        _check_claims(writes, agree, swaps)
+        _write_all(writes, swaps)
 
     _write_or_say_nothing(write)
-    had = {d.id for d in cfg.decisions}
-    for d in decisions:
-        done = "re-approved" if d["id"] in had else "wrote"
-        print(f"{path}: {done} {d['id']} ({d['call']})")
-    _reapply_written([path])
+    for d in written:
+        print(f"{path}: {answers.written_line(d, cfg.decisions, swaps)}")
+    _reapply_written([path], known=known)
     return 0
 
 
-def _record_answers(views: list[Path], comment: Path, author: str, yes: bool) -> int:
+def _record_answers(
+    views: list[Path],
+    comment: Path,
+    author: str,
+    yes: bool,
+    *,
+    known: dict[Path, str] | None = None,
+) -> int:
     """Print what an answers comment changes; write it only with `yes`.
 
     Any answer that does not fit refuses the whole comment, and a failed
@@ -799,26 +967,30 @@ def _record_answers(views: list[Path], comment: Path, author: str, yes: bool) ->
     for c in changes:
         path = Path(c.path)
         raw = yaml.safe_load(path.read_text())["decisions"]
-        decision = dict(next(d for d in raw if d.get("id") == c.decision))
-        decision.update(call=c.call[1], reason=c.reason[1])
-        if c.task[1]:
-            decision["task"] = c.task[1]
-        if decision.get("cause"):
-            # Answered: `ask-owner` asks it no more, and it is never
-            # re-approved on a changed explanation.
-            decision["answer"] = c.call[1]
-        writes.append((path, decision))
+        decision = next(d for d in raw if d.get("id") == c.decision)
+        writes.append(
+            (path, answers.answered(decision, c.call[1], c.reason[1], c.task[1]))
+        )
     if not writes:
         print("Nothing to write; every answer is already recorded.")
         return 0
     _write_or_say_nothing(lambda: _write_all(writes))
     print(f"Wrote {len(writes)} decisions.")
-    _reapply_written([Path(p) for p in dict.fromkeys(c.path for c in changes)])
+    _reapply_written(
+        [Path(p) for p in dict.fromkeys(c.path for c in changes)], known=known
+    )
     return 0
 
 
-def _members(cube: Cube) -> int:
-    """Write `members.json` under the cache root; print measures sharing SQL."""
+def _members(
+    cube: Cube, cube_source: dict | None = None, *, cube_host: str | None = None
+) -> int:
+    """Write `members.json` under the cache root; print measures sharing SQL.
+
+    The file records the Cube host it was read from (`cube_host`, else
+    `CUBE_REST_URL`'s): `asana_sync.py --members` reads only one written
+    against production.
+    """
     skipped: list[dict] = []
     found = builder.members(cube, skipped)
 
@@ -829,7 +1001,12 @@ def _members(cube: Cube) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
-            {"members": [dataclasses.asdict(m) for m in found], "skipped": skipped},
+            {
+                "members": [dataclasses.asdict(m) for m in found],
+                "skipped": skipped,
+                "cube_host": _cube_host() if cube_host is None else cube_host,
+                **({"cube_source": cube_source} if cube_source else {}),
+            },
             indent=2,
         )
     )

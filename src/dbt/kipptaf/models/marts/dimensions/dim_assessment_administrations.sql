@@ -4,7 +4,6 @@ with
             subject_area,
             scope,
             module_code,
-            academic_year,
             administered_date,
             grade_level,
 
@@ -12,9 +11,12 @@ with
 
             source as assessment_type,
             canonical_assessment_id as source_assessment_id,
+            academic_year_clean as academic_year,
 
             cast(null as string) as administration_period,
             cast(null as string) as test_type,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
 
             concat('kipp', lower(region)) as _dbt_source_project,
         from {{ ref("int_assessments__assessments_canonical") }}
@@ -38,6 +40,8 @@ with
 
             cast(null as date) as administered_date,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as test_type,
         from {{ ref("int_assessments__state_nj_scores") }}
         where scale_score is not null
@@ -60,6 +64,8 @@ with
 
             cast(null as date) as administered_date,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as test_type,
         from {{ ref("int_fldoe__all_assessments") }}
         where scale_score is not null
@@ -82,6 +88,8 @@ with
             cast(null as date) as administered_date,
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as test_type,
 
             if(subject = 'Math', 'Math', 'ELA') as scope,
@@ -106,6 +114,8 @@ with
             cast(null as date) as administered_date,
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as test_type,
 
             if(star_subject = 'Math', 'Math', 'ELA') as scope,
@@ -122,7 +132,7 @@ with
     -- so a window with expectations but no score yet still has a row.
     dibels_windows as (
         select academic_year, `period` as administration_period, _dbt_source_project,
-        from {{ ref("int_amplify__all_assessments") }}
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark' and measure_standard = 'Composite'
 
         union distinct
@@ -132,10 +142,57 @@ with
         from {{ ref("int_assessments__benchmark_expected_tests") }}
     ),
 
-    dibels_administrations as (
+    -- one row per (academic_year, window, _dbt_source_project), whatever the
+    -- sheets hold: the earliest start and latest end, so a measure row with
+    -- other or missing dates cannot split the window
+    dibels_window_dates as (
         select
             academic_year,
-            administration_period,
+            _dbt_source_project,
+            expected_test as administration_period,
+
+            min(expected_start_date) as window_start_date,
+            max(expected_end_date) as window_end_date,
+        from {{ ref("int_assessments__benchmark_expected_tests") }}
+        group by academic_year, _dbt_source_project, expected_test
+    ),
+
+    dibels_administrations as (
+        select
+            w.academic_year,
+            w.administration_period,
+            w._dbt_source_project,
+
+            d.window_start_date,
+            d.window_end_date,
+
+            'Composite' as module_code,
+            'Reading' as subject_area,
+            'dibels' as assessment_type,
+            'DIBELS' as title,
+            'ELA' as scope,
+
+            cast(null as date) as administered_date,
+            cast(null as int64) as grade_level,
+            cast(null as int64) as source_assessment_id,
+            -- DIBELS test_type, an administration key input: keep in step across models
+            'Benchmark' as test_type,
+        from dibels_windows as w
+        -- a window with scores but no expectations has no dates
+        left join
+            dibels_window_dates as d
+            on w.academic_year = d.academic_year
+            and w.administration_period = d.administration_period
+            and w._dbt_source_project = d._dbt_source_project
+    ),
+
+    -- DIBELS PM: one administration per (academic_year, _dbt_source_project,
+    -- round), from the expected PM measures, so a round has a row before
+    -- anyone tests
+    dibels_pm_administrations as (
+        select
+            academic_year,
+            expected_round_label as administration_period,
             _dbt_source_project,
 
             'Composite' as module_code,
@@ -147,8 +204,13 @@ with
             cast(null as date) as administered_date,
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
-            cast(null as string) as test_type,
-        from dibels_windows
+            -- DIBELS test_type, an administration key input: keep in step across models
+            'Progress Monitoring' as test_type,
+
+            min(expected_start_date) as window_start_date,
+            max(expected_end_date) as window_end_date,
+        from {{ ref("int_assessments__dibels_pm_expected") }}
+        group by academic_year, expected_round_label, _dbt_source_project
     ),
 
     -- College Official: one administration per (score_type, test_date,
@@ -170,6 +232,8 @@ with
             cast(null as int64) as grade_level,
             cast(null as string) as _dbt_source_project,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
 
             'Official' as test_type,
         from {{ ref("int_assessments__college_assessment") }}
@@ -197,6 +261,8 @@ with
             cast(null as string) as _dbt_source_project,
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
         from {{ ref("int_assessments__college_assessment_practice") }}
     ),
 
@@ -218,6 +284,8 @@ with
             cast(null as int64) as grade_level,
             cast(null as string) as _dbt_source_project,
             cast(null as int64) as source_assessment_id,
+            cast(null as date) as window_start_date,
+            cast(null as date) as window_end_date,
             cast(null as string) as administration_period,
             cast(null as string) as test_type,
         from {{ ref("int_assessments__ap_assessments") }}
@@ -226,7 +294,8 @@ with
     {%- set union_cols -%}
         assessment_type, title, subject_area, scope, module_code, grade_level,
         administered_date, academic_year, _dbt_source_project,
-        source_assessment_id, administration_period, test_type
+        source_assessment_id, administration_period, test_type,
+        window_start_date, window_end_date
     {%- endset %}
 
     all_administrations as (
@@ -249,6 +318,9 @@ with
         from dibels_administrations
         union all
         select {{ union_cols }},
+        from dibels_pm_administrations
+        union all
+        select {{ union_cols }},
         from college_administrations
         union all
         select {{ union_cols }},
@@ -260,43 +332,34 @@ with
 
 select
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "assessment_type",
-                "module_code",
-                "administered_date",
-                "academic_year",
-                "_dbt_source_project",
-                "administration_period",
-                "source_assessment_id",
-                "test_type",
-            ]
+        assessment_administration_key(
+            "assessment_type",
+            "module_code",
+            "administered_date",
+            "academic_year",
+            "_dbt_source_project",
+            "administration_period",
+            "source_assessment_id",
+            "test_type",
         )
     }} as assessment_administration_key,
 
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "assessment_type",
-                "module_code",
-                "source_assessment_id",
-                "test_type",
-            ]
+        assessment_key(
+            "assessment_type",
+            "module_code",
+            "source_assessment_id",
+            "test_type",
         )
     }} as assessment_key,
 
-    -- `academic_year` is intentionally not exposed in the final SELECT —
-    -- it's a hash input only. The canonical-grain dim represents an
-    -- administration scoped by `_dbt_source_project` + `administered_date_key`
-    -- + `administration_period`. Academic year is resolved downstream on
-    -- `fct_assessment_scores_enrollment_scoped.assessment_date_key` via
-    -- `dim_dates`, NOT on `administered_date_key` — which is null for state and
-    -- vendor administrations, so deriving academic year from it there yields
-    -- null (#4546).
     administered_date as administered_date_key,
 
+    academic_year,
     _dbt_source_project,
     administration_period,
     source_assessment_id,
     test_type,
+    window_start_date,
+    window_end_date,
 from all_administrations

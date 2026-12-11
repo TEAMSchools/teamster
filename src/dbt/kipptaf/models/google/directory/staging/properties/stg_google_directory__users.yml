@@ -5,6 +5,14 @@ models:
         data_type: string
       - name: primary_email
         data_type: string
+      - name: primary_email_lower
+        data_type: string
+        description:
+          primary_email lowercased, for joins to rosters that store addresses in
+          lowercase. Google keeps the case an address was created with.
+        config:
+          meta:
+            contains_pii: true
       - name: org_unit_path
         data_type: string
       - name: recovery_email

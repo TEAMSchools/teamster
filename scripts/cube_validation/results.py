@@ -10,11 +10,11 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import checkpoints, coverage, decisions, latest, reconcile, report, sort
 from .bq import Warehouse
-from .config import Comparison, Decision, ViewConfig
+from .config import Comparison, Decision, ViewConfig, off_comparisons
 from .cube_client import Cube, CubeError
 from .decisions import Applied
 from .moment import Build
@@ -42,6 +42,10 @@ from .pipeline import (
 from .rebuild import reshape_text
 from .reconcile import CellDiff, Gap, Group
 from .report import MeasureResult, RunResult
+
+if TYPE_CHECKING:
+    # `formula` imports this module.
+    from .formula import Check
 
 # How a run result names each Cube scope operator.
 _SCOPE_WORDS = {"equals": "in", "notEquals": "not in", **SQL_COMPARE}
@@ -451,7 +455,7 @@ def last_run(cfg: ViewConfig, cache_root: Path) -> dict | None:
     try:
         data = _saved_run(cfg, cache_root)[0]
         _run_from_json(data)
-    except (Refusal, KeyError, TypeError):
+    except Refusal, KeyError, TypeError:
         return None
     return data
 
@@ -484,6 +488,7 @@ def compose_run(
     *,
     cube: Cube,
     cube_host: str,
+    cube_source: dict | None = None,
     totals: list[str],
     cache_root: Path,
     build: Build,
@@ -492,6 +497,9 @@ def compose_run(
     skipped: Iterable[Skip] = (),
     compared: Iterable[str] = (),
     echo: bool = True,
+    recomposing: RunResult | None = None,
+    formula_checks: dict[str, Check] | None = None,
+    save: bool = True,
 ) -> RunResult:
     """Compose, print and save `run.json` in `folder` from every confirmed
     comparison's latest result, in config order; `build` and `cost` are the
@@ -501,7 +509,10 @@ def compose_run(
     Cube cannot compile their measure; the rest compose their older cells.
     A result's formula check (`latest.add_formula_check`) files its cells
     only when it checked that very result. `echo` False saves without
-    printing.
+    printing. `recomposing` is the saved run composed again, whose recorded
+    `also_facts` the new one keeps, unrecorded ones included; else they are
+    `cfg`'s. `formula_checks`, by comparison, stand in for the kept ones, and
+    `save` False composes the run in memory only, writing nothing.
 
     Raises:
         Refusal: Two decisions claim one item (`decisions.apply`).
@@ -519,11 +530,26 @@ def compose_run(
     gaps, gaps_unknown = _gaps(comparisons)
     skipped = list(skipped)
     now = set(compared)
+    also_facts = (
+        recomposing.also_facts if recomposing is not None else list(cfg.also_facts)
+    )
     checks = {
         cid: cells
         for cid, held in results.items()
-        if (cells := _formula_cells(held)) is not None
+        if (
+            cells := vouched_formula_cells(
+                held,
+                fact=cfg.fact,
+                also_facts=also_facts,
+                cube_host=cube_host,
+                cube_source=cube_source,
+            )
+        )
+        is not None
     }
+    for cid, check in (formula_checks or {}).items():
+        if cid in results and check.fingerprint == results[cid].fingerprint:
+            checks[cid] = set(check.formula)
     cell_diffs, formula_cells = _cell_diffs(
         cfg,
         comparisons,
@@ -540,7 +566,8 @@ def compose_run(
             sides.fingerprints,
             gaps=gaps,
             cell_diffs=cell_diffs,
-            diff_cells=diff_cells,
+            formulas=decisions.formula_current(cfg.comparisons, sides.measures),
+            off=set(off_comparisons(cfg.comparisons)),
         )
     except ValueError as exc:
         raise Refusal(str(exc)) from exc
@@ -548,9 +575,12 @@ def compose_run(
     clauses = {c.id: _clauses(c, applied.open, sides) for c in comparisons}
     result = RunResult(
         view=cfg.view,
+        key=cfg.key,
         moment=build,
         cube_host=cube_host,
+        cube_source=cube_source,
         fact=cfg.fact,
+        also_facts=also_facts,
         measures=_unvalidated(
             _measures(
                 comparisons,
@@ -589,6 +619,7 @@ def compose_run(
         reshaped={c.id: reshape_text(c.shelves) for c in comparisons if c.shelves},
         clauses={k: v for k, v in clauses.items() if v},
         fingerprints=sides.fingerprints,
+        measure_fingerprints=sides.measures,
         decisions_fingerprint=decisions.decisions_fingerprint(cfg.decisions),
         gaps_unknown=gaps_unknown,
         diff_cells=diff_cells,
@@ -598,7 +629,10 @@ def compose_run(
         entries={c.id: results[c.id].entry for c in composed},
         missing=left_out,
         skipped=[dataclasses.asdict(s) for s in skipped],
+        off_comparisons=off_comparisons(cfg.comparisons),
     )
+    if not save:
+        return result
     text = report.render_local(result) + "\n" + _extra_sections(sides.cells)
     if echo:
         print(text)
@@ -610,21 +644,53 @@ def compose_run(
     return result
 
 
-def _formula_cells(held: latest.Latest) -> set[tuple[str, str]] | None:
-    """The cells the result's formula check files as formula, or None when it
-    has no check of that very result, read as `sort` reads it to reuse it
-    (`sort.stored_check`): a check that cannot be read counts as none."""
+def vouched_formula_cells(
+    held: latest.Latest,
+    *,
+    fact: str,
+    also_facts: list[str] | None,
+    cube_host: str,
+    cube_source: dict | None,
+) -> set[tuple[str, str]] | None:
+    """The cells the result's formula check files as formula in a run of
+    `fact` and `also_facts` against `cube_host` and `cube_source`, or None
+    when it has no check of that very result (`sort.stored_check`: a check
+    that cannot be read counts as none), or the Cube it was computed on may
+    not vouch for that run (`verdicts.may_vouch`; a check that records none,
+    kept before checks recorded theirs, may not)."""
+    from . import verdicts
+
     check = sort.stored_check(held)
-    return None if check is None else set(check.formula)
+    if check is None:
+        return None
+    on = held.data["formula_check"].get("computed_on")
+    if not verdicts.may_vouch(
+        on,
+        fact=fact,
+        also_facts=also_facts,
+        cube_host=cube_host,
+        cube_source=cube_source,
+    ):
+        return None
+    return set(check.formula)
 
 
 def recompose(
-    cfg: ViewConfig, cache_root: Path, run: RunResult, run_json: Path, *, cube: Cube
+    cfg: ViewConfig,
+    cache_root: Path,
+    run: RunResult,
+    run_json: Path,
+    *,
+    cube: Cube,
+    formula_checks: dict[str, Check] | None = None,
+    save: bool = True,
 ) -> RunResult:
     """Compose the saved run again from the same latest results, quietly.
 
-    For a formula check just kept beside them: the run keeps its moment,
-    host, caveats, cost and skips, and compares nothing.
+    For a formula check just kept beside them, or given (`formula_checks`,
+    with `save` False to compose in memory only): the run keeps its moment,
+    host, recorded `also_facts`, caveats, cost and skips, and compares
+    nothing.
 
     Raises:
         Refusal: `run_json` is not composed from exactly the latest results,
@@ -632,7 +698,7 @@ def recompose(
             decisions claim one item (`decisions.apply`).
     """
     confirmed = [c for c in cfg.comparisons if c.confirmed]
-    results_dir = latest.folder(cache_root / cfg.view, cfg.fact)
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
     if not composed_from(
         json.loads(run_json.read_text()),
         confirmed,
@@ -646,6 +712,7 @@ def recompose(
         results_dir,
         cube=cube,
         cube_host=run.cube_host,
+        cube_source=run.cube_source,
         totals=run.totals,
         cache_root=cache_root,
         build=run.moment,
@@ -654,6 +721,9 @@ def recompose(
         skipped=[Skip(**s) for s in run.skipped],
         compared=(),
         echo=False,
+        recomposing=run,
+        formula_checks=formula_checks,
+        save=save,
     )
 
 
@@ -703,9 +773,21 @@ def _diff_cells(sides: Sides, formula: dict[Cell, bool]) -> list[dict]:
 def _run_json(result: RunResult) -> str:
     """`run.json`'s text. A cell difference's `matched_only` is left out at 0,
     so a run no formula check filed a cell in saves as it did before the
-    check; `_cell_diff` reads it back as 0."""
+    check; `_cell_diff` reads it back as 0. `key` is left out when it is the
+    view, and `cube_source` when None (a run against a deployed Cube), which
+    `_run_from_json` reads back."""
     data = dataclasses.asdict(result)
+    if data["key"] == data["view"]:
+        del data["key"]
+    if data["cube_source"] is None:
+        del data["cube_source"]
     applied = data["applied"]
+    # Left out while empty, so a run with no off comparison saves as it did
+    # before the keys; `_run_from_json` reads each back as empty.
+    if not data["off_comparisons"]:
+        del data["off_comparisons"]
+    if not applied["off"]:
+        del applied["off"]
     for diff in [*applied["open_cells"], *(d for _, d in applied["quiet_cells"])]:
         if not diff["matched_only"]:
             del diff["matched_only"]
@@ -739,12 +821,14 @@ def _run_from_json(data: dict) -> RunResult:
     applied = data["applied"]
     return RunResult(
         view=data["view"],
+        key=data.get("key", data["view"]),
         moment=Build.from_json(data["moment"]),
         measures=[MeasureResult(**m) for m in data["measures"]],
         applied=Applied(
             open=[group_from_json(g) for g in applied["open"]],
             quiet=[(Decision(**d), group_from_json(g)) for d, g in applied["quiet"]],
             reconfirm=[Decision(**d) for d in applied["reconfirm"]],
+            reconfirm_why=dict(applied.get("reconfirm_why", {})),
             no_longer_needed=[Decision(**d) for d in applied["no_longer_needed"]],
             partly_stale=[
                 (Decision(**d), list(v)) for d, v in applied.get("partly_stale", [])
@@ -759,6 +843,7 @@ def _run_from_json(data: dict) -> RunResult:
                 (Decision(**d), _gap(g)) for d, g in applied.get("quiet_gaps", [])
             ],
             causes=[Decision(**d) for d in applied.get("causes", [])],
+            off=[Decision(**d) for d in applied.get("off", [])],
         ),
         live_sources=data["live_sources"],
         changed_dims=data["changed_dims"],
@@ -770,6 +855,7 @@ def _run_from_json(data: dict) -> RunResult:
         reshaped=data.get("reshaped", {}),
         clauses=data["clauses"],
         fingerprints=data.get("fingerprints", {}),
+        measure_fingerprints=data.get("measure_fingerprints", {}),
         decisions_fingerprint=data.get("decisions_fingerprint", ""),
         gaps_unknown=data.get("gaps_unknown", []),
         dashboard_filters=data.get("dashboard_filters", []),
@@ -777,11 +863,14 @@ def _run_from_json(data: dict) -> RunResult:
         cell_sql=data.get("cell_sql", {}),
         cell_sql_usd=data.get("cell_sql_usd", {}),
         cube_host=data.get("cube_host", ""),
+        cube_source=data.get("cube_source"),
         fact=data.get("fact", ""),
+        also_facts=data.get("also_facts"),
         moments={k: Build.from_json(v) for k, v in data.get("moments", {}).items()},
         entries=data.get("entries", {}),
         missing=data.get("missing", []),
         skipped=data.get("skipped", []),
+        off_comparisons=data.get("off_comparisons", {}),
     )
 
 
@@ -811,7 +900,7 @@ def _saved_run(cfg: ViewConfig, cache_root: Path) -> tuple[dict, Path]:
             run is an older validator's.
     """
     saved = sorted(
-        (cache_root / cfg.view).glob("*/run.json"),
+        (cache_root / cfg.key).glob("*/run.json"),
         key=lambda p: (p.stat().st_mtime, p),
         reverse=True,
     )
@@ -819,7 +908,7 @@ def _saved_run(cfg: ViewConfig, cache_root: Path) -> tuple[dict, Path]:
     for path in saved:
         try:
             data = json.loads(path.read_text())
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
         fact = data.get("fact") if isinstance(data, dict) else None
         if not fact:
@@ -837,6 +926,15 @@ def _saved_run(cfg: ViewConfig, cache_root: Path) -> tuple[dict, Path]:
     if legacy:
         raise _older(cfg, legacy)
     raise Refusal(f"{cfg.view}: no saved run; `compare` it first")
+
+
+def _run_of(cfg: ViewConfig, data: dict) -> RunResult:
+    """`cfg`'s saved run `data` (`_saved_run`) as a `RunResult`.
+
+    The folder it was read from decides its `key`: a renamed file's runs,
+    moved to the new name's folder, saved the old name or none.
+    """
+    return dataclasses.replace(_run_from_json(data), key=cfg.key)
 
 
 def _older(cfg: ViewConfig, run_json: Path) -> Refusal:
@@ -870,7 +968,7 @@ def _reapplicable(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
     ):
         raise _older(cfg, run_json)
     try:
-        return _run_from_json(data), run_json
+        return _run_of(cfg, data), run_json
     except (KeyError, TypeError) as exc:
         raise _older(cfg, run_json) from exc
 
@@ -885,7 +983,10 @@ def _apply_saved(cfg: ViewConfig, saved: RunResult) -> Applied:
             saved.fingerprints,
             gaps=was.open_gaps + [g for _, g in was.quiet_gaps],
             cell_diffs=was.open_cells + [d for _, d in was.quiet_cells],
-            diff_cells=saved.diff_cells,
+            formulas=decisions.formula_current(
+                cfg.comparisons, saved.measure_fingerprints
+            ),
+            off=set(off_comparisons(cfg.comparisons)),
         )
     except ValueError as exc:
         raise Refusal(str(exc)) from exc
@@ -966,6 +1067,7 @@ def reapply(cfg: ViewConfig, cache_root: Path) -> RunResult:
             saved.missing,
         ),
         decisions_fingerprint=decisions.decisions_fingerprint(cfg.decisions),
+        off_comparisons=off_comparisons(cfg.comparisons),
     )
     # The cells section needs every cell the run held; decisions
     # never change them, so the saved report's copy is kept.
@@ -995,7 +1097,7 @@ def latest_run(cfg: ViewConfig, cache_root: Path) -> tuple[RunResult, Path]:
     """
     data, run_json = _saved_run(cfg, cache_root)
     try:
-        run_result = _run_from_json(data)
+        run_result = _run_of(cfg, data)
     except (KeyError, TypeError) as exc:
         raise _older(cfg, run_json) from exc
     _require_nulls(data)

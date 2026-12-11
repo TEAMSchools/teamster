@@ -11,7 +11,8 @@ select
 
     student_name || ' (' || student_number || ')' as dropdown_hash,
 
-    if(enroll_status = 2, exitdate, null) as exitdate,
+    -- the sheet's header stays exitdate; the value is the last enrolled day
+    if(enroll_status = 2, last_enrolled_date, null) as exitdate,
 
     case
         when enroll_status = 0
@@ -26,5 +27,5 @@ where
     is_enrolled_y1
     and rn_year = 1
     and academic_year = {{ var("current_academic_year") }}
-    and exitdate >= date({{ var("current_academic_year") }}, 8, 15)
+    and last_enrolled_date >= date({{ var("current_academic_year") }}, 8, 15)
 order by student_name asc

@@ -59,8 +59,10 @@ def _build_dbt_condition(
 
     ``allow_missing_deps`` drops the ``any_deps_missing`` guard. An
     unpartitioned model over a daily-partitioned dep otherwise freezes for
-    good on one never-materialized partition. Use it only where each dep
-    partition is a full snapshot, so a gap loses a day, not records.
+    good on one never-materialized partition. Use it only where a gap costs
+    no records for good: each dep partition is a full snapshot, so a gap
+    loses a day; or each holds its own rows and the model rebuilds when a
+    late partition lands, so a gap delays those rows.
     """
     triggers: AutomationCondition = AutomationCondition.newly_missing()
     for trigger in extra_triggers:

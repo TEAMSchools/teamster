@@ -17,7 +17,7 @@ with
         inner join
             {{ ref("int_students__attendance_daily") }} as att
             on co.student_number = att.student_number
-            and att.calendardate between co.entrydate and co.exitdate
+            and att.calendardate between co.entrydate and co.last_enrolled_date
             and co._dbt_source_project = att._dbt_source_project
             -- 'A%' covers A, AD, and AE. Focus's U is conformed to A upstream,
             -- so Miami is counted by the same predicate rather than a branch.
