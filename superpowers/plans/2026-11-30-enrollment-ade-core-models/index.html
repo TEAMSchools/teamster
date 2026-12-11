@@ -1,0 +1,3063 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Enrollment and ADE core models Implementation Plan - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#enrollment-and-ade-core-models-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Enrollment and ADE core models Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decisions-this-plan-makes-not-in-the-spec" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisions this plan makes (not in the spec)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prerequisites-need-the-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prerequisites (need the user)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Review Focus">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-per-stint-residence-and-out-of-district-on-dim_student_enrollments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: Per-stint residence and out-of-district on dim_student_enrollments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-region-rules-sheet-stg_google_sheets__finance__ade_rules-int_finance__ade_rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: Region rules sheet (stg_google_sheets__finance__ade_rules, int_finance__ade_rules)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-fct_enrollment_ade_daily" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: fct_enrollment_ade_daily
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-rpt_tableau__enrollment_ade_daily" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: rpt_tableau__enrollment_ade_daily
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-rpt_tableau__enrollment_targets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: rpt_tableau__enrollment_targets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-6-rpt_tableau__enrollment_all_year" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 6: rpt_tableau__enrollment_all_year
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-7-rpt_tableau__enrollment_roster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 7: rpt_tableau__enrollment_roster
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-8-acceptance-checks-and-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 8: Acceptance checks and pull request
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/plans/2026-11-30-enrollment-ade-core-models.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="enrollment-and-ade-core-models-implementation-plan">Enrollment and ADE core models Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use
+superpowers:subagent-driven-development (recommended) or
+superpowers:executing-plans to implement this plan task-by-task. Steps use
+checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Build the dbt models behind the new Enrollment &amp; ADE dashboard:
+enrollment and ADE totals for every school day, targets, all-year counts, the
+region rules sheet, and a student roster.</p>
+<p><strong>Architecture:</strong> One new table mart, <code>fct_enrollment_ade_daily</code>, does all the
+ADE math from the daily enrollment fact, the school calendar and a region rules
+sheet. Four thin <code>rpt_tableau__*</code> views shape it, the targets sheet and the
+student marts for Tableau. Two new columns on <code>dim_student_enrollments</code> supply
+out-of-district status and each stint's district of residence.</p>
+<p><strong>Tech Stack:</strong> dbt (BigQuery) in the kipptaf project, Google Sheets external
+source, dbt unit tests.</p>
+<p><strong>Spec:</strong>
+<code>docs/superpowers/specs/2026-10-19-enrollment-ade-data-model-design.md</code>
+(sections 1, 2, 2b, 3, 4, 5, 9 and 11). Sections 2c (attrition), 6 (Miami
+surveys) and 8 (monthly snapshot) get their own plans. The Tableau workbook, its
+exposure, and retiring the old Ops Dashboard enrollment views get the Tableau
+plan.</p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>Worktree:
+  <code>WT=/workspaces/teamster/.claude/worktrees/anthonygwalters/feat/claude-enrollment-ade-models</code>.
+  Use <code>git -C $WT</code> and absolute paths on every call. <code>uv run</code> for every dbt or
+  python command. IDE Pyright errors on worktree files are false positives.</li>
+<li>Before the first dbt command:
+  <code>uv run dbt deps --project-dir $WT/src/dbt/kipptaf</code> in its own Bash call.</li>
+<li>Local build (dev schema, defer to prod), run in the foreground:
+  <code>uv run dbt build --select &lt;selector&gt; --project-dir $WT/src/dbt/kipptaf --target dev --defer --state /workspaces/teamster/src/dbt/kipptaf/target/prod</code>.
+  Invoke the <code>dbt-local-dev</code> skill before the first build.</li>
+<li>Read every file under <code>src/dbt/</code> with the Read tool, so the path rules load
+  (<code>.claude/rules/dbt-*.md</code>, <code>ferpa-pii.md</code>). They are binding: A1-A12, S1-S20,
+  R1-R10, and <em>Tests on marts and <code>rpt_</code> models</em>.</li>
+<li>Years: keep <code>academic_year &gt;= {{ var("current_academic_year") }} - 4</code> (the
+  current year plus 4 prior). Today is
+  <code>current_date('{{ var("local_timezone") }}')</code>.</li>
+<li>Marts: contract enforced (folder default), every test <code>error</code>. A table mart
+  records FKs under <code>config.meta.foreign_key</code>, never as constraints, and its
+  <code>primary_key</code> constraint carries <code>warn_unsupported: false</code> and
+  <code>warn_unenforced: false</code>. Every new mart goes in <code>models/exposures/cube.yml</code>
+  <code>cube_semantic_layer.depends_on</code>.</li>
+<li><code>rpt_tableau__*</code>: views (folder default), contract enforced, one grain test at
+  <code>error</code>, enumerated final select (A9).</li>
+<li>ADE measures are <code>numeric</code>, so sums of per-student values are exact decimals.</li>
+<li>ADE never appears per student. The roster carries no ADE column.</li>
+<li>Do not edit <code>rpt_tableau__ops_dashboard</code>. The old dashboard keeps running
+  until the Tableau plan retires its enrollment views.</li>
+<li>Commits: conventional commit messages ending with
+  <code>Co-Authored-By: Claude Opus 5.5 &lt;noreply@anthropic.com&gt;</code>. <code>git add</code> names
+  each file; never <code>-u</code>, <code>-A</code> or <code>.</code>.</li>
+<li>Before pushing, lint every changed SQL and YAML file:
+  <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix &lt;files&gt; &lt;/dev/null</code>
+  with cwd inside <code>$WT</code>.</li>
+</ul>
+<h2 id="decisions-this-plan-makes-not-in-the-spec">Decisions this plan makes (not in the spec)</h2>
+<ul>
+<li><code>is_self_contained</code> already lives on <code>dim_student_enrollment_status</code>, one row
+  per stint, and Cube reads it there. The mart reads it from there. Only
+  <code>is_out_of_district</code> and <code>resident_district_code</code> go on
+  <code>dim_student_enrollments</code>.</li>
+<li>The per-stint residence code is computed in
+  <code>int_students__student_enrollment_union</code>, the model <code>dim_student_enrollments</code>
+  reads. The student-level <code>districtcoderesident</code> on
+  <code>int_students__student_enrollments</code> is left alone, because the old Ops
+  Dashboard reads it.</li>
+<li>A missing residence code becomes <code>Unknown</code> in <code>dim_student_enrollments</code>, so
+  the mart, the all-year counts and the roster all show the same value.</li>
+<li>Rounding is per stint, not per student and school. A student with 2 stints at
+  one school in a year rounds twice. Task 8 counts how often that happens.</li>
+<li>504 is a measure (<code>n_students_504_enrolled</code>), not a grain column. The charter
+  asks for 504 counts at every level, and a grain column would double the row
+  count.</li>
+<li>Weekend and holiday as-of dates resolve through <code>next_school_date</code> on each
+  mart row: a row answers for every date from its own <code>date_key</code> up to the day
+  before <code>next_school_date</code>.</li>
+<li>Targets carry <code>is_self_contained = false</code> on every row until Laz and Charlie
+  add the sheet column. Adding it is a later change to
+  <code>int_finance__enrollment_targets</code>.</li>
+</ul>
+<h2 id="prerequisites-need-the-user">Prerequisites (need the user)</h2>
+<ol>
+<li><strong>Rules sheet (done 2026-11-30).</strong> The rules live on the
+   <code>ADE Attrition Rules</code> tab of the Finance &amp; Accounting spreadsheet
+   (<code>https://docs.google.com/spreadsheets/d/1yCW2pmQYwLQuTel72QWCyq83qlyQEemYbONLPAIvy7c</code>),
+   the same URI as <code>src_google_sheets__finance__enrollment_targets</code>, so access
+   is already set up. The named range <code>src_finance__ade_rules</code> covers columns A
+   to H with open-ended rows. Because the tabs share a spreadsheet, an edit to
+   any of them re-runs every tab's asset; that is cheap here. The tab holds
+   these rows, with headers exactly as shown, and <code>full_year_credit_date</code>
+   formatted <code>yyyy-mm-dd</code>:</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>region</th>
+<th>academic_year</th>
+<th>rounding_rule</th>
+<th>rounding_status</th>
+<th>status_as_of_rule</th>
+<th>self_contained_handling</th>
+<th>full_year_credit_date</th>
+<th>notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Newark</td>
+<td>2022–2026</td>
+<td>none</td>
+<td>pending</td>
+<td>latest</td>
+<td>broken_out</td>
+<td>(blank)</td>
+<td>(blank)</td>
+</tr>
+<tr>
+<td>Camden</td>
+<td>2022–2026</td>
+<td>none</td>
+<td>pending</td>
+<td>latest</td>
+<td>broken_out</td>
+<td>April 30 of <code>academic_year + 1</code></td>
+<td>Camden counts a student enrolled on April 30 as enrolled for the rest of the year, as the Camden City School District does.</td>
+</tr>
+<tr>
+<td>Paterson</td>
+<td>2022–2026</td>
+<td>none</td>
+<td>pending</td>
+<td>latest</td>
+<td>rolled_in</td>
+<td>(blank)</td>
+<td>(blank)</td>
+</tr>
+<tr>
+<td>Miami</td>
+<td>2022–2026</td>
+<td>none</td>
+<td>pending</td>
+<td>latest</td>
+<td>rolled_in</td>
+<td>(blank)</td>
+<td>(blank)</td>
+</tr>
+</tbody>
+</table>
+<p>One row per region per year: 20 rows. Newark's rounding stays <code>none</code> and
+   <code>pending</code> until Susie Chu decides; changing it is a sheet edit, not code.</p>
+<ol>
+<li><strong>Staging write for CI.</strong> Before the PR's CI can pass, the new external must
+   be staged with <code>--target staging</code> (a shared write). Ask the user to authorize
+   it in the turn before you run it (Task 8).</li>
+</ol>
+<h2 id="review-focus">Review Focus</h2>
+<ol>
+<li>A stint whose school has no in-session calendar rows for the year: the spine
+   has nothing to join, so the student vanishes from every total. A person
+   expects every enrolled student to count. Task 8 check 2 compares enrolled
+   counts with the daily fact.</li>
+<li>A stint whose <code>location_key</code> is null (a school number missing from
+   <code>int_students__schools</code>): its rows would group under a null school. Task 3
+   adds <code>not_null</code> on the mart's <code>location_key</code>.</li>
+<li>A region and year with no rules row: <code>rounding_rule</code> comes out null and the
+   official number silently falls back to unrounded. Task 3 adds <code>not_null</code> on
+   <code>rounding_rule</code>.</li>
+<li>A Camden student who enrolls after April 30: they must count from their first
+   day, not get credit for the year. Task 3's credit test includes a stint that
+   starts after the credit date.</li>
+<li>Today's row on a weekend: the dashboard asks for Saturday, and each school
+   must answer with its Friday. Task 3's math test asserts <code>next_school_date</code>.</li>
+</ol>
+<hr />
+<h3 id="task-1-per-stint-residence-and-out-of-district-on-dim_student_enrollments">Task 1: Per-stint residence and out-of-district on <code>dim_student_enrollments</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/students/intermediate/int_students__student_enrollment_union.sql</code></li>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/students/intermediate/properties/int_students__student_enrollment_union.yml</code></li>
+<li>Modify: <code>src/dbt/kipptaf/models/marts/dimensions/dim_student_enrollments.sql</code></li>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/marts/dimensions/properties/dim_student_enrollments.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: <code>int_students__student_enrollment_union.districtcoderesident_stint</code>
+  (string). <code>dim_student_enrollments.is_out_of_district</code> (bool, never null) and
+  <code>dim_student_enrollments.resident_district_code</code> (string, <code>Unknown</code> when
+  missing).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing unit test</strong></p>
+</li>
+</ul>
+<p>In the union model's properties yml, add
+  <code>unit_int_students__student_enrollment_union_residence_per_stint</code>. Mock every
+  ref the model reads with <code>format: sql</code>, listing only the columns the SQL
+  selects from each (follow <code>dim_student_enrollment_status.yml</code>):
+  - <code>int_powerschool__student_enrollment_union</code>: 2 NJ stints for 1 student,
+    <code>_dbt_source_project = 'kippnewark'</code>, <code>students_dcid = 9</code>. Stint 1:
+    <code>reenrollments_dcid = 501</code>, <code>academic_year = 2024</code>. Stint 2:
+    <code>reenrollments_dcid</code> null, <code>academic_year = 2025</code>.
+  - <code>stg_powerschool__s_nj_ren_x</code>: <code>reenrollmentsdcid = 501</code>,
+    <code>districtcoderesident = '0730'</code>, <code>kippnewark</code>.
+  - <code>stg_powerschool__s_nj_stu_x</code>: <code>studentsdcid = 9</code>,
+    <code>districtcoderesident = '1390'</code>, <code>kippnewark</code>.
+  - The Focus roster ref: 1 Miami stint.</p>
+<p>Expect <code>districtcoderesident_stint</code>: stint 1 → <code>0730</code>, stint 2 → <code>1390</code>, Miami
+  → null.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run it and see it fail</strong></li>
+</ul>
+<p>Run:
+  <code>uv run dbt test --select "int_students__student_enrollment_union,test_type:unit" --project-dir $WT/src/dbt/kipptaf --target dev --defer --state /workspaces/teamster/src/dbt/kipptaf/target/prod</code>
+  Expected: FAIL, <code>districtcoderesident_stint</code> not found.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Add the column to the union model</strong></li>
+</ul>
+<p>In the PowerSchool branch, alias the <code>from</code> model and left join
+  <code>stg_powerschool__s_nj_stu_x</code> (on <code>students_dcid = studentsdcid</code>) and
+  <code>stg_powerschool__s_nj_ren_x</code> (on <code>reenrollments_dcid = reenrollmentsdcid</code>),
+  both also on <code>_dbt_source_project</code> (A10). Select
+  <code>if(enr.reenrollments_dcid is not null, njr.districtcoderesident, njs.districtcoderesident) as districtcoderesident_stint</code>.
+  In the Focus branch, select
+  <code>cast(null as string) as districtcoderesident_stint</code> at the same position
+  (S17). Document the column in the yml: the district of residence recorded for
+  this stint, from the re-enrollment record for an earlier stint and from the
+  student record for the current one; null for Miami.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the unit test and see it pass</strong></li>
+</ul>
+<p>Same command as Step 2. Expected: PASS.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Add the 2 columns to <code>dim_student_enrollments</code></strong></li>
+</ul>
+<p>Left join <code>int_students__student_enrollments</code> as <code>se</code> on <code>student_number</code>,
+  <code>_dbt_source_project</code>, <code>academic_year</code>, <code>entrydate</code> and <code>schoolid</code>. Select
+  <code>coalesce(se.is_out_of_district, false) as is_out_of_district</code> and
+  <code>coalesce(enr.districtcoderesident_stint, 'Unknown') as resident_district_code</code>.
+  Add both to the yml contract with descriptions. The out-of-district flag is a
+  special education placement outside KIPP, set for the year, not the student's
+  home district. <code>resident_district_code</code> is the New Jersey district of
+  residence for the stint, <code>Unknown</code> when the SIS has no code, and always
+  <code>Unknown</code> for Miami.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Build the changed models and their direct children</strong></li>
+</ul>
+<p>Run the local build with <code>--select int_students__student_enrollment_union+1</code>.
+  Expected: every model builds and every test passes or warns as on main. A
+  contract error on a child means it selects <code>*</code> from the union model: add the
+  column to that child's contract.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Check the new columns are populated</strong></li>
+</ul>
+<p>With BigQuery MCP, against your dev <code>dim_student_enrollments</code> for
+  <code>academic_year = 2026</code>: <code>countif(resident_district_code = 'Unknown')</code> by
+  region, and <code>countif(is_out_of_district)</code> by region. Expected: Miami is all
+  <code>Unknown</code>. New Jersey <code>Unknown</code> is under 1% of stints. Out-of-district stints
+  number at least the 3 Camden and 14 Newark out-of-district students enrolled
+  on Nov 13.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 8: Commit</strong></li>
+</ul>
+<p><code>feat(dbt): add out-of-district and per-stint residence to dim_student_enrollments</code></p>
+<hr />
+<h3 id="task-2-region-rules-sheet-stg_google_sheets__finance__ade_rules-int_finance__ade_rules">Task 2: Region rules sheet (<code>stg_google_sheets__finance__ade_rules</code>, <code>int_finance__ade_rules</code>)</h3>
+<p>Needs prerequisite 1.</p>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>src/dbt/kipptaf/models/google/sheets/sources-external.yml</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/google/sheets/staging/stg_google_sheets__finance__ade_rules.sql</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/google/sheets/staging/properties/stg_google_sheets__finance__ade_rules.yml</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/finance/intermediate/int_finance__ade_rules.sql</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/finance/intermediate/properties/int_finance__ade_rules.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: <code>int_finance__ade_rules</code>, one row per <code>region</code> (string: Newark,
+  Camden, Paterson, Miami) and <code>academic_year</code> (int64), with <code>rounding_rule</code>,
+  <code>rounding_status</code>, <code>status_as_of_rule</code>, <code>self_contained_handling</code> (string),
+  <code>full_year_credit_date</code> (date) and <code>notes</code> (string).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Add the source</strong></p>
+</li>
+</ul>
+<p>New entry <code>src_google_sheets__finance__ade_rules</code>, modeled on
+  <code>src_google_sheets__finance__enrollment_targets</code>: the spreadsheet URI from
+  prerequisite 1, <code>sheet_range: src_finance__ade_rules</code>, <code>skip_leading_rows: 1</code>,
+  and asset key <code>[kipptaf, google, sheets, finance, ade_rules]</code>. Declare
+  <code>columns:</code> at the source level: <code>region</code> STRING, <code>academic_year</code> INT64,
+  <code>rounding_rule</code> STRING, <code>rounding_status</code> STRING, <code>status_as_of_rule</code> STRING,
+  <code>self_contained_handling</code> STRING, <code>full_year_credit_date</code> DATE, <code>notes</code>
+  STRING.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Stage it in dev</strong></li>
+</ul>
+<p>Run:
+  <code>uv run dbt run-operation stage_external_sources --args "select: google_sheets.src_google_sheets__finance__ade_rules" --vars '{ext_full_refresh: true}' --target dev --project-dir $WT/src/dbt/kipptaf</code>
+  Expected: the external is created in your dev schema.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write the staging model and its tests</strong></li>
+</ul>
+<p><code>select *, from source where region is not null</code> (drops phantom sheet rows).
+  The data team owns this sheet and would rather pause the refresh than drop a
+  region's rules, so every test is an <code>error</code> gate with explicit severity:
+  - <code>unique_combination_of_columns</code> on <code>region</code> and <code>academic_year</code>
+  - <code>not_null</code> and <code>accepted_values</code> on each of these columns:
+    - <code>region</code>: Newark, Camden, Paterson, Miami
+    - <code>rounding_rule</code>: none, nearest_tenth
+    - <code>rounding_status</code>: confirmed, pending
+    - <code>status_as_of_rule</code>: latest
+    - <code>self_contained_handling</code>: broken_out, rolled_in
+  - <code>not_null</code> on <code>academic_year</code></p>
+<p>Describe every column from spec section 3.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Write <code>int_finance__ade_rules</code></strong></li>
+</ul>
+<p>Select each column by name from the staging model; no other logic. A1 does not
+  let the mart or an <code>rpt_</code> read a <code>stg_</code>, so this model exists. Add a
+  <code>unique_combination_of_columns</code> test on <code>region</code> and <code>academic_year</code> with
+  <code>config: severity: error</code>.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Build</strong></li>
+</ul>
+<p>Run the local build with <code>--select stg_google_sheets__finance__ade_rules+1</code>.
+  Expected: 20 rows in each model, all tests pass.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Commit</strong></li>
+</ul>
+<p><code>feat(dbt): add the region ADE rules sheet</code></p>
+<hr />
+<h3 id="task-3-fct_enrollment_ade_daily">Task 3: <code>fct_enrollment_ade_daily</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>src/dbt/kipptaf/models/marts/facts/fct_enrollment_ade_daily.sql</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/marts/facts/properties/fct_enrollment_ade_daily.yml</code></li>
+<li>Modify: <code>src/dbt/kipptaf/models/exposures/cube.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul>
+<li>Consumes: Task 1's <code>dim_student_enrollments</code> columns. Task 2's
+  <code>int_finance__ade_rules</code>. Existing: <code>fct_student_attendance_enrollment_daily</code>
+  (<code>student_enrollment_key</code>, <code>date_key</code>, <code>membership_value</code>),
+  <code>dim_school_calendars</code> (<code>date_key</code>, <code>location_key</code>, <code>is_in_session</code>),
+  <code>dim_dates</code> (<code>academic_year</code>), <code>dim_student_enrollment_status</code>
+  (<code>is_self_contained</code>, <code>special_education_code</code>, <code>is_ell</code>, <code>meal_eligibility</code>,
+  <code>is_504</code>), <code>dim_locations</code> (<code>region_key</code>), and <code>dim_regions</code> (<code>name</code>).</li>
+<li>Produces: one row per <code>academic_year</code>, <code>date_key</code> (a school day at that
+  location, up to today), <code>location_key</code>, <code>grade_level</code>, <code>is_self_contained</code>,
+  <code>special_education_code</code>, <code>is_ell</code>, <code>meal_eligibility</code>, <code>is_out_of_district</code>
+  and <code>resident_district_code</code>. Columns:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enrollment_ade_daily_key</code></td>
+<td>string</td>
+<td>PK, <code>generate_surrogate_key</code> of the 10 grain columns above</td>
+</tr>
+<tr>
+<td><code>academic_year</code>, <code>grade_level</code></td>
+<td>int64</td>
+<td>grain</td>
+</tr>
+<tr>
+<td><code>date_key</code></td>
+<td>date</td>
+<td>grain; FK <code>dim_dates</code></td>
+</tr>
+<tr>
+<td><code>location_key</code></td>
+<td>string</td>
+<td>grain; FK <code>dim_locations</code></td>
+</tr>
+<tr>
+<td><code>is_self_contained</code></td>
+<td>bool</td>
+<td>grain; null for Miami</td>
+</tr>
+<tr>
+<td><code>special_education_code</code>, <code>meal_eligibility</code>, <code>resident_district_code</code></td>
+<td>string</td>
+<td>grain</td>
+</tr>
+<tr>
+<td><code>is_ell</code>, <code>is_out_of_district</code></td>
+<td>bool</td>
+<td>grain</td>
+</tr>
+<tr>
+<td><code>is_target_self_contained</code></td>
+<td>bool</td>
+<td><code>coalesce(is_self_contained, false)</code> where the region's <code>self_contained_handling</code> is <code>broken_out</code>, else false</td>
+</tr>
+<tr>
+<td><code>rounding_rule</code></td>
+<td>string</td>
+<td>the region's rule for the year</td>
+</tr>
+<tr>
+<td><code>next_school_date</code></td>
+<td>date</td>
+<td>this location's next school day; <code>9999-12-31</code> if none</td>
+</tr>
+<tr>
+<td><code>built_timestamp</code></td>
+<td>timestamp</td>
+<td><code>current_timestamp()</code> at build; the dashboard's "last updated" (spec section 9)</td>
+</tr>
+<tr>
+<td><code>n_students_enrolled</code>, <code>n_students_504_enrolled</code></td>
+<td>int64</td>
+<td>stints covering the date</td>
+</tr>
+<tr>
+<td><code>daily_membership</code>, <code>membership_days_to_date</code>, <code>ade_so_far</code>, <code>projected_ade</code>, <code>projected_ade_rounded</code>, <code>official_projected_ade</code></td>
+<td>numeric</td>
+<td>sums of per-stint values</td>
+</tr>
+</tbody>
+</table>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing unit tests</strong></li>
+</ul>
+<p>All in the new yml. Every input uses <code>format: sql</code>. Calendar fixture, shared
+  by tests 1 and 2: 5 school days at one location, academic year 2026: d1 =
+  2026-09-08, d2 = 09-09, d3 = 09-10, d4 = 09-11 (Friday), d5 = 09-14. Add
+  <code>dim_dates</code> rows for each with <code>academic_year = 2026</code>. Every stint in a test
+  shares the same grain columns, so each date gives 1 output row. Exit dates are
+  half-open, as on <code>dim_student_enrollments</code>. Fact rows exist only on the
+  stint's enrolled school days, each with <code>membership_value = 1.0</code>.</p>
+<p><code>unit_fct_enrollment_ade_daily_ade_math</code> (Newark, <code>rounding_rule = 'none'</code>).
+  Stint A enters d1 and exits d3. Stint B enters d2 and has no exit. Expect:</p>
+<table>
+<thead>
+<tr>
+<th>date</th>
+<th>n_students_enrolled</th>
+<th>daily_membership</th>
+<th>membership_days_to_date</th>
+<th>ade_so_far</th>
+<th>projected_ade</th>
+<th>next_school_date</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>d1</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>1.0</td>
+<td>d2</td>
+</tr>
+<tr>
+<td>d2</td>
+<td>2</td>
+<td>2</td>
+<td>3</td>
+<td>1.5</td>
+<td>1.8</td>
+<td>d3</td>
+</tr>
+<tr>
+<td>d3</td>
+<td>1</td>
+<td>1</td>
+<td>4</td>
+<td>1.333333334</td>
+<td>1.2</td>
+<td>d4</td>
+</tr>
+<tr>
+<td>d4</td>
+<td>1</td>
+<td>1</td>
+<td>5</td>
+<td>1.25</td>
+<td>1.2</td>
+<td>d5</td>
+</tr>
+<tr>
+<td>d5</td>
+<td>1</td>
+<td>1</td>
+<td>6</td>
+<td>1.2</td>
+<td>1.2</td>
+<td>9999-12-31</td>
+</tr>
+</tbody>
+</table>
+<p><code>official_projected_ade</code> equals <code>projected_ade</code> on every row. <code>ade_so_far</code> at
+  d3 is 2/3 + 2/3 in NUMERIC, which rounds half away from zero at 9 decimals.</p>
+<p><code>unit_fct_enrollment_ade_daily_camden_full_year_credit</code> (Camden, rules row
+  with <code>full_year_credit_date = d3</code>). Stint C enters d1 and exits d4, so it
+  covers d3 and gets credit. Stint D enters d1 and exits d3, so it does not.
+  Stint E enters d4, after the credit date, with no exit. Expect:</p>
+<table>
+<thead>
+<tr>
+<th>date</th>
+<th>n_students_enrolled</th>
+<th>daily_membership</th>
+<th>projected_ade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>d1</td>
+<td>2</td>
+<td>2</td>
+<td>2.0</td>
+</tr>
+<tr>
+<td>d2</td>
+<td>2</td>
+<td>2</td>
+<td>2.0</td>
+</tr>
+<tr>
+<td>d3</td>
+<td>1</td>
+<td>1</td>
+<td>1.4</td>
+</tr>
+<tr>
+<td>d4</td>
+<td>1</td>
+<td>2</td>
+<td>1.8</td>
+</tr>
+<tr>
+<td>d5</td>
+<td>1</td>
+<td>2</td>
+<td>1.8</td>
+</tr>
+</tbody>
+</table>
+<p>C keeps 1.0 after it exits, and its credited days count in <code>daily_membership</code>
+  but not in <code>n_students_enrolled</code>. E projects (1 + 1) / 5 = 0.4 from d4.</p>
+<p><code>unit_fct_enrollment_ade_daily_rounds_each_stint</code>: 8 school days (2026-09-08
+  to 09-17, weekdays) at 2 locations: Newark with
+  <code>rounding_rule = 'nearest_tenth'</code>, and Paterson with <code>rounding_rule = 'none'</code>.
+  Neither has a credit date. Each location has 2 stints that enter on day 1 and
+  exit on day 2. Expect, at each location:
+  - Day 1: <code>projected_ade</code> 2.0, <code>projected_ade_rounded</code> 2.0 and
+    <code>official_projected_ade</code> 2.0.
+  - Days 2 to 8: <code>projected_ade</code> 0.25 and <code>projected_ade_rounded</code> 0.2.
+    <code>official_projected_ade</code> is 0.2 at Newark and 0.25 at Paterson.</p>
+<p><code>unit_fct_enrollment_ade_daily_target_self_contained</code>: 1 school day. Expect
+  <code>is_target_self_contained</code>:
+  - a Newark stint with <code>is_self_contained = true</code> (<code>broken_out</code>) → true
+  - a Paterson stint with <code>is_self_contained = true</code> (<code>rolled_in</code>) → false
+  - a Miami stint with <code>is_self_contained</code> null → false</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run the tests and see them fail</strong></li>
+</ul>
+<p>Run:
+  <code>uv run dbt test --select "fct_enrollment_ade_daily,test_type:unit" --project-dir $WT/src/dbt/kipptaf --target dev --defer --state /workspaces/teamster/src/dbt/kipptaf/target/prod</code>
+  Expected: FAIL, the model does not exist.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write the model</strong></li>
+</ul>
+<p>The CTE chain below is the algorithm. The SQL style rules decide everything
+  else. Windows partition by location, never network-wide: calendars end on
+  different days.</p>
+<div class="highlight"><pre><span></span><code>school_days  dim_school_calendars (is_in_session) x dim_dates.academic_year,
+             years in range. Per location_key and academic_year:
+             school_day_number = row_number() over (order by date_key)
+             n_school_days_in_year = count(*) over ()
+             next_school_date = coalesce(lead(date_key) over
+               (partition by location_key order by date_key), '9999-12-31')
+stints       dim_student_enrollments (grade_level != 99, years in range)
+             -&gt; dim_locations -&gt; dim_regions; left join
+             dim_student_enrollment_status; left join int_finance__ade_rules
+             on dim_regions.name = region and academic_year.
+             is_full_year_credit = credit date &gt;= entry_date_key and
+               credit date &lt; coalesce(exit_date_key, '9999-12-31')
+stint_days   stints x school_days on location_key and academic_year,
+             date_key &gt;= entry_date_key; left join the daily fact on
+             student_enrollment_key and date_key.
+             is_enrolled = fact row exists
+             credited_membership = fact.membership_value if is_enrolled,
+               1 if is_full_year_credit and date_key &gt;= exit_date_key, else 0
+             is_counted_to_year_end = is_enrolled or (is_full_year_credit and
+               date_key &gt;= exit_date_key)
+             membership_days_to_date = running sum of credited_membership
+               per student_enrollment_key ordered by date_key
+             ade_so_far = membership_days_to_date / school_day_number
+             projected_ade = (membership_days_to_date
+               + if(is_counted_to_year_end,
+                    n_school_days_in_year - school_day_number, 0))
+               / n_school_days_in_year
+             projected_ade_rounded = round(projected_ade, 1)
+             official = rounded if rounding_rule = 'nearest_tenth' else
+               projected_ade
+             keep date_key &lt;= today
+final        group by the 10 grain columns plus is_target_self_contained,
+             rounding_rule and next_school_date (all fixed by the grain);
+             countif and sum the per-stint values.
+</code></pre></div>
+<p>Cast membership to <code>numeric</code> before dividing.</p>
+<p>Properties yml:
+  - <code>materialized: table</code>, <code>partition_by</code> on <code>date_key</code> by month,
+    <code>meta.dagster.automation_condition.cron_schedule: 0 6,15 * * *</code> (the daily
+    fact's tick).
+  - PK constraint on <code>enrollment_ade_daily_key</code>, with <code>unique</code>.
+  - <code>not_null</code> on <code>location_key</code> and <code>rounding_rule</code>.
+  - <code>config.meta.foreign_key</code> on <code>location_key</code> and <code>date_key</code>.
+  - Descriptions from spec sections 2 and 3.</p>
+<p>Add <code>ref("fct_enrollment_ade_daily")</code> to <code>cube.yml</code>.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the unit tests and see them pass</strong></li>
+</ul>
+<p>Same command as Step 2. Expected: 4 PASS.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Build in dev</strong></li>
+</ul>
+<p>Run the local build with <code>--select fct_enrollment_ade_daily</code>. Expected:
+  builds, and <code>unique</code> and both <code>not_null</code> tests pass.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Check one real number</strong></li>
+</ul>
+<p>With BigQuery MCP, sum <code>n_students_enrolled</code> by region for
+  <code>date_key = '2026-10-16'</code> in your dev table. Expected (spec, verified
+  2026-10-19): Newark about 6,550, Camden about 2,182, Miami about 1,498,
+  Paterson about 832. A count can have shifted by a few students since then;
+  anything off by more than 1% means the spine is wrong.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Commit</strong></li>
+</ul>
+<p><code>feat(dbt): add fct_enrollment_ade_daily</code></p>
+<hr />
+<h3 id="task-4-rpt_tableau__enrollment_ade_daily">Task 4: <code>rpt_tableau__enrollment_ade_daily</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create:
+  <code>src/dbt/kipptaf/models/extracts/tableau/rpt_tableau__enrollment_ade_daily.sql</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/extracts/tableau/properties/rpt_tableau__enrollment_ade_daily.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: Task 3's mart, Task 2's <code>int_finance__ade_rules</code>, <code>dim_locations</code>
+  and <code>dim_regions</code>.</li>
+<li>
+<p>Produces: every mart column, plus <code>region_name</code>, <code>school_name</code>,
+  <code>school_abbreviation</code>, <code>rounding_status</code> and <code>rounding_notes</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the view</strong></p>
+</li>
+</ul>
+<p>Select the mart's columns by name. Join <code>dim_locations</code> and <code>dim_regions</code> for
+  the 3 name columns, and <code>int_finance__ade_rules</code> on region name and
+  <code>academic_year</code> for <code>rounding_status</code> and <code>notes as rounding_notes</code>. No other
+  logic. In the yml, add <code>unique</code> on <code>enrollment_ade_daily_key</code>, the full
+  contract, and descriptions.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Build</strong></li>
+</ul>
+<p>Run the local build with <code>--select rpt_tableau__enrollment_ade_daily</code>.
+  Expected: builds, <code>unique</code> passes, and the row count equals the mart's.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Commit</strong></li>
+</ul>
+<p><code>feat(dbt): add rpt_tableau__enrollment_ade_daily</code></p>
+<hr />
+<h3 id="task-5-rpt_tableau__enrollment_targets">Task 5: <code>rpt_tableau__enrollment_targets</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/finance/intermediate/int_finance__enrollment_targets.sql</code></li>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/finance/intermediate/properties/int_finance__enrollment_targets.yml</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/extracts/tableau/rpt_tableau__enrollment_targets.sql</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/extracts/tableau/properties/rpt_tableau__enrollment_targets.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: one row per <code>academic_year</code>, <code>location_key</code>, <code>grade_level</code> and
+  <code>is_self_contained</code>, with <code>region_name</code>, <code>school_name</code>, <code>target_enrollment</code>
+  (int64, the seat target) and <code>target_ade</code> (float64, from
+  <code>financial_model_enrollment</code>). Tableau relates it to Task 4's view on
+  <code>academic_year</code>, <code>location_key</code>, <code>grade_level</code> and
+  <code>is_self_contained = is_target_self_contained</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Add <code>location_key</code> to <code>int_finance__enrollment_targets</code></strong></p>
+</li>
+</ul>
+<p>Select <code>sch.location_key</code> from its existing <code>int_students__schools</code> join, and
+  document it. The model's uniqueness test runs at the project default, <code>warn</code>.
+  Query prod for duplicates on <code>academic_year</code>, <code>schoolid</code> and <code>grade_level</code>. If
+  there are none, set the test to <code>config: severity: error</code> (an intermediate
+  grain test must be <code>error</code>).</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Write the view</strong></li>
+</ul>
+<p>Read <code>int_finance__enrollment_targets</code> for years in range. Select
+  <code>false as is_self_contained</code>, with a <code>TODO</code> comment that it waits on the
+  targets sheet's self-contained column. Join <code>dim_locations</code> and <code>dim_regions</code>
+  for the names. Out-of-district students get no rows (spec section 2). In the
+  yml, add a model-level <code>unique_combination_of_columns</code> on the 4 grain columns
+  at <code>error</code>, <code>not_null</code> on <code>location_key</code> at <code>error</code>, the contract, and
+  descriptions.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Build</strong></li>
+</ul>
+<p>Run the local build with
+  <code>--select int_finance__enrollment_targets rpt_tableau__enrollment_targets</code>.
+  Expected: 104 rows for <code>academic_year = 2026</code>, all tests pass.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Commit</strong></li>
+</ul>
+<p><code>feat(dbt): add rpt_tableau__enrollment_targets</code></p>
+<hr />
+<h3 id="task-6-rpt_tableau__enrollment_all_year">Task 6: <code>rpt_tableau__enrollment_all_year</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create:
+  <code>src/dbt/kipptaf/models/extracts/tableau/rpt_tableau__enrollment_all_year.sql</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/extracts/tableau/properties/rpt_tableau__enrollment_all_year.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: <code>enrollment_all_year_key</code> (string, PK), <code>academic_year</code>,
+  <code>aggregation_level</code> (<code>school_grade</code>, <code>school</code>, <code>region</code> or <code>network</code>),
+  <code>region_name</code> (null at network), <code>location_key</code> (null above school),
+  <code>grade_level</code> (null above school_grade), the 6 status and residence columns
+  from Task 3's grain, and <code>n_students</code> (int64, distinct students).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing unit test</strong></p>
+</li>
+</ul>
+<p><code>unit_rpt_tableau__enrollment_all_year_school_change</code>. Student S1 has a grade
+  5 stint at school L1 and another at L2 (same region). Student S2 has one at
+  L1. Both are on the daily fact, and every status column matches. Expect
+  <code>n_students</code>:
+  - school_grade: L1 = 2, L2 = 1
+  - school: L1 = 2, L2 = 1
+  - region = 2
+  - network = 2</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run it and see it fail</strong></li>
+</ul>
+<p>Run:
+  <code>uv run dbt test --select "rpt_tableau__enrollment_all_year,test_type:unit" --project-dir $WT/src/dbt/kipptaf --target dev --defer --state /workspaces/teamster/src/dbt/kipptaf/target/prod</code>
+  Expected: FAIL, the model does not exist.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Write the view</strong></li>
+</ul>
+<p>Stints in the year are the distinct <code>student_enrollment_key</code> values on the
+  daily fact for years in range. That is a grain projection, so annotate the
+  <code>distinct</code> (S12). Join <code>dim_student_enrollments</code>,
+  <code>dim_student_enrollment_status</code>, <code>dim_locations</code> and <code>dim_regions</code>. Count
+  <code>distinct student_key</code> with <code>group by grouping sets</code>, one set per level, each
+  including the status columns. Derive <code>aggregation_level</code> with <code>grouping()</code> in
+  a <code>case</code> (S15). The PK is <code>generate_surrogate_key</code> of the level and every
+  group column. In the yml, add <code>unique</code> on the PK, the contract, and
+  descriptions. One description must say the levels cannot be summed into each
+  other.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the unit test and see it pass, then build</strong></li>
+</ul>
+<p>Same test command, then the local build with
+  <code>--select rpt_tableau__enrollment_all_year</code>. Expected: PASS, and <code>unique</code>
+  passes.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong></li>
+</ul>
+<p><code>feat(dbt): add rpt_tableau__enrollment_all_year</code></p>
+<hr />
+<h3 id="task-7-rpt_tableau__enrollment_roster">Task 7: <code>rpt_tableau__enrollment_roster</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create:
+  <code>src/dbt/kipptaf/models/extracts/tableau/rpt_tableau__enrollment_roster.sql</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/extracts/tableau/properties/rpt_tableau__enrollment_roster.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces: one row per <code>student_enrollment_key</code>, with:</li>
+<li><code>academic_year</code></li>
+<li><code>student_number</code> (from <code>dim_students.lea_student_identifier</code>)</li>
+<li><code>student_name</code> (from <code>full_name</code>)</li>
+<li><code>region_name</code>, <code>school_name</code>, <code>grade_level</code></li>
+<li><code>entry_date</code>, <code>exit_date</code></li>
+<li><code>is_self_contained</code>, <code>special_education_code</code>, <code>is_iep</code>, <code>is_ell</code>, <code>is_504</code>,
+    <code>meal_eligibility</code></li>
+<li><code>is_out_of_district</code>, <code>resident_district_code</code></li>
+<li>
+<p><code>school_leader_tableau_username</code></p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the view</strong></p>
+</li>
+</ul>
+<p>Same stint population as Task 6: distinct <code>student_enrollment_key</code> on the
+  daily fact, years in range. That keeps the roster and the totals on the same
+  students. Join:
+  - <code>dim_student_enrollments</code>
+  - <code>dim_students</code>
+  - <code>dim_student_enrollment_status</code>
+  - <code>dim_locations</code> and <code>dim_regions</code>
+  - <code>int_people__leadership_crosswalk</code>, on
+    <code>dim_locations.school_id = home_work_location_powerschool_school_id</code>, for
+    <code>school_leader_sam_account_name as school_leader_tableau_username</code>. This is
+    the row-level security pattern <code>rpt_tableau__student_course_grades</code> uses.
+    Finance users match no row.</p>
+<p><code>entry_date</code> is <code>entry_date_key</code>. <code>exit_date</code> is the last enrolled day:
+  <code>exit_date_key</code> minus 1 day.</p>
+<p>In the yml, add <code>unique</code> on <code>student_enrollment_key</code>, the contract, and
+  descriptions. Tag PII per column with <code>config.meta.contains_pii: true</code>:
+  - Tier 1: <code>student_number</code>, <code>student_name</code>.
+  - Tier 3: every status and residence column, and <code>is_out_of_district</code>.</p>
+<p>Confirm the tagging scope with the user in one line; tiers 1 to 3 is the
+  default.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Build</strong></li>
+</ul>
+<p>Run the local build with <code>--select rpt_tableau__enrollment_roster</code>. Expected:
+  builds and <code>unique</code> passes.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Commit</strong></li>
+</ul>
+<p><code>feat(dbt): add rpt_tableau__enrollment_roster</code></p>
+<hr />
+<h3 id="task-8-acceptance-checks-and-pull-request">Task 8: Acceptance checks and pull request</h3>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Run the acceptance checks against your dev tables</strong></li>
+</ul>
+<p>BigQuery MCP; aggregate queries only, no student rows in output.
+  1. Every region and year with enrollment has a rules row: no
+     <code>fct_enrollment_ade_daily</code> row has a null <code>rounding_rule</code> (spec check 9).
+  2. For 3 dates (2026-10-15, 2026-11-02 and the latest school day), the mart's
+     <code>n_students_enrolled</code> summed by region equals the distinct
+     <code>student_enrollment_key</code> count on the daily fact for that date (spec check
+     2, Review Focus 1).
+  3. For 2026-10-15, roster stints with <code>entry_date &lt;= date &lt;= exit_date</code>,
+     counted by school, equal the mart's <code>n_students_enrolled</code> summed by school
+     for that date. Report any difference with its cause (spec check 3).
+  4. The mart's <code>ade_so_far</code> summed to region on a date equals membership days
+     to date over school days to date, computed straight from the daily fact and
+     calendar for that date (spec check 7).
+  5. Every school and grade with <code>is_out_of_district = false</code> rows in the mart
+     for 2026 has a targets row (spec check 8). The one known extra is the KIPP
+     Miami Technical High grade 8 target row.
+  6. Count students with 2 stints at one school in one year (the per-stint
+     rounding note).
+  7. <code>rg</code> the new models: only the roster selects a student name or student
+     number (spec check 10).</p>
+<p>Hand the user spec checks 1, 4 and 5, which need a live PowerSchool search,
+  Laz's draft query, or the unidentified Paterson flag.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Lint</strong></li>
+</ul>
+<p>Run trunk check on every changed SQL and YAML file. Fix findings. Formatting
+  is left to the commit hook.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Ask about the mart-gap issues (A2)</strong></li>
+</ul>
+<p>3 new <code>rpt_</code> edges read a domain <code>int_</code> because no mart covers the entity:
+  - <code>int_finance__ade_rules</code>
+  - <code>int_finance__enrollment_targets</code>
+  - <code>int_people__leadership_crosswalk</code></p>
+<p>Ask the user with <code>AskUserQuestion</code>, for each: file a mart-gap issue now, or
+  decline. Link each one filed in the PR body.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Stage the new external for CI</strong></li>
+</ul>
+<p>The user must authorize this in the turn before you run it. Then, in its own
+  Bash call:
+  <code>uv run dbt run-operation stage_external_sources --args "select: google_sheets.src_google_sheets__finance__ade_rules" --target staging --project-dir $WT/src/dbt/kipptaf</code></p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Push and open the PR</strong></li>
+</ul>
+<p><code>git -C $WT push -u origin anthonygwalters/feat/claude-enrollment-ade-models</code>.
+  Open the PR with <code>mcp__github__create_pull_request</code>, with the body from
+  <code>.github/pull_request_template.md</code> in plain language, and <code>Refs #6003</code> (never
+  <code>Closes</code>; the issue outlives this PR). List these in Reviewer Notes:
+  - the plan's decisions
+  - the acceptance check results
+  - that changing <code>int_students__student_enrollment_union</code> makes CI rebuild its
+    children</p>
+<p>Then offer to watch CI and answer <code>claude-review</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

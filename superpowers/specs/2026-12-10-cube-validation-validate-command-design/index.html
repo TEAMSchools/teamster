@@ -1,0 +1,2914 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Cube validation: one validate command and a thinner skill: design - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cube-validation-one-validate-command-and-a-thinner-skill-design" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Cube validation: one validate command and a thinner skill: design
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#intent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Intent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anti-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anti-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works-today" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it works today
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approaches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approaches
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Approaches">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#validate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        validate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-re-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The re-key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-deployed-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The deployed check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-skill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The skill
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-validate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design: validate
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design: validate">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The command
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-order-rules-it-takes-over" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The order rules it takes over
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-re-key_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The re-key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-sort-is-skipped" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the sort is skipped
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-deployed-check_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The deployed check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-the-code-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the code goes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-the-skill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design: the skill
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design: the skill">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-stays-in-skillmd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What stays in SKILL.md
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-runbooks-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The runbook's shape
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-ledger" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The ledger
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-hand-off-between-the-2-skills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The hand-off between the 2 skills
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-text-that-names-the-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other text that names the loop
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-and-done" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing and done
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#left-to-the-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Left to the builder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls-made-without-asking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calls made without asking
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/specs/2026-12-10-cube-validation-validate-command-design.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="cube-validation-one-validate-command-and-a-thinner-skill-design">Cube validation: one <code>validate</code> command and a thinner skill: design</h1>
+<p>Issue: #6716, proposals 3 and 4. Proposals 1 and 2 shipped in PR #6741. This PR
+may close the issue.</p>
+<p>The rule ledger for proposal 4 is a file of its own:
+<a href="../2026-12-10-cube-validation-validate-command-rule-ledger/">2026-12-10-cube-validation-validate-command-rule-ledger.md</a>.</p>
+<h2 id="intent">Intent</h2>
+<p>Two things still slow a validation down after #6741.</p>
+<ul>
+<li>The analyst has to remember the order of the commands and which flags must
+  match: <code>sort</code> after every <code>compare</code>, <code>--local-main</code> on both or neither, the
+  same <code>--fact-dataset</code> on every command of one check, a full <code>sort</code> before
+  reading a formula decision's state.</li>
+<li><code>.claude/skills/cube-validation/SKILL.md</code> is 1,029 lines. It mixes what to do
+  with why, and with descriptions of what each command prints. Claude loads all
+  of it for every step, and the analyst cannot find the next action in it.</li>
+</ul>
+<p>A third thing came up while building #6741. When the validator changes how it
+reads Cube's formula for a measure, every formula decision goes to re-confirm
+the next time its comparison is compared, though no formula changed. Commit
+<code>efb8f18aa3</code> did that once already.</p>
+<h2 id="goals">Goals</h2>
+<ul>
+<li>One command, <code>validate &lt;file&gt; --local-main</code>, runs the usual loop: compare,
+  record the run against the Cube it used, sort. The order and flag rules above
+  hold because the command runs both steps itself.</li>
+<li>A formula decision keeps standing through a change in how the validator reads
+  Cube's formula, when Cube's SQL for the comparison is the same as in the saved
+  result. No full run and no analyst action.</li>
+<li><code>validate --local-main</code> says whether Cube Cloud serves the model it just
+  validated, when Cube Cloud can be reached.</li>
+<li><code>SKILL.md</code> becomes a runbook of about 250 lines: what to run, what to decide,
+  what to post.</li>
+<li>Every rule in today's skill has a named landing place. None is lost.</li>
+<li>The skills say where <code>cube-builder</code> ends and <code>cube-validation</code> begins.</li>
+</ul>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>Any change to what <code>compare</code>, <code>sort</code>, <code>decide</code> or the other commands do. They
+  stay, for narrow uses: <code>compare --comparison &lt;id&gt;</code> to force one,
+  <code>sort --trace</code>, <code>sort --comparison &lt;id&gt;</code>. One addition: a full <code>sort</code> records
+  1 more key in <code>sort.json</code> (<em>When the sort is skipped</em>).</li>
+<li>Any change to how a decision holds or re-opens (#6741 settled that).</li>
+<li>The other 2 items parked on #6716: <code>sort.no_row_causes</code> keyed by comparison
+  and cause, and the 3 callers that compile a measure on its own
+  (<code>find_field.py</code>, <code>results.py</code>, <code>builder.py</code>). The design needs neither.</li>
+<li>Any change to <code>scripts/cube_validation/verdicts.py</code> or to the
+  <code>cube-validation-answers</code> skill. <code>validate</code> calls the verdict functions that
+  <code>compare</code> and <code>sort</code> call today.</li>
+<li>Any edit to <code>src/cube/validation/ddi_suite.yml</code>, its explanations, reviews or
+  verdicts. DDI is parked on #6415.</li>
+<li>Holding verdicts on what Cube Cloud serves. Verdicts vouch for the model on
+  <code>main</code>, as #6704 built them, and the deployed check only reports.</li>
+</ul>
+<h2 id="anti-goals">Anti-goals</h2>
+<ul>
+<li>A <code>validate</code> that fails, or writes no verdicts, because Cube Cloud is down.
+  The local path exists for that outage.</li>
+<li>A real change to Cube's formula that hides behind a fresh fingerprint.</li>
+<li>A second re-confirm rule. A decision that cannot be re-keyed reads re-confirm
+  and is approved again through <code>decide</code>, like any other.</li>
+<li>A <code>validate</code> that hides which step refused, or what each step spent.</li>
+<li>A runbook so short that Claude makes a wrong move the tool does not refuse.</li>
+<li>A guide that fills with descriptions of what the tool prints. Those belong
+  beside the code that prints them.</li>
+</ul>
+<h2 id="constraints">Constraints</h2>
+<ul>
+<li>The #6704 provenance checks stay as they are: <code>verdicts.not_production</code>,
+  <code>sorted_elsewhere</code>, <code>formula_checked_elsewhere</code>.</li>
+<li>Every decision in <code>src/cube/validation/*.yml</code> keeps loading. The test from
+  #6741 that loads every committed file covers this.</li>
+<li><code>docs/guides/cube-validation.md</code> is published (it is in the <code>mkdocs.yml</code> nav),
+  so <code>mkdocs build</code> must pass.</li>
+<li>Comments and docstrings follow <code>.claude/rules/comments.md</code>: the constraint and
+  the why a future editor needs, no measurements, no history.</li>
+<li>Edits to skills and guides follow <code>.claude/rules/claude-md-editing.md</code>: before
+  changing a rule, search for its restatements and update or replace each.</li>
+<li>Validation-file changes go in their own commits, apart from tool changes.</li>
+</ul>
+<h2 id="how-it-works-today">How it works today</h2>
+<ul>
+<li><code>compare</code> compiles today's SQL for every confirmed comparison that has a
+  result. A comparison is current when its entry, its rebuild check and both
+  sides' SQL fingerprints equal the result's (<code>results.stale_comparisons</code>). A
+  plain <code>compare</code> compares only the comparisons that are not current.</li>
+<li>When nothing needs comparing but the last <code>run.json</code> was checked against
+  another Cube, <code>compare</code> composes <code>run.json</code> again to record this one. This is
+  the "re-record" in the issue's wording.</li>
+<li><code>compare</code> saves each comparison's measure fingerprint in its result
+  (<code>pipeline.measure_fingerprint</code>): a hash of the measure's own SELECT item in
+  the compiled cell query. A formula decision records it as
+  <code>fingerprints.measure</code> and holds while the 2 are equal.</li>
+<li><code>sort</code> refuses to sort a run of one Cube on another, and the verdict writers
+  refuse a sort that ran elsewhere. Both checks are in <code>cli.py</code> and
+  <code>verdicts.py</code>.</li>
+<li><code>sort.checked_sort</code> is the gate <code>decide</code>, <code>ask-owner</code> and the verdict writers
+  use: it refuses a saved sort that no longer fits the run or the decisions. It
+  does not refuse after <code>explain</code> saves a new explanation: <code>explain</code> rewrites
+  the sort's items only, and the closed groups stay as the last <code>sort</code> left
+  them. That is why the skill says to <code>sort</code> after <code>explain</code> and before
+  <code>decide</code>.</li>
+<li><code>sort</code>, and every command that reads the saved run, refuse when the file's
+  decisions changed since the run was composed, and say to <code>reapply</code>.</li>
+</ul>
+<h2 id="approaches">Approaches</h2>
+<h3 id="validate"><code>validate</code></h3>
+<ul>
+<li><strong>A. A thin conductor. Chosen.</strong> A new module, <code>validate.py</code>, opens 1 Cube
+  session and runs the plain <code>compare</code>, the re-key and a full <code>sort</code> through the
+  functions the 2 commands call today. <code>compare</code> and <code>sort</code> keep their code and
+  their tests.</li>
+<li><strong>B. A plus a closing <code>Next:</code> line</strong> that says what waits (items to decide,
+  decisions to re-confirm). It would let the skill drop more prose, at the cost
+  of an output that must stay right as the piles change.</li>
+<li><strong>C. Fold the sort into <code>compare</code>.</strong> No new command name, but every caller of
+  <code>compare</code> pays for a sort, <code>cube-builder</code>'s build check included, and it is
+  not how the issue words proposal 3.</li>
+</ul>
+<p>The analyst picked A.</p>
+<h3 id="the-re-key">The re-key</h3>
+<ul>
+<li><strong>1. Rewrite the decision. Chosen.</strong> <code>validate</code> updates the saved result and
+  each formula decision whose <code>fingerprints.measure</code> matched the old value. The
+  analyst commits the diff.</li>
+<li><strong>2. Refresh the saved result only.</strong> The decision reads re-confirm and the
+  analyst approves it again through <code>decide</code>. Nothing committed changes on its
+  own, but the analyst re-confirms a decision where nothing changed.</li>
+</ul>
+<p>The analyst picked 1. It narrows an anti-goal of the #6741 design ("a validator
+that rewrites committed decisions on its own"): <code>validate</code> may rewrite 1 key,
+<code>fingerprints.measure</code>, under the proof below, and nothing else.</p>
+<h3 id="the-deployed-check">The deployed check</h3>
+<p>Added during the design, on the analyst's question whether the validator always
+checks that Cube is up to date.</p>
+<ul>
+<li><strong>1. Report only. Chosen.</strong> A mismatch is printed and kept beside the run.
+  Verdicts are written as today.</li>
+<li><strong>2. Hold verdicts</strong> while Cube Cloud serves different SQL. It needs a change
+  in <code>verdicts.py</code> and a rule for when Cube Cloud cannot be reached; if that
+  also held verdicts, the local path would stop working during an outage.</li>
+</ul>
+<p>The analyst picked 1.</p>
+<h3 id="the-skill">The skill</h3>
+<p>One way fits, because the issue sets where the text goes: the runbook keeps what
+Claude must do, the guide takes the why, and the code takes what the tool does.
+A skill that keeps reference files in its own folder was not considered further:
+it would hold a second copy of what the guide and the docstrings say.</p>
+<h2 id="design-validate">Design: <code>validate</code></h2>
+<h3 id="the-command">The command</h3>
+<div class="highlight"><pre><span></span><code>validate &lt;file&gt; [--local-main] [--email &lt;email&gt;]
+         [--fact-dataset &lt;dataset&gt; [--keep-also-fact &lt;table&gt;]...]
+         [--moment &lt;ISO time&gt;] [--resume | --restart]
+         [--comparison &lt;id&gt;]... | [--all]
+         [--max-usd &lt;n&gt;] [--max-usd-per-day &lt;n&gt;]
+</code></pre></div>
+<p>Every flag means what it means on <code>compare</code>. <code>--comparison</code> and <code>--all</code> pick
+what is compared, never what is sorted. <code>validate</code> takes no <code>--trace</code>,
+<code>--no-explanations</code> or sort-narrowing flag: for those, run <code>sort</code>.</p>
+<p>Without <code>--local-main</code> it uses the Cube that <code>CUBE_REST_URL</code> names, as <code>compare</code>
+and <code>sort</code> do.</p>
+<p>It runs these steps in 1 Cube session, so with <code>--local-main</code> the local server
+starts once and serves all of them:</p>
+<ol>
+<li><strong>Re-key</strong> (below). Production runs only.</li>
+<li><strong>Compare</strong>, exactly as <code>compare</code> with the same flags: the checks before any
+   query, the price, the comparisons, and <code>run.json</code> composed against this
+   session's Cube.</li>
+<li><strong>Re-key again.</strong> The compare can bring back a result that an unfinished run
+   saved under the old reading, so the same rule runs once more. It seldom finds
+   anything.</li>
+<li><strong>Apply the decisions</strong>, as <code>reapply</code> does, when the file's decisions differ
+   from the ones the run was composed with: after a hand edit, a <code>decide</code>, or a
+   re-key.</li>
+<li><strong>Sort</strong>, always full: every comparison, explanations on, no trace. Skipped
+   when the saved sort still fits (below).</li>
+<li><strong>Verdicts</strong>, through the calls <code>compare</code>, <code>sort</code> and <code>reapply</code> make today.</li>
+<li>
+<p><strong>Deployed check</strong> (below): does Cube Cloud serve this model? It reports and
+   changes nothing.</p>
+</li>
+<li>
+<p>A refusal at any step ends the command with exit 1 and names the step. What
+  earlier steps finished is kept, as when <code>compare</code> succeeds today and a later
+  <code>sort</code> refuses.</p>
+</li>
+<li>"Every comparison's latest result is current" is not a refusal. The command
+  goes on.</li>
+<li>A refusal while applying the decisions (2 decisions that claim 1 item, say)
+  ends the command at step 4, as <code>reapply</code> refuses today.</li>
+<li>Each step prints its own price line, as today. <code>--max-usd</code> caps each step on
+  its own, and the daily cap is shared.</li>
+<li>The command prints a heading before each step that prints anything, so the
+  output reads in parts.</li>
+</ol>
+<h3 id="the-order-rules-it-takes-over">The order rules it takes over</h3>
+<table>
+<thead>
+<tr>
+<th>Rule the analyst holds today</th>
+<th>How <code>validate</code> holds it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Run <code>sort</code> after every <code>compare</code></td>
+<td>It runs both</td>
+</tr>
+<tr>
+<td>Sort on the Cube <code>compare</code> used (<code>--local-main</code> on both)</td>
+<td>1 Cube session serves both</td>
+</tr>
+<tr>
+<td>Give every command of one check the same <code>--fact-dataset</code></td>
+<td>1 set of flags</td>
+</tr>
+<tr>
+<td>Read a formula decision's state only after a full <code>sort</code></td>
+<td>Its sort is always full</td>
+</tr>
+<tr>
+<td>After <code>main</code>'s <code>src/cube</code> changes, <code>compare</code> to record it</td>
+<td>Step 2 does, with nothing to compare</td>
+</tr>
+<tr>
+<td>Run <code>reapply</code> after a hand edit to <code>decisions:</code></td>
+<td>Step 4 applies them</td>
+</tr>
+</tbody>
+</table>
+<p>The rules stay true for anyone who runs <code>compare</code> and <code>sort</code> by hand, and the
+tool keeps refusing where it refuses today.</p>
+<h3 id="the-re-key_1">The re-key</h3>
+<p>One rule. For each confirmed comparison that has a saved result:</p>
+<ul>
+<li>The comparison is <strong>current</strong>: <code>results.stale_comparisons</code> does not name it.
+  Its entry, its rebuild check and both sides' SQL are what the result was
+  compared on.</li>
+<li><code>validate</code> reads the measure fingerprint from today's compiled cell query.</li>
+<li>When the comparison is current and that fingerprint differs from the saved
+  one, the validator's reading changed. The SQL is the same, and the fingerprint
+  depends on nothing but the SQL and the reading. <code>validate</code> then:</li>
+<li>rewrites <code>fingerprints.measure</code> on each formula decision of that comparison
+    whose value equals the saved fingerprint;</li>
+<li>writes today's fingerprint into the saved result, and composes <code>run.json</code>
+    again so the offline commands read it;</li>
+<li>prints the comparison and the ids of the decisions it rewrote, and ends with
+    a line saying to commit the validation file as a validation-file change.</li>
+<li>A saved result that holds no measure fingerprint gets today's the same way. It
+  was saved before the key existed, and no decision can match it.</li>
+</ul>
+<p>Why the proof holds for every comparison: the result's <code>cube</code> fingerprint
+(<code>pipeline.expanded_fingerprints</code>) hashes the expansion of the compiled cell
+query with no cut, and <code>pipeline.measure_fingerprint</code> reads the measure's item
+from that same compiled query. A comparison with cuts or a staged (<code>WITH</code>) query
+is covered the same way. A test pins the 2 functions to 1 query, so a later edit
+to either cannot break the proof unseen.</p>
+<p>What it never does:</p>
+<ul>
+<li>It never re-keys a comparison that is not current. Step 2 compares that
+  comparison in the same run. Its formula decision then reads re-confirm, and
+  the analyst approves it again through <code>decide</code>. When <code>--comparison</code> left it
+  out of step 2, the sort's existing line names it: "compare it, then sort".</li>
+<li>It never touches a decision whose <code>fingerprints.measure</code> differs from the
+  saved fingerprint. That decision already read re-confirm.</li>
+<li>It never touches a cause decision, a formula decision written before <code>kinds</code>
+  (it has no <code>measure</code>), or a decision on a comparison that is off.</li>
+<li>It changes no key but <code>measure</code>. <code>answer:</code>, the call, the reason and the task
+  stay as they are.</li>
+<li>It does nothing on a run that is not production's, as
+  <code>verdicts.from_production</code> reads it. Decisions belong to production, so a dev
+  build's run re-keys nothing, and 1 line says so. <code>--fact-dataset</code> naming the
+  file's own dataset is a production run.</li>
+</ul>
+<p>Order of the writes: the validation file first, all of its decisions or none,
+then the saved results. If the second write fails, the next <code>validate</code> finds the
+decision already on today's fingerprint and only refreshes the result.</p>
+<p>Two limits, stated in the guide:</p>
+<ul>
+<li>A re-key carries a decision forward on the old reading's word. Whatever the
+  old reading could not see, it still has not seen.</li>
+<li>Once the SQL has also changed, the validator cannot tell a changed reading
+  from a changed formula. The decision reads "Cube's formula for the measure
+  changed", and the analyst checks and approves again.</li>
+</ul>
+<h3 id="when-the-sort-is-skipped">When the sort is skipped</h3>
+<p>A full sort reads 4 things: the run's results, the stored explanations, the Cube
+it asks, and the validator's own check versions. <code>sort</code> records a digest of them
+in <code>sort.json</code> under a new key, written only by a full sort (no <code>--comparison</code>,
+explanations on; <code>--trace</code> still counts as full).</p>
+<p><code>validate</code> skips step 5 only when all of these are true:</p>
+<ul>
+<li>the saved <code>sort.json</code> has the key, and it equals the digest of today's inputs;</li>
+<li>the saved sort passes <code>sort.checked_sort</code> for the run.</li>
+</ul>
+<p>It then prints that nothing was sorted and that <code>sort</code> forces one. Otherwise it
+sorts.</p>
+<ul>
+<li>After <code>explain</code> saves or edits an explanation, the digest differs, so
+  <code>validate</code> sorts. This is the case <code>checked_sort</code> alone would miss.</li>
+<li>A decision change alone does not force a sort. Step 4 applies it, as <code>decide</code>
+  and <code>reapply</code> do today.</li>
+<li>A re-key alone does not force a sort either: it changes no input of the sort.
+  A re-key with nothing to compare costs Cube compiles and no BigQuery query,
+  which is what the parked item on #6716 asks for.</li>
+<li>A <code>sort.json</code> written before the key existed has none, so the first <code>validate</code>
+  of an existing run sorts once.</li>
+</ul>
+<h3 id="the-deployed-check_1">The deployed check</h3>
+<p>A <code>--local-main</code> run proves the model on <code>main</code> matches the dashboard. It does
+not prove Cube Cloud serves that model: a deploy can fail or lag. The guide says
+so today ("Not checked: that Cube Cloud deployed the validated commit").</p>
+<p>The check runs as the last step when all of these are true:</p>
+<ul>
+<li>the run used <code>--local-main</code> and is production's (<code>verdicts.from_production</code>);</li>
+<li><code>CUBE_REST_URL</code> and <code>CUBE_API_SECRET</code> are set, and the URL's host is
+  production Cube's (<code>verdicts.PRODUCTION_CUBE_HOST</code>, read, not changed).</li>
+</ul>
+<p>What it does, for each confirmed comparison whose result is current:</p>
+<ul>
+<li>It asks Cube Cloud to compile the comparison's queries, with the same email,
+  and compares the SQL with what the local server compiled in this session.</li>
+<li>It prints 1 summary line, naming the host: how many comparisons Cube Cloud
+  compiles the same.</li>
+<li>It lists each comparison Cube Cloud compiles differently, and each it cannot
+  compile, with Cube Cloud's reason (a member not deployed yet, say).</li>
+<li>It writes the outcome to a small file beside <code>run.json</code>: the host, the tree it
+  was checked against, and the comparison ids under <code>same</code>, <code>differs</code> and
+  <code>cannot_compile</code>. Ids and fixed words only. Nothing reads the file yet.</li>
+</ul>
+<p>What it never does:</p>
+<ul>
+<li>It never changes verdicts, the exit code, or any committed file.</li>
+<li>It never bills: compiles only.</li>
+<li>It never fails the command. When Cube Cloud cannot be reached, or the
+  variables are unset, it prints "Cube Cloud not checked" with the reason.</li>
+<li>It does not run on a dev build, whose model is not deployed, nor on a run
+  without <code>--local-main</code>: that run asked Cube Cloud itself, and 1 line says that
+  <code>main</code> was not checked.</li>
+</ul>
+<p>One assumption has to be tested before this step is built: that Cube Cloud and
+the local server compile the same SQL for the same model. <code>compare</code> already
+relies on it when a run moves between the 2. The plan's first task for this step
+tests it live on 1 comparison, compiles only, on the analyst's go.</p>
+<ul>
+<li>If the 2 differ for a reason that is not the model (quoting, a setting), the
+  builder stops and brings it to the analyst before building further.</li>
+<li>If Cube Cloud's API is still on hold, the step is built against fakes, prints
+  "not checked" in live use, and the live test waits for access.</li>
+</ul>
+<p>In the runner, a <code>--local-main</code> run sets <code>CUBE_REST_URL</code> again to get the check.
+The runbook's runner recipe says so.</p>
+<h3 id="where-the-code-goes">Where the code goes</h3>
+<ul>
+<li><code>scripts/cube_validation/validate.py</code>: the conductor, the re-key and the
+  deployed check. Each rule above is a function there, tested there.</li>
+<li><code>cli.py</code>: the <code>validate</code> parser and its dispatch. The bodies of the <code>compare</code>
+  and <code>sort</code> branches of <code>_dispatch</code> move into functions that take an open Cube
+  session, so <code>validate</code> and the 2 commands share them.</li>
+<li><code>latest.py</code>: a writer for a result's measure fingerprint, beside
+  <code>add_formula_check</code>.</li>
+<li><code>sort.py</code>: the digest of a full sort's inputs, and its key in <code>sort.json</code>.</li>
+<li><code>config.py</code>: nothing new if <code>write_decision</code> serves; the builder decides
+  (<em>Left to the builder</em>).</li>
+</ul>
+<h2 id="design-the-skill">Design: the skill</h2>
+<h3 id="what-stays-in-skillmd">What stays in <code>SKILL.md</code></h3>
+<p>A line stays only when Claude would do the wrong thing without it and the tool
+would not stop it:</p>
+<ul>
+<li>what to run, decide, show the analyst, wait for, or post, and in what order;</li>
+<li>a privacy or posting rule, or anything the tool cannot check, such as a
+  person's name in a decision's reason;</li>
+<li>a judgment the tool cannot make: which call fits, when to stop and ask, "never
+  loosen <code>decimals</code>", anything that is the analyst's call;</li>
+<li>a wrong move that fails silently.</li>
+</ul>
+<p>Everything else leaves:</p>
+<ul>
+<li><strong>Why</strong> a rule exists goes to <code>docs/guides/cube-validation.md</code>.</li>
+<li><strong>What a command does</strong>, prints, skips, keeps or refuses goes to that
+  command's docstring. Most of it is there already; the skill's copy is deleted.</li>
+<li><strong>A validation-file key</strong> is documented at its field in <code>config.py</code>.</li>
+<li><strong>An instruction the tool prints</strong> at the moment it applies (a refusal that
+  names the next step) is deleted from the skill. The runbook keeps the line it
+  has today: a refusal is an answer, fix its cause.</li>
+</ul>
+<p>When Claude must know something before acting, and it lives in code or the
+guide, the runbook keeps 1 pointer line: "Read <code>&lt;file&gt;</code> <code>&lt;symbol&gt;</code> before
+<code>&lt;step&gt;</code>". Two cases need it for certain: the optional comparison keys before
+writing a comparison, and the contract an explanation query must meet before
+writing one.</p>
+<h3 id="the-runbooks-shape">The runbook's shape</h3>
+<p>About 250 lines, in this order:</p>
+<ol>
+<li>Who owns what (below)</li>
+<li>Rules: the posting and privacy rules, unchanged in meaning</li>
+<li>Running a command: the runner, <code>--local-main</code>, exit codes, <code>--fact-dataset</code></li>
+<li>The steps, each a few lines:</li>
+<li>List the measures</li>
+<li>Find the field and read the sheet</li>
+<li>Write the comparison</li>
+<li>Rebuild the sheet</li>
+<li>Validate: <code>validate &lt;file&gt; --local-main</code></li>
+<li>Explain causes</li>
+<li>Decide</li>
+<li>Ask the owner</li>
+<li>Record the answers</li>
+<li>Describe</li>
+<li>Renaming a validation file</li>
+<li>Reporting a result</li>
+</ol>
+<p>Step 5 replaces today's steps 5 and 6 where they tell the analyst to run
+<code>compare</code> and then <code>sort</code>. The skill's front matter keeps its triggers.</p>
+<h3 id="the-ledger">The ledger</h3>
+<p>The ledger lists every rule in the skill at <code>23c0fa7371</code>, by line, with where it
+lands: the runbook section, a guide section, a docstring or comment, or the tool
+message that already says it. For a landing in code or the guide it says whether
+the text is there already or has to be written.</p>
+<p>What it found, counted by landing (a rule can land in 2 places):</p>
+<table>
+<thead>
+<tr>
+<th>Landing</th>
+<th>Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rules in today's skill</td>
+<td>427</td>
+</tr>
+<tr>
+<td>Stay in the runbook</td>
+<td>176</td>
+</tr>
+<tr>
+<td>The tool already says it</td>
+<td>58</td>
+</tr>
+<tr>
+<td>In a docstring or comment already</td>
+<td>280</td>
+</tr>
+<tr>
+<td>Docstring or comment to write</td>
+<td>25</td>
+</tr>
+<tr>
+<td>In the guide already</td>
+<td>119</td>
+</tr>
+<tr>
+<td>Guide text to write</td>
+<td>8</td>
+</tr>
+<tr>
+<td>Runbook pointers to a docstring</td>
+<td>8</td>
+</tr>
+<tr>
+<td>Made automatic by <code>validate</code></td>
+<td>13</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Most of what leaves the skill is already written where it lands, so the move
+  is mostly deletion. The new text is 25 comments and 8 guide passages.</li>
+<li>The guide gets 3 new headings: "Which moment each side reads", "Explaining a
+  cluster" and "Writing a sheet query".</li>
+<li>176 rules do not fit in 250 lines at 1 line each with the runner recipe and
+  the examples. The builder merges rules that say 1 thing about 1 step and keeps
+  every rule's meaning; if the runbook still runs long, the meaning wins over
+  the line target.</li>
+<li>The plan's doc tasks are built from the ledger: 1 task per landing file.</li>
+<li>A fresh reviewer checks the finished diff against the ledger before the PR
+  opens: every "to write" landing exists, and every line that left the skill has
+  its landing.</li>
+<li>The ledger also lists 7 places where today's skill or a docstring is wrong or
+  stale. A wrong sentence that moves is written correctly where it lands. A
+  stale docstring the move does not touch goes on the side-findings comment on
+  #6716, not into this PR.</li>
+</ul>
+<h3 id="the-hand-off-between-the-2-skills">The hand-off between the 2 skills</h3>
+<p>From the analyst's comment on #6716:</p>
+<ul>
+<li>Each skill opens with a short "Who owns what": <code>cube-builder</code> owns kickoff
+  through plan approval, each PR's build check before it merges, the same
+  comparison against production after it merges, <em>Sweep</em> and <em>Close-out</em>.
+  <code>cube-validation</code> owns whole-sheet validation by wave: explain, decide, owner
+  review. Both point at the table under "2 checks: build check and validation"
+  in <code>docs/guides/cube-dashboard-build.md</code>.</li>
+<li><code>cube-builder</code> <em>Plan</em> gets a last step: once the plan is approved and the wave
+  issues are open, start wave 1 with the <code>cube-validation</code> runbook, before any
+  build. Today this appears only in <em>Plan</em> step 3 and in <em>Finish</em>.</li>
+<li><em>Close-out</em> step 4 keeps its prompt for wave 2.</li>
+</ul>
+<h3 id="other-text-that-names-the-loop">Other text that names the loop</h3>
+<p>These tell the reader to run <code>compare</code> and then <code>sort</code>, and change to
+<code>validate</code>: <code>docs/guides/cube-validation.md</code> ("The steps", "Running without Cube
+Cloud"), <code>docs/guides/cube-dashboard-build.md</code> (step 7 of the overview table, "2
+checks", the wave steps), the <code>cube_validation/</code> row of <code>scripts/CLAUDE.md</code>,
+<code>cube-builder</code> where it runs the production check, and the module docstring of
+<code>cli.py</code>. The builder searches <code>.claude/</code>, <code>docs/guides/</code> and every <code>CLAUDE.md</code>
+for other copies before editing.</p>
+<h2 id="testing-and-done">Testing and done</h2>
+<ul>
+<li>Suite: <code>uv run --with duckdb pytest tests/scripts/cube_validation -q</code>.</li>
+<li>One test per rule, written against the function that holds it, in
+  <code>tests/scripts/cube_validation/test_validate.py</code>. No copy of a rule's test at
+  the <code>cli</code> level.</li>
+<li>The rules to test:</li>
+<li>A current comparison whose fingerprint differs is re-keyed: the result and
+    each matching formula decision take today's fingerprint, and nothing else in
+    the decision changes.</li>
+<li>A comparison that is not current is not re-keyed.</li>
+<li>A decision whose <code>measure</code> differs from the saved fingerprint is left alone.</li>
+<li>A result with no measure fingerprint gets one.</li>
+<li>A dev build re-keys nothing.</li>
+<li>A failed result write after the file write is repaired by the next run.</li>
+<li><code>expanded_fingerprints</code> and <code>measure_fingerprint</code> read the same compiled
+    query.</li>
+<li>A result the compare took from an unfinished run's checkpoint is re-keyed by
+    the second pass.</li>
+<li>A changed <code>decisions:</code> block is applied before the sort.</li>
+<li>The sort runs after a compare that compared something, on the same Cube.</li>
+<li>The sort is skipped when the saved sort's inputs digest equals today's.</li>
+<li>The sort runs when an explanation changed since the saved sort, when the
+    saved sort was narrowed, and when it ran on another Cube.</li>
+<li>A narrowed sort writes no inputs digest.</li>
+<li>A refusal in the compare step stops the command before the sort.</li>
+<li>The deployed check lists a comparison Cube Cloud compiles differently, and
+    one it cannot compile, and verdicts are written all the same.</li>
+<li>The deployed check prints "not checked" when Cube Cloud cannot be reached,
+    when the variables are unset, and when the host is not production's.</li>
+<li>The deployed check leaves out a comparison that is not current, and does not
+    run on a dev build or without <code>--local-main</code>.</li>
+<li><code>cli.py</code> gets 1 test that <code>validate</code> reaches the conductor with its flags.</li>
+<li>The test that loads every committed validation file still passes.</li>
+<li><code>mkdocs build</code> passes, and <code>trunk check</code> is clean on every changed file.</li>
+<li>Doc check: the ledger reviewer's pass (above).</li>
+<li>Live test of the deployed check's assumption (above), compiles only, on the
+  analyst's go.</li>
+<li>Live check: 1 <code>validate --local-main</code> run, on the analyst's go at the time and
+  on a file the analyst names. DDI is parked, and it is the only validation file
+  on <code>main</code>.</li>
+</ul>
+<h2 id="left-to-the-builder">Left to the builder</h2>
+<ul>
+<li>Whether <code>compare.compare</code> takes the staleness result from <code>validate</code> or
+  computes it again. The re-key must not make a second Cube compile necessary
+  where 1 can be shared, but correctness comes first.</li>
+<li>How <code>run.json</code> is composed again after a re-key. <code>results.composed_from</code> does
+  not look at measure fingerprints, so the existing "compose again" branches do
+  not fire on their own.</li>
+<li>Whether the decision rewrite uses <code>config.write_decision</code> or a narrower line
+  edit. <code>write_decision</code> replaces the whole item, which drops a comment inside
+  it.</li>
+<li>The name of the <code>sort.json</code> key, and exactly what the digest hashes, within
+  the 4 inputs named above.</li>
+<li>The wording of the step headings and of the re-key lines.</li>
+<li>Whether the deployed check compares the compiled SQL as Cube returns it or
+  after expansion, and which of a comparison's queries it compiles, as long as a
+  model change that would make the comparison stale also shows as a difference.</li>
+<li>The name of the deployed check's file.</li>
+</ul>
+<h2 id="calls-made-without-asking">Calls made without asking</h2>
+<ul>
+<li><code>validate</code> works without <code>--local-main</code> too.</li>
+<li><code>--max-usd</code> caps each step on its own.</li>
+<li><code>validate</code> always sorts in full, and has no trace.</li>
+<li>The sort is skipped when the saved one still fits, judged by a digest of its
+  inputs that a full <code>sort</code> records. This adds 1 key to <code>sort.json</code>.</li>
+<li>The re-key runs before the compare and again after it.</li>
+<li><code>validate</code> applies changed decisions itself, where <code>sort</code> alone would refuse
+  and say to <code>reapply</code>.</li>
+<li>A result with no measure fingerprint is given one.</li>
+<li>A run that is not production's re-keys nothing.</li>
+<li>No version number marks the reading. A differing fingerprint on unchanged SQL
+  is the signal.</li>
+<li>The deployed check runs only against production Cube's host, never fails the
+  command, and exits 0 on a mismatch.</li>
+<li>The deployed check's outcome is kept in a file of its own, so no saved format
+  an existing command reads has to change.</li>
+<li>The runbook is about 250 lines. The number is a target, not a test.</li>
+<li>The ledger is a file beside this spec, since it is longer than the spec.</li>
+<li>The hand-off comment on #6716 is part of proposal 4.</li>
+<li>What the ledger finds wrong in today's skill goes to the side-findings comment
+  on #6716.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

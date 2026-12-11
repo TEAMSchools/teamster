@@ -1,0 +1,2319 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>DIBELS progress monitoring in the assessment marts - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#dibels-progress-monitoring-in-the-assessment-marts" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              DIBELS progress monitoring in the assessment marts
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/specs/2026-12-11-dibels-pm-marts-design.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="dibels-progress-monitoring-in-the-assessment-marts">DIBELS progress monitoring in the assessment marts</h1>
+<p>Issue: #6625. Hub: #6461 (Literacy Dashboard in Cube). Builds on #6531 (PM
+intermediate), #6711 (goals dimension) and #6730 (goal keys on expectations).</p>
+<h2 id="why">Why</h2>
+<p>Cube reads marts only, and no mart holds DIBELS progress monitoring (PM) data.
+The scores fact holds Benchmark scores, and the expectation bridges and goals
+dimension hold Benchmark rows. The Literacy Dashboard's PM tiles cannot move to
+Cube until PM rounds, expectations, goals and scores are in the marts.</p>
+<p>The data model owner decided on 2026-12-07 that no PM fact or goals model gets
+built. PM data goes into the marts that already exist. The decisions recorded on</p>
+<h1 id="6625-2026-12-09-2026-12-10-2026-12-11-are-the-base-of-this-spec">6625 (2026-12-09, 2026-12-10, 2026-12-11) are the base of this spec.</h1>
+<p>PM is the first family whose goals and expectations are set below the test, per
+measure standard. The data model owner decided on 2026-12-11 that the
+expectation bridge takes that level as part of its grain for every family,
+rather than PM working around it. Illuminate standard goals, if T&amp;L sets them,
+then fit the same grain.</p>
+<h2 id="goals-non-goals-anti-goals">Goals, non-goals, anti-goals</h2>
+<ul>
+<li>Goals:</li>
+<li>PM rounds are administrations in <code>dim_assessment_administrations</code>, with the
+    round label and window dates. Every DIBELS administration has a <code>test_type</code>
+    of <code>Benchmark</code> or <code>Progress Monitoring</code>.</li>
+<li>The enrollment-scoped expectation bridge holds expectations at the test
+    level or below it. PM rows list who was expected to sit each measure
+    standard in each round, with a flag per method (Internal, Aimline), and
+    carry the PM goal key.</li>
+<li>PM group goals are rows in <code>dim_assessment_goals</code>.</li>
+<li>The scores fact holds PM probe rows, measure-code verdict rows and round
+    rows.</li>
+<li>Non-goals:</li>
+<li>Cube members and views for the PM tiles. Cristina builds them on these marts
+    (#6461). This spec ships only the Cube changes that keep existing members
+    working after the keys, joins and labels below change.</li>
+<li>Standard-level expectations or goals for any family other than PM.</li>
+<li>Trajectory categories. The workbook dropped Trajectory on 2026-09-28.</li>
+<li>Changing any met, status or category rule. Those are T&amp;L's, and the
+    intermediate already holds them.</li>
+<li>Moving PM rows to the resolver's section rule follow-up (see <em>For Claude</em> on
+    #6625).</li>
+<li>Anti-goals (a failure even if it builds):</li>
+<li>A DDI, state or DIBELS Benchmark count or goal measure in Cube returns a
+    different number than today on a slice that includes <code>overall</code> rows, for the
+    current or prior year.</li>
+<li>A PM probe lands twice because both methods scored it.</li>
+<li>A switched-off sheet row (<code>assessment_include</code> not blank) reaches a mart.</li>
+</ul>
+<h2 id="what-the-data-says-prod-2026-12-11">What the data says (prod, 2026-12-11)</h2>
+<ul>
+<li><code>int_assessments__dibels_pm_expected</code> holds AY2024 to AY2026. AY2024 has
+  Internal rows only, for Newark and Camden, and none is scored. The cause is
+  the sheet, not the SQL: every AY2024 PM row on the Expected Assessments sheet
+  has <code>assessment_include = false</code>, so neither method's gate keeps a probe, and
+  the participation roster holds no AY2024 PM rows. The expected rows still
+  appear because their source, <code>int_google_sheets__dibels_pm_expectations</code>, does
+  not carry <code>assessment_include</code>.</li>
+<li>A PM round's window is the same for every grade in a region (AY2025 and
+  AY2026, all 4 regions). So 1 administration per region and round holds 1
+  window.</li>
+<li>AY2025 Miami has fewer Internal rows than Aimline rows. Not a defect: in K, 4
+  and 5 the Aimline sheet lists 3 measure standards per round and the Internal
+  sheet 2.</li>
+<li>Of the goal sheets feeding <code>dim_assessment_goals</code>, only the PM goals sheet
+  sets a goal below the test (per measure standard). The others are set per test
+  code, subject and grade, module type, or Benchmark window.</li>
+<li><code>dim_assessment_administrations</code> holds 1 DIBELS administration per region and
+  Benchmark window, all with a null <code>test_type</code>. <code>dim_assessment_goals</code> holds
+  DIBELS Benchmark rows only, with the students-needed counts.</li>
+<li>The scores fact holds DIBELS Benchmark Composite rows as <code>overall</code> and 8
+  measure standards as <code>group</code>.</li>
+<li>The DDI goal measures in Cube (<code>_max_grade_goal_differentiated</code> and its
+  siblings) filter on <code>is_mastery</code> and internal assessments, not on
+  <code>response_type</code>. So standard-level DDI score rows reach the test's goal today.</li>
+</ul>
+<h2 id="design">Design</h2>
+<h3 id="expectation-grain-the-level-the-expectation-is-set-at">Expectation grain: the level the expectation is set at</h3>
+<p><code>bridge_assessment_expectations_enrollment_scoped</code> moves to 1 row per student,
+section, administration and <code>response_type_code</code>:</p>
+<ul>
+<li><code>response_type_code</code> null: the expectation covers the whole test. Every
+  existing row, for every family.</li>
+<li><code>response_type_code</code> set: the expectation covers 1 part of the test. PM
+  measure standards today.</li>
+</ul>
+<p><code>assessment_expectation_key</code> gains <code>response_type_code</code> as an input, so every
+bridge key rehashes. The student-scoped bridge is unchanged: it has no PM rows.</p>
+<p><strong>A score row reaches the expectation at its own level</strong> (data model owner,
+2026-12-11). Cube's join from scores to expectations adds <code>response_type_code</code>,
+matching null to null. An <code>overall</code> row reaches the test-level expectation; a PM
+probe reaches its measure standard's expectation. A score row whose level has no
+expectation row reaches nothing: a DDI <code>standard</code> row no longer reaches the
+test's goal, because a goal set for the test is not a goal for 1 standard.
+Slices that include <code>overall</code> rows return the same goal as today; a slice
+filtered to <code>standard</code> rows only shows no goal.</p>
+<h3 id="administrations">Administrations</h3>
+<p>PM administrations come from <code>int_assessments__dibels_pm_expected</code>, filtered to
+live sheet rows: 1 per region, academic year and round, with
+<code>assessment_type = 'dibels'</code>, <code>module_code = 'Composite'</code>,
+<code>test_type = 'Progress Monitoring'</code>, <code>administration_period</code> = the round label
+(for example <code>BOY-&gt;MOY R2</code>), and the round's window dates.</p>
+<p>Existing DIBELS Benchmark administrations get <code>test_type = 'Benchmark'</code>.
+<code>test_type</code> is an input to <code>assessment_key</code> and <code>assessment_administration_key</code>,
+so every DIBELS Benchmark key is rehashed (see <em>Breaking changes</em>).</p>
+<p><code>dim_assessments</code> gains 1 PM assessment (<code>Composite</code>,
+<code>test_type = 'Progress Monitoring'</code>).</p>
+<h3 id="expectations">Expectations</h3>
+<p><code>int_assessments__expected_tests_union</code> carries <code>response_type_code</code> (null on
+every existing branch) and gains a <code>dibels_pm</code> branch over
+<code>int_assessments__dibels_pm_expected</code>:</p>
+<ul>
+<li>1 row per student, round and measure standard (<code>response_type_code</code> = the
+  measure standard), with <code>is_internal_expected</code> and <code>is_aimline_expected</code>
+  flags. A measure standard both methods expect is 1 row with both flags true.</li>
+<li>1 row per student and round (<code>response_type_code</code> null), with the same 2
+  flags, true when the method expected any measure standard that round. Cube
+  counts round participation from these rows, and round score rows reach them.</li>
+<li>Sections come from <code>int_assessments__resolved_section_enrollments</code>, as every
+  family does today.</li>
+<li>Only live sheet rows: <code>assessment_include</code> and <code>pm_goal_include</code> blank. The
+  flag reaches the expected rows through
+  <code>int_google_sheets__dibels_pm_expectations</code>, which gains both columns
+  (<em>Decisions</em>, item 1). This is a filter on the sheet's switch, not on a year:
+  today it leaves out all of AY2024, and AY2024 comes in on the next build if
+  T&amp;L switches it on.</li>
+</ul>
+<p>The enrollment-scoped bridge gains <code>response_type_code</code> and the 2 method flags.
+The flags are null on other families' rows.</p>
+<h3 id="goals">Goals</h3>
+<p><code>dim_assessment_goals</code> gains PM goal rows from
+<code>stg_google_sheets__dibels_pm_goals</code> (live rows only), at school grain with
+region values repeated, as #6711 does: 1 row per school, academic year, grade,
+round and measure standard.</p>
+<ul>
+<li>A measure axis: <code>response_type_code</code>, the measure standard. Null on every
+  other family's rows.</li>
+<li>The goal values, as columns (<em>Decisions</em>, item 3): <code>starting_score_goal</code>
+  (Starting Words), <code>round_growth_goal</code>, <code>cumulative_growth_goal</code> (Cumulative
+  Growth Words, the bar a probe is held to), <code>benchmark_goal</code> and
+  <code>benchmark_goal_padded</code>.</li>
+<li><code>assessment_administration_key</code> points at the round administration.</li>
+<li><code>assessment_goal_key</code> gains <code>response_type_code</code> as an input. That rehashes
+  every goal key (see <em>Breaking changes</em>).</li>
+</ul>
+<p>On the bridge, a measure-standard expectation row carries the PM goal key for
+its own round's goal when the Internal method expects it (<em>Decisions</em>, item 2).
+The Aimline method has no group goal: each student's aimline is a per-student
+target on the score row. Round expectation rows carry no goal key.</p>
+<h3 id="scores">Scores</h3>
+<p><code>int_assessments__benchmark_scores</code> gains a PM branch, or a sibling model feeds
+the fact (left to the builder). Every PM score row sits on the round
+administration. 3 response types, the same for Benchmark and PM:</p>
+<table>
+<thead>
+<tr>
+<th><code>response_type</code></th>
+<th>PM row</th>
+<th>Benchmark row</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>overall</code></td>
+<td>1 per student and round</td>
+<td>Composite (unchanged)</td>
+</tr>
+<tr>
+<td><code>group</code></td>
+<td>1 per student, round and measure code</td>
+<td>not built (<em>Decisions</em>, item 4)</td>
+</tr>
+<tr>
+<td><code>standard</code></td>
+<td>1 per probe: student, round, measure std.</td>
+<td>each measure standard</td>
+</tr>
+</tbody>
+</table>
+<p>Benchmark measure standards move from <code>group</code> to <code>standard</code>, as decided on</p>
+<h1 id="6625-response_type_code-holds-the-measure-code-on-group-rows-and-the">6625. <code>response_type_code</code> holds the measure code on <code>group</code> rows and the</h1>
+<p>measure standard on <code>standard</code> rows. A probe lands once, whatever the number of
+methods that scored it. Columns:</p>
+<ul>
+<li><code>is_mastery</code>: the Internal verdict. On <code>standard</code> rows, the score is at or
+  above the round's cumulative growth goal. On <code>group</code> rows, every measure
+  standard of the code met it. On <code>overall</code> rows, the round met its criteria.
+  Null where the Internal method does not cover the student.</li>
+<li><code>is_aimline_met</code> (new): the Aimline verdict at the same 3 grains. Null where
+  the Aimline method does not cover the student or no aimline was published.</li>
+<li><code>aimline_score_goal</code> (new, <code>standard</code> rows): the student's aimline value on
+  the test date. A per-student target, so it stays on the score row.</li>
+<li><code>is_padded_benchmark_met</code> (new, <code>standard</code> rows): Internal, the score meets
+  the padded benchmark standard.</li>
+<li><code>is_next_benchmark_met</code> (new, <code>standard</code> rows): Aimline, the score meets the
+  next benchmark's standard.</li>
+<li><code>aimline_round_category</code> (new, <code>overall</code> rows): T&amp;L's round category.</li>
+<li><code>is_two_rounds_below_aimline</code> (new, <code>overall</code> rows): below the aimline this
+  round and the previous round the student was expected to sit.</li>
+</ul>
+<p>The values come from <code>int_assessments__dibels_pm_expected</code> unchanged. T&amp;L owns
+the rules behind them.</p>
+<h2 id="breaking-changes">Breaking changes</h2>
+<p>Each ships with its Cube update in the same PR (<code>marts/CLAUDE.md</code>, <em>Spec
+authoring context</em>):</p>
+<ul>
+<li>Every <code>assessment_expectation_key</code> on the enrollment-scoped bridge rehashes
+  (<code>response_type_code</code> added), and Cube's join from scores to expectations
+  gains <code>response_type_code</code>. Standard-level score rows of every family stop
+  reaching the test's expectation and goal.</li>
+<li>DIBELS Benchmark <code>assessment_key</code> and <code>assessment_administration_key</code> rehash
+  (<code>test_type</code> added). Consumers: the scores fact, both bridges, the goals
+  dimension and every Cube join on them.</li>
+<li>Every <code>assessment_goal_key</code> rehashes (<code>response_type_code</code> added). Consumers:
+  the goals dimension, the enrollment-scoped bridge, the goals cubes.</li>
+<li>DIBELS Benchmark measure standards move from <code>response_type = 'group'</code> to
+  <code>'standard'</code>. Any Cube member filtering DIBELS on <code>group</code> changes in the same
+  PR (#6567's members).</li>
+</ul>
+<h2 id="delivery-3-prs">Delivery: 3 PRs</h2>
+<ol>
+<li><strong>Expectation grain and Benchmark relabel.</strong> <code>response_type_code</code> on the
+   union and the enrollment-scoped bridge (null everywhere), the Cube join
+   change, <code>test_type</code> on DIBELS administrations and assessments, and Benchmark
+   measure standards moved to <code>standard</code>. No PM rows. Breaking, with its Cube
+   update. Proves the anti-goals before PM rows land.</li>
+<li><strong>PM administrations, expectations and goals.</strong> PM round administrations and
+   the PM assessment, the <code>dibels_pm</code> union branch and bridge flags, the PM goal
+   rows and the goal key widening. Breaking for goal keys, with its Cube update.</li>
+<li><strong>PM scores.</strong> The 3 PM response types and the new score columns.</li>
+</ol>
+<p>Each says <code>Refs #6625</code>. This branch is linked to #6625, so the PR that merges
+from it closes the issue: open PRs 1 and 2 from their own branches, and PR 3
+from this one.</p>
+<h2 id="decisions">Decisions</h2>
+<p>Decided by the data model owner, 2026-12-11.</p>
+<ol>
+<li><strong>How <code>assessment_include</code> reaches the expected rows.</strong> Added to
+   <code>int_google_sheets__dibels_pm_expectations</code>, with <code>pm_goal_include</code>, so each
+   consumer filters on it as every other DIBELS consumer does. Not chosen: a
+   join to the Expected Assessments sheet's flag in the union branch.</li>
+<li><strong>Which goal a PM expectation carries.</strong> Its own round's goal. A Benchmark
+   window carries the goal its next window is measured against; a PM round's
+   goal is set for that round.</li>
+<li><strong>Goal value column names.</strong> Score-based names, as listed under <em>Goals</em>. The
+   sheet's names (Starting Words, Cumulative Growth Words) are reading-specific
+   (R1).</li>
+<li><strong>Benchmark <code>group</code> rows.</strong> None. PM gets measure-code rows because a verdict
+   exists at that grain. Benchmark has no measure-code verdict to store.</li>
+</ol>
+<h2 id="open-questions">Open questions</h2>
+<ul>
+<li><strong>AY2024 (Anthony, for T&amp;L).</strong> Every AY2024 PM row on the Expected Assessments
+  sheet is switched off, so AY2024 PM stays out of the marts, as it is untested
+  on today's dashboard. Does T&amp;L want it on? If so, T&amp;L clears the flag, and the
+  participation roster needs AY2024 PM rows (a code change).</li>
+</ul>
+<h2 id="verification">Verification</h2>
+<ul>
+<li>dbt: uniqueness tests on each changed model; <code>unique</code> on each mart's key; FK
+  population of the new administration and goal keys (<code>marts/CLAUDE.md</code>, <em>Verify
+  FK population</em>).</li>
+<li>PR 1: every DDI, state and DIBELS Benchmark Cube count and goal measure
+  returns the same numbers before and after on slices that include <code>overall</code>
+  rows, for the current and prior year. List every member whose <code>standard</code>-only
+  slice loses its goal, and check no dashboard sheet reads one.</li>
+<li>PR 2: PM expectation rows per region, year, round and method match
+  <code>int_assessments__dibels_pm_expected</code>'s live rows; no AY2024 row while the
+  sheet keeps it off.</li>
+<li>PR 3: each probe lands once. Per region, grade and round, Cube's PM tested,
+  met and expected counts match the dashboard's distinct students
+  (<code>rpt_tableau__dibels_dashboard</code>), with every difference named.</li>
+<li>Each PR updates <code>docs/models/dibels-dashboard-data-model.md</code> and the
+  <code>dibels-dashboard</code> skill.</li>
+</ul>
+<h2 id="left-to-the-builder">Left to the builder</h2>
+<ul>
+<li>A PM branch in <code>int_assessments__benchmark_scores</code> or a sibling model.</li>
+<li>Column names on intermediates, within the rubric.</li>
+<li>Whether any changed model needs <code>materialized: table</code> after measuring.</li>
+</ul>
+<h2 id="data-rules">Data rules</h2>
+<p>Nothing in a commit, PR or issue names a student. Counts under 10 read <code>&lt;10</code>.</p>
+<h2 id="revision-2026-12-11-pm-rows-in-the-scores-view">Revision 2026-12-11: PM rows in the scores view</h2>
+<p>Decided by the data model owner while planning PR 3.</p>
+<ul>
+<li>The first anti-goal now reads: a DDI, state or DIBELS Benchmark count or goal
+  measure in Cube returns a different number than today on a slice that includes
+  <code>overall</code> rows and, for DIBELS, is grouped or filtered by <code>test_type</code> or
+  window, for the current or prior year.</li>
+<li>Why: <code>test_type</code>, the PM assessment row and the round labels already tell PM
+  rows from Benchmark rows. A DIBELS query that names none of them combines
+  both, as any query that leaves out a dimension does. Hiding PM rows from the
+  scores view would get in the way of the PM tiles (#6461).</li>
+<li>PR 3 adds <code>test_type</code> to the scores rollup and tells callers in the view's
+  <code>ai_context</code> to filter or group DIBELS by it.</li>
+<li><code>is_two_rounds_below_aimline</code> sits on <code>standard</code> rows, not <code>overall</code> rows. Its
+  source is set per measure standard, and a round-level value would need a new
+  T&amp;L rule.</li>
+<li>PM score rows are a branch in <code>int_assessments__benchmark_scores</code> with
+  <code>score_source = 'dibels_pm'</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,2593 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Goal Keys on the Expectations Implementation Plan - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#goal-keys-on-the-expectations-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Goal Keys on the Expectations Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pr-1-state-expectations-and-the-1-row-per-test-grain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PR 1: State expectations and the 1-row-per-test grain
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PR 1: State expectations and the 1-row-per-test grain">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-int_assessments__state_expected_tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: int_assessments__state_expected_tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-state-expectations-anchor-the-section-resolver" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: State expectations anchor the section resolver
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-int_assessments__expected_tests_union" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: int_assessments__expected_tests_union
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-both-bridges-read-the-union-1-row-per-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: Both bridges read the union, 1 row per test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-cube-expectations-at-the-new-grain-then-pr-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: Cube expectations at the new grain, then PR 1
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pr-2-ddi-scores-with-no-expectation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PR 2: DDI scores with no expectation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PR 2: DDI scores with no expectation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-6-explain-the-510" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 6: Explain the 510
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pr-3-move-the-goal-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PR 3: Move the goal key
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PR 3: Move the goal key">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-7-the-union-attaches-the-goal-key-the-bridges-expose-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 7: The union attaches the goal key; the bridges expose it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-8-the-fact-drops-the-key-cube-reads-goals-through-the-expectation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 8: The fact drops the key; Cube reads goals through the expectation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/plans/2026-12-10-goal-keys-on-expectations.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="goal-keys-on-the-expectations-implementation-plan">Goal Keys on the Expectations Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use
+superpowers:subagent-driven-development (recommended) or
+superpowers:executing-plans to implement this plan task-by-task. Steps use
+checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Every assessment goal key lives on the expectation bridges, state test
+expectations exist for every state test, and the bridges hold 1 row per test.</p>
+<p><strong>Architecture:</strong> A new state expectations model and the existing DDI and DIBELS
+expectation models feed 1 union model, which conforms their columns and (PR 3)
+attaches the goal key. Both expectation bridges read only the union. Cube
+reaches goals from scores through the expectation.</p>
+<p><strong>Tech Stack:</strong> dbt (BigQuery) in <code>src/dbt/kipptaf</code>, Cube YAML in <code>src/cube</code>.</p>
+<p><strong>Spec:</strong>
+<code>docs/superpowers/specs/2026-12-10-goal-keys-on-expectations-design.md</code></p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>Worktree:
+  <code>/workspaces/teamster/.claude/worktrees/cbini/feat/claude-goal-keys-on-expectations</code>.
+  Every <code>git</code> call uses <code>git -C &lt;worktree&gt;</code>; every dbt call runs <code>uv run dbt</code>
+  with <code>--project-dir &lt;worktree&gt;/src/dbt/kipptaf</code>.</li>
+<li>Invoke the <code>dbt-local-dev</code> skill before the first local build; invoke
+  <code>cube-ops</code> before the first Cube check.</li>
+<li>Read <code>src/dbt/kipptaf/models/marts/CLAUDE.md</code> before editing a mart, and the
+  nearest CLAUDE.md before any other file.</li>
+<li>3 PRs, in order. PR 1 and PR 2 say <code>Refs #6730</code>; PR 3 says <code>Closes #6730</code>.
+  Each PR is a branch off the previous one's merge into <code>main</code>; PR 1 is this
+  branch.</li>
+<li>No PII in commits, PR text or test fixtures: use <code>Student A</code>-style values.
+  Counts under 10 read <code>&lt;10</code>.</li>
+<li>Anti-goals (spec): no DDI Suite, State Testing Analysis Tool or DIBELS goal
+  measure changes for the current or prior academic year; no score that matches
+  a goal today loses it.</li>
+<li>Every new rule literal gets a 1-line SQL comment (S20). No <code>qualify</code>, no
+  <code>group by all</code>, no <code>select *</code> in a mart's final select.</li>
+<li>Every new or changed column gets a properties entry; PII columns are tagged
+  <code>contains_pii: true</code> (<code>.claude/rules/ferpa-pii.md</code>).</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<ol>
+<li><strong>Multipart tests:</strong> a student with 2 parts of 1 canonical test gets 1 bridge
+   row, not 2. Pinned in Task 3 (<code>test_internal_collapses_parts</code>) and Task 4
+   (bridge <code>unique</code>).</li>
+<li><strong>A state student who never tested</strong> still gets an expectation, a section
+   where the resolver finds one, and lands on the student-scoped bridge when it
+   does not. Pinned in Task 1 (<code>test_untested_student_expected</code>) and Task 2.</li>
+<li><strong>Grade 8 Algebra:</strong> a grade 8 student in Algebra I MS owes ALG01, not MAT08.
+   Pinned in Task 1 (<code>test_grade8_algebra_owes_alg01_not_mat08</code>).</li>
+<li><strong>A student who left before the test window</strong> is not expected. Pinned in Task
+   1 (<code>test_left_before_window_not_expected</code>).</li>
+<li><strong>Administration keys drift:</strong> a bridge row whose
+   <code>assessment_administration_key</code> is not in <code>dim_assessment_administrations</code>.
+   Pinned in Task 4, Step 4 (FK population query, 0 orphans).</li>
+</ol>
+<hr />
+<h2 id="pr-1-state-expectations-and-the-1-row-per-test-grain">PR 1: State expectations and the 1-row-per-test grain</h2>
+<h3 id="task-1-int_assessments__state_expected_tests">Task 1: <code>int_assessments__state_expected_tests</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create:
+  <code>src/dbt/kipptaf/models/assessments/intermediate/int_assessments__state_expected_tests.sql</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/assessments/intermediate/properties/int_assessments__state_expected_tests.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul>
+<li>Consumes: <code>int_assessments__state_scores</code> (administrations and their first
+  test date), <code>int_students__student_enrollments</code> (stint, grade),
+  <code>int_students__course_enrollments</code> (course subject), the NJGPA rows of
+  <code>int_assessments__state_scores</code> (prior passes).</li>
+<li>Produces, 1 row per <code>student_number</code>, <code>_dbt_source_project</code>, <code>academic_year</code>,
+  <code>assessment_type</code>, <code>module_code</code>, <code>administration_period</code>: <code>student_number</code>,
+  <code>_dbt_source_project</code>, <code>region</code>, <code>academic_year</code>, <code>assessment_type</code>,
+  <code>module_code</code>, <code>administration_period</code>, <code>illuminate_subject</code> (the resolver's
+  subject, as <code>int_assessments__state_scores</code> derives it), <code>window_start_date</code>
+  (the administration's first <code>test_date</code>), <code>grade_level</code> (the stint's grade on
+  <code>window_start_date</code>).</li>
+</ul>
+<p>Rules (spec, <em>State expectations</em>), each with a 1-line comment:</p>
+<table>
+<thead>
+<tr>
+<th>Codes</th>
+<th>Owed by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ELA03-ELA08, MAT03-MAT07, SCI05/08/11</td>
+<td>Enrolled grade = the code's last 2 digits</td>
+</tr>
+<tr>
+<td>ELA10, ELA11 (PARCC, past years only)</td>
+<td>Enrolled grade = the code's last 2 digits</td>
+</tr>
+<tr>
+<td>ELA09</td>
+<td>Grade 9 only</td>
+</tr>
+<tr>
+<td>MAT08</td>
+<td>Grade 8, not enrolled in <code>Algebra I MS</code> or <code>Algebra I</code></td>
+</tr>
+<tr>
+<td>ALG01 (NJ and FL EOC)</td>
+<td>Enrolled in <code>Algebra I</code> or <code>Algebra I MS</code></td>
+</tr>
+<tr>
+<td>ALG02</td>
+<td>Enrolled in <code>Algebra II</code> or <code>Algebra II Honors</code></td>
+</tr>
+<tr>
+<td>GEO01</td>
+<td>Enrolled in <code>Geometry</code> or <code>Geometry Honors</code></td>
+</tr>
+<tr>
+<td>SOC08 (FL civics EOC)</td>
+<td>Grade 7 in a <code>Social Studies</code> course (Miami has no Civics subject)</td>
+</tr>
+<tr>
+<td>ELAGP, MATGP</td>
+<td>Grade 11; grade 12 with no prior proficient NJGPA in that subject</td>
+</tr>
+</tbody>
+</table>
+<p>SOC08's rule is the plan's call: the spec names it a course test, but Miami
+files civics under the broad <code>Social Studies</code> subject, and scores show
+<code>test_grade</code> 7. It goes on Anthony's list.</p>
+<ul class="task-list">
+<li>The administrations a student can owe: those present in
+  <code>int_assessments__state_scores</code> for their region and year, every window (FAST
+  PM1, PM2, PM3 alike).</li>
+<li>The stint: the one whose <code>entrydate</code>-<code>last_enrolled_date</code> covers
+  <code>window_start_date</code> (S13 <code>between</code>).</li>
+<li>
+<p>Course enrollment: any course in the subject active on <code>window_start_date</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing unit tests</strong> in the properties yml, mocking
+      the 3 inputs with <code>Student A</code>-style ids:</p>
+</li>
+<li><code>test_grade_code_owed_by_enrolled_grade</code>: a grade 5 student, region with
+    ELA05 and MAT05 → 2 rows, ELA05 and MAT05.</li>
+<li><code>test_grade8_algebra_owes_alg01_not_mat08</code>: grade 8 in <code>Algebra I MS</code> →
+    ALG01 row, no MAT08 row; grade 8 not in Algebra → MAT08 row only.</li>
+<li><code>test_untested_student_expected</code>: enrolled grade 3, no score → ELA03 row.</li>
+<li><code>test_left_before_window_not_expected</code>: <code>last_enrolled_date</code> 1 day before
+    <code>window_start_date</code> → no row.</li>
+<li><code>test_njgpa_grade12_only_if_not_passed</code>: grade 12 with a prior proficient
+    MATGP → no MATGP row; grade 12 without → MATGP row.</li>
+<li><code>test_fast_every_window</code>: FAST MAT04 at PM1, PM2, PM3 → 3 rows.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run them to verify they fail.</strong> Run:
+      <code>uv run dbt test --select int_assessments__state_expected_tests,test_type:unit --project-dir &lt;worktree&gt;/src/dbt/kipptaf</code>
+      Expected: FAIL (model does not exist).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement the model</strong> with the rules above. Add a
+      <code>dbt_utils.unique_combination_of_columns</code> test on the 6 grain columns.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the unit tests and a build.</strong> Run:
+      <code>uv run dbt build --select int_assessments__state_expected_tests --project-dir &lt;worktree&gt;/src/dbt/kipptaf</code>
+      Expected: PASS, uniqueness PASS.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Check coverage against scores</strong> (BigQuery MCP, dev schema): per
+      region, year and <code>module_code</code>, count scored students with no expectation
+      and expectations with no score. Record the table in the PR body, <code>&lt;10</code> for
+      small cells. Every scored-no-expectation group is explained before the
+      commit.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Commit</strong> the 2 files:
+      <code>feat(assessments): state test expectations from SIS and the test code</code>.</li>
+</ul>
+<h3 id="task-2-state-expectations-anchor-the-section-resolver">Task 2: State expectations anchor the section resolver</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/assessments/intermediate/int_assessments__score_anchors.sql</code>
+  (add a branch beside the <code>int_assessments__benchmark_expected_tests</code> one)</li>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/assessments/intermediate/properties/int_assessments__score_anchors.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: Task 1's model.</li>
+<li>
+<p>Produces: resolver rows with <code>source_type</code> <code>state_nj</code> or <code>state_fl</code> for
+  expected students who have no score, anchored on <code>window_start_date</code>, at the
+  same grain columns the state score branch uses (subject =
+  <code>illuminate_subject</code>). A scored student keeps 1 anchor row: the score branch
+  wins, as the DIBELS expectation branch does today.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing unit test</strong>
+      <code>test_state_expectation_anchors_untested_student</code>: an expected student
+      with no state score → 1 anchor row dated <code>window_start_date</code>; an expected
+      student with a score → 1 row, dated on the score's <code>test_date</code>.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run it to verify it fails.</strong></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Add the branch.</strong></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Build</strong> <code>int_assessments__score_anchors+1</code> and run its tests.
+      Expected: PASS, existing unit tests PASS, resolver uniqueness PASS.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>:
+      <code>feat(assessments): anchor untested state expectations in the resolver</code>.</li>
+</ul>
+<h3 id="task-3-int_assessments__expected_tests_union">Task 3: <code>int_assessments__expected_tests_union</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create:
+  <code>src/dbt/kipptaf/models/assessments/intermediate/int_assessments__expected_tests_union.sql</code></li>
+<li>Create:
+  <code>src/dbt/kipptaf/models/assessments/intermediate/properties/int_assessments__expected_tests_union.yml</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul>
+<li>Consumes: <code>int_assessments__scaffold</code> (+
+  <code>int_assessments__assessments_members</code>,
+  <code>int_assessments__assessments_canonical</code>, as the bridges join them today),
+  <code>int_assessments__benchmark_expected_tests</code> (<code>rn_student_window = 1</code>), Task
+  1's model, <code>int_assessments__resolved_section_enrollments</code>.</li>
+<li>Produces, 1 row per student, administration and section (null section
+  allowed), with these columns, used by Task 4 and Task 7:</li>
+<li><code>expectation_family</code> (<code>internal</code>, <code>dibels</code>, <code>state</code>)</li>
+<li><code>student_number</code>, <code>_dbt_source_project</code>, <code>region</code>, <code>academic_year</code></li>
+<li>the 8 <code>assessment_administration_key</code> macro inputs, conformed per family
+    exactly as today's bridges and the fact pass them: <code>admin_source</code>,
+    <code>admin_module_code</code>, <code>admin_administered_date</code>, <code>admin_academic_year</code>,
+    <code>admin_source_project</code>, <code>admin_period</code>, <code>admin_source_assessment_id</code> (8th
+    input is always <code>null</code>). State uses the fact's state inputs
+    (<code>assessment_type</code>, <code>module_code</code>, null, year, project,
+    <code>administration_period</code>, null, null).</li>
+<li><code>section_enrollment_id</code>, <code>section_enrollment_source_project</code>: internal from
+    the scaffold's <code>cc_dcid</code>/<code>cc_source_project</code> (today's rule); DIBELS and
+    state from the resolver. Null when none.</li>
+<li><code>powerschool_school_id</code>, <code>grade_level</code>, <code>enrollment_academic_year</code>,
+    <code>subject_area</code>: from the resolver (goal-match inputs).</li>
+<li><code>module_type</code> (internal), <code>administered_at</code> (term lookup on the student
+    bridge), <code>is_replacement</code> (internal; false elsewhere).</li>
+</ul>
+<p>Internal collapses parts to 1 row per student, section and
+<code>canonical_assessment_id</code> (spec, <em>Bridges</em>). Before writing that collapse, query
+the scaffold: confirm every column the union keeps is constant within that key;
+if one varies, stop and report it.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing unit tests:</strong> <code>test_internal_collapses_parts</code>
+      (2 parts, 1 canonical → 1 row); <code>test_state_row_without_section</code> (state
+      expectation, no resolver row → 1 row, null section);
+      <code>test_dibels_uses_resolver_section</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run them to verify they fail.</strong></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement</strong> as a <code>union all</code> of 3 branches (S17: same columns,
+      same order, <code>cast(null as &lt;type&gt;)</code> padding). Materialization: view. Add a
+      uniqueness test on <code>expectation_family</code>, <code>student_number</code>,
+      <code>_dbt_source_project</code>, the 7 admin inputs and <code>section_enrollment_id</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Build</strong> <code>int_assessments__expected_tests_union</code>. Expected: PASS.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>: <code>feat(assessments): union the expectation families</code>.</li>
+</ul>
+<h3 id="task-4-both-bridges-read-the-union-1-row-per-test">Task 4: Both bridges read the union, 1 row per test</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/marts/bridges/bridge_assessment_expectations_enrollment_scoped.sql</code></li>
+<li>Modify:
+  <code>src/dbt/kipptaf/models/marts/bridges/bridge_assessment_expectations_student_scoped.sql</code></li>
+<li>Modify: both files' properties yml under <code>marts/bridges/properties/</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: Task 3's union.</li>
+<li>Produces (columns unchanged in name):</li>
+<li>Enrollment-scoped: rows with a section and <code>not is_replacement</code>.
+    <code>assessment_expectation_key = generate_surrogate_key([student_section_enrollment_key, assessment_administration_key])</code>;
+    <code>student_section_enrollment_key</code> through the
+    <code>student_section_enrollment_key</code> macro; <code>assessment_administration_key</code>
+    through its macro from the 8 inputs.</li>
+<li>
+<p>Student-scoped: rows with no section, or <code>is_replacement</code>.
+    <code>assessment_expectation_key = generate_surrogate_key([student_key, assessment_administration_key])</code>;
+    <code>student_key</code>, <code>assessment_administration_key</code>, <code>term_key</code> as today.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Snapshot today's counts</strong> (BigQuery MCP, prod): bridge rows and
+      distinct <code>(student_section_enrollment_key, assessment_administration_key)</code>
+      pairs by <code>expectation_family</code>-equivalent and academic year. Save to the
+      session scratchpad.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Rewrite both bridges</strong> to select from the union. Update the
+      descriptions: grain is 1 row per test; state rows included.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Build</strong>
+      <code>bridge_assessment_expectations_enrollment_scoped bridge_assessment_expectations_student_scoped</code>.
+      Expected: <code>unique</code> on each key PASS.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: FK population</strong> on both bridges: count rows whose
+      <code>assessment_administration_key</code> is not in
+      <code>dim_assessment_administrations</code>, and whose
+      <code>student_section_enrollment_key</code> is not in
+      <code>dim_student_section_enrollments</code>. Expected: 0 and 0.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Compare with Step 1.</strong> Pairs for internal and DIBELS match
+      today's distinct pairs exactly; the row drop equals the multipart
+      duplicates (345,236 duplicate pairs in prod on 2026-12-10, rows 3,123,267
+      → pairs 2,700,119); every added row is <code>state</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Commit</strong>:
+      <code>feat(marts)!: expectation bridges at 1 row per test, with state tests</code>.</li>
+</ul>
+<h3 id="task-5-cube-expectations-at-the-new-grain-then-pr-1">Task 5: Cube expectations at the new grain, then PR 1</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>Modify:
+  <code>src/cube/model/cubes/student_assessments/student_assessment_expectations.yml</code>
+  (descriptions only, unless a check below fails)</li>
+<li>
+<p>Modify:
+  <code>src/cube/model/views/student_assessments/student_assessment_expectations_view.yml</code>
+  (only if needed)</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Before/after numbers</strong> for <code>count_expected</code>, <code>count_tested</code>,
+      <code>count_not_tested</code>, <code>count_round_incomplete</code>, <code>pct_tested</code> by region,
+      assessment family and academic year (current and prior), from prod and
+      from the dev build. Every difference traces to a multipart test or a new
+      state row; list the rest for Anthony.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Update descriptions</strong> that state the grain (1 row per test;
+      state tests included).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Validate the Cube model</strong> per <code>cube-ops</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Lint</strong> every changed SQL, YAML and markdown file with
+      <code>trunk check --force --no-fix</code> (root CLAUDE.md, <em>Linting</em>).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit, push, open PR 1</strong> from
+      <code>.github/pull_request_template.md</code>, <code>Refs #6730</code>. Reviewer Notes list the
+      Task 1 coverage table, the Task 5 deltas, and the 4 open questions for
+      Anthony.</li>
+</ul>
+<hr />
+<h2 id="pr-2-ddi-scores-with-no-expectation">PR 2: DDI scores with no expectation</h2>
+<h3 id="task-6-explain-the-510">Task 6: Explain the 510</h3>
+<p><strong>Files:</strong> depend on the cause; the investigation decides.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Re-run the count</strong> on the PR 1 build: scored internal
+      student-administrations with a goal key and no enrollment-bridge row, by
+      year, region and module type.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Test the first hypothesis:</strong> the score's section comes from the
+      resolver and the expectation's from the scaffold's <code>cc_dcid</code>. Count the
+      misses where a bridge row exists for the same student and administration
+      under another section.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: For each cause:</strong> a code cause is fixed in the union (for
+      example, internal rows take the resolver's section, with the Task 5
+      before/after rerun); a source-data cause goes to 1 Asana task per source
+      in the TEAMster project (Type <code>Ad Hoc</code>); anything left is named in the PR
+      for Anthony.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Verify</strong> the Step 1 count is 0 or every remaining row is named.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit, lint, open PR 2</strong>, <code>Refs #6730</code>.</li>
+</ul>
+<hr />
+<h2 id="pr-3-move-the-goal-key">PR 3: Move the goal key</h2>
+<h3 id="task-7-the-union-attaches-the-goal-key-the-bridges-expose-it">Task 7: The union attaches the goal key; the bridges expose it</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: Task 3's union model and properties.</li>
+<li>Modify: both bridges and their properties (add <code>assessment_goal_key</code>, FK to
+  <code>dim_assessment_goals</code> in <code>config.meta.foreign_key</code> or a constraint, per the
+  bridge's materialization).</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces: <code>assessment_goal_key</code> on the union and both bridges, through the
+  <code>assessment_goal_key</code> macro, matched on the resolver's values:</li>
+<li>internal: <code>module_type</code> (null-safe: <code>is not distinct from</code>),
+    <code>powerschool_school_id</code>, <code>enrollment_academic_year</code>, <code>grade_level</code>,
+    <code>subject_area</code>, <code>goal_scope = 'internal'</code>;</li>
+<li>state: <code>powerschool_school_id</code>, <code>enrollment_academic_year</code>,
+    <code>admin_module_code = state_assessment_code</code>, <code>goal_scope = 'state'</code>;</li>
+<li>
+<p>DIBELS: <code>powerschool_school_id</code>, <code>grade_level</code>, <code>academic_year</code>,
+    <code>admin_period = administration_period</code>, <code>goal_scope = 'dibels'</code>. Null when
+    no goal row matches.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing unit test</strong> <code>test_goal_key_per_family</code>: 1
+      internal, 1 state, 1 DIBELS expectation, each with 1 matching goal row,
+      and 1 internal expectation with no goal row → 3 keys and 1 null.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run it to verify it fails.</strong></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement</strong> the 3 left joins in the union.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Parity check</strong> (the spec's blocking check): every scored row
+      with a goal key on <code>main</code> reaches an enrollment-bridge row with the same
+      goal key, joined on <code>student_section_enrollment_key</code> and
+      <code>assessment_administration_key</code>. Expected: 0 misses, or every miss named
+      in PR 2.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>: <code>feat(marts): goal keys on the expectation bridges</code>.</li>
+</ul>
+<h3 id="task-8-the-fact-drops-the-key-cube-reads-goals-through-the-expectation">Task 8: The fact drops the key; Cube reads goals through the expectation</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>Modify:
+  <code>src/dbt/kipptaf/models/marts/facts/fct_assessment_scores_enrollment_scoped.sql</code>
+  (drop <code>assessment_goal_key</code>, the <code>goals</code> CTE and both goal joins)</li>
+<li>Modify: its properties yml</li>
+<li>Modify:
+  <code>src/cube/model/cubes/student_assessments/student_assessment_scores.yml</code>
+  (replace the <code>student_assessment_goals</code> join with a many-to-one join to
+  <code>student_assessment_expectations</code> on <code>student_section_enrollment_key</code> and
+  <code>assessment_administration_key</code>)</li>
+<li>Modify:
+  <code>src/cube/model/cubes/student_assessments/student_assessment_expectations.yml</code>
+  (add a many-to-one join to <code>student_assessment_goals</code> on
+  <code>assessment_goal_key</code>)</li>
+<li>Modify: the views that expose goal members, so each routes 1 path</li>
+<li>
+<p>Leave unchanged: <code>student_assessment_goal_counts.yml</code>,
+  <code>student_assessment_goals_view</code></p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Snapshot before numbers</strong> for the current and prior year: every
+      DDI Suite <code>*_goal_differentiated</code>, <code>*_goal_distance</code>, <code>*_goal_status</code>
+      measure, the State Testing Analysis Tool goal members (#6577), and the
+      DIBELS goal measures, by region, grade and subject.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Make the dbt and Cube changes.</strong> Grep <code>src/cube/model/</code> for
+      <code>assessment_goal_key</code> and every <code>student_assessment_goals.</code> member reached
+      from scores; each must resolve through expectations.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Build</strong> the fact and both bridges; validate Cube per <code>cube-ops</code>,
+      including that the 2 opposite joins between scores and expectations
+      resolve with no diamond in any view.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: After numbers</strong> equal the Step 1 numbers exactly.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Check</strong> the replacement claim: no scored row with
+      <code>is_replacement</code> carries a goal key on <code>main</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Regenerate the marts reference</strong> if
+      <code>generate_marts_reference.py</code> output changes (<code>docs/</code>), lint, commit, open
+      PR 3 with <code>Closes #6730</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

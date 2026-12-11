@@ -1,0 +1,4195 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>cube-validation skill: rule ledger - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cube-validation-skill-rule-ledger" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              cube-validation skill: rule ledger
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#totals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Totals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#front-matter-and-intro-lines-1-to-35" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Front matter and intro (lines 1 to 35)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rules-lines-36-to-63" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rules (lines 36 to 63)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-a-command-lines-64-to-140" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running a command (lines 64 to 140)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-1-lines-141-to-144" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 1 (lines 141 to 144)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-2-find-field-and-read-sheet-lines-145-to-195" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 2: find-field and read-sheet (lines 145 to 195)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-3-write-the-comparison-lines-196-to-278" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 3: write the comparison (lines 196 to 278)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-4-rebuild-the-sheet-lines-279-to-309" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 4: rebuild the sheet (lines 279 to 309)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-5-compare-lines-310-to-395" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 5: compare (lines 310 to 395)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-6-sort-lines-396-to-519" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 6: sort (lines 396 to 519)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-6-explaining-causes-lines-520-to-714" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 6: explaining causes (lines 520 to 714)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-7-decide-lines-716-to-864" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 7: decide (lines 716 to 864)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-8-ask-the-owner-lines-866-to-946" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 8: ask the owner (lines 866 to 946)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-9-record-the-answers-lines-947-to-964" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 9: record the answers (lines 947 to 964)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runbook-step-10-describe-lines-965-to-978" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runbook step 10: describe (lines 965 to 978)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#renaming-an-existing-validation-file-lines-980-to-997" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Renaming an existing validation file (lines 980 to 997)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gotchas-lines-999-to-1014" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gotchas (lines 999 to 1014)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results-lines-1016-to-1029" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results (lines 1016 to 1029)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lines-that-carry-no-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lines that carry no rule
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#could-not-place" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Could not place
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#looks-wrong-or-stale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Looks wrong or stale
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/specs/2026-12-10-cube-validation-validate-command-rule-ledger.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="cube-validation-skill-rule-ledger">cube-validation skill: rule ledger</h1>
+<p>Where each rule in <code>.claude/skills/cube-validation/SKILL.md</code> at <code>23c0fa7371</code>
+lands. Line numbers are that file's.</p>
+<p>How to read a landing:</p>
+<ul>
+<li><code>skill: &lt;section&gt;</code>: the rule stays in the short runbook, in that section.</li>
+<li><code>tool: &lt;file&gt;::&lt;symbol&gt;</code>: the tool prints or refuses with this instruction
+  when it applies; the quoted words are from the code. Delete the skill's copy.</li>
+<li><code>code: &lt;file&gt;::&lt;symbol&gt;</code>: the rule goes in that docstring or comment.
+  <code>already there</code> means the text states it today; <code>to write</code> means a builder
+  adds it. <code>+ skill pointer: &lt;section&gt;</code> means the runbook keeps one line telling
+  Claude to read that docstring before acting.</li>
+<li><code>guide: &lt;heading&gt;</code>: the rule goes in <code>docs/guides/cube-validation.md</code> under
+  that heading (<code>new:</code> names a heading to add). <code>already there</code> or <code>to write</code> as
+  above.</li>
+<li><code>validate takes this over</code>: <code>validate &lt;file&gt; --local-main</code> (proposal 3) makes
+  the rule automatic. The rule still keeps its landing for people who run
+  <code>compare</code> and <code>sort</code> apart.</li>
+</ul>
+<h2 id="totals">Totals</h2>
+<p>Rules counts entries. The other lines count landings: an entry with 2 landings
+counts once under each, and one landing that names 2 symbols counts once. 666
+landings in all.</p>
+<ul>
+<li>Rules: 427</li>
+<li>Stay in the skill: 176</li>
+<li>Tool says it: 58</li>
+<li>Code, already there: 280 (6 of them note a part still to write)</li>
+<li>Code, to write: 25</li>
+<li>Guide, already there: 119</li>
+<li>Guide, to write: 8</li>
+<li><code>validate</code> takes over: 13</li>
+<li>Skill pointers to a docstring: 8</li>
+</ul>
+<h2 id="front-matter-and-intro-lines-1-to-35">Front matter and intro (lines 1 to 35)</h2>
+<ul>
+<li><strong>L12-L14.</strong> The validator compares a Cube view's measures with the dashboards
+  that show them: rebuild the sheet in SQL, compare it with Cube, explain each
+  difference, ask the owner.</li>
+<li>Lands: <code>guide: What a validation checks</code>, already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L14-L15.</strong> A dashboard has one validation file in <code>src/cube/validation/</code> per
+  Cube view it reads; the code is <code>scripts/cube_validation/</code>.</li>
+<li>Lands: <code>skill: Who owns what</code></li>
+<li>Lands: <code>guide: Who does what</code>, already there</li>
+<li><strong>L15-L16.</strong> Cube loads only <code>src/cube/model/</code>, so validation files never
+  reach the semantic layer.</li>
+<li>Lands: <code>code: config.py</code> (module docstring), already there</li>
+<li>Lands: <code>tool: config.py::load_view_config</code> ("validation files belong in
+    src/cube/validation, not src/cube/model")</li>
+<li>Lands: <code>guide: Who does what</code>, already there</li>
+<li><strong>L18-L20.</strong> A validation file is named for its dashboard's gap-catalog slug
+  (examples: <code>ddi_suite</code>, <code>lit_dashboard</code>,
+  <code>college_admission_readiness_assessment_tracker</code>,
+  <code>state_testing_analysis_tool</code>).</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li><strong>L20-L21.</strong> A dashboard that reads one Cube view has one file,
+  <code>&lt;dashboard&gt;.yml</code>.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li>Lands: <code>guide: Who does what</code>, already there</li>
+<li><strong>L21-L26.</strong> A dashboard that reads several views has one file per view,
+  <code>&lt;dashboard&gt;__&lt;view short name&gt;.yml</code>; the short name is the view name less a
+  prefix like <code>student_assessment_</code> and the <code>_view</code> suffix (examples given).</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li>Lands: <code>guide: Who does what</code>, already there (the one-file-per-view part and
+    an example; the short-name rule stays in the skill)</li>
+<li><strong>L26-L28.</strong> The file's name is its key, and the key names everything kept for
+  the file: the run cache <code>~/.cache/cube-validation/&lt;key&gt;/</code>,
+  <code>explanations/&lt;key&gt;/</code> and the review files.</li>
+<li>Lands: <code>code: config.py::ViewConfig.key</code>, already there</li>
+<li>Lands: <code>code: explain.py::explanations_dir</code>, already there</li>
+<li>Lands: <code>code: report.py::run_dir</code>, already there</li>
+<li><strong>L29-L30.</strong> The file's <code>view:</code> only says which Cube view to query, so 2
+  dashboards can validate against 1 view.</li>
+<li>Lands: <code>code: config.py::ViewConfig.key</code>, already there ("Several files can
+    share one <code>view</code>")</li>
+<li><strong>L30.</strong> A file named for its view still loads.</li>
+<li>Lands: <code>code: config.py::load_view_config</code>, to write</li>
+<li><strong>L30-L33.</strong> Review files are <code>reviews/&lt;key&gt;.json</code> for one file,
+  <code>reviews/&lt;dashboard&gt;.json</code> for 2 or more files of 1 dashboard (keys sharing
+  the text before <code>__</code>), and the domain slug for files of different dashboards.</li>
+<li>Lands: <code>code: review.py::review_file</code>, already there</li>
+<li><strong>L33-L34.</strong> The "Still with the analyst" file follows the review's name.</li>
+<li>Lands: <code>code: review.py::still_file</code>, already there</li>
+<li><strong>L34.</strong> Text the owner reads still names the Cube view.</li>
+<li>Lands: <code>code: report.py::still_with_analyst</code>, already there ("<code>names</code> maps
+    each validation file's key to the view the owner reads")</li>
+</ul>
+<h2 id="rules-lines-36-to-63">Rules (lines 36 to 63)</h2>
+<ul>
+<li><strong>L38-L39.</strong> Time travel reaches back 7 days; an older moment is refused, so
+  pick a newer fact build.</li>
+<li>Lands: <code>tool: moment.py::pick_moment</code> ("time travel reaches back 7 days, so
+    pick a newer moment")</li>
+<li>Lands: <code>guide: What a validation checks</code>, already there</li>
+<li><strong>L40-L42.</strong> Dashboard rows are rebuilt as of the fact build's start and Cube
+  answers as of its end; a difference a dimension rebuild explains is named in
+  the result, not a finding.</li>
+<li>Lands: <code>code: latest.py::Latest</code>, already there (<code>changed_dims</code>)</li>
+<li>Lands: <code>guide: new: Which moment each side reads</code>, to write</li>
+<li><strong>L43-L44.</strong> The tool never posts to Slack, GitHub or Asana; Claude posts, and
+  only what the analyst approved.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li>Lands: <code>guide: Who does what</code>, already there</li>
+<li><strong>L45-L46.</strong> Row-level output stays local: never paste rows into an issue, a
+  comment or a commit.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L46-L47.</strong> The terminal and local files (<code>sort.json</code>, the cache) show exact
+  counts.</li>
+<li>Lands: <code>code: report.py::shown_counts</code>, already there</li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L47-L50.</strong> Text bound for GitHub or a commit shows counts under 10 as <code>&lt;10</code>,
+  and a total beside a hidden part reads <code>10+</code> (<code>&lt;10</code> under 10), never exact.</li>
+<li>Lands: <code>code: report.py::suppress</code>, already there</li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L50-L51.</strong> Mask a terminal count the same way before posting it.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li><strong>L52.</strong> Nothing committed names a person or holds an email.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li><strong>L52-L53.</strong> Pass <code>--email</code> (a network-grant address) or set
+  <code>CUBE_VALIDATION_EMAIL</code>.</li>
+<li>Lands: <code>tool: cli.py::_email</code> ("pass --email or set CUBE_VALIDATION_EMAIL to
+    a network-grant email")</li>
+<li><strong>L54-L56.</strong> Check every decision reason for a student's or staff member's
+  name before <code>decide</code> or <code>record-answers</code> writes it; both refuse an email or
+  ID-like number, neither can detect a name.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li>Lands: <code>code: config.py::NOTE_REFUSALS</code>, already there</li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L57-L58.</strong> A sorted item's <code>stub</code> holds the group's real values: it may
+  reach the analyst's chat, never GitHub.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li>Lands: <code>code: sort.py::Item</code>, already there</li>
+<li><strong>L59-L61.</strong> Validation-file changes, explanation files included, go in their
+  own commits apart from tool changes, each file staged by name.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li><strong>L62.</strong> Tableau writes go only to the <code>TEMP-CB</code> project.</li>
+<li>Lands: <code>code: tableau.py</code> (module docstring), already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+</ul>
+<h2 id="running-a-command-lines-64-to-140">Running a command (lines 64 to 140)</h2>
+<ul>
+<li><strong>L66-L67.</strong> Tableau and <code>CUBE_API_SECRET</code> come only from the pytest secrets
+  fixture, and only the main checkout's devcontainer template holds the Cube
+  secret.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li><strong>L67-L70.</strong> So <code>find-field</code>, <code>rebuild-sheet</code>, <code>compare</code>, <code>sort</code>, <code>explain</code>
+  and <code>members</code> run through a throwaway
+  <code>tests/test_zz_cube_validation_&lt;dashboard&gt;.py</code> in <code>/workspaces/teamster</code>,
+  never a worktree copy.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li>Lands: <code>guide: Who does what</code>, already there (the test-file part)</li>
+<li><strong>L70-L72.</strong> Name the runner for the dashboard: sessions validating other
+  dashboards share the folder, and one session's runner must not replace
+  another's.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li><strong>L74-L76.</strong> Fill in the worktree path, the URL (the Cube Cloud REST base
+  ending <code>/cubejs-api/v1</code>) and the arguments; never commit the URL.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li>Lands: <code>tool: cli.py::_cube</code> ("set CUBE_REST_URL (it ends in
+    /cubejs-api/v1)"), for the URL shape only</li>
+<li><strong>L77-L97.</strong> The runner template (load the package from the worktree, set
+  <code>CUBE_REST_URL</code>, call <code>cli.main([...]) == 0</code>).</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li><strong>L99-L101.</strong> Run it from <code>/workspaces/teamster</code>, where the secrets load, with
+  the validator worktree's environment so the branch's sqlglot is used:
+  <code>uv run --project &lt;worktree&gt; pytest tests/test_zz_cube_validation_&lt;dashboard&gt;.py -s --tb=short</code>.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li><strong>L102.</strong> Then delete the runner file.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li><strong>L104-L105.</strong> Without Cube Cloud, add <code>--local-main</code> to <code>members</code>, <code>compare</code>,
+  <code>sort</code>, <code>explain</code> or <code>find-field</code>, not <code>rebuild-sheet</code>, which never talks to
+  Cube.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there (<code>--local-main</code> help)</li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><strong>L105-L108.</strong> <code>--local-main</code> fetches origin main and refuses unless the main
+  checkout's <code>src/cube/package-lock.json</code> matches main's and its <code>node_modules</code>
+  was installed from it.</li>
+<li>Lands: <code>tool: local_main.py::check_lockfile</code> ("run <code>npm ci</code> in")</li>
+<li>Lands: <code>code: local_main.py::check_lockfile</code>, already there</li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><strong>L108.</strong> Running <code>npm ci</code> there is the user's call.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li><strong>L109-L112.</strong> It exports <code>origin/main</code>'s <code>src/cube</code> into a new cache folder,
+  execs that checkout's own <code>cubejs-server</code> (never <code>npx</code>) on a free port with
+  login checks on and no inherited <code>CUBEJS_*</code> setting, and stops it and deletes
+  the folder at the end, on SIGTERM or SIGHUP too.</li>
+<li>Lands: <code>code: local_main.py::export</code>, already there</li>
+<li>Lands: <code>code: local_main.py::serve</code>, already there</li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><strong>L112-L114.</strong> Use <code>--local-main</code> on <code>sort</code> too: a <code>sort</code> of a <code>--local-main</code>
+  run against any other Cube refuses and writes nothing.</li>
+<li>Lands: <code>tool: cli.py::_dispatch</code> (sort's <code>same_tree</code>,
+    <code>verdicts.SORT_ELSEWHERE</code>: "rerun sort with --local-main")</li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L114-L115.</strong> After <code>main</code>'s <code>src/cube</code> changes, <code>compare --local-main</code>
+  records the new tree even with nothing to compare.</li>
+<li>Lands: <code>tool: compare.py::compare</code> ("Composing run.json again to record the
+    Cube it was checked against")</li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><strong>L115-L116.</strong> Leave <code>CUBE_REST_URL</code> out of the runner; <code>CUBE_API_SECRET</code> is
+  not needed.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><strong>L116-L117.</strong> BigQuery auth is the machine's Application Default Credentials.</li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><strong>L117-L118.</strong> The runner still goes through the pytest secrets fixture, for
+  Tableau.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><strong>L118-L120.</strong> Spend is priced and capped as usual; rollups are never built,
+  so a query Cube would answer from a pre-aggregation is refused.</li>
+<li>Lands: <code>tool: cube_client.py</code> (pre-aggregation <code>CubeRefusal</code>: "Cube served
+    this from a pre-aggregation")</li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><strong>L120-L121.</strong> Never kill another session's Cube server: yours has its own
+  port.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li><strong>L121.</strong> <code>--local-main</code> does not check that Cube Cloud deployed the commit (a
+  follow-up to #6701).</li>
+<li>Lands: <code>guide: Running without Cube Cloud</code>, already there</li>
+<li><strong>L123-L125.</strong> <code>ask-owner</code>, <code>decide</code>, <code>reapply</code>, <code>record-answers</code>,
+  <code>read-sheet</code> and <code>describe</code> need no credentials: run them from the checkout
+  that holds the validation files with
+  <code>uv run python -m scripts.cube_validation &lt;command&gt; ...</code>.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li><strong>L125-L127.</strong> Exit 0 is done, 1 a refusal (stderr says why), 2 a usage error,
+  an old command or flag name included (it prints the new one).</li>
+<li>Lands: <code>code: cli.py</code> (module docstring and <code>main</code>), already there</li>
+<li>Lands: <code>tool: cli.py::main</code> ("<code>&lt;old&gt;</code> is now <code>&lt;new&gt;</code>")</li>
+<li><strong>L127-L128.</strong> A refusal is an answer: fix its cause, do not retry around it.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li><strong>L130-L133.</strong> Every command that reads a run reads the latest run of one
+  fact: with <code>--fact-dataset zz_&lt;user&gt;_kipptaf_marts</code> (on <code>rebuild-sheet</code>,
+  <code>compare</code>, <code>sort</code>, <code>explain</code>) that dev build's, otherwise the file's <code>fact:</code>.</li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there (<code>--fact-dataset</code> help)</li>
+<li>Lands: <code>code: results.py::latest_run</code>, already there</li>
+<li><strong>L133-L134.</strong> A dev build's results are kept apart from production's, so give
+  every command of one check the same flag.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li>Lands: <code>code: latest.py</code> (module docstring), already there</li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L134-L135.</strong> <code>decide</code>, <code>reapply</code>, <code>ask-owner</code> and <code>record-answers</code> take no
+  <code>--fact-dataset</code>, so they read production's run.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li>Lands: <code>code: cli.py::_parser</code>, to write</li>
+<li><strong>L135-L136.</strong> A command refuses when the view's only run read another fact.</li>
+<li>Lands: <code>code: results.py::latest_run</code>, already there ("no saved run of
+    <code>cfg.fact</code>")</li>
+<li><strong>L136-L139.</strong> <code>--fact-dataset</code> moves every <code>also_facts</code> table too; when the
+  dev build holds only the main fact and Cube also reads a production fact, add
+  <code>--keep-also-fact &lt;table&gt;</code> (repeatable, on every command of the check) per
+  <code>also_facts</code> table read in production.</li>
+<li>Lands: <code>code: config.py::with_fact_dataset</code>, already there + skill pointer:
+    Running a command</li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there (<code>--keep-also-fact</code> help)</li>
+<li><code>validate</code> takes this over</li>
+</ul>
+<h2 id="runbook-step-1-lines-141-to-144">Runbook step 1 (lines 141 to 144)</h2>
+<ul>
+<li><strong>L143.</strong> Ask the analyst which measures and which view.</li>
+<li>Lands: <code>skill: Step 1 List the measures</code></li>
+<li><strong>L143-L144.</strong> A file needs <code>time_dimension</code> whenever it has <code>rows</code>.</li>
+<li>Lands: <code>tool: config.py::load_view_config</code> ("is required when comparison
+    rows are set")</li>
+</ul>
+<h2 id="runbook-step-2-find-field-and-read-sheet-lines-145-to-195">Runbook step 2: find-field and read-sheet (lines 145 to 195)</h2>
+<ul>
+<li><strong>L145-L146.</strong> <code>find-field &lt;file&gt; --measure &lt;name&gt;</code> ranks workbook fields:
+  calculated fields and aggregated raw fields (<code>SUM(&lt;column&gt;)</code>).</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li>Lands: <code>code: find_field.py::find_field</code>, already there</li>
+<li><strong>L146-L147.</strong> <code>--caption "&lt;name the dashboard shows&gt;"</code> ranks that field
+  first.</li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there ("ranks first")</li>
+<li>Lands: <code>code: find_field.py::rank</code>, already there</li>
+<li><strong>L147-L148.</strong> <code>--all</code> (or <code>--limit N</code>) shows past the top 5.</li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there</li>
+<li><strong>L148-L152.</strong> <code>find-field</code> downloads every Tableau exposure's workbook; when
+  the analyst knows the dashboard, pass <code>--exposure &lt;name&gt;</code> (its exposure name
+  in <code>src/dbt/kipptaf/models/exposures/tableau.yml</code>; repeat for several).</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li>Lands: <code>code: find_field.py</code> (module docstring), already there</li>
+<li><strong>L152-L153.</strong> A formula that uses a code group prints its codes.</li>
+<li>Lands: <code>code: find_field.py::find_field</code>, already there</li>
+<li><strong>L153-L154.</strong> Each listed sheet's shape follows: shelves, long or wide
+  export, displayed decimals and filters.</li>
+<li>Lands: <code>code: find_field.py::find_field</code>, already there</li>
+<li><strong>L154-L156.</strong> A filter on a field outside the reference columns prints
+  "chosen values hidden": decide with the analyst whether the sheet query needs
+  it.</li>
+<li>Lands: <code>tool: find_field.py::sheet_shape</code> ("chosen values hidden (narrows
+    the sheet); decide whether the sheet query needs it")</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li><strong>L156.</strong> Never look up or copy a hidden filter's values.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L156-L158.</strong> A filter on a code group is listed the same way; the sheet
+  query applies it, or <code>shelves: {clear_filters: [...]}</code> clears it.</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li>Lands: <code>code: find_field.py::sheet_shape</code>, to write</li>
+<li><strong>L158-L160.</strong> Show the analyst the candidates; a name-alike field can mean
+  something else, so no comparison is written until the analyst confirms it.</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L160-L162.</strong> With the workbook already on disk, <code>--twb &lt;path&gt;</code> reads it
+  instead of downloading and signs in to no Tableau (Cube still compiles the
+  measure).</li>
+<li>Lands: <code>code: cli.py::_parser</code> and <code>_dispatch</code>, already there</li>
+<li><strong>L162.</strong> <code>rebuild-sheet</code> always exports.</li>
+<li>Lands: <code>code: rebuild.py::rebuild_sheet</code>, already there</li>
+<li><strong>L163-L165.</strong> <code>rebuild-sheet &lt;file&gt; --comparison &lt;id&gt; --headers</code> prints each
+  cut's export headers (and a long export's field names) without querying, to
+  find <code>sheet_field</code> before the first rebuild.</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li>Lands: <code>code: rebuild.py::rebuild_sheet_headers</code>, already there</li>
+<li><strong>L167-L168.</strong> Then <code>read-sheet &lt;file&gt; --twb &lt;path&gt; --sheet &lt;sheet&gt;</code> reads the
+  chosen sheet offline.</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li>Lands: <code>code: read_sheet.py</code> (module docstring), already there</li>
+<li><strong>L168.</strong> <code>read-sheet</code> needs <code>members.json</code>, so run <code>members</code> first.</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li>Lands: <code>code: read_sheet.py</code> (module docstring), already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L169.</strong> It prints no parameter value, and a filter's values only for a field
+  on the allowlist.</li>
+<li>Lands: <code>code: read_sheet.py</code> (module docstring), already there</li>
+<li><strong>L169-L173.</strong> It lists each shelf field and its Cube member, table calcs and
+  what they run along, each filter's kind (context, code group, relative date,
+  parameter-driven) and whether other sheets share it through <code>filter-group</code>,
+  the parameters the sheet reads, and whether <code>sheet_field</code> is on the sheet.</li>
+<li>Lands: <code>code: read_sheet.py</code> (module docstring), to write (it lacks the
+    <code>filter-group</code> sharing and what table calcs run along)</li>
+<li><strong>L173-L174.</strong> It refuses a text measure: compare the numeric measure it is
+  built from.</li>
+<li>Lands: <code>tool: read_sheet.py::text_measure</code> ("compare the numeric measure it
+    is built from"; see "Looks wrong or stale")</li>
+<li><strong>L174-L176.</strong> Its header reads <code>published: not checked</code>: only Tableau
+  Server's views list says which sheets are published, and <code>read-sheet</code> never
+  signs in.</li>
+<li>Lands: <code>tool: tableau.py::NOT_CHECKED</code> ("published: not checked;
+    <code>rebuild-sheet</code> and <code>compare</code> ask Tableau Server")</li>
+<li>Lands: <code>code: read_sheet.py</code> (module docstring), already there</li>
+<li><strong>L176-L179.</strong> A sheet filter that keeps non-null values only is marked: it
+  needs a <code>dashboard_filters</code> entry with <code>operator: set</code> on its column, or, for
+  a workbook calc, on any datasource column the calc reads.</li>
+<li>Lands: <code>tool: read_sheet.py</code> (blocking line, around line 451: "add
+    dashboard_filters with operator: set on its column")</li>
+<li><strong>L179-L180.</strong> Use <code>read-sheet</code> instead of reading the workbook XML by hand.</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li><strong>L180-L182.</strong> Without <code>--sheet</code> it checks every comparison's sheet, and names
+  a comparison whose cells cannot be covered ("Cells cannot be covered: <why>").</li>
+<li>Lands: <code>code: read_sheet.py::report</code>, already there</li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there (<code>--sheet</code> help)</li>
+<li><strong>L182-L184.</strong> <code>--twb</code> is required since <code>read-sheet</code> never signs in: download
+  the workbook once through the runner and reuse that file.</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there ("the local .twb to read
+    (required)")</li>
+<li><strong>L185-L186.</strong> The workbook luid is <code>config.meta.dagster.asset.metadata.id</code> on
+  the dashboard's exposure in <code>tableau.yml</code>.</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+<li>Lands: <code>code: find_field.py::tableau_exposures</code>, already there</li>
+<li><strong>L188-L194.</strong> The download snippet:
+  <code>with cli.tableau_session() as tbl: twb = tbl.download_twb("&lt;workbook luid&gt;")</code>,
+  written to the scratchpad.</li>
+<li>Lands: <code>skill: Step 2 Find the field and read the sheet</code></li>
+</ul>
+<h2 id="runbook-step-3-write-the-comparison-lines-196-to-278">Runbook step 3: write the comparison (lines 196 to 278)</h2>
+<ul>
+<li><strong>L196-L197.</strong> Write the comparison into the validation file with
+  <code>confirmed: true</code> and <code>rebuild_check: null</code>.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li><strong>L197-L199.</strong> Required keys: <code>workbook</code>, <code>sheet</code>, <code>dashboard_view</code>,
+  <code>sheet_query</code> (or <code>sheet_query_sql</code>), <code>decimals</code>, <code>dims</code>, <code>filters</code>,
+  <code>defaults</code>, <code>cuts</code>, <code>rows</code> grain and values.</li>
+<li>Lands: <code>code: config.py::Comparison</code>, to write + skill pointer: Step 3 Write
+    the comparison</li>
+<li><strong>L198.</strong> <code>sheet_query</code> or <code>sheet_query_sql</code>, never both.</li>
+<li>Lands: <code>tool: config.py::_comparison</code> ("set either sheet_query or
+    sheet_query_sql, not both")</li>
+<li><strong>L199.</strong> Use the exact keys in <code>config.py</code>.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li><strong>L200-L202, L466-L468.</strong> Give every comparison <code>rows</code>: without it, or when a
+  cell dim is part of the row grain rather than a column the row groups split
+  by, its differing cells cannot be covered and stay open; <code>read-sheet</code> and
+  <code>compare</code> name it.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li>Lands: <code>tool: compare.py::_say_caveats</code> ("its cells cannot be covered (...);
+    its differing cells stay open")</li>
+<li>Lands: <code>code: explain.py::link_cells</code>, already there</li>
+<li><strong>L203-L207.</strong> <code>unpublished: true</code> compares a sheet the server does not
+  publish; a sheet is published when it is a workbook view, or a zone on a
+  dashboard or story that is one; a visible window in the <code>.twb</code> does not count,
+  since the publish dialog's choice is not saved there.</li>
+<li>Lands: <code>code: config.py::Comparison.unpublished</code>, already there</li>
+<li>Lands: <code>code: tableau.py::published_sheets</code>, already there</li>
+<li><strong>L207-L209.</strong> Without the key, <code>rebuild-sheet</code> refuses an unpublished sheet
+  and <code>compare</code> skips it.</li>
+<li>Lands: <code>tool: rebuild.py::unpublished_sheets</code> and <code>_capture</code> ("not on a
+    published dashboard; set unpublished: true to compare it anyway")</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L210.</strong> <code>find-field</code> marks an unpublished sheet too; with <code>--twb</code> it says
+  published is not checked.</li>
+<li>Lands: <code>code: find_field.py::find_field</code>, to write</li>
+<li><strong>L211-L213.</strong> <code>sheet_field</code> names the field to compare by its exported
+  caption: a <code>Measure Names</code> value in a long export, else a column header.</li>
+<li>Lands: <code>code: config.py::Comparison.sheet_field</code>, already there</li>
+<li><strong>L213-L214.</strong> <code>sheet_field</code> is required when the export has more than one
+  value column.</li>
+<li>Lands: <code>tool: rebuild.py::long_to_wide</code> (refuses and lists both)</li>
+<li>Lands: <code>code: config.py::Comparison.sheet_field</code>, to write</li>
+<li><strong>L215-L216.</strong> <code>split_rows: sum</code> adds export rows that share every mapped dim,
+  for a sheet split by a field Cube lacks.</li>
+<li>Lands: <code>code: config.py::SPLIT_ROWS</code>, already there</li>
+<li><strong>L216-L217.</strong> Use <code>split_rows: sum</code> only for a field that adds up (a sum or a
+  count), never an average or a rate.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li>Lands: <code>code: config.py::SPLIT_ROWS</code>, already there ("right only for a field
+    that adds up")</li>
+<li><strong>L218-L220.</strong> <code>dashboard_filters</code> applies a sheet filter Cube has no member
+  for to the dashboard side only
+  (<code>{dashboard: &lt;status column&gt;, values: [&lt;value&gt;]}</code>); the result names it,
+  since rows it drops read as Cube-only.</li>
+<li>Lands: <code>code: config.py::Comparison.dashboard_filters</code>, already there (the
+    result naming it: to write)</li>
+<li><strong>L220-L221.</strong> Use <code>dashboard_filters</code> instead of writing the filter into
+  <code>sheet_query_sql</code>.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li><strong>L222-L225.</strong> <code>rows.dashboard_scope</code> is the dashboard's half of a <code>scope</code>,
+  for the row reconcile only, beside a <code>scope</code> on the Cube member it matches;
+  without it every row of the other status reads dashboard-only.</li>
+<li>Lands: <code>code: config.py::RowSpec.dashboard_scope</code>, already there</li>
+<li><strong>L225-L227.</strong> Use <code>rows.dashboard_scope</code>, not a <code>dashboard_filters</code> entry,
+  for that case: <code>dashboard_filters</code> filters the sheet query too, losing every
+  cell with no rows in scope while the sheet still shows it blank.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li>Lands: <code>code: config.py::RowSpec.dashboard_scope</code>, already there (the why)</li>
+<li><strong>L228-L231.</strong> <code>rows.reduce: {rule: latest, by: &lt;date column&gt;}</code> is for a
+  dashboard that stores one row per key per day where Cube stores one per
+  period: within each cut it keeps each grain key's row with the latest <code>by</code>.</li>
+<li>Lands: <code>code: config.py::RowSpec.reduce</code>, already there</li>
+<li>Lands: <code>code: config.py::REDUCE_RULES</code>, already there</li>
+<li><strong>L231-L233.</strong> Rows tied on the latest <code>by</code> all stay and show as duplicates;
+  with <code>dashboard_filters</code>, a row every filter keeps outranks one a filter
+  drops, then the latest <code>by</code> wins.</li>
+<li>Lands: <code>code: config.py::RowSpec.reduce</code>, to write</li>
+<li><strong>L234-L236.</strong> <code>scope</code>, <code>dashboard_filters</code> and <code>rows.dashboard_scope</code> take
+  <code>equals</code> (default), <code>not_equals</code>, <code>gt</code>, <code>gte</code>, <code>lt</code>, <code>lte</code> (exactly 1 number)
+  or <code>set</code> (not null).</li>
+<li>Lands: <code>code: config.py::SCOPE_OPERATORS</code>, already there</li>
+<li><strong>L236-L240.</strong> A dashboard filter compares a date to the coming Sunday
+  (Tableau's <code>TODAY() + 8 - weekday</code>) with <code>days_from_week_end: &lt;days after it&gt;</code>
+  and a compare operator in place of <code>values</code>; it runs at the run's moment.</li>
+<li>Lands: <code>code: config.py::WEEK_END_KEY</code>, to write (the Sunday formula and
+    that it runs at the run's moment)</li>
+<li><strong>L241-L243.</strong> <code>parameters: {&lt;caption&gt;: &lt;member&gt;}</code> is for a field the sheet
+  shows only behind a parameter value; the <code>TEMP-CB</code> copy carries that value so
+  the REST export shows the field.</li>
+<li>Lands: <code>code: config.py::Comparison.parameters</code>, already there</li>
+<li>Lands: <code>code: tableau.py::set_parameters</code>, already there</li>
+<li><strong>L243-L244.</strong> Put the parameter under <code>parameters:</code>, never in <code>cuts</code>: a cut
+  takes only <code>filters:</code> captions.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li><strong>L245-L249.</strong> <code>shelves: {drop: [...], add: {rows: [...]}}</code> is for a sheet
+  field Cube cannot map (a combined calc, a week, an id): the copy drops it and
+  adds mapped fields (each under <code>dims</code>), and Tableau recomputes the measure, so
+  an average stays right where <code>split_rows</code> cannot.</li>
+<li>Lands: <code>code: config.py::Comparison.shelves</code>, already there</li>
+<li>Lands: <code>code: tableau.py::set_shelves</code>, already there</li>
+<li><strong>L249-L250.</strong> With <code>shelves</code>, the rebuild check covers the reshaped grain,
+  not the sheet's own: tell the analyst; the result says so.</li>
+<li>Lands: <code>skill: Step 4 Rebuild the sheet</code></li>
+<li>Lands: <code>code: config.py::Comparison.shelves</code>, already there</li>
+<li><strong>L250-L252.</strong> A dropped field's sorts, formats and any table calc along it
+  leave the copy (that calc's column leaves the export); its filters stay.</li>
+<li>Lands: <code>code: tableau.py::set_shelves</code>, already there</li>
+<li><strong>L253-L255.</strong> <code>rebuild-sheet --headers</code> names the removed table calcs and the
+  kept ones that now recompute along the new rows or columns; a compared field
+  among them needs the analyst's call.</li>
+<li>Lands: <code>code: rebuild.py::reshape_text</code>, already there</li>
+<li>Lands: <code>skill: Step 4 Rebuild the sheet</code></li>
+<li><strong>L255-L257.</strong> <code>clear_filters: [&lt;caption&gt;]</code> resets that sheet's filter on each
+  caption to every member; validating past a filter that way is the analyst's
+  call.</li>
+<li>Lands: <code>code: tableau.py::set_shelves</code>, already there</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li><strong>L258-L260.</strong> <code>asana_dashboard: &lt;gid&gt;</code> (top level) is the dashboard's task in
+  "Data Marts + Semantic Layer"; the verdict file carries it, and
+  <code>asana_sync.py</code> tags rows <code>validated</code> only from files that have it.</li>
+<li>Lands: <code>code: config.py::ViewConfig.asana_dashboard</code>, already there</li>
+<li>Lands: <code>guide: The steps</code> (verdicts paragraphs), already there</li>
+<li><strong>L261-L263.</strong> <code>definitions: {dashboard: ..., cube: ...}</code> says what each side
+  counts; the owner review issue shows both for a comparison with a domain-owner
+  question, a formula difference included.</li>
+<li>Lands: <code>code: config.py::Comparison.definitions</code>, already there</li>
+<li><strong>L263-L264.</strong> <code>definitions:</code> goes to GitHub: never name a person.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li><strong>L265-L267.</strong> <code>why_off: {reason, task}</code> sits beside <code>confirmed: false</code>: no
+  <code>task</code> means off on purpose; a <code>task</code> (<code>#&lt;issue&gt;</code> or an <code>https://</code> link) means
+  it waits on that fix.</li>
+<li>Lands: <code>code: config.py::Off</code>, already there</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L267-L268.</strong> An off comparison's decisions are kept, not re-confirmed.</li>
+<li>Lands: <code>code: decisions.py::apply</code>, already there</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L268-L269.</strong> The <code>why_off</code> reason goes to GitHub through the review issue's
+  "Notes", so it never names a person.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li>Lands: <code>code: config.py::_off</code>, already there (comment; the loader refuses
+    digits and emails)</li>
+<li><strong>L269-L272.</strong> When a comparison goes off because something must be fixed
+  first, draft the issue (<code>Refs #&lt;validate&gt;</code>) for the analyst to approve; its
+  number goes in <code>why_off.task</code> and its body says which comparison to turn back
+  on when it closes; the tool files nothing.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L274-L276.</strong> Comparisons that repeat a block take it from a YAML anchor
+  under a top-level <code>shared:</code> key: <code>&lt;&lt;: *roster</code>, then the keys that differ.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li>Lands: <code>code: config.py::load_view_config</code>, already there (<code>shared:</code>
+    comment)</li>
+<li><strong>L276-L277.</strong> A merge-key item may open with <code>&lt;&lt;:</code>; the writers find its
+  <code>id:</code>.</li>
+<li>Lands: <code>code: config.py::_list_item</code>, already there</li>
+</ul>
+<h2 id="runbook-step-4-rebuild-the-sheet-lines-279-to-309">Runbook step 4: rebuild the sheet (lines 279 to 309)</h2>
+<ul>
+<li><strong>L279-L281.</strong> Run <code>read-sheet &lt;file&gt; --twb &lt;path&gt;</code> again and settle its
+  "Before rebuild-sheet" list with the analyst; rebuild only when it reads
+  "nothing blocks" or each item left is a decision the analyst made.</li>
+<li>Lands: <code>skill: Step 4 Rebuild the sheet</code></li>
+<li><strong>L281-L283.</strong> <code>rebuild-sheet</code> refuses a text measure and a sheet the server
+  does not publish; a Tableau error on the views list refuses that comparison
+  alone.</li>
+<li>Lands: <code>tool: tableau.py::TEXT_MEASURE</code> (raised in <code>rebuild.py</code>)</li>
+<li>Lands: <code>code: cli.py::_each</code>, already there</li>
+<li><strong>L284-L285.</strong> It skips blank cells, <code>*</code> total rows and dual-axis repeats; it
+  prints how many total rows and blank cells it skipped, but not how many
+  repeats.</li>
+<li>Lands: <code>code: rebuild.py::rebuild_sheet</code>, to write (the 3 skips;
+    <code>tableau.match_export</code> already states blanks)</li>
+<li><strong>L285-L287.</strong> If a sheet keeps non-null values only and its rebuild check was
+  written before the <code>dashboard_filters</code> entry existed, run <code>rebuild-sheet</code>
+  again.</li>
+<li>Lands: <code>skill: Step 4 Rebuild the sheet</code></li>
+<li><strong>L288-L291.</strong> <code>rebuild-sheet &lt;file&gt; --comparison &lt;id&gt;</code> exports the sheet from
+  a <code>TEMP-CB</code> copy and writes <code>rebuild_check</code> (with <code>matched_at</code> and
+  <code>sheet_query_fingerprint</code>) when the sheet query reproduces every cell at
+  <code>decimals</code>.</li>
+<li>Lands: <code>skill: Step 4 Rebuild the sheet</code></li>
+<li>Lands: <code>code: rebuild.py::rebuild_sheet</code>, already there</li>
+<li>Lands: <code>code: tableau.py::match_export</code>, already there</li>
+<li><strong>L291-L292.</strong> Repeat <code>--comparison</code> to rebuild several at once: comparisons
+  on one sheet share one export, and one refusal does not stop the rest.</li>
+<li>Lands: <code>code: cli.py::_each</code>, already there</li>
+<li>Lands: <code>code: rebuild.py::rebuild_sheet</code>, already there (<code>captures</code>)</li>
+<li><strong>L292-L295.</strong> A failed match means the sheet query or the mapping is wrong:
+  check the sheet query, then the dims, cuts, filters, <code>sheet_field</code> and
+  <code>split_rows</code>.</li>
+<li>Lands: <code>skill: Step 4 Rebuild the sheet</code></li>
+<li><strong>L295.</strong> Never loosen <code>decimals</code>.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li><strong>L295-L296.</strong> A failed match prints a count per reason and 5 samples; the
+  full list is in the local cache.</li>
+<li>Lands: <code>code: rebuild.py::rebuild_sheet</code>, already there</li>
+<li><strong>L296-L297.</strong> A "7 days of warehouse history" refusal is not a failed match:
+  rebuild after the next refresh.</li>
+<li>Lands: <code>tool: moment.py::pick_moment</code> ("is outside the 7 days of warehouse
+    history")</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L297-L299.</strong> The rebuild check records the cuts its export covered, and the
+  sheet's cuts and filters with no Cube member, by caption; filter values are
+  never read.</li>
+<li>Lands: <code>code: config.py::RebuildCheck</code>, already there</li>
+<li>Lands: <code>code: rebuild.py::SheetGaps</code>, already there</li>
+<li><strong>L301-L304.</strong> The Tableau token is shared with Dagster's scheduled refreshes
+  and any Tableau MCP call, and Tableau keeps 1 session per token, so any other
+  sign-in ends the validator's as a 401 mid-run.</li>
+<li>Lands: <code>code: tableau.py::SessionEnded</code>, to write (the why)</li>
+<li><strong>L304-L305.</strong> Each call signs in again once and is retried; a second 401 in a
+  row, or a fourth new sign-in in one session, stops <code>rebuild-sheet</code>.</li>
+<li>Lands: <code>code: tableau.py::SessionEnded</code>, already there (<code>MAX_RECONNECTS</code>)</li>
+<li><strong>L305-L307.</strong> Each comparison it finished is already written, and the refusal
+  prints the <code>rebuild-sheet ... --comparison</code> command for the rest: run that,
+  not the whole list.</li>
+<li>Lands: <code>tool: cli.py::_each</code> ("Rebuild the rest with:")</li>
+<li><strong>L307-L308.</strong> A token used by the validator alone removes the clash; issuing
+  one is the analyst's call.</li>
+<li>Lands: <code>skill: Step 4 Rebuild the sheet</code></li>
+</ul>
+<h2 id="runbook-step-5-compare-lines-310-to-395">Runbook step 5: compare (lines 310 to 395)</h2>
+<ul>
+<li><strong>L310-L311.</strong> <code>compare &lt;file&gt;</code>, with <code>--moment &lt;ISO time&gt;</code> for a build within
+  the last 7 days.</li>
+<li>Lands: <code>skill: Step 5 Validate</code></li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there</li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L311-L312.</strong> Before any query that bills, <code>compare</code> checks every confirmed
+  comparison.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li><strong>L312-L314.</strong> It skips an off comparison, saying why (<code>off on purpose</code>,
+  <code>waiting on &lt;task&gt;</code>, or <code>no reason recorded</code>).</li>
+<li>Lands: <code>tool: config.py::skip_line</code> ("Skipping comparison ...: off on
+    purpose")</li>
+<li><strong>L314-L315.</strong> A comparison with a problem is skipped with
+  <code>Skipping &lt;id&gt;: &lt;why&gt;.</code> and the rest are compared.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L315-L319.</strong> Early skip reasons: a missing <code>dashboard_view</code> or <code>decimals</code>,
+  no rebuild check, a sheet query changed since the check, a member Cube's model
+  lacks, a workbook changed or one Tableau errs on, SQL that cannot be built
+  today or at the run's moment.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L319-L321.</strong> A sheet the server's views do not publish is skipped without
+  <code>unpublished: true</code>; the views are asked every run, and the check's recorded
+  <code>published</code> does not decide.</li>
+<li>Lands: <code>code: rebuild.py::unpublished_sheets</code>, already there</li>
+<li><strong>L321-L323.</strong> On a pre-aggregation refusal, add a Cube-only <code>scope</code> on a
+  never-null member the rollup does not carry, such as the fact's primary key,
+  with <code>operator: set</code>.</li>
+<li>Lands: <code>tool: cube_client.py</code> ("add a Cube-only <code>scope</code> on a never-null
+    member the rollup does not carry")</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L322-L323.</strong> A dry run that fails skips the comparison.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li><strong>L323-L325.</strong> A republished workbook whose sheet formulas, filters,
+  datasource connection and filters are unchanged is kept, and said so.</li>
+<li>Lands: <code>code: rebuild.py::workbook_check</code>, already there</li>
+<li><strong>L325-L329.</strong> After the price it skips a comparison whose Cube SQL reads a
+  changed <code>also_facts</code> table, whose 2 sides read a table that changed during the
+  build, whose change scan fails, or whose query fails in BigQuery (spend stays
+  counted).</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there (the failed change scan:
+    to write)</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there (a table
+    changed)</li>
+<li><strong>L329-L330.</strong> It skips a comparison whose dims put 2 rows in one cell: fix
+  the dims so each cell is one row; the terminal names the cell, the skip reason
+  does not.</li>
+<li>Lands: <code>code: compare.py::DuplicateCell</code>, already there</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L330-L332.</strong> A BigQuery skip reason names the job id and reason code, never
+  BigQuery's message: look the job up for the message.</li>
+<li>Lands: <code>code: bq.py::job_failure</code>, already there</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L332-L333.</strong> A failed dry run has no job (<code>job ?</code>): run that dry run again
+  by hand to see the message.</li>
+<li>Lands: <code>skill: Step 5 Validate</code></li>
+<li><strong>L333-L337.</strong> <code>queryTooLarge</code> means the SQL passes BigQuery's 1024K-character
+  limit even after the rewrite switches to reading each view once from a <code>WITH</code>
+  clause (it switches once the inlined SQL passes half that limit);
+  <code>resourcesExceeded</code> there usually means the planner calls the query too
+  complex.</li>
+<li>Lands: <code>code: bq.py::_PERMANENT</code>, already there</li>
+<li>Lands: <code>code: timetravel.py</code> (module docstring and <code>as_of</code>), already there</li>
+<li><strong>L337-L338.</strong> Both skip reasons say comparing again will not help: read the
+  model fewer times in one query.</li>
+<li>Lands: <code>tool: compare.py::_bigquery_skip</code> ("comparing it again will not
+    help")</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, to write</li>
+<li><strong>L338-L342.</strong> The <code>WITH</code> switch changes the expanded SQL, so a comparison
+  near the threshold can see its <code>group</code> or comparison decisions go to
+  re-confirm after an unrelated upstream view edit; cause decisions, and formula
+  decisions that record <code>kinds</code>, are not tied to the SQL.</li>
+<li>Lands: <code>guide: Decisions</code>, to write</li>
+<li>Lands: <code>code: timetravel.py::as_of</code>, to write</li>
+<li><strong>L342-L343.</strong> A skipped comparison keeps its previous result.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L343.</strong> Fix what each skip reason names (most say to run <code>rebuild-sheet</code>
+  again).</li>
+<li>Lands: <code>skill: Step 5 Validate</code></li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L344-L345.</strong> Of BigQuery errors in a comparison's own dry run or queries,
+  only a cap stops the run; <code>compare</code> refuses when every comparison is skipped.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li><strong>L346-L348.</strong> <code>compare</code> names each comparison it will compare and why:
+  <code>never compared</code>, <code>its entry or rebuild check changed</code>, <code>Cube's SQL changed</code>
+  or <code>the dashboard SQL changed</code>.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li>Lands: <code>code: results.py::stale_comparisons</code>, already there</li>
+<li><strong>L348-L350.</strong> A plain <code>compare</code> compares only those; <code>--comparison &lt;id&gt;</code>
+  (repeatable) the ones named; <code>--all</code> every one.</li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there</li>
+<li><strong>L350-L352.</strong> Changed data alone does not make a result stale: run
+  <code>compare --all</code> to re-validate after a data change.</li>
+<li>Lands: <code>code: results.py::stale_comparisons</code>, already there</li>
+<li>Lands: <code>guide: What a validation checks</code>, already there</li>
+<li><strong>L352-L354.</strong> A dbt table model is read as data, so a plain <code>compare</code> cannot
+  see a change to its SQL: after one, run <code>compare --all</code> (#6158 tracks catching
+  it in CI).</li>
+<li>Lands: <code>skill: Step 5 Validate</code></li>
+<li>Lands: <code>code: results.py::stale_comparisons</code>, to write</li>
+<li>Lands: <code>guide: What a validation checks</code>, to write</li>
+<li><strong>L354-L356.</strong> With nothing stale, a plain <code>compare</code> prints "Every
+  comparison's latest result is current" and compares nothing; that is not a
+  failure.</li>
+<li>Lands: <code>tool: compare.py::ALL_CURRENT</code> ("Every comparison's latest result is
+    current; pass --all")</li>
+<li>Lands: <code>guide: When a comparison is skipped</code>, already there</li>
+<li><strong>L357-L359.</strong> It dry-runs every query and fingerprint scan it will send and
+  prints one total, <code>Compare: N queries, $X (dry run)</code>, plus the save script's
+  reads of its temp table, which the dry run cannot price.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li>Lands: <code>guide: What it costs</code>, already there</li>
+<li><strong>L360-L361.</strong> It refuses past <code>--max-usd</code> or what is left of the daily cap,
+  <code>--max-usd-per-day</code> (UTC day, shared by every run on this machine).</li>
+<li>Lands: <code>code: cli.py::DAILY_MAX_USD</code>, already there</li>
+<li>Lands: <code>code: bq.py::CostCapError</code>, already there</li>
+<li>Lands: <code>guide: What it costs</code>, already there</li>
+<li><strong>L361-L363.</strong> View versions found in BigQuery's job history are cached
+  locally, so a repeat run does not pay to look them up again.</li>
+<li>Lands: <code>code: bq.py::Warehouse.configure_local</code>, already there</li>
+<li><strong>L365-L367.</strong> As each comparison finishes it prints
+  <code>[HH:MM:SS UTC +&lt;elapsed&gt;] compare &lt;id&gt;: $&lt;spent&gt; spent</code> and keeps the result
+  as that comparison's latest.</li>
+<li>Lands: <code>code: report.py::Ticker</code>, already there</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li><strong>L367-L369.</strong> It prints "<id>: totals not matched" for a comparison whose
+  rebuild check skipped the export's total rows or records no count.</li>
+<li>Lands: <code>tool: compare.py::_unmatched_totals</code> ("totals not matched: unknown
+    (the rebuild check records no count); re-run <code>rebuild-sheet</code>")</li>
+<li>Lands: <code>code: compare.py::_unmatched_totals</code>, already there</li>
+<li><strong>L369-L370.</strong> It prints "Comparison <id>: its cells cannot be covered
+  (<why>)" for one without <code>rows</code> or whose dims sit in the row grain.</li>
+<li>Lands: <code>code: compare.py::_say_caveats</code>, already there</li>
+<li><strong>L371-L372.</strong> A skipped comparison keeps its totals line but gets no cells
+  line.</li>
+<li>Lands: <code>code: compare.py::_say_caveats</code>, already there</li>
+<li><strong>L372-L373.</strong> A measure's "validated" covers its cells only; <code>ask-owner</code>
+  lists the unchecked total rows under "Notes".</li>
+<li>Lands: <code>code: report.py::analyst_notes</code>, already there</li>
+<li>Lands: <code>guide: "Notes"</code>, already there</li>
+<li><strong>L373-L375.</strong> A validation is each comparison's latest result, each at its
+  own moment; <code>run.json</code> is composed from them.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li>Lands: <code>code: latest.py</code> (module docstring), already there</li>
+<li><strong>L375-L376.</strong> To add a comparison, <code>rebuild-sheet</code> it, then
+  <code>compare --comparison &lt;id&gt;</code>: the others keep their results.</li>
+<li>Lands: <code>skill: Step 5 Validate</code></li>
+<li><strong>L376-L377.</strong> Decisions are re-applied offline, with no new <code>compare</code>.</li>
+<li>Lands: <code>code: results.py::reapply</code>, already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L377-L379.</strong> To check a mart change before it merges, pass
+  <code>--fact-dataset zz_&lt;user&gt;_kipptaf_marts</code>.</li>
+<li>Lands: <code>skill: Running a command</code></li>
+<li><strong>L381-L384.</strong> <code>compare</code> saves each comparison's unmatched rows to a table in
+  <code>teamster-332318.cube_validation_scratch</code> (Data Team only; each table expires
+  on its own) for <code>explain</code> and <code>sort</code>; the rows never reach the cache.</li>
+<li>Lands: <code>code: saved.py</code> (module docstring and <code>SCRATCH_DATASET</code>), already
+    there</li>
+<li>Lands: <code>code: compare.py::save_script</code>, already there</li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L384-L385.</strong> Each table is named <code>&lt;key&gt;__&lt;stamp&gt;__&lt;comparison&gt;</code> and labeled
+  <code>validation_file</code>.</li>
+<li>Lands: <code>code: saved.py::table_id</code>, already there (see "Looks wrong or
+    stale": the name also carries a hash)</li>
+<li><strong>L385-L386.</strong> <code>compare</code> checkpoints each comparison in the run folder as it
+  finishes, so a stopped <code>compare</code> loses at most the comparison in progress.</li>
+<li>Lands: <code>code: checkpoints.py</code> (module docstring), already there</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li><strong>L386-L390.</strong> Started again, it resumes on its own under 24 hours ("Resuming
+  the unfinished run of ..."); from 24 hours to 7 days it refuses until
+  <code>--resume</code> or <code>--restart</code>; past 7 days only <code>--restart</code> works.</li>
+<li>Lands: <code>tool: compare.py::_run_folder</code> ("pass --resume to finish it at that
+    moment, or --restart to start a new run")</li>
+<li>Lands: <code>code: compare.py::_run_folder</code>, already there</li>
+<li><strong>L390-L392.</strong> A plain <code>compare --comparison &lt;id&gt;</code> also resumes an unfinished
+  run folder at its old moment; <code>--moment</code> resumes that moment's unfinished run
+  whatever its age.</li>
+<li>Lands: <code>code: compare.py::_run_folder</code>, already there</li>
+<li><strong>L392-L393.</strong> A comparison whose entry or SQL changed since its checkpoint is
+  compared again.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+<li><strong>L393-L394.</strong> <code>cost_usd</code> adds every process's spend.</li>
+<li>Lands: <code>code: compare.py::compare</code>, already there</li>
+</ul>
+<h2 id="runbook-step-6-sort-lines-396-to-519">Runbook step 6: sort (lines 396 to 519)</h2>
+<ul>
+<li><strong>L396-L397.</strong> <code>sort &lt;file&gt;</code> reads the latest run and writes <code>sort.json</code>
+  beside its <code>run.json</code>.</li>
+<li>Lands: <code>skill: Step 5 Validate</code></li>
+<li>Lands: <code>code: sort.py::sort_run</code>, already there</li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L397-L399.</strong> <code>sort</code> first names each confirmed comparison never compared,
+  stale, or skipped as <code>&lt;view&gt;: comparison &lt;id&gt; &lt;why&gt;; compare it, then sort.</code></li>
+<li>Lands: <code>tool: sort.py::sort_run</code> ("compare it, then sort.")</li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L399-L401.</strong> Such a comparison waits: <code>ask-owner</code> lists it under "Still with
+  the analyst" until it is compared.</li>
+<li>Lands: <code>code: sort.py::comparisons_waiting</code>, already there</li>
+<li>Lands: <code>guide: "Still with the analyst"</code>, already there</li>
+<li><strong>L401-L404.</strong> <code>sort</code> puts every open item (row groups, cell sets, formula
+  differences, missing cuts and filters) into one pile; a formula difference can
+  sit under row causes, so the check runs on matched rows.</li>
+<li>Lands: <code>code: sort.py::suggest</code>, already there</li>
+<li>Lands: <code>code: formula.py</code> (module docstring), already there</li>
+<li><strong>L404-L405.</strong> The piles, in order: <code>map_filters</code>, <code>filters_nothing</code>, <code>cause</code>,
+  <code>investigate</code>, each with its label and evidence.</li>
+<li>Lands: <code>code: sort.py::SUGGESTIONS</code> and <code>suggest</code>, already there</li>
+<li>Lands: <code>guide: The sort piles</code>, already there</li>
+<li><strong>L405-L406.</strong> It lists 25 items per pile; <code>sort.json</code> holds them all.</li>
+<li>Lands: <code>code: sort.py::batch_lines</code>, already there</li>
+<li><strong>L406-L409.</strong> Run <code>sort</code> after every <code>compare</code>: <code>explain</code>, <code>decide</code> and
+  <code>ask-owner</code> read only the sort beside the latest run and refuse one of another
+  moment, one missing any open item, or one whose explanation changed since.</li>
+<li>Lands: <code>skill: Step 5 Validate</code></li>
+<li>Lands: <code>tool: sort.py::load_sort</code> ("run <code>sort</code> for <moment> UTC")</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L409-L410.</strong> Items in <code>investigate</code> do not block the rest: <code>decide</code> writes
+  the others and <code>ask-owner</code> asks what is ready.</li>
+<li>Lands: <code>code: sort.py::checked_sort</code>, already there</li>
+<li>Lands: <code>guide: The sort piles</code>, already there</li>
+<li><strong>L412-L414.</strong> <code>sort</code>, <code>decide</code>, <code>record-answers</code> and <code>reapply</code> write the
+  file's verdicts to <code>src/cube/validation/verdicts/&lt;key&gt;.json</code>; commit it with
+  the decisions.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: verdicts.py</code> (module docstring), already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L414-L415.</strong> The verdicts file holds member names, roles, comparison ids,
+  call names and fixed reason codes only.</li>
+<li>Lands: <code>code: verdicts.py</code> (module docstring), already there</li>
+<li><strong>L415-L420.</strong> Verdicts are written only from a production run: the run's fact
+  and <code>also_facts</code> equal the file's, the file's fact is in the production marts,
+  and the run was against production Cube or a <code>--local-main</code> run whose recorded
+  <code>cube_source.tree</code> equals <code>origin/main</code>'s (fetched at write time); otherwise
+  the reason is printed and verdicts stay.</li>
+<li>Lands: <code>code: verdicts.py::from_production</code> and <code>not_production</code>, already
+    there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L421-L424.</strong> The <code>sort</code> must have run on the same Cube as the <code>compare</code>
+  (<code>sorted_on</code>; a <code>--local-main</code> sort of main's current tree also serves a
+  production run), or every writer leaves the verdicts and names the Cube.</li>
+<li>Lands: <code>code: verdicts.py::sorted_elsewhere</code> and <code>vouches_now</code>, already
+    there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L424-L426.</strong> A dev build (<code>--fact-dataset</code>, <code>--keep-also-fact</code>) or a
+  hand-started local Cube neither writes the verdicts file nor marks it stale.</li>
+<li>Lands: <code>code: verdicts.py::from_production</code> and <code>not_production</code>, already
+    there</li>
+<li><strong>L426-L428.</strong> A run saved before verdict files existed does not record
+  <code>also_facts</code>, so its file needs a fresh production <code>compare</code> and <code>sort</code> before
+  verdicts can be written.</li>
+<li>Lands: <code>code: verdicts.py::not_production</code>, already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L428-L431.</strong> A production <code>compare</code> marks the file stale, a later write
+  clears that, a refused write marks it stale; a stale file fails all its
+  members, and stderr says so.</li>
+<li>Lands: <code>code: verdicts.py::mark_stale</code>, <code>mark_compared</code> and <code>write</code>, already
+    there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L431-L436.</strong> A comparison passes when every difference is settled by
+  <code>deliberate</code> or <code>fix_dashboard</code>; it fails on an unsettled difference,
+  <code>fix_cube</code>, <code>fix_source</code>, an unanswered <code>domain_owner</code>, or a cell the formula
+  check could not compare, except a cell no rows both sides hold.</li>
+<li>Lands: <code>code: verdicts.py</code> (module docstring and <code>outcomes</code>), already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L436-L438.</strong> "The rewrite differs", "a join fans out" and "rows bypass
+  <code>rows</code>" need a code or config change; every other failure reason clears on
+  <code>compare</code> or <code>sort</code> again, or on a higher <code>--max-usd</code> when a cap stopped it.</li>
+<li>Lands: <code>guide: The steps</code> (verdicts paragraphs), to write</li>
+<li><strong>L438-L441.</strong> A comparison's measure and its <code>rows.values</code> columns take its
+  outcome: a member fails if any covering comparison fails and passes when all
+  pass; dimensions and filters pass only through a passing comparison, else have
+  no verdict, never a fail.</li>
+<li>Lands: <code>code: verdicts.py::member_verdicts</code> and <code>comparison_roles</code>, already
+    there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L441-L442.</strong> A member in both roles fails if its measure role fails.</li>
+<li>Lands: <code>code: verdicts.py::member_verdicts</code>, already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L442-L443.</strong> The Asana sync reads the verdicts from <code>origin/main</code>, so a
+  verdict counts once it merges.</li>
+<li>Lands: <code>code: verdicts.py</code> (module docstring), already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L445.</strong> Nothing goes to the owner as a question without a cause explained
+  row by row.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li>Lands: <code>code: sort.py</code> (module docstring), already there</li>
+<li><strong>L446-L450.</strong> A row group reaches <code>cause</code> only through a stored explanation,
+  including <code>--bucket value_differs</code> and <code>--bucket dims_differ</code> (the group's
+  columns are Cube's cell, its <code>d:</code> columns the dashboard's).</li>
+<li>Lands: <code>code: sort.py</code> (module docstring), already there</li>
+<li>Lands: <code>code: explain.py::bucket_rows_sql</code>, already there</li>
+<li><strong>L450-L453.</strong> A missing cut or filter reaches <code>cause</code> from the workbook
+  (<code>sheet filter &lt;caption&gt;</code> or <code>sheet cut</code>), and rows a <code>dashboard_filters</code>
+  entry drops reach it from the run's own reconcile as <code>sheet filter &lt;caption&gt;</code>.</li>
+<li>Lands: <code>code: sort.py::suggest</code>, already there</li>
+<li>Lands: <code>guide: A cause</code>, already there</li>
+<li><strong>L453-L454, L528-L529.</strong> A member description, a cell pattern or a trace
+  count is a lead, never a cause; member descriptions have not explained a
+  missing row.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li>Lands: <code>code: sort.py::suggest</code>, already there</li>
+<li>Lands: <code>guide: A cause</code>, already there</li>
+<li><strong>L456-L460.</strong> Differing cells close by coverage: a cell is covered when every
+  row group with a row in it, under its cut, is in <code>cause</code> or decided; a covered
+  cell needs no decision, and a cell set closes once every cell is covered.</li>
+<li>Lands: <code>code: explain.py::link_cells</code>, already there</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L460.</strong> A cell with a group that is neither in <code>cause</code> nor decided stays
+  open.</li>
+<li>Lands: <code>code: explain.py::link_cells</code>, already there</li>
+<li><strong>L460-L462.</strong> A cell whose rows all matched on both sides is a formula
+  difference: the 2 sides compute the number differently.</li>
+<li>Lands: <code>guide: What a validation checks</code>, already there</li>
+<li><strong>L462-L464.</strong> Each comparison's formula cells form one item, <code>&lt;id&gt;:formula</code>,
+  which reaches <code>cause</code> on the run's own evidence ("N differing cells hold no
+  unmatched row"), with no explanation file.</li>
+<li>Lands: <code>code: sort.py::formula_evidence</code> and <code>suggest</code>, already there</li>
+<li>Lands: <code>guide: A formula difference</code>, already there</li>
+<li><strong>L464-L466.</strong> Decide a formula item with <code>formula: true</code>, usually
+  <code>domain_owner</code>, and give the comparison <code>definitions:</code> so the owner sees both
+  formulas.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>guide: A formula difference</code>, already there</li>
+<li><strong>L470-L473.</strong> The formula check recomputes each differing cell on rows both
+  sides matched; a cell that still differs joins <code>&lt;id&gt;:formula</code>, whose cause
+  then reads "differing cells differ on matched rows", with one count line per
+  origin.</li>
+<li>Lands: <code>code: formula.py</code> (module docstring), already there</li>
+<li>Lands: <code>code: sort.py::formula_evidence</code>, already there</li>
+<li>Lands: <code>guide: A formula difference</code>, already there</li>
+<li><strong>L473-L476.</strong> Its local evidence (terminal and <code>sort.json</code>) lists every
+  formula cell tagged <code>(no unmatched row)</code> or <code>(filed by the formula check)</code>;
+  the first tag means the cell reached the item without the check.</li>
+<li>Lands: <code>code: sort.py::formula_evidence</code>, already there</li>
+<li><strong>L476-L477.</strong> The posted evidence holds the masked counts only, never a cell.</li>
+<li>Lands: <code>code: sort.py::formula_evidence</code>, already there</li>
+<li><strong>L477-L479.</strong> The check is priced with the explanations: the same dry run
+  prints <code>Formula check: N queries, $X (dry run).</code>, under <code>--max-usd</code> and the
+  daily cap.</li>
+<li>Lands: <code>code: sort.py::sort_run</code>, already there</li>
+<li>Lands: <code>guide: What it costs</code>, already there</li>
+<li><strong>L479-L481.</strong> A cell the check cannot check reads
+  <code>formulas not compared: &lt;why&gt;</code>: it closes by coverage, the owner sees the
+  comparison under "Notes", and <code>sort</code> and <code>ask-owner</code> still run.</li>
+<li>Lands: <code>code: sort.py::sort_run</code>, already there</li>
+<li>Lands: <code>guide: "formulas not compared"</code>, already there</li>
+<li><strong>L481-L487.</strong> A check that ran is kept and reused unpriced while its result
+  stands (including <code>no rows both sides hold</code> and
+  <code>the rewrite does not reproduce the run's cells</code>); it runs again only after a
+  new <code>compare</code> result or a validator update that changes the check, so a data
+  or config cause clears on the next <code>compare</code>.</li>
+<li>Lands: <code>code: sort.py::sort_run</code>, already there</li>
+<li>Lands: <code>guide: "formulas not compared"</code>, already there</li>
+<li><strong>L487-L489.</strong> If that re-run cannot run, the kept verdicts stand and <code>sort</code>
+  prints
+  <code>Formula check of &lt;id&gt;: kept the stored check; this run fell back: &lt;why&gt;</code>.</li>
+<li>Lands: <code>code: sort.py::sort_run</code>, already there</li>
+<li><strong>L490-L491.</strong> Any other reason (a cap, a BigQuery or Cube error) is never
+  kept: fix it and <code>sort</code> again.</li>
+<li>Lands: <code>code: formula.py::ran</code>, already there</li>
+<li>Lands: <code>guide: "formulas not compared"</code>, already there</li>
+<li><strong>L491-L494.</strong> <code>explain</code>, <code>decide</code> and <code>ask-owner</code> refuse a sort written
+  before the formula check existed, one masked by an older rule (no current
+  <code>posted_version</code>), or an older validator's <code>triage.json</code> with no <code>sort.json</code>:
+  <code>sort</code> again.</li>
+<li>Lands: <code>tool: sort.py::load_sort</code> ("the sort predates the formula check; run
+    <code>sort</code> for ...")</li>
+<li><strong>L496-L498.</strong> The trace runs only with <code>sort --trace</code>: on a real dashboard it
+  takes most of an hour, and explanations close items without it.</li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there (comment on <code>--trace</code>)</li>
+<li>Lands: <code>guide: What it costs</code>, already there</li>
+<li><strong>L498.</strong> Trace only items no explanation has a lead for.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L498-L502.</strong> The trace relaxes each step of the other side's SQL (WHERE and
+  HAVING conjuncts, INNER JOINs, required LEFT JOINs, down 5 dbt models) and
+  prints "lead: relaxing <step> brings back N of M rows" on each one-sided
+  group.</li>
+<li>Lands: <code>code: sqlsteps.py</code> (module docstring), already there</li>
+<li>Lands: <code>code: trace.py</code> (module docstring), already there</li>
+<li>Lands: <code>guide: A cause</code>, already there (the lead's format)</li>
+<li><strong>L501-L502.</strong> A row in the tables that no single step brings back reads
+  "lead: no single step brings it back".</li>
+<li>Lands: <code>code: trace.py</code> (module docstring), already there</li>
+<li><strong>L502-L505.</strong> A model whose SQL cannot run is skipped with its reason, "not
+  traced: <model> skipped (<reason>)", and the trace goes on.</li>
+<li>Lands: <code>code: trace.py::trace_run</code>, already there</li>
+<li><strong>L505-L507.</strong> A bucket that stops, or ends with rows it could not attribute,
+  prints its model chain with why.</li>
+<li>Lands: <code>code: trace.py::trace_run</code>, already there</li>
+<li><strong>L507-L510.</strong> It prices level 0 first and each later query before it runs,
+  under <code>--max-usd</code> and the daily cap; a cap, <code>--trace-max-minutes</code>
+  (default 120) or a failed level-0 dry run stops only that bucket, keeping what
+  it found.</li>
+<li>Lands: <code>code: trace.py::trace_run</code>, already there</li>
+<li>Lands: <code>guide: What it costs</code>, already there</li>
+<li><strong>L510-L512.</strong> It reads <code>src/dbt/kipptaf/target/prod/manifest.json</code>
+  (<code>--manifest</code> for another) and, when compiled SQL is missing, refuses with the
+  <code>dbt compile</code> command to run from the repository root.</li>
+<li>Lands: <code>tool: trace.py::compile_command</code> ("uv run dbt compile --project-dir
+    src/dbt/kipptaf")</li>
+<li>Lands: <code>code: trace.py::check_ready</code>, already there</li>
+<li><strong>L512-L515.</strong> At 5 models deep a live <code>sort</code> can refuse until models 4 and 5
+  levels below have compiled SQL: run the printed command in a checkout whose
+  dbt code built the tables, once for every view you sort.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L515-L517.</strong> A comparison whose SQL changed since the run, or cannot be
+  built today, waits: <code>sort</code> names it and leaves its row groups out of the
+  trace; <code>compare</code> it, then sort again.</li>
+<li>Lands: <code>code: sort.py::sort_run</code>, already there</li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L517-L518.</strong> <code>sort</code> prints a progress line after each explanation and each
+  trace level.</li>
+<li>Lands: <code>code: sort.py::sort_run</code>, already there</li>
+<li><strong>L518-L519.</strong> Counts are exact in the terminal and <code>sort.json</code>; <code>ask-owner</code>
+  quotes the masked copy (<code>evidence_posted</code>).</li>
+<li>Lands: <code>code: sort.py::posted_sort</code>, already there</li>
+</ul>
+<h2 id="runbook-step-6-explaining-causes-lines-520-to-714">Runbook step 6: explaining causes (lines 520 to 714)</h2>
+<ul>
+<li><strong>L521.</strong> Explain causes with the analyst, in short turns, not alone.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L522-L525.</strong> Before any SQL, show the analyst the clusters: the summary's
+  buckets, then the <code>investigate</code> groups counted by side and by each group-by
+  column.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L523-L524.</strong> Near-equal Cube-only and dashboard-only totals mean the grain
+  fails to join, not lost rows.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li>Lands: <code>guide: new: Explaining a cluster</code>, to write</li>
+<li><strong>L526-L528.</strong> Before any SQL, read each doc an item's
+  <code>lead: read docs/models/...</code> line names, and search open issues
+  (<code>mcp__github__search_issues</code>).</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li>Lands: <code>code: sort.py::doc_leads</code>, already there (what the lead is)</li>
+<li><strong>L529-L530.</strong> Then read the model SQL along the lineage, both sides.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L531-L534.</strong> For each cluster, first split its rows by which pieces exist on
+  the other side in one aggregate query (student, event or other key, only a
+  code different), counts only; a whole key missing points straight at a cause.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L535-L537.</strong> Then propose one hypothesis per cluster (its lead, the model
+  predicate it names, the one aggregate query that tests it) and run it once the
+  analyst agrees.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L537-L538.</strong> Hypothesis queries return counts only; rows stay in BigQuery.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li><strong>L538.</strong> Test each predicate of a <code>where</code> alone: one label can hide 2 causes.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L539-L540.</strong> After 2 failed hypotheses on one cluster, or about $0.50 spent,
+  stop and ask the analyst for context.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li>Lands: <code>guide: What it costs</code>, already there</li>
+<li><strong>L541-L543.</strong> An explanation is one query per comparison and bucket that
+  reads <code>{unmatched}</code> and returns exactly <code>__row, cause</code>, one row per unmatched
+  row.</li>
+<li>Lands: <code>code: explain.py</code> (module docstring), already there + skill pointer:
+    Step 6 Explain causes</li>
+<li><strong>L543-L547.</strong> <code>{unmatched}</code> holds <code>__row</code>, <code>item_key</code>, <code>side</code>, the group-by
+  columns, the grain under its Cube names, <code>__rn</code> (past 1, a grain the other
+  side holds twice), <code>__moved</code> and <code>__d_&lt;col&gt;</code> (NULL unless that column differs:
+  read the dashboard's value as <code>COALESCE(u.__d_x, u.x)</code>).</li>
+<li>Lands: <code>code: explain.py::unmatched_sql</code>, already there + skill pointer:
+    Step 6 Explain causes</li>
+<li><strong>L547-L548.</strong> A <code>CASE</code> in lineage order names each row's first failing
+  predicate, copied literally from the model's SQL.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li>Lands: <code>code: explain.py</code> (module docstring), already there (lineage order)</li>
+<li><strong>L548-L551.</strong> The cause is ONE <code>CASE</code> whose every <code>THEN</code> is a quoted cause
+  name (no <code>IF()</code>, nested <code>CASE</code> or column) and which ends in
+  <code>ELSE 'UNEXPLAINED'</code>, so a later run's rows of a new cause are never filed
+  under an old one.</li>
+<li>Lands: <code>tool: explain.py::_check_default</code> ("must end in ELSE 'UNEXPLAINED',
+    so a row of a new cause is never filed under an old one")</li>
+<li><strong>L551-L554.</strong> A row the join misses must fall to <code>'UNEXPLAINED'</code> too: test
+  the join first (or use <code>EXISTS</code>), and join a table at the row's grain, since a
+  finer one repeats rows.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L554-L558.</strong> Name each table as dbt compiles it, every part in its own
+  backticks; the 2 other forms are refused, and <code>explain</code> warns of a table named
+  with no project and dataset.</li>
+<li>Lands: <code>tool: timetravel.py::as_of</code> ("write it as dbt compiles it, each part
+    in its own backticks")</li>
+<li>Lands: <code>tool: explain.py</code> (warning: "reads <table> with no project and
+    dataset")</li>
+<li><strong>L558-L560.</strong> Tables are read as of the run's moment: the build start, or the
+  build end for a table only the Cube side reads, refused if it changed during
+  the build.</li>
+<li>Lands: <code>code: explain.py::explanation_sql</code>, already there</li>
+<li><strong>L560-L562.</strong> On that refusal, read the dbt model the table is built from
+  instead: it is read at the build start, the data the build itself read.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L562-L563.</strong> An explanation may open with its own <code>WITH</code>.</li>
+<li>Lands: <code>code: explain.py</code> (module docstring), to write</li>
+<li><strong>L565-L576.</strong> Worked example of an explanation: a <code>LEFT JOIN</code> on the record,
+  a join-miss branch to <code>'UNEXPLAINED'</code>, 2 cause branches, <code>ELSE 'UNEXPLAINED'</code>.</li>
+<li>Lands: <code>code: explain.py</code> (module docstring), to write + skill pointer: Step
+    6 Explain causes</li>
+<li><strong>L578-L580.</strong> Run
+  <code>explain &lt;file&gt; --comparison &lt;id&gt; --bucket &lt;...&gt; --sql &lt;draft.sql&gt; --cause C1=dashboard:&lt;plain words&gt; ...</code>
+  through the runner, with a <code>--cause</code> for every cause literal the query
+  returns.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there (<code>--cause</code> help)</li>
+<li><strong>L580-L583.</strong> <code>explain</code> counts the rows itself and refuses a row the
+  explanation drops or repeats, a cause that is not the one <code>CASE</code>, any column
+  but <code>__row</code> and <code>cause</code>, or a grain or ID column as the cause.</li>
+<li>Lands: <code>code: explain.py::check_sql</code> and <code>outcomes</code>, already there</li>
+<li><strong>L583-L589.</strong> It refuses a literal compared with a column that names or
+  reaches a person (student column, <code>_name</code>, <code>_email</code>, <code>student_number</code>,
+  <code>employee_number</code>, a phone number, a student's or staff member's id, key,
+  number or identifier; a thing's id or a band or module number is fine), and an
+  ID-like number or email in a comment or string.</li>
+<li>Lands: <code>code: explain.py::_identifies</code> and <code>check_sql</code>, already there</li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L589-L590.</strong> These checks catch the common mistakes, not every one: read the
+  explanation yourself.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L590-L591.</strong> <code>explain</code> is priced and capped like any query.</li>
+<li>Lands: <code>code: explain.py::explain</code>, already there</li>
+<li><strong>L591-L594.</strong> It saves the explanation to
+  <code>src/cube/validation/explanations/&lt;key&gt;/&lt;comparison&gt;__&lt;bucket&gt;.sql</code>, under
+  lint opt-outs and its <code>-- cause &lt;bucket&gt; = &lt;side&gt;: &lt;words&gt;</code> block.</li>
+<li>Lands: <code>code: explain.py::compose</code> and <code>explanations_dir</code>, already there</li>
+<li><strong>L594-L596.</strong> It moves each fully explained item to <code>cause</code>; the rest stay,
+  with "explanation <file> leaves N rows unexplained".</li>
+<li>Lands: <code>code: explain.py::apply_outcomes</code>, already there</li>
+<li><strong>L596-L597.</strong> It links the comparison's cells again and prints each cell left
+  open, with why.</li>
+<li>Lands: <code>code: explain.py::link_cells</code> and <code>explain</code>, already there</li>
+<li><strong>L597.</strong> Those open-cell lines are unmasked: keep them out of GitHub.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li><strong>L597-L598.</strong> <code>--items &lt;ids&gt;</code> narrows the printout only.</li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there</li>
+<li><strong>L598-L600, L854-L856.</strong> To edit a saved explanation, copy it to a draft,
+  edit the draft and pass <code>--sql &lt;draft&gt;</code>; never edit the stored file: <code>explain</code>
+  refuses a stored file that differs from its <code>-- saved</code> line, since the version
+  its decisions were made on is gone.</li>
+<li>Lands: <code>tool: explain.py::explain</code> ("put the edit in a draft file and pass
+    <code>--sql &lt;draft&gt;</code>")</li>
+<li>Lands: <code>code: explain.py::explain</code>, already there</li>
+<li><strong>L600.</strong> Run <code>explain</code> without <code>--sql</code> only to re-run a stored explanation
+  unchanged.</li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there (<code>--sql</code> help)</li>
+<li><strong>L600-L602.</strong> An explanation reads its comparison's unmatched rows from the
+  table <code>compare</code> saved, so it never rebuilds both sides.</li>
+<li>Lands: <code>code: explain.py::require_saved</code>, already there</li>
+<li><strong>L602-L605.</strong> A missing saved table, or one whose labels name another run or
+  SQL, refuses and names the next step: <code>compare --comparison &lt;id&gt; --moment &lt;m&gt;</code>
+  within time travel, <code>compare --comparison &lt;id&gt;</code> at a new moment past it.</li>
+<li>Lands: <code>tool: explain.py::require_saved</code> ("Run
+    <code>compare --comparison &lt;id&gt; --moment ...</code> to save them again")</li>
+<li><strong>L605-L607.</strong> Editing a comparison's entry after <code>compare</code> does the same:
+  <code>compare</code> again, and only that comparison is compared again.</li>
+<li>Lands: <code>tool: explain.py::require_saved</code> (labels differ: "labelled for
+    another run or SQL")</li>
+<li><strong>L609-L614.</strong> Give each owner cause a count query the owner can run after
+  time travel ends: a <code>-- reproduce &lt;bucket&gt;:</code> block in the header, counting the
+  cause's rows on today's tables with aggregates and their GROUP BY columns
+  only, no <code>{unmatched}</code> and no time travel.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li>Lands: <code>code: explain.py::check_reproduce</code>, already there + skill pointer:
+    Step 6 Explain causes</li>
+<li><strong>L615-L617.</strong> <code>explain</code> refuses a reproduce query that names no cause of the
+  explanation, returns a row, a grain or identifying column, or an ID-like
+  literal, or fails its dry run, before the explanation runs.</li>
+<li>Lands: <code>tool: explain.py::explain</code> ("the explanation has no cause <b>; name
+    a bucket of its <code>-- cause</code> block")</li>
+<li>Lands: <code>code: explain.py::check_reproduce</code>, already there</li>
+<li><strong>L617-L618.</strong> The reproduce block is no part of the explanation's
+  fingerprint, so adding one later re-opens nothing.</li>
+<li>Lands: <code>code: explain.py::fingerprint</code>, to write</li>
+<li><strong>L620-L627.</strong> Worked example of a <code>-- cause</code> line and a <code>-- reproduce C1:</code>
+  block.</li>
+<li>Lands: <code>code: explain.py::split_explanation</code>, to write + skill pointer: Step
+    6 Explain causes</li>
+<li><strong>L629-L631.</strong> Show the analyst the explanation file and the per-cause counts
+  <code>explain</code> printed, and wait for an OK before the file is kept for commit; on a
+  no, delete the file and run <code>sort</code> again.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L632-L635.</strong> Explained means <code>UNEXPLAINED</code> is 0 for the item and each
+  bucket's rule is a literal model predicate, not a paraphrase of a doc; for the
+  rows a predicate drops, a second aggregate shows the value.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L637-L642.</strong> Comparisons that differ only in <code>dims</code>, <code>measure</code> or what
+  shapes their cells (same <code>dashboard_view</code>, same <code>rows</code> grain and values)
+  usually reconcile the same rows: explain one, and its explanation also runs on
+  the others' groups of that bucket, in <code>explain</code> and every <code>sort</code>, unless one
+  has its own file, which wins even when it fails.</li>
+<li>Lands: <code>code: config.py::explanation_key</code>, already there</li>
+<li>Lands: <code>code: explain.py::run_stored</code>, already there (own file wins even
+    when it fails: to write)</li>
+<li><strong>L643-L646.</strong> A comparison with no file of its own runs every sibling's file
+  for that bucket; a row group counts as explained when any one explains all its
+  rows, and a group whose rows 2 files split stays in <code>investigate</code>.</li>
+<li>Lands: <code>code: explain.py::run_stored</code> and <code>apply_runs</code>, already there (the
+    split case: to write)</li>
+<li><strong>L646-L648.</strong> <code>explain</code> prints "Also <comparison>: N of M items explained
+  (<file>: n, ...)." after pricing every sibling file with its own query under
+  one cap check.</li>
+<li>Lands: <code>code: explain.py::run_stored</code>, already there</li>
+<li><strong>L648-L650.</strong> Each comparison runs the shared explanations on its own rows,
+  so a dim whose join drops or repeats rows shows as a refusal there.</li>
+<li>Lands: <code>code: config.py::explanation_key</code>, already there</li>
+<li><strong>L650-L654.</strong> A shared explanation that reads a column a sibling's
+  <code>{unmatched}</code> lacks is skipped there before anything is priced, with one line.</li>
+<li>Lands: <code>code: explain.py::run_stored</code> and <code>missing_columns</code>, already there</li>
+<li><strong>L654.</strong> Delete a duplicate explanation file to share one.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L654-L656.</strong> Work cause-first: explain a cause once on the comparison that
+  shows it most clearly, let it run on every comparison of that model, then work
+  comparison by comparison on what is left.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L658-L661.</strong> Every <code>sort</code> re-runs every stored explanation on the new run's
+  rows first (<code>--no-explanations</code> skips them), then traces only what no
+  explanation explains; an item with rows an explanation no longer explains
+  returns to <code>investigate</code>.</li>
+<li>Lands: <code>code: sort.py::sort_run</code>, already there</li>
+<li><strong>L661-L663.</strong> <code>sort</code> dry-runs every explanation and prints "Explanations: N
+  to run, $X (dry run)"; a total over a cap refuses before any runs.</li>
+<li>Lands: <code>code: explain.py::run_stored</code>, already there</li>
+<li><strong>L663-L665.</strong> An explanation that cannot run prints why and moves nothing;
+  the rest still run.</li>
+<li>Lands: <code>code: explain.py::run_stored</code>, already there</li>
+<li><strong>L665-L668.</strong> Each finished explanation's outcome is kept in
+  <code>sort-progress.json</code>, so a stopped <code>sort</code> reuses them; an edited explanation
+  or a changed set of open items runs it again.</li>
+<li>Lands: <code>code: explain.py::run_stored</code>, already there</li>
+<li>Lands: <code>code: explain_progress.py</code> (module docstring), already there</li>
+<li><strong>L668-L670.</strong> <code>sort --comparison &lt;id&gt;</code> (repeatable) runs, traces and prints
+  only those comparisons; <code>sort.json</code> still holds every item.</li>
+<li>Lands: <code>code: sort.py::sort_run</code>, already there</li>
+<li><strong>L670-L671.</strong> The explanation files are the durable record: commit them with
+  the decisions, in the validation-file commit.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L671-L672.</strong> Explanation files hold SQL only: no values, no names.</li>
+<li>Lands: <code>code: explain.py</code> (module docstring), already there</li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L672.</strong> A formatting-only edit to an explanation re-opens nothing.</li>
+<li>Lands: <code>code: explain.py::fingerprint</code>, already there</li>
+<li><strong>L672-L677.</strong> After a full sort on a current result it prints "No longer
+  needed (no rows carry this cause)": a cause decision whose explanation ran and
+  gave the cause no row, or whose comparison holds no row group in the bucket a
+  readable explanation names the cause for.</li>
+<li>Lands: <code>code: sort.py::no_row_causes</code>, already there</li>
+<li><strong>L677-L678.</strong> For a <code>fix_</code> call it names the task and says to delete the
+  decision if the fix shipped; the tool deletes nothing.</li>
+<li>Lands: <code>tool: sort.py::no_row_lines</code> ("if the fix shipped, delete this
+    decision")</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L678-L679.</strong> A sheet-filter cause, or one whose explanation could not run or
+  stopped naming it, is never listed as no longer needed.</li>
+<li>Lands: <code>code: sort.py::no_row_causes</code>, already there</li>
+<li><strong>L679-L683.</strong> It prints "Counts moved since the last sort", in the terminal
+  and <code>sort.json</code> only, only after a full sort; a narrowed sort keeps the last
+  full sort's counts, and "no rows, was N" prints only for a cause listed as no
+  longer needed.</li>
+<li>Lands: <code>code: sort.py::saved_counts</code> and <code>count_lines</code>, already there</li>
+<li><strong>L684-L686.</strong> Investigate: no explained cause yet; never asked as a question;
+  <code>ask-owner</code> counts it under "Still with the analyst" and lists it, masked with
+  the trace's lead, in the open items' file.</li>
+<li>Lands: <code>code: sort.py</code> (module docstring), already there</li>
+<li>Lands: <code>code: report.py::unsettled_detail</code>, already there</li>
+<li>Lands: <code>guide: The sort piles</code>, already there</li>
+<li><strong>L687-L690.</strong> Map under <code>filters:</code>: once the analyst approves the batch, map
+  the field under the comparison's <code>filters:</code> instead of recording a decision,
+  then run <code>rebuild-sheet</code> again on the comparisons it sits on, since the
+  rebuild check records the missing field.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>guide: The sort piles</code>, already there</li>
+<li><strong>L690-L692.</strong> <code>same field, different coding</code> is not a map: the codes differ,
+  and the item stays where <code>sort</code> put it.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: sort.py::value_check</code>, already there</li>
+<li><strong>L693-L696.</strong> A sheet filter with no Cube mapping opens its evidence with a
+  label; "Cube offers it as <code>&lt;member&gt;</code>, unmapped" is a lead: confirm the member
+  is the same field, then map it.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: sort.py::Suggestion</code>, already there</li>
+<li><strong>L696-L698.</strong> "Workbook-only field: no datasource column behind it" defaults
+  to <code>deliberate</code>; "Cube has no member: a gap" defaults to <code>fix_cube</code>.</li>
+<li>Lands: <code>tool: sort.py::batch_lines</code> (prints "default call: <call>")</li>
+<li>Lands: <code>code: sort.py::_filter_label</code>, already there</li>
+<li><strong>L698-L699.</strong> A <code>filters_nothing</code> item takes its label's default call,
+  quoting the evidence; with a candidate member, check it and map it instead.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L700-L701.</strong> A <code>cause</code> item is Deliberate when the explained step is
+  intended on that side.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L702-L704.</strong> A <code>cause</code> item is a Known issue when an open GitHub issue names
+  the step: the call is the one that issue fixes (<code>fix_source</code> or <code>fix_cube</code>),
+  with the issue as <code>task</code>.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L705-L708.</strong> A <code>cause</code> item is Owner when only the owner can settle it
+  (which side's rule is intended, which of 2 formulas is right): a
+  <code>domain_owner</code> decision with an empty <code>task</code>, and only these become questions
+  in <code>ask-owner</code>.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>guide: Decisions</code>, already there (only <code>domain_owner</code> becomes a
+    question)</li>
+<li><strong>L710-L711.</strong> <code>not compared: identifier column</code> means values were not
+  compared, for privacy: never compare them by hand.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li>Lands: <code>code: sort.py::value_check</code>, already there</li>
+<li>Lands: <code>guide: What a validation checks</code>, already there</li>
+<li><strong>L711-L712.</strong> An explained row group is decided on its causes, not its
+  school: every group a cause explains shares one decision.</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L713-L714.</strong> <code>CUBE_VALIDATION_CACHE</code> points every command at another cache,
+  such as a copy of a run to rework.</li>
+<li>Lands: <code>code: cli.py::CACHE_VAR</code>, already there</li>
+</ul>
+<h2 id="runbook-step-7-decide-lines-716-to-864">Runbook step 7: decide (lines 716 to 864)</h2>
+<ul>
+<li><strong>L717-L718.</strong> <code>deliberate</code>: the difference is intended; say what the Cube
+  member counts in its <code>description:</code>, and keep the reasoning in the decision.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>guide: Decisions</code>, already there (the call's meaning)</li>
+<li><strong>L719-L720.</strong> <code>fix_dashboard</code>: the workbook or its view is wrong; task is the
+  domain's Asana dashboard-fix task.</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li>Lands: <code>code: config.py::TASK_KEYS</code>, already there</li>
+<li><strong>L721-L722.</strong> <code>fix_cube</code>: the Cube model is wrong; task is the domain's
+  GitHub Cube-fix issue.</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L723-L724.</strong> <code>fix_source</code>: the source data is wrong; task is the GitHub
+  issue for that data's owner.</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L724-L725.</strong> The tool does not read GitHub: when a <code>fix_source</code> issue
+  closes, run <code>compare --all</code> again.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L726-L727.</strong> <code>domain_owner</code>: the owner decides; task is the owner review
+  issue, filled in after it is posted.</li>
+<li>Lands: <code>code: config.py::CALLS_NEEDING_TASK</code>, already there</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L729-L732.</strong> An issue opened for a call says <code>Refs #&lt;validate&gt;</code>, never the
+  owner review issue, so cube-builder's Sweep lists it under the validate task.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L734-L737.</strong> Draft a reason for every item so the analyst edits rather than
+  writes: a close quotes the item's <code>evidence_posted</code> (masked), never the
+  terminal's exact counts, or names the issue.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L737-L738.</strong> An owner item's reason names the explained step and the
+  question it leaves.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L738-L740.</strong> Show the analyst one batch, numbered across piles in pile
+  order, owner items last; each line has the label, evidence, call and drafted
+  reason.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L740-L742.</strong> On "approve all" or "approve all but 2 and 6", the excluded
+  items stay unrecorded until the analyst says where they go.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L742-L745.</strong> Write the approved items, owner items included, to
+  <code>approved.json</code> in the session scratchpad: a JSON list of
+  <code>{"id", "call", "reason", "task", "item", "cause", "owner"}</code>.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there + skill
+    pointer: Step 7 Decide</li>
+<li><strong>L745-L747.</strong> <code>item</code> is the sorted item id; <code>id</code> is a decision id not already
+  in the file (a re-approval keeps the decision's own id); <code>task</code> is empty for
+  <code>deliberate</code> and <code>domain_owner</code>.</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L747-L749.</strong> <code>cause</code> is the cause's words, needed only on an item with
+  several causes; give such an item one entry per cause, each with its own call.</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L749-L752.</strong> <code>owner</code> is <code>true</code> only when the call is the owner's, relayed by
+  the analyst: <code>decide</code> then writes <code>answer: &lt;the call&gt;</code> and re-approves in
+  place the cause or formula decision the item has, whatever its call.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L752-L753.</strong> Name a decided formula difference <code>&lt;comparison&gt;:formula</code> even
+  when the sort no longer lists it.</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L753-L754.</strong> <code>decide</code> refuses <code>owner</code> with <code>domain_owner</code>, on a missing cut
+  or filter, and on a whole-comparison entry.</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L754-L755.</strong> Map items, items in <code>investigate</code> and cell sets are not in
+  <code>approved.json</code>.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there (it refuses the
+    latter 2)</li>
+<li><strong>L755-L758.</strong> <code>decide &lt;file&gt; &lt;approved.json&gt;</code>: an explained row group becomes
+  one <code>cause:</code> decision per cause that has none yet, never a <code>group:</code> decision.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L758-L759.</strong> A cause already decided keeps its decision unless an entry says
+  <code>owner</code>, so give every entry on one cause the same call.</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L759-L760.</strong> An item is decided once every one of its causes is; approving
+  it again without <code>owner</code> changes nothing.</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L760-L766.</strong> A formula item becomes a <code>formula: true</code> decision (an entry
+  without <code>owner</code> on a held one refuses) recording <code>fingerprints.kinds</code>,
+  <code>measure</code>, <code>sheet</code> and <code>definitions</code>; a cause decision records
+  <code>fingerprints.explanation</code> only; other items take their key fields from the
+  stub; fingerprints come from the latest run and the explanation.</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li>Lands: <code>code: decisions.py::formula_fingerprints</code>, already there</li>
+<li><strong>L766-L768.</strong> Items still in <code>investigate</code> wait; <code>decide</code> refuses an entry
+  whose item is in <code>investigate</code>, or one that would close such an item.</li>
+<li>Lands: <code>tool: answers.py::approved_decisions</code> ("is still in <code>investigate</code>;
+    run <code>explain</code>")</li>
+<li><strong>L768-L770.</strong> <code>decide</code> writes the whole batch or nothing, then re-applies
+  every decision to the saved run offline, so <code>ask-owner</code> reads it with no new
+  <code>compare</code>.</li>
+<li>Lands: <code>code: cli.py::_decide</code>, already there (whole batch or none; the
+    offline re-apply: to write)</li>
+<li><strong>L770-L771.</strong> After a hand edit to <code>decisions:</code>, run <code>reapply &lt;file&gt;</code>.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: results.py::reapply</code>, already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L773-L776.</strong> When the analyst decides a whole comparison is not worth
+  explaining, approve
+  <code>{"id", "comparison": "&lt;comparison id&gt;", "call": "deliberate", "reason"}</code> in
+  place of an <code>item</code>.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: cli.py::_parser</code>, already there (<code>decide</code> help)</li>
+<li><strong>L776-L781.</strong> <code>decide</code> writes an <code>all_groups: true</code> decision with both SQL
+  fingerprints; it closes every open row group of the comparison, <code>investigate</code>
+  ones too, while the fingerprints hold, and groups new data adds while the SQL
+  is unchanged; it leaves every group a <code>group</code> decision names to that decision.</li>
+<li>Lands: <code>code: config.py::Decision.all_groups</code>, already there</li>
+<li>Lands: <code>code: decisions.py::apply</code>, already there</li>
+<li><strong>L779-L781.</strong> A stale <code>group</code> decision's groups stay open until it is
+  re-confirmed, even under a comparison decision.</li>
+<li>Lands: <code>code: decisions.py::apply</code>, already there</li>
+<li><strong>L781-L782.</strong> A comparison decision closes no cells: a formula difference
+  still files, and a cell set closes only by coverage.</li>
+<li>Lands: <code>code: config.py::Decision.all_groups</code>, already there</li>
+<li><strong>L782-L784.</strong> Use a comparison decision only on the analyst's word, never to
+  clear <code>investigate</code> faster: its unexplained groups leave "Still with the
+  analyst".</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L785-L786.</strong> Only <code>deliberate</code> is taken for a comparison decision; to ask
+  for a fix or the owner's call, explain and decide the causes.</li>
+<li>Lands: <code>tool: config.py::_comparison_decision</code> ("Decide a cause instead to
+    ask for a fix or the owner")</li>
+<li><strong>L786-L787.</strong> A changed SQL sends a comparison decision to re-confirm:
+  approve the same entry under the same id.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L787-L789.</strong> One comparison decision per comparison; a cause decision with
+  another call on one of its groups refuses.</li>
+<li>Lands: <code>code: decisions.py::apply</code>, already there</li>
+<li>Lands: <code>code: sort.py::check_closed</code>, already there</li>
+<li><strong>L789-L790.</strong> Never hand-write a comparison decision; the loader refuses one
+  that is not <code>deliberate</code>, has no reason or lacks a fingerprint.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>tool: config.py::_comparison_decision</code> ("is required; <code>decide</code>
+    writes it")</li>
+<li><strong>L792-L795.</strong> Before <code>ask-owner</code>, give the file a top-level <code>tasks:</code> block,
+  <code>{cube_fix: ..., dashboard_fix: ...}</code>: <code>record-answers</code> takes a <code>fix_cube</code> or
+  <code>fix_dashboard</code> answer's task from it and refuses the comment without it.</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li>Lands: <code>code: answers.py::answer_changes</code>, already there</li>
+<li>Lands: <code>code: config.py::TASK_KEYS</code>, already there</li>
+<li><strong>L797.</strong> Edit a decision by hand only to change one.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L797-L799.</strong> A decision's keys: <code>id</code> (unique), <code>comparison</code>, <code>group</code>,
+  <code>call</code>, <code>reason</code>, <code>task</code> (required for every <code>fix_</code> call), and <code>fingerprints</code>
+  <code>{cube, dashboard}</code> from that comparison's run.</li>
+<li>Lands: <code>code: config.py::Decision</code>, to write (<code>CALLS_NEEDING_TASK</code> already
+    states the <code>task</code> rule)</li>
+<li><strong>L800.</strong> <code>task</code> is an <code>https://</code> link or <code>#&lt;issue&gt;</code>; the loader refuses other
+  text.</li>
+<li>Lands: <code>tool: config.py::_task_ref</code> ("must be an https:// link or #<issue>")</li>
+<li><strong>L801-L802.</strong> <code>group</code> is a mapping: <code>column</code> is the Cube member name, and
+  <code>values</code> are compared as text, quoted exactly.</li>
+<li>Lands: <code>code: config.py::Decision.group</code>, to write</li>
+<li><strong>L803.</strong> YAML rewrites an unquoted <code>9.50</code>, <code>010</code> or <code>no</code>, so the loader
+  refuses one.</li>
+<li>Lands: <code>tool: config.py::_decision_values</code> ("quote it exactly as the sort
+    line shows it")</li>
+<li><strong>L803-L805.</strong> A decision covers its group only while both fingerprints hold;
+  do not copy fingerprints from another run.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: decisions.py</code> (module docstring), already there</li>
+<li><strong>L805-L808.</strong> A missing cut or filter takes <code>missing_cut: &lt;caption&gt;</code> or
+  <code>missing_filter: &lt;caption&gt;</code> in place of <code>group</code>, with no <code>comparison</code> and no
+  <code>fingerprints</code>, and covers the field across the view.</li>
+<li>Lands: <code>code: config.py::Decision.missing_cut</code>, already there</li>
+<li>Lands: <code>tool: config.py::_decision</code> ("a missing cut or filter belongs to the
+    view; drop it")</li>
+<li><strong>L808-L811.</strong> A formula difference takes <code>formula: true</code> in place of <code>group</code>,
+  with its <code>comparison</code> and <code>fingerprints</code>; in each run it covers the
+  comparison's differing cells with no unmatched row plus the cells the formula
+  check filed.</li>
+<li>Lands: <code>code: config.py::Decision.formula</code>, already there</li>
+<li>Lands: <code>code: decisions.py::apply</code>, already there</li>
+<li><strong>L811-L816.</strong> A formula decision holds while the difference is of a kind it
+  covered (<code>all_rows_matched</code>, <code>not_all_rows_matched</code>), Cube's measure and the
+  sheet's formula are unchanged, and its recorded <code>definitions:</code> are unchanged.</li>
+<li>Lands: <code>code: config.py::FORMULA_KINDS</code> and <code>KIND_NAMES</code>, already there</li>
+<li>Lands: <code>code: decisions.py::formula_state</code>, already there</li>
+<li>Lands: <code>guide: A formula difference</code>, already there</li>
+<li><strong>L815-L816.</strong> More or fewer cells of a covered kind re-open nothing.</li>
+<li>Lands: <code>guide: A formula difference</code>, already there</li>
+<li><strong>L816-L817.</strong> A formula decision written before <code>kinds</code> holds while both SQL
+  fingerprints hold and the difference stays within the kinds it had.</li>
+<li>Lands: <code>code: config.py::FORMULA_KINDS</code> and <code>MATCHED_ONLY</code>, already there</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L817-L822.</strong> Read a formula decision's state only after a full <code>sort</code>, never
+  after <code>compare</code>: <code>compare</code> drops the kept formula check, so until a sort files
+  the check's cells again a decision may read "no longer needed"; do not delete
+  it on that reading.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L822.</strong> Never edit <code>kinds</code> or <code>matched_only</code> by hand.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L823-L824.</strong> The loader refuses a <code>cells:</code> decision and every renamed key,
+  naming what to write instead.</li>
+<li>Lands: <code>tool: config.py::_decision</code> ("delete this decision; covered cells
+    need none") and <code>RENAMED_KEYS</code> ("renamed; write it as")</li>
+<li><strong>L824-L826.</strong> Never hand-write a <code>group:</code> decision for an item <code>sort</code> holds
+  in <code>investigate</code>: <code>decide</code> and <code>ask-owner</code> refuse while one closes such an
+  item.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>tool: sort.py::checked_sort</code> ("sort holds in <code>investigate</code>; delete
+    the decision and run <code>explain</code>")</li>
+<li><strong>L826-L828.</strong> An explained cause takes <code>cause: {side, label}</code> in place of
+  <code>group</code>, <code>label</code> being the explanation's words with each ID-shaped number
+  written <code>&lt;n&gt;</code>; <code>fingerprints</code> adds <code>explanation</code>.</li>
+<li>Lands: <code>code: config.py::Decision.cause</code>, already there</li>
+<li><strong>L828-L831.</strong> A cause decision names no group: each <code>sort</code> re-runs the
+  explanations and marks an item <code>decided</code> when every cause has a holding
+  decision, so a run never closes one.</li>
+<li>Lands: <code>code: sort.py::mark_decided</code>, already there</li>
+<li>Lands: <code>code: decisions.py</code> (module docstring), already there</li>
+<li><strong>L831-L832.</strong> A cause decision holds while its explanation still gives its
+  cause the same rows; changed SQL alone re-opens nothing.</li>
+<li>Lands: <code>code: decisions.py::cause_state</code>, already there</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L832-L834.</strong> A cause decision whose rows an explanation edit moved decides
+  nothing until re-approved through <code>decide</code>, never by pasting new fingerprints.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L834-L837.</strong> Re-confirm a cause or formula decision by approving the item
+  again in <code>approved.json</code> and running <code>decide</code>, which rewrites the call,
+  reason, task and fingerprints under the decision's own id (a formula decision
+  is found by its comparison).</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L837-L839.</strong> A <code>domain_owner</code> re-approval takes the entry's new id (refused
+  if the file has it), so the owner's session asks it.</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L839.</strong> Nothing is deleted by hand.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L839-L841.</strong> <code>answer:</code> (on a cause or formula decision) says who made the
+  call the decision holds; a re-approval drops it and <code>task</code> unless the entry
+  supplies them (<code>"owner": true</code> writes <code>answer</code>).</li>
+<li>Lands: <code>code: config.py::Decision.answer</code>, already there</li>
+<li>Lands: <code>code: answers.py::approved_decisions</code>, already there</li>
+<li><strong>L842-L844.</strong> When the owner's call still stands, mark the entry
+  <code>"owner": true</code>, or the file stops saying the owner made it and a
+  <code>domain_owner</code> call is asked again.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L844-L845.</strong> A decision on an off comparison is kept and listed under
+  "Comparisons off", not to re-confirm.</li>
+<li>Lands: <code>code: decisions.py::apply</code>, already there</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L845-L849.</strong> The result's "To re-confirm" line gives the reason and the
+  owner's answer it holds; a cause decision whose explanation moved is not
+  listed there: its note opens its item's evidence in <code>sort</code>.</li>
+<li>Lands: <code>code: report.py::_reconfirm_line</code>, already there (the
+    moved-explanation case: to write)</li>
+<li><strong>L849-L853.</strong> An edit passed as <code>--sql &lt;draft&gt;</code> keeps the decisions on each
+  cause whose rows it left alone: <code>explain</code> runs both versions on the same rows
+  and writes <code>-- unchanged &lt;bucket&gt; since &lt;fingerprint&gt;</code> for each such cause.</li>
+<li>Lands: <code>code: explain.py::unchanged_causes</code> and <code>same_rows_sql</code>, already
+    there</li>
+<li><strong>L853.</strong> Never write or edit the <code>-- unchanged</code> or <code>-- saved</code> lines by hand.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L856-L857.</strong> When the rows check cannot run, <code>explain</code> refuses and saves
+  nothing.</li>
+<li>Lands: <code>code: explain.py::explain</code>, to write</li>
+<li><strong>L857-L859.</strong> Deleting the stored file saves the draft without the check and
+  re-opens every decision on it: the analyst approves them again through
+  <code>decide</code>.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li>Lands: <code>code: explain.py::explain</code>, to write</li>
+<li><strong>L859.</strong> <code>decide</code> writes cause decisions; do not hand-write one.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li><strong>L859-L862.</strong> A cause decision and a <code>group</code> decision on one group with
+  different calls refuse, in <code>decide</code>, <code>reapply</code> and <code>ask-owner</code>, even after the
+  <code>group</code> decision closed the group.</li>
+<li>Lands: <code>code: sort.py::check_closed</code>, already there</li>
+<li>Lands: <code>code: results.py::check_claims</code>, already there</li>
+<li><strong>L862-L864.</strong> That check reads the closed groups the latest <code>sort</code>
+  classified, so run <code>sort</code> after <code>explain</code> saves a new explanation and before
+  the next <code>decide</code>.</li>
+<li>Lands: <code>skill: Step 7 Decide</code></li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+</ul>
+<h2 id="runbook-step-8-ask-the-owner-lines-866-to-946">Runbook step 8: ask the owner (lines 866 to 946)</h2>
+<ul>
+<li><strong>L866-L869.</strong> <code>ask-owner &lt;files&gt; --domain &lt;domain&gt;</code> prints the owner review
+  issue's body: the numbered questions ready for the owner, each with the
+  owner's hand checks, and a link to the questions JSON.</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li>Lands: <code>code: review.py::ask_owner</code>, already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L869-L873.</strong> Items in <code>investigate</code> and explained items with no decision are
+  counted under "Still with the analyst", one line per comparison and bucket
+  (items listed, those left out, row and cell totals masked).</li>
+<li>Lands: <code>code: report.py::still_with_analyst</code>, already there</li>
+<li>Lands: <code>guide: "Still with the analyst"</code>, already there</li>
+<li><strong>L873-L875.</strong> Comparisons never compared, stale or skipped are listed there,
+  except one a comparison decision still decides and whose entry has not changed
+  since the run.</li>
+<li>Lands: <code>code: sort.py::decided_whole</code>, already there</li>
+<li>Lands: <code>guide: "Still with the analyst"</code>, already there</li>
+<li><strong>L875-L877.</strong> What the run did not check (formulas not compared, total rows
+  the rebuild check skipped) goes under "Notes", which reads "nothing left to
+  explain" when nothing else is open.</li>
+<li>Lands: <code>code: report.py::analyst_notes</code> and <code>render_review_issue</code>, already
+    there</li>
+<li>Lands: <code>guide: "Notes"</code>, already there</li>
+<li><strong>L877-L884.</strong> The items one by one go to
+  <code>reviews/&lt;key&gt;-still-with-analyst.md</code>, which the section links; it is posted,
+  so masked, and an item under 10 rows or cells is not listed; the number left
+  out shows only when 10 or more, else "fewer than 10", and never a total of all
+  items.</li>
+<li>Lands: <code>code: report.py::unsettled_detail</code>, already there</li>
+<li>Lands: <code>guide: "Still with the analyst"</code>, already there (the file and its
+    link)</li>
+<li><strong>L884-L885.</strong> The owner can say if an item looks familiar; they are not
+  questions, and <code>record-answers</code> never reads them.</li>
+<li>Lands: <code>code: answers.py::questions_json</code>, already there</li>
+<li>Lands: <code>guide: "Still with the analyst"</code>, already there</li>
+<li><strong>L885-L888.</strong> A decision waiting to be re-confirmed is no question:
+  <code>ask-owner</code> names those on stderr with their count and ids, pointing to
+  <code>To re-confirm</code>; re-decide each as step 7 says, then render again.</li>
+<li>Lands: <code>tool: review.py::ask_owner</code> ("to re-confirm, left out of the
+    questions ...; see <code>To re-confirm</code> in its result")</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li><strong>L888-L889.</strong> Each comparison's moment shows in the issue; a question's
+  moment is the earliest of its comparisons'.</li>
+<li>Lands: <code>code: answers.py::questions_json</code>, already there</li>
+<li><strong>L889-L894.</strong> <code>ask-owner</code> runs twice: the first run writes the JSON (named as
+  in L30-L33) and the open items' file (rewritten to "Nothing is with the
+  analyst." when an earlier one exists and nothing is open) and stops.</li>
+<li>Lands: <code>code: review.py::ask_owner</code> and <code>report.py::nothing_unsettled</code>,
+    already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L894-L895.</strong> Commit both files as a validation-file change and push.</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li>Lands: <code>tool: review.py::_review_file</code> ("commit and push it, then run
+    <code>ask-owner</code> again")</li>
+<li><strong>L895-L896.</strong> The next run links them at that commit and prints the body; it
+  stops again whenever either changed or is not pushed as it stands.</li>
+<li>Lands: <code>tool: review.py::_review_file</code> ("is not committed and pushed as it
+    stands")</li>
+<li><strong>L896-L897.</strong> Both files are masked like the body: read them before
+  committing, as git keeps them.</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li><strong>L897-L898.</strong> A hand check leaves out pinned SQL over 20,000 characters a
+  side, giving its lengths.</li>
+<li>Lands: <code>code: report.py::without_sql</code>, already there</li>
+<li>Lands: <code>code: answers.py::MAX_POSTED_SQL</code>, to write (a comment)</li>
+<li><strong>L898-L902.</strong> A cause question's example cell needs 10+ of the cause's own
+  students in that cell and cut, as the explanations counted them; <code>sort</code> and
+  <code>explain</code> keep the counts in <code>sort.json</code> (<code>cause_students</code>).</li>
+<li>Lands: <code>code: answers.py::example_cell</code>, already there</li>
+<li>Lands: <code>code: explain.py::cause_students</code>, already there</li>
+<li><strong>L902-L903.</strong> A formula question's example is a formula cell.</li>
+<li>Lands: <code>code: answers.py::example_cell</code>, already there</li>
+<li><strong>L903-L906.</strong> Each unanswered <code>domain_owner</code> cause is one question across the
+  comparisons it is explained on, with its words, per comparison the count of
+  groups and rows, and the model-doc leads; the owner's answer records onto
+  every decision it lists.</li>
+<li>Lands: <code>code: report.py::owner_questions</code>, already there</li>
+<li>Lands: <code>code: sort.py::cause_asks</code>, already there</li>
+<li><strong>L907-L910.</strong> Every count a question posts, in the issue and the JSON's
+  <code>counts</code>, is a bound (<code>10+</code>, or <code>&lt;10</code> under 10, "row groups" even for 1).</li>
+<li>Lands: <code>code: report.py::bounded</code> and <code>owner_questions</code>, already there</li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L910-L912.</strong> Why: an earlier review's "Still with the analyst" file may have
+  listed the same groups with small ones withheld, and an exact count less the
+  posted ones would pin them.</li>
+<li>Lands: <code>guide: What stays private</code>, to write</li>
+<li><strong>L912-L913.</strong> Hand checks still show their example cell's values.</li>
+<li>Lands: <code>code: answers.py::example_cell</code>, already there</li>
+<li><strong>L913-L917.</strong> Every other call is listed under "Also decided (no answer
+  needed)", one line per call, reason and task (a cause and its missing sheet
+  filter decided alike print once), bounded, and kept out of the JSON so
+  <code>record-answers</code> never reads one as an answer.</li>
+<li>Lands: <code>code: report.py::also_decided</code>, already there</li>
+<li>Lands: <code>guide: Decisions</code>, already there</li>
+<li><strong>L917-L920.</strong> A comparison decision lists there as "every open row group of
+  <code>&lt;comparison&gt;</code>" with its buckets, and a <code>group</code> decision with its column,
+  never a group's values.</li>
+<li>Lands: <code>code: report.py::also_decided</code>, to write (the wording)</li>
+<li><strong>L920-L925.</strong> Each cause question gets a folded Reproduce block: each example
+  cell as a Cube <code>load</code> query, each distinct <code>-- reproduce</code> query once (numbered
+  only when several; labeled today's data), per explanation file a branch link
+  and the <code>explain</code> that re-explains it, and the <code>compare --all</code> plus <code>sort</code>
+  after time travel ends.</li>
+<li>Lands: <code>code: answers.py::reproduce_json</code> and <code>merged_reproduce</code>, already
+    there</li>
+<li><strong>L925-L926.</strong> Commit and push the explanations before posting, or the link
+  finds nothing.</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li><strong>L926-L930.</strong> When the checks and Reproduce blocks would pass GitHub's
+  65,536-character cap, they move into numbered comment files stderr names: post
+  the issue, then each file as a comment, in order.</li>
+<li>Lands: <code>tool: cli.py::_dispatch</code> ("After posting the issue, post these as
+    comments on it, in order")</li>
+<li>Lands: <code>code: report.py::render_review_issue</code>, already there</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li><strong>L930-L931.</strong> stderr names any question with no sort evidence: <code>sort</code> that
+  view and render again before posting.</li>
+<li>Lands: <code>tool: review.py::ask_owner</code> ("no sort evidence; <code>sort</code> the view to
+    add it")</li>
+<li><strong>L931-L933.</strong> The footnote promises student and staff identifiers are hidden,
+  which holds only if no reason or definition names a person: read them first.</li>
+<li>Lands: <code>skill: Rules</code></li>
+<li>Lands: <code>guide: What stays private</code>, already there</li>
+<li><strong>L933-L938.</strong> Show the draft to the analyst, then post it with
+  <code>mcp__github__issue_write</code> as a new issue per run's questions, a sub-issue
+  (<code>parent_issue_number</code>) of its wave's issue or of the validate issue when
+  there are no waves, titled
+  <code>Validate &lt;dashboard&gt; in Cube: owner review &lt;YYYY-MM-DD&gt;</code>, with the repo's
+  issue template and <code>Refs #&lt;validate&gt;</code>.</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li>Lands: <code>guide: The steps</code>, already there (title and parent)</li>
+<li><strong>L938-L939.</strong> Run cube-builder's Sweep for the validate task before the run
+  starts and after it posts.</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li><strong>L939-L941.</strong> Then write <code>task: "#&lt;issue&gt;"</code> into each decision stderr lists;
+  filling in a task needs no new <code>compare</code>.</li>
+<li>Lands: <code>tool: review.py::ask_owner</code> ("After posting, fill in
+    <code>task: \"#&lt;issue&gt;\"</code> on:")</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li>Lands: <code>code: decisions.py::decisions_fingerprint</code>, already there (<code>task</code> is
+    left out of the hash)</li>
+<li><strong>L941-L942.</strong> As more items settle, render <code>ask-owner</code> again and update the
+  issue body.</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li><strong>L942-L944.</strong> Tell the analyst the owner answers in their own Claude Code
+  session by saying "walk me through issue #N" (the <code>cube-validation-answers</code>
+  skill).</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li>Lands: <code>guide: The owner's side</code>, already there</li>
+<li><strong>L944-L946.</strong> When that session reports the pinned SQL expired, run
+  <code>compare --all</code>, <code>sort</code>, render <code>ask-owner</code> again, and update the issue body.</li>
+<li>Lands: <code>skill: Step 8 Ask the owner</code></li>
+<li>Lands: <code>guide: The owner's side</code>, already there (the expiry)</li>
+<li><code>validate</code> takes this over</li>
+</ul>
+<h2 id="runbook-step-9-record-the-answers-lines-947-to-964">Runbook step 9: record the answers (lines 947 to 964)</h2>
+<ul>
+<li><strong>L947-L948.</strong> On "pick up the answers on #N", read only the comment the
+  analyst names; if none is named, ask which, never take the latest.</li>
+<li>Lands: <code>skill: Step 9 Record the answers</code></li>
+<li><strong>L948-L949.</strong> Save its body to a file in the session scratchpad and show the
+  analyst its author's login.</li>
+<li>Lands: <code>skill: Step 9 Record the answers</code></li>
+<li><strong>L949-L951.</strong> Check its notes for a student's or staff member's name; if one
+  is there, the owner rewords it in a new comment.</li>
+<li>Lands: <code>skill: Step 9 Record the answers</code></li>
+<li><strong>L951-L954.</strong> Run <code>record-answers &lt;files&gt; --comment &lt;file&gt; --author &lt;login&gt;</code>
+  without <code>--yes</code>, show the analyst the printed changes, and on their
+  confirmation run it again with <code>--yes</code>.</li>
+<li>Lands: <code>skill: Step 9 Record the answers</code></li>
+<li>Lands: <code>tool: cli.py::_record_answers</code> ("Nothing written; confirm with the
+    analyst, then re-run with --yes.")</li>
+<li><strong>L954-L955.</strong> It re-applies the decisions to each file's saved run offline; a
+  file it prints as "not re-applied" needs <code>compare</code>.</li>
+<li>Lands: <code>code: cli.py::_reapply_written</code>, to write</li>
+<li>Lands: <code>skill: Step 9 Record the answers</code></li>
+<li><strong>L955-L957.</strong> A refusal refuses the whole comment (stdout ends
+  <code>Nothing written.</code>; the reason is on stderr).</li>
+<li>Lands: <code>code: answers.py::answer_changes</code> and <code>AnswerError</code>, already there</li>
+<li>Lands: <code>code: cli.py::_write_or_say_nothing</code>, already there</li>
+<li><strong>L957-L958.</strong> On a refusal, tell the analyst why and ask the owner for a
+  corrected comment; never edit the saved body to make it pass.</li>
+<li>Lands: <code>skill: Step 9 Record the answers</code></li>
+<li><strong>L958-L959.</strong> An owner review issue closes when its answers are recorded.</li>
+<li>Lands: <code>skill: Step 9 Record the answers</code></li>
+<li>Lands: <code>guide: The owner's side</code>, already there</li>
+<li><strong>L959-L961.</strong> A wave issue closes once every comparison in it passes or is
+  settled and its owner reviews are closed; wave 2 runs in groups as their
+  blockers close, so it can hold several owner reviews.</li>
+<li>Lands: <code>skill: Step 9 Record the answers</code></li>
+<li>Lands: <code>guide: The owner's side</code>, already there</li>
+<li><strong>L961-L964.</strong> The validate issue closes when every wave issue is closed, or
+  with no waves when every comparison passes or is settled: every question has a
+  decision, every fix has its issue, PR or Asana task, and nothing is left with
+  the analyst.</li>
+<li>Lands: <code>skill: Step 9 Record the answers</code></li>
+<li>Lands: <code>guide: The owner's side</code>, already there</li>
+</ul>
+<h2 id="runbook-step-10-describe-lines-965-to-978">Runbook step 10: describe (lines 965 to 978)</h2>
+<ul>
+<li><strong>L965.</strong> Tell Cube's users why a number differs on purpose.</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L965-L969.</strong> <code>describe &lt;files&gt;</code> (no credentials, writes nothing) lists per
+  measure every <code>deliberate</code> decision, the analyst's or an owner's answer, as
+  what differs and its reason, with a draft <code>meta.ai_context</code> sentence ("Differs
+  from <dashboard> on purpose: ...").</li>
+<li>Lands: <code>skill: Step 10 Describe</code></li>
+<li>Lands: <code>code: describe.py</code> (module docstring), already there</li>
+<li><strong>L969-L970.</strong> The MCP chat reads <code>ai_context</code>, so an analyst asking why Cube
+  does not match the dashboard gets the answer.</li>
+<li>Lands: <code>code: describe.py</code> (module docstring), already there</li>
+<li>Lands: <code>guide: The steps</code>, already there</li>
+<li><strong>L970-L972.</strong> Show the analyst the draft and reword it with them: plain
+  words, no student or staff value, under Cube's 2,000-character cap.</li>
+<li>Lands: <code>skill: Step 10 Describe</code></li>
+<li>Lands: <code>tool: describe.py::render</code> ("Cube truncates <code>ai_context</code> past 2,000.
+    Shorten it.")</li>
+<li><strong>L972-L975.</strong> On a branch of its own off <code>origin/main</code>, Read
+  <code>.claude/rules/cube-authoring.md</code> and add the sentence to the member's
+  <code>ai_context</code> (the view's, for a note on reading the whole view; a view
+  override restates the member's own), keeping any text already there.</li>
+<li>Lands: <code>skill: Step 10 Describe</code></li>
+<li>Lands: <code>tool: describe.py::render</code> ("Where it goes: the member's
+    <code>meta.ai_context</code> (or the view's ...), added to any text already there")</li>
+<li><strong>L976.</strong> <code>description:</code> takes the sentence only when it defines the raw
+  column.</li>
+<li>Lands: <code>tool: describe.py::render</code> ("<code>description:</code> only when the sentence
+    is a definition true of the raw column")</li>
+<li><strong>L976-L978.</strong> Run <code>uv run pytest tests/cube/</code>, open the PR
+  (<code>Refs #&lt;validate&gt;</code>), and merge it with the validation PR or after it.</li>
+<li>Lands: <code>skill: Step 10 Describe</code></li>
+</ul>
+<h2 id="renaming-an-existing-validation-file-lines-980-to-997">Renaming an existing validation file (lines 980 to 997)</h2>
+<ul>
+<li><strong>L982-L983.</strong> To give a file named for its view its dashboard key, run the
+  rename once, on a branch rebased onto <code>main</code>.</li>
+<li>Lands: <code>skill: Renaming a validation file</code></li>
+<li><strong>L985-L988.</strong> <code>git mv</code> the validation file to
+  <code>src/cube/validation/&lt;key&gt;.yml</code>, its <code>explanations/&lt;view&gt;/</code> folder to
+  <code>explanations/&lt;key&gt;/</code>, and each <code>reviews/&lt;view&gt;*</code> file to the new key's name;
+  a review spanning several of one dashboard's files moves to
+  <code>reviews/&lt;dashboard&gt;.json</code>.</li>
+<li>Lands: <code>skill: Renaming a validation file</code></li>
+<li><strong>L989-L990.</strong> Move the run cache with the file:
+  <code>mkdir -p ~/.cache/cube-validation/&lt;key&gt; &amp;&amp; mv ~/.cache/cube-validation/&lt;view&gt;/* ~/.cache/cube-validation/&lt;key&gt;/ &amp;&amp; rmdir ~/.cache/cube-validation/&lt;view&gt;</code>.</li>
+<li>Lands: <code>skill: Renaming a validation file</code></li>
+<li><strong>L991-L992.</strong> <code>&lt;key&gt;/</code> may already exist as cube-builder's working folder,
+  and a bare <code>mv</code> would nest the view's folder inside it.</li>
+<li>Lands: <code>skill: Renaming a validation file</code></li>
+<li><strong>L993.</strong> Commit the moves as a validation-file change, apart from tool
+  changes.</li>
+<li>Lands: <code>skill: Renaming a validation file</code></li>
+<li><strong>L994-L996.</strong> Run <code>compare</code> again before <code>explain</code> or <code>sort</code>: scratch tables
+  saved before the rename carry the old name and label, and their label mismatch
+  reads like SQL drift.</li>
+<li>Lands: <code>skill: Renaming a validation file</code></li>
+<li><code>validate</code> takes this over</li>
+<li><strong>L996-L997.</strong> That production <code>compare</code> and <code>sort</code> also write the key's
+  verdict file: commit it.</li>
+<li>Lands: <code>skill: Renaming a validation file</code></li>
+</ul>
+<h2 id="gotchas-lines-999-to-1014">Gotchas (lines 999 to 1014)</h2>
+<ul>
+<li><strong>L1003-L1005.</strong> Confirm an assumption about which rows a dashboard holds
+  ("one source system", "one region") in the data, not by reading SQL: a source
+  can carry rows its code never names.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L1006-L1007.</strong> A Cube member's <code>description:</code> can drift from its data: check
+  the claim before quoting it.</li>
+<li>Lands: <code>skill: Step 6 Explain causes</code></li>
+<li><strong>L1008-L1009, L239-L240.</strong> Do not start a <code>compare</code> between 8 pm and midnight
+  ET on a Saturday: the week a <code>days_from_week_end</code> filter reads can shift if
+  Tableau Server's clock is not Eastern.</li>
+<li>Lands: <code>skill: Step 5 Validate</code></li>
+<li>Lands: <code>code: config.py::WEEK_END_KEY</code>, to write (the why)</li>
+<li><strong>L1010-L1014.</strong> A <code>% of Total</code> on a distinct count (<code>COUNTD</code>) divides by
+  <code>TOTAL(COUNTD(...))</code>, which Tableau recomputes over the partition, so a sheet
+  query that divides by <code>sum(n) over (...)</code> counts an entity at 2 marks twice:
+  divide by <code>count(distinct ...) over (...)</code> instead.</li>
+<li>Lands: <code>skill: Step 3 Write the comparison</code></li>
+<li>Lands: <code>guide: new: Writing a sheet query</code>, to write</li>
+</ul>
+<h2 id="results-lines-1016-to-1029">Results (lines 1016 to 1029)</h2>
+<ul>
+<li><strong>L1018-L1021.</strong> A measure reads "validated" only when every cell passes and
+  nothing is open; otherwise "differs", with its open items; a measure of a
+  comparison not compared yet reads "not compared yet".</li>
+<li>Lands: <code>skill: Reporting a result</code></li>
+<li>Lands: <code>guide: What a validation checks</code>, already there</li>
+<li><strong>L1022-L1024.</strong> <code>scope</code> filters Cube's measure query, not only its rows: a
+  scoped comparison checks a narrower number than an unscoped query returns, so
+  say so when reporting a scoped measure.</li>
+<li>Lands: <code>skill: Reporting a result</code></li>
+<li>Lands: <code>guide: What a validation checks</code>, already there</li>
+<li><strong>L1025-L1027.</strong> A cut no rebuild check's export covered (a parameter cut, or
+  one added since the check) is evaluated by the matched sheet query and listed
+  under "Cuts to check in the browser".</li>
+<li>Lands: <code>code: rebuild.py::rebuild_sheet</code>, already there (comment on <code>cuts</code>)</li>
+<li>Lands: <code>code: tableau.py::split_cuts</code>, already there</li>
+<li>Lands: <code>guide: What a validation checks</code>, already there</li>
+<li><strong>L1028-L1029.</strong> Sources read as they are now (Google Sheets externals) are
+  named in the result; carry that caveat into the owner review issue.</li>
+<li>Lands: <code>skill: Reporting a result</code></li>
+<li>Lands: <code>code: timetravel.py</code> (module docstring), already there (external
+    tables read live)</li>
+<li>Lands: <code>guide: What a validation checks</code>, already there</li>
+</ul>
+<h2 id="lines-that-carry-no-rule">Lines that carry no rule</h2>
+<ul>
+<li>L1-L8: front matter (name and trigger description; the runbook keeps it,
+  rewritten for the new sections)</li>
+<li>L9-L11: blank, title, blank</li>
+<li>L17, L35, L37, L63, L65, L73, L98, L103, L122, L129, L140, L142, L166, L187,
+  L195, L273, L278, L300, L309, L364, L380, L395, L411, L444, L455, L469, L495,
+  L520, L564, L577, L608, L619, L628, L636, L657, L709, L715, L728, L733, L772,
+  L791, L796, L865, L979, L981, L984, L998, L1000, L1002, L1015, L1017: blank
+  lines</li>
+<li>L36, L64, L141, L980, L999, L1016: section headings</li>
+<li>L716: lead-in line "7. The calls:"</li>
+<li>L1001: lead-in line "What <code>read-sheet</code> cannot check:" (see "Looks wrong or
+  stale")</li>
+</ul>
+<h2 id="could-not-place">Could not place</h2>
+<p>None.</p>
+<h2 id="looks-wrong-or-stale">Looks wrong or stale</h2>
+<ul>
+<li><strong>L173-L174.</strong> The skill says <code>read-sheet</code> "refuses a text measure".
+  <code>read_sheet.py::text_measure</code> returns a blocking line that <code>read-sheet</code> prints
+  under "Before rebuild-sheet"; nothing raises. Only <code>rebuild-sheet</code> refuses
+  (<code>tableau.py::TEXT_MEASURE</code>, raised in <code>rebuild.py</code>). The wording should say
+  <code>read-sheet</code> lists it as a blocker.</li>
+<li><strong>L384-L385.</strong> The skill names the scratch table
+  <code>&lt;key&gt;__&lt;stamp&gt;__&lt;comparison&gt;</code>. <code>saved.py::table_id</code> lowercases the name,
+  replaces every character outside <code>[a-z0-9_]</code> with <code>_</code>, and appends
+  <code>_&lt;first 8 hex digits of sha256(comparison id)&gt;</code>. The label is right
+  (<code>validation_file</code>).</li>
+<li><strong>L337-L338.</strong> The skill says both skip reasons tell you to "read the model
+  fewer times in one query". The <code>queryTooLarge</code> text in <code>bq.py::_PERMANENT</code>
+  says only "the SQL passes BigQuery's 1024K-character query limit; comparing it
+  again will not help". Only the <code>resourcesExceeded</code> text mentions "a model read
+  too many times".</li>
+<li><strong>L877-L879.</strong> The skill calls the open items' file
+  <code>reviews/&lt;key&gt;-still-with-analyst.md</code>. <code>review.py::still_file</code> names it after
+  the questions JSON, so it is <code>&lt;dashboard&gt;-</code> or <code>&lt;domain&gt;-</code> when the review
+  spans several files (L33-L34 says this correctly).</li>
+<li><strong>L258-L259.</strong> The skill says the <code>asana_dashboard</code> gid has 16 digits.
+  <code>config.py::_asana_gid</code> checks only that it is all digits, so the skill's
+  length is a description, not a check.</li>
+<li><strong>L18-L26 against code docstrings.</strong> The skill names files for the dashboard
+  key. 3 code texts still say <code>&lt;view&gt;</code>: the <code>config.py</code> module docstring
+  (<code>src/cube/validation/&lt;view&gt;.yml</code>), the <code>cli.py</code> positional help
+  (<code>the validation file, src/cube/validation/&lt;view&gt;.yml</code>), and the <code>explain.py</code>
+  module docstring (<code>explanations/&lt;view&gt;/&lt;comparison&gt;__&lt;bucket&gt;.sql</code>;
+  <code>explain.py::explanations_dir</code> correctly says key). These are stale in the
+  code, not in the skill.</li>
+<li><strong>L1001.</strong> The heading "What <code>read-sheet</code> cannot check:" covers 4 items, and 2
+  of them (the Saturday <code>compare</code> window and the <code>COUNTD</code> sheet query) are not
+  about <code>read-sheet</code>. This is not a code disagreement. The runbook should drop
+  the heading, and this ledger spreads the items to their own sections.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

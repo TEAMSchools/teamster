@@ -1,0 +1,2677 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Cube validation: validate command and thinner skill Implementation Plan - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cube-validation-validate-command-and-thinner-skill-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Cube validation: validate command and thinner skill Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deviations-from-the-spec-decided-here" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deviations from the spec, decided here
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Deviations from the spec, decided here">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-move-the-compare-and-sort-bodies-out-of-_dispatch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: Move the compare and sort bodies out of _dispatch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-a-full-sort-records-a-digest-of-its-inputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: A full sort records a digest of its inputs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-the-re-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: The re-key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-the-validate-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: The validate command
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-the-deployed-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: The deployed check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-6-code-comments-and-docstrings-from-the-ledger" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 6: Code comments and docstrings from the ledger
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-7-the-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 7: The guide
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-8-the-runbook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 8: The runbook
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-9-the-hand-off-and-the-other-text-that-names-the-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 9: The hand-off and the other text that names the loop
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-10-ledger-review" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 10: Ledger review
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-11-finish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 11: Finish
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/plans/2026-12-11-cube-validation-validate-command.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="cube-validation-validate-command-and-thinner-skill-implementation-plan">Cube validation: <code>validate</code> command and thinner skill Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use
+superpowers:subagent-driven-development (recommended) or
+superpowers:executing-plans to implement this plan task-by-task. Steps use
+checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> One <code>validate &lt;file&gt; --local-main</code> command that re-keys formula
+fingerprints, compares, applies decisions, sorts and reports whether Cube Cloud
+serves the validated model; and <code>cube-validation/SKILL.md</code> cut to a runbook with
+no rule lost.</p>
+<p><strong>Architecture:</strong> New module <code>scripts/cube_validation/validate.py</code> holds the
+rules (re-key, sort skip, deployed check) as pure-ish functions. <code>cli.py</code> gets a
+<code>validate</code> subcommand that runs the steps in 1 Cube session by calling the
+compare and sort bodies, which move out of <code>_dispatch</code> into functions that take
+an open session. <code>sort.py</code> records a digest of a full sort's inputs. The docs
+move follows the rule ledger.</p>
+<p><strong>Tech Stack:</strong> Python 3 (<code>uv run</code>), pytest with the fakes in
+<code>tests/scripts/cube_validation/test_cli.py</code>, MkDocs, trunk.</p>
+<p><strong>Spec:</strong>
+<code>docs/superpowers/specs/2026-12-10-cube-validation-validate-command-design.md</code>
+and its ledger
+<code>docs/superpowers/specs/2026-12-10-cube-validation-validate-command-rule-ledger.md</code>.</p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>Worktree:
+  <code>/workspaces/teamster/.claude/worktrees/cristinabaldor/feat/claude-cube-validation-validate-command</code>.
+  Every command runs there; <code>git -C &lt;worktree&gt;</code>; <code>uv run</code>, never bare <code>python</code>.</li>
+<li>Suite: <code>uv run --with duckdb pytest tests/scripts/cube_validation -q</code>.</li>
+<li>One test per rule, against the function that holds it. No cli-level copy of a
+  rule's test. The conductor's ordering rules live only in <code>cli._validate</code>, so
+  their tests go through <code>cli.main(["validate", ...])</code> with the <code>fakes</code> fixture,
+  and that is their only copy.</li>
+<li>Do not edit <code>scripts/cube_validation/verdicts.py</code>, the
+  <code>cube-validation-answers</code> skill, <code>src/cube/validation/ddi_suite.yml</code> or
+  anything under <code>src/cube/validation/{explanations,reviews,verdicts}/</code>.</li>
+<li>No live BigQuery, Cube Cloud or Tableau call. Tests use fakes only.</li>
+<li>Comments and docstrings follow <code>.claude/rules/comments.md</code>. Skill and guide
+  edits follow <code>.claude/rules/claude-md-editing.md</code>. Open <code>.claude/</code> files and
+  <code>CLAUDE.md</code> files with the Read tool.</li>
+<li>Stage files by name (<code>git add &lt;paths&gt;</code>), never <code>-A</code>/<code>-u</code>/<code>.</code>. Commit messages
+  end with <code>Co-Authored-By: Claude Opus 5.5 &lt;noreply@anthropic.com&gt;</code> and carry
+  <code>Refs #6716</code>.</li>
+<li>The #6704 checks stay: <code>verdicts.not_production</code>, <code>sorted_elsewhere</code>,
+  <code>formula_checked_elsewhere</code>, and the <code>same_tree</code> refusal in <code>cli</code>.</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<ul>
+<li>A <code>validate</code> run where nothing is stale and nothing changed: expect no
+  BigQuery comparison query, no sort, and exit 0. (Task 4 test
+  <code>test_validate_skips_the_sort_when_nothing_changed</code>.)</li>
+<li>A re-key on a file whose formula decision sits beside comments and other
+  decisions: expect only that decision's <code>measure</code> line to change in meaning,
+  every other decision and the file's top-level keys untouched. (Task 3 test
+  <code>test_apply_rekeys_changes_only_the_measure</code>.)</li>
+<li><code>validate</code> without <code>--local-main</code> and with <code>CUBE_REST_URL</code> unset: expect the
+  same refusal <code>compare</code> gives today, before anything runs. (Task 4 test
+  <code>test_validate_without_a_cube_refuses_before_comparing</code>.)</li>
+<li>Cube Cloud unreachable during the deployed check: expect exit 0, verdicts
+  written, and a "Cube Cloud not checked" line. (Task 5 test
+  <code>test_deployed_check_never_fails_the_command</code>.)</li>
+<li>A comparison whose Cube SQL changed since its result: expect no re-key, a
+  compare of it, and its formula decision reading re-confirm. (Task 3 test
+  <code>test_find_rekeys_skips_a_comparison_that_is_not_current</code>.)</li>
+</ul>
+<h2 id="deviations-from-the-spec-decided-here">Deviations from the spec, decided here</h2>
+<ul>
+<li>The sequencing lives in <code>cli._validate</code>, not <code>validate.py</code>: it needs the
+  session, warehouse and Tableau factories the test fakes replace in <code>cli</code>, and
+  <code>validate.py</code> importing <code>cli</code> would be a cycle. The rule functions live in
+  <code>validate.py</code> as the spec says.</li>
+<li>The re-key's staleness check expands SQL as of now, which reads view history
+  from BigQuery (cached locally) and the school list, as <code>compare</code>'s staleness
+  check does today. "No BigQuery query" in the spec's sort-skip section means no
+  billed comparison query; the PR body says so.</li>
+<li>The sort is skipped only when <code>compare</code> returned None (it composed nothing) as
+  well as when the digest matches: a <code>compare</code> that composed a run marks
+  verdicts stale, and only a sort clears that.</li>
+<li>The second re-key pass runs only when <code>compare</code> returned a run.</li>
+</ul>
+<hr />
+<h3 id="task-1-move-the-compare-and-sort-bodies-out-of-_dispatch">Task 1: Move the compare and sort bodies out of <code>_dispatch</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/cli.py</code> (the <code>compare</code> and <code>sort</code> branches of
+  <code>_dispatch</code>)</li>
+<li>Test: existing <code>tests/scripts/cube_validation/test_cli.py</code> (no new test)</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces:</li>
+<li><code>_compare_in(args: argparse.Namespace, cfg: ViewConfig, own: ViewConfig, session: tuple[Cube, str, dict | None], known: dict[Path, str]) -&gt; RunResult | None</code>:
+    runs <code>compare.compare</code> inside <code>tableau_session()</code> and <code>_warehouse(args)</code>,
+    then the verdict branch exactly as today (<code>from_production</code> /
+    <code>not_production</code> / <code>mark_compared</code>). Returns the run.</li>
+<li><code>_sort_in(args: argparse.Namespace, cfg: ViewConfig, own: ViewConfig, session: tuple[Cube, str, dict | None], *, trace: bool, comparisons: list[str] | None, manifest: Path, trace_max_minutes: float, explanations: bool) -&gt; None</code>:
+    <code>sort.sort_run(...)</code> then <code>verdicts.write(...)</code> exactly as today.</li>
+<li>
+<p><code>_sort_check(cfg: ViewConfig, own: ViewConfig) -&gt; Callable[[str | None], None]</code>:
+    the <code>same_tree</code> refusal, built before the session as today.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Refactor.</strong> The <code>compare</code> branch becomes
+      <code>with _cube_session(args, known) as session: run = _compare_in(...)</code>, the
+      <code>sort</code> branch
+      <code>with _cube_session(args, known, _sort_check(cfg, own)) as session: _sort_in(...)</code>.
+      No behavior change; docstrings move with the code.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run the suite.</strong> Expected: same pass count as before the change
+      (record it first with <code>-q | tail -n 3</code>).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Commit</strong>
+      <code>refactor(cube-validation): run compare and sort inside a given Cube session</code>.</li>
+</ul>
+<h3 id="task-2-a-full-sort-records-a-digest-of-its-inputs">Task 2: A full sort records a digest of its inputs</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/sort.py</code> (<code>sort_run</code>, new <code>inputs_digest</code>)</li>
+<li>Test: <code>tests/scripts/cube_validation/test_sort.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces:</li>
+<li><code>INPUTS_KEY = "inputs"</code> in <code>sort.py</code>.</li>
+<li><code>inputs_digest(run: RunResult, explanations: Path | None, sorted_on: dict | None) -&gt; str</code>:
+    sha256 hex of JSON over <code>run.moments</code> (as JSON), <code>run.entries</code>,
+    <code>run.fingerprints</code>, <code>run.missing</code>, <code>run.skipped</code>, every
+    <code>explanations/*__*.sql</code> file as <code>[name, text]</code> sorted by name (empty list
+    when the folder is None or absent), <code>sorted_on</code>, <code>formula.CHECK_VERSION</code> and
+    <code>POSTED_VERSION</code>. It leaves out <code>run.measure_fingerprints</code> and the decisions
+    on purpose: a re-key or a decision changes no input of the sort.</li>
+<li>
+<p><code>sort_run</code> writes <code>INPUTS_KEY</code> into <code>sort.json</code> only when <code>complete</code>
+    (explanations ran and no <code>--comparison</code>); a trace does not matter.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests</strong> in <code>test_sort.py</code>:</p>
+</li>
+<li><code>test_inputs_digest_changes_with_an_explanation_file</code> (write a
+    <code>c1__cube_only.sql</code> file, digest, edit it, digest again: differ).</li>
+<li><code>test_inputs_digest_ignores_measure_fingerprints</code> (2 runs differing only in
+    <code>measure_fingerprints</code>: equal).</li>
+<li><code>test_inputs_digest_changes_with_the_cube</code> (<code>sorted_on</code> tree <code>a</code> vs <code>b</code>).</li>
+<li><code>test_a_narrowed_sort_writes_no_inputs_key</code> and
+    <code>test_a_full_sort_writes_the_inputs_key</code>: <code>sort_run</code> is exercised end to end
+    only through <code>cli.main(["sort", ...])</code> with the <code>fakes</code> fixture in
+    <code>test_cli.py</code>; put these 2 there, beside the other sort tests (they are the
+    rule's only copy).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run</strong>
+      <code>uv run --with duckdb pytest tests/scripts/cube_validation/test_sort.py -q -k inputs</code>.
+      Expected: FAIL (<code>inputs_digest</code> not defined).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement</strong> <code>inputs_digest</code> and the write in <code>sort_run</code>; add the
+      key's comment beside the other <code>sort.json</code> keys.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run</strong> the suite. Expected: all pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>
+      <code>feat(cube-validation): record a full sort's inputs digest</code>.</li>
+</ul>
+<h3 id="task-3-the-re-key">Task 3: The re-key</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>scripts/cube_validation/validate.py</code></li>
+<li>Modify: <code>scripts/cube_validation/latest.py</code> (new <code>set_measure</code>),
+  <code>scripts/cube_validation/results.py</code> (new <code>set_run_measures</code>,
+  <code>saved_decisions_fingerprint</code>)</li>
+<li>Test: <code>tests/scripts/cube_validation/test_validate.py</code>,
+  <code>tests/scripts/cube_validation/test_pipeline_slices.py</code> (1 pin test)</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces, in <code>validate.py</code>:</li>
+<li><code>@dataclass(frozen=True) class Rekey: comparison: str; old: str; new: str; decisions: tuple[str, ...]</code></li>
+<li><code>find_rekeys(cfg: ViewConfig, results: dict[str, latest.Latest], today: dict[str, str], stale: dict[str, str]) -&gt; list[Rekey]</code>:
+    pure. For each confirmed comparison with a result, not in <code>stale</code>, whose
+    <code>today[id]</code> is non-empty and differs from
+    <code>result.data.get("measures", {}).get(id, "")</code>. <code>decisions</code> are the ids of
+    formula decisions on that comparison with a <code>kinds</code> fingerprint whose
+    <code>measure</code> equals the saved value; none when the saved value is empty.</li>
+<li><code>today_measures(cfg: ViewConfig, comparisons: list[Comparison], *, cube: Cube, wh: Warehouse, schools: set[str]) -&gt; dict[str, str]</code>:
+    <code>pipeline.measure_fingerprint(cfg, c, Expand(cfg, cube, schools, wh))</code> per
+    comparison; a comparison whose compile raises <code>pipeline.SQL_ERRORS</code> is left
+    out.</li>
+<li><code>apply_rekeys(path: Path, cfg: ViewConfig, rekeys: list[Rekey], *, results_dir: Path, run_json: Path) -&gt; None</code>:
+    writes in this order: every decision's <code>fingerprints.measure</code> in the
+    validation file (all or none: on any failure restore the file's original
+    text with <code>config.replace_text</code>), then <code>latest.set_measure</code> per rekey, then
+    <code>results.set_run_measures(run_json, {id: new})</code>. Decisions are read raw with
+    <code>yaml.safe_load</code> and written with <code>config.write_decision</code>.</li>
+<li><code>rekey_lines(rekeys: list[Rekey], path: Path) -&gt; list[str]</code>: 1 line per
+    comparison naming it and its decision ids, then 1 line saying to commit
+    <code>&lt;path&gt;</code> as a validation-file change. Empty list for no rekeys.</li>
+<li>Produces, in <code>latest.py</code>:
+  <code>set_measure(results: Path, comparison_id: str, value: str) -&gt; bool</code> (writes
+  <code>data["measures"][comparison_id]</code>; False when the result file is missing or
+  unreadable, as <code>add_formula_check</code> treats them).</li>
+<li>
+<p>Produces, in <code>results.py</code>:
+  <code>set_run_measures(run_json: Path, values: dict[str, str]) -&gt; None</code> (updates
+  the JSON's <code>measure_fingerprints</code> in place) and
+  <code>saved_decisions_fingerprint(cfg: ViewConfig, cache_root: Path) -&gt; str</code> (the
+  latest <code>run.json</code>'s <code>decisions_fingerprint</code>, "" when none).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests</strong> in <code>test_validate.py</code> (build
+      <code>ViewConfig</code>/<code>Latest</code> objects directly; load a small YAML through
+      <code>config.load_view_config</code> for the write tests):</p>
+</li>
+<li><code>test_find_rekeys_rekeys_a_current_comparison_whose_reading_changed</code>: saved
+    <code>m-old</code>, today <code>m-new</code>, not stale, 1 formula decision with <code>kinds</code> and
+    <code>measure: m-old</code> → <code>[Rekey("c1", "m-old", "m-new", ("f1",))]</code>.</li>
+<li><code>test_find_rekeys_skips_a_comparison_that_is_not_current</code>: same,
+    <code>stale={"c1": "Cube's SQL changed"}</code> → <code>[]</code>.</li>
+<li><code>test_find_rekeys_leaves_a_decision_on_another_measure</code>: decision
+    <code>measure: m-other</code> → rekey with <code>decisions=()</code>.</li>
+<li><code>test_find_rekeys_fills_a_result_with_no_measure</code>: saved missing → rekey
+    with <code>old=""</code>, <code>decisions=()</code>.</li>
+<li><code>test_find_rekeys_skips_old_rule_and_cause_decisions</code>: a formula decision
+    with no <code>kinds</code>, and a cause decision, are never listed.</li>
+<li><code>test_apply_rekeys_changes_only_the_measure</code>: after the call, reloading the
+    file gives the decision <code>measure: m-new</code>, and every other key of every
+    decision (call, reason, task, answer, kinds, sheet) and every other decision
+    equal before and after; the latest result and <code>run.json</code> hold <code>m-new</code>.</li>
+<li><code>test_apply_rekeys_writes_no_result_when_the_file_write_fails</code> (monkeypatch
+    <code>config.write_decision</code> to raise on the second decision: the file text
+    equals the original and the result file is unchanged).</li>
+<li><code>test_a_failed_result_write_is_repaired_by_the_next_find</code>: file re-keyed,
+    result still <code>m-old</code> → <code>find_rekeys</code> returns a rekey with <code>decisions=()</code> and
+    <code>new="m-new"</code>, so the result is refreshed.</li>
+<li>In <code>test_pipeline_slices.py</code>:
+    <code>test_measure_and_cube_fingerprints_read_one_compiled_query</code>: with a
+    recording fake Cube, <code>expanded_fingerprints</code> and <code>measure_fingerprint</code> for
+    one comparison (with cuts) compile the same query dict
+    (<code>cell_query(view, comparison, {})</code>).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run</strong>
+      <code>uv run --with duckdb pytest tests/scripts/cube_validation/test_validate.py tests/scripts/cube_validation/test_pipeline_slices.py -q</code>.
+      Expected: FAIL on import of <code>validate</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement</strong> the functions above. Module docstring: the re-key
+      rule and its 2 limits (from the spec's <em>The re-key</em>), per
+      <code>.claude/rules/comments.md</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run</strong> the suite. Expected: all pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>
+      <code>feat(cube-validation): re-key formula fingerprints when only the reading changed</code>.</li>
+</ul>
+<h3 id="task-4-the-validate-command">Task 4: The <code>validate</code> command</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/cli.py</code> (parser, <code>_dispatch</code>, new
+  <code>_validate</code>, module docstring's command list),
+  <code>scripts/cube_validation/validate.py</code> (new <code>should_sort</code>, <code>rekey_step</code>)</li>
+<li>Test: <code>tests/scripts/cube_validation/test_validate_command.py</code> (imports
+  <code>fakes</code>, <code>_file</code>, <code>YML</code> and helpers from <code>.test_cli</code>)</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: Task 1's <code>_compare_in</code>, <code>_sort_in</code>, <code>_sort_check</code>; Task 2's
+  <code>sort.inputs_digest</code>, <code>sort.INPUTS_KEY</code>; Task 3's functions.</li>
+<li>Produces:</li>
+<li><code>validate.should_sort(cfg: ViewConfig, run: RunResult, run_json: Path, *, base: Path, explanations: Path, sorted_on: dict) -&gt; bool</code>:
+    False only when <code>sort.checked_sort(run, run_json, cfg.decisions, base)</code>
+    passes and the saved <code>sort.json</code>'s <code>INPUTS_KEY</code> equals
+    <code>inputs_digest(run, explanations, sorted_on)</code>. A <code>pipeline.Refusal</code> from the
+    check means True.</li>
+<li><code>validate.rekey_step(path: Path, cfg: ViewConfig, own: ViewConfig, *, cube: Cube, wh: Warehouse, cache_root: Path, now: datetime) -&gt; list[Rekey]</code>:
+    when <code>verdicts.from_production(cfg, own)</code> is False prints 1 line and returns
+    <code>[]</code>; otherwise reads <code>latest.read_all</code>, runs <code>results.stale_comparisons</code>
+    and <code>today_measures</code> on the confirmed comparisons with a result,
+    <code>find_rekeys</code>, <code>apply_rekeys</code> (needs the latest <code>run.json</code>; with none, it
+    writes nothing and returns <code>[]</code>), prints <code>rekey_lines</code>, returns the rekeys.
+    Runs inside <code>wh.budget(args.max_usd)</code>.</li>
+<li><code>cli._validate(args, cfg, own, known) -&gt; int</code>: in 1
+    <code>_cube_session(args, known)</code>:<ol>
+<li>heading <code>== Re-key ==</code>, <code>rekey_step</code>;</li>
+<li>heading <code>== Compare ==</code>, <code>run = _compare_in(...)</code> (a refusal ends the
+   command with exit 1 and <code>refused at compare: &lt;why&gt;</code> on stderr);</li>
+<li>when <code>run</code> is not None: <code>rekey_step</code> again;</li>
+<li>heading <code>== Decisions ==</code> and <code>_reapply(cfg, path, known=known)</code> when
+   <code>results.saved_decisions_fingerprint(cfg, root) != decisions.decisions_fingerprint(cfg.decisions)</code>
+   (reload <code>cfg</code> from the file first: steps 1 and 3 may have rewritten it);</li>
+<li>heading <code>== Sort ==</code>: <code>_sort_check(cfg, own)(served tree)</code> then
+   <code>_sort_in(..., trace=False, comparisons=None, explanations=True)</code> when
+   <code>run is not None</code> or <code>should_sort(...)</code>; otherwise print
+   <code>Nothing to sort: the saved sort read the same run, explanations and Cube; run \</code>sort`
+   to force one.`;</li>
+<li>heading <code>== Cube Cloud ==</code>: Task 5's step (until Task 5, nothing). Each
+   step's refusal is printed as <code>refused at &lt;step&gt;: &lt;why&gt;</code> and returns 1.</li>
+</ol>
+</li>
+<li>
+<p>Parser: <code>validate</code> takes the validation file, <code>fact_dataset</code>, <code>--moment</code>,
+    <code>--resume</code>/<code>--restart</code>, <code>--comparison</code> (dest <code>only</code>)/<code>--all</code> (dest <code>every</code>),
+    <code>email</code>, <code>local_main_flag</code>, <code>max_usd</code>, exactly as <code>compare</code> defines them.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests</strong> in <code>test_validate_command.py</code>:</p>
+</li>
+<li><code>test_validate_compares_then_sorts_on_one_cube</code> (fresh file: exit 0, a
+    <code>run.json</code> and a <code>sort.json</code> beside it, and the fake Cube's <code>meta</code> was asked
+    by the sort after the compare's compiles; <code>make_cube</code> called once).</li>
+<li><code>test_validate_skips_the_sort_when_nothing_changed</code> (run <code>validate</code> twice;
+    the second prints <code>Nothing to sort</code> and runs no BigQuery query whose SQL
+    contains <code>-- outer</code>).</li>
+<li><code>test_validate_sorts_after_an_explanation_changed</code> (between 2 runs, write a
+    file under the explanations folder: the second sorts).</li>
+<li><code>test_validate_applies_changed_decisions_before_sorting</code> (between 2 runs,
+    hand-add a <code>deliberate</code> decision: the second exits 0, prints the
+    <code>Re-applied decisions</code> line, and does not refuse with <code>reapply it</code>).</li>
+<li><code>test_validate_stops_before_the_sort_when_compare_refuses</code> (every comparison
+    skipped, e.g. a member the fake Cube dropped: exit 1, stderr
+    <code>refused at compare</code>, no <code>sort.json</code>).</li>
+<li><code>test_validate_without_a_cube_refuses_before_comparing</code>
+    (<code>monkeypatch.delenv("CUBE_REST_URL")</code>: exit 1, no BigQuery query ran).</li>
+<li><code>test_validate_rekeys_before_comparing</code>: compare once, write a formula
+    decision with <code>kinds</code> and the saved measure, then change how the measure is
+    read (monkeypatch <code>pipeline.measure_fingerprint</code> to return a new value):
+    <code>validate</code> exits 0, the file's decision holds the new value, and <code>sort.json</code>
+    lists no re-confirm for it.</li>
+<li><code>test_should_sort_is_true_for_a_narrowed_saved_sort</code> (call
+    <code>validate.should_sort</code> on a <code>sort.json</code> without <code>INPUTS_KEY</code>).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run</strong> the new file. Expected: FAIL (<code>validate</code> is no command).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement</strong> <code>should_sort</code>, <code>rekey_step</code>, <code>_validate</code>, the
+      parser, the dispatch branch, and the module docstring line.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run</strong> the suite. Expected: all pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong> <code>feat(cube-validation): add the validate command</code>.</li>
+</ul>
+<h3 id="task-5-the-deployed-check">Task 5: The deployed check</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/validate.py</code>,
+  <code>scripts/cube_validation/cli.py</code> (<code>_validate</code> step 6)</li>
+<li>Test: <code>tests/scripts/cube_validation/test_validate.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces, in <code>validate.py</code>:</li>
+<li><code>DEPLOYED_FILE = "deployed.json"</code></li>
+<li><code>@dataclass(frozen=True) class Deployed: cube_host: str; tree: str; same: tuple[str, ...]; differs: tuple[str, ...]; cannot_compile: tuple[tuple[str, str], ...]</code></li>
+<li><code>deployed_check(cfg: ViewConfig, comparisons: list[Comparison], *, local: Cube, cloud: Cube, schools: set[str], cloud_host: str, tree: str) -&gt; Deployed</code>:
+    per comparison compiles <code>cell_query(cfg.view, c, {})</code> and, with <code>rows</code>,
+    <code>row_query(cfg.view, c)</code> through <code>pipeline._cube_sql</code> (no expansion, no
+    BigQuery) on both Cubes, and compares
+    <code>decisions.sql_fingerprint(cube_client.sort_school_filters(sql))</code>. A
+    <code>CubeError</code>, <code>CubeRefusal</code> or <code>pipeline.Refusal</code> on the cloud side is
+    <code>cannot_compile</code> with <code>str(exc)</code>; on the local side the comparison is left
+    out.</li>
+<li><code>deployed_lines(d: Deployed) -&gt; list[str]</code>: 1 summary line naming the host
+    (<code>Cube Cloud (&lt;host&gt;) compiles N of M comparisons the same.</code>), then 1 line
+    per differing and per uncompilable comparison.</li>
+<li><code>write_deployed(run_json: Path, d: Deployed) -&gt; None</code>: JSON beside
+    <code>run.json</code>: host, tree, and ids only (reasons are not written).</li>
+<li>
+<p><code>deployed_step(...)</code> in <code>cli._validate</code>: runs only when <code>args.local_main</code>,
+    <code>verdicts.from_production(cfg, own)</code>, <code>CUBE_REST_URL</code> and <code>CUBE_API_SECRET</code>
+    are set, and <code>_cube_host() == verdicts.PRODUCTION_CUBE_HOST</code>; otherwise
+    prints <code>Cube Cloud not checked: &lt;why&gt;</code> (without <code>--local-main</code>:
+    <code>Cube Cloud was queried directly; main's model was not checked.</code>).
+    Comparisons: the confirmed ones in the run, not in <code>run.missing</code>, not
+    skipped. Any exception (catch <code>Exception</code>) prints
+    <code>Cube Cloud not checked: &lt;type&gt;: &lt;message&gt;</code> and the command still exits 0.
+    <code>schools</code> from <code>network_schools(wh)</code> (1 small query, as <code>compare</code> runs).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests</strong> in <code>test_validate.py</code> (2 fake Cubes;
+      reuse <code>FakeCube</code> from <code>.test_cli</code>):</p>
+</li>
+<li><code>test_deployed_check_finds_the_same_sql</code>.</li>
+<li><code>test_deployed_check_lists_a_comparison_compiled_differently</code> (cloud fake
+    with a different <code>exprs</code> for the measure).</li>
+<li><code>test_deployed_check_lists_a_member_cloud_cannot_compile</code> (cloud fake
+    <code>dropped={...}</code>: <code>cannot_compile</code> holds the id and Cube's reason).</li>
+<li><code>test_deployed_file_holds_ids_only</code> (no reason text, no SQL in the JSON).</li>
+<li>In <code>test_validate_command.py</code>: <code>test_deployed_check_never_fails_the_command</code>
+    (<code>--local-main</code> path is replaced by monkeypatching <code>cli._local_main_session</code>
+    to yield the fake Cube with a <code>{commit, tree}</code> source; cloud fake raises
+    <code>CubeError</code> on every compile: exit 0, stdout <code>Cube Cloud not checked</code> or the
+    cannot-compile lines, verdicts file written as before), and
+    <code>test_deployed_check_is_skipped_without_local_main</code> (stdout names it).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run</strong> them. Expected: FAIL.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement.</strong></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run</strong> the suite. Expected: all pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>
+      <code>feat(cube-validation): report whether Cube Cloud serves the validated model</code>.</li>
+</ul>
+<h3 id="task-6-code-comments-and-docstrings-from-the-ledger">Task 6: Code comments and docstrings from the ledger</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>Modify: the <code>scripts/cube_validation/*.py</code> files named by ledger entries
+  marked <code>code: ..., to write</code> (25 entries, plus the 6 "already there" entries
+  that note a part still to write), and <code>config.py</code>'s field comments.</li>
+<li>
+<p>Test: the suite (docstrings change no behavior).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1:</strong> List them:
+      <code>rg -n "to write" docs/superpowers/specs/2026-12-10-cube-validation-validate-command-rule-ledger.md | rg "code:"</code>
+      plus <code>rg -n "still to write|part still" &lt;ledger&gt;</code>.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Write each at its landing, in the content test of
+      <code>.claude/rules/comments.md</code>: the constraint and the why, no counts, no
+      history, no issue numbers in a docstring a caller reads.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Fix the ledger's "Looks wrong or stale" items 5 and 6 where
+      they are docstrings (<code>config.py</code> module docstring and <code>_asana_gid</code>,
+      <code>cli.py</code> validation-file help, <code>explain.py</code> module docstring: say the
+      file's key, not <code>&lt;view&gt;</code>). Item 1 to 4 and 7 are fixed by Tasks 7 and 8 as
+      the text moves.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Run the suite. Expected: all pass.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>
+      <code>docs(cube-validation): move the skill's tool descriptions into docstrings</code>.</li>
+</ul>
+<h3 id="task-7-the-guide">Task 7: The guide</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>Modify: <code>docs/guides/cube-validation.md</code></li>
+<li>
+<p>Test: <code>uv run --group docs mkdocs build</code> (passes today; no new warning).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1:</strong> Write each ledger entry marked <code>guide: ..., to write</code>,
+      including the 3 new headings ("Which moment each side reads", "Explaining
+      a cluster", "Writing a sheet query").</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Add <code>validate</code> to "The steps" and "Running without Cube Cloud"
+      in place of "run <code>compare</code>, then <code>sort</code>"; keep <code>compare</code> and <code>sort</code> as the
+      narrow commands. Add the re-key (what it does and its 2 limits) under
+      "Decisions", and replace "Not checked: that Cube Cloud deployed the
+      validated commit" with what the deployed check reports and that it never
+      holds verdicts.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Correct the ledger's stale items 1 to 4 wherever the guide
+      states them.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Build the docs;
+      <code>trunk check --force --no-fix docs/guides/cube-validation.md &lt;/dev/null</code>
+      (binary <code>/workspaces/teamster/.trunk/tools/trunk</code>, cwd the worktree).
+      Expected: build passes, no lint finding but formatting.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>
+      <code>docs(cube-validation): carry the skill's rationale into the guide</code>.</li>
+</ul>
+<h3 id="task-8-the-runbook">Task 8: The runbook</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>
+<p>Modify: <code>.claude/skills/cube-validation/SKILL.md</code></p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1:</strong> Rewrite the skill in the spec's shape (<em>The runbook's shape</em>):
+      front matter unchanged; "Who owns what" (cube-builder vs cube-validation,
+      pointing at "2 checks: build check and validation" in
+      <code>docs/guides/cube-dashboard-build.md</code>); then every ledger entry marked
+      <code>skill:</code> under its section, merged where 2 rules say 1 thing about 1 step,
+      meaning kept; each <code>+ skill pointer</code> as 1 line "Read <code>&lt;file&gt;</code> <code>&lt;symbol&gt;</code>
+      before <code>&lt;step&gt;</code>". Step 5 is <code>validate &lt;file&gt; --local-main</code>, with <code>compare</code>
+      and <code>sort</code> named for their narrow uses. The runner recipe says a
+      <code>--local-main</code> run keeps <code>CUBE_REST_URL</code> set to get the deployed check.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Self-check against the ledger: for every entry with a <code>skill:</code>
+      landing, its rule is in the new file (script it: list the entry ids, and
+      note for each the new line that carries it, in the commit message body
+      only as a count).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong>
+      <code>trunk check --force --no-fix .claude/skills/cube-validation/SKILL.md &lt;/dev/null</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Commit</strong> <code>docs(cube-validation): cut the skill to a runbook</code>.</li>
+</ul>
+<h3 id="task-9-the-hand-off-and-the-other-text-that-names-the-loop">Task 9: The hand-off and the other text that names the loop</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>
+<p>Modify: <code>.claude/skills/cube-builder/SKILL.md</code>,
+  <code>docs/guides/cube-dashboard-build.md</code>, <code>scripts/CLAUDE.md</code> (the
+  <code>cube_validation/</code> row)</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1:</strong> <code>cube-builder</code>: a "Who owns what" opening matching the
+      runbook's; a last <em>Plan</em> step to start wave 1 with the <code>cube-validation</code>
+      runbook once the plan is approved and the wave issues are open; where it
+      runs the production check after a merge, <code>validate</code> in place of <code>compare</code>
+      and <code>sort</code>. <em>Close-out</em> step 4 stays.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> <code>cube-dashboard-build.md</code> (overview step 7, "2 checks", the
+      wave steps) and the <code>scripts/CLAUDE.md</code> row: <code>validate</code> where they say
+      <code>compare</code> and <code>sort</code>; add <code>validate</code> to the row's command list.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Search for other copies:
+      <code>rg -n "compare.{0,40}sort|sort after|then .sort" .claude docs/guides CLAUDE.md src/cube/CLAUDE.md scripts/CLAUDE.md</code>
+      and update each that tells the reader to run both.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Build the docs and lint the changed markdown.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>
+      <code>docs(cube): say where cube-builder hands off to cube-validation</code>.</li>
+</ul>
+<h3 id="task-10-ledger-review">Task 10: Ledger review</h3>
+<p><strong>Files:</strong> none unless the review finds gaps.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1:</strong> Dispatch a fresh reviewer (capable model) with the ledger, the
+      old skill (<code>git show 23c0fa7371:.claude/skills/cube-validation/SKILL.md</code>)
+      and the branch diff: every "to write" landing exists, every line that left
+      the skill has its landing, no rule's meaning changed.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Fix what it finds, in the commit of the file it touches (new
+      commit <code>docs(cube-validation): restore rules the ledger review found</code>).</li>
+</ul>
+<h3 id="task-11-finish">Task 11: Finish</h3>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1:</strong> <code>git fetch origin main &amp;&amp; git merge origin/main</code>; resolve any
+      conflict per the <code>resuming-a-branch</code> skill.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2:</strong> Suite; docs build; <code>trunk check --force --no-fix</code> over the
+      changed <code>.md</code>/<code>.yml</code> files (existing paths only).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3:</strong> Push; open the PR from <code>.github/pull_request_template.md</code> with
+      <code>Closes #6716</code>, the deviations above, and a "Needs the analyst's go" list:
+      the live test that Cube Cloud and a local server compile the same SQL
+      (compiles only), and 1 live <code>validate --local-main</code> run on a file the
+      analyst names.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4:</strong> Post 1 comment on #6716 with the side findings: the ledger's
+      stale items not fixed here, the 2 still-parked items, and anything found
+      during the build.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

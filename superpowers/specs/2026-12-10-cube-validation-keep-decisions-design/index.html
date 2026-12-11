@@ -1,0 +1,2667 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Cube validation decisions that hold through unchanged causes: design - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cube-validation-decisions-that-hold-through-unchanged-causes-design" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Cube validation decisions that hold through unchanged causes: design
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#intent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Intent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anti-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anti-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-a-decision-holds-today" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a decision holds today
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approaches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approaches
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Approaches">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cause-decisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cause decisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#formula-decisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Formula decisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cause-decisions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cause decisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#formula-decisions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Formula decisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#existing-formula-decisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Existing formula decisions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-a-decision-reads-re-confirm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a decision reads re-confirm
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-sort-shows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What sort shows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wording" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wording
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-and-done" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing and done
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#left-to-the-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Left to the builder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls-made-without-asking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calls made without asking
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-12-10-comparisons-that-are-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-12-10: comparisons that are off
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-12-10-where-the-measures-formula-is-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-12-10: where the measure's formula is read
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/specs/2026-12-10-cube-validation-keep-decisions-design.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="cube-validation-decisions-that-hold-through-unchanged-causes-design">Cube validation decisions that hold through unchanged causes: design</h1>
+<p>Issue: #6716, proposals 1 and 2. Proposals 3 (one <code>validate</code> command) and 4 (a
+thinner skill) come later, so the PR says <code>Refs #6716</code> and the issue stays open.</p>
+<h2 id="intent">Intent</h2>
+<p>Validating a dashboard again is slow even when nothing about its differences
+changed. A decision is tied to the exact compiled SQL of both sides, so a dbt
+refactor, a Cube model change or a <code>scope</code> edit sends it back to "re-confirm". A
+formula decision is also tied to its exact set of cells.</p>
+<p>On the DDI Suite revalidation, one <code>scope</code> edit forced 49 cause decisions to be
+deleted and decided again. All 49 were owner answers, which the validator cannot
+re-approve. 32 came back with the same comparison, side and words. The file went
+from 68 owner-answered decisions to 19, because a re-decided decision carries no
+<code>answer:</code>.</p>
+<p>The SQL tie guards against an approval quietly outliving the logic it approved.
+For a cause decision, the stored explanation already guards that: every <code>sort</code>
+runs it again, and an item whose rows it stops explaining returns to
+<code>investigate</code>. This design moves each decision onto the guard that fits it.</p>
+<h2 id="goals">Goals</h2>
+<ul>
+<li>A cause decision holds while its stored explanation still explains every row
+  filed under its cause. An upstream SQL change alone re-opens nothing.</li>
+<li>An owner's answer on a cause decision carries through the same way.</li>
+<li>A formula decision holds while the difference is of a kind it covered and
+  neither side's formula changed.</li>
+<li>One rule when a cause or formula decision reads re-confirm, whoever made the
+  call: the analyst approves the item again, and nothing is deleted by hand.</li>
+<li>The file says who made each call, for formula decisions as well as cause
+  decisions.</li>
+<li><code>sort</code> shows how each decided cause's row count and each formula item's cell
+  count moved since the previous sort.</li>
+<li>Every decision in an existing validation file loads without an edit.</li>
+</ul>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>The <code>validate</code> command and the thinner skill (proposals 3 and 4).</li>
+<li>Restoring the <code>answer:</code> keys the DDI revalidation already lost.</li>
+<li>Any change to <code>group</code>, <code>all_groups</code>, <code>missing_cut</code> or <code>missing_filter</code>
+  decisions.</li>
+<li>Any change to the provenance gates from #6704 (<code>verdicts.not_production</code>,
+  <code>sorted_elsewhere</code>, <code>formula_checked_elsewhere</code>). They decide which Cube may
+  vouch for a run, not which decisions hold.</li>
+</ul>
+<h2 id="anti-goals">Anti-goals</h2>
+<ul>
+<li>A decision that stands after its cause changed, with nothing on screen to show
+  it.</li>
+<li>A validator that rewrites committed decisions on its own. Only <code>decide</code>,
+  <code>record-answers</code> and a hand edit change the <code>decisions:</code> block.</li>
+<li>A count in anything committed or posted that is not already there today.</li>
+</ul>
+<h2 id="constraints">Constraints</h2>
+<ul>
+<li>1 validation file is on <code>main</code>: <code>src/cube/validation/ddi_suite.yml</code> (111
+  decisions: 61 cause, 19 of them owner-answered, 41 missing filter, 6 formula,
+  3 <code>all_groups</code>). The Literacy files are still on
+  <code>cristinabaldor/test/claude-lit-dashboard-validation</code> (2 files, 5 decisions
+  each, no formula decision). "Keeps loading" is tested against all 3.</li>
+<li><code>answer:</code> is allowed only on a cause decision. An owner's answer on a formula
+  decision rewrites its call and leaves no marker.</li>
+<li><code>decide</code> re-approves in place only a cause decision or a comparison decision.
+  For any other decision it refuses an id the file already has. The owner's
+  session also skips a question whose decision id an earlier answers comment
+  named, so a formula decision that is asked again needs a new id.</li>
+<li><code>decide</code>, <code>reapply</code>, <code>ask-owner</code> and <code>record-answers</code> run offline. Whatever a
+  decision is checked against must be in the saved run or the validation file.</li>
+<li>Exact counts may appear in the terminal and in <code>sort.json</code>. They never reach
+  <code>evidence_posted</code>, a review file, a decision or a verdict file.</li>
+</ul>
+<h2 id="how-a-decision-holds-today">How a decision holds today</h2>
+<ul>
+<li>A cause decision records <code>fingerprints: {cube, dashboard, explanation}</code>.
+  <code>decisions.cause_state</code> returns <code>sql</code> when either SQL fingerprint differs from
+  the run's, <code>explanation</code> when the explanation changed the cause's rows, and
+  <code>holds</code> otherwise. It has 3 callers: <code>decisions.apply</code>, <code>sort.mark_decided</code>
+  and <code>answers.approved_decisions</code>.</li>
+<li><code>answers.approved_decisions</code> re-approves a stale cause decision in place,
+  unless it has an <code>answer:</code>. Then it refuses: "delete it to ask again".</li>
+<li>A formula decision records <code>{cube, dashboard, formula_cells}</code> and, when the
+  formula check filed cells, <code>matched_only</code>. <code>decisions.apply</code> sends it to
+  re-confirm when either SQL fingerprint differs or the digest of its cells
+  does.</li>
+<li>A formula cell is 1 of 2 kinds. This doc names them for what the cell holds:</li>
+<li><code>all_rows_matched</code>: every row in the cell is on both sides, and the number
+    differs anyway. <code>sort</code> prints these as "differing cells hold no unmatched
+    row".</li>
+<li><code>not_all_rows_matched</code>: the cell also holds rows only one side has, and the
+    formula check found it still differs once those are left out. <code>sort</code> prints
+    these as "differing cells differ on matched rows".</li>
+</ul>
+<h2 id="approaches">Approaches</h2>
+<h3 id="cause-decisions">Cause decisions</h3>
+<p>One way fits: check the explanation fingerprint only.</p>
+<p>Rejected: keep the SQL fingerprints and have <code>sort</code> rewrite them whenever the
+explanation still explains every row. The result is the same, and the committed
+file changes on every run.</p>
+<h3 id="formula-decisions">Formula decisions</h3>
+<ul>
+<li><strong>A. Kinds plus <code>definitions:</code>.</strong> The decision records the kinds it covered
+  and a fingerprint of the comparison's <code>definitions:</code>. An edit to the Cube
+  measure or the workbook calc goes unseen unless someone also edits
+  <code>definitions:</code> by hand.</li>
+<li><strong>B. A plus a narrow formula fingerprint. Chosen.</strong> The decision also records
+  the Cube measure's own expression and the sheet's formula fingerprint. It
+  re-opens when either formula is edited, and not on a dbt refactor or a <code>scope</code>
+  edit. Both pieces exist already.</li>
+<li><strong>C. Keep the SQL tie, relax only the cell list.</strong> Smallest change. Any
+  upstream SQL change still re-opens every formula decision, which is most of
+  what #6716 asks to stop.</li>
+</ul>
+<p>The analyst picked B: a formula decision has no explanation behind it, so
+without a formula fingerprint nothing notices that the formula itself changed.</p>
+<h2 id="design">Design</h2>
+<h3 id="cause-decisions_1">Cause decisions</h3>
+<ul>
+<li>A cause decision holds when its <code>fingerprints.explanation</code> is the item's
+  explanation fingerprint, or one of the cause's <code>unchanged</code> fingerprints. The
+  <code>sql</code> state goes away, in all 3 callers.</li>
+<li>In <code>decisions.apply</code>, which runs with no sort at hand, a cause decision is
+  listed under <code>causes</code> when it has an explanation fingerprint. The sort still
+  says which items it decides.</li>
+<li><code>decide</code> writes a new cause decision with <code>fingerprints: {explanation}</code> only.
+  Nothing would read a SQL fingerprint on it.</li>
+<li>A decision that already has <code>cube</code> and <code>dashboard</code> keeps them. The loader
+  accepts them and nothing reads them. No command rewrites the decision.</li>
+<li>The <code>explanation</code> state stays: a decision whose explanation moved its cause's
+  rows reads re-confirm. <em>When a decision reads re-confirm</em> says what the
+  analyst does then. The refusal on an answered decision goes away.</li>
+<li><code>sort</code> lists each cause decision whose cause no row carries in the run, under
+  "No longer needed", the heading the result already uses for a decision that
+  matches no group. Today such a decision surfaces only because its SQL changed.
+  Without the SQL tie it would sit in the file unseen. A decision is listed only
+  when both of these are true:</li>
+<li>This sort ran every explanation of the decision's comparison on a current
+    result. A sort narrowed with <code>--comparison</code>, or a comparison that is stale
+    or skipped, names nothing.</li>
+<li>The cause appears on no item of that comparison and on none of its <code>closed</code>
+    groups. A cause that sits only on a group a <code>group</code> or <code>all_groups</code> decision
+    closed still feeds <code>sort.check_closed</code>, so its decision is not listed.</li>
+</ul>
+<p>The line says what the run shows: "no rows carry this cause". It does not say
+  "fixed", which the tool cannot know: a cause can also have no rows because the
+  data has none this run, or because an explanation edit renamed it. For a
+  <code>fix_</code> call the line adds the decision's task and "if the fix shipped, delete
+  this decision". No command deletes the decision.</p>
+<h3 id="formula-decisions_1">Formula decisions</h3>
+<p><code>decide</code> writes a formula decision with 4 fingerprints and no others:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What it records</th>
+<th>Where it comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kinds</code></td>
+<td>The kinds of formula cell the run held: <code>all_rows_matched</code>, <code>not_all_rows_matched</code>, or both</td>
+<td>The run's formula difference and its <code>matched_only</code> count</td>
+</tr>
+<tr>
+<td><code>measure</code></td>
+<td><code>sql_fingerprint</code> of the Cube measure's own expression</td>
+<td><code>pipeline.measure_expression</code> on the measure-only compiled SQL</td>
+</tr>
+<tr>
+<td><code>sheet</code></td>
+<td>The sheet's formula fingerprint: every calc the sheet depends on, and the sheet's filters</td>
+<td>The comparison's <code>rebuild_check.fingerprint</code></td>
+</tr>
+<tr>
+<td><code>definitions</code></td>
+<td>A digest of the comparison's <code>definitions:</code> mapping; left out when it has none</td>
+<td>The validation file</td>
+</tr>
+</tbody>
+</table>
+<p><code>kinds</code> is one string, sorted and comma-joined, since <code>fingerprints</code> maps text
+to text.</p>
+<p>The decision holds while all of these are true:</p>
+<ul>
+<li>Every kind the run's formula difference holds is in <code>kinds</code>. A kind that went
+  away re-opens nothing.</li>
+<li><code>measure</code> equals the run's.</li>
+<li><code>sheet</code> equals the comparison's current <code>rebuild_check.fingerprint</code>.</li>
+<li><code>definitions</code>, when the decision has one, equals the digest of the
+  comparison's current <code>definitions:</code>. A decision made while the comparison had
+  none is not checked on them, so adding <code>definitions:</code> afterwards re-opens
+  nothing. The runbook already says to write them before deciding.</li>
+</ul>
+<p>Otherwise it goes to re-confirm, and the line says which check failed. After
+this change that happens only when a formula, a kind or the definitions really
+changed. <em>When a decision reads re-confirm</em> says what the analyst does then.</p>
+<p>The measure-only compiled query carries no filters, so a <code>scope</code> edit leaves
+<code>measure</code> alone. That query is already compiled in <code>results._cell_diffs</code>.
+<code>compare</code> saves the fingerprint in the comparison's result, so the offline
+commands can read it. A result saved before the key existed has none: <code>decide</code>
+refuses to write a formula decision from it, and a decision that needs it reads
+re-confirm, both with "compare again".</p>
+<p>With no formula difference in the run, the decision reads "no longer needed", as
+today. The rule "read a formula decision's state only after a full <code>sort</code>"
+stays: <code>compare</code> drops the formula check's cells until a <code>sort</code> files them
+again.</p>
+<p><code>sheet</code> changes when a sheet filter changes, not only a calc. That re-opens the
+formula decision. The same edit already forces a new <code>rebuild-sheet</code>, so it is
+rare and never silent.</p>
+<h3 id="existing-formula-decisions">Existing formula decisions</h3>
+<p>A formula decision with no <code>kinds</code> key was written under the old rule. It keeps
+loading, and holds while both of these are true:</p>
+<ul>
+<li>Its <code>cube</code> and <code>dashboard</code> SQL fingerprints equal the run's. It has no formula
+  fingerprint, so the SQL tie is the only guard it has.</li>
+<li>The run's kinds are within the kinds read from it: both kinds when
+  <code>matched_only</code> is above 0, otherwise <code>all_rows_matched</code> only.</li>
+</ul>
+<p>Its <code>formula_cells</code> digest is no longer compared, so a changed cell count alone
+re-opens nothing. The loader keeps accepting <code>formula_cells</code> and <code>matched_only</code>.
+<code>decisions.formula_cells_hash</code> and its callers go away.</p>
+<p>When an old-rule decision reads re-confirm, it is re-approved like any other
+(<em>When a decision reads re-confirm</em>). The rewritten decision carries the 4 new
+fingerprints and none of the old keys. The DDI file has 6 old-rule formula
+decisions. The reasons of 2 quote the owner, and nothing else marks them.</p>
+<h3 id="when-a-decision-reads-re-confirm">When a decision reads re-confirm</h3>
+<p>One rule covers every cause and formula decision, whoever made the call: the
+analyst approves the item again through <code>decide</code>. Nothing is deleted by hand.</p>
+<ul>
+<li><code>decide</code> rewrites the decision's call, reason, task and fingerprints.</li>
+<li>The decision keeps its id, with one exception. When the new call is
+  <code>domain_owner</code>, the decision takes the approved entry's new id. The owner's
+  session skips a question an earlier answers comment of theirs covers, so a
+  question that is asked again has to go out under an id the owner has not
+  answered. <code>decide</code> makes the swap.</li>
+<li>The refusal "the owner answered <code>&lt;id&gt;</code> ...; delete it to ask again" goes away.
+  It added steps and enforced nothing: after the delete, the analyst could
+  decide the item with any call.</li>
+<li>The "To re-confirm" line and <code>decide</code>'s output say when the decision holds an
+  owner's answer, and which call it was. The analyst then chooses knowingly:
+  keep the call, change it, or ask again.</li>
+</ul>
+<p><code>answer:</code> records who made the call a decision holds now. It changes no rule.</p>
+<ul>
+<li>The loader accepts <code>answer:</code> on a formula decision as well as a cause
+  decision.</li>
+<li><code>record-answers</code> writes it on both. <code>ask-owner</code> asks such a decision no more,
+  as today.</li>
+<li>An approved entry may say its call is the owner's, relayed by the analyst.
+  <code>decide</code> then writes <code>answer:</code> with that call. Answers often arrive this way:
+  the analyst asks the owner, then records the answer in a session.</li>
+<li>A re-approval whose entry does not say so drops <code>answer:</code>. The call is then
+  the analyst's.</li>
+<li>Verdicts do not read it. A comparison passes or fails on each decision's call,
+  as today.</li>
+</ul>
+<p>The owner's session does not change.</p>
+<p>The analyst first picked delete-and-new-id for every formula decision, then a
+split by who answered, and settled on one rule: in practice the analyst is the
+one who asks the owner and records the answer, so 2 rules described a difference
+the work does not have.</p>
+<h3 id="what-sort-shows">What <code>sort</code> shows</h3>
+<ul>
+<li>For each decided cause, <code>sort</code> prints its row count beside the count in the
+  previous sort when the 2 differ: the cause's words, the comparison, both
+  counts. A cause that is new, or gone, since the previous sort is listed the
+  same way.</li>
+<li>For each decided formula item it prints the cell count per kind, now and
+  before, when they differ.</li>
+<li><code>sort</code> rewrites <code>sort.json</code> in place, and a run folder is named for the file
+  and the moment, so a second sort of one run shares its folder with the first.
+  The previous counts are therefore read before the new file is written: from
+  the <code>sort.json</code> this sort replaces, or, when the run folder has none, from the
+  newest one in an earlier run folder of the same validation file and fact. With
+  neither, nothing is printed.</li>
+<li>A formula decision that holds leaves no item in <code>sort.json</code>, so the per-kind
+  cell counts need a key of their own there. The first sort after this change
+  has no earlier counts for a formula item and prints none.</li>
+<li>These lines go to the terminal and to <code>sort.json</code> only. <code>evidence_posted</code>, the
+  review files, decisions and verdicts do not change.</li>
+</ul>
+<p>This is the guard that replaces the SQL tie for one case: an upstream change
+drops rows for a new reason, and an old cause's predicate happens to match them.
+The explanation still explains every row, so nothing re-opens. The count line is
+where the analyst sees it.</p>
+<h3 id="wording">Wording</h3>
+<ul>
+<li><code>sort._STALE</code> loses <code>sql</code>.</li>
+<li>The result's "To re-confirm" heading stops saying "the SQL changed, or a
+  formula difference's cells did". Each line names its own reason.</li>
+<li>Rule text that restates the old behavior is corrected where it stands: step 7
+  of <code>.claude/skills/cube-validation/SKILL.md</code>, "Decisions" and "A formula
+  difference" in <code>docs/guides/cube-validation.md</code>, and the comments on
+  <code>Decision</code> in <code>config.py</code>. Search <code>.claude/</code> and <code>docs/guides/</code> for other
+  copies before editing. The restructure of the skill is proposal 4.</li>
+</ul>
+<h2 id="testing-and-done">Testing and done</h2>
+<ul>
+<li>Scope: one test per rule this design adds or changes, about 20 in all, written
+  against the function that holds the rule (<code>decisions</code>, <code>answers</code>, <code>sort</code>,
+  <code>config</code>). No second copy of a rule's test at the <code>cli</code> level. A test of
+  behavior this design removes (the <code>sql</code> state, the <code>formula_cells</code> digest, the
+  refusal on an answered decision) is deleted or rewritten, never kept beside
+  its replacement.</li>
+<li>The rules to test, in <code>tests/scripts/cube_validation/</code>:</li>
+<li>A cause decision holds through a changed SQL fingerprint, and goes to
+    re-confirm when its explanation moves its rows.</li>
+<li>A formula decision goes to re-confirm under each of the 4 checks, and holds
+    when none fails.</li>
+<li>An old-rule formula decision holds through a changed cell count, and goes to
+    re-confirm on a changed SQL fingerprint.</li>
+<li><code>decide</code> re-approves a cause decision and a formula decision under their own
+    ids, and gives a re-approval as <code>domain_owner</code> the entry's new id.</li>
+<li><code>record-answers</code> writes <code>answer:</code> on a formula decision. <code>decide</code> writes it
+    for an entry that relays the owner's call and drops it for one that does
+    not.</li>
+<li><code>sort</code> lists a cause decision no row carries under "No longer needed", and
+    lists nothing for a narrowed sort or a cause on a <code>closed</code> group.</li>
+<li><code>sort</code> prints a count line only when a count moved.</li>
+<li>A new test loads every <code>src/cube/validation/*.yml</code> in the checkout, so CI
+  catches a tool change that breaks a committed file. Today that is the DDI
+  file.</li>
+<li>The 2 Literacy files on their test branch load on this branch, checked once by
+  hand.</li>
+<li>Done when a re-run of the DDI validation file, unchanged, leaves every cause
+  and formula decision standing. A second check uses the cached DDI run: the
+  decisions at <code>ca637eda4b^</code> (before the re-decide), re-applied to a run after
+  the <code>scope</code> edit, keep the cause decisions whose explanations still explain
+  their rows.</li>
+</ul>
+<h2 id="left-to-the-builder">Left to the builder</h2>
+<ul>
+<li>Where the measure fingerprint sits in the saved result, and whether adding it
+  changes <code>checkpoint_fingerprint</code> (it should not send every comparison back to
+  "never compared").</li>
+<li>The exact wording and order of the count lines.</li>
+<li>The name and shape of the <code>sort.json</code> key that holds a formula item's cell
+  counts per kind.</li>
+<li>Whether the "no rows carry this cause" line belongs in <code>sort</code>'s output, the
+  result, or both.</li>
+<li>How <code>decide</code> finds the formula decision to re-approve: by the comparison, as
+  it finds a cause decision by its cause, or by the approved entry naming the
+  existing id, as a comparison decision does.</li>
+</ul>
+<h2 id="calls-made-without-asking">Calls made without asking</h2>
+<ul>
+<li>New cause decisions record <code>explanation</code> only.</li>
+<li><code>definitions</code> is recorded only when the comparison has them at decide time. A
+  decision made without them is never checked on them.</li>
+<li>Kinds are a plain set. A decision made on <code>not_all_rows_matched</code> cells alone
+  re-opens when an <code>all_rows_matched</code> cell appears, and the reverse.</li>
+<li>The 2 kinds are named <code>all_rows_matched</code> and <code>not_all_rows_matched</code>. The new
+  lines <code>sort</code> prints (the per-kind cell counts, a re-confirm reason) use those
+  words. The 2 labels <code>sort</code> prints today stay as they are: they are also the
+  formula item's cause label, which the owner's session and committed review
+  files quote.</li>
+<li>An old-rule formula decision keeps its SQL tie until it is decided again.</li>
+<li>A decision re-approved as <code>domain_owner</code> takes a new id, whether or not it has
+  an <code>answer:</code>. An old-rule formula decision the owner answered has no marker,
+  so the marker cannot decide this.</li>
+<li>A re-approval drops <code>answer:</code> unless its entry relays the owner's call.</li>
+<li>The key an approved entry uses to relay the owner's call is the builder's to
+  name.</li>
+<li><code>sort</code> lists cause decisions whose cause no row carries, under the 2
+  conditions above.</li>
+<li>The previous counts are read from the <code>sort.json</code> a sort replaces.</li>
+</ul>
+<h2 id="revision-2026-12-10-comparisons-that-are-off">Revision 2026-12-10: comparisons that are off</h2>
+<p>Added after the live DDI run, on the user's approval. It changes no rule above.</p>
+<p>The run listed 7 decisions to re-confirm. 5 of them sit on comparisons with
+<code>confirmed: false</code>: 3 on sheets the owner retired, 2 on a measure BigQuery
+cannot plan (#6705). No <code>compare</code> can run those comparisons, so
+<code>its comparison is not in the run; compare it</code> is false for them and never
+clears. Why each comparison is off was recorded only in a YAML comment, which no
+result shows.</p>
+<ul>
+<li>A comparison with <code>confirmed: false</code> may carry
+  <code>off: {reason: &lt;text&gt;, task: &lt;link or #issue&gt;}</code>. <code>reason</code> is required inside
+  it. No <code>task</code> means off on purpose, with nothing owed. A <code>task</code> means the
+  comparison waits on that fix.</li>
+<li>A decision that names an off comparison is kept as it is. It is not applied
+  and is not listed to re-confirm. It is listed with its comparison and comes
+  back into play when the comparison is turned on.</li>
+<li>Every result lists the off comparisons in 3 groups: off on purpose; off,
+  waiting on a fix; off, no reason recorded. <code>compare</code> says the same on each
+  comparison it skips for being off. <code>ask-owner</code> lists the first 2 groups under
+  "Notes" and names the third on stderr.</li>
+<li>A comparison that is off with no <code>off:</code> still loads. Files written before the
+  key exist, and a draft comparison is off until the analyst confirms it. The
+  tool prompts for a reason; it does not refuse.</li>
+<li>The tool files no issue. The skill tells Claude to draft one for a comparison
+  that waits on a fix, for the analyst to approve. The issue's body says which
+  comparison to turn back on when it closes.</li>
+<li>Verdicts do not change: an off comparison says nothing about its members.</li>
+</ul>
+<h2 id="revision-2026-12-10-where-the-measures-formula-is-read">Revision 2026-12-10: where the measure's formula is read</h2>
+<p>Review of the build found that the measure-only compiled query does not always
+hold the measure's formula, so the <code>measure</code> key now comes from the comparison's
+own cell query.</p>
+<ul>
+<li>Cube answers a measure-only query from a rollup when one carries the measure.
+  That SQL sums the rollup's stored columns, so it does not change when a
+  measure the formula is built from changes. A live check on <code>pct_taken</code>
+  confirmed it.</li>
+<li>Cube Cloud and a <code>--local-main</code> server quote the rollup form differently, so
+  one decision read as changed between the two.</li>
+<li><code>pipeline.measure_fingerprint</code> now takes the measure's SELECT item from the
+  cell query <code>compare</code> already compiles. That query is refused when a rollup
+  answers it, so it always reads the fact. A <code>scope</code> or dim edit still leaves
+  the item alone.</li>
+<li>A query Cube compiles in stages selects the measure as a column of its last
+  stage. There the fingerprint covers everything ahead of the outer FROM, so a
+  formula decision on such a measure also re-opens when its dims or filters
+  change.</li>
+<li>A result saved before this revision holds a fingerprint of the old form.
+  Compare the comparison again before deciding its formula item, or the decision
+  reads "Cube's formula for the measure changed" on the next compare.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

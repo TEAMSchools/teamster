@@ -1,0 +1,2561 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Literal enrollment end dates - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#literal-enrollment-end-dates" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Literal enrollment end dates
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anti-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anti-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope-which-end-dates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope: which end dates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#conversion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conversion
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#naming" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Naming
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#re-pointing-direct-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Re-pointing direct readers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#join-sweep" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Join sweep
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#no-shows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No-shows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#outbound-feeds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Outbound feeds
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#consolidating-the-2-school-enrollment-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Consolidating the 2 school-enrollment models
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approaches-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approaches considered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decisions-after-the-builder-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisions after the builder check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#former-open-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Former open questions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#left-to-the-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Left to the builder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-12-04-program-end-dates-stay-as-entered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-12-04: program end dates stay as entered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-12-07-outbound-feeds-send-the-literal-date" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-12-07: outbound feeds send the literal date
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/specs/2026-12-04-literal-enrollment-end-dates-design.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="literal-enrollment-end-dates">Literal enrollment end dates</h1>
+<p>Lands in PR #6537 (<code>cristinabaldor/feat/claude-stat-student-test-dimensions</code>).
+No tracking issue. Charlie Bini is the data model owner and decided the
+approach.</p>
+<h2 id="why">Why</h2>
+<p>A date should mean the date it says. PowerSchool stores an enrollment's exit
+date as the day after the last day the student was enrolled
+(<a href="https://ps-compliance.powerschool-docs.com/pssis-ms/latest/student-enrollment">PowerSchool: Student Enrollment</a>).
+Course enrollments (<code>cc.dateleft</code>) follow the same rule. Focus stores the actual
+last day (<code>int_focus__student_enrollment_roster.yml</code>, <code>exitdate</code>: "Enrollment
+end date, inclusive").</p>
+<p>Today the PowerSchool meaning leaks through every layer:</p>
+<ul>
+<li><code>int_students__student_enrollment_union</code> adds a day to Focus exit dates so
+  that Miami matches PowerSchool.</li>
+<li><code>int_students__student_enrollments</code> does not add the day. So the two models
+  disagree on every Miami exit date, which blocks <code>dim_student_enrollments</code> from
+  reading one model.</li>
+<li>At least 8 dashboard models join <code>between entrydate and exitdate</code>. On a
+  day-after date, an inclusive join counts each student 1 extra day after they
+  left. Examples: <code>rpt_tableau__attendance_dashboard</code>,
+  <code>rpt_tableau__attendance_chronic_absenteeism_log</code>,
+  <code>rpt_tableau__dibels_dashboard</code>, <code>rpt_gsheets__community_service_upload</code>.</li>
+</ul>
+<h2 id="goals">Goals</h2>
+<ol>
+<li>Every enrollment end date in kipptaf's domain models, marts, <code>rpt_</code> models
+   and Cube means the student's actual last enrolled day.</li>
+<li>The PowerSchool conversion happens in exactly 1 domain model per entity.
+   Every kipptaf model that reads a PowerSchool end date today reads it from
+   that domain model instead.</li>
+<li>The column is renamed, so no consumer silently changes meaning.</li>
+<li><code>dim_student_enrollments</code> reads <code>int_students__student_enrollments</code> alone.</li>
+<li>Focus no-shows are dropped, the way PowerSchool no-shows already are.</li>
+</ol>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>The PowerSchool source package (<code>src/dbt/powerschool</code>) stays in PowerSchool's
+  convention. Its attendance and membership logic mirrors PowerSchool's own
+  math, and it models PowerSchool's world.</li>
+<li>No district project changes. The one package change is the Focus no-show drop
+  (Decisions after the builder check, item 1).</li>
+<li>Date columns that are already literal stay as they are, such as term <code>lastday</code>
+  and section term dates.</li>
+</ul>
+<h2 id="anti-goals">Anti-goals</h2>
+<ul>
+<li>A day silently lost or gained anywhere. Every join that used the day-after
+  date as an exclusive bound (<code>exitdate &gt; d</code>) must become an inclusive one
+  (<code>last_enrolled_date &gt;= d</code>). A missed join drops each stint's last day, and no
+  test catches it.</li>
+<li>An outside system receiving different dates without its owner agreeing.</li>
+</ul>
+<h2 id="scope-which-end-dates">Scope: which end dates</h2>
+<p>The PowerSchool day-after end dates (4 source columns, 3 entities), each entity
+with one conversion point:</p>
+<table>
+<thead>
+<tr>
+<th>Entity</th>
+<th>PowerSchool source</th>
+<th>Domain model (conversion point)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>School enrollment stint</td>
+<td><code>stg_powerschool__students.exitdate</code>, <code>stg_powerschool__reenrollments.exitdate</code> (via <code>base_powerschool__student_enrollments</code>, <code>int_powerschool__student_enrollment_union</code>)</td>
+<td><code>int_students__student_enrollments</code></td>
+</tr>
+<tr>
+<td>Course / section enrollment</td>
+<td><code>stg_powerschool__cc.dateleft</code> (via <code>base_powerschool__course_enrollments</code>, <code>int_powerschool__course_enrollments_union</code>)</td>
+<td><code>int_students__course_enrollments</code></td>
+</tr>
+<tr>
+<td>Program (special program) enrollment</td>
+<td><code>stg_powerschool__spenrollments.exitdate</code> (via <code>int_powerschool__spenrollments</code>, <code>int_powerschool__bucket_programs</code>)</td>
+<td><code>int_students__bucket_assignments</code> and a domain program-enrollment model (see Open questions)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="design">Design</h2>
+<h3 id="conversion">Conversion</h3>
+<p>In each domain model, the PowerSchool branch computes
+<code>date_sub(&lt;day-after date&gt;, interval 1 day) as last_enrolled_date</code>. The Focus
+branch passes its date through unchanged. The day-after column is not carried
+past the domain model.</p>
+<p><code>int_students__student_enrollments</code> and <code>int_extracts__student_enrollments</code>
+already carry a <code>last_enrolled_date</code>. On the PowerSchool branch it is
+<code>date_sub(exitdate_clipped, interval 1 day)</code>
+(<code>int_students__student_enrollments.sql:288</code>), and on the Focus branch it is the
+roster <code>exitdate</code>. It stays clipped (my call): a clipped date guarantees
+consecutive stints never overlap, so <code>between</code> joins are safe. In prod, the
+clipped and unclipped dates differ on 2 NJ stints only. <code>exitdate</code> and
+<code>exitdate_clipped</code> are not carried past the domain model.</p>
+<p><code>int_students__course_enrollments</code> carries 2 end columns today, <code>cc_dateleft</code>
+and <code>exit_date</code>. Both already add a day to the Focus dates (lines 115 and 123),
+so the change removes that conversion on Focus and adds the reverse on
+PowerSchool. They differ on 11 Miami rows only (Focus <code>end_date</code> vs
+<code>effective_end_date</code>). They collapse into one <code>last_enrolled_date</code> from the
+effective end date (my call), and <code>cc_dateleft</code> is retired, with its readers
+moved.</p>
+<h3 id="naming">Naming</h3>
+<ul>
+<li>Domain models: <code>last_enrolled_date</code> on every entity.</li>
+<li>Marts: <code>exit_date_key</code> becomes <code>last_enrolled_date_key</code> on
+  <code>dim_student_enrollments</code>. <code>dim_student_section_enrollments.exit_date</code> becomes
+  <code>last_enrolled_date</code>.</li>
+<li><code>dim_student_iep_status</code>, <code>_504_status</code>, <code>_ell_status</code>,
+  <code>_meal_eligibility_status</code> and <code>dim_student_bucket_status</code> carry no exit date.
+  Each subtracts a day from the upstream exit date itself (for example
+  <code>dim_student_iep_status.sql:15</code>, <code>dim_student_bucket_status.sql:30</code>). They get
+  a join-sweep fix: read <code>last_enrolled_date</code> and drop the subtraction, in the
+  same commit as their upstream's conversion.</li>
+<li>Cube: <code>exit_date</code> members become <code>last_enrolled_date</code> on
+  <code>student_school_enrollments</code> and <code>student_section_enrollments</code>, and in the 4
+  views that include them. Their descriptions are rewritten and twinned per
+  <code>.claude/rules/cube-authoring.md</code>.</li>
+</ul>
+<h3 id="re-pointing-direct-readers">Re-pointing direct readers</h3>
+<p>kipptaf's <code>base_powerschool__student_enrollments</code> and
+<code>base_powerschool__course_enrollments</code> are <code>select *</code> pass-throughs over the
+domain models (<code>models/powerschool/base/</code>). Their own comments say to delete
+them once their consumers migrate. A <code>select *</code> view keeps the columns it was
+created with, so a rename strands them. They are retired (disabled), and their
+consumers move to the domain model, with no change to the rows they read:
+<code>int_extracts__student_enrollments</code>, <code>int_extracts__course_enrollments_by_term</code>,
+<code>int_extracts__student_enrollments_subjects</code>, <code>int_kippadb__roster</code>,
+<code>int_assessments__course_enrollments</code>,
+<code>int_students__promotional_status_metrics</code>, <code>int_reporting__promotional_status</code>,
+<code>rpt_tableau__college_assessment_dashboard_historic</code>, <code>rpt_tableau__iready_apm</code>.</p>
+<p>These models read a PowerSchool or Focus end date from the source package
+directly, and move to their domain model:</p>
+<ul>
+<li><code>int_students__students</code>, <code>rpt_tableau__student_attrition_over_time_v1</code>
+  (<code>stg_powerschool__students</code>)</li>
+<li><code>rpt_tableau__student_info_audit</code> (<code>stg_powerschool__cc</code>)</li>
+<li><code>rpt_google_directory__users_import</code> (the Focus roster)</li>
+<li>The 8 <code>int_powerschool__spenrollments</code> readers (see Open questions)</li>
+</ul>
+<p>Re-pointing can change which rows a model reads: a domain model keeps alumni
+placeholders, unions regions, and applies its own filters. Each re-pointed model
+gets a before-and-after row count against prod, and any difference is explained
+before merge.</p>
+<h3 id="join-sweep">Join sweep</h3>
+<p>Every consumer of an end date is rewritten against <code>last_enrolled_date</code>:</p>
+<ul>
+<li><code>d &lt; exitdate</code> becomes <code>d &lt;= last_enrolled_date</code>.</li>
+<li><code>d between entrydate and exitdate</code> becomes
+  <code>d between entrydate and last_enrolled_date</code>. This is the fix for the 1 extra
+  day.</li>
+<li><code>exitdate &gt;= &lt;date&gt;</code> filters are checked one by one for intent.</li>
+</ul>
+<p>S13 in <code>.claude/rules/dbt-sql.md</code> (half-open intervals for stints) is rewritten.
+With literal end dates, consecutive stints no longer share a date, so <code>between</code>
+is correct.</p>
+<p><code>exitdate_clipped</code> (a stint cut off at the next stint's entry date) becomes
+<code>last_enrolled_date</code> clipped to the day before the next entry date.</p>
+<h3 id="no-shows">No-shows</h3>
+<p>A Focus stint with exit code <code>DNE</code> is a no-show and is dropped where Focus
+stints enter the domain model, in the same way that
+<code>int_powerschool__student_enrollment_union.sql:39</code> drops PowerSchool no-shows
+(<code>exitdate &gt; entrydate</code>). Prod has 104 such stints.</p>
+<p>Every other Focus stint that starts and ends on the same day is a real 1-day
+enrollment and stays. Prod has 68.</p>
+<p>The 12 Focus stints that end before they start are dropped as bad data, with a
+<code>warn</code> test on the Focus roster naming them (warn, defend, error in
+<code>.claude/rules/dbt-yaml.md</code>).</p>
+<p>Assumption to confirm: <code>DNE</code> means "did not enter" in Florida's withdrawal
+codes. This comes from memory, not a checked source.</p>
+<h3 id="outbound-feeds">Outbound feeds</h3>
+<p>Feeds that send an end date to an outside system keep sending today's values
+until each feed's owner confirms what their system expects. Each such <code>rpt_</code>
+adds the day back explicitly, with a comment naming the system's convention:</p>
+<ul>
+<li><code>rpt_illuminate__enrollment</code> (<code>09 Leave Date</code>)</li>
+<li><code>rpt_illuminate__roster</code> (<code>12 Leave Date</code>, from <code>cc_dateleft</code>)</li>
+<li><code>rpt_illuminate__programs</code> (<code>11 Program End Date</code>)</li>
+<li><code>rpt_clever__enrollments</code></li>
+<li><code>rpt_deanslist__student_misc</code>, <code>rpt_deanslist__hs_transcript_programs</code>,
+  <code>rpt_deanslist__designations</code></li>
+<li><code>rpt_gsheets__njsmart_transfer_unverified</code></li>
+<li><code>rpt_gsheets__kfwd_taf_contact_feed</code>, <code>rpt_gsheets__laptop_assignments</code>,
+  <code>rpt_gsheets__absence_streak_roster</code> (Google Sheets read by people; see Open
+  questions)</li>
+</ul>
+<h3 id="consolidating-the-2-school-enrollment-models">Consolidating the 2 school-enrollment models</h3>
+<p><code>dim_student_enrollments</code> reads <code>int_students__student_enrollments</code> alone and
+drops <code>int_students__student_enrollment_union</code>.</p>
+<p>The 2 models hold the same 133,898 rows in prod. The values they differ on are
+listed below. After this change, only the last 2 rows are left:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Rows</th>
+<th>Resolution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Miami exit date</td>
+<td>10,107</td>
+<td>Gone: both literal</td>
+</tr>
+<tr>
+<td>Miami <code>cohort_primary</code>, <code>is_retained_year</code></td>
+<td>10,107</td>
+<td>The union has nulls; the enrollments model fills them</td>
+</tr>
+<tr>
+<td>NJ <code>year_in_network</code></td>
+<td>610</td>
+<td>The union has nulls; the enrollments model fills them</td>
+</tr>
+<tr>
+<td>NJ <code>is_retained_year</code></td>
+<td>7</td>
+<td>false in the union, true in the enrollments model</td>
+</tr>
+</tbody>
+</table>
+<p>The filled values and the 7 flips change what the dimension reports. They go to
+the enrollment domain owner to confirm before merge.</p>
+<h2 id="verification">Verification</h2>
+<ul>
+<li>Before and after, per region, from prod: enrolled-student counts on sample
+  dates, ADA, chronic absence, and the attrition counts. Every difference is
+  explained as either the 1-extra-day fix or the no-show drop.</li>
+<li>Every re-pointed model: row count before and after.</li>
+<li>Unit tests on each conversion point: a PowerSchool stint, a Focus stint, a
+  Focus no-show (<code>DNE</code>), and a 1-day Focus stint.</li>
+<li><code>uv run pytest tests/cube/</code> with nothing skipped.</li>
+<li>dbt Cloud CI on the PR. It builds kipptaf <code>state:modified+</code>, which covers
+  every changed model.</li>
+</ul>
+<h2 id="approaches-considered">Approaches considered</h2>
+<ul>
+<li>A. Convert where data enters the cross-source domain models (chosen). The
+  PowerSchool package stays in its own convention, and every cross-source model
+  sees literal dates. No district project changes.</li>
+<li>B. Convert in PowerSchool staging. Rejected: about 30 package models,
+  including attendance and ADA math, would have to be rewritten. It also changes
+  a source package's contract.</li>
+<li>C. Add <code>last_enrolled_date</code> next to <code>exitdate</code> and migrate over time.
+  Rejected: 2 columns with different meanings would live side by side and drift.</li>
+</ul>
+<p>Within A, every direct reader of a PowerSchool end date is re-pointed to its
+domain model (chosen), rather than each reader converting through a shared
+macro.</p>
+<h2 id="decisions-after-the-builder-check">Decisions after the builder check</h2>
+<ol>
+<li>Focus <code>DNE</code> no-shows are dropped in the Focus package, in
+   <code>int_focus__student_enrollment_roster</code>, so its <code>rn_year</code>, <code>rn_all</code>,
+   <code>year_in_school</code> and <code>year_in_network</code> rank without them. This is a package
+   change, an exception to the "no package changes" non-goal: no-show handling
+   is Focus-specific logic. kipptaf reads the roster through <code>source()</code>, so the
+   PR follows the single-PR cross-project workflow in
+   <code>src/dbt/kipptaf/CLAUDE.md</code>. The 12 stints that end before they start are
+   dropped in the same place, with their warn test.</li>
+<li>Course enrollments that never had a day are kept. 2,007 of 878,702 rows in
+   <code>dim_student_section_enrollments</code> end on or before the day they start. 530
+   are flagged <code>is_dropped_section</code>, and 136 carry stored grades. The mart
+   already keeps dropped sections and flags them. In prod they follow
+   PowerSchool workflows, not entry errors: a section closed when the student
+   exits before it starts, pre-scheduling for a year the student never attends,
+   and a same-day enrollment added after the term ends to post a grade. With
+   literal dates, their <code>last_enrolled_date</code> falls before their entry date, so
+   no date-range join matches them. Do not add a test that <code>last_enrolled_date</code>
+   is on or after the entry date.</li>
+<li><code>int_students__student_enrollment_union</code> is retired (disabled). Its 16 other
+   consumers move to <code>int_students__student_enrollments</code>.</li>
+<li>A new domain model, <code>int_students__program_enrollments</code>, is the one
+   conversion point for program enrollments. All 8 readers of
+   <code>int_powerschool__spenrollments</code> move to it.</li>
+<li>The 3 Google Sheets feeds read by people switch to literal dates. Only the
+   system feeds (Illuminate, Clever, DeansList, NJSMART) add the day back.</li>
+</ol>
+<h2 id="former-open-questions">Former open questions</h2>
+<ol>
+<li><code>int_students__student_enrollment_union</code> has 16 other consumers (marts and
+   domain models). Should they also move to <code>int_students__student_enrollments</code>,
+   with the union retired (disabled)? Goal 2 suggests yes. The cost is about 16
+   more re-pointed models in this PR, against a much heavier model.</li>
+<li>Program enrollments: no domain model owns program enrollments today.
+   <code>int_powerschool__spenrollments</code> has 8 readers:
+   <code>int_students__student_enrollments</code>,
+   <code>int_students__attendance_interventions</code>,
+   <code>int_extracts__student_enrollments(_subjects)</code>,
+   <code>int_powerschool__bucket_programs</code>, <code>rpt_tableau__home_instruction</code>, and 2
+   outbound DeansList feeds, <code>rpt_deanslist__hs_transcript_programs</code> and
+   <code>rpt_deanslist__designations</code>. The bucket conversion moves together with the
+   subtraction in <code>dim_student_bucket_status</code>.</li>
+<li>The Google Sheets feeds read by people, not systems: keep today's values or
+   switch to literal dates?</li>
+</ol>
+<h2 id="left-to-the-builder">Left to the builder</h2>
+<ul>
+<li>The order of the sweep, and how to batch commits.</li>
+<li>Test placement within the rules in <code>.claude/rules/dbt-yaml.md</code>.</li>
+<li>Wording of descriptions, within <code>.claude/rules/comments.md</code>.</li>
+</ul>
+<h2 id="revision-2026-12-04-program-end-dates-stay-as-entered">Revision 2026-12-04: program end dates stay as entered</h2>
+<p>The design assumed PowerSchool program (<code>spenrollments</code>) exit dates follow the
+day-after convention, like school stints and sections. Prod data shows no single
+convention. Home Instruction and Americorps exit dates fall mostly on Fridays,
+the student's last day. MTSS dates fall on Mondays and Student Athlete dates
+mostly on Sundays, the day after. DeansList Home Instruction end dates match the
+PowerSchool date on 194 of 226 rows, so a blanket subtraction would end Home
+Instruction 1 day early.</p>
+<p>Program end dates therefore leave this change's scope.
+<code>int_students__program_enrollments</code> still exists and every kipptaf reader of
+<code>int_powerschool__spenrollments</code> reads it, except the source model
+<code>int_powerschool__bucket_programs</code>. It passes <code>exit_date</code> through unconverted
+and unrenamed, described as entered. No consumer's logic or values change. Ops
+standardizing how program exit dates are entered is tracked separately.</p>
+<h2 id="revision-2026-12-07-outbound-feeds-send-the-literal-date">Revision 2026-12-07: outbound feeds send the literal date</h2>
+<p>Charlie dropped every day-after add-back that <em>Outbound feeds</em> listed. No
+vendor's documentation was checked for a day-after convention, and DeansList
+already took Miami's literal dates. Illuminate (<code>09 Leave Date</code>,
+<code>12 Leave Date</code>, <code>11 Program End Date</code>), DeansList <code>student_misc</code>
+(<code>school_exitdate</code>), and the disabled <code>rpt_gsheets__njsmart_transfer_unverified</code>
+now send <code>last_enrolled_date</code>. Each date moves 1 day earlier for NJ rows. The
+Clever feed keeps a section while <code>last_enrolled_date &gt;= today</code>, so a section
+leaves the feed the day after its last day.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

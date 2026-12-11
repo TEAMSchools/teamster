@@ -1,0 +1,2769 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Per-dashboard validation files and Asana homes for Cube builds: design - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#per-dashboard-validation-files-and-asana-homes-for-cube-builds-design" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Per-dashboard validation files and Asana homes for Cube builds: design
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#intent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Intent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Non-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anti-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anti-goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#current-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Current state
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Current state">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#validator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validator
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asana-and-the-status-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Asana and the status page
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approaches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approaches
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Approaches">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#track-a-what-identifies-a-validation-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track A: what identifies a validation file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-b-who-places-tasks-in-asana" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track B: who places tasks in Asana
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-b-how-the-work-is-split-for-teammates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track B: how the work is split for teammates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-b-where-measure-and-dimension-rows-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track B: where measure and dimension rows live
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-b-what-happens-to-6472" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track B: what happens to #6472
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#track-a-one-validation-file-per-dashboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track A: one validation file per dashboard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-b-the-asana-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track B: the Asana shape
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-b-who-puts-each-task-there" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track B: who puts each task there
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-b-the-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track B: the readers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#left-to-the-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Left to the builder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-12-08-sheets-views-and-validation-waves" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-12-08: sheets, views and validation waves
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Revision 2026-12-08: sheets, views and validation waves">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-validated-tag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The validated tag
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#revision-2026-12-09-verdicts-shared-through-git" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-12-09: verdicts shared through git
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/specs/2026-12-08-per-dashboard-validation-and-cube-build-homes-design.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="per-dashboard-validation-files-and-asana-homes-for-cube-builds-design">Per-dashboard validation files and Asana homes for Cube builds: design</h1>
+<p>Issue: #6648. Replaces the layout in #6472 (draft PR, folded in here and
+closed).</p>
+<h2 id="intent">Intent</h2>
+<p>Moving a Tableau dashboard to Cube runs through 2 tools: the <code>cube-builder</code>
+skill builds what the dashboard lacks, and the validator
+(<code>scripts/cube_validation/</code>, run by the <code>cube-validation</code> skill) proves Cube
+matches the dashboard. 2 problems slow that down.</p>
+<ol>
+<li><strong>The validator keys everything by the Cube view.</strong> DDI Suite, the Literacy
+   Dashboard and the State Testing Analysis Tool (STAT) all read
+   <code>student_assessment_scores_view</code>, each with a different owner. Today they
+   would share 1 validation file, 1 run history and 1 owner review. Literacy's
+   first validation wave is blocked on this.</li>
+<li><strong>Every build has 2 sets of tasks.</strong> The Asana project "Data Marts + Semantic
+   Layer" holds hand-made planning tasks (<code>PR (dbt|Cube): …</code>, "Confirm" items),
+   while the GitHub-to-Asana sync creates the real <code>#NNNN | title</code> issue and PR
+   tasks in the TEAMster project. The team keeps confusing the two.</li>
+</ol>
+<p>The new workflow: someone says "let's recreate the Literacy Dashboard in Cube".
+That first step opens a build hub issue and a validate issue in GitHub. Their
+synced tasks stay in TEAMster and also sit under the dashboard's task. Every PR
+or development issue tied to the hub becomes a subtask of the hub, so each piece
+of work has exactly 1 task. The semantic layer build status page
+(<code>docs/launch/semantic-layer/</code>) keeps counting measures and dimensions
+throughout.</p>
+<h2 id="goals">Goals</h2>
+<ul>
+<li>Several validation files can name the same <code>view:</code>. Each keeps its own runs,
+  sort progress, explanations, decisions and owner review.</li>
+<li>The kickoff of a dashboard build opens the hub and validate issues before any
+  gap analysis, and places both synced tasks under the dashboard task.</li>
+<li>Every PR and development issue tied to a hub ends up under the hub task; every
+  one tied to a validate issue ends up under the validate task.</li>
+<li>The plan is split into PR-sized work issues, each with an owner and a due
+  date, so teammates can take pieces in parallel. A work issue is a real GitHub
+  issue, so it has exactly 1 task.</li>
+<li>Each measure and dimension row sits under the task of the work issue that
+  ships it, and its status comes from that work (dbt or Cube).</li>
+<li>When a work issue closes, its rows are checked against production Cube and
+  ticked done once their members are live there.</li>
+<li>The status page shows every dashboard's rows, with the right status, before,
+  during and after the change.</li>
+</ul>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>Changing the GitHub-to-Asana sync. It is not a GitHub Action in teamster: its
+  tasks are created by Charlie Bini's Asana account, most likely by a Zap there.
+  Making it place tasks at creation is tracked as an Ad Hoc task in TEAMster
+  ("GitHub-to-Asana sync: place new Cube build tasks under their hub task when
+  they are created").</li>
+<li>Running anything on a schedule. <code>asana_sync.py</code> stays a manual run with the
+  analyst's own <code>ASANA_PAT</code>; no token is stored in teamster.</li>
+<li>Moving the existing CARAT, Literacy, STAT and DDI Suite layouts to the new
+  shape. That is a follow-up, run dashboard by dashboard with a preview, after
+  this merges. Until then the readers must still understand the old layout.</li>
+<li>Moving the status page generator into teamster (#5794).</li>
+<li>Changing the domain milestone tasks or how the page reads them.</li>
+</ul>
+<h2 id="anti-goals">Anti-goals</h2>
+<ul>
+<li>A validation run, sort, explanation or review for one dashboard reads or
+  overwrites another dashboard's.</li>
+<li>The status page drops a row or shows a wrong status at any point.</li>
+<li>A field's status lives in 2 places that can disagree.</li>
+<li>An analyst has to remember to move a synced task by hand.</li>
+<li>Student or staff data reaches Asana or GitHub. Asana text carries field names,
+  member names and counts only.</li>
+</ul>
+<h2 id="current-state">Current state</h2>
+<h3 id="validator">Validator</h3>
+<ul>
+<li><code>config.load_view_config(path)</code> loads a YAML file by path; the CLI takes the
+  path. The <code>view:</code> value is the only identity. The file name is never read.</li>
+<li>State keyed by the view name:</li>
+<li>run cache: <code>~/.cache/cube-validation/&lt;view&gt;/&lt;stamp&gt;/</code> (<code>report.run_dir</code>)
+    with <code>run.json</code>, <code>result.md</code>, checkpoints, <code>sort.json</code>,
+    <code>sort-progress.json</code>; the formula-check store at <code>&lt;view&gt;/latest/</code>; review
+    comment and rebuild-failure files at <code>&lt;view&gt;/</code>;</li>
+<li>explanations: <code>explanations/&lt;view&gt;/&lt;comparison&gt;__&lt;bucket&gt;.sql</code> beside the
+    validation file (<code>explain.explanations_dir</code>);</li>
+<li>review: <code>reviews/&lt;view&gt;.json</code> and <code>reviews/&lt;view&gt;-still-with-analyst.md</code>
+    (<code>review.py:191-198</code>);</li>
+<li>BigQuery scratch tables in <code>cube_validation_scratch</code>: name
+    <code>&lt;view&gt;__&lt;stamp&gt;__&lt;comparison&gt;_&lt;hash&gt;</code> and label <code>view</code> (<code>saved.py</code>);</li>
+<li>in-memory dicts in <code>review.py</code>, <code>answers.py</code> and <code>report.py</code> keyed by
+    <code>run.view</code> / <code>cfg.view</code>.</li>
+<li>Decisions live inside each YAML file, so they are already per file.</li>
+<li><code>members.json</code>, <code>view-history.json</code> and the spend ledger sit at the cache root
+  and cover all of Cube.</li>
+<li>About 30 places use <code>cfg.view</code> to build Cube member names. Those are queries,
+  not state.</li>
+<li>No validation file is on <code>main</code>. The files that exist: DDI Suite's
+  <code>student_assessment_scores_view.yml</code> with 26 explanations and its reviews
+  (branch <code>cristinabaldor/test/claude-ddi-fresh-validation</code>, uncommitted edits
+  in its worktree); Literacy's <code>student_assessment_expectations_view.yml</code> and
+  <code>student_assessment_goals_view.yml</code> with 1 explanation and 1 review (branch
+  <code>cristinabaldor/test/claude-lit-dashboard-validation</code>); CARAT's
+  <code>student_assessment_scores_student_scoped_view.yml</code>, never committed (its
+  worktree only); 7 cached runs under
+  <code>~/.cache/cube-validation/student_assessment_scores_view/</code>.</li>
+</ul>
+<h3 id="asana-and-the-status-page">Asana and the status page</h3>
+<ul>
+<li>Dashboard tasks are tagged <code>dashboard</code> and sit top-level in a domain section
+  of "Data Marts + Semantic Layer" (1213735218595734).</li>
+<li>The generator (<code>generate_dashboard.py</code> in
+  <code>cristinabaldor/semantic-layer- dashboard</code>, refreshed every 4 hours) reads a
+  dashboard task's subtasks and their subtasks: 2 levels. It counts rows tagged
+  <code>measure</code> or <code>dimension</code> directly under the dashboard, under a table task
+  whose <code>Used by:</code> links the dashboard, and under a dashboard's PR task or
+  holder (<code>Already in Cube</code>, <code>Deferred</code>). A row counts for every dashboard its
+  <code>Used by:</code> line links.</li>
+<li><code>scripts/asana_sync.py</code> (on #6472's branch) ticks a row done when its Cube
+  members are on a public view on <code>main</code>, tags open rows <code>needs-data</code> or
+  <code>needs-cube</code> (from the parent PR's type: an open dbt PR gives <code>needs-data</code>, or
+  from a <code>Needs: data|cube</code> line), and tags rows by kind. It reads rows under
+  <code>PR (dbt|Cube): …</code> placeholders and synced <code>#NNNN | &lt;type&gt;(&lt;scope&gt;): …</code> tasks
+  directly under a dashboard.</li>
+<li><code>scripts/asana_migrate.py</code> (also on #6472's branch) moves rows off table tasks
+  onto <code>PR (dbt|Cube): …</code> placeholders.</li>
+<li>The sync creates <code>#NNNN | title</code> tasks top-level in TEAMster about a minute
+  after an issue or PR opens. Notes carry only the issue link and author. It
+  does not nest a PR under the issue it refs (#6280, "Refs #6192", arrived
+  top-level). It completes a task when its PR merges. A task moved by hand keeps
+  its parent through later syncs.</li>
+<li>CARAT, Literacy and STAT were hand-arranged on Dec 8: dashboard → hub task →
+  issue and PR tasks, plus a validate task.</li>
+</ul>
+<h2 id="approaches">Approaches</h2>
+<h3 id="track-a-what-identifies-a-validation-file">Track A: what identifies a validation file</h3>
+<ul>
+<li><strong>The file name (picked).</strong> <code>ddi_suite.yml</code> and <code>lit_dashboard.yml</code> both say
+  <code>view: student_assessment_scores_view</code>. Existing files keep working. Renaming
+  a file starts its history over unless its folders move with it.</li>
+<li>A new <code>dashboard:</code> key in the file. Survives a rename, but is 1 more line to
+  fill in and can drift from the file name.</li>
+</ul>
+<h3 id="track-b-who-places-tasks-in-asana">Track B: who places tasks in Asana</h3>
+<ul>
+<li><strong>A. Cube-builder places them at each step; nothing scheduled (picked).</strong> No
+  stored token and no sync change; extends #6472's sweep. Tasks without a parent
+  wait until the next builder step.</li>
+<li>B. The sync places them at creation. Immediate, but it lives in Charlie's
+  account and is hard to test. Recorded as the Ad Hoc task above; it can be
+  added on top of A later.</li>
+<li>C. A scheduled sweep (GitHub Action or cloud agent). Needs a stored Asana
+  token, which #6472 dropped on purpose.</li>
+</ul>
+<h3 id="track-b-how-the-work-is-split-for-teammates">Track B: how the work is split for teammates</h3>
+<p>The placeholder PR tasks existed to split a build into PR-sized pieces, each
+with an owner and a due date. Something has to keep doing that.</p>
+<ul>
+<li><strong>Each planned PR is a GitHub work issue (picked).</strong> A sub-issue of the hub,
+  assigned on GitHub, its synced task given an owner and a due date in Asana.
+  The teammate's PR closes it. 1 piece of work, 1 issue, 1 synced task.</li>
+<li>A checklist in the hub issue. Nothing for a teammate to own in Asana, and no
+  due dates.</li>
+<li>Hand-made Asana planning tasks. The duplicates this work removes.</li>
+</ul>
+<h3 id="track-b-where-measure-and-dimension-rows-live">Track B: where measure and dimension rows live</h3>
+<ul>
+<li>Directly under the hub. Both readers handle it today, but "Needs data work
+  first" would have to come from blocked-by links instead of the parent.</li>
+<li><strong>Under the work that ships them (picked).</strong> A row sits under its work issue's
+  task from plan approval, so its status comes from that issue (dbt or Cube) and
+  it never moves when the PR opens. Both readers must read deeper.</li>
+<li>On table tasks through <code>Used by:</code>. Works unchanged, but leaves rows outside
+  the dashboard's tree.</li>
+</ul>
+<h3 id="track-b-what-happens-to-6472">Track B: what happens to #6472</h3>
+<ul>
+<li><strong>Fold it into this branch and close #6472 (picked).</strong> Keep <code>asana_sync.py</code>,
+  its tests and the status-from-parent rule; drop the placeholder PR tasks and
+  "Confirm" items.</li>
+<li>Merge #6472 first, then change it: ships a layout this work deletes.</li>
+<li>Keep #6472 as Track B's PR: 2 PRs.</li>
+</ul>
+<h2 id="design">Design</h2>
+<h3 id="track-a-one-validation-file-per-dashboard">Track A: one validation file per dashboard</h3>
+<ul>
+<li>A validation file's identity is its file stem, exposed as a new
+  <code>ViewConfig.key</code> (for example <code>key == "lit_dashboard"</code>). <code>view:</code> keeps its
+  meaning: the Cube view to query.</li>
+<li>Every piece of state listed under <em>Current state</em> moves from the view name to
+  <code>key</code>: the run cache folder (<code>~/.cache/cube-validation/&lt;key&gt;/</code>, including
+  <code>latest/</code>, review comments and rebuild failures), the explanations folder
+  (<code>explanations/&lt;key&gt;/</code>), the review files (<code>reviews/&lt;key&gt;.json</code> and
+  <code>reviews/&lt;key&gt;-still-with-analyst.md</code>), the scratch table name prefix and its
+  label, and the in-memory dicts. Cube member names keep using <code>view</code>.</li>
+<li><code>members.json</code>, <code>view-history.json</code> and the spend ledger stay shared.</li>
+<li>Explanations are per file. 2 dashboards on one view never share one: an
+  explanation is the analyst's ruling on 1 dashboard's rows.</li>
+<li>A review across several files is named for the files' shared dashboard slug
+  (the stem before any <code>__</code>), so 2 dashboards in one domain never write the same
+  <code>reviews/&lt;name&gt;.json</code>. Files from different dashboards in one review fall back
+  to the domain slug, as today.</li>
+<li>Naming rule: a validation file is named for its dashboard's slug in the gap
+  catalog (<code>docs/superpowers/plans/2026-10-02-cube-gap-catalog-*.md</code>):
+  <code>ddi_suite.yml</code>, <code>lit_dashboard.yml</code>,
+  <code>college_admission_readiness_assessment_tracker.yml</code>,
+  <code>state_testing_analysis_tool.yml</code>. A dashboard that needs more than one file
+  adds <code>__&lt;suffix&gt;</code> (<code>lit_dashboard__expectations.yml</code>,
+  <code>lit_dashboard__goals.yml</code>). The same slug already names cube-builder's
+  working folder, <code>~/.cache/cube-validation/&lt;slug&gt;/</code>, so a dashboard's builder
+  files and its runs share 1 folder. A file whose stem equals its <code>view:</code> still
+  loads, so nothing breaks before it is renamed.</li>
+<li>2 files with the same <code>key</code> cannot exist in one folder, so <code>key</code> is unique by
+  construction.</li>
+<li>Migration: this work changes no other branch or worktree. Each validation
+  branch renames its own files when it is rebased onto <code>main</code> after this merges:
+  <code>git mv</code> the YAML file, its <code>explanations/&lt;view&gt;/</code> folder and its <code>reviews/</code>
+  files to the new key, then
+  <code>mv ~/.cache/cube-validation/&lt;view&gt; ~/.cache/cube-validation/&lt;key&gt;</code> so its
+  runs carry over. The <code>cube-validation</code> skill states those steps once. The
+  branches waiting on it: DDI Suite (<code>ddi_suite</code>, plus uncommitted edits in its
+  worktree), Literacy (<code>lit_dashboard__expectations</code>, <code>lit_dashboard__goals</code>)
+  and CARAT (<code>college_admission_readiness_assessment_tracker</code>, never committed).
+  Literacy's wave 1 starts on its renamed files.</li>
+<li>Docs: the published page <code>docs/guides/cube-validation.md</code> and the
+  <code>cube-validation</code> skill replace every <code>&lt;view&gt;.yml</code>, <code>explanations/&lt;view&gt;/</code> and
+  <code>reviews/&lt;view&gt;</code> path with the <code>&lt;dashboard&gt;</code> form, and state the naming rule.
+  <code>cube-builder</code>'s <em>Build</em> section does the same. <code>cube-validation-answers</code>
+  names none of these paths.</li>
+</ul>
+<h3 id="track-b-the-asana-shape">Track B: the Asana shape</h3>
+<p>Under each dashboard task in "Data Marts + Semantic Layer":</p>
+<div class="highlight"><pre><span></span><code>&lt;dashboard&gt; (tag: dashboard)
+├── #H | feat(cube): build &lt;dashboard&gt; in Cube      ← hub; also in TEAMster
+│   ├── #D | feat(dbt): &lt;what&gt; · &lt;table&gt;             ← work issue: owner, due date
+│   │   ├── &lt;row&gt; (dimension)                        ← shipped by #D's PR
+│   │   └── #P | feat(dbt): …                        ← the PR that closes #D
+│   ├── #C | feat(cube): &lt;what&gt; · &lt;table&gt;            ← work issue, blocked by #D
+│   │   ├── &lt;row&gt; (measure)
+│   │   └── #Q | feat(cube): …                       ← the PR that closes #C
+│   └── #R | fix(cube): …                            ← an unplanned PR that refs #H
+├── #V | test(cube): validate &lt;dashboard&gt; in Cube    ← validate; also in TEAMster
+│   └── #W | …                                       ← work that refs #V
+├── Already in Cube                                  ← holder, unchanged
+│   └── &lt;row&gt;
+└── &lt;deferred row&gt;                                   ← unchanged
+</code></pre></div>
+<ul>
+<li>No <code>PR (dbt|Cube): …</code> placeholder tasks and no "Confirm" items are created.
+  Each planned PR is a work issue instead.</li>
+<li>A row sits under the task of the work issue whose PR ships it (the Cube work
+  issue when a dbt one comes first), from plan approval on. It does not move
+  when the PR opens. It keeps its <code>measure</code> or <code>dimension</code> tag, <code>Use:</code> and
+  <code>Used by:</code> lines and member names.</li>
+<li>A row is moved, never copied: 1 field has 1 row. At plan approval, a row that
+  already exists (on a table task, directly under the dashboard, or under a
+  blocked-by build) moves under its work issue's task. A row moved off a table
+  task gets a <code>Needs: data</code> or <code>Needs: cube</code> line matching the status its
+  table's open stages gave it, and loses its links to the <code>mart:</code>, <code>cube:</code> and
+  <code>view:</code> stages. A table task with no rows left is closed. A field with no row
+  anywhere gets a new row under its work issue's task.</li>
+<li>A synced task is a PR task when its Type field is <code>Pull Request</code> (the sync
+  sets it; its notes link <code>/pull/N</code>), and an issue task when it is <code>Issue</code>. The
+  name's conventional-commit type and scope never decide it: the hub,
+  <code>#H | feat(cube): …</code>, is an issue.</li>
+<li>A build shared by several dashboards is planned once, as a work issue under
+  the hub of the earliest-due dashboard that needs it (tie: the hub opened
+  first). Its rows' <code>Used by:</code> lines name the other dashboards, so each still
+  counts them. A later dashboard's plan names that work issue instead of
+  planning it again.</li>
+<li>A dashboard-fix task from a validation <code>fix_dashboard</code> answer stays where the
+  <code>cube-validation</code> skill puts it today.</li>
+</ul>
+<h3 id="track-b-who-puts-each-task-there">Track B: who puts each task there</h3>
+<p><strong>Kickoff</strong> (new first step of <code>cube-builder</code>, before <em>Inventory</em>), triggered by
+"recreate / build <dashboard> in Cube":</p>
+<ol>
+<li>Find the dashboard task (tag <code>dashboard</code>) and search open issues for an
+   existing hub or validate issue; reuse either if found.</li>
+<li>Draft the 2 issues and show them; open them after approval. The hub issue
+   body starts as a stub (the dashboard, its Asana task, what comes next); the
+   inventory and plan are added to it after <em>Plan</em>.</li>
+<li>Wait for the sync to create both <code>#NNNN |</code> tasks, then make the dashboard
+   task their parent. TEAMster membership stays.</li>
+</ol>
+<p><strong>Split the plan into work issues</strong> (new <em>Plan</em> step, after the tier plan and
+before the hub issue is posted):</p>
+<ol>
+<li>Group the plan's pieces into PR-sized work issues: 1 per PR type (dbt or
+   Cube) and table, as #6472's <code>PR (dbt|Cube): &lt;what&gt; · &lt;table&gt;</code> rule did. A dbt
+   work issue comes before the Cube work issue that reads its columns. Title:
+   <code>feat(dbt): &lt;what&gt; · &lt;table&gt;</code> or <code>feat(cube): &lt;what&gt; · &lt;table&gt;</code>.</li>
+<li>Give each a suggested owner and a due date that fits the dashboard's own due
+   date, and list the fields it ships. The list goes into the hub draft, and the
+   analyst approves owners and dates with the plan.</li>
+<li>After approval, open each as a GitHub sub-issue of the hub (<code>issue_write</code>
+   with <code>parent_issue_number</code>), assigned to its owner, with <code>Refs #&lt;hub&gt;</code> in its
+   body.</li>
+<li>When the sweep has placed their synced tasks under the hub, set each task's
+   Asana assignee and due date, add a blocked-by link from each Cube work
+   issue's task to its dbt work issue's task, and move or create its rows under
+   it.</li>
+</ol>
+<p>The teammate's PR says <code>Closes #&lt;work issue&gt;</code>. An unplanned PR or issue says
+<code>Refs #&lt;hub&gt;</code> and lands directly under the hub.</p>
+<p><strong>Sweep</strong>, at the start of each builder session for a dashboard and at the end
+of each build step:</p>
+<ol>
+<li>List open issues and PRs that belong to the hub: sub-issues of the hub, and
+   any issue or PR whose body refs the hub. Same for the validate issue.</li>
+<li>For each, find its synced <code>#NNNN |</code> task. If it has no parent, set it: a PR
+   that closes or refs a work issue goes under that issue's task; anything else
+   goes under the hub (or validate) task. A task that already has a parent is
+   left alone, so a hand move is never undone.</li>
+<li>Report what it placed and anything it could not place (for example a synced
+   task that does not exist yet).</li>
+<li>When rows were created or moved (plan approval, or a hand fix), ask the
+   analyst to run
+   <code>uv run --with requests python scripts/asana_sync.py --only &lt;dashboard gid&gt; --apply</code>
+   in their terminal. The status page reads each row's status tag, and only that
+   run sets it from the row's new parent; until it runs, a moved row shows its
+   old status.</li>
+</ol>
+<p>The sweep runs through the Asana and GitHub MCPs in the session; it needs no
+token. The <code>cube-validation</code> skill runs the same sweep for the validate task at
+the start and end of each validation wave.</p>
+<p><strong>Close-out</strong>, run by the same sweep for every work issue that is closed on
+GitHub:</p>
+<ol>
+<li>Refresh the production member list with <code>members</code> (through the
+   <code>cube-validation</code> runner; it reads production Cube's <code>/v1/meta</code> and writes
+   <code>~/.cache/cube-validation/members.json</code>).</li>
+<li>Ask the analyst to run
+   <code>uv run --with requests python scripts/asana_sync.py --only &lt;dashboard gid&gt; --members ~/.cache/cube-validation/members.json --apply</code>.
+   With <code>--members</code>, a row is live when every member its notes name is on a view
+   in that production list, instead of on a public view file on <code>origin/main</code>.
+   The run ticks live rows done, as today.</li>
+<li>Complete the work issue's task when its GitHub issue is closed and every row
+   under it is done. List each row that is still not live with the members it is
+   missing: merged on <code>main</code> but not in production means the Cube Cloud deploy
+   has not caught up or failed.</li>
+<li>When every work issue under the hub is done, report that the dashboard is
+   ready for <em>Finish</em> (the full validation run).</li>
+</ol>
+<p>The tick rule stays in 1 place, <code>asana_sync.py</code>; the sweep only refreshes the
+member list and reads the result. A sweep that ticked rows itself through the
+Asana MCP would be a second copy of the rule.</p>
+<p><strong>Owner reviews.</strong> The validate issue opens at kickoff, so <code>ask-owner</code>'s output
+no longer becomes that issue. Each wave's owner review is posted as a new issue,
+created as a GitHub sub-issue of the validate issue, titled "Validate
+<dashboard> in Cube: owner review <YYYY-MM-DD>", with <code>Refs #&lt;validate&gt;</code> in its
+body. The sweep puts its task under the validate task. <code>cube-validation-answers</code>
+keeps reading the review issue's body and comments as today. The validate issue
+closes when the final review is answered.</p>
+<h3 id="track-b-the-readers">Track B: the readers</h3>
+<ul>
+<li><code>asana_sync.py</code> (folded in from #6472): finds rows at any depth below a
+  dashboard task, not only 1 level under a PR task. A row's status comes from
+  its nearest open work ancestor: a synced issue or PR task below the hub or
+  validate task (never the hub or validate task itself, which sit directly under
+  the dashboard), or a legacy <code>PR (dbt|Cube): …</code> placeholder. One whose title
+  scope is <code>dbt</code> (<code>#NNNN | &lt;type&gt;(dbt…): …</code> or <code>PR (dbt): …</code>) gives
+  <code>needs-data</code>; any other gives <code>needs-cube</code>. A row with no such ancestor uses
+  its <code>Needs: data|cube</code> line, else no status tag. Legacy placeholders keep
+  working until the follow-up migration. It gains <code>--members &lt;members.json&gt;</code>:
+  with it, "live" means present in that production member list (see
+  <em>Close-out</em>); without it, the run reads view files on <code>origin/main</code> as today.
+  Its other steps stay as #6472 has them, including the <code>validated</code> step, which
+  skips when <code>~/asana-sync/validation/latest.json</code> is absent.</li>
+<li><code>generate_dashboard.py</code>: a PR in <code>cristinabaldor/semantic-layer-dashboard</code>,
+  written and tested in this work, merged by the analyst before this PR merges.
+  It reads subtasks at any depth below a dashboard task and counts every row
+  tagged <code>measure</code> or <code>dimension</code> there for that dashboard and for each
+  dashboard its <code>Used by:</code> links, once each. It keeps reading status from tags.
+  Merging it first means no sweep can move a row deeper than the page reads.</li>
+<li><code>asana_migrate.py</code> is not folded in. It targets the placeholder layout; the
+  follow-up migration decides what it needs.</li>
+<li><code>.claude/context/claude_ai_Asana.md</code> is corrected: the sync does not nest PR
+  tasks under their issue task, and the hub, validate and sweep rules are stated
+  there once, with the skills pointing to it.</li>
+</ul>
+<h2 id="left-to-the-builder">Left to the builder</h2>
+<ul>
+<li>How <code>key</code> is threaded through the validator (a property on <code>ViewConfig</code> versus
+  passing the path), as long as nothing derives state from <code>view</code>.</li>
+<li>The exact test layout. Done for Track A: a test runs 2 files naming 1 view
+  through compare, sort, explain and review, and each one's state stays its own;
+  an existing file whose stem equals its view loads with its decisions intact.</li>
+<li>How the sweep waits for a synced task that does not exist yet (retry within
+  the session, then report).</li>
+<li>Wording of the kickoff issue stubs.</li>
+</ul>
+<h2 id="revision-2026-12-08-sheets-views-and-validation-waves">Revision 2026-12-08: sheets, views and validation waves</h2>
+<p>The design tracked fields, tables and PRs, but not sheets or views. Literacy has
+44 sheets on 3 views, of which 14 are comparable before any build and the rest
+wait on specific PRs; STAT reads 2 views. Without a sheet-level plan, new work
+issues would duplicate build issues already open. This revision adds:</p>
+<ol>
+<li><strong>Sheet-to-view map.</strong> After <em>Inventory</em>, cube-builder maps each published
+   sheet to the Cube view(s) it reads, its validation file, and its state
+   (comparable now, blocked by a work issue, or needs a decision). Sheets of
+   unpublished dashboards are listed as out of scope. The map goes in the hub,
+   decides the waves, and is updated at <em>Close-out</em> as work issues land.</li>
+<li><strong>One validation file per view.</strong> A dashboard on 1 view keeps
+   <code>&lt;dashboard&gt;.yml</code>; a dashboard on several has one file per view,
+   <code>&lt;dashboard&gt;__&lt;view short name&gt;.yml</code>. This replaces the Track A naming rule's
+   free-form <code>__&lt;suffix&gt;</code>. The rule is stated once, in the <code>cube-validation</code>
+   skill.</li>
+<li><strong>Validation waves as GitHub sub-issues.</strong> At plan approval the map's sheets
+   are grouped into waves: one validation file and the sheets that share the
+   same blockers. Each wave is an issue under the validate issue, titled
+   <code>Validate &lt;dashboard&gt; in Cube: wave &lt;N&gt;, &lt;view short name&gt;: &lt;sheet group&gt;</code>,
+   with <code>Blocked by #&lt;work issue&gt;</code> lines. The sweep places its task under the
+   validate task and adds Asana blocked-by links to its work issues' tasks, so
+   it lists the validate issue's sub-issues and theirs, in any state. A wave's
+   owner review issue becomes a sub-issue of its wave issue (title unchanged),
+   replacing <em>Owner reviews</em>' placement under the validate issue. A wave closes
+   when its owner review is answered; the validate issue closes when every wave
+   is closed. Literacy's existing hand-made Asana wave tasks move in the
+   follow-up migration.</li>
+<li><strong>Adopting existing issues and PRs.</strong> Before opening work issues, the plan
+   searches open issues and PRs by table, view, member name and the hub's own
+   references, and adopts each one that builds a planned piece as a work issue
+   (a sub-issue of the hub, unless another dashboard's hub already holds it).
+   New work issues cover only what nothing covers. Work issue titles name a
+   table or a view: <code>feat(dbt|cube): &lt;what&gt; · &lt;table or view&gt;</code>.</li>
+</ol>
+<p>Also changed in review:</p>
+<ul>
+<li><code>asana_sync.py</code>'s <code>validated</code> step, which read
+  <code>~/asana-sync/validation/latest.json</code>, was removed: that file came from a
+  retired skill and is no longer written. A per-row validation verdict is future
+  work.</li>
+<li>Migration file names (Track A <em>Migration</em>): Literacy renames to 3 files,
+  <code>lit_dashboard__scores</code>, <code>lit_dashboard__expectations</code> and
+  <code>lit_dashboard__goals</code>; STAT has 2, <code>state_testing_analysis_tool__scores</code> and
+  <code>state_testing_analysis_tool__comparisons</code>.</li>
+</ul>
+<h3 id="the-validated-tag">The <code>validated</code> tag</h3>
+<p>A measure or dimension row carries the tag <code>validated</code> when the validator has
+shown that Cube matches a dashboard for every member the row names.</p>
+<ul>
+<li><strong>Verdicts.</strong> The validator writes
+  <code>~/.cache/cube-validation/&lt;key&gt;/verdicts.json</code> at the end of <code>sort</code> and again
+  after <code>decide</code>, <code>record-answers</code> and <code>reapply</code>. A comparison passes when every
+  difference is settled by <code>deliberate</code> or <code>fix_dashboard</code>. It fails on any
+  unsettled difference, <code>fix_cube</code>, <code>fix_source</code>, an unanswered <code>domain_owner</code>,
+  or a cell the formula check could not compare, unless no rows both sides hold
+  (settled with its row groups). A member passes when every comparison covering
+  it passes. A failing measure comparison also fails the dimensions it slices.</li>
+<li><strong>Linking a file to a dashboard.</strong> An optional validation-file key,
+  <code>asana_dashboard: &lt;gid&gt;</code>, names the dashboard task in "Data Marts + Semantic
+  Layer". A file without it is ignored by the sync.</li>
+<li><strong>Stale verdicts.</strong> A verdict file older than its key's newest <code>run.json</code>
+  counts as failing ("compared since the sort"); run <code>sort</code> again after a
+  <code>compare</code>.</li>
+<li><strong>The sync.</strong> <code>asana_sync.py</code> step 5 (<code>--verdicts &lt;dir&gt;</code>, default
+  <code>~/.cache/cube-validation</code>) tags a row <code>validated</code> when at least one of its
+  dashboards (the one it sits under plus its <code>Used by:</code> gids) has a verdict for
+  every member the row names and none of them has a fail. Otherwise it removes
+  the tag, rows whose dashboards have no verdict in the cache included. A member
+  named with its view must pass on that view; a bare name must pass on every
+  view of the dashboard. The step is skipped when no verdict file names a
+  dashboard.</li>
+<li><strong>The page.</strong> The status page counts the tagged rows against the total, as the
+  per-dashboard tiles' "Matches the dashboard: N of M" and each domain's "N of M
+  match the dashboard". The tag replaces the step removed above.</li>
+</ul>
+<h3 id="revision-2026-12-09-verdicts-shared-through-git">Revision 2026-12-09: verdicts shared through git</h3>
+<p>Review found that verdicts in the analyst's local cache made each machine's sync
+see only its own, so a full run stripped the tag from dashboards validated
+elsewhere. This revision replaces the <em>Verdicts</em>, <em>Stale verdicts</em> and <em>The
+sync</em> bullets above where they differ.</p>
+<ul>
+<li><strong>Where verdicts live.</strong> <code>sort</code>, <code>decide</code>, <code>record-answers</code> and <code>reapply</code>
+  write <code>src/cube/validation/verdicts/&lt;key&gt;.json</code> beside the validation file, to
+  be committed with the decisions. It holds member names, roles, comparison ids,
+  decision call names and fixed reason codes only: no row values, no free-text
+  reason.</li>
+<li><strong>Production runs only.</strong> A file is written only when the run's fact and
+  <code>also_facts</code> equal the validation file's own, the file's fact is in the
+  production marts dataset, and the run was against production Cube. A dev build
+  (<code>--fact-dataset</code>, <code>--keep-also-fact</code>, a local Cube) neither writes nor marks
+  it stale. A run saved before this change does not record <code>also_facts</code>, so each
+  file needs a fresh production <code>compare</code> and <code>sort</code> before its verdicts can be
+  written.</li>
+<li><strong>Stale.</strong> A production <code>compare</code> marks the committed file stale; a later
+  write clears the mark; a refused write marks it stale. A stale file fails all
+  its members.</li>
+<li><strong>Measure-first rule.</strong> A comparison's measures and its <code>rows.values</code> columns
+  take its outcome: a member fails if any comparison covering it fails. A
+  dimension or filter passes only through a passing comparison and otherwise has
+  no verdict, so it never fails. A member in both roles fails if its measure
+  role fails.</li>
+<li><strong>The sync.</strong> Step 5 reads the verdict files from <code>origin/main</code> with git in
+  every mode, <code>--members</code> included, so tags change once the validation work
+  merges to <code>main</code>. <code>--verdicts</code> is removed. A verdict file whose
+  <code>asana_dashboard</code> is not a task tagged <code>dashboard</code> is reported.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

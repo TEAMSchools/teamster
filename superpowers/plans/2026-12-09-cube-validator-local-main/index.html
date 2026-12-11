@@ -1,0 +1,2718 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Cube validator --local-main Implementation Plan - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cube-validator-local-main-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Cube validator --local-main Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Review Focus">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-resolve-check-and-export-mains-cube-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: Resolve, check and export main's Cube source
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-run-cubejs-server-for-one-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: Run cubejs-server for one command
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-record-cube_source-on-runs-and-membersjson" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: Record cube_source on runs and members.json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-accept-a-local-main-run-in-the-verdict-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: Accept a local-main run in the verdict rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-the-local-main-flag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: The --local-main flag
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-6-same-rule-in-asana_syncpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 6: Same rule in asana_sync.py
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-7-docs-and-a-live-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 7: Docs and a live run
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revision-2026-12-09-cell-queries-keep-cubes-row-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revision 2026-12-09: cell queries keep Cube's row limit
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Revision 2026-12-09: cell queries keep Cube&#39;s row limit">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-8-drop-cubes-row-limit-from-cell-queries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 8: Drop Cube's row limit from cell queries
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/plans/2026-12-09-cube-validator-local-main.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="cube-validator-local-main-implementation-plan">Cube validator <code>--local-main</code> Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use
+superpowers:subagent-driven-development (recommended) or
+superpowers:executing-plans to implement this plan task-by-task. Steps use
+checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Let validator commands start their own Cube server from
+<code>origin/main</code>'s <code>src/cube</code>, record the tree they served, and write verdicts from
+that run while the tree is still <code>main</code>'s.</p>
+<p><strong>Architecture:</strong> A new module <code>scripts/cube_validation/local_main.py</code> resolves
+<code>origin/main</code>'s commit and <code>src/cube</code> tree, checks the lockfile, exports the
+tree with <code>git archive</code>, and runs <code>cubejs-server</code> as a context manager. The CLI
+wraps every Cube-using command in that context when <code>--local-main</code> is passed.
+Runs and <code>members.json</code> record <code>cube_source: {commit, tree}</code>, and
+<code>verdicts.not_production</code> plus <code>asana_sync.shipped_from_members</code> accept a run
+whose recorded tree equals the current <code>origin/main:src/cube</code>.</p>
+<p><strong>Tech Stack:</strong> Python 3.13 stdlib (<code>subprocess</code>, <code>socket</code>, <code>secrets</code>,
+<code>contextlib</code>), git, Node <code>cubejs-server</code> 1.8.x, pytest.</p>
+<p><strong>Spec:</strong>
+<code>docs/superpowers/specs/2026-12-09-cube-validator-local-main-design.md</code></p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>Server settings, verbatim: <code>CUBEJS_DB_TYPE=bigquery</code>,
+  <code>CUBEJS_DB_BQ_PROJECT_ID=teamster-332318</code>, <code>NODE_ENV=production</code>,
+  <code>CUBEJS_DEV_MODE=false</code>, <code>CUBEJS_REFRESH_WORKER=false</code>, a per-command secret
+  from <code>secrets.token_hex(32)</code>. No <code>CUBEJS_PG_SQL_PORT</code>.</li>
+<li><code>cube_source</code> is written only by the <code>--local-main</code> path. Its shape is
+  <code>{"commit": &lt;40-hex&gt;, "tree": &lt;40-hex&gt;}</code>.</li>
+<li>Refusals raise <code>pipeline.Refusal</code> (the CLI prints <code>refused: &lt;why&gt;</code>, exit 1).</li>
+<li>Stop only the process group the command started. Never <code>pkill</code>, never a port
+  kill.</li>
+<li><code>PRODUCTION_CUBE_HOST</code> keeps its 2 copies (<code>verdicts.py</code>, <code>asana_sync.py</code>) and
+  the test holding them equal.</li>
+<li>Tests never start a real Cube server or reach a network: git runs against temp
+  repos; the server start is a fake.</li>
+<li>Run tests with
+  <code>uv run pytest tests/scripts/cube_validation/&lt;file&gt; tests/scripts/test_asana_sync.py -q</code>
+  from the worktree. Never bare <code>uv run pytest</code>.</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<ul>
+<li>Another session's Cube already holds 4000 or 3030: this command picks free
+  ports for both the API and Cube Store and leaves the other server alone (Task
+  2 test <code>test_serve_picks_free_ports</code>).</li>
+<li>The command raises mid-run: the server's process group is still stopped (Task
+  2 test <code>test_serve_stops_group_when_body_raises</code>).</li>
+<li><code>origin/main</code> moves between <code>compare</code> and <code>sort</code> without touching <code>src/cube</code>:
+  verdicts are still written, since the tree is the same (Task 4 test
+  <code>test_local_run_passes_when_main_moved_but_tree_did_not</code>).</li>
+<li>The main checkout has no <code>src/cube/node_modules</code>: refuse before starting,
+  naming <code>npm ci</code> (Task 1 test <code>test_export_refuses_without_node_modules</code>).</li>
+<li><code>git fetch</code> fails (offline): refuse rather than compare against a stale
+  <code>origin/main</code> (Task 1 test <code>test_main_source_refuses_when_fetch_fails</code>).</li>
+</ul>
+<hr />
+<h3 id="task-1-resolve-check-and-export-mains-cube-source">Task 1: Resolve, check and export <code>main</code>'s Cube source</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>scripts/cube_validation/local_main.py</code></li>
+<li>Test: <code>tests/scripts/cube_validation/test_local_main.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces:</li>
+<li><code>@dataclass(frozen=True) class Source: commit: str; tree: str</code> with
+    <code>to_json() -&gt; dict</code> and
+    <code>@classmethod from_json(data: dict | None) -&gt; Source | None</code>.</li>
+<li><code>main_source(repo: Path, *, fetch: bool = True) -&gt; Source</code>: runs
+    <code>git -C repo fetch origin main</code> (when <code>fetch</code>), then
+    <code>git rev-parse origin/main</code> and <code>git rev-parse origin/main:src/cube</code>.</li>
+<li><code>main_tree(repo: Path, *, fetch: bool = True) -&gt; str</code>: the tree alone.</li>
+<li><code>main_checkout(repo: Path) -&gt; Path</code>: the parent of
+    <code>git rev-parse --path-format=absolute --git-common-dir</code>.</li>
+<li><code>check_lockfile(repo: Path) -&gt; None</code>: refuses unless
+    <code>git hash-object &lt;main_checkout&gt;/src/cube/package-lock.json</code> equals
+    <code>git rev-parse origin/main:src/cube/package-lock.json</code>.</li>
+<li>
+<p><code>export(repo: Path, source: Source, cache_root: Path) -&gt; Path</code>: extracts
+    <code>git archive &lt;commit&gt; src/cube</code> into
+    <code>cache_root / "local-main" / source.tree</code> (stripping <code>src/cube/</code>), reuses it
+    when it already exists, and symlinks <code>node_modules</code> to
+    <code>&lt;main_checkout&gt;/src/cube/node_modules</code>. Returns that directory.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests.</strong> Fixture <code>repo(tmp_path)</code>: a bare
+      <code>origin</code>, a clone with a commit holding <code>src/cube/cube.js</code>,
+      <code>src/cube/package-lock.json</code> and <code>src/cube/model/views/v.yml</code>, pushed to
+      <code>origin/main</code>, plus <code>src/cube/node_modules/.keep</code> (untracked) in the
+      clone.</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_main_source_reads_commit_and_tree</span><span class="p">(</span><span class="n">repo</span><span class="p">):</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">local_main</span><span class="o">.</span><span class="n">main_source</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">s</span><span class="o">.</span><span class="n">commit</span> <span class="o">==</span> <span class="n">_git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"origin/main"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">s</span><span class="o">.</span><span class="n">tree</span> <span class="o">==</span> <span class="n">_git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"origin/main:src/cube"</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_main_source_refuses_when_fetch_fails</span><span class="p">(</span><span class="n">repo</span><span class="p">):</span>
+    <span class="n">_git</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="s2">"remote"</span><span class="p">,</span> <span class="s2">"set-url"</span><span class="p">,</span> <span class="s2">"origin"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">repo</span> <span class="o">/</span> <span class="s2">"missing"</span><span class="p">))</span>
+    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="n">pipeline</span><span class="o">.</span><span class="n">Refusal</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="s2">"fetch"</span><span class="p">):</span>
+        <span class="n">local_main</span><span class="o">.</span><span class="n">main_source</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_check_lockfile_refuses_a_lagging_lockfile</span><span class="p">(</span><span class="n">repo</span><span class="p">):</span>
+    <span class="p">(</span><span class="n">repo</span> <span class="o">/</span> <span class="s2">"src/cube/package-lock.json"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s1">'{"lockfileVersion": 0}'</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="n">pipeline</span><span class="o">.</span><span class="n">Refusal</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="s2">"package-lock.json"</span><span class="p">):</span>
+        <span class="n">local_main</span><span class="o">.</span><span class="n">check_lockfile</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_export_writes_main_tree_and_links_node_modules</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">local_main</span><span class="o">.</span><span class="n">main_source</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="n">local_main</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"cache"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="p">(</span><span class="n">d</span> <span class="o">/</span> <span class="s2">"model/views/v.yml"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
+    <span class="k">assert</span> <span class="p">(</span><span class="n">d</span> <span class="o">/</span> <span class="s2">"node_modules"</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span> <span class="o">==</span> <span class="p">(</span><span class="n">repo</span> <span class="o">/</span> <span class="s2">"src/cube/node_modules"</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_export_ignores_uncommitted_edits</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">):</span>
+    <span class="p">(</span><span class="n">repo</span> <span class="o">/</span> <span class="s2">"src/cube/model/views/v.yml"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">"dirty"</span><span class="p">)</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="n">local_main</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">local_main</span><span class="o">.</span><span class="n">main_source</span><span class="p">(</span><span class="n">repo</span><span class="p">),</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"cache"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="p">(</span><span class="n">d</span> <span class="o">/</span> <span class="s2">"model/views/v.yml"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"dirty"</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_export_refuses_without_node_modules</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">shutil</span><span class="o">.</span><span class="n">rmtree</span><span class="p">(</span><span class="n">repo</span> <span class="o">/</span> <span class="s2">"src/cube/node_modules"</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="n">pipeline</span><span class="o">.</span><span class="n">Refusal</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="s2">"npm ci"</span><span class="p">):</span>
+        <span class="n">local_main</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">local_main</span><span class="o">.</span><span class="n">main_source</span><span class="p">(</span><span class="n">repo</span><span class="p">),</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"cache"</span><span class="p">)</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run them to verify they fail.</strong> Run:
+      <code>uv run pytest tests/scripts/cube_validation/test_local_main.py -q</code>.
+      Expected: FAIL, <code>local_main</code> has no attribute <code>main_source</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement the interfaces above in <code>local_main.py</code>.</strong> Git via
+      <code>subprocess.run([...], check=True, capture_output=True, text=True)</code>; a
+      <code>CalledProcessError</code> on fetch becomes
+      <code>Refusal("git fetch origin main failed: &lt;stderr&gt;; local-main needs a current origin/main")</code>.
+      Extract with <code>git archive --format=tar &lt;commit&gt; src/cube</code> piped into
+      <code>tarfile</code> (strip the <code>src/cube/</code> prefix), into a temp dir renamed into
+      place, so a crash never leaves a half-written export.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the tests to verify they pass.</strong> Same command. Expected: 6
+      passed.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit.</strong>
+      <code>git add scripts/cube_validation/local_main.py tests/scripts/cube_validation/test_local_main.py</code>,
+      message <code>feat(cube-validation): resolve and export main's Cube source</code>.</p>
+</li>
+</ul>
+<h3 id="task-2-run-cubejs-server-for-one-command">Task 2: Run <code>cubejs-server</code> for one command</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/local_main.py</code></li>
+<li>Test: <code>tests/scripts/cube_validation/test_local_main.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>Source</code>, <code>export</code> (Task 1).</li>
+<li>Produces:</li>
+<li><code>@dataclass(frozen=True) class LocalCube: url: str; secret: str; source: Source</code>.</li>
+<li>
+<p><code>serve(export_dir: Path, source: Source, *, popen=subprocess.Popen, timeout_s: float = 180.0, poll_s: float = 0.5) -&gt; contextlib.AbstractContextManager[LocalCube]</code>.
+    <code>url</code> is <code>http://localhost:&lt;port&gt;/cubejs-api/v1</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Spike, outside the tests.</strong> From the main checkout, start the
+      exported tree with the Global Constraints settings and
+      <code>NODE_ENV=production CUBEJS_DEV_MODE=false</code>. Record in the commit message
+      whether it reaches <code>is listening on &lt;port&gt;</code> with no external Cube Store,
+      and which variable moves Cube Store's port off 3030. If it does not start,
+      set <code>CUBEJS_DEV_MODE=true</code> and <code>NODE_ENV</code> unset in <code>serve</code>, and print
+      <code>local-main: developer mode (login checks off): &lt;why&gt;</code> to stderr on every
+      start.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Write the failing tests.</strong> A <code>FakePopen</code> records <code>args</code>, <code>env</code>,
+      <code>cwd</code> and <code>start_new_session</code>, and writes lines to the log file passed as
+      <code>stdout</code>.</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_serve_starts_with_settings_and_yields_url</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
+    <span class="n">fake</span> <span class="o">=</span> <span class="n">FakePopen</span><span class="p">(</span><span class="n">lines</span><span class="o">=</span><span class="p">[</span><span class="s2">"🚀 Cube API server (1.8.37) is listening on </span><span class="si">{port}</span><span class="s2">"</span><span class="p">])</span>
+    <span class="k">with</span> <span class="n">local_main</span><span class="o">.</span><span class="n">serve</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">popen</span><span class="o">=</span><span class="n">fake</span><span class="p">)</span> <span class="k">as</span> <span class="n">cube</span><span class="p">:</span>
+        <span class="k">assert</span> <span class="n">cube</span><span class="o">.</span><span class="n">url</span> <span class="o">==</span> <span class="sa">f</span><span class="s2">"http://localhost:</span><span class="si">{</span><span class="n">fake</span><span class="o">.</span><span class="n">env</span><span class="p">[</span><span class="s1">'PORT'</span><span class="p">]</span><span class="si">}</span><span class="s2">/cubejs-api/v1"</span>
+        <span class="k">assert</span> <span class="n">fake</span><span class="o">.</span><span class="n">env</span><span class="p">[</span><span class="s2">"CUBEJS_API_SECRET"</span><span class="p">]</span> <span class="o">==</span> <span class="n">cube</span><span class="o">.</span><span class="n">secret</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">cube</span><span class="o">.</span><span class="n">secret</span><span class="p">)</span> <span class="o">==</span> <span class="mi">64</span>
+        <span class="k">assert</span> <span class="n">fake</span><span class="o">.</span><span class="n">env</span><span class="p">[</span><span class="s2">"CUBEJS_DB_BQ_PROJECT_ID"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"teamster-332318"</span>
+        <span class="k">assert</span> <span class="n">fake</span><span class="o">.</span><span class="n">env</span><span class="p">[</span><span class="s2">"CUBEJS_REFRESH_WORKER"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"false"</span>
+        <span class="k">assert</span> <span class="s2">"CUBEJS_PG_SQL_PORT"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">fake</span><span class="o">.</span><span class="n">env</span>
+        <span class="k">assert</span> <span class="n">fake</span><span class="o">.</span><span class="n">start_new_session</span> <span class="ow">is</span> <span class="kc">True</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_serve_picks_free_ports</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
+    <span class="n">held</span> <span class="o">=</span> <span class="n">socket</span><span class="o">.</span><span class="n">socket</span><span class="p">();</span> <span class="n">held</span><span class="o">.</span><span class="n">bind</span><span class="p">((</span><span class="s2">"127.0.0.1"</span><span class="p">,</span> <span class="mi">0</span><span class="p">));</span> <span class="n">held</span><span class="o">.</span><span class="n">listen</span><span class="p">()</span>
+    <span class="n">fake</span> <span class="o">=</span> <span class="n">FakePopen</span><span class="p">(</span><span class="n">lines</span><span class="o">=</span><span class="p">[</span><span class="s2">"is listening on </span><span class="si">{port}</span><span class="s2">"</span><span class="p">])</span>
+    <span class="k">with</span> <span class="n">local_main</span><span class="o">.</span><span class="n">serve</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">popen</span><span class="o">=</span><span class="n">fake</span><span class="p">):</span>
+        <span class="k">assert</span> <span class="nb">int</span><span class="p">(</span><span class="n">fake</span><span class="o">.</span><span class="n">env</span><span class="p">[</span><span class="s2">"PORT"</span><span class="p">])</span> <span class="o">!=</span> <span class="n">held</span><span class="o">.</span><span class="n">getsockname</span><span class="p">()[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">assert</span> <span class="n">fake</span><span class="o">.</span><span class="n">env</span><span class="p">[</span><span class="n">CUBESTORE_PORT_VAR</span><span class="p">]</span> <span class="o">!=</span> <span class="n">fake</span><span class="o">.</span><span class="n">env</span><span class="p">[</span><span class="s2">"PORT"</span><span class="p">]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_serve_stops_group_when_body_raises</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">monkeypatch</span><span class="p">):</span>
+    <span class="n">killed</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">monkeypatch</span><span class="o">.</span><span class="n">setattr</span><span class="p">(</span><span class="n">local_main</span><span class="o">.</span><span class="n">os</span><span class="p">,</span> <span class="s2">"killpg"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">pgid</span><span class="p">,</span> <span class="n">sig</span><span class="p">:</span> <span class="n">killed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pgid</span><span class="p">))</span>
+    <span class="n">fake</span> <span class="o">=</span> <span class="n">FakePopen</span><span class="p">(</span><span class="n">lines</span><span class="o">=</span><span class="p">[</span><span class="s2">"is listening on </span><span class="si">{port}</span><span class="s2">"</span><span class="p">])</span>
+    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">local_main</span><span class="o">.</span><span class="n">serve</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">popen</span><span class="o">=</span><span class="n">fake</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span>
+    <span class="k">assert</span> <span class="n">killed</span> <span class="o">==</span> <span class="p">[</span><span class="n">fake</span><span class="o">.</span><span class="n">pid</span><span class="p">]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_serve_refuses_with_log_tail_on_timeout</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
+    <span class="n">fake</span> <span class="o">=</span> <span class="n">FakePopen</span><span class="p">(</span><span class="n">lines</span><span class="o">=</span><span class="p">[</span><span class="s2">"Error: cannot connect"</span><span class="p">])</span>
+    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="n">pipeline</span><span class="o">.</span><span class="n">Refusal</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="s2">"cannot connect"</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">local_main</span><span class="o">.</span><span class="n">serve</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">popen</span><span class="o">=</span><span class="n">fake</span><span class="p">,</span> <span class="n">timeout_s</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">poll_s</span><span class="o">=</span><span class="mf">0.05</span><span class="p">):</span>
+            <span class="k">pass</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_serve_refuses_when_server_exits_early</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
+    <span class="n">fake</span> <span class="o">=</span> <span class="n">FakePopen</span><span class="p">(</span><span class="n">lines</span><span class="o">=</span><span class="p">[</span><span class="s2">"boom"</span><span class="p">],</span> <span class="n">returncode</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="n">pipeline</span><span class="o">.</span><span class="n">Refusal</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="s2">"exited"</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">local_main</span><span class="o">.</span><span class="n">serve</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">popen</span><span class="o">=</span><span class="n">fake</span><span class="p">,</span> <span class="n">timeout_s</span><span class="o">=</span><span class="mi">5</span><span class="p">):</span>
+            <span class="k">pass</span>
+</code></pre></div>
+<p><code>CUBESTORE_PORT_VAR</code> is the module constant naming the variable Step 1 found.</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Run them to verify they fail.</strong> Run:
+      <code>uv run pytest tests/scripts/cube_validation/test_local_main.py -q -k serve</code>.
+      Expected: FAIL, no attribute <code>serve</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Implement <code>serve</code>.</strong> Free ports from binding <code>("127.0.0.1", 0)</code>
+      and closing. Command <code>["npx", "cubejs-server"]</code>, <code>cwd=export_dir</code>, env
+      <code>os.environ</code> plus the settings, stdout and stderr to
+      <code>export_dir.parent / f"{source.tree}-{port}.log"</code>,
+      <code>start_new_session=True</code>. Poll the log for <code>is listening on {port}</code> until
+      <code>timeout_s</code>; on timeout or a non-None <code>poll()</code>, refuse with the last 20
+      log lines. In <code>finally</code>, <code>os.killpg(proc.pid, signal.SIGTERM)</code>, wait 10 s,
+      then <code>SIGKILL</code>; ignore <code>ProcessLookupError</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Run the tests to verify they pass.</strong> Same command. Expected: 5
+      passed.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Commit.</strong> Files <code>local_main.py</code> and its test, message
+      <code>feat(cube-validation): run a Cube server for one command</code>, with the
+      spike's finding in the body.</p>
+</li>
+</ul>
+<h3 id="task-3-record-cube_source-on-runs-and-membersjson">Task 3: Record <code>cube_source</code> on runs and <code>members.json</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/report.py:102</code> (<code>RunResult</code>),
+  <code>scripts/cube_validation/results.py:486-556</code> (<code>compose_run</code>), <code>:656</code>, <code>:792</code>
+  (save and load), <code>scripts/cube_validation/compare.py:783-869</code>
+  (<code>compare(... cube_host)</code>), <code>scripts/cube_validation/cli.py:833-860</code>
+  (<code>_members</code>)</li>
+<li>Test: <code>tests/scripts/cube_validation/test_cli.py</code>,
+  <code>tests/scripts/cube_validation/test_report.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>Source.to_json</code> / <code>from_json</code> (Task 1).</li>
+<li>
+<p>Produces: <code>RunResult.cube_source: dict | None = None</code>;
+  <code>compare.compare(..., cube_source: dict | None = None)</code> and
+  <code>results.compose_run(..., cube_source: dict | None = None)</code> pass it through;
+  <code>cli._members(cube: Cube, cube_source: dict | None = None) -&gt; int</code> writes it
+  as <code>members.json["cube_source"]</code> when given.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests.</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_run_json_round_trips_cube_source</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">src</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"commit"</span><span class="p">:</span> <span class="s2">"a"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">,</span> <span class="s2">"tree"</span><span class="p">:</span> <span class="s2">"b"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">}</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">_a_run</span><span class="p">(),</span> <span class="n">cube_source</span><span class="o">=</span><span class="n">src</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">results</span><span class="o">.</span><span class="n">load_run</span><span class="p">(</span><span class="n">_save</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">))</span><span class="o">.</span><span class="n">cube_source</span> <span class="o">==</span> <span class="n">src</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_run_json_without_cube_source_loads_none</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="k">assert</span> <span class="n">results</span><span class="o">.</span><span class="n">load_run</span><span class="p">(</span><span class="n">_save</span><span class="p">(</span><span class="n">_a_run</span><span class="p">(),</span> <span class="n">tmp_path</span><span class="p">))</span><span class="o">.</span><span class="n">cube_source</span> <span class="ow">is</span> <span class="kc">None</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_members_writes_cube_source_only_when_given</span><span class="p">(</span><span class="n">fakes</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">cli</span><span class="o">.</span><span class="n">_members</span><span class="p">(</span><span class="n">fakes</span><span class="o">.</span><span class="n">cube</span><span class="p">,</span> <span class="p">{</span><span class="s2">"commit"</span><span class="p">:</span> <span class="s2">"a"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">,</span> <span class="s2">"tree"</span><span class="p">:</span> <span class="s2">"b"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">})</span>
+    <span class="k">assert</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"cache/members.json"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">())[</span><span class="s2">"cube_source"</span><span class="p">][</span><span class="s2">"tree"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"b"</span> <span class="o">*</span> <span class="mi">40</span>
+    <span class="n">cli</span><span class="o">.</span><span class="n">_members</span><span class="p">(</span><span class="n">fakes</span><span class="o">.</span><span class="n">cube</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="s2">"cube_source"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"cache/members.json"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+</code></pre></div>
+<p>Use the existing save and load helpers in <code>results.py</code> and the <code>fakes</code>
+  fixture; <code>_a_run</code> and <code>_save</code> follow whichever helpers <code>test_report.py</code> and
+  <code>test_cli.py</code> already use for run.json.</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run to verify they fail.</strong> Run:
+      <code>uv run pytest tests/scripts/cube_validation/test_cli.py tests/scripts/cube_validation/test_report.py -q -k cube_source</code>.
+      Expected: FAIL, unexpected keyword <code>cube_source</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Add the field and thread it</strong> through <code>compose_run</code>, the
+      run.json writer at <code>results.py:656</code> and reader at <code>:792</code>
+      (<code>data.get("cube_source")</code>), <code>compare.compare</code>, and <code>_members</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the new tests and the 2 files whole.</strong> Run:
+      <code>uv run pytest tests/scripts/cube_validation/test_cli.py tests/scripts/cube_validation/test_report.py -q</code>.
+      Expected: all pass.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>, message
+      <code>feat(cube-validation): record the Cube source a run served</code>.</p>
+</li>
+</ul>
+<h3 id="task-4-accept-a-local-main-run-in-the-verdict-rule">Task 4: Accept a local-main run in the verdict rule</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/verdicts.py:278-300</code> (<code>not_production</code>),
+  <code>:379-386</code> (its caller in the verdicts writer),
+  <code>scripts/cube_validation/cli.py:519-525</code></li>
+<li>Test: <code>tests/scripts/cube_validation/test_verdicts.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>RunResult.cube_source</code> (Task 3), <code>local_main.main_tree</code> (Task 1).</li>
+<li>
+<p>Produces:
+  <code>not_production(run: RunResult, own: ViewConfig, *, main_tree: Callable[[], str] | None = None) -&gt; str</code>.
+  The verdicts writer and <code>cli</code> pass
+  <code>main_tree=lambda: local_main.main_tree(REPO)</code>, <code>REPO</code> being the repository
+  that holds the validation file
+  (<code>git -C &lt;file's dir&gt; rev-parse --show-toplevel</code>).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests.</strong> Production host is <code>cube.test</code> (the
+      module's autouse fixture).</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_local_run_with_main_tree_passes</span><span class="p">():</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">cube_host</span><span class="o">=</span><span class="s2">"localhost:4123"</span><span class="p">,</span> <span class="n">cube_source</span><span class="o">=</span><span class="p">{</span><span class="s2">"commit"</span><span class="p">:</span> <span class="s2">"c"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">,</span> <span class="s2">"tree"</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">})</span>
+    <span class="k">assert</span> <span class="n">verdicts</span><span class="o">.</span><span class="n">not_production</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">OWN</span><span class="p">,</span> <span class="n">main_tree</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_local_run_passes_when_main_moved_but_tree_did_not</span><span class="p">():</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">cube_host</span><span class="o">=</span><span class="s2">"localhost:4123"</span><span class="p">,</span> <span class="n">cube_source</span><span class="o">=</span><span class="p">{</span><span class="s2">"commit"</span><span class="p">:</span> <span class="s2">"old"</span> <span class="o">+</span> <span class="s2">"c"</span> <span class="o">*</span> <span class="mi">37</span><span class="p">,</span> <span class="s2">"tree"</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">})</span>
+    <span class="k">assert</span> <span class="n">verdicts</span><span class="o">.</span><span class="n">not_production</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">OWN</span><span class="p">,</span> <span class="n">main_tree</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_local_run_refuses_when_main_tree_changed</span><span class="p">():</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">cube_host</span><span class="o">=</span><span class="s2">"localhost:4123"</span><span class="p">,</span> <span class="n">cube_source</span><span class="o">=</span><span class="p">{</span><span class="s2">"commit"</span><span class="p">:</span> <span class="s2">"c"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">,</span> <span class="s2">"tree"</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">})</span>
+    <span class="k">assert</span> <span class="s2">"src/cube changed"</span> <span class="ow">in</span> <span class="n">verdicts</span><span class="o">.</span><span class="n">not_production</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">OWN</span><span class="p">,</span> <span class="n">main_tree</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"u"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_local_run_without_cube_source_refuses</span><span class="p">():</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">cube_host</span><span class="o">=</span><span class="s2">"localhost:4000"</span><span class="p">,</span> <span class="n">cube_source</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="s2">"localhost:4000"</span> <span class="ow">in</span> <span class="n">verdicts</span><span class="o">.</span><span class="n">not_production</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">OWN</span><span class="p">,</span> <span class="n">main_tree</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_production_run_ignores_main_tree</span><span class="p">():</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="n">_run</span><span class="p">(</span><span class="n">cube_host</span><span class="o">=</span><span class="s2">"cube.test"</span><span class="p">,</span> <span class="n">cube_source</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">verdicts</span><span class="o">.</span><span class="n">not_production</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">OWN</span><span class="p">,</span> <span class="n">main_tree</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="mi">1</span> <span class="o">/</span> <span class="mi">0</span><span class="p">)</span> <span class="o">==</span> <span class="s2">""</span>
+</code></pre></div>
+<p><code>_run</code> builds a <code>RunResult</code> with production facts and recorded <code>also_facts</code>,
+  as the module's existing <code>not_production</code> tests do.</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run to verify they fail.</strong> Run:
+      <code>uv run pytest tests/scripts/cube_validation/test_verdicts.py -q -k "local_run or ignores_main_tree"</code>.
+      Expected: FAIL, unexpected keyword <code>main_tree</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement.</strong> Production host: unchanged path. Else, with
+      <code>run.cube_source</code> and <code>main_tree</code>: equal tree goes on to the fact check;
+      unequal returns
+      <code>"main's src/cube changed since this run; compare again with --local-main"</code>.
+      Else the existing message. <code>main_tree</code> is called only on the local path.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the whole file.</strong> Run:
+      <code>uv run pytest tests/scripts/cube_validation/test_verdicts.py -q</code>.
+      Expected: all pass.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>, message
+      <code>feat(cube-validation): write verdicts from a run of main's Cube source</code>.</p>
+</li>
+</ul>
+<h3 id="task-5-the-local-main-flag">Task 5: The <code>--local-main</code> flag</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/cli.py</code> (<code>_parser</code> at 180, <code>_cube</code> at 150,
+  the <code>members</code>, <code>compare</code>, <code>sort</code>, <code>explain</code>, <code>find-field</code> and <code>rebuild-sheet</code>
+  branches of <code>_dispatch</code>)</li>
+<li>Test: <code>tests/scripts/cube_validation/test_cli.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>local_main.check_lockfile</code>, <code>main_source</code>, <code>export</code>, <code>serve</code> (Tasks
+  1-2); <code>cube_source</code> parameters (Task 3); <code>not_production(main_tree=)</code> (Task
+  4).</li>
+<li>
+<p>Produces:
+  <code>_cube_session(args) -&gt; AbstractContextManager[tuple[Cube, str, dict | None]]</code>,
+  yielding the client, the host for <code>cube_host</code>, and <code>cube_source</code>. Every branch
+  that called <code>_cube(args)</code> uses it.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests.</strong> Patch <code>cli.local_main.serve</code> to yield
+      <code>LocalCube("http://localhost:4999/cubejs-api/v1", "s", SOURCE)</code>, and
+      <code>check_lockfile</code>, <code>main_source</code>, <code>export</code> to no-op fakes; unset
+      <code>CUBE_REST_URL</code> and <code>CUBE_API_SECRET</code>.</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_compare_local_main_needs_no_cube_url_and_records_source</span><span class="p">(</span><span class="n">fakes_local</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">):</span>
+    <span class="k">assert</span> <span class="n">cli</span><span class="o">.</span><span class="n">main</span><span class="p">([</span><span class="s2">"compare"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">FILE</span><span class="p">),</span> <span class="s2">"--local-main"</span><span class="p">])</span> <span class="o">==</span> <span class="mi">0</span>
+    <span class="n">run</span> <span class="o">=</span> <span class="n">_latest_run</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">run</span><span class="p">[</span><span class="s2">"cube_host"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"localhost:4999"</span>
+    <span class="k">assert</span> <span class="n">run</span><span class="p">[</span><span class="s2">"cube_source"</span><span class="p">]</span> <span class="o">==</span> <span class="n">SOURCE</span><span class="o">.</span><span class="n">to_json</span><span class="p">()</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_local_main_makes_cube_with_the_servers_url_and_secret</span><span class="p">(</span><span class="n">fakes_local</span><span class="p">):</span>
+    <span class="n">cli</span><span class="o">.</span><span class="n">main</span><span class="p">([</span><span class="s2">"members"</span><span class="p">,</span> <span class="s2">"--local-main"</span><span class="p">])</span>
+    <span class="k">assert</span> <span class="n">fakes_local</span><span class="o">.</span><span class="n">made</span> <span class="o">==</span> <span class="p">[(</span><span class="s2">"http://localhost:4999/cubejs-api/v1"</span><span class="p">,</span> <span class="s2">"s"</span><span class="p">,</span> <span class="n">EMAIL</span><span class="p">)]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_local_main_refuses_before_serving_on_lockfile</span><span class="p">(</span><span class="n">fakes_local</span><span class="p">,</span> <span class="n">monkeypatch</span><span class="p">):</span>
+    <span class="n">monkeypatch</span><span class="o">.</span><span class="n">setattr</span><span class="p">(</span><span class="n">cli</span><span class="o">.</span><span class="n">local_main</span><span class="p">,</span> <span class="s2">"check_lockfile"</span><span class="p">,</span> <span class="n">_raise</span><span class="p">(</span><span class="n">pipeline</span><span class="o">.</span><span class="n">Refusal</span><span class="p">(</span><span class="s2">"package-lock.json differs"</span><span class="p">)))</span>
+    <span class="k">assert</span> <span class="n">cli</span><span class="o">.</span><span class="n">main</span><span class="p">([</span><span class="s2">"members"</span><span class="p">,</span> <span class="s2">"--local-main"</span><span class="p">])</span> <span class="o">==</span> <span class="mi">1</span>
+    <span class="k">assert</span> <span class="n">fakes_local</span><span class="o">.</span><span class="n">served</span> <span class="o">==</span> <span class="mi">0</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_every_cube_command_takes_local_main</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">cmd</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"members"</span><span class="p">,</span> <span class="s2">"compare"</span><span class="p">,</span> <span class="s2">"sort"</span><span class="p">,</span> <span class="s2">"explain"</span><span class="p">,</span> <span class="s2">"find-field"</span><span class="p">,</span> <span class="s2">"rebuild-sheet"</span><span class="p">):</span>
+        <span class="k">assert</span> <span class="s2">"--local-main"</span> <span class="ow">in</span> <span class="n">_help</span><span class="p">(</span><span class="n">cmd</span><span class="p">)</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run to verify they fail.</strong> Run:
+      <code>uv run pytest tests/scripts/cube_validation/test_cli.py -q -k local_main</code>.
+      Expected: FAIL, unrecognized <code>--local-main</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement.</strong> A <code>local_main_flag(p)</code> helper beside <code>email(p)</code> in
+      <code>_parser</code>, added to the 6 commands. <code>_cube_session</code>: without the flag,
+      yields <code>(_cube(args), _cube_host(), None)</code>. With it: <code>check_lockfile</code>,
+      <code>main_source</code>, <code>export(repo, source, cache_root())</code>, then
+      <code>with serve(...)</code>, yielding <code>make_cube(url, secret, email)</code>,
+      <code>f"localhost:{port}"</code> and <code>source.to_json()</code>. Pass <code>cube_source</code> into
+      <code>compare.compare</code> and <code>_members</code>; pass <code>main_tree</code> to <code>not_production</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the whole file.</strong> Run:
+      <code>uv run pytest tests/scripts/cube_validation/ -q</code>. Expected: all pass.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>, message
+      <code>feat(cube-validation): add --local-main to the Cube commands</code>.</p>
+</li>
+</ul>
+<h3 id="task-6-same-rule-in-asana_syncpy">Task 6: Same rule in <code>asana_sync.py</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/asana_sync.py:318-350</code> (<code>shipped_from_members</code>)</li>
+<li>Test: <code>tests/scripts/test_asana_sync.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces:
+  <code>shipped_from_members(path, *, main_tree: Callable[[], str] | None = None)</code>;
+  <code>main()</code> passes <code>main_tree=lambda: _git("rev-parse", "origin/main:src/cube")</code>,
+  after the fetch the sync already runs.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests.</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_members_from_local_main_with_current_tree_are_read</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">_members</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">LIVE_MEMBER</span><span class="p">,</span> <span class="n">host</span><span class="o">=</span><span class="s2">"localhost:4123"</span><span class="p">,</span> <span class="n">cube_source</span><span class="o">=</span><span class="p">{</span><span class="s2">"commit"</span><span class="p">:</span> <span class="s2">"c"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">,</span> <span class="s2">"tree"</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">})</span>
+    <span class="n">shipped</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">shipped_from_members</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">main_tree</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">LIVE_MEMBER</span> <span class="ow">in</span> <span class="n">shipped</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_members_from_local_main_with_stale_tree_exit</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">_members</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">LIVE_MEMBER</span><span class="p">,</span> <span class="n">host</span><span class="o">=</span><span class="s2">"localhost:4123"</span><span class="p">,</span> <span class="n">cube_source</span><span class="o">=</span><span class="p">{</span><span class="s2">"commit"</span><span class="p">:</span> <span class="s2">"c"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">,</span> <span class="s2">"tree"</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">})</span>
+    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="ne">SystemExit</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="s2">"src/cube changed"</span><span class="p">):</span>
+        <span class="n">mod</span><span class="o">.</span><span class="n">shipped_from_members</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">main_tree</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"u"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_members_from_hand_started_local_cube_exit</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="ne">SystemExit</span><span class="p">,</span> <span class="n">match</span><span class="o">=</span><span class="s2">"not production"</span><span class="p">):</span>
+        <span class="n">mod</span><span class="o">.</span><span class="n">shipped_from_members</span><span class="p">(</span><span class="n">_members</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">LIVE_MEMBER</span><span class="p">,</span> <span class="n">host</span><span class="o">=</span><span class="s2">"localhost:4000"</span><span class="p">),</span> <span class="n">main_tree</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"t"</span> <span class="o">*</span> <span class="mi">40</span><span class="p">)</span>
+</code></pre></div>
+<p>Extend the file's <code>_members</code> helper with optional <code>host</code> and <code>cube_source</code>.</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run to verify they fail.</strong> Run:
+      <code>uv run pytest tests/scripts/test_asana_sync.py -q -k members</code>. Expected:
+      FAIL, unexpected keyword <code>main_tree</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement</strong> the same branch order as Task 4. Update the
+      docstring line "Exits too unless its <code>cube_host</code> is PRODUCTION_CUBE_HOST"
+      to name the local-main case.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the sync tests and the host-equality test.</strong> Run:
+      <code>uv run pytest tests/scripts/test_asana_sync.py tests/scripts/cube_validation/test_verdicts.py -q</code>.
+      Expected: all pass.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>, message
+      <code>feat(scripts): read members.json from a local Cube serving main</code>.</p>
+</li>
+</ul>
+<h3 id="task-7-docs-and-a-live-run">Task 7: Docs and a live run</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>
+<p>Modify: <code>.claude/skills/cube-validation/SKILL.md</code> (<em>Running a command</em>),
+  <code>docs/guides/cube-validation.md</code>, <code>scripts/CLAUDE.md</code> (the <code>cube_validation/</code>
+  and <code>asana_sync.py</code> catalog rows)</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the docs.</strong> Read each file with the Read tool first. Say:
+      what <code>--local-main</code> does, that it needs no <code>CUBE_REST_URL</code> or
+      <code>CUBE_API_SECRET</code>, that the runner still goes through the pytest secrets
+      fixture for Tableau, that verdicts are written while <code>main</code>'s <code>src/cube</code>
+      is unchanged, and that the Cube Cloud deploy check is not done (link
+      #6701's follow-up once filed).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Lint.</strong> Run
+      <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix &lt;the 3 files&gt; &lt;/dev/null</code>
+      from the worktree. Expected: no issues except prettier formatting, which
+      the commit hook applies.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Live run.</strong> In <code>/workspaces/teamster</code>, a throwaway
+      <code>tests/test_zz_cube_validation_local_main.py</code> runs
+      <code>cli.main(["members", "--local-main"])</code> from this worktree's package with
+      <code>CUBE_VALIDATION_EMAIL</code> set, via
+      <code>uv run --project &lt;worktree&gt; pytest tests/test_zz_cube_validation_local_main.py -s --tb=short</code>.
+      Expected: <code>N members written</code>, and <code>members.json</code> holds <code>cube_source</code>
+      whose <code>tree</code> equals <code>git rev-parse origin/main:src/cube</code>. Then confirm no
+      <code>cubejs-server</code> from this run is left (<code>ss -ltnp</code> shows nothing on its
+      port). Delete the runner.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Commit</strong>, message
+      <code>docs(cube-validation): document --local-main</code>.</p>
+</li>
+</ul>
+<h2 id="revision-2026-12-09-cell-queries-keep-cubes-row-limit">Revision 2026-12-09: cell queries keep Cube's row limit</h2>
+<p>Added at the analyst's request. The DDI prep found that <code>_cube_sql</code>
+(<code>scripts/cube_validation/pipeline.py:811</code>) drops Cube's trailing <code>LIMIT 10000</code>
+only for row queries, and <code>cell_query</code> (<code>pipeline.py:267</code>) sets no limit. A
+comparison with more than 10,000 cells silently loses its lowest-ranked cells on
+the Cube side; <code>pct_students_at_level__dki_standards_bars</code> has 14,691.</p>
+<h3 id="task-8-drop-cubes-row-limit-from-cell-queries">Task 8: Drop Cube's row limit from cell queries</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/pipeline.py:811</code> (<code>_cube_sql</code>)</li>
+<li>Test: the test file that already covers <code>_cube_sql</code> or <code>cell_query</code> (find it
+  with <code>grep -rn "_cube_sql\|cell_query" tests/scripts/cube_validation/</code>)</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>cube_client.drop_limit</code> (unchanged).</li>
+<li>
+<p>Produces: <code>_cube_sql(...)</code> returns SQL with no trailing <code>LIMIT &lt;n&gt;</code> for cell
+  and row queries alike.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing test</strong>
+      <code>test_cell_sql_drops_cubes_default_limit</code>: a fake Cube whose <code>compiled</code>
+      returns SQL ending in <code>LIMIT 10000</code>;
+      <code>_cube_sql(cfg, cube, cell_query(...), schools)</code> (no <code>rows=True</code>) returns
+      SQL that does not end in <code>LIMIT 10000</code>, and the row path still drops it.</p>
+</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run it to verify it fails.</strong> Expected: the returned SQL ends in
+      <code>LIMIT 10000</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement.</strong> <code>_cube_sql</code> returns <code>drop_limit(bound)</code> on both
+      paths; remove the <code>rows</code> branch only if nothing else reads it. A comment
+      says why: Cube's default limit would drop the lowest-ranked cells.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the package tests.</strong>
+      <code>uv run pytest tests/scripts/cube_validation/ -q</code>. Expected: all pass. A
+      test that pinned the limit on cell SQL is updated, and the commit body
+      names it.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong>, message
+      <code>fix(cube-validation): drop Cube's row limit from cell queries</code>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

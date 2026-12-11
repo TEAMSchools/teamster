@@ -1,0 +1,2868 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Data engineering platform for KIPP TEAM & Family Schools">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../images/truck.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Per-dashboard validation files and Asana homes for Cube builds Implementation Plan - teamster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#per-dashboard-validation-files-and-asana-homes-for-cube-builds-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="teamster" class="md-header__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            teamster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Per-dashboard validation files and Asana homes for Cube builds Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../troubleshooting/dagster/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Troubleshooting
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../models/fresh-dashboard-data-model/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../reference/automations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Automations
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="teamster" class="md-nav__button md-logo" aria-label="teamster" data-md-component="logo">
+      
+  <img src="../../../images/truck.svg" alt="logo">
+
+    </a>
+    teamster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TEAMSchools/teamster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TEAMSchools/teamster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/codespaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Codespaces
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/local-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/google-sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Sheets & Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/launch-page-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Launch Page
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/adp-location-renames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADP Location Renames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/dbt-development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/sftp-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SFTP Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/superpowers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code & Superpowers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-dashboard-build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving a Dashboard to Cube
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/claude-cube-connector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude + Cube Connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/cube-access-individual-exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cube Access - Individual Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/tableau-permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tableau Permissions (People Data)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dagster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dagster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/dbt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/vpc-service-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VPC Service Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/adding-an-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding an Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/io-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IO Managers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/fiscal-year-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fiscal Year & Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dbt-conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dbt Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/finalsite-focus-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finalsite to Focus Import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/marts-data-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marts Data Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automation-conditions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automation Conditions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/fresh-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FRESH Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/carat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CARAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/gradebook-audit-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gradebook Audit Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/csgf-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSGF Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/crdc-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRDC Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ddi-stack-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DDI Stack Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/hs-early-warning-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HS Early Warning Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/dibels-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DIBELS Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/stat-dashboard-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    STAT Dashboard Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/njdoe-universal-screener-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NJDOE Universal Screener Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/athletic-eligibility-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Athletic Eligibility Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/academic-health-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Academic Health Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/grad-plan-tracking-data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grad Plan Tracking Data Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../models/ignite-r2i-extract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IGNITE R2I Extract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/automations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-a-the-validator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track A: the validator
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Track A: the validator">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-viewconfigkey" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: ViewConfig.key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-run-cache-formula-store-and-checkpoints-by-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: run cache, formula store and checkpoints by key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-scratch-tables-by-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: scratch tables by key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-explanations-reviews-and-review-dicts-by-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: explanations, reviews and review dicts by key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-2-files-on-1-view-through-the-whole-cycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: 2 files on 1 view through the whole cycle
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-6-validation-docs-and-skills" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 6: validation docs and skills
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-b-asana" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track B: Asana
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Track B: Asana">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-7-fold-in-asana_syncpy-from-6472" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 7: fold in asana_sync.py from #6472
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/TEAMSchools/teamster/edit/main/docs/superpowers/plans/2026-12-08-per-dashboard-validation-and-cube-build-homes.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="per-dashboard-validation-files-and-asana-homes-for-cube-builds-implementation-plan">Per-dashboard validation files and Asana homes for Cube builds Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use
+superpowers:subagent-driven-development (recommended) or
+superpowers:executing-plans to implement this plan task-by-task. Steps use
+checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Let several validation files share one Cube view with fully separate
+state, and make a Cube dashboard build keep 1 task per piece of work in Asana,
+with rows ticked only when production Cube serves their members.</p>
+<p><strong>Architecture:</strong> The validator gains <code>ViewConfig.key</code> (the file stem) and keys
+every piece of saved state by it instead of <code>view</code>. <code>scripts/asana_sync.py</code>
+comes in from #6472, reads rows at any depth below a dashboard task, takes
+status from the nearest work item, and can read production members from
+<code>members.json</code>. The status page generator (another repo) reads any depth.
+<code>cube-builder</code> and <code>cube-validation</code> gain the kickoff, work-issue split, sweep
+and close-out steps.</p>
+<p><strong>Tech Stack:</strong> Python 3 (validator package <code>scripts/cube_validation/</code>, pytest),
+a <code>uv run --with requests</code> script, Markdown skills and docs, a stdlib-only
+generator in <code>cristinabaldor/semantic-layer-dashboard</code>.</p>
+<p><strong>Spec:</strong>
+<code>docs/superpowers/specs/2026-12-08-per-dashboard-validation-and-cube-build-homes-design.md</code></p>
+<h2 id="global-constraints">Global Constraints</h2>
+<ul>
+<li>Worktree:
+  <code>/workspaces/teamster/.claude/worktrees/cristinabaldor/feat/claude-per-dashboard-validation</code>.
+  Every <code>git</code> call uses <code>git -C &lt;worktree&gt;</code>; every command runs from the
+  worktree with <code>uv run</code>. Never bare <code>python</code> or bare <code>uv run pytest</code>.</li>
+<li>Validator tests: <code>uv run pytest tests/scripts/cube_validation -q</code>. Sync tests:
+  <code>uv run --with requests pytest tests/scripts/test_asana_sync.py -q</code>.</li>
+<li>Validation file naming rule: the dashboard's gap-catalog slug (<code>ddi_suite</code>,
+  <code>lit_dashboard</code>, <code>college_admission_readiness_assessment_tracker</code>,
+  <code>state_testing_analysis_tool</code>), plus <code>__&lt;suffix&gt;</code> when a dashboard needs more
+  than one file.</li>
+<li>Issue titles: hub <code>feat(cube): build &lt;dashboard&gt; in Cube</code>; validate
+  <code>test(cube): validate &lt;dashboard&gt; in Cube</code>; work issue
+  <code>feat(dbt): &lt;what&gt; · &lt;table&gt;</code> or <code>feat(cube): &lt;what&gt; · &lt;table&gt;</code>; owner review
+  <code>Validate &lt;dashboard&gt; in Cube: owner review &lt;YYYY-MM-DD&gt;</code>.</li>
+<li>This plan makes no live Asana or GitHub writes except opening the 2 PRs and
+  closing #6472. Every Asana change lands as skill text.</li>
+<li><code>asana_sync.py</code> stays manual, run by the analyst with their own <code>ASANA_PAT</code>.
+  No token is stored anywhere.</li>
+<li>Asana and GitHub text carry field names, member names and counts only; never a
+  student's or staff member's name, number or row.</li>
+<li>Comments and docstrings follow <code>.claude/rules/comments.md</code>: the constraint and
+  the why, no measurements or history.</li>
+<li>Before each push:
+  <code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix &lt;files&gt; &lt;/dev/null</code>
+  from the worktree; fix lint findings, leave formatting to the commit hook.</li>
+<li>Commit messages end with
+  <code>Co-Authored-By: Claude Opus 5.5 &lt;noreply@anthropic.com&gt;</code>.</li>
+</ul>
+<h2 id="review-focus">Review Focus</h2>
+<ul>
+<li>An existing file whose stem equals its <code>view:</code> (every test's <code>v.yml</code>, DDI's
+  file before its rename) loads and finds its existing runs, explanations and
+  reviews unchanged. Test: Task 1 and Task 2.</li>
+<li>2 files on one view with the same comparison ids, compared at the same moment,
+  write 2 different scratch tables. Test: Task 3.</li>
+<li>A review across <code>lit_dashboard__expectations.yml</code> and
+  <code>lit_dashboard__goals.yml</code> is named <code>lit_dashboard</code>; across 2 dashboards it
+  falls back to the domain slug. Test: Task 4.</li>
+<li>A row directly under the hub, under a legacy <code>PR (dbt): …</code> placeholder at
+  depth 1, or under a promoted synced PR at depth 1 gets the status the spec
+  gives it. Test: Task 8.</li>
+<li>A <code>--members</code> file that is missing, unreadable or lists no view member stops
+  the run before any write, as an empty <code>origin/main</code> read does. Test: Task 9.</li>
+</ul>
+<hr />
+<h2 id="track-a-the-validator">Track A: the validator</h2>
+<h3 id="task-1-viewconfigkey">Task 1: <code>ViewConfig.key</code></h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/config.py</code> (<code>ViewConfig</code> at ~272,
+  <code>load_view_config</code> at ~866, its <code>ViewConfig(</code> call at ~924)</li>
+<li>Test: <code>tests/scripts/cube_validation/test_config.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: <code>ViewConfig.key: str</code>, always set. <code>load_view_config(path)</code> sets it
+  to <code>Path(path).stem</code>; a <code>ViewConfig</code> built without <code>key</code> gets <code>key == view</code>
+  (set in <code>__post_init__</code> with <code>object.__setattr__</code>, since the class is frozen).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_key_is_the_file_stem</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"lit_dashboard.yml"</span>
+    <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">MINIMAL_YML</span><span class="p">)</span>  <span class="c1"># an existing minimal file text in this module</span>
+    <span class="n">cfg</span> <span class="o">=</span> <span class="n">load_view_config</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">cfg</span><span class="o">.</span><span class="n">key</span> <span class="o">==</span> <span class="s2">"lit_dashboard"</span>
+    <span class="k">assert</span> <span class="n">cfg</span><span class="o">.</span><span class="n">view</span> <span class="o">==</span> <span class="s2">"v"</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_key_defaults_to_the_view_when_built_directly</span><span class="p">():</span>
+    <span class="n">cfg</span> <span class="o">=</span> <span class="n">ViewConfig</span><span class="p">(</span><span class="n">view</span><span class="o">=</span><span class="s2">"v"</span><span class="p">,</span> <span class="n">fact</span><span class="o">=</span><span class="s2">"f"</span><span class="p">,</span> <span class="n">comparisons</span><span class="o">=</span><span class="p">[])</span>
+    <span class="k">assert</span> <span class="n">cfg</span><span class="o">.</span><span class="n">key</span> <span class="o">==</span> <span class="s2">"v"</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_a_file_named_for_its_view_keeps_the_view_as_key</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"v.yml"</span>
+    <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">MINIMAL_YML</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">load_view_config</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">key</span> <span class="o">==</span> <span class="s2">"v"</span>
+</code></pre></div>
+<p>Use whichever minimal valid YAML <code>test_config.py</code> already builds; name it in the
+test, do not add a new fixture file.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run them to verify they fail</strong></li>
+</ul>
+<p>Run: <code>uv run pytest tests/scripts/cube_validation/test_config.py -q -k key</code>
+Expected: FAIL with <code>AttributeError: 'ViewConfig' object has no attribute 'key'</code></p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Add <code>key: str = ""</code> as the last field of <code>ViewConfig</code>, a
+      <code>__post_init__</code> that sets it to <code>view</code> when empty, and pass
+      <code>key=path.stem</code> in <code>load_view_config</code>'s constructor call.</strong> Update the
+      <code>load_view_config</code> docstring's <code>path</code> line to
+      <code>src/cube/validation/&lt;dashboard&gt;.yml</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the whole validator suite</strong></p>
+</li>
+</ul>
+<p>Run: <code>uv run pytest tests/scripts/cube_validation -q</code> Expected: all pass</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>scripts/cube_validation/config.py<span class="w"> </span>tests/scripts/cube_validation/test_config.py
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(cube-validation): name each validation file's state by its file"</span>
+</code></pre></div>
+<h3 id="task-2-run-cache-formula-store-and-checkpoints-by-key">Task 2: run cache, formula store and checkpoints by key</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/report.py</code> (<code>run_dir</code> ~447, line ~501),
+  <code>scripts/cube_validation/results.py</code> (<code>RunResult</code> ~550, lines ~635, ~814),
+  <code>scripts/cube_validation/compare.py</code> (~717, ~725, ~758, ~861, ~944),
+  <code>scripts/cube_validation/sort.py</code> (~1853, ~1965),
+  <code>scripts/cube_validation/checkpoints.py</code> (<code>find_unfinished</code> ~157),
+  <code>scripts/cube_validation/cli.py</code> (~458, ~610)</li>
+<li>Test: <code>tests/scripts/cube_validation/test_cli.py</code>,
+  <code>tests/scripts/cube_validation/test_report.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>ViewConfig.key</code> (Task 1).</li>
+<li>
+<p>Produces: <code>report.run_dir(root: Path, key: str, moment: Build) -&gt; Path</code>
+  (parameter renamed from <code>view</code>); <code>RunResult.key: str</code> (set from <code>cfg.key</code>
+  wherever <code>RunResult.view</code> is set; <code>view</code> stays for Cube and display);
+  <code>checkpoints.find_unfinished(root, key, fact)</code>. Every <code>cache_root / cfg.view</code>
+  and <code>latest.folder(cache_root / cfg.view, …)</code> becomes <code>… / cfg.key</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing test</strong> in <code>test_cli.py</code>. Give <code>_file</code> a <code>name</code>
+      parameter (default <code>"v"</code>, writing <code>tmp_path / f"{name}.yml"</code>), then:</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_two_files_on_one_view_keep_their_own_runs</span><span class="p">(</span><span class="n">fakes</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">a</span> <span class="o">=</span> <span class="n">_file</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"ddi_suite"</span><span class="p">)</span>
+    <span class="n">b</span> <span class="o">=</span> <span class="n">_file</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"lit_dashboard"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">cli</span><span class="o">.</span><span class="n">main</span><span class="p">([</span><span class="s2">"compare"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">a</span><span class="p">)])</span> <span class="o">==</span> <span class="mi">0</span>
+    <span class="k">assert</span> <span class="n">cli</span><span class="o">.</span><span class="n">main</span><span class="p">([</span><span class="s2">"compare"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">b</span><span class="p">)])</span> <span class="o">==</span> <span class="mi">0</span>
+    <span class="k">assert</span> <span class="nb">list</span><span class="p">((</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"cache"</span> <span class="o">/</span> <span class="s2">"ddi_suite"</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*/run.json"</span><span class="p">))</span>
+    <span class="k">assert</span> <span class="nb">list</span><span class="p">((</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"cache"</span> <span class="o">/</span> <span class="s2">"lit_dashboard"</span><span class="p">)</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*/run.json"</span><span class="p">))</span>
+    <span class="k">assert</span> <span class="ow">not</span> <span class="p">(</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"cache"</span> <span class="o">/</span> <span class="s2">"v"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+</code></pre></div>
+<p>Also assert, with the default <code>name</code>, that the existing <code>_latest_run</code> (which
+reads <code>cache/v</code>) still finds the run: the Review Focus line for files named for
+their view.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run it to verify it fails</strong></li>
+</ul>
+<p>Run:
+<code>uv run pytest tests/scripts/cube_validation/test_cli.py -q -k two_files_on_one_view</code>
+Expected: FAIL: both runs land under <code>cache/v</code></p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Switch each listed call site from the view to the key.</strong> Cube
+      member names, <code>cell_query</code>, <code>member_name</code>, error text and the <code>result.md</code>
+      title keep <code>view</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the validator suite</strong></p>
+</li>
+</ul>
+<p>Run: <code>uv run pytest tests/scripts/cube_validation -q</code> Expected: all pass</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(cube-validation): keep each validation file's runs in its own folder"</span>
+</code></pre></div>
+<h3 id="task-3-scratch-tables-by-key">Task 3: scratch tables by key</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/saved.py</code> (<code>table_id</code> ~30, <code>labels</code> ~53),
+  callers <code>compare.py:466-468</code> and <code>explain.py:1217-1219</code></li>
+<li>Test: <code>tests/scripts/cube_validation/test_saved.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>ViewConfig.key</code>.</li>
+<li>
+<p>Produces: <code>saved.table_id(key: str, build: Build, comparison_id: str) -&gt; str</code>
+  and <code>saved.labels(key: str, build, comparison_id, fingerprint) -&gt; dict</code>, whose
+  label <code>"view"</code> is replaced by <code>"validation_file": _label(key)</code>. Callers pass
+  <code>cfg.key</code>. <code>explain.require_saved</code> compares against the same <code>labels(...)</code>
+  output, so a table saved before this change is refused and <code>compare</code> saves it
+  again.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing test</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_two_keys_on_one_moment_and_comparison_get_two_tables</span><span class="p">():</span>
+    <span class="n">build</span> <span class="o">=</span> <span class="o">&lt;</span><span class="n">the</span> <span class="n">Build</span> <span class="n">fixture</span> <span class="n">test_saved</span><span class="o">.</span><span class="n">py</span> <span class="n">already</span> <span class="n">uses</span><span class="o">&gt;</span>
+    <span class="k">assert</span> <span class="n">saved</span><span class="o">.</span><span class="n">table_id</span><span class="p">(</span><span class="s2">"ddi_suite"</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="s2">"c1"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">saved</span><span class="o">.</span><span class="n">table_id</span><span class="p">(</span><span class="s2">"lit_dashboard"</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="s2">"c1"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">saved</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span><span class="s2">"ddi_suite"</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="s2">"c1"</span><span class="p">,</span> <span class="s2">"fp"</span><span class="p">)[</span><span class="s2">"validation_file"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ddi_suite"</span>
+    <span class="k">assert</span> <span class="s2">"view"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">saved</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span><span class="s2">"ddi_suite"</span><span class="p">,</span> <span class="n">build</span><span class="p">,</span> <span class="s2">"c1"</span><span class="p">,</span> <span class="s2">"fp"</span><span class="p">)</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run it to verify it fails</strong></li>
+</ul>
+<p>Run: <code>uv run pytest tests/scripts/cube_validation/test_saved.py -q</code> Expected:
+FAIL on the <code>validation_file</code> label</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Rename the parameter, swap the label, and pass <code>cfg.key</code> from
+      both callers.</strong> Update the docstrings' <code>view:</code> argument lines.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the validator suite</strong></p>
+</li>
+</ul>
+<p>Run: <code>uv run pytest tests/scripts/cube_validation -q</code> Expected: all pass (update
+any existing <code>test_saved.py</code> / <code>test_cli.py</code> assertion that reads the old <code>view</code>
+label)</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(cube-validation): name scratch tables for their validation file"</span>
+</code></pre></div>
+<h3 id="task-4-explanations-reviews-and-review-dicts-by-key">Task 4: explanations, reviews and review dicts by key</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/cube_validation/explain.py</code> (<code>explanations_dir</code> ~105, callers
+  <code>cli.py:531,541</code>, <code>explain.py:2247</code>), <code>scripts/cube_validation/review.py</code>
+  (dicts ~70-138, <code>review_file</code> ~188), <code>scripts/cube_validation/answers.py</code>
+  (~635-636), <code>scripts/cube_validation/report.py</code> (dict keys ~844, ~1049-1158,
+  ~1424-1428, ~1516-1518)</li>
+<li>Test: <code>tests/scripts/cube_validation/test_explain.py</code>,
+  <code>tests/scripts/cube_validation/test_cli.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Consumes: <code>ViewConfig.key</code>, <code>RunResult.key</code>.</li>
+<li>
+<p>Produces: <code>explain.explanations_dir(view_file: Path, key: str) -&gt; Path</code>
+  returning <code>view_file.parent / "explanations" / key</code> (the legacy <code>proofs/</code>
+  fallback keyed the same way).
+  <code>review.review_file(view_files, configs, domain) -&gt; Path</code> names the file: the
+  shared prefix before <code>__</code> when every config's <code>key</code> has the same prefix, else
+  <code>_slug(domain)</code>. Every dict in <code>review.py</code>, <code>answers.py</code> and <code>report.py</code> that
+  pairs runs with configs keys on <code>key</code>; text shown to the owner keeps
+  <code>run.view</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="c1"># test_explain.py</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_explanations_live_under_the_file_key</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="k">assert</span> <span class="n">explain</span><span class="o">.</span><span class="n">explanations_dir</span><span class="p">(</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"lit_dashboard.yml"</span><span class="p">,</span> <span class="s2">"lit_dashboard"</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span>
+        <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"explanations"</span> <span class="o">/</span> <span class="s2">"lit_dashboard"</span>
+    <span class="p">)</span>
+
+<span class="c1"># test_cli.py</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_review_of_one_dashboards_two_files_is_named_for_the_dashboard</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"lit_dashboard__expectations.yml"</span><span class="p">,</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"lit_dashboard__goals.yml"</span><span class="p">]</span>
+    <span class="n">cfgs</span> <span class="o">=</span> <span class="p">[</span><span class="n">ViewConfig</span><span class="p">(</span><span class="n">view</span><span class="o">=</span><span class="s2">"a"</span><span class="p">,</span> <span class="n">fact</span><span class="o">=</span><span class="s2">"f"</span><span class="p">,</span> <span class="n">comparisons</span><span class="o">=</span><span class="p">[],</span> <span class="n">key</span><span class="o">=</span><span class="s2">"lit_dashboard__expectations"</span><span class="p">),</span>
+            <span class="n">ViewConfig</span><span class="p">(</span><span class="n">view</span><span class="o">=</span><span class="s2">"b"</span><span class="p">,</span> <span class="n">fact</span><span class="o">=</span><span class="s2">"f"</span><span class="p">,</span> <span class="n">comparisons</span><span class="o">=</span><span class="p">[],</span> <span class="n">key</span><span class="o">=</span><span class="s2">"lit_dashboard__goals"</span><span class="p">)]</span>
+    <span class="k">assert</span> <span class="n">review</span><span class="o">.</span><span class="n">review_file</span><span class="p">(</span><span class="n">files</span><span class="p">,</span> <span class="n">cfgs</span><span class="p">,</span> <span class="s2">"Assessments"</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"lit_dashboard.json"</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_review_across_two_dashboards_falls_back_to_the_domain</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"ddi_suite.yml"</span><span class="p">,</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"lit_dashboard.yml"</span><span class="p">]</span>
+    <span class="n">cfgs</span> <span class="o">=</span> <span class="p">[</span><span class="n">ViewConfig</span><span class="p">(</span><span class="n">view</span><span class="o">=</span><span class="s2">"v"</span><span class="p">,</span> <span class="n">fact</span><span class="o">=</span><span class="s2">"f"</span><span class="p">,</span> <span class="n">comparisons</span><span class="o">=</span><span class="p">[],</span> <span class="n">key</span><span class="o">=</span><span class="s2">"ddi_suite"</span><span class="p">),</span>
+            <span class="n">ViewConfig</span><span class="p">(</span><span class="n">view</span><span class="o">=</span><span class="s2">"v"</span><span class="p">,</span> <span class="n">fact</span><span class="o">=</span><span class="s2">"f"</span><span class="p">,</span> <span class="n">comparisons</span><span class="o">=</span><span class="p">[],</span> <span class="n">key</span><span class="o">=</span><span class="s2">"lit_dashboard"</span><span class="p">)]</span>
+    <span class="k">assert</span> <span class="n">review</span><span class="o">.</span><span class="n">review_file</span><span class="p">(</span><span class="n">files</span><span class="p">,</span> <span class="n">cfgs</span><span class="p">,</span> <span class="s2">"Assessments"</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"assessments.json"</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run them to verify they fail</strong></li>
+</ul>
+<p>Run:
+<code>uv run pytest tests/scripts/cube_validation -q -k "file_key or named_for_the_dashboard or falls_back_to_the_domain"</code>
+Expected: FAIL</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Switch <code>explanations_dir</code>, <code>review_file</code> and every listed dict
+      key to the key.</strong> A single-file review is named <code>f"{key}.json"</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the validator suite</strong></p>
+</li>
+</ul>
+<p>Run: <code>uv run pytest tests/scripts/cube_validation -q</code> Expected: all pass</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(cube-validation): keep explanations and owner reviews per validation file"</span>
+</code></pre></div>
+<h3 id="task-5-2-files-on-1-view-through-the-whole-cycle">Task 5: 2 files on 1 view through the whole cycle</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Test: <code>tests/scripts/cube_validation/test_cli.py</code></li>
+<li>Modify: whichever validator module the test shows still keys by view</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Consumes: Tasks 1-4.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the test</strong> that runs <code>compare</code>, <code>sort --no-trace</code>,
+      <code>explain</code> (on a bucket with a hand-written explanation file under
+      <code>explanations/ddi_suite/</code>), and <code>ask-owner --domain Assessments</code> for
+      <code>ddi_suite.yml</code> and <code>lit_dashboard.yml</code>, both <code>view: v</code>, and asserts:</p>
+</li>
+<li><code>cache/ddi_suite/</code> and <code>cache/lit_dashboard/</code> each hold their own
+    <code>run.json</code>, <code>sort.json</code> and <code>latest/</code> files, and <code>cache/v/</code> does not exist;</li>
+<li>the explanation under <code>explanations/ddi_suite/</code> appears in <code>ddi_suite</code>'s
+    sort and not in <code>lit_dashboard</code>'s;</li>
+<li><code>reviews/ddi_suite.json</code> and <code>reviews/lit_dashboard.json</code> both exist and
+    differ;</li>
+<li>
+<p>every scratch table name in <code>fakes.bq</code> starts with one of the 2 keys.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run it</strong></p>
+</li>
+</ul>
+<p>Run: <code>uv run pytest tests/scripts/cube_validation/test_cli.py -q -k whole_cycle</code>
+Expected: PASS. If it fails, the failure names the state still keyed by view:
+fix that module, then rerun.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Run the validator suite</strong></li>
+</ul>
+<p>Run: <code>uv run pytest tests/scripts/cube_validation -q</code> Expected: all pass</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"test(cube-validation): run 2 dashboards on 1 view through the whole cycle"</span>
+</code></pre></div>
+<h3 id="task-6-validation-docs-and-skills">Task 6: validation docs and skills</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>
+<p>Modify: <code>docs/guides/cube-validation.md</code> (lines ~32, ~94, ~100, ~190),
+  <code>.claude/skills/cube-validation/SKILL.md</code> (lines ~6, ~14, ~42, ~77, ~507,
+  ~762, ~773-774), <code>.claude/skills/cube-builder/SKILL.md</code> (<em>Build</em>, the
+  <code>src/cube/validation/&lt;view&gt;.yml</code> paragraph)</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Replace every <code>&lt;view&gt;.yml</code>, <code>explanations/&lt;view&gt;/</code> and
+      <code>reviews/&lt;view&gt;</code> path with <code>&lt;dashboard&gt;</code></strong>, and state the naming rule once
+      in the <code>cube-validation</code> skill (Global Constraints wording), with the
+      guide pointing to it.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Add a "Renaming an existing validation file" step to the
+      <code>cube-validation</code> skill</strong>, run once on a branch rebased onto <code>main</code> after
+      this merges: <code>git mv</code> the YAML file, <code>explanations/&lt;view&gt;/</code> and its
+      <code>reviews/&lt;view&gt;*</code> files to the new key; then
+      <code>mv ~/.cache/cube-validation/&lt;view&gt; ~/.cache/cube-validation/&lt;key&gt;</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Verify nothing still names the old path</strong></p>
+</li>
+</ul>
+<p>Run:
+<code>rg -n 'validation/&lt;view&gt;|explanations/&lt;view&gt;|reviews/&lt;view&gt;' docs/guides .claude/skills</code>
+Expected: no output</p>
+<p>Run:
+<code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix docs/guides/cube-validation.md .claude/skills/cube-validation/SKILL.md .claude/skills/cube-builder/SKILL.md &lt;/dev/null</code>
+Expected: no lint issues (formatting is the hook's)</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"docs(cube-validation): name validation files for their dashboard"</span>
+</code></pre></div>
+<h2 id="track-b-asana">Track B: Asana</h2>
+<h3 id="task-7-fold-in-asana_syncpy-from-6472">Task 7: fold in <code>asana_sync.py</code> from #6472</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>Create: <code>scripts/asana_sync.py</code>, <code>tests/scripts/test_asana_sync.py</code> (from
+  <code>origin/cristinabaldor/docs/claude-asana-dashboard-build-plans</code>)</li>
+<li>
+<p>Modify: <code>scripts/CLAUDE.md</code> (add #6472's <code>asana_sync.py</code> table row)</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Bring the 2 files over</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>checkout<span class="w"> </span>origin/cristinabaldor/docs/claude-asana-dashboard-build-plans<span class="w"> </span>--<span class="w"> </span>scripts/asana_sync.py<span class="w"> </span>tests/scripts/test_asana_sync.py
+</code></pre></div>
+<p>Add the <code>asana_sync.py</code> row to the script table in <code>scripts/CLAUDE.md</code> with</p>
+<h1 id="6472s-wording-do-not-bring-scriptsasana_migratepy">6472's wording. Do not bring <code>scripts/asana_migrate.py</code>.</h1>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run the sync tests</strong></li>
+</ul>
+<p>Run: <code>uv run --with requests pytest tests/scripts/test_asana_sync.py -q</code>
+Expected: all pass</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>scripts/asana_sync.py<span class="w"> </span>tests/scripts/test_asana_sync.py<span class="w"> </span>scripts/CLAUDE.md
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(scripts): bring in the Asana sync from #6472"</span>
+</code></pre></div>
+<h3 id="task-8-rows-at-any-depth-status-from-the-nearest-work-item">Task 8: rows at any depth, status from the nearest work item</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/asana_sync.py</code> (<code>rows_under</code> ~177, the fetch in <code>main</code>
+  ~617-625, docstring "Rows are" list)</li>
+<li>Test: <code>tests/scripts/test_asana_sync.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>Produces:</li>
+<li><code>HUB_OR_VALIDATE = re.compile(r"(?i)\b(build|validate) .+ in cube$")</code>,
+    matched against the text after <code>#NNNN | &lt;type&gt;(&lt;scope&gt;):</code>.</li>
+<li><code>is_work_item(task) -&gt; bool</code>: a synced <code>#NNNN |</code> task whose title does not
+    match <code>HUB_OR_VALIDATE</code>, or a legacy <code>PR (dbt|Cube): …</code> placeholder.</li>
+<li><code>rows_under(dashboard, tree) -&gt; tuple[list[tuple[row, parent | None]], list[untagged]]</code>,
+    where <code>tree</code> maps a task gid to its subtasks at every depth below the
+    dashboard (table tasks are not descended). <code>parent</code> is the row's nearest
+    ancestor for which <code>is_work_item</code> is true, or <code>None</code>.</li>
+<li>Rows whose <code>parent</code> is set take <code>want_status_pr(parent=…)</code>; rows with <code>None</code>
+    take <code>want_status(...)</code> with their <code>Needs:</code> line. <code>pr_type</code> already reads
+    <code>feat(dbt): …</code> work issue titles.</li>
+<li>
+<p><code>main</code> fetches each dashboard's subtree recursively (any subtask with
+    <code>num_subtasks</code>, except table tasks).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_row_under_a_work_issue_under_the_hub_takes_the_issue_status</span><span class="p">(</span><span class="n">mod</span><span class="p">):</span>
+    <span class="n">hub</span> <span class="o">=</span> <span class="n">task</span><span class="p">(</span><span class="s2">"#6461 | feat(cube): build Literacy Dashboard in Cube"</span><span class="p">)</span>
+    <span class="n">work</span> <span class="o">=</span> <span class="n">task</span><span class="p">(</span><span class="s2">"#7001 | feat(dbt): add tier · fct_x"</span><span class="p">,</span> <span class="n">completed</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">task</span><span class="p">(</span><span class="s2">"pct_tier"</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"measure"</span><span class="p">])</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">rows_under</span><span class="p">({</span><span class="s2">"gid"</span><span class="p">:</span> <span class="s2">"D"</span><span class="p">},</span> <span class="p">{</span><span class="s2">"D"</span><span class="p">:</span> <span class="p">[</span><span class="n">hub</span><span class="p">],</span> <span class="n">hub</span><span class="p">[</span><span class="s2">"gid"</span><span class="p">]:</span> <span class="p">[</span><span class="n">work</span><span class="p">],</span> <span class="n">work</span><span class="p">[</span><span class="s2">"gid"</span><span class="p">]:</span> <span class="p">[</span><span class="n">row</span><span class="p">]})</span>
+    <span class="k">assert</span> <span class="n">rows</span> <span class="o">==</span> <span class="p">[(</span><span class="n">row</span><span class="p">,</span> <span class="n">work</span><span class="p">)]</span>
+    <span class="k">assert</span> <span class="n">mod</span><span class="o">.</span><span class="n">want_status_pr</span><span class="p">(</span><span class="n">live</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">parent_blockers</span><span class="o">=</span><span class="p">[])</span> <span class="o">==</span> <span class="s2">"needs-data"</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_row_directly_under_the_hub_has_no_work_parent</span><span class="p">(</span><span class="n">mod</span><span class="p">):</span>
+    <span class="n">hub</span> <span class="o">=</span> <span class="n">task</span><span class="p">(</span><span class="s2">"#6461 | feat(cube): build Literacy Dashboard in Cube"</span><span class="p">)</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">task</span><span class="p">(</span><span class="s2">"pct_tier"</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"measure"</span><span class="p">],</span> <span class="n">notes</span><span class="o">=</span><span class="s2">"Needs: cube"</span><span class="p">)</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">rows_under</span><span class="p">({</span><span class="s2">"gid"</span><span class="p">:</span> <span class="s2">"D"</span><span class="p">},</span> <span class="p">{</span><span class="s2">"D"</span><span class="p">:</span> <span class="p">[</span><span class="n">hub</span><span class="p">],</span> <span class="n">hub</span><span class="p">[</span><span class="s2">"gid"</span><span class="p">]:</span> <span class="p">[</span><span class="n">row</span><span class="p">]})</span>
+    <span class="k">assert</span> <span class="n">rows</span> <span class="o">==</span> <span class="p">[(</span><span class="n">row</span><span class="p">,</span> <span class="kc">None</span><span class="p">)]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_validate_task_is_not_a_work_item_but_an_owner_review_is</span><span class="p">(</span><span class="n">mod</span><span class="p">):</span>
+    <span class="k">assert</span> <span class="ow">not</span> <span class="n">mod</span><span class="o">.</span><span class="n">is_work_item</span><span class="p">(</span><span class="n">task</span><span class="p">(</span><span class="s2">"#6641 | test(cube): validate CARAT in Cube"</span><span class="p">))</span>
+    <span class="k">assert</span> <span class="n">mod</span><span class="o">.</span><span class="n">is_work_item</span><span class="p">(</span><span class="n">task</span><span class="p">(</span><span class="s2">"#7100 | Validate CARAT in Cube: owner review 2026-12-08"</span><span class="p">))</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">test_legacy_layouts_keep_their_status</span><span class="p">(</span><span class="n">mod</span><span class="p">):</span>
+    <span class="n">placeholder</span> <span class="o">=</span> <span class="n">task</span><span class="p">(</span><span class="s2">"PR (dbt): add tier · fct_x"</span><span class="p">)</span>
+    <span class="n">promoted</span> <span class="o">=</span> <span class="n">task</span><span class="p">(</span><span class="s2">"#6280 | feat(cube): add bucket"</span><span class="p">)</span>
+    <span class="n">r1</span><span class="p">,</span> <span class="n">r2</span> <span class="o">=</span> <span class="n">task</span><span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"measure"</span><span class="p">]),</span> <span class="n">task</span><span class="p">(</span><span class="s2">"b"</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">"dimension"</span><span class="p">])</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">rows_under</span><span class="p">({</span><span class="s2">"gid"</span><span class="p">:</span> <span class="s2">"D"</span><span class="p">},</span> <span class="p">{</span><span class="s2">"D"</span><span class="p">:</span> <span class="p">[</span><span class="n">placeholder</span><span class="p">,</span> <span class="n">promoted</span><span class="p">],</span>
+                                           <span class="n">placeholder</span><span class="p">[</span><span class="s2">"gid"</span><span class="p">]:</span> <span class="p">[</span><span class="n">r1</span><span class="p">],</span> <span class="n">promoted</span><span class="p">[</span><span class="s2">"gid"</span><span class="p">]:</span> <span class="p">[</span><span class="n">r2</span><span class="p">]})</span>
+    <span class="k">assert</span> <span class="n">rows</span> <span class="o">==</span> <span class="p">[(</span><span class="n">r1</span><span class="p">,</span> <span class="n">placeholder</span><span class="p">),</span> <span class="p">(</span><span class="n">r2</span><span class="p">,</span> <span class="n">promoted</span><span class="p">)]</span>
+</code></pre></div>
+<p><code>task(name, tags=(), notes="", completed=False)</code> is a small helper building the
+dict shape the existing tests use, with a unique <code>gid</code>. Existing tests that call
+<code>rows_under(dashboard, children, grandchildren)</code> move to the tree form.</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run them to verify they fail</strong></li>
+</ul>
+<p>Run: <code>uv run --with requests pytest tests/scripts/test_asana_sync.py -q</code>
+Expected: FAIL on the new tests</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement <code>HUB_OR_VALIDATE</code>, <code>is_work_item</code>, the tree form of
+      <code>rows_under</code> and the recursive fetch.</strong> Update the module docstring's
+      "Rows are" list to the new layout and the legacy ones.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the sync tests</strong></p>
+</li>
+</ul>
+<p>Run: <code>uv run --with requests pytest tests/scripts/test_asana_sync.py -q</code>
+Expected: all pass</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(scripts): read build rows at any depth below a dashboard"</span>
+</code></pre></div>
+<h3 id="task-9-members-the-production-member-list">Task 9: <code>--members</code>, the production member list</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>scripts/asana_sync.py</code> (the "shipped Cube members on main" block
+  ~500-520, <code>main</code> arguments, docstring usage and step 2)</li>
+<li>Test: <code>tests/scripts/test_asana_sync.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: <code>shipped_from_members(path: Path) -&gt; set[str]</code>: reads <code>members.json</code>
+  (<code>{"members": [{"name": "&lt;view&gt;.&lt;member&gt;", "view": true, …}]}</code>) and returns,
+  for each entry with <code>view</code> true, both <code>name</code> and the part after its first <code>.</code>,
+  the same shape the <code>origin/main</code> reader builds. <code>main</code> uses it when
+  <code>--members &lt;path&gt;</code> is passed and prints
+  <code>Cube members on views (production, &lt;path&gt;): &lt;n&gt;</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Write the failing tests</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_members_file_gives_view_members_only</span><span class="p">(</span><span class="n">mod</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">):</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"members.json"</span>
+    <span class="n">p</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"members"</span><span class="p">:</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"scores_view.pct_tier"</span><span class="p">,</span> <span class="s2">"view"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"fct_scores.pct_tier"</span><span class="p">,</span> <span class="s2">"view"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}]}))</span>
+    <span class="k">assert</span> <span class="n">mod</span><span class="o">.</span><span class="n">shipped_from_members</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"scores_view.pct_tier"</span><span class="p">,</span> <span class="s2">"pct_tier"</span><span class="p">}</span>
+
+<span class="nd">@pytest</span><span class="o">.</span><span class="n">mark</span><span class="o">.</span><span class="n">parametrize</span><span class="p">(</span><span class="s2">"text"</span><span class="p">,</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"not json"</span><span class="p">,</span> <span class="s1">'{"members": []}'</span><span class="p">])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">test_unusable_members_file_stops_before_any_write</span><span class="p">(</span><span class="n">mod</span><span class="p">,</span> <span class="n">monkeypatch</span><span class="p">,</span> <span class="n">tmp_path</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"members.json"</span>
+    <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">p</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="ne">SystemExit</span><span class="p">):</span>
+        <span class="n">mod</span><span class="o">.</span><span class="n">main</span><span class="p">([</span><span class="s2">"--only"</span><span class="p">,</span> <span class="s2">"D"</span><span class="p">,</span> <span class="s2">"--members"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">p</span><span class="p">),</span> <span class="s2">"--apply"</span><span class="p">])</span>
+    <span class="c1"># assert no write happened, as test_empty_cube_read_stops_before_any_write does</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Run them to verify they fail</strong></li>
+</ul>
+<p>Run:
+<code>uv run --with requests pytest tests/scripts/test_asana_sync.py -q -k members</code>
+Expected: FAIL</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Implement <code>shipped_from_members</code> and the <code>--members</code> branch in
+      <code>main</code>.</strong> Without <code>--members</code>, the <code>origin/main</code> reader runs as today. A
+      missing file, bad JSON or 0 view members exits with a message naming the
+      file, before any Asana call that writes.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Run the sync tests</strong></p>
+</li>
+</ul>
+<p>Run: <code>uv run --with requests pytest tests/scripts/test_asana_sync.py -q</code>
+Expected: all pass</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(scripts): tick rows from production Cube's member list"</span>
+</code></pre></div>
+<h3 id="task-10-the-status-page-generator-reads-any-depth-other-repo">Task 10: the status page generator reads any depth (other repo)</h3>
+<p><strong>Files (in <code>cristinabaldor/semantic-layer-dashboard</code>):</strong></p>
+<ul>
+<li>Modify: <code>generate_dashboard.py</code> (<code>fetch_project</code>, <code>linked_rows</code>, module
+  docstring "What it reads")</li>
+<li>Test: <code>tests/test_generate_dashboard.py</code></li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul class="task-list">
+<li>
+<p>Produces: <code>fetch_project</code> attaches <code>subtasks</code> recursively below every
+  dashboard task (table tasks keep today's depth). <code>linked_rows</code> counts every
+  <code>measure</code>- or <code>dimension</code>-tagged task at any depth below a dashboard (outside
+  table tasks) for that dashboard and for each dashboard its <code>Used by:</code> links,
+  once each. Status still comes from tags.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Clone and branch</strong></p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/cristinabaldor/semantic-layer-dashboard<span class="w"> </span>~/src/semantic-layer-dashboard
+git<span class="w"> </span>-C<span class="w"> </span>~/src/semantic-layer-dashboard<span class="w"> </span>checkout<span class="w"> </span>-b<span class="w"> </span>cristinabaldor/feat/claude-rows-at-any-depth
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Write the failing test</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_rows_three_levels_below_a_dashboard_count</span><span class="p">():</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"gid"</span><span class="p">:</span> <span class="s2">"R"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"pct_tier"</span><span class="p">,</span> <span class="s2">"tags"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"measure"</span><span class="p">}],</span> <span class="s2">"notes"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"subtasks"</span><span class="p">:</span> <span class="p">[]}</span>
+    <span class="n">work</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"gid"</span><span class="p">:</span> <span class="s2">"W"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"#7001 | feat(dbt): add tier · fct_x"</span><span class="p">,</span> <span class="s2">"tags"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"subtasks"</span><span class="p">:</span> <span class="p">[</span><span class="n">row</span><span class="p">]}</span>
+    <span class="n">hub</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"gid"</span><span class="p">:</span> <span class="s2">"H"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"#6461 | feat(cube): build Literacy Dashboard in Cube"</span><span class="p">,</span> <span class="s2">"tags"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"subtasks"</span><span class="p">:</span> <span class="p">[</span><span class="n">work</span><span class="p">]}</span>
+    <span class="n">dash</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"gid"</span><span class="p">:</span> <span class="s2">"D"</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Literacy Dashboard"</span><span class="p">,</span> <span class="s2">"tags"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"dashboard"</span><span class="p">}],</span>
+            <span class="s2">"section"</span><span class="p">:</span> <span class="s2">"1 · Assessments"</span><span class="p">,</span> <span class="s2">"notes"</span><span class="p">:</span> <span class="s2">"x"</span><span class="p">,</span> <span class="s2">"subtasks"</span><span class="p">:</span> <span class="p">[</span><span class="n">hub</span><span class="p">]}</span>
+    <span class="k">assert</span> <span class="p">[</span><span class="n">m</span><span class="p">[</span><span class="s2">"gid"</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">gd</span><span class="o">.</span><span class="n">linked_rows</span><span class="p">([</span><span class="n">dash</span><span class="p">])[</span><span class="s2">"D"</span><span class="p">][</span><span class="s2">"measures"</span><span class="p">]]</span> <span class="o">==</span> <span class="p">[</span><span class="s2">"R"</span><span class="p">]</span>
+</code></pre></div>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Run it to verify it fails</strong></li>
+</ul>
+<p>Run (from <code>~/src/semantic-layer-dashboard</code>):
+<code>uv run --with pytest python -m pytest tests -q</code> Expected: FAIL: <code>KeyError: 'D'</code>
+or an empty list</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Implement the recursive fetch and the any-depth row walk.</strong></p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Run the tests</strong></p>
+</li>
+</ul>
+<p>Run: <code>uv run --with pytest python -m pytest tests -q</code> Expected: all pass</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Commit, push and open the PR</strong> with
+      <code>mcp__github__create_pull_request</code> (owner <code>cristinabaldor</code>, repo
+      <code>semantic-layer-dashboard</code>, base <code>main</code>). The body says it must merge
+      before teamster#6648 merges, and refs <code>TEAMSchools/teamster#6648</code>.</li>
+</ul>
+<h3 id="task-11-cube-builder-kickoff-work-issues-sweep-close-out">Task 11: <code>cube-builder</code>: kickoff, work issues, sweep, close-out</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>.claude/skills/cube-builder/SKILL.md</code></li>
+</ul>
+<p>The spec's <em>Track B: who puts each task there</em> is the content; this task puts it
+in the skill. Do not bring #6472's version of this file: it carries the
+placeholder layout.</p>
+<ul class="task-list">
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Update the description and <em>Rules</em>.</strong> The trigger adds "recreate
+      <dashboard> in Cube". The Asana rule becomes: Asana mirrors the approved
+      plan (hub, validate and work issue tasks under the dashboard, rows under
+      work issues); each change is shown in the hub draft first and made after
+      approval; never create <code>PR (dbt|Cube): …</code> or "Confirm" tasks.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Add <em>Kickoff</em> before <em>Inventory</em></strong>: find the dashboard task;
+      reuse or draft the hub and validate issues (titles from Global
+      Constraints); open after approval; wait for the synced tasks and make the
+      dashboard task their parent.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Rewrite <em>Inventory</em> step 6</strong> to read the rows under the
+      dashboard's tree (work issues, hub, <code>Already in Cube</code>, deferred rows),
+      falling back to table tasks and blocked-by builds for a dashboard not laid
+      out yet.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Add the work-issue split to <em>Plan</em></strong> (spec's 4 steps: group by
+      PR type and table, owner and due date, open as sub-issues with
+      <code>Refs #&lt;hub&gt;</code>, then set Asana assignee, due date, blocked-by and rows),
+      including the shared-build rule and the move-not-copy rule for rows.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 5: Add <em>Sweep</em></strong> (start of each session, end of each step; the Type
+      field decides PR vs issue; a parented task is never moved; ask for
+      <code>asana_sync.py --only &lt;gid&gt; --apply</code> after rows change) and <em>Close-out</em>
+      (<code>members</code>, then
+      <code>asana_sync.py --only &lt;gid&gt; --members ~/.cache/cube-validation/members.json --apply</code>,
+      complete work issue tasks whose rows are all done, list rows not live,
+      report ready for <em>Finish</em>). <em>Build</em> PRs say <code>Closes #&lt;work issue&gt;</code>.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 6: Update <em>Finish</em></strong>: the validate issue already exists; run the
+      <code>cube-validation</code> runbook against it.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 7: Verify</strong></p>
+</li>
+</ul>
+<p>Run: <code>rg -n 'PR \(dbt\|Cube\)|Confirm' .claude/skills/cube-builder/SKILL.md</code>
+Expected: only the "never create" rule</p>
+<p>Run:
+<code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .claude/skills/cube-builder/SKILL.md &lt;/dev/null</code>
+Expected: no lint issues</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 8: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"feat(skills): open hub, validate and work issues when a Cube build starts"</span>
+</code></pre></div>
+<h3 id="task-12-cube-validation-the-asana-conventions-file">Task 12: <code>cube-validation</code>, the Asana conventions file</h3>
+<p><strong>Files:</strong></p>
+<ul class="task-list">
+<li>
+<p>Modify: <code>.claude/skills/cube-validation/SKILL.md</code> (the <code>ask-owner</code> posting
+  step ~749-816), <code>.claude/context/claude_ai_Asana.md</code></p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: <code>cube-validation</code></strong>: the owner review is posted as a new issue,
+      a sub-issue of the validate issue, titled per Global Constraints, with
+      <code>Refs #&lt;validate&gt;</code>; run the cube-builder <em>Sweep</em> for the validate task at
+      the start and end of each wave.</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: <code>claude_ai_Asana.md</code></strong>: replace "PR tasks are subtasks of their
+      issue task (parent resolved via <code>Closes/Fixes/Refs #N</code>)" with: the sync
+      creates every <code>#NNNN |</code> task top-level in TEAMster and never sets a
+      parent; a task moved by hand keeps its parent; Cube build tasks are placed
+      by cube-builder's <em>Sweep</em> (point there, do not restate it).</p>
+</li>
+<li class="task-list-item">
+<p><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Verify</strong></p>
+</li>
+</ul>
+<p>Run: <code>rg -n -i 'parent resolved via' .claude docs/guides</code> Expected: no output</p>
+<p>Run:
+<code>/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .claude/skills/cube-validation/SKILL.md .claude/context/claude_ai_Asana.md &lt;/dev/null</code>
+Expected: no lint issues</p>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Commit</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>add<span class="w"> </span>-u
+git<span class="w"> </span>-C<span class="w"> </span>&lt;worktree&gt;<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"docs(skills): post owner reviews under the validate issue"</span>
+</code></pre></div>
+<h3 id="task-13-open-the-pr-close-6472">Task 13: open the PR, close #6472</h3>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 1: Push</strong> <code>git -C &lt;worktree&gt; push</code>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 2: Open the PR</strong> with <code>mcp__github__create_pull_request</code> from
+      <code>.github/pull_request_template.md</code>. The body says Literacy, DDI and CARAT
+      rename their files on rebase, the generator PR (Task 10) merges first, and
+      <code>Refs #6648</code> (the branch is linked, so merging closes #6648).</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 3: Close #6472</strong> as <code>not_planned</code> with a comment: replaced by the
+      new PR; <code>asana_sync.py</code> moved there; the placeholder layout is dropped.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <strong>Step 4: Check</strong> the returned PR title and body match what was sent.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; KIPP TEAM & Family Schools
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.action.edit", "content.code.copy", "navigation.instant", "navigation.indexes", "navigation.sections", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
