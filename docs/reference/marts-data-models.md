@@ -211,6 +211,40 @@ erDiagram
 | `job_posting_key`          | `dim_job_postings`   |
 | `shared_with_location_key` | `dim_locations`      |
 
+## fct_signature_request_signers
+
+```mermaid
+erDiagram
+  fct_signature_request_signers }o--|| fct_signature_requests : "signature_request_key"
+  fct_signature_request_signers }o--|| dim_staff_work_history : "staff_work_history_key"
+  dim_staff_work_history }o--|| dim_staff_work_assignments : "work_assignment_key"
+  dim_staff_work_history }o--|| dim_staff : "staff_key"
+  dim_staff_work_history }o--|| dim_staff : "manager_staff_key"
+  dim_staff_work_assignments }o--|| dim_staff : "staff_key"
+  dim_staff_work_assignments }o--|| dim_staff : "time_approver_staff_key"
+```
+
+### Foreign keys
+
+| FK column                | References               |
+| ------------------------ | ------------------------ |
+| `signature_request_key`  | `fct_signature_requests` |
+| `staff_work_history_key` | `dim_staff_work_history` |
+
+## fct_signature_requests
+
+```mermaid
+erDiagram
+  fct_signature_requests {
+  }
+```
+
+### Foreign keys
+
+| FK column       | References  |
+| --------------- | ----------- |
+| `sent_date_key` | `dim_dates` |
+
 ## fct_staff_attrition
 
 ```mermaid
