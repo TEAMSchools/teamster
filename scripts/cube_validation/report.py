@@ -465,8 +465,8 @@ def render_local(run: RunResult) -> str:
     if waiting:
         out += [
             "",
-            "Fill in `task` once the review issue posts: "
-            + ", ".join(f"`{i}`" for i in waiting),
+            "Fill in `task` with each question's approval subtask link once "
+            "the subtasks exist: " + ", ".join(f"`{i}`" for i in waiting),
         ]
 
     out += ["", "Fingerprints a new decision records (`fingerprints:`):"]
@@ -1505,13 +1505,13 @@ def _reproduce_lines(question_id: str, block: dict) -> list[str]:
     return out + ["</details>", ""]
 
 
-# GitHub caps an issue body and a comment at 65,536 characters. `ask-owner` keeps
-# under it with room for small edits; the body is re-rendered, not hand-edited.
+# GitHub caps a comment at 65,536 characters. `ask-owner` keeps under it with
+# room for small edits; the comment is re-rendered, not hand-edited.
 GITHUB_CAP = 65_536
 BODY_WARN_CHARS = GITHUB_CAP - 2_000
 
 
-def render_review_issue(
+def render_owner_comment(
     domain: str,
     runs: list[RunResult],
     definitions: dict[str, dict[str, dict[str, str]]] | None = None,
@@ -1524,8 +1524,9 @@ def render_review_issue(
     unpublished: dict[str, set[str]] | None = None,
     still_link: str | None = None,
     notes: list[str] | None = None,
+    day: str = "",
 ) -> str:
-    """Render the issue body asking a domain owner to judge open items.
+    """Render the comment asking a domain owner to judge open items.
 
     Args:
         domain: The domain whose owner reviews (for example `Registrar`).
@@ -1555,9 +1556,11 @@ def render_review_issue(
         notes: What the run did not check (`analyst_notes`), under its own
             heading, which says nothing is left to explain when `still` is
             empty.
+        day: The date (`YYYY-MM-DD`) in the opening marker line; left out of
+            the marker when empty.
 
     Returns:
-        Markdown in the feature-request structure. Every count is masked and
+        Markdown opening with the `## <domain> owner review <day>` marker. Every count is masked and
         values outside the reviewed reference columns read `<redacted>`.
     """
     asked = owner_questions(runs, causes)
@@ -1631,7 +1634,7 @@ def render_review_issue(
             domain, question_lines, definition_lines, check_lines,
             asked_ids, kinds, shown, also, moved=moved if blocks else 0,
             json_link=json_link, moment_lines=moment_lines, still=still,
-            still_link=still_link, notes=notes,
+            still_link=still_link, notes=notes, day=day,
         )  # fmt: skip
         return body, _comment_chunks(blocks, moved) if moved and blocks else []
 
@@ -1758,8 +1761,9 @@ def _review_body(
     still: list[str] | None = None,
     still_link: str | None = None,
     notes: list[str] | None = None,
+    day: str = "",
 ) -> str:
-    """The review body from its rendered parts; `moved` says the Reproduce
+    """The owner comment from its rendered parts, opening with its marker; `moved` says the Reproduce
     blocks follow in comments (2: the hand checks too); `questions` is the
     JSON to post, without the `explain` commands, which are the analyst's."""
     link_lines = (
@@ -1774,7 +1778,7 @@ def _review_body(
     n = len(question_lines)
     plural = "question" if n == 1 else "questions"
     out = [
-        "## What and why",
+        f"## {domain} owner review {day}".rstrip(),
         "",
         f"The {domain} team owns the rule behind {n} {plural} in the Cube validation.",
         "Cube and the dashboard disagree on them.",
@@ -1785,7 +1789,7 @@ def _review_body(
     if still:
         out += [
             "",
-            "## Still with the analyst",
+            "### Still with the analyst",
             "",
             "The analyst has not compared, explained or decided these yet, so "
             "they are not questions. If one looks familiar, say so in a comment.",
@@ -1795,7 +1799,7 @@ def _review_body(
     if notes and still:
         out += [
             "",
-            "## Notes",
+            "### Notes",
             "",
             "What the run did not check. Nothing here needs an answer.",
             "",
@@ -1803,7 +1807,7 @@ def _review_body(
     elif notes:
         out += [
             "",
-            "## Notes (nothing left to explain)",
+            "### Notes (nothing left to explain)",
             "",
             "Every difference is explained. These are notes on what the run did "
             "not check.",
@@ -1835,15 +1839,14 @@ def _review_body(
         what = "checks and Reproduce block" if moved == 2 else "Reproduce block"
         out += [
             "",
-            f"Each question's {what} is in the comments below, to keep this body "
+            f"Each question's {what} is in the comments below, to keep this comment "
             "under GitHub's size limit.",
         ]
     out += [
         "",
-        "## Proposed approach",
-        "",
-        "Review each item and tell us which side is right.",
-        "We will record the answer as a decision so the next run stays quiet.",
+        "Each question has an approval subtask in Asana assigned to you. Approve "
+        "it, or request changes with a note saying what you want instead. An "
+        "approved answer is recorded as a decision, so later runs stay quiet on it.",
         "",
         "<details>",
         "<summary>For Claude</summary>",
@@ -1875,7 +1878,7 @@ def _review_body(
             "<summary>Questions for Claude (JSON)</summary>",
             "",
             "```json",
-            # Compact: GitHub caps an issue body at 65,536 characters.
+            # Compact: GitHub caps a comment at 65,536 characters.
             json.dumps(posted_json(questions), separators=(",", ":")),
             "```",
             "",

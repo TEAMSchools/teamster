@@ -1786,7 +1786,7 @@ def test_sort_and_ask_owner_go_on_past_a_comparison_skipped_for_a_missing_member
     assert cli.main(["sort", str(path), "--no-trace", "--no-explanations"]) == 0
     assert f"v: comparison c2 not compared: {why}" in capsys.readouterr().out
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
-    section = capsys.readouterr().out.split("## Still with the analyst", 1)[1]
+    section = capsys.readouterr().out.split("### Still with the analyst", 1)[1]
     assert (
         "- `c2` in `v`: not compared: Cube's model has no member for "
         "v.membership_value; fix the mapping, then run rebuild-sheet again\n"
@@ -1987,7 +1987,9 @@ def test_ask_owner_posts_the_masked_lead_of_an_item_with_the_analyst(
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     body = capsys.readouterr().out
-    section = body.split("## Still with the analyst", 1)[1].split("## Proposed")[0]
+    section = body.split("### Still with the analyst", 1)[1].split(
+        "Each question has an approval subtask"
+    )[0]
     assert "- `ada-region` in `v` (group): 1 listed item\n" in section
     # The items one by one go to a file beside the review JSON, linked.
     detail = tmp_path / "reviews" / "v-still-with-analyst.md"
@@ -2016,13 +2018,13 @@ def test_ask_owner_lists_formulas_not_compared_and_record_answers_ignores_them(
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     body = capsys.readouterr().out
-    section = body.split("## Still with the analyst", 1)[1]
+    section = body.split("### Still with the analyst", 1)[1]
     assert (
         "- `ada-region` in `v`: formulas not compared: no rows both sides hold; "
         "<10 cells closed by coverage only\n" in section
     )
     assert "3 cells" not in body
-    assert "formulas not compared" not in body.split("## Still with the analyst")[0]
+    assert "formulas not compared" not in body.split("### Still with the analyst")[0]
     owner = _owner_file(tmp_path)
     comment = _comment(tmp_path, [_answer(["miami-scope"], "fix_cube", "ok")])
     assert _record([owner], comment) == 0
@@ -2122,7 +2124,7 @@ def test_sort_and_ask_owner_name_a_skipped_comparison(fakes, tmp_path, capsys):
     )
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
     body = capsys.readouterr().out
-    section = body.split("## Still with the analyst", 1)[1]
+    section = body.split("### Still with the analyst", 1)[1]
     assert (
         "- `c2` in `v`: not compared: no rebuild check; run rebuild-sheet first\n"
         in section
@@ -3251,7 +3253,7 @@ def test_ask_owner_never_posts(fakes, tmp_path, monkeypatch, capsys):
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     out = capsys.readouterr().out
-    assert out.startswith("## What and why")
+    assert out.startswith("## Registrar owner review ")
     assert "The Registrar team owns the rule behind 1 question" in out
     # A region name names no person, and the group has 10+ students.
     assert "`regions_region_name` = `Miami`" in out and "10+ students" in out
@@ -3540,7 +3542,7 @@ def test_ask_owner_counts_an_explained_cause_with_no_decision(fakes, tmp_path, c
 
     body = capsys.readouterr().out
     assert "Q1." not in body
-    section = body.split("## Still with the analyst", 1)[1]
+    section = body.split("### Still with the analyst", 1)[1]
     assert "- `ada-region` in `v` (dashboard_only, explained, not decided): " in section
 
 
@@ -3563,11 +3565,13 @@ def test_ask_owner_lists_items_in_investigate_still_with_the_analyst(
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     body = capsys.readouterr().out
-    section = body.split("## Still with the analyst", 1)[1].split("## Proposed")[0]
+    section = body.split("### Still with the analyst", 1)[1].split(
+        "Each question has an approval subtask"
+    )[0]
     assert "- `ada-region` in `v` (group): 2 listed items\n" in section
     text = (tmp_path / "reviews" / "v-still-with-analyst.md").read_text()
     assert "- `j`; no lead yet\n- `k`; no lead yet\n" in text
-    assert "Q1." in body.split("## Still with the analyst", 1)[0]
+    assert "Q1." in body.split("### Still with the analyst", 1)[0]
 
 
 def test_ask_owner_refuses_a_sort_from_before_the_investigate_pile(
@@ -3691,7 +3695,7 @@ def test_ask_owner_warns_when_the_body_nears_githubs_cap(
     assert "65,536" not in capsys.readouterr().err
 
     long = pipeline.report.BODY_WARN_CHARS + 1
-    monkeypatch.setattr(report, "render_review_issue", lambda *a: "x" * long)
+    monkeypatch.setattr(report, "render_owner_comment", lambda *a: "x" * long)
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
     captured = capsys.readouterr()
     assert captured.out.startswith("x" * long)
@@ -4821,8 +4825,9 @@ decisions:
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     captured = capsys.readouterr()
-    assert "team-cut" in captured.err and "fill in" in captured.err
-    assert "fill in" not in captured.out
+    assert "team-cut" in captured.err and "set `task`" in captured.err
+    assert "approval subtask" in captured.err
+    assert "set `task`" not in captured.out
 
 
 def test_compare_probes_again_without_dashboard_filters_only_when_set(fakes, tmp_path):
@@ -6608,12 +6613,12 @@ def test_ask_owner_lists_a_comparison_decided_whole_only_once_its_entry_changed(
 
     body = capsys.readouterr().out
     if changed:
-        still = _section(body, "## Still with the analyst", "## Notes")
+        still = _section(body, "### Still with the analyst", "### Notes")
         assert "`ada-region` in `v`: stale" in still
-        notes = body.split("## Notes", 1)[1]
+        notes = body.split("### Notes", 1)[1]
         assert "`ada-region` in `v`: total rows not checked: 25 rows" in notes
     else:
-        assert "## Still with the analyst" not in body
+        assert "### Still with the analyst" not in body
         assert "(nothing left to explain)" in body
 
 

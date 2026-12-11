@@ -517,7 +517,9 @@ def _parser() -> argparse.ArgumentParser:
         "--yes", action="store_true", help="write; without it, only print the changes"
     )
 
-    p = sub.add_parser("ask-owner", help="print the domain-owner review issue body")
+    p = sub.add_parser(
+        "ask-owner", help="print the owner-review comment for the validate issue"
+    )
     p.add_argument("views", type=Path, nargs="+", help="validation files")
     p.add_argument("--domain", required=True, help="domain whose owner reviews")
 
@@ -883,10 +885,10 @@ def _dispatch(args: argparse.Namespace) -> int:
                 path = folder / f"review-comment-{n}.md"
                 path.write_text(text + "\n")
                 paths.append(str(path))
-            # stderr, so the note never lands in the issue body.
+            # stderr, so the note never lands in the comment.
             print(
-                "After posting the issue, post these as comments on it, in order: "
-                + ", ".join(paths),
+                "After posting the comment, post these as follow-up comments on "
+                "the validate issue, in order: " + ", ".join(paths),
                 file=sys.stderr,
             )
         return 0
