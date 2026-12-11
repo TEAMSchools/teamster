@@ -10,3 +10,17 @@
           - method: artifactregistry.googleapis.com/DockerRead
     resources:
       - projects/342927644502
+
+# Google's documented rule for Connected Sheets, which copies query results
+# into a Sheets-owned project:
+# https://docs.cloud.google.com/bigquery/docs/connected-sheets
+- title: connected-sheets-import
+  egressFrom:
+    identityType: ANY_USER_ACCOUNT
+  egressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - permission: bigquery.vpcsc.importData
+    resources:
+      - projects/628550087766
