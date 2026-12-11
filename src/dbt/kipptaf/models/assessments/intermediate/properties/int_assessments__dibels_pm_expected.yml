@@ -532,9 +532,34 @@ unit_tests:
       - input: ref("int_google_sheets__dibels_expected_assessments")
         rows:
           - academic_year: 1999
+      # sql format: assessment_include is new, so the deferred relation lacks it
       - input: ref("int_google_sheets__dibels_pm_expectations")
-        rows:
-          - academic_year: 1999
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as academic_year,
+              cast(null as string) as region,
+              cast(null as int64) as grade,
+              cast(null as string) as admin_season,
+              cast(null as string) as code,
+              cast(null as int64) as round_number,
+              cast(null as int64) as min_pm_round,
+              cast(null as int64) as max_pm_round,
+              cast(null as string) as month_round,
+              cast(null as date) as start_date,
+              cast(null as date) as end_date,
+              cast(null as int64) as pm_round_days,
+              cast(null as int64) as pm_days,
+              cast(null as boolean) as assessment_include,
+              cast(null as boolean) as pm_goal_include,
+              cast(null as string) as pm_goal_criteria,
+              cast(null as string) as expected_measure_name_code,
+              cast(null as string) as expected_measure_name,
+              cast(null as string) as expected_measure_standard,
+              cast(null as string) as benchmark_season,
+              cast(null as float64) as benchmark_goal,
+          from unnest([1])
+          where false
       - input: ref("int_students__course_enrollments")
         rows:
           - cc_academic_year: 1999
