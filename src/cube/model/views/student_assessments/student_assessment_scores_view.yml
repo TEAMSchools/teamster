@@ -38,6 +38,8 @@ views:
           - pct_proficient_crq
           - count_students_banded
           - pct_students_at_level
+          - pct_students_by_growth_since_first_period
+          - pct_students_by_growth_since_second_period
           - pct_students_below
           - pct_students_far_below
           - avg_percent_correct
@@ -70,6 +72,11 @@ views:
           - is_low_25
           - state_test_proficiency
           - dibels_most_recent_composite
+          - proficiency_level_change_since_first_period
+          - proficiency_level_change_since_second_period
+          - proficiency_level_growth_since_first_period
+          - proficiency_level_growth_since_second_period
+          - dibels_benchmark_expectation
 
       - join_path: student_assessment_scores.student_assessment_administrations.student_assessments
         includes:
@@ -390,6 +397,11 @@ views:
             - is_low_25
             - state_test_proficiency
             - dibels_most_recent_composite
+            - proficiency_level_change_since_first_period
+            - proficiency_level_change_since_second_period
+            - proficiency_level_growth_since_first_period
+            - proficiency_level_growth_since_second_period
+            - dibels_benchmark_expectation
         - name: Enrollment
           members:
             - student_section_enrollment_key
