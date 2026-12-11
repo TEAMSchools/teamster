@@ -32,8 +32,8 @@ models:
       SOC08, the Florida civics EOC, is owed by grade 7 students in a Social
       Studies course, since Miami files civics under Social Studies. ELAGP and
       MATGP (NJGPA) in Spring are owed by grade 11. In Fall they are owed by
-      grade 12 students who never sat that subject in an earlier year; a student
-      who sat and missed the cut score may retake but does not owe it.
+      grade 12 students with no passing score in that subject from an earlier
+      year, retakers included.
 
       A student owes every window of a test their rule covers, so FAST PM1, PM2
       and PM3 each get a row.
@@ -283,13 +283,13 @@ unit_tests:
     expect:
       rows: []
 
-  - name: test_njgpa_spring_grade11_fall_grade12_never_sat
+  - name: test_njgpa_spring_grade11_fall_grade12_unpassed
     description: >-
-      Spring NJGPA is owed by grade 11 and Fall NJGPA by grade 12 students who
-      never sat that subject. A grade 11 student owes Spring and not Fall. A
-      grade 12 student who passed earlier owes neither, and so does one who sat
-      earlier and missed the cut score. A grade 12 student who never sat owes
-      Fall and not Spring.
+      Spring NJGPA is owed by grade 11 and Fall NJGPA by grade 12 students with
+      no earlier pass in that subject. A grade 11 student owes Spring and not
+      Fall. A grade 12 student who passed earlier owes neither. A grade 12
+      student who sat earlier and missed the cut score owes Fall, and so does
+      one who never sat.
     model: int_assessments__state_expected_tests
     given:
       - input: ref("int_assessments__state_scores")
@@ -338,6 +338,7 @@ unit_tests:
     expect:
       rows:
         - { student_number: 101, administration_period: Spring }
+        - { student_number: 103, administration_period: Fall }
         - { student_number: 104, administration_period: Fall }
 
   - name: test_fast_every_window
