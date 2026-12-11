@@ -204,6 +204,24 @@ done
 # the run test below. Blank only that key's value; named patterns still scan it.
 [[ ${entropy_input} == *roubleshootToken* ]] && entropy_input=$(echo "${entropy_input}" | sed -E 's#(\\?"(vpcServiceControlsT|t)roubleshootToken\\?"[[:space:]]*:[[:space:]]*\\?")[A-Za-z0-9+/=_-]+#\1#g')
 
+# Dagster multi-partition cursors (Dagster+ list_asset_partition_keys) are
+# base64 of {"last_seen_key": {<dimension>: <key>, ...}}, 130+ chars for two
+# dimensions. Blank a whole run only when all of it decodes to exactly that shape
+# with short string values; the decode pass above already sent the decoded keys
+# through the named patterns.
+while read -r run; do
+	[[ -n ${run} ]] || continue
+	# trunk-ignore(shellcheck/SC2312): a failed decode or parse means "not a cursor"
+	printf '%s' "${run}" | base64 -d 2>/dev/null | jq -e 'type == "object" and keys == ["last_seen_key"] and (.last_seen_key | type == "object" and all(.[]; type == "string" and length <= 64))' >/dev/null 2>&1 &&
+		entropy_input=${entropy_input//"${run}"/}
+done < <(echo "${entropy_input}" | grep -oE '[A-Za-z0-9+/=_-]{120,}' || true)
+
+# Dagster partition paths in GCS (teamster get_partition_key_path) carry
+# Hive-style _dagster_partition_<dimension>=<key> segments, and a static key such
+# as Grade3FASTELAReading defeats the separator test below. Blank only a key of
+# at most 64 chars, the GCP segment cap, so a longer blob there still trips.
+[[ ${entropy_input} == *_dagster_partition_* ]] && entropy_input=$(echo "${entropy_input}" | sed -E 's#(_dagster_partition_[a-z0-9_]+=)[A-Za-z0-9+=_.-]{1,64}(/|$|[^A-Za-z0-9+=_.-])#\1\2#g')
+
 # Connector output skips this heuristic: claude.ai connector and Context7 ids and
 # cursors (Outlook, Drive) are long opaque runs. Named patterns above still scan
 # it. Project MCP servers (logs, file contents) keep the heuristic.
