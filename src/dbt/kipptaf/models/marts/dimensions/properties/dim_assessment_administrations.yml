@@ -120,7 +120,8 @@ models:
         data_type: string
         description: >-
           Kind of administration. Official or Practice for college-entrance
-          assessments, Benchmark for DIBELS. Null for every other source.
+          assessments; Benchmark or Progress Monitoring for DIBELS. Null for
+          every other source.
 
       - name: window_start_date
         data_type: date

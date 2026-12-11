@@ -195,10 +195,10 @@ models:
         description: >-
           `'Official'` for college-entrance assessments delivered by the test
           vendor (SAT, ACT, PSAT). `'Practice'` for mock administrations of the
-          same assessments delivered through Illuminate. `'Benchmark'` for
-          DIBELS. Null for every other source. Discriminator in `assessment_key`
-          so Official and Practice sittings of the same test family don't
-          collide.
+          same assessments delivered through Illuminate. `'Benchmark'` or
+          `'Progress Monitoring'` for DIBELS. Null for every other source.
+          Discriminator in `assessment_key` so Official and Practice sittings of
+          the same test family don't collide.
 
       - name: bucket_subject
         data_type: string
@@ -305,3 +305,7 @@ unit_tests:
           test_type: Practice
           academic_subject: Combined
           bucket_subject: null
+        - type: dibels
+          test_type: Progress Monitoring
+          academic_subject: Reading
+          bucket_subject: Reading

@@ -82,7 +82,8 @@ cubes:
       - name: test_type
         description: >-
           Kind of administration. Official or Practice for college-entrance
-          assessments, Benchmark for DIBELS. Null for every other source.
+          assessments; Benchmark or Progress Monitoring for DIBELS. Null for
+          every other source.
         sql: test_type
         type: string
         public: true

@@ -162,6 +162,29 @@ with
         where assessment_type = 'Benchmark' and measure_standard = 'Composite'
     ),
 
+    -- DIBELS PM: 1 assessment for every round, whatever the measure
+    dibels_pm_assessments as (
+        select
+            'Composite' as module_code,
+            'Reading' as subject_area,
+            'dibels' as assessment_type,
+            'DIBELS' as title,
+            'ELA' as scope,
+            'Reading' as bucket_subject,
+            false as is_internal_assessment,
+            'enrollment' as assessment_scope,
+            'vendor_diagnostic' as assessment_family,
+
+            cast(null as int64) as grade_level,
+            cast(null as int64) as source_assessment_id,
+            cast(null as string) as module_type,
+            cast(null as string) as combined_academic_subject,
+            cast(null as string) as aligned_academic_subject,
+            cast(null as string) as credit_category,
+            -- DIBELS test_type, a key input: keep in step across models
+            'Progress Monitoring' as test_type,
+    ),
+
     -- grain projection, not dup-masking
     college_assessments as (
         select distinct
@@ -280,6 +303,9 @@ with
         union all
         select {{ union_cols }},
         from dibels_assessments
+        union all
+        select {{ union_cols }},
+        from dibels_pm_assessments
         union all
         select {{ union_cols }},
         from college_assessments
