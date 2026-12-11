@@ -289,7 +289,10 @@ def test_deployed_check_never_fails_the_command(
 ):
     skipped_code, skipped = _validated(tmp_path / "skipped", monkeypatch)
     assert skipped_code == 0
-    assert "Cube Cloud not checked: set CUBE_API_SECRET" in capsys.readouterr().out
+    assert (
+        "Cube Cloud not checked: set CUBE_REST_URL and CUBE_API_SECRET"
+        in capsys.readouterr().out
+    )
 
     code, checked = _validated(tmp_path / "checked", monkeypatch, UnreachableCube())
 

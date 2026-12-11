@@ -404,7 +404,10 @@ def _why_not_deployed(
     if not verdicts.from_production(cfg, own):
         return f"this run reads {cfg.fact}, a dev build Cube Cloud does not serve"
     if unset:
-        return f"set {' and '.join(unset)} to check it"
+        # Fixed text, never the names passed in: one of them is the secret's
+        # variable, and code scanning reads any text built from it as the
+        # secret being logged.
+        return "set CUBE_REST_URL and CUBE_API_SECRET to check it"
     if cloud_host != verdicts.PRODUCTION_CUBE_HOST:
         return f"the Cube URL names {cloud_host or 'no host'}, not production Cube"
     return ""

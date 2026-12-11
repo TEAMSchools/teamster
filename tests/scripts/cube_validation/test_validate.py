@@ -364,3 +364,11 @@ def test_deployed_file_holds_ids_only(tmp_path):
         "cannot_compile": ["c"],
     }
     assert "not found" not in text and "SELECT" not in text
+
+
+def test_why_not_deployed_names_both_variables_in_fixed_text(tmp_path):
+    cfg = config.load_view_config(_file(tmp_path))
+    why = validate._why_not_deployed(
+        cfg, cfg, unset=["CUBE_API_SECRET"], cloud_host="cube.test"
+    )
+    assert why == "set CUBE_REST_URL and CUBE_API_SECRET to check it"
