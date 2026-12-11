@@ -12,7 +12,10 @@ with
             total_students,
             percent_proficient,
 
-            percent_proficient is not null or total_students is not null as has_figure,
+            (percent_proficient is not null or total_students is not null)
+            -- subgroups the comparisons never report
+            and comparison_demographic_subgroup
+            not in ('SE Accommodation', 'Blank') as is_comparable,
 
             case
                 assessment_name
@@ -60,5 +63,5 @@ select
     assessment_type,
     business_unit_code,
 from comparisons
-where
-    has_figure and comparison_demographic_subgroup not in ('SE Accommodation', 'Blank')
+-- drops a misspelled test name or region; the staging warn tests list them
+where is_comparable and assessment_type is not null and business_unit_code is not null

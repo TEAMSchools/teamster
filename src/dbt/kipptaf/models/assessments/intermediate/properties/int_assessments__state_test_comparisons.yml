@@ -5,9 +5,10 @@ models:
       against (City, State, Neighborhood Schools), by academic year, test,
       region, school level, and demographic subgroup. Conforms the test name to
       the shared state assessment type and the region to its business unit code.
-      Drops the SE Accommodation and Blank subgroups, and rows that carry
-      neither a percent proficient nor a student count, since they have nothing
-      to compare.
+      Drops the SE Accommodation and Blank subgroups, rows that carry neither a
+      percent proficient nor a student count, since they have nothing to
+      compare, and rows whose test name or region it does not map, which the
+      staging model's warn tests list for a fix on the sheet.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -26,22 +27,12 @@ models:
         description: >-
           State assessment type the published result belongs to, in the values
           the state score models use (for example state_nj_njsla,
-          state_fl_fast). Null when the test name is not one this model maps,
-          which fails the build.
-        data_tests:
-          - not_null:
-              config:
-                severity: error
+          state_fl_fast).
 
       - name: business_unit_code
         description: >-
           Business unit code of the region the comparison applies to (TEAM,
-          KCNA, KPAT, KIPP_MIAMI). Null when the region is not one this model
-          maps, which fails the build.
-        data_tests:
-          - not_null:
-              config:
-                severity: error
+          KCNA, KPAT, KIPP_MIAMI).
 
       - name: academic_year
         description: Academic year the published result applies to.
@@ -88,9 +79,9 @@ models:
 unit_tests:
   - name: test_int_assessments__state_test_comparisons_conforms_and_filters
     description: >-
-      Maps NJ and FL test names and regions to their assessment type and
-      business unit code, and drops a dropped-subgroup row and a row with no
-      figures.
+      Maps every test name and region to its assessment type and business unit
+      code, and drops a dropped-subgroup row, a row with no figures, and rows
+      with an unmapped test name or region.
     model: int_assessments__state_test_comparisons
     given:
       - input: ref("stg_google_sheets__state_test_comparison_demographics")
@@ -111,6 +102,32 @@ unit_tests:
           union all
           select
               2024,
+              'NJGPA',
+              'ELAGP',
+              'HS',
+              'Camden',
+              'State',
+              'Total',
+              'All Students',
+              cast(40 as float64),
+              100,
+              cast(0.4 as float64),
+          union all
+          select
+              2024,
+              'NJSLA Science',
+              'SCI05',
+              'ES',
+              'Paterson',
+              'City',
+              'Total',
+              'All Students',
+              cast(40 as float64),
+              100,
+              cast(0.4 as float64),
+          union all
+          select
+              2024,
               'FAST',
               'MAT03',
               'ES',
@@ -121,6 +138,45 @@ unit_tests:
               cast(null as float64),
               cast(null as int64),
               cast(0.5 as float64),
+          union all
+          select
+              2024,
+              'FSA',
+              'ELA04',
+              'ES',
+              'Miami',
+              'State',
+              'Total',
+              'All Students',
+              cast(40 as float64),
+              100,
+              cast(0.4 as float64),
+          union all
+          select
+              2024,
+              'Science',
+              'SCI08',
+              'MS',
+              'Miami',
+              'State',
+              'Total',
+              'All Students',
+              cast(40 as float64),
+              100,
+              cast(0.4 as float64),
+          union all
+          select
+              2024,
+              'EOC',
+              'ALG01',
+              'HS',
+              'Miami',
+              'State',
+              'Total',
+              'All Students',
+              cast(40 as float64),
+              100,
+              cast(0.4 as float64),
           union all
           select
               2024,
@@ -147,6 +203,32 @@ unit_tests:
               cast(null as float64),
               cast(null as int64),
               cast(null as float64),
+          union all
+          select
+              2024,
+              'PARCC',
+              'ELA08',
+              'MS',
+              'Newark',
+              'State',
+              'Total',
+              'All Students',
+              cast(40 as float64),
+              100,
+              cast(0.4 as float64),
+          union all
+          select
+              2024,
+              'NJSLA',
+              'ELA03',
+              'ES',
+              'Trenton',
+              'City',
+              'Total',
+              'All Students',
+              cast(40 as float64),
+              100,
+              cast(0.4 as float64),
     expect:
       rows:
         - {
@@ -155,7 +237,32 @@ unit_tests:
             business_unit_code: TEAM,
           }
         - {
+            aligned_test_code: ELAGP,
+            assessment_type: state_nj_njgpa,
+            business_unit_code: KCNA,
+          }
+        - {
+            aligned_test_code: SCI05,
+            assessment_type: state_nj_njsla_science,
+            business_unit_code: KPAT,
+          }
+        - {
             aligned_test_code: MAT03,
             assessment_type: state_fl_fast,
+            business_unit_code: KIPP_MIAMI,
+          }
+        - {
+            aligned_test_code: ELA04,
+            assessment_type: state_fl_fsa,
+            business_unit_code: KIPP_MIAMI,
+          }
+        - {
+            aligned_test_code: SCI08,
+            assessment_type: state_fl_science,
+            business_unit_code: KIPP_MIAMI,
+          }
+        - {
+            aligned_test_code: ALG01,
+            assessment_type: state_fl_eoc,
             business_unit_code: KIPP_MIAMI,
           }
