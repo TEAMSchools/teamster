@@ -70,7 +70,9 @@ and neither does this session. Why the flow works this way:
    decision ids on the description's line 2 (read `notes`, split on newlines;
    `Q<n> · <decision ids> · <files>`; `Q<n>` is a label only). A question with
    no subtask yet: tell the owner the analyst has not proposed an answer yet,
-   and skip it. Skip a question whose subtask is already `approved` or is
+   and skip it. Ignore a subtask whose comments include one starting `Handled:`:
+   the analyst closed it, and a newer subtask with the same ids, if any, is the
+   one to answer. Skip a question whose subtask is already `approved` or is
    `changes_requested` with the owner's comment, unless the owner wants to
    change it, and then send them to the analyst. Say how many questions there
    are. A question with `expired: true` has pinned SQL that no longer runs: the

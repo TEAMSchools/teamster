@@ -390,10 +390,6 @@ unchanged. Only the analyst-approval gate is Claude's.
      build task of the dashboard whose build issue the PR refs (a shared PR:
      _Items shared across dashboards_);
    - a Cube-fix issue: the validate task of the first validate issue it refs;
-   - a planned PR that has opened: propose the plan row it matches (by PR type
-     and table or view) and, on the analyst's approval, write `#<PR>` into that
-     row of the build issue's plan. From then on match the PR to its row by that
-     number only; a Cube PR row's blocked-by `#<dbt PR>` gives its dependency;
    - anything else: the build task (or the validate task, for what refs the
      validate issue).
 
@@ -401,6 +397,11 @@ unchanged. Only the analyst-approval gate is Claude's.
    undone. A decisions task found under a PR task goes under the build task. A
    synced task that does not exist yet: retry within the session, then report
    it.
+
+   For a planned PR that has opened, propose the plan row it matches (by PR type
+   and table or view) and, on the analyst's approval, write `#<PR>` into that
+   row of the build issue's plan. From then on match the PR to its row by that
+   number only; a Cube PR row's blocked-by `#<dbt PR>` gives its dependency.
 
 3. Rows: a row under the build task or a table task that the plan assigns to a
    PR (by its member names) moves under that PR's task once the PR is open. A
