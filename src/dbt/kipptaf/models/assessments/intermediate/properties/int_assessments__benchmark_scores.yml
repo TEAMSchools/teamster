@@ -1,17 +1,23 @@
 models:
   - name: int_assessments__benchmark_scores
     description: >-
-      Every iReady diagnostic, STAR, and DIBELS benchmark score, one row per
-      source record. iReady rows come from
+      Every iReady diagnostic, STAR, DIBELS benchmark and DIBELS progress
+      monitoring score. iReady rows come from
       int_assessments__iready_diagnostic_results, STAR rows from
-      stg_renlearn__star before any same-day retest dedupe, and DIBELS rows from
-      int_assessments__dibels_all_assessments limited to benchmark
+      stg_renlearn__star before any same-day retest dedupe, and DIBELS benchmark
+      rows from int_assessments__dibels_all_assessments limited to benchmark
       administrations, with the composite as the overall row and each measure as
-      a standard row. Columns are renamed to one shared vocabulary, and columns
-      only one source reports are null on the others. Rows are not otherwise
-      filtered, so consumers apply their own completeness, retest and year
-      filters. The vendor subject crosswalk is joined once here, so consumers
-      read illuminate_subject_area instead of repeating the join.
+      a standard row. DIBELS progress monitoring rows (score_source dibels_pm)
+      hold each round's highest probe per measure standard as a standard row,
+      one group row per measure code and one overall row per round, each
+      carrying the Internal and Aimline verdicts from
+      int_assessments__dibels_pm_expected. A probe at a grade with no kept
+      Benchmark sitting counts under neither method and is left out. Columns are
+      renamed to one shared vocabulary, and columns only one source reports are
+      null on the others. Rows are not otherwise filtered, so consumers apply
+      their own completeness, retest and year filters. The vendor subject
+      crosswalk is joined once here, so consumers read illuminate_subject_area
+      instead of repeating the join.
     config:
       materialized: table
       meta:
@@ -35,7 +41,8 @@ models:
       - name: score_source
         data_type: string
         description: >-
-          Benchmark family the score belongs to. One of iready, star, or dibels.
+          Benchmark family the score belongs to. One of iready, star, dibels, or
+          dibels_pm.
       - name: source_system
         data_type: string
         description: >-
@@ -44,8 +51,8 @@ models:
       - name: test_type
         data_type: string
         description: >-
-          Kind of administration the score belongs to. Benchmark for DIBELS
-          rows. Null for iReady and STAR.
+          Kind of administration the score belongs to. Benchmark or Progress
+          Monitoring for DIBELS rows. Null for iReady and STAR.
       - name: _dbt_source_project
         data_type: string
         description: >-
@@ -107,7 +114,9 @@ models:
         description: >-
           Whether the score meets the benchmark as the assessment fact defines
           it. iReady relative placement of 4 or higher, STAR state benchmark
-          proficient, or DIBELS measure level of 3 or higher.
+          proficient, or DIBELS measure level of 3 or higher. On DIBELS progress
+          monitoring rows, the Internal method's verdict at the row's grain,
+          null where the Internal method does not cover the student.
       - name: is_proficient
         data_type: boolean
         description: >-
@@ -118,11 +127,14 @@ models:
       - name: response_type
         data_type: string
         description: >-
-          overall for a whole-assessment score, standard for a DIBELS measure.
+          overall for a whole-assessment score or a DIBELS progress monitoring
+          round, group for a DIBELS progress monitoring measure code, standard
+          for a DIBELS measure.
       - name: response_type_code
         data_type: string
         description: >-
-          DIBELS measure code on standard rows. Null on overall rows.
+          DIBELS measure standard on standard rows, measure code on group rows.
+          Null on overall rows.
       - name: response_type_description
         data_type: string
         description: >-
@@ -169,6 +181,40 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: is_aimline_met
+        data_type: boolean
+        description: >-
+          The Aimline method's verdict on a DIBELS progress monitoring row. On a
+          standard row, the score is at or above the student's aimline; on a
+          group row, the measure code met its criteria; on an overall row, the
+          round met its criteria. Null where the Aimline method does not cover
+          the student or published no aimline, and on every other family.
+      - name: aimline_score_goal
+        data_type: numeric
+        description: >-
+          The student's aimline value on the test date. DIBELS progress
+          monitoring standard rows under the Aimline method only.
+      - name: is_padded_benchmark_met
+        data_type: boolean
+        description: >-
+          Whether the score meets the padded benchmark standard, under the
+          Internal method. DIBELS progress monitoring standard rows only.
+      - name: is_next_benchmark_met
+        data_type: boolean
+        description: >-
+          Whether the score meets the next benchmark's standard, under the
+          Aimline method. DIBELS progress monitoring standard rows only.
+      - name: is_two_rounds_below_aimline
+        data_type: boolean
+        description: >-
+          Whether the student sat the measure standard below their aimline in
+          this round and in the previous round they were expected to sit. DIBELS
+          progress monitoring standard rows under the Aimline method only.
+      - name: aimline_round_category
+        data_type: string
+        description: >-
+          T&L's reporting bucket for the round under the Aimline method. DIBELS
+          progress monitoring overall rows only.
       - name: illuminate_subject_area
         data_type: string
         description: >-
@@ -205,6 +251,10 @@ unit_tests:
               'Composite' as measure_standard,
               'Composite' as measure_name,
               'Benchmark' as assessment_type,
+              cast(null as int64) as round_number,
+              cast(null as int64) as rn_highest,
+              cast(null as string) as measure_name_code,
+              cast(null as string) as overall_aimline_composite_level,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
               cast(null as int64) as measure_standard_level_change_since_moy
@@ -223,9 +273,36 @@ unit_tests:
               'Reading Fluency (ORF)' as measure_standard,
               'Oral Reading Fluency' as measure_name,
               'Benchmark' as assessment_type,
+              cast(null as int64) as round_number,
+              cast(null as int64) as rn_highest,
+              cast(null as string) as measure_name_code,
+              cast(null as string) as overall_aimline_composite_level,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
               cast(null as int64) as measure_standard_level_change_since_moy
+      - input: ref('int_assessments__dibels_pm_expected')
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as academic_year,
+              cast(null as int64) as student_number,
+              cast(null as string) as _dbt_source_project,
+              cast(null as string) as model_type,
+              cast(null as string) as expected_round_label,
+              cast(null as string) as expected_measure_standard,
+              cast(null as string) as expected_measure_name_code,
+              cast(null as date) as client_date,
+              cast(null as int64) as met_measure_standard_goal,
+              cast(null as int64) as met_measure_name_code_goal,
+              cast(null as int64) as met_pm_round_overall_criteria,
+              cast(null as int64) as met_admin_benchmark_goal,
+              cast(null as int64) as missed_aimline_consecutive,
+              cast(null as float64) as goal,
+              cast(null as string) as aimline_round_category,
+              cast(null as int64) as rn_measure_name_code,
+              cast(null as int64) as rn_round,
+          from unnest([1])
+          where false
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
         rows: []
     expect:
@@ -271,6 +348,10 @@ unit_tests:
               'Composite' as measure_standard,
               'Composite' as measure_name,
               'Benchmark' as assessment_type,
+              cast(null as int64) as round_number,
+              cast(null as int64) as rn_highest,
+              cast(null as string) as measure_name_code,
+              cast(null as string) as overall_aimline_composite_level,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
               cast(null as int64) as measure_standard_level_change_since_moy
@@ -289,6 +370,10 @@ unit_tests:
               'ORF' as measure_standard,
               'Oral Reading Fluency' as measure_name,
               'Benchmark' as assessment_type,
+              cast(null as int64) as round_number,
+              cast(null as int64) as rn_highest,
+              cast(null as string) as measure_name_code,
+              cast(null as string) as overall_aimline_composite_level,
               true as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
               cast(null as int64) as measure_standard_level_change_since_moy
@@ -307,9 +392,36 @@ unit_tests:
               'ORF' as measure_standard,
               'Oral Reading Fluency' as measure_name,
               'PM' as assessment_type,
+              cast(null as int64) as round_number,
+              cast(null as int64) as rn_highest,
+              cast(null as string) as measure_name_code,
+              cast(null as string) as overall_aimline_composite_level,
               cast(null as bool) as is_latest_in_year,
               cast(null as int64) as measure_standard_level_change_since_boy,
               cast(null as int64) as measure_standard_level_change_since_moy
+      - input: ref('int_assessments__dibels_pm_expected')
+        format: sql
+        rows: |
+          select
+              cast(null as int64) as academic_year,
+              cast(null as int64) as student_number,
+              cast(null as string) as _dbt_source_project,
+              cast(null as string) as model_type,
+              cast(null as string) as expected_round_label,
+              cast(null as string) as expected_measure_standard,
+              cast(null as string) as expected_measure_name_code,
+              cast(null as date) as client_date,
+              cast(null as int64) as met_measure_standard_goal,
+              cast(null as int64) as met_measure_name_code_goal,
+              cast(null as int64) as met_pm_round_overall_criteria,
+              cast(null as int64) as met_admin_benchmark_goal,
+              cast(null as int64) as missed_aimline_consecutive,
+              cast(null as float64) as goal,
+              cast(null as string) as aimline_round_category,
+              cast(null as int64) as rn_measure_name_code,
+              cast(null as int64) as rn_round,
+          from unnest([1])
+          where false
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
         rows:
           - {
@@ -343,3 +455,380 @@ unit_tests:
             is_proficient: false,
             illuminate_subject_area: DIBELS,
           }
+
+  - name: int_assessments__benchmark_scores__dibels_pm_probe_both_methods_lands_once
+    description: >-
+      A PM probe both methods scored lands once on its standard row, with each
+      method's verdict, plus 1 measure-code row and 1 round row. A same-day
+      probe of the same standard at a grade with no kept Benchmark sitting
+      counts under neither method and lands nowhere.
+    model: int_assessments__benchmark_scores
+    given:
+      - input: ref('int_assessments__iready_diagnostic_results')
+        rows: []
+      - input: ref('stg_renlearn__star')
+        rows: []
+      - input: ref('int_assessments__dibels_all_assessments')
+        format: sql
+        rows: |
+          select
+              'kippnewark' as _dbt_source_project,
+              1001 as student_number,
+              2026 as academic_year,
+              'BOY->MOY' as period,
+              date('2026-10-20') as client_date,
+              40.0 as measure_standard_score,
+              cast(null as int64) as measure_percentile,
+              cast(null as string) as measure_standard_level,
+              cast(null as int64) as measure_standard_level_int,
+              cast(null as string) as aggregated_measure_standard_level,
+              'Reading Fluency (ORF)' as measure_standard,
+              'Oral Reading Fluency' as measure_name,
+              'PM' as assessment_type,
+              cast(null as bool) as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              'Below Benchmark' as overall_aimline_composite_level,
+              2 as round_number,
+              1 as rn_highest,
+              'ORF' as measure_name_code,
+          union all
+          select
+              'kippnewark' as _dbt_source_project,
+              1001 as student_number,
+              2026 as academic_year,
+              'BOY->MOY' as period,
+              date('2026-10-20') as client_date,
+              35.0 as measure_standard_score,
+              cast(null as int64) as measure_percentile,
+              cast(null as string) as measure_standard_level,
+              cast(null as int64) as measure_standard_level_int,
+              cast(null as string) as aggregated_measure_standard_level,
+              'Reading Fluency (ORF)' as measure_standard,
+              'Oral Reading Fluency' as measure_name,
+              'PM' as assessment_type,
+              cast(null as bool) as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              cast(null as string) as overall_aimline_composite_level,
+              2 as round_number,
+              1 as rn_highest,
+              'ORF' as measure_name_code,
+      - input: ref('int_assessments__dibels_pm_expected')
+        format: sql
+        rows: |
+          select
+              2026 as academic_year,
+              1001 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Internal' as model_type,
+              'BOY->MOY: R2' as expected_round_label,
+              'Reading Fluency (ORF)' as expected_measure_standard,
+              'ORF' as expected_measure_name_code,
+              date('2026-10-20') as client_date,
+              1 as met_measure_standard_goal,
+              1 as met_measure_name_code_goal,
+              0 as met_pm_round_overall_criteria,
+              1 as met_admin_benchmark_goal,
+              cast(null as int64) as missed_aimline_consecutive,
+              cast(null as float64) as goal,
+              cast(null as string) as aimline_round_category,
+              1 as rn_measure_name_code,
+              1 as rn_round,
+          union all
+          select
+              2026 as academic_year,
+              1001 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Aimline' as model_type,
+              'BOY->MOY: R2' as expected_round_label,
+              'Reading Fluency (ORF)' as expected_measure_standard,
+              'ORF' as expected_measure_name_code,
+              date('2026-10-20') as client_date,
+              0 as met_measure_standard_goal,
+              0 as met_measure_name_code_goal,
+              0 as met_pm_round_overall_criteria,
+              0 as met_admin_benchmark_goal,
+              1 as missed_aimline_consecutive,
+              50.0 as goal,
+              'Below Aimline' as aimline_round_category,
+              1 as rn_measure_name_code,
+              1 as rn_round,
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        rows: []
+    expect:
+      rows:
+        - score_source: dibels_pm
+          test_type: Progress Monitoring
+          module_code: Composite
+          administration_period: "BOY->MOY: R2"
+          response_type: standard
+          response_type_code: Reading Fluency (ORF)
+          test_date: 2026-10-20
+          scale_score: 40
+          is_mastery: true
+          is_aimline_met: false
+          aimline_score_goal: 50
+          is_padded_benchmark_met: true
+          is_next_benchmark_met: false
+          is_two_rounds_below_aimline: true
+          aimline_round_category: null
+        - score_source: dibels_pm
+          test_type: Progress Monitoring
+          module_code: Composite
+          administration_period: "BOY->MOY: R2"
+          response_type: group
+          response_type_code: ORF
+          test_date: 2026-10-20
+          scale_score: null
+          is_mastery: true
+          is_aimline_met: false
+          aimline_score_goal: null
+          is_padded_benchmark_met: null
+          is_next_benchmark_met: null
+          is_two_rounds_below_aimline: null
+          aimline_round_category: null
+        - score_source: dibels_pm
+          test_type: Progress Monitoring
+          module_code: Composite
+          administration_period: "BOY->MOY: R2"
+          response_type: overall
+          response_type_code: null
+          test_date: 2026-10-20
+          scale_score: null
+          is_mastery: false
+          is_aimline_met: false
+          aimline_score_goal: null
+          is_padded_benchmark_met: null
+          is_next_benchmark_met: null
+          is_two_rounds_below_aimline: null
+          aimline_round_category: Below Aimline
+
+  - name: int_assessments__benchmark_scores__dibels_pm_internal_only_nulls_aimline
+    description: >-
+      A student only the Internal method covers has null Aimline columns at
+      every grain, never false.
+    model: int_assessments__benchmark_scores
+    given:
+      - input: ref('int_assessments__iready_diagnostic_results')
+        rows: []
+      - input: ref('stg_renlearn__star')
+        rows: []
+      - input: ref('int_assessments__dibels_all_assessments')
+        format: sql
+        rows: |
+          select
+              'kippnewark' as _dbt_source_project,
+              1001 as student_number,
+              2026 as academic_year,
+              'BOY->MOY' as period,
+              date('2026-10-20') as client_date,
+              40.0 as measure_standard_score,
+              cast(null as int64) as measure_percentile,
+              cast(null as string) as measure_standard_level,
+              cast(null as int64) as measure_standard_level_int,
+              cast(null as string) as aggregated_measure_standard_level,
+              'Reading Fluency (ORF)' as measure_standard,
+              'Oral Reading Fluency' as measure_name,
+              'PM' as assessment_type,
+              cast(null as bool) as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              'Below Benchmark' as overall_aimline_composite_level,
+              2 as round_number,
+              1 as rn_highest,
+              'ORF' as measure_name_code,
+      - input: ref('int_assessments__dibels_pm_expected')
+        format: sql
+        rows: |
+          select
+              2026 as academic_year,
+              1001 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Internal' as model_type,
+              'BOY->MOY: R2' as expected_round_label,
+              'Reading Fluency (ORF)' as expected_measure_standard,
+              'ORF' as expected_measure_name_code,
+              date('2026-10-20') as client_date,
+              1 as met_measure_standard_goal,
+              1 as met_measure_name_code_goal,
+              1 as met_pm_round_overall_criteria,
+              1 as met_admin_benchmark_goal,
+              cast(null as int64) as missed_aimline_consecutive,
+              cast(null as float64) as goal,
+              cast(null as string) as aimline_round_category,
+              1 as rn_measure_name_code,
+              1 as rn_round,
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        rows: []
+    expect:
+      rows:
+        - score_source: dibels_pm
+          test_type: Progress Monitoring
+          module_code: Composite
+          administration_period: "BOY->MOY: R2"
+          response_type: standard
+          response_type_code: Reading Fluency (ORF)
+          test_date: 2026-10-20
+          scale_score: 40
+          is_mastery: true
+          is_aimline_met: null
+          aimline_score_goal: null
+          is_padded_benchmark_met: true
+          is_next_benchmark_met: null
+          is_two_rounds_below_aimline: null
+          aimline_round_category: null
+        - score_source: dibels_pm
+          test_type: Progress Monitoring
+          module_code: Composite
+          administration_period: "BOY->MOY: R2"
+          response_type: group
+          response_type_code: ORF
+          test_date: 2026-10-20
+          scale_score: null
+          is_mastery: true
+          is_aimline_met: null
+          aimline_score_goal: null
+          is_padded_benchmark_met: null
+          is_next_benchmark_met: null
+          is_two_rounds_below_aimline: null
+          aimline_round_category: null
+        - score_source: dibels_pm
+          test_type: Progress Monitoring
+          module_code: Composite
+          administration_period: "BOY->MOY: R2"
+          response_type: overall
+          response_type_code: null
+          test_date: 2026-10-20
+          scale_score: null
+          is_mastery: true
+          is_aimline_met: null
+          aimline_score_goal: null
+          is_padded_benchmark_met: null
+          is_next_benchmark_met: null
+          is_two_rounds_below_aimline: null
+          aimline_round_category: null
+
+  - name: int_assessments__benchmark_scores__dibels_pm_group_and_overall_from_sat_row
+    description: >-
+      The measure-code and round rows read the verdict from the rank-1 expected
+      row, the sat one, and ignore the unsat standard of the same code.
+    model: int_assessments__benchmark_scores
+    given:
+      - input: ref('int_assessments__iready_diagnostic_results')
+        rows: []
+      - input: ref('stg_renlearn__star')
+        rows: []
+      - input: ref('int_assessments__dibels_all_assessments')
+        format: sql
+        rows: |
+          select
+              'kippnewark' as _dbt_source_project,
+              1001 as student_number,
+              2026 as academic_year,
+              'BOY->MOY' as period,
+              date('2026-10-20') as client_date,
+              40.0 as measure_standard_score,
+              cast(null as int64) as measure_percentile,
+              cast(null as string) as measure_standard_level,
+              cast(null as int64) as measure_standard_level_int,
+              cast(null as string) as aggregated_measure_standard_level,
+              'Reading Fluency (ORF)' as measure_standard,
+              'Oral Reading Fluency' as measure_name,
+              'PM' as assessment_type,
+              cast(null as bool) as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy,
+              'Below Benchmark' as overall_aimline_composite_level,
+              2 as round_number,
+              1 as rn_highest,
+              'ORF' as measure_name_code,
+      - input: ref('int_assessments__dibels_pm_expected')
+        format: sql
+        rows: |
+          select
+              2026 as academic_year,
+              1001 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Internal' as model_type,
+              'BOY->MOY: R2' as expected_round_label,
+              'Reading Fluency (ORF)' as expected_measure_standard,
+              'ORF' as expected_measure_name_code,
+              date('2026-10-20') as client_date,
+              1 as met_measure_standard_goal,
+              1 as met_measure_name_code_goal,
+              1 as met_pm_round_overall_criteria,
+              1 as met_admin_benchmark_goal,
+              cast(null as int64) as missed_aimline_consecutive,
+              cast(null as float64) as goal,
+              cast(null as string) as aimline_round_category,
+              1 as rn_measure_name_code,
+              1 as rn_round,
+          union all
+          select
+              2026 as academic_year,
+              1001 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'Internal' as model_type,
+              'BOY->MOY: R2' as expected_round_label,
+              'Reading Accuracy (ORF-Accu)' as expected_measure_standard,
+              'ORF' as expected_measure_name_code,
+              cast(null as date) as client_date,
+              cast(null as int64) as met_measure_standard_goal,
+              cast(null as int64) as met_measure_name_code_goal,
+              cast(null as int64) as met_pm_round_overall_criteria,
+              cast(null as int64) as met_admin_benchmark_goal,
+              cast(null as int64) as missed_aimline_consecutive,
+              cast(null as float64) as goal,
+              cast(null as string) as aimline_round_category,
+              2 as rn_measure_name_code,
+              2 as rn_round,
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        rows: []
+    expect:
+      rows:
+        - score_source: dibels_pm
+          test_type: Progress Monitoring
+          module_code: Composite
+          administration_period: "BOY->MOY: R2"
+          response_type: standard
+          response_type_code: Reading Fluency (ORF)
+          test_date: 2026-10-20
+          scale_score: 40
+          is_mastery: true
+          is_aimline_met: null
+          aimline_score_goal: null
+          is_padded_benchmark_met: true
+          is_next_benchmark_met: null
+          is_two_rounds_below_aimline: null
+          aimline_round_category: null
+        - score_source: dibels_pm
+          test_type: Progress Monitoring
+          module_code: Composite
+          administration_period: "BOY->MOY: R2"
+          response_type: group
+          response_type_code: ORF
+          test_date: 2026-10-20
+          scale_score: null
+          is_mastery: true
+          is_aimline_met: null
+          aimline_score_goal: null
+          is_padded_benchmark_met: null
+          is_next_benchmark_met: null
+          is_two_rounds_below_aimline: null
+          aimline_round_category: null
+        - score_source: dibels_pm
+          test_type: Progress Monitoring
+          module_code: Composite
+          administration_period: "BOY->MOY: R2"
+          response_type: overall
+          response_type_code: null
+          test_date: 2026-10-20
+          scale_score: null
+          is_mastery: true
+          is_aimline_met: null
+          aimline_score_goal: null
+          is_padded_benchmark_met: null
+          is_next_benchmark_met: null
+          is_two_rounds_below_aimline: null
+          aimline_round_category: null

@@ -1,4 +1,79 @@
 with
+    dibels_pm_probes as (
+        select
+            _dbt_source_project,
+            student_number,
+            academic_year,
+            client_date,
+            measure_standard,
+            measure_name,
+            measure_name_code,
+            measure_standard_score,
+
+            {{ dibels_pm_round_label("`period`", "round_number") }} as round_label,
+        from {{ ref("int_assessments__dibels_all_assessments") }}
+        -- a probe with no kept Benchmark sitting at its grade counts under
+        -- neither method
+        where
+            assessment_type = 'PM'
+            and rn_highest = 1
+            and round_number is not null
+            and overall_aimline_composite_level is not null
+    ),
+
+    dibels_pm_sat as (
+        select
+            academic_year,
+            student_number,
+            _dbt_source_project,
+            model_type,
+            expected_round_label,
+            expected_measure_standard,
+            expected_measure_name_code,
+            client_date,
+            met_measure_standard_goal,
+            met_measure_name_code_goal,
+            met_pm_round_overall_criteria,
+            met_admin_benchmark_goal,
+            missed_aimline_consecutive,
+            goal,
+            aimline_round_category,
+            rn_measure_name_code,
+            rn_round,
+        from {{ ref("int_assessments__dibels_pm_expected") }}
+        where client_date is not null
+    ),
+
+    dibels_pm_codes as (
+        select
+            _dbt_source_project,
+            student_number,
+            academic_year,
+            round_label,
+            measure_name_code,
+
+            max(client_date) as test_date,
+        from dibels_pm_probes
+        group by
+            _dbt_source_project,
+            student_number,
+            academic_year,
+            round_label,
+            measure_name_code
+    ),
+
+    dibels_pm_rounds as (
+        select
+            _dbt_source_project,
+            student_number,
+            academic_year,
+            round_label,
+
+            max(client_date) as test_date,
+        from dibels_pm_probes
+        group by _dbt_source_project, student_number, academic_year, round_label
+    ),
+
     unioned as (
         select
             _dbt_source_project,
@@ -38,6 +113,13 @@ with
             'iready' as source_system,
 
             cast(null as string) as test_type,
+
+            cast(null as bool) as is_aimline_met,
+            cast(null as numeric) as aimline_score_goal,
+            cast(null as bool) as is_padded_benchmark_met,
+            cast(null as bool) as is_next_benchmark_met,
+            cast(null as bool) as is_two_rounds_below_aimline,
+            cast(null as string) as aimline_round_category,
         from {{ ref("int_assessments__iready_diagnostic_results") }}
 
         union all
@@ -80,6 +162,13 @@ with
             'renlearn' as source_system,
 
             cast(null as string) as test_type,
+
+            cast(null as bool) as is_aimline_met,
+            cast(null as numeric) as aimline_score_goal,
+            cast(null as bool) as is_padded_benchmark_met,
+            cast(null as bool) as is_next_benchmark_met,
+            cast(null as bool) as is_two_rounds_below_aimline,
+            cast(null as string) as aimline_round_category,
         from {{ ref("stg_renlearn__star") }}
 
         union all
@@ -131,8 +220,211 @@ with
             'amplify' as source_system,
             -- DIBELS test_type, an administration key input: keep in step across models
             'Benchmark' as test_type,
+
+            cast(null as bool) as is_aimline_met,
+            cast(null as numeric) as aimline_score_goal,
+            cast(null as bool) as is_padded_benchmark_met,
+            cast(null as bool) as is_next_benchmark_met,
+            cast(null as bool) as is_two_rounds_below_aimline,
+            cast(null as string) as aimline_round_category,
         from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark'
+
+        union all
+
+        select
+            p._dbt_source_project,
+            p.student_number,
+            p.academic_year,
+            p.round_label as administration_period,
+            p.client_date as test_date,
+
+            'DIBELS' as raw_subject,
+            'Composite' as module_code,
+
+            cast(null as string) as discipline,
+            cast(p.measure_standard_score as numeric) as scale_score,
+            cast(null as numeric) as national_percentile,
+            cast(null as string) as proficiency_level,
+            cast(null as int64) as proficiency_level_int,
+
+            i.met_measure_standard_goal = 1 as is_mastery,
+
+            cast(null as bool) as is_proficient,
+
+            'standard' as response_type,
+
+            p.measure_standard as response_type_code,
+            p.measure_name as response_type_description,
+
+            cast(null as int64) as rn_subj_day,
+            cast(null as int64) as rn_subj_round,
+            cast(null as bool) as is_latest_in_year,
+            cast(null as string) as assessment_id,
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_second_period,
+
+            'dibels_pm' as score_source,
+            'amplify' as source_system,
+            'Progress Monitoring' as test_type,
+
+            a.met_measure_standard_goal = 1 as is_aimline_met,
+
+            cast(a.goal as numeric) as aimline_score_goal,
+
+            i.met_admin_benchmark_goal = 1 as is_padded_benchmark_met,
+            a.met_admin_benchmark_goal = 1 as is_next_benchmark_met,
+            a.missed_aimline_consecutive = 1 as is_two_rounds_below_aimline,
+
+            cast(null as string) as aimline_round_category,
+        from dibels_pm_probes as p
+        left join
+            dibels_pm_sat as i
+            on p.academic_year = i.academic_year
+            and p.student_number = i.student_number
+            and p._dbt_source_project = i._dbt_source_project
+            and p.round_label = i.expected_round_label
+            and p.measure_standard = i.expected_measure_standard
+            and p.client_date = i.client_date
+            and i.model_type = 'Internal'
+        left join
+            dibels_pm_sat as a
+            on p.academic_year = a.academic_year
+            and p.student_number = a.student_number
+            and p._dbt_source_project = a._dbt_source_project
+            and p.round_label = a.expected_round_label
+            and p.measure_standard = a.expected_measure_standard
+            and p.client_date = a.client_date
+            and a.model_type = 'Aimline'
+
+        union all
+
+        select
+            p._dbt_source_project,
+            p.student_number,
+            p.academic_year,
+            p.round_label as administration_period,
+            p.test_date,
+
+            'DIBELS' as raw_subject,
+            'Composite' as module_code,
+
+            cast(null as string) as discipline,
+            cast(null as numeric) as scale_score,
+            cast(null as numeric) as national_percentile,
+            cast(null as string) as proficiency_level,
+            cast(null as int64) as proficiency_level_int,
+
+            i.met_measure_name_code_goal = 1 as is_mastery,
+
+            cast(null as bool) as is_proficient,
+
+            'group' as response_type,
+
+            p.measure_name_code as response_type_code,
+            p.measure_name_code as response_type_description,
+
+            cast(null as int64) as rn_subj_day,
+            cast(null as int64) as rn_subj_round,
+            cast(null as bool) as is_latest_in_year,
+            cast(null as string) as assessment_id,
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_second_period,
+
+            'dibels_pm' as score_source,
+            'amplify' as source_system,
+            'Progress Monitoring' as test_type,
+
+            a.met_measure_name_code_goal = 1 as is_aimline_met,
+
+            cast(null as numeric) as aimline_score_goal,
+            cast(null as bool) as is_padded_benchmark_met,
+            cast(null as bool) as is_next_benchmark_met,
+            cast(null as bool) as is_two_rounds_below_aimline,
+            cast(null as string) as aimline_round_category,
+        from dibels_pm_codes as p
+        left join
+            dibels_pm_sat as i
+            on p.academic_year = i.academic_year
+            and p.student_number = i.student_number
+            and p._dbt_source_project = i._dbt_source_project
+            and p.round_label = i.expected_round_label
+            and p.measure_name_code = i.expected_measure_name_code
+            and i.model_type = 'Internal'
+            and i.rn_measure_name_code = 1
+        left join
+            dibels_pm_sat as a
+            on p.academic_year = a.academic_year
+            and p.student_number = a.student_number
+            and p._dbt_source_project = a._dbt_source_project
+            and p.round_label = a.expected_round_label
+            and p.measure_name_code = a.expected_measure_name_code
+            and a.model_type = 'Aimline'
+            and a.rn_measure_name_code = 1
+
+        union all
+
+        select
+            p._dbt_source_project,
+            p.student_number,
+            p.academic_year,
+            p.round_label as administration_period,
+            p.test_date,
+
+            'DIBELS' as raw_subject,
+            'Composite' as module_code,
+
+            cast(null as string) as discipline,
+            cast(null as numeric) as scale_score,
+            cast(null as numeric) as national_percentile,
+            cast(null as string) as proficiency_level,
+            cast(null as int64) as proficiency_level_int,
+
+            i.met_pm_round_overall_criteria = 1 as is_mastery,
+
+            cast(null as bool) as is_proficient,
+
+            'overall' as response_type,
+
+            cast(null as string) as response_type_code,
+            cast(null as string) as response_type_description,
+
+            cast(null as int64) as rn_subj_day,
+            cast(null as int64) as rn_subj_round,
+            cast(null as bool) as is_latest_in_year,
+            cast(null as string) as assessment_id,
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_second_period,
+
+            'dibels_pm' as score_source,
+            'amplify' as source_system,
+            'Progress Monitoring' as test_type,
+
+            a.met_pm_round_overall_criteria = 1 as is_aimline_met,
+
+            cast(null as numeric) as aimline_score_goal,
+            cast(null as bool) as is_padded_benchmark_met,
+            cast(null as bool) as is_next_benchmark_met,
+            cast(null as bool) as is_two_rounds_below_aimline,
+
+            a.aimline_round_category,
+        from dibels_pm_rounds as p
+        left join
+            dibels_pm_sat as i
+            on p.academic_year = i.academic_year
+            and p.student_number = i.student_number
+            and p._dbt_source_project = i._dbt_source_project
+            and p.round_label = i.expected_round_label
+            and i.model_type = 'Internal'
+            and i.rn_round = 1
+        left join
+            dibels_pm_sat as a
+            on p.academic_year = a.academic_year
+            and p.student_number = a.student_number
+            and p._dbt_source_project = a._dbt_source_project
+            and p.round_label = a.expected_round_label
+            and a.model_type = 'Aimline'
+            and a.rn_round = 1
     )
 
 select
@@ -162,6 +454,12 @@ select
     u.assessment_id,
     u.proficiency_level_change_since_first_period,
     u.proficiency_level_change_since_second_period,
+    u.is_aimline_met,
+    u.aimline_score_goal,
+    u.is_padded_benchmark_met,
+    u.is_next_benchmark_met,
+    u.is_two_rounds_below_aimline,
+    u.aimline_round_category,
 
     coalesce(x.illuminate_subject_area, u.raw_subject) as illuminate_subject_area,
 from unioned as u
