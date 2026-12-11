@@ -66,9 +66,9 @@ models:
       - name: pending_with
         data_type: string
         description: >-
-          Who must sign next. Null when the form is complete, voided, or
-          declined; staff when the staff signer has not completed; otherwise
-          approver.
+          Who must sign next, staff or approver — the first signer in routing
+          order who has not completed. Null when the form is complete, voided,
+          or declined, or when no signer is left to sign.
       - name: is_staff_matched
         data_type: boolean
         description: >-
