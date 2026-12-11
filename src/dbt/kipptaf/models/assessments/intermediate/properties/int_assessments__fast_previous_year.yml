@@ -135,7 +135,7 @@ unit_tests:
       - input: ref('int_fldoe__fte_pivot')
         rows:
           - { academic_year: 2025, survey_2: 1, survey_3: 1 }
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__student_enrollments')
         rows:
           - {
               academic_year: 2026,
