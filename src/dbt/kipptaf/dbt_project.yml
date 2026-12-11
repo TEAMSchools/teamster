@@ -354,6 +354,7 @@ models:
         {{ [ {'project': 'teamster-332318', 'dataset':
         'kipptaf_adp_workforce_now'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_alchemer'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_assessments'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_deanslist'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_edplan'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_focus'}, {'project': 'teamster-332318', 'dataset':

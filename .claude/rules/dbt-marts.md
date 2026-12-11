@@ -36,10 +36,10 @@ time carries effective dates, like a type 2 dimension.
     join the parent to the flagged child rows.
   - Across: a value that varies by subject, assessment, or period goes in a fact
     at that grain, not on the dimension.
-- Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
-  (`_latest`). When a "latest" or "as of" value is an event's own value (the
-  latest test's score), keep it on the event fact and flag the event with an
-  upstream `is_latest_*` column (A5); Cube filters on the flag. A periodic
+- Name a fact by its grain (`fct_student_subject_status_annual`), never by a row
+  pick (`_latest`). When a "latest" or "as of" value is an event's own value
+  (the latest test's score), keep it on the event fact and flag the event with
+  an upstream `is_latest_*` column (A5); Cube filters on the flag. A periodic
   snapshot fact, with the period as its grain, is only for a value no single
   event row holds (a balance, or a status as of a date).
 - 1 fact per grain. Before adding a fact, check whether an existing fact has its

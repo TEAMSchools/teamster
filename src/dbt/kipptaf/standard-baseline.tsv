@@ -39,7 +39,6 @@ kipptaf.bridge_survey_questions	A1	kipptaf.stg_google_sheets__surveys__scd_quest
 kipptaf.bridge_survey_questions	A1	source.alchemer.stg_alchemer__survey_question	#5809
 kipptaf.dim_assessment_administrations	A1	kipptaf.int_fldoe__all_assessments	#5809
 kipptaf.dim_assessment_administrations	A1	kipptaf.stg_renlearn__star	#5809
-kipptaf.dim_assessment_comparisons	A1	kipptaf.stg_google_sheets__state_test_comparison	#5806
 kipptaf.dim_assessments	A1	kipptaf.int_fldoe__all_assessments	#5809
 kipptaf.dim_assessments	A1	kipptaf.int_iready__diagnostic_results	#5809
 kipptaf.dim_assessments	A1	kipptaf.stg_renlearn__star	#5809
@@ -118,7 +117,6 @@ kipptaf.fct_staff_observations	A1	kipptaf.int_schoolmint_grow__observations	#580
 kipptaf.fct_student_attendance_enrollment_daily	A12	kipptaf.int_extracts__student_enrollments	#6398
 kipptaf.fct_student_attendance_enrollment_periods	A12	kipptaf.int_extracts__student_enrollments	#6398
 kipptaf.fct_student_attendance_interventions	A1	kipptaf.int_deanslist__comm_log	#5809
-kipptaf.fct_student_subjects_annual	A12	kipptaf.int_extracts__student_enrollments	#6398
 kipptaf.fct_support_tickets	A1	kipptaf.int_zendesk__tickets__custom_fields_pivot	#5809
 kipptaf.fct_support_tickets	A1	kipptaf.stg_zendesk__ticket_audits__events	#5809
 kipptaf.fct_support_tickets	A1	kipptaf.stg_zendesk__ticket_metrics	#5809
