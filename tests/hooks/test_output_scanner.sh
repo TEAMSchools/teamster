@@ -77,7 +77,6 @@ echo ""
 echo -e "${YELLOW}PostToolUse: MCP tool output scanning${NC}"
 
 check_output "MCP tool with op://" deny "mcp__claude_ai_Google_Cloud_BigQuery__execute_sql_readonly" "op://vault/item/field"
-# trunk-ignore(gitleaks/private-key): synthetic fixture, not a real key
 check_output "MCP tool with private key" deny "mcp__dagster__get_run" "-----BEGIN RSA PRIVATE KEY-----"
 check_output "MCP tool clean output" clean "mcp__claude_ai_Google_Cloud_BigQuery__execute_sql_readonly" "rows_affected: 42"
 
@@ -97,6 +96,24 @@ b64_blob=$(printf 'The quick brown fox jumps over the lazy dog 0123456789 %.0s' 
 check_output "mixed-case base64 blob over threshold" deny "blob ${b64_blob}"
 check_output "120 lowercase-only run is not a blob" clean "$(printf 'g%.0s' {1..120})"
 check_output "120 uppercase-only run is not a blob" clean "$(printf 'G%.0s' {1..120})"
+# The Dagster cursor and partition-path exemptions (test_fp_corpus.sh) are
+# shape-bound: base64 JSON that is not exactly a cursor, a cursor with an extra
+# key or an over-long value, a cursor glued to a blob, and an over-long partition
+# key still trip.
+not_cursor=$(printf '{"last_seen": {"grade_level_subject": "Grade3FASTELAReading", "school_year_term": "SY27/PM2"}}' | base64 -w0)
+check_output "base64 JSON without last_seen_key is not a cursor" deny "{\"cursor\": \"${not_cursor}\"}"
+extra_key=$(printf '{"last_seen_key": {"grade_level_subject": "Grade3FASTELAReading", "school_year_term": "SY27/PM2"}, "x": "1"}' | base64 -w0)
+check_output "cursor JSON with an extra key" deny "{\"cursor\": \"${extra_key}\"}"
+long_val=$(printf '{"last_seen_key": {"d": "%s"}}' "$(printf 'gG%.0s' {1..40})" | base64 -w0)
+check_output "cursor JSON with an 80-char key value" deny "{\"cursor\": \"${long_val}\"}"
+# base64 -d prints what it decoded before a non-alphabet char, so a valid cursor
+# glued to a blob with - _ or a mid-run = must not pass as a cursor.
+cursor=$(printf '{"last_seen_key": {"grade_level_subject": "Grade3FASTELAReading", "school_year_term": "SY27/PM2"}}' | base64 -w0)
+for sep in - _ =; do
+	check_output "cursor glued to a blob with '${sep}'" deny "{\"cursor\": \"${cursor}${sep}${str_120}\"}"
+done
+check_output "partition path with a 120-char key" deny \
+	"dagster/kippmiami/fldoe/fast/_dagster_partition_grade_level_subject=${str_120}/data"
 
 echo ""
 echo -e "${YELLOW}PostToolUse: Non-scanned tools${NC}"
@@ -282,7 +299,6 @@ echo -e "${YELLOW}PostToolUse: connector MCP output skips the entropy heuristic$
 # docs) are long opaque runs, so claude.ai connector and Context7 output gets
 # named patterns only. Project MCP servers (logs, file contents) and built-in
 # tools keep the heuristic.
-# trunk-ignore-begin(shellcheck/SC2312)
 opaque_blob=$(printf 'aB3xZ9qL%.0s' {1..20})
 mcp_page="{\"uri\":\"mail:///messages/${opaque_blob}\",\"subject\":\"SFTP allowlist\"}"
 check_output "opaque blob in connector output is clean" clean \
@@ -294,7 +310,6 @@ check_output "same opaque blob in project MCP output is redacted" deny \
 	mcp__dagster-plus__get_run_logs "${mcp_page}"
 check_output "named secret in connector output is redacted" deny mcp__context7__query-docs \
 	"token: gh""p_$(printf 'A1b2C3d4E5f6%.0s' {1..3})"
-# trunk-ignore-end(shellcheck/SC2312)
 
 echo ""
 echo -e "${YELLOW}PostToolUse: Google API pageToken exemption${NC}"
