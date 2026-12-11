@@ -1527,7 +1527,7 @@ def test_the_asana_sync_reads_what_build_writes():
     name = f"src/cube/validation/verdicts/{written['key']}.json"
     sync = _asana_sync()
 
-    by_dash, unlinked, malformed, stale, named = sync.read_verdicts(
+    by_dash, unlinked, malformed, stale, named, uncovered = sync.read_verdicts(
         [(name, verdicts.dumps(written))]
     )
 
@@ -1537,7 +1537,7 @@ def test_the_asana_sync_reads_what_build_writes():
     assert sync.want_validated({"v.n"}, [GID], by_dash) == (False, [(GID, ["v.n"])])
 
     # Compared since the sort: every member fails.
-    by_dash, _, _, stale, _ = sync.read_verdicts(
+    by_dash, _, _, stale, _, _ = sync.read_verdicts(
         [(name, verdicts.dumps({**written, "stale": True}))]
     )
     assert stale == ["v"]

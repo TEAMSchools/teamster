@@ -899,8 +899,15 @@ D2 = "1213823922716099"
 VERDICTS = "src/cube/validation/verdicts"
 
 
-def _verdicts(key, dashboard, members, view="v", stale=False):
-    """A committed validator verdicts file, as `{path on origin/main: text}`."""
+COVERED = {"checked": "2026-12-11T00:00:00Z", "not_covered": []}
+NO_SHEETS = object()
+
+
+def _verdicts(key, dashboard, members, view="v", stale=False, sheets=COVERED):
+    """A committed validator verdicts file, as `{path on origin/main: text}`.
+
+    `sheets=NO_SHEETS` omits the key, as a file written before the sheet check has it.
+    """
     body = {
         "key": key,
         "view": view,
@@ -917,6 +924,8 @@ def _verdicts(key, dashboard, members, view="v", stale=False):
             for m, v in members.items()
         },
     }
+    if sheets is not NO_SHEETS:
+        body["sheets"] = sheets
     return {f"{VERDICTS}/{key}.json": json.dumps(body)}
 
 
@@ -925,7 +934,7 @@ def _files(*verdicts):
 
 
 def test_read_verdicts_unions_files_per_dashboard_by_member_and_view(mod):
-    by_dash, unlinked, malformed, stale, named = mod.read_verdicts(
+    by_dash, unlinked, malformed, stale, named, uncovered = mod.read_verdicts(
         _files(
             _verdicts("a", D, {"pct_proficient": "pass", "pct_tier": "pass"}),
             _verdicts("b", D, {"pct_tier": "fail", "n_students": "pass"}),
@@ -946,10 +955,53 @@ def test_read_verdicts_unions_files_per_dashboard_by_member_and_view(mod):
     assert len(malformed) == 1 and f"{VERDICTS}/d.json" in malformed[0]
     assert stale == []
     assert named == [("a", D), ("b", D), ("b2", D)]
+    assert uncovered == {}
+
+
+def test_read_verdicts_reads_a_file_without_sheets_as_not_checked(mod):
+    for sheets in (NO_SHEETS, None):
+        _, _, malformed, _, _, uncovered = mod.read_verdicts(
+            _files(_verdicts("a", D, {"m": "pass"}, sheets=sheets))
+        )
+        assert malformed == [] and uncovered == {D: ["a: not checked"]}
+
+
+def test_read_verdicts_lists_a_file_with_sheets_not_covered(mod):
+    sheets = {"checked": "2026-12-11T00:00:00Z", "not_covered": ["S1", "S2"]}
+    _, _, _, _, _, uncovered = mod.read_verdicts(
+        _files(
+            _verdicts("a", D, {"m": "pass"}, sheets=sheets),
+            _verdicts("b", D, {"m": "pass"}),
+        )
+    )
+    assert uncovered == {D: ["a: 2 sheets not covered"]}
+
+
+@pytest.mark.parametrize("sheets", ["yes", [], {"checked": "x"}, {"not_covered": "S1"}])
+def test_read_verdicts_marks_a_malformed_sheets_value(mod, sheets):
+    by_dash, _, malformed, _, _, uncovered = mod.read_verdicts(
+        _files(_verdicts("a", D, {"m": "pass"}, sheets=sheets))
+    )
+    assert by_dash == {} and uncovered == {} and len(malformed) == 1
+
+
+def test_want_validated_needs_the_dashboards_sheets_covered(mod):
+    by_dash = {D: {"a": {"v": "pass"}}, D2: {"a": {"v": "pass"}}}
+    assert mod.want_validated({"a"}, [D], by_dash, None) == (True, [])
+    assert mod.want_validated({"a"}, [D], by_dash, {}) == (True, [])
+    assert mod.want_validated({"a"}, [D], by_dash, {D: ["x: not checked"]}) == (
+        False,
+        [],
+    )
+    # another dashboard that is covered and has every member still validates the row
+    assert mod.want_validated({"a"}, [D, D2], by_dash, {D: ["x: not checked"]}) == (
+        True,
+        [],
+    )
 
 
 def test_a_verdict_file_marked_stale_fails_every_member(mod):
-    by_dash, _, _, stale, _ = mod.read_verdicts(
+    by_dash, _, _, stale, _, _ = mod.read_verdicts(
         _files(
             _verdicts("a", D, {"pct_proficient": "pass"}, stale=True),
             _verdicts("b", D, {"n_students": "pass"}),
@@ -968,7 +1020,7 @@ def test_a_verdict_file_whose_stale_flag_is_not_true_or_false_is_unreadable(mod,
     body = json.loads(text)
     body["stale"] = stale
 
-    by_dash, _, malformed, _, _ = mod.read_verdicts([(name, json.dumps(body))])
+    by_dash, _, malformed, _, _, _ = mod.read_verdicts([(name, json.dumps(body))])
 
     assert by_dash == {} and len(malformed) == 1
 
