@@ -7,7 +7,6 @@ from dagster import (
     AutomationCondition,
     DagsterInstance,
     Definitions,
-    SourceAsset,
     StaticPartitionsDefinition,
     asset,
     evaluate_automation_conditions,
@@ -165,7 +164,7 @@ def test_table_code_version_change_without_intermediate_materialization():
 
 def test_table_not_blocked_by_external_source_asset():
     """Tables should NOT be blocked by unmaterialized external source assets."""
-    external_source = SourceAsset(key="external_feed")
+    external_source = AssetSpec("external_feed")
 
     @asset(
         deps=[AssetSpec("external_feed")],
@@ -436,7 +435,7 @@ def test_view_not_blocked_by_external_source_asset():
     - The current condition (with ignore) works correctly
     - eager() (without ignore) would block the view
     """
-    external_source = SourceAsset(key="external_feed")
+    external_source = AssetSpec("external_feed")
 
     @asset(
         deps=[AssetSpec("external_feed")],
@@ -463,7 +462,7 @@ def test_view_blocked_by_external_source_without_ignore():
     unfiltered any_deps_missing(), the view should be blocked when the
     external source has no materialization/observation records.
     """
-    external_source = SourceAsset(key="external_feed")
+    external_source = AssetSpec("external_feed")
 
     @asset(
         deps=[AssetSpec("external_feed")],
