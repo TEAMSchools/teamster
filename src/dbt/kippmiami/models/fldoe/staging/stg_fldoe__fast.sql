@@ -1,8 +1,18 @@
 with
+    -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
+    source as (
+        select
+            * except (student_id, fleid),
+
+            -- FLDOE renamed `Student ID` to `FLEID` in the 2026-27 PM2 export
+            coalesce(student_id, fleid) as student_id,
+        from {{ source("fldoe", "src_fldoe__fast") }}
+    ),
+
     deduplicate as (
         {{
             dbt_utils.deduplicate(
-                relation=source("fldoe", "src_fldoe__fast"),
+                relation="source",
                 partition_by=(
                     "student_id, _dagster_partition_grade_level_subject, test_reason"
                 ),
