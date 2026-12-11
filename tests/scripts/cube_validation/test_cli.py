@@ -7040,7 +7040,7 @@ SHARED = """\
         (_answer(["paterson-scope"], "deliberate", "mail a@b.org"), "email"),
     ],
 )
-def test_record_answers_refuses_whole_comment_on_any_mismatch(
+def test_record_answers_refuses_whole_answers_file_on_any_mismatch(
     tmp_path, capsys, bad, match
 ):
     files = []

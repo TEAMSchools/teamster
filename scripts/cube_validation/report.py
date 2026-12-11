@@ -1533,7 +1533,8 @@ def subtask_draft(question: dict, files: dict[str, str]) -> str:
             "Description:",
             "",
             "<reason for the proposed answer, with no name, email, ID or phone number>",
-            f"{question['id']} · {', '.join(question['decisions'])} · {', '.join(paths)}",
+            f"{question['id']} · {', '.join(question['decisions'])} · "
+            f"{', '.join(paths)}",
             "<link to the owner-review comment on the validate issue>",
             "<link to the fix-source task; keep this line only with (fix the source)>",
             "",

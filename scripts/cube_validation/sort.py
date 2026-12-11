@@ -118,8 +118,8 @@ class Suggestion:
     (`EXPLANATION_KINDS`); a stored explanation's also names its file. `evidence`
     shows exact counts; `posted` is the same lines masked for the
     owner-review comment (`report.shown_counts`), or None when it equals
-    `evidence`. A sheet filter's first evidence line says whether Cube offers it; names
-    only, never a value.
+    `evidence`. A sheet filter's first evidence line says whether Cube offers
+    it; names only, never a value.
     """
 
     item: Item

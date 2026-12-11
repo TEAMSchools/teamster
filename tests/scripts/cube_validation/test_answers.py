@@ -895,7 +895,7 @@ def test_approved_decisions_refuse_a_taken_id_for_a_comparison_decision():
         approved_decisions([WHOLE], UNEXPLAINED, FPS, existing=[taken])
 
 
-def test_parse_answers_reads_a_crlf_comment():
+def test_parse_answers_reads_a_crlf_answers_file():
     body = _body([{"question": "Q1", "decisions": ["a"], "call": "deliberate",
                    "note": "n", "approval": _OK}]).replace("\n", "\r\n")  # fmt: skip
 

@@ -6,8 +6,8 @@ access, and the texts go into a GitHub comment, so the example is never one
 person's row: every dimension is a reviewed column and at least `MASK_BELOW`
 students stand behind it.
 
-In: turn an approved sort batch, or the owner's answers comment, into
-decisions. Their reasons are committed to git, so a note naming a person by
+In: turn an approved sort batch, or the answers file built from
+the owner's approved subtasks, into decisions. Their reasons are committed to git, so a note naming a person by
 email or number is refused. This module runs no queries and writes no files;
 it selects and formats saved data.
 """
@@ -952,10 +952,13 @@ def answer_changes(
 
     Raises:
         AnswerError: Any answer does not fit, which refuses the whole answers file:
-            a decision id is in none of the files or in several, is not a
-            `domain_owner` decision, or is answered twice; a note carries what
-            `NOTE_REFUSALS` keeps out; or a fix call's file has no `tasks:`
-            entry for it.
+            a decision id is in none of the files or in several, or is
+            answered twice; a decision is not `domain_owner`, unless it
+            already holds this answer's call and its reason ends with this
+            answer's owner suffix (so the same answer recorded twice is
+            already recorded, and another approval link is refused); a note
+            carries what `NOTE_REFUSALS` keeps out; or a fix call's file has
+            no `tasks:` entry for it.
     """
     out = []
     seen: set[str] = set()
