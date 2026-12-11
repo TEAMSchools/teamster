@@ -61,18 +61,6 @@ models:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
 
-      - name: assessment_goal_key
-        data_type: string
-        description: >-
-          FK to dim_assessment_goals. The goal the expectation is measured
-          against. Goals match on the school and grade of a section, so a row
-          here, which has no section, carries no goal and the key is null.
-        config:
-          meta:
-            foreign_key:
-              to: ref('dim_assessment_goals')
-              to_columns: [assessment_goal_key]
-
 unit_tests:
   - name: test_bridge_assessment_expectations_student_scoped_scope
     description:
@@ -97,16 +85,15 @@ unit_tests:
             cast(null as string) as admin_period,
             1 as admin_source_assessment_id,
             cast(null as int64) as section_enrollment_id,
-            73252 as powerschool_school_id,
-            cast(null as string) as assessment_goal_key
+            73252 as powerschool_school_id
           union all
           select
             1003, 'Newark', 'illuminate', 'QA1', date '2025-10-08', 2025,
-            'kippnewark', null, 1, 7003, 73252, null
+            'kippnewark', null, 1, 7003, 73252
           union all
           select
             1004, 'Camden', 'state_nj_njsla', 'ELA03', null, 2025,
-            'kippcamden', 'Spring', null, null, null, null
+            'kippcamden', 'Spring', null, null, null
       - input: ref('stg_google_sheets__reporting__terms')
         rows:
           - type: RT
