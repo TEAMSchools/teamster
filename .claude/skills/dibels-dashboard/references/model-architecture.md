@@ -846,6 +846,10 @@ several models, and nothing but the hash ties them together:
   macro; a goal key mismatch means one of them is passing different inputs.
 - Only measures the internal method expects carry a goal key. Do not give
   aimline rows one: their target is per student and belongs on the score row.
+- `int_assessments__goals` keeps a PM goal row only for a round the internal
+  method expects in `int_assessments__dibels_pm_expected`. The goals sheet still
+  holds rows for switched-off rounds (AY2024 Newark and Camden); without the
+  gate they orphan their administration key.
 
 PM goal schools join the locations sheet on `school_short_name = abbreviation`,
 as the Benchmark goals do. 3 school numbers repeat on the locations sheet with a
