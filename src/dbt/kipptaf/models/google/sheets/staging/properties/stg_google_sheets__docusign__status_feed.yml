@@ -237,6 +237,18 @@ unit_tests:
               'Form I',
               null,
           union all
+          select
+              'e_tz',
+              '2025-11-01 03:00:00',
+              'sent',
+              null,
+              's@kippnj.org',
+              'Staff Member',
+              null,
+              'grants@example.org',
+              'Form K',
+              'sent',
+          union all
           select null, null, null, null, null, null, null, null, null, null,
     expect:
       format: sql
@@ -374,3 +386,17 @@ unit_tests:
             null,
             false,
             true,
+        union all
+        select
+            'e_tz',
+            'Form K',
+            'grants@example.org',
+            ['s@kippnj.org'],
+            ['sent'],
+            ['Staff Member'],
+            [timestamp '2025-11-01 03:00:00'],
+            timestamp '2025-11-01 03:00:00',
+            date '2025-10-31',
+            'sent',
+            false,
+            false,
