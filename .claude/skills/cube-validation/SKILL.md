@@ -2,8 +2,8 @@
 name: cube-validation
 description:
   'Use when asked to validate Cube, check whether Cube matches the dashboard,
-  sort (triage) a validation run, pick up the answers on an owner review issue
-  ("pick up the answers on #N"), or when working in `src/cube/validation/` or
+  sort (triage) a validation run, pick up the owner's approved answers ("pick up
+  the approved answers for <dashboard>"), or when working in `src/cube/validation/` or
   `scripts/cube_validation/`.'
 ---
 
@@ -18,8 +18,8 @@ in `scripts/cube_validation/`.
 - `cube-builder` owns kickoff through plan approval, each PR's build check
   before it merges, the same comparison against production after it merges,
   _Sweep_ and _Close-out_.
-- `cube-validation` (this skill) owns whole-sheet validation by wave: explain,
-  decide, owner review.
+- `cube-validation` (this skill) owns whole-sheet validation: explain, decide,
+  owner review.
 - The table under "2 checks: build check and validation" in
   `docs/guides/cube-dashboard-build.md` tells the 2 checks apart.
 - A dashboard has one validation file in `src/cube/validation/` per Cube view it
@@ -38,9 +38,10 @@ in `scripts/cube_validation/`.
 - **Check every decision reason for a student's or staff member's name before
   `decide` or `record-answers` writes it.** Both refuse an email or an ID-like
   number; neither can detect a name.
-- `definitions:` and a `why_off` reason go to GitHub (the owner review issue and
-  its "Notes"): never name a person in them.
-- The owner review issue's footnote promises that identifiers of students and
+- `definitions:` and a `why_off` reason go to GitHub (the owner review comment
+  and its "Notes"): never name a person in them. An approval subtask's line 1
+  becomes a committed reason: same rule.
+- The owner review comment's footnote promises that identifiers of students and
   staff are hidden, which holds only if no reason or definition names a person:
   read them first.
 - A sorted item's `stub` holds the group's real values. It may reach the
@@ -356,10 +357,11 @@ Read each pile's items and pick the call (the calls and their tasks:
   reasoning stays in the decision.
 - The tool does not read GitHub: when a `fix_source` issue closes, run
   `validate --all` again.
-- An issue opened for a call (a `fix_source` issue, a new Cube-fix issue) says
-  `Refs #<validate>`, the validate issue, never the owner review issue:
-  cube-builder's _Sweep_ lists what refs the validate issue, so its task lands
-  under the validate task.
+- A `fix_source` call opens no GitHub issue: it gets a subtask under the fixes
+  task (`tasks.dashboard_fix`), created in step 8 for the analyst to confirm.
+  Only a Cube-fix issue (`tasks.cube_fix`, 1 per domain) is opened for a call,
+  and it says `Refs #<validate>`, the validate issue: cube-builder's _Sweep_
+  lists what refs the validate issue, so its task lands under the validate task.
 
 Draft and approve:
 
@@ -422,61 +424,108 @@ validation-file commit.
 
 ### Step 8: Ask the owner
 
-1. Before `ask-owner`, give the file a top-level `tasks:` block,
+The owner's questions go in 1 comment on the validate issue, and each question
+gets 1 approval subtask in Asana (format and states:
+`docs/guides/cube-validation.md`, _The owner's side_). Mechanics for the Asana
+MCP: `.claude/context/claude_ai_Asana.md`.
+
+1. Give the file a top-level `tasks:` block,
    `{cube_fix: <the domain's Cube-fix issue>, dashboard_fix: <its Asana dashboard-fix task>}`:
    `record-answers` takes a `fix_cube` or `fix_dashboard` answer's task from it
-   and refuses the comment without it.
+   and refuses the answer without it.
 1. Run cube-builder's _Sweep_ for the validate task before the run starts.
-1. `ask-owner <files> --domain <domain>` prints the owner review issue's body:
-   the numbered questions ready for the owner, each with the owner's hand
-   checks, and a link to the questions JSON. A decision waiting to be
+1. Run `ask-owner <files> --domain <domain>`. It prints the comment (opening
+   `## <domain> owner review <YYYY-MM-DD>`): the numbered questions ready for
+   the owner, each with the owner's hand checks, and a link to the questions
+   JSON. It writes the questions JSON in `reviews/` and 1 approval subtask draft
+   per question to `owner-subtasks.md` in the run cache (stderr names the path).
+   It refuses a review where 2 files share a decision id: give one file's
+   decision a new id before rendering again. A decision waiting to be
    re-confirmed is no question: `ask-owner` names those on stderr, with their
    ids, and points to `To re-confirm` in the view's result; re-decide each as
    step 7 says, then render again.
-1. Its first run writes the questions JSON and the open items' file and stops.
-   Both are masked like the body: read them before committing, as git keeps
-   them. Commit both as a validation-file change and push. Commit and push the
-   explanations before posting too, or the issue's links find nothing.
-1. Show the draft to the analyst, then post it with `mcp__github__issue_write`
-   as a new issue for each run's questions, a sub-issue (`parent_issue_number`)
-   of its wave's issue, or of the validate issue when the dashboard has no
-   waves, titled `Validate <dashboard> in Cube: owner review <YYYY-MM-DD>`,
-   using the repo's issue template, with `Refs #<validate>` in its body. When
-   stderr names numbered comment files (the body would pass GitHub's
-   65,536-character cap), post the issue, then each file as a comment, in order.
-1. Run cube-builder's _Sweep_ again after it posts. Then write
-   `task: "#<issue>"` into each decision stderr lists; filling in a task needs
-   no new `compare`.
-1. As more items settle, render `ask-owner` again and update the issue body.
+1. Its first run stops after writing the `reviews/` files. They are masked like
+   the comment: read them before committing, as git keeps them. Commit and push
+   them as a validation-file change, with the explanations, or the comment's
+   links find nothing.
+1. Show the draft to the analyst, then post it with
+   `mcp__github__add_issue_comment` on the validate issue. When stderr names
+   numbered comment files (the comment would pass GitHub's 65,536-character
+   cap), post each file as a comment, in order. Note the first comment's id.
+1. Fill in `owner-subtasks.md` with the analyst, 1 draft per question:
+   - Title: the proposed answer in policy words, ending in exactly 1 label:
+     `(deliberate)`, `(fix the dashboard)`, `(fix Cube)` or `(fix the source)`.
+   - Line 1: the reason. It becomes the decision's note, so no name, email, ID
+     or phone number in it.
+   - Lines 2 and 3 stay as `ask-owner` printed them, with line 3 the posted
+     comment's link.
+   - For `(fix the source)`, create the fix-source task under the fixes task
+     (`tasks.dashboard_fix`) first, and put its link on line 4.
+1. Show the analyst each subtask's title and description, then on their
+   confirmation, with the Asana MCP:
+   - Create the decisions task if the dashboard has none (`create_tasks`,
+     `Type: Decision`) under the dashboard's **build task**, never under a PR
+     task.
+   - Create 1 approval subtask per question under it (`create_tasks`,
+     `resource_subtype: approval`, assigned to the owner). `html_notes` takes
+     only the tag allowlist in the context file: no `<p>`, no `<br>`.
+   - Make the validate task depend on each (`update_tasks` `add_dependencies` on
+     the validate task).
+1. Run cube-builder's _Sweep_ again. Then write `task: "<subtask link>"` into
+   each decision of each question (the decision ids on its line 2) and commit it
+   as a validation-file change.
+1. Render `ask-owner` again, show the analyst the comment, and on their
+   confirmation edit the first posted comment so each question links its
+   subtask: write the body to a file in the session scratchpad, then
+   `gh api -X PATCH repos/TEAMSchools/teamster/issues/comments/<id> -F body=@<file>`.
+   A later round for the same domain edits that domain's comment in place; a new
+   domain gets a new comment.
 1. Tell the analyst the owner answers in their own Claude Code session by saying
-   "walk me through issue #N" (the `cube-validation-answers` skill). When that
-   session reports the pinned SQL expired, run `validate --all`, render
-   `ask-owner` again, and update the issue body.
+   "walk me through the <domain> owner review on #<validate>" (the
+   `cube-validation-answers` skill). When that session reports the pinned SQL
+   expired, run `validate --all`, render `ask-owner` again, and edit the
+   comment.
 
-### Step 9: Record the answers
+### Step 9: Record the approved answers
 
-1. On "pick up the answers on #N", read only the comment the analyst names; if
-   they name none, ask which, never take the latest.
-1. Save its body to a file in the session scratchpad and show the analyst its
-   author's login. Check its notes for a student's or staff member's name; if
-   one is there, the owner rewords it in a new comment.
-1. Run `record-answers <files> --comment <file> --author <login>` without
-   `--yes`, show the analyst the printed changes, and on their confirmation run
-   it again with `--yes`. It re-applies the decisions to each file's saved run
-   offline; a file it prints as "not re-applied" needs `validate`.
-1. On a refusal, tell the analyst why and ask the owner for a corrected comment;
-   never edit the saved body to make it pass.
+Written so a scheduled job could follow it unchanged. Triggered by "pick up the
+approved answers for <dashboard>".
+
+1. List the dashboard's decisions task's subtasks (the parent's subtasks:
+   approval subtasks belong to no project). Keep those whose description line 2
+   starts with `Q` and whose `approval_status` is `approved`. Never read
+   `completed`: Asana completes approve, reject and request changes alike.
+1. Skip a kept subtask when every decision id on its line 2 already carries
+   `(approved: <its link>)` in its reason.
+1. A subtask with `approval_status` `rejected` or `changes_requested`: tell the
+   analyst, with the owner's note from its comments. Write nothing. A subtask
+   whose decision ids are gone from the files, or are no longer `domain_owner`
+   (re-decided since): list it for the analyst every run and never record it.
+1. Build the answers file in the session scratchpad: 1 fenced `json` block, 1
+   entry per kept subtask, `{question, decisions, call, note, approval, task?}`:
+   - `question` and `decisions`: from line 2 (`Q<n>`, the ids split on `, `).
+   - `call`: from the title's label (`(deliberate)` `deliberate`,
+     `(fix the dashboard)` `fix_dashboard`, `(fix Cube)` `fix_cube`,
+     `(fix the source)` `fix_source`).
+   - `note`: line 1. Check it for a student's or staff member's name first; if
+     one is there, tell the analyst and ask the owner to reword the subtask.
+   - `approval`: the subtask's Asana link.
+   - `task`: line 4's link, for `fix_source` only.
+1. Run `record-answers <files> --answers <file>` without `--yes`, show the
+   analyst the printed changes, and on their confirmation run it again with
+   `--yes`. It re-applies the decisions to each file's saved run offline; a file
+   it prints as "not re-applied" needs `validate`. "already recorded" means the
+   answer is in the files: nothing to do.
+1. On a refusal, tell the analyst why; never edit the answers file to make it
+   pass. A bad note goes back to the owner through the subtask.
+1. Draft the recording commit for the analyst: on the dashboard's open
+   validation PR, else a new PR with `Refs #<validate>`. Push on their word.
 
 Closing:
 
-- An owner review issue closes when its answers are recorded.
-- A wave issue closes once every comparison in it passes or is settled by a
-  decision and its owner reviews are closed; wave 2 runs in groups as their
-  blockers close, so it can hold several owner reviews.
-- The validate issue closes when every wave issue is closed, or, with no waves,
-  when every comparison passes or is settled: every question has a decision,
-  every fix has its issue, PR or Asana task, nothing is left with the analyst,
-  and no sheet is left uncovered.
+- There are no wave or owner review issues. The validate issue closes with the
+  results PR (`Closes #<validate>`) once every question is recorded, nothing is
+  left with the analyst, and no sheet is left uncovered.
 
 ### Step 10: Describe
 
@@ -524,4 +573,4 @@ rebased onto `main`:
   checks a narrower number than an unscoped Cube query returns. Say so when
   reporting a scoped measure.
 - Sources read as they are now (Google Sheets externals) are named in the
-  result; carry that caveat into the owner review issue.
+  result; carry that caveat into the owner review comment.
