@@ -37,12 +37,13 @@ _Decisions_, _Verification_ PR 2). PR 1 plan:
 
 ## Decisions taken in this plan (confirm before Task 1)
 
-- **D1. The student-scoped bridge gets the expectation level too.** 90
-  student-rounds (prod, 2026-12-11) have no resolved `dibels_pm` section, so
-  their PM rows land in `bridge_assessment_expectations_student_scoped`. The
-  spec assumed none would. That bridge gains `response_type_code` in its key and
-  the 2 method flags, as the enrollment-scoped bridge does. Without it, 2
-  measure rows for one student and round collide on the key.
+- **D1. PM expectations keep only rows that resolve a section** (data model
+  owner, 2026-12-11). 90 student-rounds (prod, 2026-12-11) resolve no
+  `dibels_pm` section: 50 have no section that year, and 40 left their last
+  section before the round's last day. They do not fall to the student-scoped
+  bridge, so the `dibels_pm` branch inner-joins the resolver and
+  `bridge_assessment_expectations_student_scoped` keeps no PM rows and does not
+  change.
 - **D2. The Internal branch of `int_assessments__dibels_pm_expected` filters
   `assessment_include`.** Its Aimline branch already does. This removes 16,965
   AY2024 Internal rows from the model and from `rpt_tableau__dibels_dashboard`.
@@ -94,7 +95,7 @@ _Decisions_, _Verification_ PR 2). PR 1 plan:
       Expected: AY2024 16,965 → 0; AY2025 and AY2026 unchanged (54,203; 45,051
       at 2026-12-11, or prod's current value).
 - [ ] **Step 5:** Commit
-      `feat(dbt): drop switched-off rounds from Internal PM     expectations`.
+      `feat(dbt): drop switched-off rounds from Internal PM expectations`.
 
 ### Task 2: PM administrations and the PM assessment
 
@@ -185,18 +186,18 @@ Every later task hashes PM administrations with exactly these inputs.
       dim, on both bridges; non-PM goal rows dev = prod in count; PM goal
       administration keys all exist in `dim_assessment_administrations`.
 - [ ] **Step 6:** Commit
-      `feat(dbt): add DIBELS PM goals and the level to the     goal key`.
+      `feat(dbt): add DIBELS PM goals and the level to the goal key`.
 
-### Task 4: PM expectations in the union and both bridges (D1)
+### Task 4: PM expectations in the union and the enrollment-scoped bridge (D1)
 
 **Files:**
 
 - Modify: `int_assessments__expected_tests_union.sql` and yml (new `dibels_pm`
   branch; `is_internal_expected`, `is_aimline_expected` on every branch, null
   outside `dibels_pm`)
-- Modify: both `bridge_assessment_expectations_*` models and ymls (select the
-  flags; the student-scoped key gains `response_type_code`, which the bridge
-  also selects)
+- Modify: `bridge_assessment_expectations_enrollment_scoped` model and yml
+  (select the 2 flags). The student-scoped bridge is unchanged; update its unit
+  fixture only if it lists the union's columns.
 
 **Interfaces:** The branch reads `int_assessments__dibels_pm_expected`:
 
@@ -206,9 +207,10 @@ Every later task hashes PM administrations with exactly these inputs.
   (`response_type_code` null);
 - flags `logical_or(model_type = 'Internal')`,
   `logical_or(model_type = 'Aimline')`;
-- admin inputs as Task 2; sections from
+- admin inputs as Task 2; sections from an **inner** join to
   `int_assessments__resolved_section_enrollments` with
-  `source_type = 'dibels_pm'` and `administration_period` = the round label;
+  `source_type = 'dibels_pm'` and `administration_period` = the round label, so
+  a row with no section is dropped (D1);
 - `assessment_goal_key` from `goals` (`goal_scope = 'dibels_pm'`, round label,
   school, grade, measure standard) only on measure rows with
   `is_internal_expected`.
@@ -225,10 +227,11 @@ Every later task hashes PM administrations with exactly these inputs.
       passes.
 - [ ] **Step 5:** Check (spec, _Verification_ PR 2): PM expectation rows per
       region, year, round and method equal the live rows of
-      `int_assessments__dibels_pm_expected`; no AY2024 row; Benchmark, internal
-      and state bridge row counts dev = prod.
+      `int_assessments__dibels_pm_expected`, less the student-rounds with no
+      section (90 at 2026-12-11); no AY2024 row; the student-scoped bridge has 0
+      PM rows; Benchmark, internal and state bridge row counts dev = prod.
 - [ ] **Step 6:** Commit
-      `feat(dbt): add DIBELS PM expectations to the     expectation bridges`.
+      `feat(dbt): add DIBELS PM expectations to the expectation bridges`.
 
 ### Task 5: Cube
 
@@ -242,7 +245,7 @@ Every later task hashes PM administrations with exactly these inputs.
   (`TWINS`)
 
 - [ ] **Step 1:** Add
-      `{student_assessment_administrations.test_type} =     'Benchmark'` to each
+      `{student_assessment_administrations.test_type} = 'Benchmark'` to each
       Benchmark-only measure on `student_assessment_expectations`
       (`count_expected`, `count_tested`, `count_round_incomplete`,
       `count_not_tested`; `pct_tested` follows).
@@ -254,7 +257,7 @@ Every later task hashes PM administrations with exactly these inputs.
       `count_not_tested` by region, year and window, reproduced in SQL against
       dev and prod with the new filter. Expected: equal.
 - [ ] **Step 5:** Commit
-      `feat(cube): scope DIBELS counts to Benchmark and add     PM expectation and goal members`.
+      `feat(cube): scope DIBELS counts to Benchmark and add PM expectation and goal members`.
 
 ### Task 6: Docs
 
@@ -265,4 +268,4 @@ Every later task hashes PM administrations with exactly these inputs.
 - [ ] **Step 2:** `trunk check --force --no-fix` on every changed file. Fix
       findings.
 - [ ] **Step 3:** Commit
-      `docs(dbt): document DIBELS PM administrations,     expectations and goals`.
+      `docs(dbt): document DIBELS PM administrations, expectations and goals`.
