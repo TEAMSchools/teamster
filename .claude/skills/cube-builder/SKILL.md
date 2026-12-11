@@ -339,11 +339,16 @@ is the `scripts/cube_validation` of that branch's checkout.
    `Cube:` and `Fact:` lines `compare` printed.
 8. After the PR merges and production has built it (the dbt production build, or
    the Cube Cloud deploy), run the same comparison against production:
-   `validate <file> --local-main` against production Cube, without
-   `--fact-dataset`. Commit the updated
-   `src/cube/validation/verdicts/<key>.json` on the dashboard's validation
-   branch and update the PR description. That run writes verdicts for the
-   piece's members right away; the waves in _Finish_ still validate whole
+   `validate <file> --comparison <id> --local-main` (the piece's comparison),
+   without `--fact-dataset`. `--comparison` is required: a mart is a dbt table
+   read as data, so its SQL change moves no fingerprint, and a plain `validate`
+   would call everything current and rewrite verdicts from the pre-merge run.
+   The run reads the production marts through `main`'s model; read the
+   `Cube Cloud` line at the end, which says whether Cube Cloud serves that
+   model, before writing the production result into the PR description. Commit
+   the updated `src/cube/validation/verdicts/<key>.json` on the dashboard's
+   validation branch and update the PR description. That run writes verdicts for
+   the piece's members right away; the waves in _Finish_ still validate whole
    sheets.
 
 ## Sweep
@@ -406,11 +411,11 @@ runs _Close-out_.
    `asana_sync.py`. After a wave's `sort`, or after its recorded answers, run
    this step again once the validation work has merged to `main`: the sync reads
    the committed verdicts from `origin/main` and tags each row `validated` or
-   removes the tag (`cube-validation` runbook step 6 says how verdicts are
-   written). A PR's verdicts come from _Build_ step 8's production `validate`
-   after it merges, never from the local check before it. A shared row stays
-   untagged while any of its dashboards' comparisons on it fail
-   (`want_validated` in `scripts/asana_sync.py`).
+   removes the tag (`docs/guides/cube-validation.md`, section "The steps", says
+   how verdicts are written). A PR's verdicts come from _Build_ step 8's
+   production `validate` after it merges, never from the local check before it.
+   A shared row stays untagged while any of its dashboards' comparisons on it
+   fail (`want_validated` in `scripts/asana_sync.py`).
 3. Propose completing each work issue task whose GitHub issue is closed and
    whose rows are all done; complete it after approval. The dashboard is
    recreated when every Cube-bound row (every row neither deferred nor staying
@@ -427,10 +432,10 @@ runs _Close-out_.
 
 ## Finish
 
-1. Run the sheets through the `cube-validation` runbook, `sort` included: wave 1
-   (or, with no waves, every sheet) before any build, and each wave 2 group as
-   _Close-out_ reports its blockers closed (`cube-validation` runbook step 9
-   says which issue closes when); the owner answers with the
+1. Run the sheets through the `cube-validation` runbook, `validate` included:
+   wave 1 (or, with no waves, every sheet) before any build, and each wave 2
+   group as _Close-out_ reports its blockers closed (`cube-validation` runbook
+   step 9 says which issue closes when); the owner answers with the
    `cube-validation-answers` skill.
 2. When the validate issue closes, with the analyst's approval, record the
    validation result on the dashboard's task in the Asana project "Data Marts +

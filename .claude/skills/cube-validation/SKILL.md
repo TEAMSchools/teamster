@@ -239,6 +239,8 @@ Ask the analyst which measures and which view.
   message.
 - A dbt table model is read as data, so a plain `validate` cannot see a change
   to its SQL: after one, run `validate --all` (#6158 tracks catching it in CI).
+- After a validator update, run `sort` once: `validate` skips a sort whose
+  inputs are unchanged, and cannot see a sorting change with no version bump.
 - To add a comparison, `rebuild-sheet` it, then `validate --comparison <id>`:
   the others keep their results.
 - Run `compare` or `sort` alone only for a narrow job:

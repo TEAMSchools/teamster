@@ -134,7 +134,8 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
    A step that refuses ends the command and names the step. What the earlier
    steps wrote is kept. When nothing was compared and the saved sort read the
    same run, explanations and Cube, `validate` skips the sort and says so;
-   `sort` forces one.
+   `sort` forces one. After a validator update, run `sort` once: `validate`
+   cannot see a change to sorting that has no version bump.
 
    `compare` and `sort` stay for narrow uses: `compare --comparison <id>` to
    compare only the comparisons named, `sort --trace` to trace the rows no
@@ -559,9 +560,9 @@ The defaults are set in `scripts/cube_validation/cli.py`. Each command applies
 the caps in 1 of 2 ways:
 
 - `compare`, `explain`, and `sort` (its explanations and its formula check)
-  dry-run their queries first and print a total, as `validate` does for each of
-  its steps, such as `Compare: 12 queries, $0.40 (dry run)`. They refuse to run
-  when the total is over a cap.
+  dry-run their queries first and print a total, as `validate` does for its
+  compare and its sort, such as `Compare: 12 queries, $0.40 (dry run)`. They
+  refuse to run when the total is over a cap.
 - `rebuild-sheet` and the `sort` trace price as they go. BigQuery refuses any
   query that would bill more than what is left under the caps. The trace prices
   its first level, then each deeper query before it runs. A cap or

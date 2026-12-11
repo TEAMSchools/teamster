@@ -234,8 +234,12 @@ For each PR, Claude:
 Those steps are the build check, and they never write verdicts. After the PR
 merges and production has built it, Claude validates the piece:
 
-1. It runs `validate` for the same comparison against the production marts and
-   production Cube.
+1. It runs `validate <file> --comparison <id> --local-main` for the same
+   comparison against the production marts on `main`'s model. `--comparison`
+   forces it: a mart's SQL change moves no fingerprint, so a plain `validate`
+   would report everything current. Claude reads the run's `Cube Cloud` line,
+   which says whether Cube Cloud serves that model, before it writes the
+   production result.
 2. It commits the updated verdict file on the dashboard's validation branch.
 3. It updates the PR description with the production result.
 
