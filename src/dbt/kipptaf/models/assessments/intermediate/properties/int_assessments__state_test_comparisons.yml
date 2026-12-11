@@ -1,0 +1,161 @@
+models:
+  - name: int_assessments__state_test_comparisons
+    description: >-
+      Published state test results for the populations KTAF compares itself
+      against (City, State, Neighborhood Schools), by academic year, test,
+      region, school level, and demographic subgroup. Conforms the test name to
+      the shared state assessment type and the region to its business unit code.
+      Drops the SE Accommodation and Blank subgroups, and rows that carry
+      neither a percent proficient nor a student count, since they have nothing
+      to compare.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - academic_year
+              - aligned_test_code
+              - school_level
+              - region
+              - comparison_entity
+              - comparison_demographic_group
+              - comparison_demographic_subgroup
+          config:
+            severity: error
+    columns:
+      - name: assessment_type
+        description: >-
+          State assessment type the published result belongs to, in the values
+          the state score models use (for example state_nj_njsla,
+          state_fl_fast). Null when the test name is not one this model maps,
+          which fails the build.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: business_unit_code
+        description: >-
+          Business unit code of the region the comparison applies to (TEAM,
+          KCNA, KPAT, KIPP_MIAMI). Null when the region is not one this model
+          maps, which fails the build.
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+
+      - name: academic_year
+        description: Academic year the published result applies to.
+
+      - name: aligned_test_code
+        description: >-
+          State test code (for example ELA05, ALG01), the module code of the
+          assessment.
+
+      - name: school_level
+        description: >-
+          School level the result applies to (ES, MS, HS). ALG01 has separate MS
+          and HS rows for the Total group.
+
+      - name: region
+        description: >-
+          Network region the comparison applies to (Newark, Camden, Miami,
+          Paterson). State rows repeat once per region in the state.
+
+      - name: comparison_entity
+        description: >-
+          Population the result describes (City, State, Neighborhood Schools).
+
+      - name: comparison_demographic_group
+        description: >-
+          Demographic group of the subgroup (for example Total, Aggregate
+          Ethnicity, Gender).
+
+      - name: comparison_demographic_subgroup
+        description: Demographic subgroup the result describes.
+
+      - name: total_proficient_students
+        description: >-
+          Proficient students, derived as percent proficient times students
+          tested, rounded. Null when the source published no count.
+
+      - name: total_students
+        description: Students tested. Null when the source published no count.
+
+      - name: percent_proficient
+        description: >-
+          Published share of tested students scoring proficient or above.
+
+unit_tests:
+  - name: test_int_assessments__state_test_comparisons_conforms_and_filters
+    description: >-
+      Maps NJ and FL test names and regions to their assessment type and
+      business unit code, and drops a dropped-subgroup row and a row with no
+      figures.
+    model: int_assessments__state_test_comparisons
+    given:
+      - input: ref("stg_google_sheets__state_test_comparison_demographics")
+        format: sql
+        rows: |
+          select
+              2024 as academic_year,
+              'NJSLA' as assessment_name,
+              'ELA05' as aligned_test_code,
+              'MS' as school_level,
+              'Newark' as region,
+              'City' as comparison_entity,
+              'Total' as comparison_demographic_group,
+              'All Students' as comparison_demographic_subgroup,
+              cast(40 as float64) as total_proficient_students,
+              100 as total_students,
+              cast(0.4 as float64) as percent_proficient,
+          union all
+          select
+              2024,
+              'FAST',
+              'MAT03',
+              'ES',
+              'Miami',
+              'Neighborhood Schools',
+              'Total',
+              'All Students',
+              cast(null as float64),
+              cast(null as int64),
+              cast(0.5 as float64),
+          union all
+          select
+              2024,
+              'NJSLA',
+              'ELA06',
+              'MS',
+              'Camden',
+              'State',
+              'Subgroup',
+              'SE Accommodation',
+              cast(10 as float64),
+              20,
+              cast(0.5 as float64),
+          union all
+          select
+              2024,
+              'NJSLA',
+              'ELA07',
+              'MS',
+              'Paterson',
+              'State',
+              'Gender',
+              'Male',
+              cast(null as float64),
+              cast(null as int64),
+              cast(null as float64),
+    expect:
+      rows:
+        - {
+            aligned_test_code: ELA05,
+            assessment_type: state_nj_njsla,
+            business_unit_code: TEAM,
+          }
+        - {
+            aligned_test_code: MAT03,
+            assessment_type: state_fl_fast,
+            business_unit_code: KIPP_MIAMI,
+          }
