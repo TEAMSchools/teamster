@@ -827,7 +827,8 @@ def compare(
     (`_sql_skips`) or at the run's moment, or a dry run it needs fails; after
     the price, when its Cube SQL reads a fact in `also_facts` that changed
     during the build, both sides' rows read a table that did, or one of its
-    queries fails in BigQuery, whose spend stays counted (`_compare_all`). A
+    queries fails in BigQuery, whose spend stays counted, or a change scan of a
+    table it reads fails, which leaves its stability unknown (`_compare_all`). A
     BigQuery error is skipped as its job and reason code, never its message,
     which can quote values; only a cap (`CostCapError`) stops the run. The
     skips are kept in `run.json` as `skipped`. Every query a comparison bills

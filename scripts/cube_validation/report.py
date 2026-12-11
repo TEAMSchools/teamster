@@ -274,7 +274,11 @@ def gap_line(g: Gap) -> str:
 
 
 def _reconfirm_line(applied, d):
-    """A decision to approve again: why it re-opened, and the owner's answer it holds."""
+    """A decision to approve again: why it re-opened, and the owner's answer it holds.
+
+    A cause decision whose explanation moved is not listed here: its note
+    opens its item's evidence in `sort`.
+    """
     line = _decision_line(d)
     why = applied.reconfirm_why.get(d.id)
     if why:
@@ -1245,6 +1249,9 @@ def also_decided(
     the reason and the task. `decided` is per view, `sort.cause_asks` for
     those calls. Never part of the questions JSON, so `record-answers` cannot
     take one for an answer.
+
+    A comparison decision reads "every open row group of `<comparison>`" with
+    its buckets, and a `group` decision its column, never a group's values.
     """
     lines: dict[tuple, dict] = {}
 

@@ -4,7 +4,8 @@ The trace only leads. A person explains causes with ONE classification query per
 comparison and bucket: a `CASE` in lineage order that names each unmatched
 row's first failing model predicate, with an `UNEXPLAINED` else-bucket. It is
 stored as SQL only, with no data, at
-`<validation dir>/explanations/<view>/<comparison>__<bucket>.sql`, under a leading
+`<validation dir>/explanations/<key>/<comparison>__<bucket>.sql` (`<key>` is the
+validation file's name), under a leading
 comment block that maps each bucket to its side and plain words:
 
     -- cause C1 = dashboard: WPP assessments are left off the dashboard
@@ -23,6 +24,11 @@ drops or repeats and a cause that is no string literal of the explanation. Every
 rows an explanation fully explains (no `UNEXPLAINED` row) goes to `cause`. A cell
 set goes to `cause` when every group with a row in each differing cell is in
 `cause` or closed by a decision (`coverage`).
+
+The query may open with its own `WITH`. A `-- reproduce <bucket>:` block after
+the `-- cause` lines holds the query that shows a cause's rows to someone
+without the warehouse; it is checked (`check_reproduce`) but no part of the
+fingerprint, so adding one later re-opens nothing.
 """
 
 from __future__ import annotations
@@ -162,7 +168,11 @@ class Explanation:
 
 
 def fingerprint(causes: dict[str, tuple[str, str]], body: str) -> str:
-    """The explanation's bucket map and its SQL, blind to comments, case and spacing."""
+    """The explanation's bucket map and its SQL, blind to comments, case and spacing.
+
+    A `-- reproduce` block is a comment, so it is not part of this: adding one
+    later re-opens no decision.
+    """
     text = json.dumps(
         [
             sorted((b, list(v)) for b, v in causes.items()),
@@ -209,6 +219,10 @@ def split_explanation(
     text: str,
 ) -> tuple[dict[str, tuple[str, str]], dict[str, str], str]:
     """An explanation's `-- cause` block, its `-- reproduce <bucket>:` queries, its SQL.
+
+    A cause line is `-- cause C1 = dashboard: <plain words>`; a reproduce query
+    is `-- reproduce C1:` and then its lines as comments. The tool writes
+    the `-- unchanged` and `-- saved` lines, never a person.
 
     A reproduce query is the comment lines after its header, each without
     its `--` and up to 2 spaces, up to the next header or SQL line.
@@ -1842,7 +1856,8 @@ def run_stored(
     total over a cap refuses before any runs; then they run one at a time. An
     explanation that cannot run (a failed check, its saved rows gone, a BigQuery
     or Cube error, its SQL no longer the run's) keeps why and moves nothing; the
-    rest still run.
+    rest still run. A comparison's own explanation of a bucket wins over its
+    siblings' even when it fails: its refusal shows.
 
     Args:
         progress_dir: Where finished outcomes are kept; None keeps none.
@@ -2140,8 +2155,10 @@ def apply_runs(
 
     Several explanations can run on one item (a comparison with none of its
     own runs every sibling's): the item is explained when any of them
-    explains it, by the first in `runs` that does. Otherwise its evidence
-    names each one, with why it did not explain or did not run.
+    explains it, by the first in `runs` that does. A group whose rows two files
+    split between them is explained by neither, so it stays in `investigate`.
+    Otherwise its evidence names each one, with why it did not explain or did
+    not run.
     """
     by_id = {item["id"]: item for item in items}
     reached: dict[str, list[tuple[Ran, Outcome | None]]] = {}
@@ -2248,6 +2265,11 @@ def explain(
 
     The comparison's cell set is linked again (`link_cells`); each cell it
     leaves open prints with why, in the terminal only.
+
+    When the rows check against the stored version cannot run, it refuses and
+    saves nothing. Deleting the stored file is the way to save the draft
+    without that check: every decision on it then re-opens, and the analyst
+    approves them again through `decide`.
 
     Args:
         cfg: The view's config.

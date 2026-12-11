@@ -259,7 +259,7 @@ def _parser() -> argparse.ArgumentParser:
         p.add_argument(
             "view",
             type=Path,
-            help="the validation file, src/cube/validation/<view>.yml",
+            help="the validation file, src/cube/validation/<key>.yml",
         )
 
     def email(p: argparse.ArgumentParser) -> None:
@@ -304,6 +304,9 @@ def _parser() -> argparse.ArgumentParser:
     shown.add_argument("--all", action="store_true", help="print every candidate")
 
     def fact_dataset(p: argparse.ArgumentParser) -> None:
+        # `decide`, `reapply`, `ask-owner` and `record-answers` take neither
+        # flag, so they read production's run; they refuse when the view's
+        # only run read another fact (`results.latest_run`).
         p.add_argument(
             "--fact-dataset",
             help="read the fact from this dataset instead of the validation "
@@ -1019,7 +1022,8 @@ def _reapply_written(
     """Re-apply after a write; a view with no usable run says so and goes on.
 
     The decisions are already written, so a missing or older saved run is not
-    a refusal here: the analyst runs `compare` for that view instead.
+    a refusal here: the file prints as "not re-applied" and the analyst runs
+    `compare` for that view instead.
     """
     refused = False
     for path in paths:
@@ -1111,7 +1115,9 @@ def _decide(
     stale
     (`sort.checked_sort`), on an approved item still in `investigate`, or
     when a cause decision would disagree with a `group` decision on one
-    group. The whole batch is written or none of it.
+    group. The whole batch is written or none of it. Then every decision is
+    re-applied to the saved run offline, so `ask-owner` reads it with no new
+    `compare`.
     """
     approved = _read_json(approved_path, "approved")
     run, run_json = results.latest_run(cfg, cache_root())

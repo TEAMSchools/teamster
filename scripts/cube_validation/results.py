@@ -268,6 +268,10 @@ def stale_comparisons(
     is not stale. A comparison whose SQL cannot be built today, a member Cube
     no longer compiles included, is named with why, and the others are still
     checked. Compiles and expands only; no query bills.
+
+    A dbt table model is read as data, so a change to its SQL moves no
+    fingerprint: a plain `compare` cannot see it, and `compare --all` is the
+    way to re-validate after one.
     """
     build = Build(now, now, "now")
     out: dict[str, str] = {}

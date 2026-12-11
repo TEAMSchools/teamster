@@ -70,8 +70,9 @@ class ExplanationSource:
     blob: str | None = None
 
 
-# A hand check whose pinned SQL is longer on either side leaves it out: too
-# long to paste into the BigQuery console, or to keep in the questions JSON.
+# A hand check whose pinned SQL is longer on either side leaves it out (the
+# check gives each side's length instead, `report.without_sql`): too long to
+# paste into the BigQuery console, or to keep in the questions JSON.
 MAX_POSTED_SQL = 20_000
 NO_EXAMPLE = (
     "no group cell with 10+ students differs; find an example under your own access"

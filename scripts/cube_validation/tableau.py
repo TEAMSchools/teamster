@@ -89,6 +89,10 @@ class SessionEnded(RuntimeError):
 
     A 401 right after signing in again, a sign-in Tableau refused, or more
     than `MAX_RECONNECTS` new sign-ins in one session.
+
+    Tableau keeps one session per token, and the validator's token is shared
+    with Dagster's scheduled Tableau refreshes and any Tableau MCP call, so
+    another sign-in can end the validator's session with a 401 mid-run.
     """
 
 
