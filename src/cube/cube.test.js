@@ -8,7 +8,7 @@ const access = require("./access");
 
 const SECRET = "test-secret-for-jwt-expiry-spec";
 
-// cube.js reads CUBEJS_API_SECRET / CUBE_GROUP_MAP / NODE_ENV per-call (not
+// cube.js reads CUBEJS_API_SECRET / CUBE_GROUP_MAP / CUBEJS_DEV_MODE per-call (not
 // cached at module load), so a fresh require per test isn't required — but we
 // still reset the env vars each test to keep them independent.
 const cube = require("./cube");
@@ -48,7 +48,9 @@ async function capturedWarnLog(fn) {
 test.beforeEach(() => {
   process.env.CUBEJS_API_SECRET = SECRET;
   delete process.env.CUBE_GROUP_MAP;
-  delete process.env.NODE_ENV; // dev bypass in resolveAccess requires !== "production"
+  // The CUBE_GROUP_MAP and CUBE_SQL_DEV_EMAIL bypasses need CUBEJS_DEV_MODE=true.
+  process.env.CUBEJS_DEV_MODE = "true";
+  delete process.env.CUBE_SQL_DEV_EMAIL;
   delete process.env.CUBEJS_SQL_PASSWORD;
   delete process.env.CUBE_IMPERSONATORS;
 });
@@ -394,7 +396,7 @@ test("checkSqlAuth: a set SQL password is returned and identity resolves from th
 });
 
 test("resolveAccess (production path) fails closed to default-deny when BigQuery errors", async () => {
-  process.env.NODE_ENV = "production"; // skip the CUBE_GROUP_MAP dev bypass
+  delete process.env.CUBEJS_DEV_MODE; // skip the CUBE_GROUP_MAP dev bypass
   process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
   // @google-cloud/bigquery exposes BigQuery as a getter-only property, so swap
   // the whole cached module exports (resolveAccess does a lazy require).
@@ -426,10 +428,9 @@ test("resolveAccess (production path) fails closed to default-deny when BigQuery
 });
 
 // --- ADC fallback when CUBEJS_DB_BQ_CREDENTIALS is unset --------------------
-// The documented local RLS sign-off runs `NODE_ENV=production
-// CUBEJS_DEV_MODE=false npm run dev`, so gating the ADC fallback on
-// NODE_ENV === "production" would fail-close that exact workflow (the bug a
-// prior draft of this change nearly reintroduced). The fallback is
+// The documented local RLS sign-off runs `CUBEJS_DEV_MODE=false npm run dev`,
+// so gating the ADC fallback on dev mode would fail-close that exact workflow
+// (the bug a prior draft of this change nearly reintroduced). The fallback is
 // unconditional; with neither CUBEJS_DB_BQ_CREDENTIALS nor GCP_POOL_AUDIENCE
 // set, it instead logs a one-time
 // console.warn breadcrumb (`cube_bq_credentials_fallback`), latched by a
@@ -462,7 +463,7 @@ function freshCubeModule() {
   return require("./cube");
 }
 
-test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS unset, identity resolution falls back to ADC and still resolves — not a fail-closed empty context — in both dev and NODE_ENV=production", async () => {
+test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS unset, identity resolution falls back to ADC and still resolves — not a fail-closed empty context — with dev mode on and off", async () => {
   delete process.env.CUBEJS_DB_BQ_CREDENTIALS;
   delete process.env.GCP_POOL_AUDIENCE;
   process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
@@ -491,12 +492,12 @@ test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS unset, identity resolution fa
   });
 
   try {
-    for (const nodeEnv of [undefined, "production"]) {
-      if (nodeEnv) process.env.NODE_ENV = nodeEnv;
-      else delete process.env.NODE_ENV;
+    for (const devMode of ["true", undefined]) {
+      if (devMode) process.env.CUBEJS_DEV_MODE = devMode;
+      else delete process.env.CUBEJS_DEV_MODE;
 
       const freshCube = freshCubeModule();
-      const email = `adc-fallback-${nodeEnv ?? "dev"}@apps.teamschools.org`;
+      const email = `adc-fallback-${devMode ? "dev" : "auth"}@apps.teamschools.org`;
       const res = await freshCube.checkSqlAuth({}, email, "ignored");
 
       assert.equal(res.password, "server-known-pw");
@@ -508,7 +509,39 @@ test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS unset, identity resolution fa
   } finally {
     restoreBigQuery();
     delete require.cache[require.resolve("./cube")];
-    delete process.env.NODE_ENV;
+  }
+});
+
+test("checkSqlAuth: CUBE_SQL_DEV_EMAIL is ignored unless CUBEJS_DEV_MODE is true", async () => {
+  process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
+  process.env.CUBE_SQL_DEV_EMAIL = "pinned@apps.teamschools.org";
+  const looked = [];
+  const restoreBigQuery = stubBigQueryExports(({ params }) => {
+    if (params?.email) looked.push(params.email);
+    return [[]];
+  });
+  try {
+    delete process.env.CUBEJS_DEV_MODE;
+    await cube.checkSqlAuth({}, "devmode-off@apps.teamschools.org", "x");
+    process.env.CUBEJS_DEV_MODE = "false";
+    await cube.checkSqlAuth({}, "devmode-false@apps.teamschools.org", "x");
+    assert.deepEqual(looked, [
+      "devmode-off@apps.teamschools.org",
+      "devmode-false@apps.teamschools.org",
+    ]);
+
+    process.env.CUBEJS_DEV_MODE = "true";
+    process.env.CUBE_GROUP_MAP = JSON.stringify({
+      "pinned@apps.teamschools.org": ["staff-directory"],
+    });
+    const res = await cube.checkSqlAuth(
+      {},
+      "devmode-on@apps.teamschools.org",
+      "x",
+    );
+    assert.deepEqual(res.securityContext.groups, ["staff-directory"]);
+  } finally {
+    restoreBigQuery();
   }
 });
 

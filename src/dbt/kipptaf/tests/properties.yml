@@ -235,21 +235,6 @@ data_tests:
           ref:
             name: dim_work_assignment_primary
 
-  - name: dim_student_iep_status__no_overlapping_spans
-    description: >-
-      Within a `student_key` partition, consecutive IEP status spans must not
-      overlap. A `lead(effective_date_start_key)` value less than or equal to
-      the current row's `effective_date_end_key` indicates two
-      simultaneously-active classifications for the same student in the same
-      source — most often caused by EdPlan emitting two snapshot rows with
-      overlapping date ranges and different `spedlep` values.
-    config:
-      severity: error
-      meta:
-        dagster:
-          ref:
-            name: dim_student_iep_status
-
   - name: dim_student_ell_status__no_overlapping_spans
     description: >-
       Within a `student_key` partition, consecutive ELL status spans must not

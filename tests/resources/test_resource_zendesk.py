@@ -65,7 +65,7 @@ def test_zendesk_update_user():
 
 
 def test_zendesk_create_or_update_many():
-    from teamster.core.utils.functions import chunk
+    from itertools import batched
 
     user_payloads = [
         {
@@ -124,7 +124,7 @@ def test_zendesk_create_or_update_many():
         },
     ]
 
-    chunked_payloads = chunk(obj=user_payloads, size=100)
+    chunked_payloads = batched(user_payloads, 100, strict=False)
 
     running_jobs = []
     failures = []
@@ -134,7 +134,7 @@ def test_zendesk_create_or_update_many():
 
     while True:
         try:
-            payload = next(chunked_payloads)
+            payload = list(next(chunked_payloads))
         except StopIteration:
             payload = None
 

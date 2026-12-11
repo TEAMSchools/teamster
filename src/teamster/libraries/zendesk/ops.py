@@ -1,9 +1,9 @@
 import time
+from itertools import batched
 from typing import Any
 
 from dagster import ExpectationResult, OpExecutionContext, Output, op
 
-from teamster.core.utils.functions import chunk
 from teamster.libraries.zendesk.resources import ZendeskResource
 
 
@@ -11,7 +11,7 @@ from teamster.libraries.zendesk.resources import ZendeskResource
 def zendesk_user_sync_op(
     context: OpExecutionContext, zendesk: ZendeskResource, users: list[dict[str, Any]]
 ):
-    chunked_users = chunk(obj=users, size=100)
+    chunked_users = batched(users, 100, strict=False)
 
     running_jobs = []
     failures = []
@@ -23,7 +23,7 @@ def zendesk_user_sync_op(
             context.log.warning("Jobs queue full...")
         else:
             try:
-                users_chunk: list[dict] = next(chunked_users)
+                users_chunk: tuple[dict, ...] = next(chunked_users)
 
                 payload = [
                     {

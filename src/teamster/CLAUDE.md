@@ -37,8 +37,7 @@ defined, causing unresolved name errors.
 **kwargs forwarding**: When extracting a kwarg default before spreading
 `**kwargs`, always use `pop`, never `get` — `get` leaves the key in `kwargs`,
 causing `TypeError: got multiple values for keyword argument` if the caller
-passed it. `chunk()` from `core/utils/functions` returns `Iterator[list]`, not
-`list` — wrap in `list()` if `len()` or multiple passes are needed.
+passed it.
 
 **Docstrings**: Follow the
 [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings).
