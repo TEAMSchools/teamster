@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
-# trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
 from cube_validation import (
     cli,
     formula,
