@@ -225,6 +225,37 @@ a verdict for every member the row names and none of its dashboards fails;
 otherwise the sync removes it. It reports any verdict file that names a gid
 which is not a dashboard task.
 
+### Sheet coverage
+
+A dashboard built measure-first covers 1 sheet per measure. Other sheets of the
+same dashboard can differ in their own filters, gates and table calculations,
+and nothing compares them. So `validate` ends with a `== Sheets ==` section that
+lists the published sheets no comparison covers.
+
+A sheet is covered when any comparison of the dashboard names it, on or off, or
+a `not_compared` entry does. The entry is a top-level list in a validation file,
+`- {sheet: <name>, why: <reason>}`, for a published sheet that is deliberately
+not compared. Coverage counts across every validation file that shares the
+file's `asana_dashboard`.
+
+The output reads 1 of these:
+
+- `Sheets not covered: N`, then 1 sheet per line. Add a comparison or a
+  `not_compared` entry for each.
+- `Every published sheet is covered.`
+- `Stale not_compared entries: N`: an entry for a sheet that is gone or now has
+  a comparison. Fix each.
+- `Sheets not checked: <why>`: Tableau could not be read. The command does not
+  fail on it.
+
+`validate` saves what it found to `coverage.json` in the run's cache folder and
+writes it to each verdict file as `sheets` (`null` when not checked). Gaps are
+computed from today's files, so a new comparison clears its sheet without
+another Tableau check.
+
+The Asana `validated` tag waits for coverage. The sync withholds it while any of
+the dashboard's files has an uncovered sheet or was never checked.
+
 ### Writing a sheet query
 
 The sheet query must compute each cell the way Tableau does, table calculations

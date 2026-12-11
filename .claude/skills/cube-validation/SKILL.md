@@ -243,6 +243,12 @@ Ask the analyst which measures and which view.
   inputs are unchanged, and cannot see a sorting change with no version bump.
 - To add a comparison, `rebuild-sheet` it, then `validate --comparison <id>`:
   the others keep their results.
+- `validate` ends with `== Sheets ==`. For each sheet under
+  `Sheets not covered`, add a comparison for it, or a top-level `not_compared`
+  entry with its why (`- {sheet: <name>, why: <reason>}`). Fix each
+  `Stale not_compared entries` line: a sheet that is gone or now has a
+  comparison. `Sheets not checked: <why>` means Tableau was not read: fix the
+  cause and run `validate` again. The command never fails on it.
 - Run `compare` or `sort` alone only for a narrow job:
   `compare --comparison <id>` forces one comparison, `sort --trace` traces (step
   6), and `sort --comparison <id>` sorts and prints only those. `sort` writes
@@ -466,8 +472,8 @@ Closing:
   blockers close, so it can hold several owner reviews.
 - The validate issue closes when every wave issue is closed, or, with no waves,
   when every comparison passes or is settled: every question has a decision,
-  every fix has its issue, PR or Asana task, and nothing is left with the
-  analyst.
+  every fix has its issue, PR or Asana task, nothing is left with the analyst,
+  and no sheet is left uncovered.
 
 ### Step 10: Describe
 

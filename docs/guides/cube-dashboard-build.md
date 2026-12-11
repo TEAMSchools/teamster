@@ -147,6 +147,9 @@ unpublished dashboards get 1 line, as out of scope. Each sheet gets 1 row:
 The validation file follows the [naming rule](cube-validation.md#who-does-what):
 1 file per Cube view the dashboard reads.
 
+Every sheet on the map ends as a comparison or a `not_compared` entry, and
+`validate` checks it (see [Sheet coverage](cube-validation.md#sheet-coverage)).
+
 What you decide: each `needs a decision` row.
 
 What it leaves: a table that goes into the hub body. Close-out keeps it current.

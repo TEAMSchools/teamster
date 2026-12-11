@@ -163,7 +163,9 @@ in the hub draft (_Plan_ step 4).
    - `blocked by #<work issue>`: before _Plan_ opens the work issues, name the
      missing piece; the plan swaps in the issue number.
    - `needs a decision`: the question, for the analyst or domain owner.
-3. _Close-out_ keeps the map current as work issues land.
+3. Every sheet on the map ends as a comparison or a `not_compared` entry in a
+   validation file; `validate` checks it.
+4. _Close-out_ keeps the map current as work issues land.
 
 ## No duplicates
 
