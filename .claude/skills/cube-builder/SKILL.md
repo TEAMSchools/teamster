@@ -27,6 +27,16 @@ The commands live in `scripts/cube_validation/`. `members`, `rebuild-sheet` and
 holds the package. Keep the builder's working files in
 `~/.cache/cube-validation/<slug>/`, never in git.
 
+## Who owns what
+
+- `cube-builder` (this skill) owns kickoff through plan approval, each PR's
+  build check before it merges, the same comparison against production after it
+  merges, _Sweep_ and _Close-out_.
+- `cube-validation` owns whole-sheet validation by wave: explain, decide, owner
+  review.
+- The table under "2 checks: build check and validation" in
+  `docs/guides/cube-dashboard-build.md` tells the 2 checks apart.
+
 ## Rules
 
 - Claude posts and edits only what the analyst approved: the hub, validate, work
@@ -264,6 +274,9 @@ _Build_ step 4.
 
    Then ask for the `asana_sync.py --apply` run in _Sweep_ step 4.
 
+7. Once the plan is approved and the wave issues are open, start wave 1 with the
+   `cube-validation` runbook, before any build.
+
 ## Build
 
 Build shallowest tier first, one PR type at a time. A planned PR's body says
@@ -326,8 +339,8 @@ is the `scripts/cube_validation` of that branch's checkout.
    `Cube:` and `Fact:` lines `compare` printed.
 8. After the PR merges and production has built it (the dbt production build, or
    the Cube Cloud deploy), run the same comparison against production:
-   `compare --comparison <id>` against production Cube, without
-   `--fact-dataset`, then `sort`. Commit the updated
+   `validate <file> --local-main` against production Cube, without
+   `--fact-dataset`. Commit the updated
    `src/cube/validation/verdicts/<key>.json` on the dashboard's validation
    branch and update the PR description. That run writes verdicts for the
    piece's members right away; the waves in _Finish_ still validate whole
@@ -394,9 +407,9 @@ runs _Close-out_.
    this step again once the validation work has merged to `main`: the sync reads
    the committed verdicts from `origin/main` and tags each row `validated` or
    removes the tag (`cube-validation` runbook step 6 says how verdicts are
-   written). A PR's verdicts come from _Build_ step 8's production `compare` and
-   `sort` after it merges, never from the local check before it. A shared row
-   stays untagged while any of its dashboards' comparisons on it fail
+   written). A PR's verdicts come from _Build_ step 8's production `validate`
+   after it merges, never from the local check before it. A shared row stays
+   untagged while any of its dashboards' comparisons on it fail
    (`want_validated` in `scripts/asana_sync.py`).
 3. Propose completing each work issue task whose GitHub issue is closed and
    whose rows are all done; complete it after approval. The dashboard is

@@ -54,7 +54,7 @@ under 10 reads `<10`.
 | 4. Plan                        | Sorts the missing pieces into tiers, adopts open issues and PRs, splits the rest into work issues, and groups the sheets into waves     | The whole plan: tiers, work issues with owners and due dates, waves, Asana rows | Work issues under the hub, wave issues under the validate issue, the hub body, and rows under work issue tasks      |
 | 5. Build                       | Opens 1 PR per work issue, dbt before Cube, checks each piece against a local Cube, and checks it again in production after it merges   | Each PR before it opens                                                         | PRs that close their work issues, and comparisons and verdicts on the dashboard's validation branch                 |
 | 6. Sweep                       | Lists every issue and PR tied to the hub and validate issues, and proposes a parent for each Asana task that has none                   | The placements and blocked-by links                                             | Asana parents and blocked-by links                                                                                  |
-| 7. Validate a wave             | Runs a production `compare` and `sort`, explains each difference with you, drafts decisions, and drafts the owner review                | Each explanation, each batch of decisions, and the owner review draft           | Explanations and decisions in the validation file, and an owner review issue under the wave (or the validate issue) |
+| 7. Validate a wave             | Runs `validate` against production, explains each difference with you, drafts decisions, and drafts the owner review                    | Each explanation, each batch of decisions, and the owner review draft           | Explanations and decisions in the validation file, and an owner review issue under the wave (or the validate issue) |
 | 8. Verdicts and the Asana sync | Commits the verdicts with the decisions, and refreshes the member list from production Cube                                             | You merge the validation work, then preview and apply the sync                  | Rows ticked done and tagged `validated` in Asana                                                                    |
 | 9. Close-out and finish        | Proposes completing finished tasks, updates the sheet map, reports wave 2 groups ready to run, and records the result                   | Each completion, and the final result on the dashboard task                     | Completed Asana tasks, an updated hub, and a closed validate issue                                                  |
 
@@ -67,7 +67,7 @@ read a build check as validation.
 | --------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | When                  | Before the PR merges                                                                | After the PR merges, for that piece; and per wave, for whole sheets                      |
 | The question          | Is this change right?                                                               | Does production match the dashboard?                                                     |
-| What runs             | A rebuild check and `compare` of the piece, against a dev dbt build or a local Cube | `compare` and `sort` against the production marts and production Cube                    |
+| What runs             | A rebuild check and `compare` of the piece, against a dev dbt build or a local Cube | `validate` against the production marts and production Cube                              |
 | Where the result goes | The PR description, as the `Cube:` and `Fact:` lines                                | Committed verdicts, which become the `validated` tag and the "Ready and validated" shade |
 | Verdicts              | Never: a dev build or a local Cube never writes verdicts                            | Yes                                                                                      |
 
@@ -234,8 +234,8 @@ For each PR, Claude:
 Those steps are the build check, and they never write verdicts. After the PR
 merges and production has built it, Claude validates the piece:
 
-1. It runs the same comparison against the production marts and production Cube,
-   then `sort`.
+1. It runs `validate` for the same comparison against the production marts and
+   production Cube.
 2. It commits the updated verdict file on the dashboard's validation branch.
 3. It updates the PR description with the production result.
 
@@ -297,7 +297,7 @@ Claude runs [the validator's steps](cube-validation.md#the-steps) with you:
 
 1. It finds each sheet's field, reads the sheet, writes the comparison and
    rebuilds the sheet.
-2. It runs `compare` and `sort` against production.
+2. It runs `validate` against production.
 3. It explains each difference with you, 1 cluster of rows at a time. It stops
    to ask you after 2 failed guesses or about $0.50 spent on 1 cluster. It shows
    you each explanation and waits for your OK.
@@ -338,7 +338,7 @@ comparison ids and decision calls, never rows.
 - Only a production run writes the file. A dev build or a local Cube does not
   change it.
 - A production `compare` marks the file out of date until the next `sort`, and
-  an out-of-date file fails every member. Claude runs `sort` after every
+  an out-of-date file fails every member. `validate` runs the `sort` after its
   `compare`.
 - The validation file needs an `asana_dashboard: <gid>` key, the dashboard
   task's gid. The sync tags rows only from files that have it.
@@ -523,8 +523,8 @@ Cube other than production. Ask Claude to run `members` again.
   existing validation file_ in the
   [`cube-validation` skill](https://github.com/TEAMSchools/teamster/blob/main/.claude/skills/cube-validation/SKILL.md).
   Run `compare` again before `explain` or `sort`.
-- A run saved before verdict files existed: run a fresh production `compare` and
-  `sort` before any verdicts can be written.
+- A run saved before verdict files existed: run a fresh production `validate`
+  before any verdicts can be written.
 - Rows on older tasks: the inventory reads rows at any depth, including rows on
   table tasks and under earlier build tasks. At plan approval each row moves
   under its work issue task and keeps its tag, its `Use:` and `Used by:` lines

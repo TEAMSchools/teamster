@@ -1023,7 +1023,7 @@ def _reapply_written(
 
     The decisions are already written, so a missing or older saved run is not
     a refusal here: the file prints as "not re-applied" and the analyst runs
-    `compare` for that view instead.
+    `validate` for that view instead.
     """
     refused = False
     for path in paths:
