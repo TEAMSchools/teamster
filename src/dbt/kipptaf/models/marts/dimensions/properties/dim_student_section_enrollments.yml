@@ -166,7 +166,8 @@ models:
           and lead_teacher_staff_key.
         config:
           meta:
-            source_model: int_students__ccr_schedule
+            source_model: int_students__course_enrollments
+            source_column: rn_ccr_schedule
             contains_pii: true
       - name: ccr_section_source
         data_type: string
@@ -176,8 +177,8 @@ models:
           a CCR course. Null on rows where is_ccr_roster_section is FALSE.
         config:
           meta:
-            source_model: int_students__ccr_schedule
-            source_column: ccr_course_source
+            source_model: int_students__course_enrollments
+            source_column: ccr_schedule_source
             contains_pii: true
 
       - name: is_current_section_enrollment

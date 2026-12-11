@@ -24,6 +24,8 @@ with
             cc.cc_course_number,
             cc.teachernumber,
             cc.is_homeroom,
+            cc.ccr_schedule_source,
+            cc.rn_ccr_schedule,
 
             enr._dbt_source_project as enr_source_project,
             enr.student_number as enr_student_number,
@@ -86,7 +88,6 @@ with
     section_enrollments as (
         select
             _dbt_source_project,
-            cc_dcid,
             cc_academic_year as academic_year,
             cc_dateenrolled as entry_date,
             last_enrolled_date,
@@ -97,6 +98,8 @@ with
             teachernumber,
             enr_source_project,
             enr_student_number,
+            ccr_schedule_source,
+            rn_ccr_schedule,
 
             {{ dbt_utils.generate_surrogate_key(["cc_dcid", "_dbt_source_project"]) }}
             as student_section_enrollment_key,
@@ -135,7 +138,6 @@ with
             se.student_section_enrollment_key,
             se.course_section_key,
             se.student_enrollment_key,
-            ccr.ccr_course_source as ccr_section_source,
 
             if(
                 sr.employee_number is not null,
@@ -143,7 +145,11 @@ with
                 cast(null as string)
             ) as lead_teacher_staff_key,
 
-            ccr.cc_dcid is not null as is_ccr_roster_section,
+            if(
+                se.rn_ccr_schedule = 1, se.ccr_schedule_source, null
+            ) as ccr_section_source,
+
+            coalesce(se.rn_ccr_schedule = 1, false) as is_ccr_roster_section,
 
             row_number() over (
                 partition by
@@ -190,11 +196,6 @@ with
         left join
             {{ ref("int_people__staff_roster") }} as sr
             on se.teachernumber = sr.powerschool_teacher_number
-        left join
-            {{ ref("int_students__ccr_schedule") }} as ccr
-            on se.cc_dcid = ccr.cc_dcid
-            and se._dbt_source_project = ccr._dbt_source_project
-            and se.academic_year = ccr.academic_year
     )
 
 select
