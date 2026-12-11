@@ -342,6 +342,30 @@ with
         from iready_domain_scores
     ),
 
+    dibels_pm_scores as (
+        select
+            _dbt_source_project,
+            student_number,
+            academic_year,
+            administration_period,
+            test_date,
+            scale_score,
+            is_mastery,
+            response_type,
+            response_type_code,
+            response_type_description,
+            is_aimline_met,
+            aimline_score_goal,
+            is_padded_benchmark_met,
+            is_next_benchmark_met,
+            is_two_rounds_below_aimline,
+            aimline_round_category,
+            is_round_complete,
+            illuminate_subject_area,
+        from {{ ref("int_assessments__benchmark_scores") }}
+        where score_source = 'dibels_pm'
+    ),
+
     -- Reporting quarters. A score's quarter comes from the date it was
     -- administered or taken, NOT from its section enrollment: a section spans
     -- several quarters, so "the quarter for a section enrollment" is not well
@@ -426,6 +450,14 @@ select
 
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+
+    cast(null as bool) as is_aimline_met,
+    cast(null as numeric) as aimline_score_goal,
+    cast(null as bool) as is_padded_benchmark_met,
+    cast(null as bool) as is_next_benchmark_met,
+    cast(null as bool) as is_two_rounds_below_aimline,
+    cast(null as string) as aimline_round_category,
+    cast(null as bool) as is_round_complete,
 
     sr.resolution_type as enrollment_resolution,
 from internal_assessments as ia
@@ -518,6 +550,14 @@ select
     cast(null as bool) as is_far_below,
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
+
+    cast(null as bool) as is_aimline_met,
+    cast(null as numeric) as aimline_score_goal,
+    cast(null as bool) as is_padded_benchmark_met,
+    cast(null as bool) as is_next_benchmark_met,
+    cast(null as bool) as is_two_rounds_below_aimline,
+    cast(null as string) as aimline_round_category,
+    cast(null as bool) as is_round_complete,
 
     sr.resolution_type as enrollment_resolution,
 from state_union as su
@@ -615,6 +655,14 @@ select
     va.proficiency_level_change_since_first_period,
     va.proficiency_level_change_since_second_period,
 
+    cast(null as bool) as is_aimline_met,
+    cast(null as numeric) as aimline_score_goal,
+    cast(null as bool) as is_padded_benchmark_met,
+    cast(null as bool) as is_next_benchmark_met,
+    cast(null as bool) as is_two_rounds_below_aimline,
+    cast(null as string) as aimline_round_category,
+    cast(null as bool) as is_round_complete,
+
     sr.resolution_type as enrollment_resolution,
 from vendor_all as va
 -- the resolver keys vendor scores on illuminate_subject (the crosswalk's
@@ -634,3 +682,98 @@ left join
     on sr.powerschool_school_id = rt.school_id
     and sr.region = rt.region
     and va.test_date between rt.`start_date` and rt.end_date
+
+union all
+
+/* DIBELS progress monitoring */
+select
+    {{
+        dbt_utils.generate_surrogate_key(
+            [
+                "'dibels_pm'",
+                "pm._dbt_source_project",
+                "pm.student_number",
+                "pm.academic_year",
+                "pm.administration_period",
+                "pm.response_type",
+                "pm.response_type_code",
+                "pm.test_date",
+            ]
+        )
+    }} as assessment_score_key,
+
+    {{
+        assessment_administration_key(
+            "'dibels'",
+            "'Composite'",
+            "null",
+            "pm.academic_year",
+            "pm._dbt_source_project",
+            "pm.administration_period",
+            "null",
+            "'Progress Monitoring'",
+        )
+    }} as assessment_administration_key,
+
+    {{
+        term_key(
+            "rt.type",
+            "rt.code",
+            "rt.name",
+            "rt.start_date",
+            "rt.region",
+            "rt.school_id",
+            "rt.grade_band",
+            nullable="rt.code",
+        )
+    }} as term_key,
+
+    sr.student_section_enrollment_key,
+
+    pm.test_date as test_date_key,
+    pm.test_date as assessment_date_key,
+
+    pm.scale_score,
+
+    cast(null as numeric) as percent_correct,
+    cast(null as numeric) as national_percentile,
+    cast(null as string) as proficiency_level,
+
+    pm.is_mastery,
+    pm.response_type,
+    pm.response_type_code,
+    pm.response_type_description,
+
+    cast(null as string) as response_type_root_description,
+    cast(null as bool) as is_replacement,
+    cast(null as numeric) as performance_band_label_number,
+    cast(null as string) as mastery_level,
+    cast(null as bool) as is_far_below,
+    cast(null as int64) as proficiency_level_change_since_first_period,
+    cast(null as int64) as proficiency_level_change_since_second_period,
+
+    pm.is_aimline_met,
+    pm.aimline_score_goal,
+    pm.is_padded_benchmark_met,
+    pm.is_next_benchmark_met,
+    pm.is_two_rounds_below_aimline,
+    pm.aimline_round_category,
+    pm.is_round_complete,
+
+    sr.resolution_type as enrollment_resolution,
+from dibels_pm_scores as pm
+-- INNER scopes the fact to PM scores with a resolved section, as for every
+-- vendor score.
+inner join
+    {{ ref("int_assessments__resolved_section_enrollments") }} as sr
+    on pm.student_number = sr.student_number
+    and pm.academic_year = sr.academic_year
+    and pm.administration_period = sr.administration_period
+    and pm.illuminate_subject_area = sr.subject_area
+    and pm._dbt_source_project = sr._dbt_source_project
+    and sr.source_type = 'dibels_pm'
+left join
+    reporting_terms as rt
+    on sr.powerschool_school_id = rt.school_id
+    and sr.region = rt.region
+    and pm.test_date between rt.`start_date` and rt.end_date

@@ -502,6 +502,21 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: rn_measure_name_code
+        description:
+          1 for one row per student, round, method and measure code, a sat row
+          when the student sat any standard of the code. Filter on 1 to read the
+          code's verdict once.
+        config:
+          meta:
+            contains_pii: false
+      - name: rn_round
+        description:
+          1 for one row per student, round and method, a sat row when the
+          student sat any measure. Filter on 1 to read the round's verdict once.
+        config:
+          meta:
+            contains_pii: false
 unit_tests:
   - name: int_assessments__dibels_pm_expected__aimline_partial_round_scores_sat_measures
     description: >-
@@ -513,7 +528,8 @@ unit_tests:
     model: int_assessments__dibels_pm_expected
     given:
       # the Internal method's inputs match nothing, so only Aimline rows return
-      - input: ref("stg_google_sheets__dibels_pm_goals")
+      - &given_pm_goals
+        input: ref("stg_google_sheets__dibels_pm_goals")
         format: sql
         rows: |
           select
@@ -537,11 +553,13 @@ unit_tests:
               cast(null as bool) as pm_goal_include,
           from unnest([1])
           where false
-      - input: ref("int_google_sheets__dibels_expected_assessments")
+      - &given_expected_assessments
+        input: ref("int_google_sheets__dibels_expected_assessments")
         rows:
           - academic_year: 1999
       # sql format: assessment_include is new, so the deferred relation lacks it
-      - input: ref("int_google_sheets__dibels_pm_expectations")
+      - &given_pm_expectations
+        input: ref("int_google_sheets__dibels_pm_expectations")
         format: sql
         rows: |
           select
@@ -568,7 +586,8 @@ unit_tests:
               cast(null as float64) as benchmark_goal,
           from unnest([1])
           where false
-      - input: ref("int_students__course_enrollments")
+      - &given_course_enrollments
+        input: ref("int_students__course_enrollments")
         rows:
           - cc_academic_year: 1999
       - input: ref("int_students__student_enrollments")
@@ -733,3 +752,252 @@ unit_tests:
           aimline_category: Below Aimline
           measure_name_code_aimline_benchmark_status: Below Aimline
           aimline_round_category: Below Aimline
+
+  - name: int_assessments__dibels_pm_expected__rank_prefers_sat_row
+    description: >-
+      The code and round ranks put a sat row first. 1001 sat both ORF standards
+      but not Maze, whose name sorts first, so Maze ranks last in the round.
+    model: int_assessments__dibels_pm_expected
+    given:
+      - *given_pm_goals
+      - *given_expected_assessments
+      - *given_pm_expectations
+      - *given_course_enrollments
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - *enrollment
+      - input: ref("int_assessments__dibels_benchmark_student_summary")
+        rows:
+          - *summary
+      - input: ref("int_google_sheets__dibels__expected_assessments_by_levels")
+        rows:
+          - <<: *expected
+            expected_measure_name_code: ORF
+          - <<: *expected
+            expected_measure_standard: Reading Accuracy (ORF-Accu)
+            expected_measure_name_code: ORF
+            benchmark_goal: 95
+          - <<: *expected
+            expected_measure_standard: Maze
+            expected_measure_name_code: Comprehension
+            benchmark_goal: 10
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows:
+          - <<: *score
+            client_date: 2026-10-20
+          - <<: *score
+            measure_standard: Reading Accuracy (ORF-Accu)
+            measure_standard_score: 96
+            met_measure_standard_goal: 1
+            client_date: 2026-10-20
+      - input: ref("int_students__dibels_participation_roster")
+        rows:
+          - *roster
+    expect:
+      rows:
+        - expected_measure_standard: Reading Accuracy (ORF-Accu)
+          rn_measure_name_code: 1
+          rn_round: 1
+        - expected_measure_standard: Reading Fluency (ORF)
+          rn_measure_name_code: 2
+          rn_round: 2
+        - expected_measure_standard: Maze
+          rn_measure_name_code: 1
+          rn_round: 3
+
+  - name: int_assessments__dibels_pm_expected__mixed_round_criteria_no_verdict
+    description: >-
+      A round whose sheet rows disagree on the criteria gets no round verdict,
+      rather than one that depends on the row. 1003 finished the round, met ORF
+      and missed Maze; the ORF rows say AND and the Maze row says OR, which
+      would read not met on the ORF rows and met on the Maze row.
+    model: int_assessments__dibels_pm_expected
+    given:
+      - *given_pm_goals
+      - *given_expected_assessments
+      - *given_pm_expectations
+      - *given_course_enrollments
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - { <<: *enrollment, student_number: 1003 }
+      - input: ref("int_assessments__dibels_benchmark_student_summary")
+        rows:
+          - { <<: *summary, student_number: 1003 }
+      - input: ref("int_google_sheets__dibels__expected_assessments_by_levels")
+        rows:
+          - *expected
+          - <<: *expected
+            expected_measure_standard: Reading Accuracy (ORF-Accu)
+            benchmark_goal: 95
+          - <<: *expected
+            expected_measure_standard: Maze
+            benchmark_goal: 10
+            pm_goal_criteria: null
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows:
+          - <<: *score
+            student_number: 1003
+            measure_standard_score: 75
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1003
+            measure_standard: Reading Accuracy (ORF-Accu)
+            measure_standard_score: 96
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1003
+            measure_standard: Maze
+            measure_name_code: Comprehension
+            measure_standard_score: 5
+            met_measure_standard_goal: 0
+      - input: ref("int_students__dibels_participation_roster")
+        rows:
+          - <<: *roster
+            student_number: 1003
+            completed_test_round: true
+            completed_test_round_int: 1
+            round_test_status: Fully Tested
+    expect:
+      rows:
+        - expected_measure_standard: Reading Fluency (ORF)
+          met_pm_round_criteria: null
+          met_pm_round_overall_criteria: 0
+        - expected_measure_standard: Reading Accuracy (ORF-Accu)
+          met_pm_round_criteria: null
+          met_pm_round_overall_criteria: 0
+        - expected_measure_standard: Maze
+          met_pm_round_criteria: null
+          met_pm_round_overall_criteria: 0
+
+  - name: int_assessments__dibels_pm_expected__internal_mixed_round_criteria_no_verdict
+    description: >-
+      The Internal method also gives no round verdict when the round's goal rows
+      disagree on the criteria. 1003 met ORF and missed Maze; the ORF row says
+      AND and the Maze row is blank, which would read not met on the ORF row and
+      met on the Maze row.
+    model: int_assessments__dibels_pm_expected
+    given:
+      - input: ref("stg_google_sheets__dibels_pm_goals")
+        format: sql
+        rows: |
+          select
+              2026 as academic_year,
+              'Newark' as region,
+              'BOY->MOY' as admin_season,
+              '3' as assessment_grade,
+              3 as assessment_grade_int,
+              m.measure_standard,
+              2 as round_number,
+              cast(null as int64) as starting_words,
+              cast(null as int64) as pm_round_days,
+              cast(null as int64) as pm_days,
+              cast(m.goal as float64) as benchmark_goal,
+              cast(m.goal as float64) as benchmark_goal_padded,
+              cast(null as int64) as required_growth_words,
+              cast(null as float64) as daily_growth_rate,
+              cast(null as int64) as round_growth_words_goal,
+              cast(m.goal as float64) as cumulative_growth_words,
+              m.criteria as pm_goal_criteria,
+              cast(null as bool) as pm_goal_include,
+          from
+              unnest(
+                  [
+                      struct(
+                          'Reading Fluency (ORF)' as measure_standard,
+                          70 as goal,
+                          'AND' as criteria
+                      ),
+                      struct('Maze', 10, cast(null as string))
+                  ]
+              ) as m
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        rows:
+          - &internal_expected
+            academic_year: 2026
+            region: Newark
+            grade: 3
+            admin_season: BOY->MOY
+            round_number: 2
+            expected_measure_standard: Reading Fluency (ORF)
+            assessment_include: null
+            pm_goal_include: null
+          - { <<: *internal_expected, expected_measure_standard: Maze }
+      - input: ref("int_google_sheets__dibels_pm_expectations")
+        format: sql
+        rows: |
+          select
+              2026 as academic_year,
+              'Newark' as region,
+              3 as grade,
+              'BOY->MOY' as admin_season,
+              'PM2' as code,
+              2 as round_number,
+              cast(null as int64) as min_pm_round,
+              cast(null as int64) as max_pm_round,
+              cast(null as string) as month_round,
+              date '2026-10-19' as start_date,
+              date '2026-10-26' as end_date,
+              cast(null as int64) as pm_round_days,
+              cast(null as int64) as pm_days,
+              cast(null as boolean) as assessment_include,
+              cast(null as boolean) as pm_goal_include,
+              cast(null as string) as pm_goal_criteria,
+              m.code as expected_measure_name_code,
+              m.code as expected_measure_name,
+              m.standard as expected_measure_standard,
+              cast(null as string) as benchmark_season,
+              cast(null as float64) as benchmark_goal,
+          from
+              unnest(
+                  [
+                      struct(
+                          'ORF' as code, 'Reading Fluency (ORF)' as standard
+                      ),
+                      struct('Comprehension', 'Maze')
+                  ]
+              ) as m
+      - *given_course_enrollments
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - { <<: *enrollment, student_number: 1003 }
+      - input: ref("int_assessments__dibels_benchmark_student_summary")
+        rows:
+          - { <<: *summary, academic_year: 1999 }
+      - input: ref("int_google_sheets__dibels__expected_assessments_by_levels")
+        rows:
+          - { <<: *expected, academic_year: 1999 }
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows:
+          - <<: *score
+            student_number: 1003
+            is_internal_gate_probe: true
+            measure_standard_score: 75
+          - <<: *score
+            student_number: 1003
+            is_internal_gate_probe: true
+            measure_standard: Maze
+            measure_name_code: Comprehension
+            measure_standard_score: 5
+          # the probe-eligible Benchmark composite the Internal method needs
+          - <<: *score
+            student_number: 1003
+            assessment_type: Benchmark
+            model_type: Benchmark
+            measure_standard: Composite
+            measure_name_code: Composite
+            matching_season: BOY->MOY
+            overall_probe_eligible: "Yes"
+      - input: ref("int_students__dibels_participation_roster")
+        rows:
+          - <<: *roster
+            model_type: Internal
+            student_number: 1003
+            completed_test_round: true
+            completed_test_round_int: 1
+            round_test_status: Fully Tested
+    expect:
+      rows:
+        - expected_measure_standard: Reading Fluency (ORF)
+          met_pm_round_criteria: null
+        - expected_measure_standard: Maze
+          met_pm_round_criteria: null

@@ -23,6 +23,7 @@ anyone trusts it.
 - Comparing two builds: one roster row can flip, and one query cannot hold both
 - The expectation bridges against the dashboard: a QA baseline
 - PM rows on the expectation bridge: a baseline
+- PM scores in the fact against the dashboard: a baseline
 - A view built with its upstream unselected reads prod
 
 ## Explain a gap before reporting it
@@ -697,6 +698,29 @@ To reproduce a PM bridge key: the administration key takes `'dibels'`,
 (`BOY->MOY: R2`), null id and `'Progress Monitoring'`; the expectation key adds
 the section key before it and `response_type_code` (the measure, or null for the
 round row) after it.
+
+## PM scores in the fact against the dashboard: a baseline
+
+Measured on a dev build of `fct_assessment_scores_enrollment_scoped`,
+2026-12-11, AY2026, against prod `rpt_tableau__dibels_dashboard`. Rerun it after
+any change to the PM branch of `int_assessments__benchmark_scores`, the fact's
+PM branch or the resolver.
+
+- Grain: the fact's `standard` rows against the dashboard's distinct student and
+  `expected_measure_standard` rows with a `client_date`, per region and round.
+  All 13 region-rounds match exactly.
+- Internal: `is_mastery` not null equals the dashboard's Internal rows;
+  `is_mastery` true equals `met_measure_standard_goal = 1`.
+- Aimline: `is_aimline_met` not null equals the dashboard's Aimline rows with a
+  non-null `met_measure_standard_goal` (22,135), and true equals
+  `met_measure_standard_goal = 1` (11,726).
+- Wrong check: the aimline status columns
+  (`measure_name_code_aimline_benchmark_status`) are at the measure code level,
+  not the measure standard. Comparing `is_aimline_met` against them gives a
+  false gap in every cell.
+- Non-PM rows: no value changed on any shared key against prod. Dev-only keys
+  were all in administrations prod already holds, from upstream data newer than
+  prod's last fact build.
 
 ## A view built with its upstream unselected reads prod
 

@@ -13,14 +13,15 @@ views:
       Assessments rows and percent_correct is null for every other source.
       response_type splits scores into overall, standard and group rows:
       standard covers Illuminate, Focus Assessments and DIBELS, and group covers
-      Illuminate and i-Ready. There is no growth measure. The Date members
-      resolve for every source but read different dates: the administration date
-      for Illuminate, Focus Assessments and college, the test date for state
-      tests and vendor diagnostics, so a cross-source date cut mixes the two.
-      Filter assessment_date, not date_day, for a single date or a date range:
-      it reads only the matching months of the fact, while date_day reads every
-      month. Use academic_year_label for school-year filters. Contains direct
-      student identifiers; see access_policy for PII gating.
+      Illuminate, i-Ready and DIBELS Progress Monitoring. There is no growth
+      measure. The Date members resolve for every source but read different
+      dates: the administration date for Illuminate, Focus Assessments and
+      college, the test date for state tests and vendor diagnostics, so a
+      cross-source date cut mixes the two. Filter assessment_date, not date_day,
+      for a single date or a date range: it reads only the matching months of
+      the fact, while date_day reads every month. Use academic_year_label for
+      school-year filters. Contains direct student identifiers; see
+      access_policy for PII gating.
 
     cubes:
       - join_path: student_assessment_scores
@@ -277,7 +278,9 @@ views:
         say which you kept. A missing current-year state result is a release
         lag, not a defect. Query this view, not upstream i-Ready tables, which
         carry re-pull duplicates. A CCSS code's own grade can differ from
-        grade_level_tested; that is spiral review, not an error.
+        grade_level_tested; that is spiral review, not an error. DIBELS holds
+        Benchmark and Progress Monitoring rows, which measure different things;
+        filter or group DIBELS questions by test_type.
       folders:
         - name: Assessment
           members:

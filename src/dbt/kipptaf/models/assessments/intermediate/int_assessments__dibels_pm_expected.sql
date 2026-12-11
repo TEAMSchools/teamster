@@ -135,6 +135,14 @@ with
                 partition by academic_year, admin_season, round_number, student_number
             ) as round_bm_min_met,
 
+            min(coalesce(pm_goal_criteria, 'OR')) over (
+                partition by academic_year, admin_season, round_number, student_number
+            ) as round_criteria_min,
+
+            max(coalesce(pm_goal_criteria, 'OR')) over (
+                partition by academic_year, admin_season, round_number, student_number
+            ) as round_criteria_max,
+
         from met_measure_code_goal
     ),
 
@@ -142,9 +150,11 @@ with
         select
             *,
 
+            -- sheet rows that disagree on the round's criteria give no verdict
             case
-                pm_goal_criteria
-                when 'AND'
+                when round_criteria_min != round_criteria_max
+                then null
+                when pm_goal_criteria = 'AND'
                 then
                     min(met_measure_name_code_goal) over (
                         partition by
@@ -447,6 +457,14 @@ with
                 partition by academic_year, admin_season, round_number, student_number
             ) as round_bm_min_met,
 
+            min(coalesce(pm_goal_criteria, 'OR')) over (
+                partition by academic_year, admin_season, round_number, student_number
+            ) as round_criteria_min,
+
+            max(coalesce(pm_goal_criteria, 'OR')) over (
+                partition by academic_year, admin_season, round_number, student_number
+            ) as round_criteria_max,
+
         from code_goal
     ),
 
@@ -454,7 +472,10 @@ with
         select
             *,
 
+            -- sheet rows that disagree on the round's criteria give no verdict
             case
+                when round_criteria_min != round_criteria_max
+                then null
                 when pm_goal_criteria = 'AND' and round_min_met = 0
                 then 0
                 when pm_goal_criteria = 'AND' and n_round_unpublished > 0
@@ -1494,6 +1515,22 @@ select
         then 'Round Incomplete'
         else coalesce(t.scored_aimline_round_category, 'Not Tested')
     end as aimline_round_category,
+
+    row_number() over (
+        partition by
+            t.academic_year,
+            t.student_number,
+            t.expected_round_label,
+            t.model_type,
+            t.expected_measure_name_code
+        order by t.client_date is null, t.expected_measure_standard
+    ) as rn_measure_name_code,
+
+    row_number() over (
+        partition by
+            t.academic_year, t.student_number, t.expected_round_label, t.model_type
+        order by t.client_date is null, t.expected_measure_standard
+    ) as rn_round,
 from sittings as t
 left join
     {{ ref("int_students__course_enrollments") }} as c

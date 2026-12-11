@@ -349,6 +349,44 @@ data_tests:
             name: stg_google_sheets__dibels_bm_goals
 
   # TODO(#5558): runbook
+  - name: stg_google_sheets__dibels_pm_goals__round_criteria_disagree
+    description: >-
+      Lists region, grade and progress monitoring round groups on the DIBELS PM
+      Goals Google Sheet whose measure rows give different pm_goal_criteria
+      (AND, or blank for OR). The criteria decide whether a round is met, so
+      every measure row of a round must agree. Until it is fixed, the internal
+      method gives those rounds no round verdict. To fix, the sheet owner
+      (Teaching and Learning) sets one criteria on every measure row of the
+      listed round.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__dibels_pm_goals
+
+  # TODO(#5558): runbook
+  - name: stg_google_sheets__dibels__expected_assessments_by_levels__round_criteria_disagree
+    description: >-
+      Lists region, grade, round and composite level groups on the DIBELS
+      expected assessments by levels Google Sheet whose measure rows give
+      different pm_goal_criteria (AND, or blank for OR). The criteria decide
+      whether a round is met, so every measure row of a round must agree. Until
+      it is fixed, the aimline method gives those rounds no round verdict. To
+      fix, the sheet owner (Teaching and Learning) sets one criteria on every
+      measure row of the listed round.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__dibels__expected_assessments_by_levels
+
+  # TODO(#5558): runbook
   - name: stg_google_sheets__assessments__academic_goals__sheet_duplicates
     description: >-
       Lists keys that appear on more than one row of the academic goals Google

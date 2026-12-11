@@ -217,11 +217,14 @@ cubes:
           and Above Benchmark; STAR and FL, Level 3 and up; NJSLA, Met and
           Exceeded Expectations; NJGPA, Graduation Ready; Illuminate, set by
           each assessment's band set, so an Illuminate rate mixes different
-          bars; Focus Assessments, Level 3 and up in the assessment's band set.
-          Null where the source gives no verdict: Illuminate not_taken rows,
-          DIBELS Tested Out subtests, STAR rows with no level, Focus Assessments
-          tests with no band set, and a few Illuminate, Focus Assessments and
-          DIBELS rows with no band or level.
+          bars; Focus Assessments, Level 3 and up in the assessment's band set;
+          DIBELS progress monitoring, the Internal method's verdict for the
+          measure standard, measure code or round. Null where the source gives
+          no verdict: Illuminate not_taken rows, DIBELS Tested Out subtests,
+          STAR rows with no level, Focus Assessments tests with no band set, a
+          few Illuminate, Focus Assessments and DIBELS rows with no band or
+          level, and DIBELS progress monitoring rows the Internal method does
+          not cover.
         sql: is_mastery
         type: boolean
         public: true
@@ -264,12 +267,13 @@ cubes:
       - name: response_type
         description: >-
           Response-type breakdown. Never null; 4 values: overall (a subject,
-          course-level or composite score; every source), group (a strand or
-          domain rollup within a subject; Illuminate and i-Ready), standard (one
-          standard or measure; Illuminate, Focus Assessments and DIBELS) and
-          not_taken (an Illuminate assessment a student was assigned and never
-          sat, with no recorded response; Illuminate only). Not additive across
-          values.
+          course-level or composite score, or a DIBELS progress monitoring
+          round; every source), group (a strand or domain rollup within a
+          subject, or a DIBELS progress monitoring measure code; Illuminate,
+          i-Ready and DIBELS), standard (one standard or measure; Illuminate,
+          Focus Assessments and DIBELS) and not_taken (an Illuminate assessment
+          a student was assigned and never sat, with no recorded response;
+          Illuminate only). Not additive across values.
         sql: response_type
         type: string
         public: true
@@ -284,9 +288,10 @@ cubes:
           Breakdown identifier — the standard code on Illuminate and Focus
           Assessments standard rows (a Florida B.E.S.T. code on Focus
           Assessments, for example ELA.3.V.1.3), the domain on i-Ready group
-          rows, the measure on DIBELS standard rows. Null on Illuminate group
-          rows and on every overall and not_taken row. Some CCSS Math standards
-          carry 2 spellings (CCSS.Math.Content.8.EE.C.8.b and
+          rows, the measure on DIBELS standard rows, the measure code on DIBELS
+          progress monitoring group rows. Null on Illuminate group rows and on
+          every overall and not_taken row. Some CCSS Math standards carry 2
+          spellings (CCSS.Math.Content.8.EE.C.8.b and
           CCSS.Math.Content.8.EE.C.8b), and a small share of older rows have an
           empty code (an empty string, not null).
         sql: response_type_code
@@ -629,6 +634,19 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.response_type = 'overall'"
+        meta:
+          contains_pii: false
+
+      - name: _count_complete_overall_rows
+        description: >-
+          Overall score rows for a complete sitting: every overall row except a
+          DIBELS progress monitoring round the student did not finish.
+        type: count
+        public: false
+        filters:
+          - sql: >-
+              {CUBE}.response_type = 'overall' AND {CUBE}.is_round_complete IS
+              NOT FALSE
         meta:
           contains_pii: false
 
@@ -1232,6 +1250,10 @@ cubes:
           - student_assessments.bucket_subject
           - student_assessments.grade_level_tested
           - student_assessment_administrations.administration_period
+          # test_type splits DIBELS Benchmark from Progress Monitoring, which the
+          # view's guidance says to filter or group by; few rows beside
+          # administration_period, which nearly determines it.
+          - student_assessment_administrations.test_type
           - student_assessment_scores.response_type_code
           # response_type is determined by response_type_code above.
           # response_type_description is not: the code is null on the
