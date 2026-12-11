@@ -986,7 +986,7 @@ PHRASES.update(
         # The assessment view
         "student_assessment_scores_view": [
             "Enrollment-scoped",
-            "group covers Illuminate, i-Ready and DIBELS",
+            "covers Illuminate and i-Ready",
             "There is no growth measure",
             "calibration difference",
             "which sitting counts is an open decision",

@@ -105,7 +105,7 @@ with
 
             aggregated_measure_standard_level = 'At/Above' as is_proficient,
 
-            if(measure_standard = 'Composite', 'overall', 'group') as response_type,
+            if(measure_standard = 'Composite', 'overall', 'standard') as response_type,
 
             case
                 when measure_standard != 'Composite' then measure_standard

@@ -91,7 +91,7 @@ with
     ),
 
     -- iReady overall and DIBELS benchmark rows (Composite as overall, each
-    -- sub-measure as group). DIBELS is already unique at the (student, year,
+    -- measure as standard). DIBELS is already unique at the (student, year,
     -- period, date, measure_standard) grain, so no dedupe here. The unique test
     -- on assessment_score_key is what holds that.
     benchmark_scores as (
