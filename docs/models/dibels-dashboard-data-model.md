@@ -766,8 +766,8 @@ methods differ only in who and what is expected:
 
 A column only one method has is null on the other method's rows. The dashboard
 adds student attributes from the enrollment spine and the teacher of the section
-the resolver picks for the student and round. A PM mart can read the same model
-without reading an `rpt_`.
+the resolver picks for the student and round. The scores fact reads the same
+model through `int_assessments__benchmark_scores`, without reading an `rpt_`.
 
 It reads enrollment from `int_students__student_enrollments`, as the roster and
 the Benchmark intermediate do. The stint is picked from every enrollment stint,
@@ -812,7 +812,8 @@ day before a window opens is not expected to test in it.
   `int_reporting__promotional_status`, `rpt_deanslist__reading_levels`, and
   `int_assessments__score_anchors`. Most are safe from the one-row-per-method
   change only because they filter Benchmark or the composite; when touching one,
-  state its `model_type` scope.
+  state its `model_type` scope. `int_assessments__benchmark_scores` reads PM
+  probes too, with the gate under _PM scores in the marts_.
 - `int_assessments__dibels_benchmark_student_summary` is also read by
   `int_extracts__student_enrollments_subjects`.
 - `int_amplify__mclass__benchmark_student_summary` is also read by
@@ -934,12 +935,62 @@ measures in 1 round have 2 goals.
 Internal PM rows with `assessment_include` set on the PM expectations sheet are
 not expected, on the dashboard or in the marts, as the participation roster and
 the aimline method already treated them. Today that leaves out AY2024's internal
-rounds, which have no scores.
+rounds.
 
 In Cube, the participation measures on `student_assessment_expectations_view`
 count Benchmark windows only, and `student_assessment_goals_view` shows
-Benchmark goals only. PM scores arrive in the scores fact in a later change.
-Until then every PM row on the expectations view reads Not Tested.
+Benchmark goals only.
+
+### PM scores in the marts
+
+PM scores are rows in `fct_assessment_scores_enrollment_scoped`, under the PM
+round's administration. They come from a branch of
+`int_assessments__benchmark_scores` (`score_source` `dibels_pm`), which reads
+both PM chains: the probes from `int_assessments__dibels_all_assessments` and
+each method's verdicts from `int_assessments__dibels_pm_expected`. A round has 3
+kinds of row:
+
+| `response_type` | One row per                           | `response_type_code` |
+| --------------- | ------------------------------------- | -------------------- |
+| `standard`      | Probe: measure standard and test date | The measure standard |
+| `group`         | Measure code sat in the round         | The measure code     |
+| `overall`       | Round sat                             | Null                 |
+
+A probe with no aimline composite level is left out, because neither method
+counts it. A student with 2 same-day probes at 2 grades would otherwise get 2
+rows for 1 sitting.
+
+`is_mastery` is the internal method's verdict, at every level. It is null where
+the internal method does not expect the student, so `pct_proficient` on PM rows
+is the internal method's rate. The aimline method's verdicts are their own
+columns:
+
+| Column                        | Row        | Meaning                                                         |
+| ----------------------------- | ---------- | --------------------------------------------------------------- |
+| `is_aimline_met`              | All 3      | The aimline method's verdict at that level                      |
+| `aimline_score_goal`          | `standard` | The student's aimline value on the test date                    |
+| `is_padded_benchmark_met`     | `standard` | The score meets the padded benchmark (internal method)          |
+| `is_next_benchmark_met`       | `standard` | The score meets the next benchmark (aimline method)             |
+| `is_two_rounds_below_aimline` | `standard` | Below the aimline this round and in the previous expected round |
+| `aimline_round_category`      | `overall`  | T&L's reporting bucket for the round                            |
+
+`is_two_rounds_below_aimline` sits on `standard` rows because it is judged per
+measure standard. The data model owner decided this on 2026-12-11.
+
+The section comes from `int_assessments__resolved_section_enrollments`, as for
+the expectations, so a PM score lands only where the round was expected. A probe
+neither method expects is not in the fact; it stays in the intermediates and on
+the dashboard.
+
+Benchmark and PM rows share the DIBELS assessment, so a DIBELS rate in Cube
+mixes the two unless the query filters or groups by `test_type`. The scores
+view's guidance says so, and the proficiency rollup carries `test_type`. No view
+filter keeps PM rows out; the data model owner decided this on 2026-12-11.
+
+On `student_assessment_expectations_view`, a PM round row reads Tested when the
+student sat any measure of the round, and a PM measure row reads Tested when the
+student has a score for that measure. A PM measure row is never Round
+Incomplete.
 
 ### Progress monitoring goes into the same marts
 

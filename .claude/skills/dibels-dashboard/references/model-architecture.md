@@ -697,6 +697,15 @@ student's grade and cohort, and a gate there drops or keeps different rows than
 today's counts rest on. The gate reads the probe row's own eligibility columns,
 never the roster's `eligibility_key`, for the same reason.
 
+`int_assessments__benchmark_scores` reads PM probes too (its `dibels_pm_probes`
+CTE), for the scores fact's `standard` rows, with a different gate:
+`rn_highest = 1`, a round, and `overall_aimline_composite_level is not null`. It
+takes no method gate, because each method's verdict comes from a left join to
+`int_assessments__dibels_pm_expected`, which is null where the method does not
+expect the probe. The composite-level filter is what keeps a student's 2
+same-day probes at 2 grades from becoming 2 rows for 1 sitting; dropping it
+fails the fact's `unique` key test. It also drops probes neither method counts.
+
 Why not 1 row per method, as before: both methods judge the same probes, and a
 row per method meant every consumer had to filter `model_type` or count twice.
 That bug shipped 3 times on the aimline branch, all silent:
@@ -856,9 +865,18 @@ PM goal schools join the locations sheet on `school_short_name = abbreviation`,
 as the Benchmark goals do. 3 school numbers repeat on the locations sheet with a
 second, unabbreviated row, so a join on `powerschool_school_id` fans out.
 
+`fct_assessment_scores_enrollment_scoped`'s PM branch hashes the same
+administration key with `'Progress Monitoring'` literals, and its section comes
+from the resolver's `dibels_pm` rows. A change to the round label or the
+literals changes the fact, the bridge and the dim together.
+
 In Cube, the participation measures filter `test_type = 'Benchmark'` and the
 goals view filters it in its access policy. A new DIBELS measure on those cubes
-needs the same filter, or it counts PM rows.
+needs the same filter, or it counts PM rows. The scores view has no such filter:
+PM scores sit beside Benchmark scores, the view's `ai_context` tells callers to
+filter or group DIBELS by `test_type`, and `proficiency_rollup` carries
+`test_type`. That was the data model owner's call on 2026-12-11, not an
+oversight.
 
 ## The roster and the Benchmark intermediate read enrollment live, the dashboard spine reads it nightly
 
