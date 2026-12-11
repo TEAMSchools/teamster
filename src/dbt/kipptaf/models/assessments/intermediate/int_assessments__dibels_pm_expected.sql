@@ -1494,6 +1494,22 @@ select
         then 'Round Incomplete'
         else coalesce(t.scored_aimline_round_category, 'Not Tested')
     end as aimline_round_category,
+
+    row_number() over (
+        partition by
+            t.academic_year,
+            t.student_number,
+            t.expected_round_label,
+            t.model_type,
+            t.expected_measure_name_code
+        order by t.client_date is null, t.expected_measure_standard
+    ) as rn_measure_name_code,
+
+    row_number() over (
+        partition by
+            t.academic_year, t.student_number, t.expected_round_label, t.model_type
+        order by t.client_date is null, t.expected_measure_standard
+    ) as rn_round,
 from sittings as t
 left join
     {{ ref("int_students__course_enrollments") }} as c

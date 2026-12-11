@@ -502,6 +502,21 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: rn_measure_name_code
+        description:
+          1 for one row per student, round, method and measure code, a sat row
+          when the student sat any standard of the code. Filter on 1 to read the
+          code's verdict once.
+        config:
+          meta:
+            contains_pii: false
+      - name: rn_round
+        description:
+          1 for one row per student, round and method, a sat row when the
+          student sat any measure. Filter on 1 to read the round's verdict once.
+        config:
+          meta:
+            contains_pii: false
 unit_tests:
   - name: int_assessments__dibels_pm_expected__aimline_partial_round_scores_sat_measures
     description: >-
@@ -513,7 +528,8 @@ unit_tests:
     model: int_assessments__dibels_pm_expected
     given:
       # the Internal method's inputs match nothing, so only Aimline rows return
-      - input: ref("stg_google_sheets__dibels_pm_goals")
+      - &given_pm_goals
+        input: ref("stg_google_sheets__dibels_pm_goals")
         format: sql
         rows: |
           select
@@ -537,11 +553,13 @@ unit_tests:
               cast(null as bool) as pm_goal_include,
           from unnest([1])
           where false
-      - input: ref("int_google_sheets__dibels_expected_assessments")
+      - &given_expected_assessments
+        input: ref("int_google_sheets__dibels_expected_assessments")
         rows:
           - academic_year: 1999
       # sql format: assessment_include is new, so the deferred relation lacks it
-      - input: ref("int_google_sheets__dibels_pm_expectations")
+      - &given_pm_expectations
+        input: ref("int_google_sheets__dibels_pm_expectations")
         format: sql
         rows: |
           select
@@ -568,7 +586,8 @@ unit_tests:
               cast(null as float64) as benchmark_goal,
           from unnest([1])
           where false
-      - input: ref("int_students__course_enrollments")
+      - &given_course_enrollments
+        input: ref("int_students__course_enrollments")
         rows:
           - cc_academic_year: 1999
       - input: ref("int_students__student_enrollments")
@@ -733,3 +752,55 @@ unit_tests:
           aimline_category: Below Aimline
           measure_name_code_aimline_benchmark_status: Below Aimline
           aimline_round_category: Below Aimline
+
+  - name: int_assessments__dibels_pm_expected__rank_prefers_sat_row
+    description: >-
+      The code and round ranks put a sat row first. 1001 sat both ORF standards
+      but not Maze, whose name sorts first, so Maze ranks last in the round.
+    model: int_assessments__dibels_pm_expected
+    given:
+      - *given_pm_goals
+      - *given_expected_assessments
+      - *given_pm_expectations
+      - *given_course_enrollments
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - *enrollment
+      - input: ref("int_assessments__dibels_benchmark_student_summary")
+        rows:
+          - *summary
+      - input: ref("int_google_sheets__dibels__expected_assessments_by_levels")
+        rows:
+          - <<: *expected
+            expected_measure_name_code: ORF
+          - <<: *expected
+            expected_measure_standard: Reading Accuracy (ORF-Accu)
+            expected_measure_name_code: ORF
+            benchmark_goal: 95
+          - <<: *expected
+            expected_measure_standard: Maze
+            expected_measure_name_code: Comprehension
+            benchmark_goal: 10
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows:
+          - <<: *score
+            client_date: 2026-10-20
+          - <<: *score
+            measure_standard: Reading Accuracy (ORF-Accu)
+            measure_standard_score: 96
+            met_measure_standard_goal: 1
+            client_date: 2026-10-20
+      - input: ref("int_students__dibels_participation_roster")
+        rows:
+          - *roster
+    expect:
+      rows:
+        - expected_measure_standard: Reading Accuracy (ORF-Accu)
+          rn_measure_name_code: 1
+          rn_round: 1
+        - expected_measure_standard: Reading Fluency (ORF)
+          rn_measure_name_code: 2
+          rn_round: 2
+        - expected_measure_standard: Maze
+          rn_measure_name_code: 1
+          rn_round: 3
