@@ -13,13 +13,13 @@ models:
 
       One row per family, student, district and administration. The admin_
       columns are the 8 inputs of the assessment_administration_key macro in
-      order, the 8th always null, conformed so each family hashes the same
-      administration key the scores fact and the expectation bridges hash for
-      it. For every family the section is the one the resolved section
-      enrollments model picks, the same section the scores fact gives the
-      student's score, null when there is none. The school, grade, year and
-      subject columns come from the resolved section enrollments model for every
-      family, and are the inputs a goal lookup matches on.
+      order, conformed so each family hashes the same administration key the
+      scores fact and the expectation bridges hash for it. For every family the
+      section is the one the resolved section enrollments model picks, the same
+      section the scores fact gives the student's score, null when there is
+      none. The school, grade, year and subject columns come from the resolved
+      section enrollments model for every family, and are the inputs a goal
+      lookup matches on.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -34,6 +34,7 @@ models:
               - admin_source_project
               - admin_period
               - admin_source_assessment_id
+              - admin_test_type
           config:
             severity: error
     columns:
@@ -87,6 +88,10 @@ models:
         description: >-
           7th administration key input. The canonical assessment id for internal
           tests; null for DIBELS and state.
+      - name: admin_test_type
+        description: >-
+          8th administration key input. Benchmark for DIBELS; null for internal
+          and state.
       - name: section_enrollment_id
         description: >-
           Row id of the student's course enrollment for the expectation, in

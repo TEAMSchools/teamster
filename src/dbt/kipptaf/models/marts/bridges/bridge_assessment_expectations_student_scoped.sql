@@ -12,7 +12,7 @@ with
                     "u.admin_source_project",
                     "u.admin_period",
                     "u.admin_source_assessment_id",
-                    "null",
+                    "u.admin_test_type",
                 )
             }} as assessment_administration_key,
 

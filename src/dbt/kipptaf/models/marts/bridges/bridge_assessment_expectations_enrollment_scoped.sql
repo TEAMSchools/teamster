@@ -18,7 +18,7 @@ with
                     "admin_source_project",
                     "admin_period",
                     "admin_source_assessment_id",
-                    "null",
+                    "admin_test_type",
                 )
             }} as assessment_administration_key,
         from {{ ref("int_assessments__expected_tests_union") }}

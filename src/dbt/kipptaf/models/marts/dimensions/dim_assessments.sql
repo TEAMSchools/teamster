@@ -156,7 +156,7 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
-            cast(null as string) as test_type,
+            'Benchmark' as test_type,
         from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark' and measure_standard = 'Composite'
     ),

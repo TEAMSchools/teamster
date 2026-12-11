@@ -36,6 +36,8 @@ with
 
             'iready' as score_source,
             'iready' as source_system,
+
+            cast(null as string) as test_type,
         from {{ ref("int_assessments__iready_diagnostic_results") }}
 
         union all
@@ -76,6 +78,8 @@ with
 
             'star' as score_source,
             'renlearn' as source_system,
+
+            cast(null as string) as test_type,
         from {{ ref("stg_renlearn__star") }}
 
         union all
@@ -125,6 +129,7 @@ with
 
             'dibels' as score_source,
             'amplify' as source_system,
+            'Benchmark' as test_type,
         from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark'
     )
@@ -132,6 +137,7 @@ with
 select
     u.score_source,
     u.source_system,
+    u.test_type,
     u._dbt_source_project,
     u.student_number,
     u.academic_year,

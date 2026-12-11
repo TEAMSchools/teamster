@@ -41,6 +41,11 @@ models:
         description: >-
           Vendor key used to match the vendor subject crosswalk. iready for
           iReady, renlearn for STAR, and amplify for DIBELS.
+      - name: test_type
+        data_type: string
+        description: >-
+          Kind of administration the score belongs to. Benchmark for DIBELS
+          rows. Null for iReady and STAR.
       - name: _dbt_source_project
         data_type: string
         description: >-

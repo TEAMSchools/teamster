@@ -87,17 +87,18 @@ unit_tests:
             'kippnewark' as admin_source_project,
             cast(null as string) as admin_period,
             1 as admin_source_assessment_id,
+            cast(null as string) as admin_test_type,
             7001 as section_enrollment_id,
             'kippnewark' as section_enrollment_source_project,
             cast(null as string) as assessment_goal_key
           union all
           select
             'dibels', 'dibels', 'Composite', null, 2025, 'kippnewark', 'BOY',
-            null, null, null, null
+            null, 'Benchmark', null, null, null
           union all
           select
             'state', 'state_nj_njsla', 'ELA03', null, 2025, 'kippcamden',
-            'Spring', null, 7004, 'kippcamden', null
+            'Spring', null, null, 7004, 'kippcamden', null
     expect:
       rows:
         # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret

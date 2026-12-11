@@ -45,7 +45,7 @@ select
             "code_location",
             "administration_period",
             "null",
-            "null",
+            "'Benchmark'",
             nullable="code_location",
         )
     }} as assessment_administration_key,
