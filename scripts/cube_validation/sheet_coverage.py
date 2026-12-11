@@ -15,13 +15,16 @@ from __future__ import annotations
 import json
 import sys
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
+import tableauserverclient as TSC
 import yaml
 
-from . import tableau
+from . import pipeline, rebuild, tableau
 from .config import ConfigError, ViewConfig, load_view_config
 
 FILE = "coverage.json"
@@ -137,3 +140,74 @@ def load(cache_root: Path, key: str) -> Coverage | None:
         )
     except OSError, ValueError, KeyError, TypeError, AttributeError:
         return None
+
+
+def coverage_lines(cov: Coverage, configs: list[ViewConfig]) -> list[str]:
+    """The report: the uncovered sheets, then any stale `not_compared` entries."""
+    missing = gaps(cov, configs)
+    lines = (
+        [f"Sheets not covered: {len(missing)}", *(f"  {s}" for s in missing)]
+        if missing
+        else ["Every published sheet is covered."]
+    )
+    if stale := stale_entries(cov, configs):
+        lines += [
+            f"Stale not_compared entries: {len(stale)}",
+            *(f"  {s}" for s in stale),
+        ]
+    return lines
+
+
+def coverage_step(
+    path: Path,
+    cfg: ViewConfig,
+    *,
+    session: Callable[[], AbstractContextManager[tableau.Tableau]],
+    cache_root: Path,
+    now: Callable[[], datetime],
+) -> Coverage | None:
+    """Read the dashboard's published worksheets, save them and print the gaps.
+
+    Never raises: this check must not end the command that runs it. When it
+    cannot finish it prints why on one `Sheets not checked:` line, saves
+    nothing (the earlier save stands) and returns None.
+
+    Args:
+        path: The validation file; its siblings on the same Asana dashboard
+            are checked together.
+        cfg: The loaded file.
+        session: Opens a signed-in Tableau session.
+        cache_root: Where the check is saved, under `cfg.key`.
+        now: The clock.
+    """
+    try:
+        configs = dashboard_files(path, cfg)
+        luids = workbooks(configs)
+        if not luids:
+            print("Sheets not checked: no comparison names a workbook.")
+            return None
+        found: dict[str, list[str]] = {}
+        with session() as tbl:
+            cache = rebuild.WorkbookCache(tbl)
+            for luid in luids:
+                try:
+                    found[luid] = sorted(
+                        published_worksheets(cache.twb(luid), cache.views(luid))
+                    )
+                except TSC.ServerResponseError as exc:
+                    print(
+                        f"Sheets not checked: workbook {luid}: {exc.code} {exc.summary}"
+                    )
+                    return None
+        cov = Coverage(
+            checked=now().astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            workbooks=found,
+        )
+        save(cache_root, cfg.key, cov)
+        print("\n".join(coverage_lines(cov, configs)))
+        return cov
+    except pipeline.Refusal as exc:
+        print(f"Sheets not checked: {exc}")
+    except Exception as exc:  # noqa: BLE001 (the step must never end the command)
+        print(f"Sheets not checked: {type(exc).__name__}: {exc}")
+    return None

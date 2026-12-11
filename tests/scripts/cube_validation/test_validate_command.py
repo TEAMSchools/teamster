@@ -363,3 +363,30 @@ def test_deployed_check_is_skipped_without_local_main(deps, tmp_path, capsys):
     assert "== Cube Cloud ==" in out
     assert "Cube Cloud was queried directly; main's model was not checked." in out
     assert not list((tmp_path / "cache").glob("**/deployed.json"))
+
+
+def test_validate_checks_sheets_before_the_sort(local_main, tmp_path, capsys):
+    path = _file(tmp_path)
+
+    assert cli.main(["validate", str(path), "--local-main"]) == 0
+
+    out = capsys.readouterr().out
+    assert out.index("== Sheets ==") < out.index("== Sort ==")
+    assert (tmp_path / "cache" / "v" / "coverage.json").exists()
+
+
+def test_validate_goes_on_when_the_sheet_check_errs(
+    local_main, tmp_path, monkeypatch, capsys
+):
+    def boom(twb, views):
+        raise RuntimeError("bad workbook")
+
+    monkeypatch.setattr(cli.sheet_coverage, "published_worksheets", boom)
+    path = _file(tmp_path)
+
+    assert cli.main(["validate", str(path), "--local-main"]) == 0
+
+    captured = capsys.readouterr()
+    assert "Sheets not checked: RuntimeError: bad workbook" in captured.out
+    assert "refused at" not in captured.err
+    assert "== Sort ==" in captured.out

@@ -2,8 +2,8 @@
 
 Commands: `find-field`, `read-sheet`, `rebuild-sheet`, `compare`, `sort`,
 `validate` (on one Cube: re-key formula decisions whose reading changed,
-`compare`, `reapply` when the decisions changed, `sort` unless the saved sort
-still fits, then report whether Cube Cloud serves the model a `--local-main`
+`compare`, `reapply` when the decisions changed, list the published sheets
+no comparison covers, `sort` unless the saved sort still fits, then report whether Cube Cloud serves the model a `--local-main`
 run validated), `explain`, `decide`, `reapply`, `ask-owner`, `record-answers`,
 `describe`, `members`, `inventory-workbook`, `inventory`. Exit codes: 0 done,
 1 refused (the message says why), 2 usage error. This module parses
@@ -50,6 +50,7 @@ from . import (
     report,
     results,
     review,
+    sheet_coverage,
     sort,
     tableau,
     trace,
@@ -575,7 +576,9 @@ def _validate(
     can a result saved under the old reading be new. A re-key waits while
     the file's decisions differ from the run's (`validate.rekey_step`), so
     once the decisions are applied it runs again, and a re-key then is
-    applied too. The sort runs after a compare that made a run, else when
+    applied too. The sheet check (`sheet_coverage.coverage_step`) then saves
+    the dashboard's published worksheets and prints those no comparison or
+    `not_compared` entry covers; it never refuses. The sort runs after a compare that made a run, else when
     `validate.should_sort` says the saved one no longer fits; a skipped sort
     still rewrites the verdicts, which a sort that stopped or declined to
     write may have left stale. A step's refusal is printed as `refused at
@@ -629,6 +632,15 @@ def _validate(
                     step = "decisions"
                     apply_decisions()
             cfg, own = _configs(args)
+            # coverage_step catches every error, so none reaches `refused at`.
+            print("== Sheets ==")
+            sheet_coverage.coverage_step(
+                args.view,
+                cfg,
+                session=tableau_session,
+                cache_root=root,
+                now=utcnow,
+            )
             step = "sort"
             print("== Sort ==")
             _sort_check(cfg, own)(tree)

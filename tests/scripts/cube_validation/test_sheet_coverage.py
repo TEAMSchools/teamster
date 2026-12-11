@@ -1,10 +1,13 @@
+import contextlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+import tableauserverclient as TSC
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation import sheet_coverage
+from cube_validation import pipeline, sheet_coverage
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
@@ -169,3 +172,131 @@ def test_load_is_none_for_an_unreadable_or_misshapen_file(tmp_path, payload):
     (tmp_path / "k" / "coverage.json").write_text(payload)
 
     assert sheet_coverage.load(tmp_path, "k") is None
+
+
+class FakeTableau:
+    """Two published sheets (`Shown A`, `Shown B`) behind the view `Public`."""
+
+    def __init__(self, error: Exception | None = None):
+        self.error = error
+        self.asked: list[str] = []
+
+    def view_names(self, luid):
+        self.asked.append(luid)
+        if self.error:
+            raise self.error
+        return {"Public"}
+
+    def download_twb(self, luid):
+        return TWB
+
+
+def _session(tbl):
+    @contextlib.contextmanager
+    def session():
+        yield tbl
+
+    return session
+
+
+def _step(path, cfg, tbl, cache_root, session=None):
+    return sheet_coverage.coverage_step(
+        path,
+        cfg,
+        session=session or _session(tbl),
+        cache_root=cache_root,
+        now=lambda: datetime(2026, 12, 11, tzinfo=timezone.utc),
+    )
+
+
+def test_coverage_step_saves_and_prints_the_gaps(tmp_path, capsys):
+    path = _file(tmp_path, "a.yml", None, "Shown A")
+    cfg = load_view_config(path)
+    tbl = FakeTableau()
+
+    got = _step(path, cfg, tbl, tmp_path / "cache")
+
+    assert got == sheet_coverage.Coverage(NOW, {"wb1": ["Shown A", "Shown B"]})
+    assert sheet_coverage.load(tmp_path / "cache", "a") == got
+    assert tbl.asked == ["wb1"]
+    assert capsys.readouterr().out.splitlines() == [
+        "Sheets not covered: 1",
+        "  Shown B",
+    ]
+
+
+def test_coverage_step_saves_nothing_when_one_workbook_errs(tmp_path, capsys):
+    path = _file(tmp_path, "a.yml", None, "Shown A")
+    cfg = load_view_config(path)
+    old = sheet_coverage.Coverage("old", {"wb1": ["Shown A"]})
+    sheet_coverage.save(tmp_path / "cache", "a", old)
+    before = (tmp_path / "cache" / "a" / "coverage.json").read_text()
+    tbl = FakeTableau(TSC.ServerResponseError("404", "Resource Not Found", "gone"))
+
+    assert _step(path, cfg, tbl, tmp_path / "cache") is None
+
+    assert (tmp_path / "cache" / "a" / "coverage.json").read_text() == before
+    out = capsys.readouterr().out
+    assert out.startswith("Sheets not checked: workbook wb1: 404 ")
+
+
+def test_coverage_step_says_why_with_no_workbook(tmp_path, capsys):
+    path = tmp_path / "a.yml"
+    cfg = _cfg(workbook="")
+    opened = []
+
+    @contextlib.contextmanager
+    def session():
+        opened.append(1)
+        yield FakeTableau()
+
+    assert _step(path, cfg, None, tmp_path / "cache", session) is None
+
+    assert capsys.readouterr().out == (
+        "Sheets not checked: no comparison names a workbook.\n"
+    )
+    assert not (tmp_path / "cache").exists()
+
+
+def test_coverage_step_prints_a_refusal_as_its_text(tmp_path, capsys):
+    path = _file(tmp_path, "a.yml", None, "Shown A")
+
+    @contextlib.contextmanager
+    def session():
+        raise pipeline.Refusal("set TABLEAU_X to sign in to Tableau")
+        yield
+
+    assert _step(path, load_view_config(path), None, tmp_path, session) is None
+
+    assert capsys.readouterr().out == (
+        "Sheets not checked: set TABLEAU_X to sign in to Tableau\n"
+    )
+
+
+def test_coverage_step_names_the_type_of_any_other_error(tmp_path, capsys):
+    path = _file(tmp_path, "a.yml", None, "Shown A")
+    tbl = FakeTableau(ValueError("boom"))
+
+    assert _step(path, load_view_config(path), tbl, tmp_path) is None
+
+    assert capsys.readouterr().out == "Sheets not checked: ValueError: boom\n"
+
+
+def test_coverage_lines_say_when_every_sheet_is_covered():
+    cov = sheet_coverage.Coverage(NOW, {"wb1": ["A"]})
+
+    assert sheet_coverage.coverage_lines(cov, [_cfg("A")]) == [
+        "Every published sheet is covered."
+    ]
+
+
+def test_coverage_lines_list_stale_not_compared_entries():
+    cov = sheet_coverage.Coverage(NOW, {"wb1": ["A", "B"]})
+    cfg = _cfg("A", not_compared=["Gone"])
+
+    assert sheet_coverage.coverage_lines(cov, [cfg]) == [
+        "Sheets not covered: 1",
+        "  B",
+        "Stale not_compared entries: 1",
+        "  Gone",
+    ]
