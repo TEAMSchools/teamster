@@ -480,7 +480,7 @@ def reproduce_json(
                     f"{explanation.comparison if explanation else cid} --bucket "
                     f"{explanation.bucket if explanation else '<bucket>'}"
                 ),
-                "after": [f"compare {file} --all", f"sort {file}"],
+                "after": [f"validate {file} --all"],
                 "expires": (
                     run.moment_of(cid).start + timedelta(days=TIME_TRAVEL_DAYS)
                 ).isoformat(),

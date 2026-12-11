@@ -376,7 +376,7 @@ decision did not cover does.
 A cell reads `formulas not compared: <why>` when the formula check could not
 recompute it. The cell still closes when the row groups in it close. The owner
 sees that comparison under "Notes". A reason in the data or the configuration
-clears on the next `compare`. A cap or a BigQuery or Cube error needs a fix and
+clears on the next `validate`. A cap or a BigQuery or Cube error needs a fix and
 another `sort`.
 
 ### "Still with the analyst"

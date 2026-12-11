@@ -26,6 +26,7 @@ queries on Cube Cloud too and reports where the SQL differs. It only reports.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -396,6 +397,14 @@ def write_deployed(run_json: Path, d: Deployed) -> None:
     (run_json.parent / DEPLOYED_FILE).write_text(json.dumps(out, indent=2) + "\n")
 
 
+_USERINFO = re.compile(r"(?<=://)[^/@\s]+@")
+
+
+def _no_userinfo(exc: BaseException) -> str:
+    """The error's text with any `user:password@` cut from the URLs in it."""
+    return _USERINFO.sub("", str(exc))
+
+
 def _why_not_deployed(
     cfg: ViewConfig, own: ViewConfig, *, unset: list[str], cloud_host: str
 ) -> str:
@@ -489,7 +498,9 @@ def deployed_step(
         write_deployed(run_json, d)
     except Exception as exc:
         # The check only reports, so no error of its own may end the command.
-        print(f"Cube Cloud not checked: {type(exc).__name__}: {exc}")
+        # An error can quote the Cube URL, so any user and password in it
+        # are cut before the line prints.
+        print(f"Cube Cloud not checked: {type(exc).__name__}: {_no_userinfo(exc)}")
         return None
     for line in deployed_lines(d):
         print(line)

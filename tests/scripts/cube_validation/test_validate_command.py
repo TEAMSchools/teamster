@@ -329,6 +329,21 @@ def test_deployed_check_reports_an_error_and_exits_0(
     assert "Cube Cloud not checked: ValueError: no client" in capsys.readouterr().out
 
 
+def test_deployed_check_error_drops_userinfo_from_urls(
+    local_main, tmp_path, monkeypatch, capsys
+):
+    def broken(url, secret, email):
+        raise ValueError("cannot reach https://u:p@cube.test/cubejs-api")
+
+    monkeypatch.setattr(cli, "make_cube", broken)
+
+    assert cli.main(["validate", str(_file(tmp_path)), "--local-main"]) == 0
+
+    out = capsys.readouterr().out
+    assert "cannot reach https://cube.test/cubejs-api" in out
+    assert "u:p@" not in out
+
+
 def test_deployed_check_needs_production_cube(
     local_main, tmp_path, monkeypatch, capsys
 ):

@@ -1618,10 +1618,7 @@ def test_a_cause_reproduces_through_cube_a_count_query_and_the_explanation(tmp_p
     assert explanation["explain"] == (
         "explain src/cube/validation/e.yml --comparison enrollment --bucket cube_only"
     )
-    assert explanation["after"] == [
-        "compare src/cube/validation/e.yml --all",
-        "sort src/cube/validation/e.yml",
-    ]
+    assert explanation["after"] == ["validate src/cube/validation/e.yml --all"]
     assert explanation["url"] == f"https://x/blob/b/dir/{path}"
 
     block = merged_reproduce([part])
