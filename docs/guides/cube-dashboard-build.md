@@ -366,11 +366,12 @@ Claude runs [the validator's steps](cube-validation.md#the-steps) with you:
 8. You tell Claude "pick up the approved answers for `<dashboard>`". Claude
    shows you the changes, and writes them after you confirm. A subtask where the
    owner asked for changes or rejected the answer is reported to you and written
-   nowhere: you update the answer and the owner approves again.
+   nowhere: a changed answer comes back as a new subtask from you.
 
-An issue opened for a fix, such as a source data issue or a Cube fix, says
-`Refs #<validate>`. The `describe` step drafts a sentence for each measure that
-differs on purpose, and its PR also says `Refs #<validate>`.
+The domain's Cube-fix issue says `Refs #<validate>`. A source data fix opens no
+GitHub issue: it is a subtask under the fixes task in Asana. The `describe` step
+drafts a sentence for each measure that differs on purpose, and its PR also says
+`Refs #<validate>`.
 
 The validate issue closes with the results PR, which says `Closes #<validate>`,
 once every question is recorded, nothing is left with you, and no sheet is left
@@ -448,7 +449,7 @@ There are no sub-issues. A PR is linked to its issue by a line in its body:
 
 - A PR that builds a planned piece, or any other PR or issue for the build:
   `Refs #<build issue>`.
-- A Cube-fix or source-fix issue from validation, and the `describe` PR:
+- The domain's Cube-fix issue from validation, and the `describe` PR:
   `Refs #<validate>`.
 - The results PR: `Closes #<validate>`.
 
@@ -479,6 +480,7 @@ Layer" looks like this:
 ├── #V | test(cube): validate <dashboard> in Cube    blocked by the build task and each open approval subtask
 │   └── #F | <fix issue title>                       an issue that refs #V
 ├── <fixes task>                                     dashboard fixes
+│   └── <fix-source subtask>                         1 per `(fix the source)` answer
 ├── <row>                                            Cube already has it: ticked
 └── <deferred row>
 ```

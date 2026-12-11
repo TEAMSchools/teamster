@@ -458,7 +458,7 @@ none either: it closes once the row groups in its cells close.
 | `deliberate`    | The difference is intended                 | None                                  |
 | `fix_dashboard` | The workbook or its view is wrong          | The domain's Asana dashboard-fix task |
 | `fix_cube`      | The Cube model is wrong                    | The domain's GitHub Cube-fix issue    |
-| `fix_source`    | The source data is wrong                   | A GitHub issue for the data's owner   |
+| `fix_source`    | The source data is wrong                   | A subtask under the Asana fixes task  |
 | `domain_owner`  | Only the owner can say which side is right | The owner's approval subtask          |
 
 Only `domain_owner` decisions become questions for the owner. The other calls
@@ -603,6 +603,9 @@ The label on a subtask's title is the call it records:
 | `(fix the dashboard)` | `fix_dashboard`     |
 | `(fix Cube)`          | `fix_cube`          |
 | `(fix the source)`    | `fix_source`        |
+
+The description of a `(fix the source)` subtask links, on line 4, the fix-source
+task that the analyst created under the dashboard's fixes task.
 
 A different answer is a new subtask from the analyst: the owner's session never
 creates one. The pinned SQL in a check stops working 7 days after the start of
