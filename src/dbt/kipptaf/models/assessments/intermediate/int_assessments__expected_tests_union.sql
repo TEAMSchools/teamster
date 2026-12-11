@@ -74,6 +74,9 @@ select
 
     s.canonical_assessment_id as admin_source_assessment_id,
 
+    cast(null as string) as admin_test_type,
+    cast(null as string) as response_type_code,
+
     rs.section_enrollment_id,
     rs.section_enrollment_source_project,
     rs.powerschool_school_id,
@@ -133,6 +136,10 @@ select
     w.expected_test as admin_period,
 
     cast(null as int64) as admin_source_assessment_id,
+    -- DIBELS test_type, an administration key input: keep in step across models
+    'Benchmark' as admin_test_type,
+
+    cast(null as string) as response_type_code,
 
     rs.section_enrollment_id,
     rs.section_enrollment_source_project,
@@ -181,6 +188,8 @@ select
     e.administration_period as admin_period,
 
     cast(null as int64) as admin_source_assessment_id,
+    cast(null as string) as admin_test_type,
+    cast(null as string) as response_type_code,
 
     rs.section_enrollment_id,
     rs.section_enrollment_source_project,

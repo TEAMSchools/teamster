@@ -3,9 +3,10 @@ models:
     description: |
       Bridges each assessment a student is expected to sit to the student
       section enrollment it falls under and the assessment administration. One
-      row per section enrollment and administration, so a test given in several
-      parts is 1 row. Covers internal assessments, DIBELS Benchmark windows and
-      state tests. Internal assessment rows resolve through a course enrollment
+      row per section enrollment, administration and test level
+      (response_type_code). A null level covers the whole test, so a test
+      given in several parts is 1 row. Covers internal assessments, DIBELS
+      Benchmark windows and state tests. Internal assessment rows resolve through a course enrollment
       in the assessed subject; DIBELS and state rows take the section the
       assessment section rule picks, the same section the enrollment-scoped
       scores fact uses. Expectations with no section live in
@@ -24,8 +25,8 @@ models:
       - name: assessment_expectation_key
         data_type: string
         description: >-
-          Surrogate key of the section enrollment and the administration.
-          Primary key.
+          Surrogate key of the section enrollment, the administration and
+          response_type_code. Primary key.
         constraints:
           - type: primary_key
             warn_unsupported: false
@@ -52,6 +53,13 @@ models:
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
+
+      - name: response_type_code
+        data_type: string
+        description: >-
+          The level of the test the expectation covers, matching
+          response_type_code on the scores fact. Null when it covers the whole
+          test; otherwise the 1 breakdown it covers.
 
       - name: assessment_goal_key
         data_type: string
@@ -87,19 +95,23 @@ unit_tests:
             'kippnewark' as admin_source_project,
             cast(null as string) as admin_period,
             1 as admin_source_assessment_id,
+            cast(null as string) as admin_test_type,
+            cast(null as string) as response_type_code,
             7001 as section_enrollment_id,
             'kippnewark' as section_enrollment_source_project,
             cast(null as string) as assessment_goal_key
           union all
           select
             'dibels', 'dibels', 'Composite', null, 2025, 'kippnewark', 'BOY',
-            null, null, null, null
+            null, 'Benchmark', null, null, null, null
           union all
           select
             'state', 'state_nj_njsla', 'ELA03', null, 2025, 'kippcamden',
-            'Spring', null, 7004, 'kippcamden', null
+            'Spring', null, null, null, 7004, 'kippcamden', null
     expect:
       rows:
         # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
-        - { student_section_enrollment_key: 20c35108b913bb9578bd329195f6d9cf }
-        - { student_section_enrollment_key: ada8d565bb2986c3c3b7dc37379bf76b }
+        - student_section_enrollment_key: 20c35108b913bb9578bd329195f6d9cf
+          response_type_code: null
+        - student_section_enrollment_key: ada8d565bb2986c3c3b7dc37379bf76b
+          response_type_code: null

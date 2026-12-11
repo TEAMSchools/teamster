@@ -754,6 +754,10 @@ TWINS.update(
             "dim_assessment_administrations",
             "academic_year",
         ),
+        ("student_assessment_administrations", "test_type"): (
+            "dim_assessment_administrations",
+            "test_type",
+        ),
         ("student_assessment_expectations", "assessment_expectation_key"): (
             "bridge_assessment_expectations_enrollment_scoped",
             "assessment_expectation_key",
@@ -986,7 +990,7 @@ PHRASES.update(
         # The assessment view
         "student_assessment_scores_view": [
             "Enrollment-scoped",
-            "group covers Illuminate, i-Ready and DIBELS",
+            "covers Illuminate and i-Ready",
             "There is no growth measure",
             "calibration difference",
             "which sitting counts is an open decision",

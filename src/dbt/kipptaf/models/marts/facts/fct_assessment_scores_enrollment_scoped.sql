@@ -91,7 +91,7 @@ with
     ),
 
     -- iReady overall and DIBELS benchmark rows (Composite as overall, each
-    -- sub-measure as group). DIBELS is already unique at the (student, year,
+    -- measure as standard). DIBELS is already unique at the (student, year,
     -- period, date, measure_standard) grain, so no dedupe here. The unique test
     -- on assessment_score_key is what holds that.
     benchmark_scores as (
@@ -101,6 +101,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -150,6 +151,8 @@ with
 
             domain_name as response_type_code,
 
+            cast(null as string) as test_type,
+
             initcap(replace(domain_name, '_', ' ')) as response_type_description,
 
             cast(scale_score as numeric) as scale_score,
@@ -178,6 +181,7 @@ with
             d.module_code,
             d.raw_subject,
             d.source_system,
+            d.test_type,
             d.administration_period,
             d.test_date,
             d._dbt_source_project,
@@ -207,6 +211,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -269,6 +274,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -293,6 +299,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -317,6 +324,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -552,17 +560,15 @@ select
     }} as assessment_score_key,
 
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "va.score_source",
-                "va.module_code",
-                "null",
-                "va.academic_year",
-                "va._dbt_source_project",
-                "va.administration_period",
-                "null",
-                "null",
-            ]
+        assessment_administration_key(
+            "va.score_source",
+            "va.module_code",
+            "null",
+            "va.academic_year",
+            "va._dbt_source_project",
+            "va.administration_period",
+            "null",
+            "va.test_type",
         )
     }} as assessment_administration_key,
 

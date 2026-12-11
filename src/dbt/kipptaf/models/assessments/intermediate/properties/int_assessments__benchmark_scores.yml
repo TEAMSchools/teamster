@@ -6,12 +6,12 @@ models:
       int_assessments__iready_diagnostic_results, STAR rows from
       stg_renlearn__star before any same-day retest dedupe, and DIBELS rows from
       int_assessments__dibels_all_assessments limited to benchmark
-      administrations, with the composite as the overall row and each
-      sub-measure as a group row. Columns are renamed to one shared vocabulary,
-      and columns only one source reports are null on the others. Rows are not
-      otherwise filtered, so consumers apply their own completeness, retest and
-      year filters. The vendor subject crosswalk is joined once here, so
-      consumers read illuminate_subject_area instead of repeating the join.
+      administrations, with the composite as the overall row and each measure as
+      a standard row. Columns are renamed to one shared vocabulary, and columns
+      only one source reports are null on the others. Rows are not otherwise
+      filtered, so consumers apply their own completeness, retest and year
+      filters. The vendor subject crosswalk is joined once here, so consumers
+      read illuminate_subject_area instead of repeating the join.
     config:
       materialized: table
       meta:
@@ -41,6 +41,11 @@ models:
         description: >-
           Vendor key used to match the vendor subject crosswalk. iready for
           iReady, renlearn for STAR, and amplify for DIBELS.
+      - name: test_type
+        data_type: string
+        description: >-
+          Kind of administration the score belongs to. Benchmark for DIBELS
+          rows. Null for iReady and STAR.
       - name: _dbt_source_project
         data_type: string
         description: >-
@@ -113,15 +118,15 @@ models:
       - name: response_type
         data_type: string
         description: >-
-          overall for a whole-assessment score, group for a DIBELS sub-measure.
+          overall for a whole-assessment score, standard for a DIBELS measure.
       - name: response_type_code
         data_type: string
         description: >-
-          DIBELS sub-measure code on group rows. Null on overall rows.
+          DIBELS measure code on standard rows. Null on overall rows.
       - name: response_type_description
         data_type: string
         description: >-
-          DIBELS sub-measure name on group rows. Null on overall rows.
+          DIBELS measure name on standard rows. Null on overall rows.
       - name: rn_subj_day
         data_type: int64
         description: >-
@@ -172,10 +177,74 @@ models:
           raw_subject when the crosswalk has no row.
 
 unit_tests:
+  - name: int_assessments__benchmark_scores__dibels_measure_standard_is_standard
+    description: >-
+      A DIBELS benchmark composite is the overall row, and a measure standard is
+      a standard row carrying its measure code. Every DIBELS row is a Benchmark
+      test type.
+    model: int_assessments__benchmark_scores
+    given:
+      - input: ref('int_assessments__iready_diagnostic_results')
+        rows: []
+      - input: ref('stg_renlearn__star')
+        rows: []
+      - input: ref('int_assessments__dibels_all_assessments')
+        format: sql
+        rows: |
+          select
+              'kippnewark' as _dbt_source_project,
+              7 as student_number,
+              2025 as academic_year,
+              'MOY' as period,
+              date('2026-01-20') as client_date,
+              400 as measure_standard_score,
+              55 as measure_percentile,
+              'At Benchmark' as measure_standard_level,
+              3 as measure_standard_level_int,
+              'At/Above' as aggregated_measure_standard_level,
+              'Composite' as measure_standard,
+              'Composite' as measure_name,
+              'Benchmark' as assessment_type,
+              true as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy
+          union all
+          select
+              'kippnewark' as _dbt_source_project,
+              7 as student_number,
+              2025 as academic_year,
+              'MOY' as period,
+              date('2026-01-20') as client_date,
+              40 as measure_standard_score,
+              20 as measure_percentile,
+              'Below Benchmark' as measure_standard_level,
+              2 as measure_standard_level_int,
+              'Below/Well Below' as aggregated_measure_standard_level,
+              'Reading Fluency (ORF)' as measure_standard,
+              'Oral Reading Fluency' as measure_name,
+              'Benchmark' as assessment_type,
+              true as is_latest_in_year,
+              cast(null as int64) as measure_standard_level_change_since_boy,
+              cast(null as int64) as measure_standard_level_change_since_moy
+      - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
+        rows: []
+    expect:
+      rows:
+        - {
+            response_type: overall,
+            response_type_code: null,
+            test_type: Benchmark,
+          }
+        - {
+            response_type: standard,
+            response_type_code: Reading Fluency (ORF),
+            test_type: Benchmark,
+          }
+
   - name: test_dibels_mapping_and_subject_fallback
     description: >-
       A DIBELS benchmark composite becomes an overall row and a sub-measure
-      becomes a group row carrying its measure code and name. Mastery and
+      becomes a standard row carrying its measure code and name. Mastery and
       proficiency follow each row's own level. A progress-monitoring row is
       excluded. With no crosswalk row for DIBELS, illuminate_subject_area falls
       back to the raw subject.
@@ -267,7 +336,7 @@ unit_tests:
             administration_period: BOY,
             raw_subject: DIBELS,
             module_code: Composite,
-            response_type: group,
+            response_type: standard,
             response_type_code: ORF,
             response_type_description: Oral Reading Fluency,
             is_mastery: false,

@@ -12,7 +12,7 @@ with
                     "u.admin_source_project",
                     "u.admin_period",
                     "u.admin_source_assessment_id",
-                    "null",
+                    "u.admin_test_type",
                 )
             }} as assessment_administration_key,
 
@@ -36,6 +36,7 @@ with
             and u.region = rt.region
             and rt.type = 'RT'
         -- rows with a section live in the enrollment-scoped bridge
+        -- no response_type_code in the key: every row here is a whole-test expectation
         where u.section_enrollment_id is null
     )
 
