@@ -37,6 +37,8 @@ models:
               - response_type_code
               - rn_subj_day
               - assessment_id
+          config:
+            severity: error
     columns:
       - name: score_source
         data_type: string
