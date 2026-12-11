@@ -1,6 +1,8 @@
 with
     expectations as (
         select
+            assessment_goal_key,
+
             {{
                 student_section_enrollment_key(
                     "section_enrollment_id", "section_enrollment_source_project"
@@ -33,4 +35,5 @@ select
 
     student_section_enrollment_key,
     assessment_administration_key,
+    assessment_goal_key,
 from expectations

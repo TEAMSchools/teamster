@@ -29,12 +29,10 @@ diagram still lists them.
 erDiagram
   fct_assessment_scores_enrollment_scoped }o--|| dim_assessment_administrations : "assessment_administration_key"
   fct_assessment_scores_enrollment_scoped }o--|| dim_student_section_enrollments : "student_section_enrollment_key"
-  fct_assessment_scores_enrollment_scoped }o--|| dim_assessment_goals : "assessment_goal_key"
   dim_assessment_administrations }o--|| dim_assessments : "assessment_key"
   dim_student_section_enrollments }o--|| dim_staff : "lead_teacher_staff_key"
   dim_student_section_enrollments }o--|| dim_student_enrollments : "student_enrollment_key"
   dim_student_section_enrollments }o--|| dim_course_sections : "course_section_key"
-  dim_assessment_goals }o--|| dim_assessment_administrations : "assessment_administration_key"
   dim_student_enrollments }o--|| dim_students : "student_key"
   dim_course_sections }o--|| dim_courses : "course_key"
 ```
@@ -45,7 +43,6 @@ erDiagram
 | -------------------------------- | --------------------------------- |
 | `assessment_administration_key`  | `dim_assessment_administrations`  |
 | `assessment_date_key`            | `dim_dates`                       |
-| `assessment_goal_key`            | `dim_assessment_goals`            |
 | `student_section_enrollment_key` | `dim_student_section_enrollments` |
 | `term_key`                       | `dim_terms`                       |
 | `test_date_key`                  | `dim_dates`                       |
