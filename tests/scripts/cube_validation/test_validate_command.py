@@ -1,3 +1,4 @@
+import contextlib
 import json
 
 import pytest
@@ -5,9 +6,14 @@ import pytest
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
 from cube_validation import cli, config, explain, pipeline, results, sort, validate
 
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.cube_client import CubeError
+
 from .test_cli import (  # noqa: F401 (`fakes` is a fixture the tests use)
     DEFINED,
     YML,
+    Clock,
+    FakeCube,
     _file,
     _latest_run,
     _saved_fingerprints,
@@ -233,3 +239,109 @@ def test_should_sort_is_true_for_a_narrowed_saved_sort(deps, tmp_path, monkeypat
         explanations=explain.explanations_dir(path, cfg.key),
         sorted_on={"cube_host": "cube.test", "tree": None},
     )
+
+
+@pytest.fixture
+def local_main(deps, monkeypatch, tmp_path):
+    """`--local-main` served by the fakes' Cube from main's tree `t1`, offline:
+    the session itself is replaced (no fetch, export or server), and the
+    verdict writes' read of main's tree (`verdicts.main_tree_of`) gets `t1`
+    with no git call."""
+
+    @contextlib.contextmanager
+    def session(args, known, check):
+        check("t1")
+        yield (deps.cube, "localhost:4000", {"commit": "abc", "tree": "t1"})
+
+    monkeypatch.setattr(cli, "_local_main_session", session)
+    monkeypatch.setattr(cli.local_main, "repo_root", lambda path: tmp_path)
+    monkeypatch.setattr(cli.local_main, "main_tree", lambda repo: "t1")
+    return deps
+
+
+class UnreachableCube(FakeCube):
+    """A Cube Cloud that answers every compile with an error."""
+
+    def compiled(self, query):
+        raise CubeError("Cube GET did not answer: timed out")
+
+
+def _validated(base, monkeypatch, cloud=None):
+    """Run `validate --local-main` on a fresh file and cache under `base`, on
+    a fresh clock, and return its exit code and verdicts file text. Without
+    `cloud`, Cube Cloud's secret is unset, so the deployed check is skipped."""
+    base.mkdir()
+    monkeypatch.setattr(cli, "cache_root", lambda: base / "cache")
+    monkeypatch.setattr(cli, "utcnow", Clock())
+    if cloud is None:
+        monkeypatch.delenv("CUBE_API_SECRET", raising=False)
+    else:
+        monkeypatch.setenv("CUBE_API_SECRET", "not-a-secret")
+        monkeypatch.setattr(cli, "make_cube", lambda url, secret, email: cloud)
+    path = _file(base)
+    code = cli.main(["validate", str(path), "--local-main"])
+    written = cli.verdicts.path(config.load_view_config(path), path.parent)
+    return code, written.read_text()
+
+
+def test_deployed_check_never_fails_the_command(
+    local_main, tmp_path, monkeypatch, capsys
+):
+    skipped_code, skipped = _validated(tmp_path / "skipped", monkeypatch)
+    assert skipped_code == 0
+    assert "Cube Cloud not checked: set CUBE_API_SECRET" in capsys.readouterr().out
+
+    code, checked = _validated(tmp_path / "checked", monkeypatch, UnreachableCube())
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert out.index("== Sort ==") < out.index("== Cube Cloud ==")
+    assert "Cube Cloud (cube.test) compiles 0 of 1 comparisons the same." in out
+    assert "ada-region: Cube Cloud cannot compile it: Cube GET did not answer" in out
+    # The verdicts are what the same run writes with the check skipped.
+    assert checked == skipped
+    assert json.loads(checked)["stale"] is False
+    deployed = json.loads(
+        next((tmp_path / "checked" / "cache").glob("**/deployed.json")).read_text()
+    )
+    assert deployed == {
+        "cube_host": "cube.test",
+        "tree": "t1",
+        "same": [],
+        "differs": [],
+        "cannot_compile": ["ada-region"],
+    }
+
+
+def test_deployed_check_reports_an_error_and_exits_0(
+    local_main, tmp_path, monkeypatch, capsys
+):
+    def broken(url, secret, email):
+        raise ValueError("no client")
+
+    monkeypatch.setattr(cli, "make_cube", broken)
+
+    assert cli.main(["validate", str(_file(tmp_path)), "--local-main"]) == 0
+
+    assert "Cube Cloud not checked: ValueError: no client" in capsys.readouterr().out
+
+
+def test_deployed_check_needs_production_cube(
+    local_main, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setenv("CUBE_REST_URL", "http://other.test/cubejs-api/v1")
+
+    assert cli.main(["validate", str(_file(tmp_path)), "--local-main"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Cube Cloud not checked: the Cube URL names other.test" in out
+    assert not list((tmp_path / "cache").glob("**/deployed.json"))
+
+
+def test_deployed_check_is_skipped_without_local_main(deps, tmp_path, capsys):
+    assert cli.main(["validate", str(_file(tmp_path))]) == 0
+
+    out = capsys.readouterr().out
+    assert "== Cube Cloud ==" in out
+    assert "Cube Cloud was queried directly; main's model was not checked." in out
+    assert not list((tmp_path / "cache").glob("**/deployed.json"))

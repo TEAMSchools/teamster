@@ -1,4 +1,5 @@
-"""`validate`: the re-key of formula fingerprints, and what it rests on.
+"""`validate`: the re-key of formula fingerprints and what it rests on, when
+the saved sort still fits, and the deployed check.
 
 A formula decision records `fingerprints.measure`, and the comparison's saved
 result records the same fingerprint. When the validator changes how it reads
@@ -16,10 +17,16 @@ then only the reading can explain a different fingerprint. It has 2 limits:
 
 The proof holds because the result's `cube` fingerprint and the measure
 fingerprint read one compiled cell query; a test pins that.
+
+A `--local-main` run proves `main`'s model, not that Cube Cloud serves it: a
+deploy can fail or lag. The deployed check (`deployed_step`) compiles the run's
+queries on Cube Cloud too and reports where the SQL differs. It only reports.
 """
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -29,7 +36,13 @@ import yaml
 from . import config, decisions, latest, pipeline, results, sort, verdicts
 from .bq import Warehouse
 from .config import Comparison, ViewConfig
-from .cube_client import Cube, network_schools
+from .cube_client import (
+    Cube,
+    CubeError,
+    CubeRefusal,
+    network_schools,
+    sort_school_filters,
+)
 from .report import RunResult
 
 
@@ -261,3 +274,215 @@ def should_sort(
     return loaded.get(sort.INPUTS_KEY) != sort.inputs_digest(
         run, explanations, sorted_on
     )
+
+
+# --- the deployed check -------------------------------------------------------
+
+DEPLOYED_FILE = "deployed.json"
+NOT_LOCAL_MAIN = "Cube Cloud was queried directly; main's model was not checked."
+# The errors that mean a Cube cannot compile a comparison's query.
+COMPILE_ERRORS = (CubeError, CubeRefusal, pipeline.Refusal)
+
+
+@dataclass(frozen=True)
+class Deployed:
+    """What Cube Cloud at `cube_host` compiles for a run checked against the
+    local server of `main`'s `src/cube` at `tree`: the comparison ids it
+    compiles the same and differently, and each it cannot compile with Cube
+    Cloud's reason."""
+
+    cube_host: str
+    tree: str
+    same: tuple[str, ...]
+    differs: tuple[str, ...]
+    cannot_compile: tuple[tuple[str, str], ...]
+
+
+def _queries(cfg: ViewConfig, c: Comparison) -> list[dict]:
+    """The queries `compare` compiles for `c` with no cut: its cells, and its
+    rows when it has `rows`."""
+    queries = [pipeline.cell_query(cfg.view, c, {})]
+    if c.rows is not None:
+        queries.append(pipeline.row_query(cfg.view, c))
+    return queries
+
+
+def _fingerprints(
+    cfg: ViewConfig, cube: Cube, queries: list[dict], schools: set[str]
+) -> list[str]:
+    """Each query's SQL as `cube` compiles it, fingerprinted with its school
+    filters sorted, since the school list has no order."""
+    return [
+        decisions.sql_fingerprint(
+            sort_school_filters(pipeline._cube_sql(cfg, cube, q, schools))
+        )
+        for q in queries
+    ]
+
+
+def deployed_check(
+    cfg: ViewConfig,
+    comparisons: list[Comparison],
+    *,
+    local: Cube,
+    cloud: Cube,
+    schools: set[str],
+    cloud_host: str,
+    tree: str,
+) -> Deployed:
+    """Compile each comparison's queries on both Cubes and compare the SQL.
+    Compiles only: nothing is expanded and BigQuery runs nothing.
+
+    Args:
+        cfg: The validation file.
+        comparisons: The comparisons to check.
+        local: The local server of `main`'s `src/cube`.
+        cloud: Cube Cloud, signed for the same email.
+        schools: The network's schools, for `cube_client.refuse_unless_safe`.
+        cloud_host: Cube Cloud's host, recorded in the outcome.
+        tree: The tree the local server serves, recorded in the outcome.
+
+    Returns:
+        The outcome. A comparison the local server cannot compile is left
+        out: there is nothing to compare Cube Cloud's SQL with.
+    """
+    same, differs, cannot = [], [], []
+    for c in comparisons:
+        queries = _queries(cfg, c)
+        try:
+            ours = _fingerprints(cfg, local, queries, schools)
+        except COMPILE_ERRORS:
+            continue
+        try:
+            theirs = _fingerprints(cfg, cloud, queries, schools)
+        except COMPILE_ERRORS as exc:
+            cannot.append((c.id, str(exc)))
+            continue
+        (same if ours == theirs else differs).append(c.id)
+    return Deployed(cloud_host, tree, tuple(same), tuple(differs), tuple(cannot))
+
+
+def deployed_lines(d: Deployed) -> list[str]:
+    """What to print for `d`: 1 summary line, then 1 line per comparison Cube
+    Cloud compiles differently or cannot compile."""
+    total = len(d.same) + len(d.differs) + len(d.cannot_compile)
+    return [
+        f"Cube Cloud ({d.cube_host}) compiles {len(d.same)} of {total} "
+        "comparisons the same.",
+        *(
+            f"{c}: Cube Cloud compiles it differently; its deploy may lag main."
+            for c in d.differs
+        ),
+        *(f"{c}: Cube Cloud cannot compile it: {why}" for c, why in d.cannot_compile),
+    ]
+
+
+def write_deployed(run_json: Path, d: Deployed) -> None:
+    """Write `d` beside `run_json` as `DEPLOYED_FILE`: the host, the tree and
+    the comparison ids. Cube Cloud's reasons are left out: they can quote
+    SQL."""
+    out = {
+        "cube_host": d.cube_host,
+        "tree": d.tree,
+        "same": list(d.same),
+        "differs": list(d.differs),
+        "cannot_compile": [c for c, _ in d.cannot_compile],
+    }
+    (run_json.parent / DEPLOYED_FILE).write_text(json.dumps(out, indent=2) + "\n")
+
+
+def _why_not_deployed(
+    cfg: ViewConfig, own: ViewConfig, *, unset: list[str], cloud_host: str
+) -> str:
+    """Why the deployed check does not run on a `--local-main` run; empty
+    when it does."""
+    if not verdicts.from_production(cfg, own):
+        return f"this run reads {cfg.fact}, a dev build Cube Cloud does not serve"
+    if unset:
+        return f"set {' and '.join(unset)} to check it"
+    if cloud_host != verdicts.PRODUCTION_CUBE_HOST:
+        return f"the Cube URL names {cloud_host or 'no host'}, not production Cube"
+    return ""
+
+
+def deployed_step(
+    cfg: ViewConfig,
+    own: ViewConfig,
+    *,
+    local_main: bool,
+    local: Cube,
+    tree: str,
+    cloud: Callable[[], Cube],
+    cloud_host: Callable[[], str],
+    unset: list[str],
+    warehouse: Callable[[], Warehouse],
+    max_usd: float,
+    cache_root: Path,
+) -> Deployed | None:
+    """`validate`'s last step: whether Cube Cloud compiles what the local
+    server of `main`'s `src/cube` compiled, for each confirmed comparison of
+    the latest run whose result is current (not `missing`, not `skipped`).
+
+    It reports only: it changes no verdict, no exit code and no committed
+    file, and bills only the network's school list. It runs on a production
+    run (`verdicts.from_production`) with `--local-main`, both Cube Cloud
+    variables set, and the URL on `verdicts.PRODUCTION_CUBE_HOST`; otherwise,
+    and on any error, it prints `Cube Cloud not checked` and why.
+
+    Args:
+        cfg: The validation file as the command reads it.
+        own: The file as written.
+        local_main: The command ran with `--local-main`.
+        local: The session's Cube, the local server.
+        tree: The tree that server serves.
+        cloud: Builds the Cube Cloud client; called only when the check runs.
+        cloud_host: Reads the Cube URL's host; called only with `--local-main`.
+        unset: The Cube Cloud variables that are unset.
+        warehouse: Builds the warehouse for the school list.
+        max_usd: The command's cap per step.
+        cache_root: The local cache.
+
+    Returns:
+        The outcome, also written beside `run.json` (`write_deployed`); None
+        when the check did not run.
+    """
+    if not local_main:
+        print(NOT_LOCAL_MAIN)
+        return None
+    try:
+        host = cloud_host()
+        if why := _why_not_deployed(cfg, own, unset=unset, cloud_host=host):
+            print(f"Cube Cloud not checked: {why}.")
+            return None
+        try:
+            run, run_json = results.latest_run(cfg, cache_root)
+        except pipeline.Refusal as exc:
+            print(f"Cube Cloud not checked: {exc}")
+            return None
+        gone = set(run.missing) | {s["comparison"] for s in run.skipped}
+        kept = [c for c in cfg.comparisons if c.confirmed and c.id not in gone]
+        if not kept:
+            print(
+                "Cube Cloud not checked: no confirmed comparison has a current result."
+            )
+            return None
+        wh = warehouse()
+        with wh.budget(max_usd):
+            schools = network_schools(wh)
+        d = deployed_check(
+            cfg,
+            kept,
+            local=local,
+            cloud=cloud(),
+            schools=schools,
+            cloud_host=host,
+            tree=tree,
+        )
+        write_deployed(run_json, d)
+    except Exception as exc:
+        # The check only reports, so no error of its own may end the command.
+        print(f"Cube Cloud not checked: {type(exc).__name__}: {exc}")
+        return None
+    for line in deployed_lines(d):
+        print(line)
+    return d

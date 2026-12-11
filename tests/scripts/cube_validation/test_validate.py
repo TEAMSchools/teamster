@@ -11,6 +11,8 @@ from cube_validation import config, latest, results, validate
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.moment import Build
 
+from .test_cli import FakeCube, _file
+
 BUILD = Build(
     datetime(2026, 10, 22, 20, 30, tzinfo=timezone.utc),
     datetime(2026, 10, 22, 20, 44, tzinfo=timezone.utc),
@@ -241,3 +243,96 @@ def test_find_rekeys_reads_a_null_measures_key(tmp_path):
     got = validate.find_rekeys(cfg, {"c1": held}, {"c1": "m-new"}, {})
 
     assert got == [validate.Rekey("c1", "", "m-new", ())]
+
+
+# --- the deployed check ------------------------------------------------------
+
+SCHOOLS = {"A", "B"}
+
+
+def _deployed(tmp_path, cloud, local=None):
+    """The deployed check of `test_cli.YML`'s comparison on 2 fake Cubes."""
+    cfg = config.load_view_config(_file(tmp_path))
+    return validate.deployed_check(
+        cfg,
+        cfg.comparisons,
+        local=local or FakeCube(),
+        cloud=cloud,
+        schools=SCHOOLS,
+        cloud_host="cube.test",
+        tree="t1",
+    )
+
+
+def test_deployed_check_finds_the_same_sql(tmp_path):
+    cloud = FakeCube()
+    # The school list comes in another order; its fingerprint does not move.
+    cloud.schools = ["B", "A"]
+
+    got = _deployed(tmp_path, cloud)
+
+    assert got == validate.Deployed("cube.test", "t1", ("ada-region",), (), ())
+    # The cell query, and the row query of a comparison with `rows`.
+    assert len(cloud.compiled_queries) == 2
+    assert validate.deployed_lines(got) == [
+        "Cube Cloud (cube.test) compiles 1 of 1 comparisons the same."
+    ]
+
+
+def test_deployed_check_lists_a_comparison_compiled_differently(tmp_path):
+    cloud = FakeCube()
+    # FakeCube's `exprs` reaches dimensions only; one changed member suffices.
+    cloud.exprs = {"regions_region_name": "upper(`t`.regions_region_name)"}
+
+    got = _deployed(tmp_path, cloud)
+
+    assert got.same == () and got.differs == ("ada-region",)
+    lines = validate.deployed_lines(got)
+    assert lines[0] == "Cube Cloud (cube.test) compiles 0 of 1 comparisons the same."
+    assert "ada-region" in lines[1]
+
+
+def test_deployed_check_lists_a_member_cloud_cannot_compile(tmp_path):
+    cloud = FakeCube()
+    cloud.dropped = {"v.avg_daily_attendance"}
+
+    got = _deployed(tmp_path, cloud)
+
+    assert got.same == got.differs == ()
+    assert got.cannot_compile == (
+        ("ada-region", "Cube GET /sql: v.avg_daily_attendance not found"),
+    )
+    assert "v.avg_daily_attendance not found" in validate.deployed_lines(got)[1]
+
+
+def test_deployed_check_leaves_out_what_the_local_cube_cannot_compile(tmp_path):
+    local = FakeCube()
+    local.dropped = {"v.avg_daily_attendance"}
+
+    got = _deployed(tmp_path, FakeCube(), local=local)
+
+    assert (got.same, got.differs, got.cannot_compile) == ((), (), ())
+
+
+def test_deployed_file_holds_ids_only(tmp_path):
+    run_json = tmp_path / "run" / "run.json"
+    run_json.parent.mkdir()
+    d = validate.Deployed(
+        "cube.test",
+        "t1",
+        ("a",),
+        ("b",),
+        (("c", "Cube GET /sql: SELECT secret_col FROM x not found"),),
+    )
+
+    validate.write_deployed(run_json, d)
+
+    text = (run_json.parent / validate.DEPLOYED_FILE).read_text()
+    assert json.loads(text) == {
+        "cube_host": "cube.test",
+        "tree": "t1",
+        "same": ["a"],
+        "differs": ["b"],
+        "cannot_compile": ["c"],
+    }
+    assert "not found" not in text and "SELECT" not in text

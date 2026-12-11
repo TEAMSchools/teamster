@@ -2,8 +2,9 @@
 
 Commands: `find-field`, `read-sheet`, `rebuild-sheet`, `compare`, `sort`,
 `validate` (on one Cube: re-key formula decisions whose reading changed,
-`compare`, `reapply` when the decisions changed, and `sort` unless the saved
-sort still fits), `explain`, `decide`, `reapply`, `ask-owner`,
+`compare`, `reapply` when the decisions changed, `sort` unless the saved sort
+still fits, then report whether Cube Cloud serves the model a `--local-main`
+run validated), `explain`, `decide`, `reapply`, `ask-owner`,
 `record-answers`, `describe`, `members`, `inventory-workbook`, `inventory`. Exit codes: 0 done, 1 refused
 (the message says why), 2 usage error. This module parses arguments and builds
 the clients; the command modules (`compare`, `results`, `rebuild`, `review`)
@@ -570,6 +571,8 @@ def _validate(
     still rewrites the verdicts, which a sort that stopped or declined to
     write may have left stale. A step's refusal is printed as `refused at
     <step>: <why>` and ends the command; what earlier steps wrote is kept.
+    Last, `validate.deployed_step` reports whether Cube Cloud compiles what
+    the session's Cube did; it never refuses.
 
     Returns:
         0 when every step finished, 1 when one refused.
@@ -645,6 +648,20 @@ def _validate(
         except REFUSALS as exc:
             print(f"refused at {step}: {exc}", file=sys.stderr)
             return 1
+        print("== Cube Cloud ==")
+        validate.deployed_step(
+            cfg,
+            own,
+            local_main=bool(getattr(args, "local_main", False)),
+            local=cube,
+            tree=tree or "",
+            cloud=lambda: _cube(args),
+            cloud_host=_cube_host,
+            unset=[name for name in (URL_VAR, SECRET_VAR) if not os.environ.get(name)],
+            warehouse=lambda: _warehouse(args),
+            max_usd=args.max_usd,
+            cache_root=root,
+        )
     return 0
 
 
