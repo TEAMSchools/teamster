@@ -10,6 +10,8 @@ cubes:
         sql: date_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: date_day
         description: >-
@@ -26,6 +28,8 @@ cubes:
         sql: date_timestamp
         type: time
         public: true
+        meta:
+          contains_pii: false
 
       - name: academic_year
         description: >-
@@ -36,6 +40,8 @@ cubes:
         sql: academic_year
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: academic_year_label
         description: >-
@@ -55,6 +61,8 @@ cubes:
           CAST({CUBE}.academic_year + 1 AS STRING))
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: fiscal_year
         description: >-
@@ -63,6 +71,8 @@ cubes:
         sql: fiscal_year
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: is_current_academic_year
         description: >-
@@ -72,48 +82,64 @@ cubes:
         sql: is_current_academic_year
         type: boolean
         public: true
+        meta:
+          contains_pii: false
 
       - name: year_number
         description: Calendar year.
         sql: year_number
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: quarter_number
         description: Calendar quarter (1-4).
         sql: quarter_number
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: month_number
         description: Month number (1-12).
         sql: month_number
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: month_name
         description: Full month name (January, February, etc.).
         sql: month_name
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: day_of_week
         description: Day of week (1=Sunday through 7=Saturday).
         sql: day_of_week
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: day_of_week_name
         description: Full day name (Monday, Tuesday, etc.).
         sql: day_of_week_name
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: is_weekday
         description: TRUE for Monday through Friday.
         sql: is_weekday
         type: boolean
         public: true
+        meta:
+          contains_pii: false
 
       - name: school_week_start_date
         description: >-
@@ -122,6 +148,7 @@ cubes:
         type: time
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             For a week-by-week breakdown, group by this member. Do not apply a
             week granularity to a date member instead: that buckets by ISO week,
@@ -133,13 +160,19 @@ cubes:
         sql: CAST(school_week_end_date AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: false
 
       - name: calendar_week_start_date
         sql: CAST(calendar_week_start_date AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: false
 
       - name: calendar_week_end_date
         sql: CAST(calendar_week_end_date AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: false

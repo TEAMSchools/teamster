@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation import compare, pipeline, report
+# trunk-ignore(pyright/reportMissingImports,pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+from cube_validation import compare, pipeline, report, results
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.answers import questions_json
@@ -30,6 +30,7 @@ from cube_validation.report import (
     MeasureResult,
     RunResult,
     mask,
+    off_notes,
     render_local,
     render_review_issue,
     save_local,
@@ -95,6 +96,22 @@ def _run(**overrides):
     )
     base.update(overrides)
     return RunResult(**base)
+
+
+def test_run_json_round_trips_cube_source():
+    src = {"commit": "a" * 40, "tree": "b" * 40}
+    run = _run(cube_source=src)
+
+    loaded = results._run_from_json(json.loads(results._run_json(run)))
+
+    assert loaded.cube_source == src
+
+
+def test_run_json_without_cube_source_loads_none():
+    data = json.loads(results._run_json(_run()))
+
+    assert "cube_source" not in data
+    assert results._run_from_json(data).cube_source is None
 
 
 def test_mask_small_counts():
@@ -472,6 +489,28 @@ def test_local_result_lists_cell_differences_with_candidate_causes():
 
 def _formula(id, comparison, reason, **kw):
     return Decision(id, comparison, "domain_owner", reason, formula=True, **kw)
+
+
+def test_to_re_confirm_names_each_reason_and_an_owner_s_answer():
+    stale = dataclasses.replace(
+        _formula("f1", "enrollment", "Cube is right"),
+        call="fix_dashboard", task="#7", answer="fix_dashboard",
+    )  # fmt: skip
+    old = _formula("f2", "ada", "which formula?")
+    run = _run()
+    run.applied.reconfirm = [stale, old]
+    run.applied.reconfirm_why = {"f1": "Cube's formula for the measure changed"}
+
+    text = report.render_local(run)
+
+    assert "To re-confirm (approve each again through `decide`):" in text
+    assert (
+        "`f1` (enrollment formula, fix_dashboard): Cube is right; re-confirm: "
+        "Cube's formula for the measure changed; holds the owner's answer "
+        "(fix_dashboard)"
+    ) in text
+    assert "`f2` (ada formula, domain_owner): which formula?\n" in text
+    assert "the SQL changed, or a formula difference's cells did" not in text
 
 
 def _formula_diff(comparison, n):
@@ -1707,3 +1746,162 @@ def test_a_query_too_complex_for_bigquery_says_retrying_will_not_help():
         "more than BigQuery gives one query, such as a model read too many times; "
         "comparing it again will not help"
     )
+
+
+def test_two_files_on_one_view_keep_their_own_buckets_and_moments():
+    first = report.Unsettled(
+        "v", "c1", "c1:a", "value_differs", rows=40, key="ddi_suite__a"
+    )
+    second = report.Unsettled(
+        "v", "c1", "c1:b", "value_differs", rows=50, key="ddi_suite__b"
+    )
+
+    names = {"ddi_suite__a": "v", "ddi_suite__b": "v"}
+    waiting = {"ddi_suite__a": {"c2": "no result yet"}}
+    lines = report.still_with_analyst([first, second], waiting, names)
+    moments = report._review_moments(
+        [
+            _run(moments={"c1": EARLIER}, key="ddi_suite__a", view="v"),
+            _run(moments={"c1": Build(START, END, "j")}, key="ddi_suite__b", view="v"),
+        ]
+    )
+
+    # The owner reads the view; the file's key in parentheses tells the 2 apart.
+    assert [line.split(":")[0] for line in lines] == [
+        "`c1` in `v` (ddi_suite__a) (value_differs)",
+        "`c1` in `v` (ddi_suite__b) (value_differs)",
+        "`c2` in `v` (ddi_suite__a)",
+    ]
+    assert [m for m in moments if m.startswith("- c1 in v")] == [
+        "- c1 in v (ddi_suite__a): 2026-10-24 06:00 to 2026-10-24 06:05 UTC",
+        "- c1 in v (ddi_suite__b): 2026-10-27 06:00 to 2026-10-27 06:05 UTC",
+    ]
+    detail = report.unsettled_detail([first, second], "ddi_suite")
+    assert "## `c1` in `v` (ddi_suite__a) (value_differs)" in detail
+    assert "## `c1` in `v` (ddi_suite__b) (value_differs)" in detail
+    (note,) = report.analyst_notes({"ddi_suite__b": {"c1": {"r": 12}}}, None, names)
+    assert note.startswith("`c1` in `v` (ddi_suite__b): formulas not compared")
+
+
+def test_one_file_on_a_view_shows_no_key():
+    item = report.Unsettled(
+        "v", "c1", "c1:a", "value_differs", rows=40, key="ddi_suite__a"
+    )
+    other = report.Unsettled("w", "c1", "c1:b", "value_differs", rows=50, key="w")
+    names = {"ddi_suite__a": "v", "w": "w"}
+
+    lines = report.still_with_analyst(
+        [item, other], {"ddi_suite__a": {"c2": "no result yet"}}, names
+    )
+    moments = report._review_moments(
+        [
+            _run(moments={"c1": EARLIER}, key="ddi_suite__a", view="v"),
+            _run(moments={"c1": Build(START, END, "j")}, key="w", view="w"),
+        ]
+    )
+
+    assert [line.split(":")[0] for line in lines] == [
+        "`c1` in `v` (value_differs)",
+        "`c1` in `w` (value_differs)",
+        "`c2` in `v`",
+    ]
+    assert "- c1 in v: 2026-10-24 06:00 to 2026-10-24 06:05 UTC" in moments
+
+
+def test_an_answered_formula_decision_is_asked_no_more():
+    asked = _formula("f1", "enrollment", "which formula?")
+    done = dataclasses.replace(
+        _formula("f2", "ada", "which formula?"), answer="domain_owner"
+    )
+    run = _run(
+        applied=Applied(
+            quiet_cells=[
+                (asked, _formula_diff("enrollment", 12)),
+                (done, _formula_diff("ada", 12)),
+            ]
+        )
+    )
+
+    (q,) = report.owner_questions([run])
+
+    assert [d.id for _, d in q["decisions"]] == ["f1"]
+
+
+# --- comparisons that are off ---------------------------------------------------
+
+
+def _off_run():
+    kept = [
+        dataclasses.replace(_decision(id=i), comparison=c)
+        for i, c in (
+            ("kept", "retired-sheet"),
+            ("kept-wait", "plan-limit"),
+            ("kept-draft", "draft"),
+        )
+    ]
+    return _run(
+        applied=Applied(off=kept),
+        off_comparisons={
+            "retired-sheet": {"reason": "the owner retired the sheet", "task": ""},
+            "plan-limit": {"reason": "BigQuery cannot plan it", "task": "#6705"},
+            "draft": {"reason": "", "task": ""},
+        },
+    )
+
+
+def _off_section(text):
+    return text.split("## Comparisons off\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_the_result_lists_the_off_comparisons_in_three_groups():
+    text = render_local(_off_run())
+
+    assert text.index("## Decisions") < text.index("## Comparisons off")
+    assert _off_section(text).strip().splitlines() == [
+        "Off on purpose:",
+        "- retired-sheet: the owner retired the sheet (decisions kept: kept)",
+        "Off, waiting on a fix:",
+        "- plan-limit: #6705: BigQuery cannot plan it (decisions kept: kept-wait)",
+        "Off, no reason recorded (add `why_off:` to the comparison):",
+        "- draft (decisions kept: kept-draft)",
+    ]
+    reconfirm = text.split("To re-confirm", 1)[1].split("No longer needed", 1)[0]
+    assert "`kept" not in reconfirm
+
+
+def test_a_result_with_no_off_comparison_prints_none_under_each_group():
+    assert _off_section(render_local(_run())).strip().splitlines() == [
+        "Off on purpose:",
+        "None.",
+        "Off, waiting on a fix:",
+        "None.",
+        "Off, no reason recorded (add `why_off:` to the comparison):",
+        "None.",
+    ]
+
+
+def test_the_notes_name_the_first_two_off_groups_and_not_the_third():
+    names = {"v": "enrollment_view"}
+
+    lines = off_notes({"v": _off_run().off_comparisons}, names)
+
+    assert lines == [
+        "`plan-limit` in `enrollment_view`: not compared: waiting on #6705: "
+        "BigQuery cannot plan it",
+        "`retired-sheet` in `enrollment_view`: not compared: off on purpose: "
+        "the owner retired the sheet",
+    ]
+
+
+def test_run_json_keeps_the_off_comparisons_and_reads_an_older_one_without_them():
+    run = _off_run()
+
+    loaded = results._run_from_json(json.loads(results._run_json(run)))
+    assert loaded.off_comparisons == run.off_comparisons
+    assert [d.id for d in loaded.applied.off] == ["kept", "kept-wait", "kept-draft"]
+
+    data = json.loads(results._run_json(_run()))
+    assert "off_comparisons" not in data and "off" not in data["applied"]
+    older = results._run_from_json(data)
+    assert older.off_comparisons == {} and older.applied.off == []
+    assert "Off on purpose:\nNone." in render_local(older)

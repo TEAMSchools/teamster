@@ -6,7 +6,7 @@ select
     co.region as last_kipp_region,
     co.school as last_kipp_school,
     co.advisor_lastfirst as last_kipp_advisor,
-    co.exitdate as exit_date,
+    co.last_enrolled_date,
     co.exitcode as nj_exit_code,
     co.exit_code_ts as kipp_exit_code,
     co.exitcomment,

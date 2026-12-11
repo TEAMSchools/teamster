@@ -43,7 +43,7 @@ with
 
             if(specprog_name = 'Bucket 2 - ELA', 'Reading', 'Math') as iready_subject,
 
-        from {{ ref("int_powerschool__spenrollments") }}
+        from {{ ref("int_students__program_enrollments") }}
         where
             specprog_name in ('Bucket 2 - ELA', 'Bucket 2 - Math')
             and rn_student_program_year_desc = 1
@@ -77,7 +77,7 @@ with
                 then 'Reading'
             end as iready_subject,
 
-        from {{ ref("base_powerschool__course_enrollments") }}
+        from {{ ref("int_students__course_enrollments") }}
         where
             courses_course_number = 'LOG300'
             and rn_course_number_year = 1
@@ -117,7 +117,7 @@ with
                 partition by student_number, academic_year order by client_date desc
             ) as rn_year,
 
-        from {{ ref("int_amplify__benchmark_student_summary") }}
+        from {{ ref("int_assessments__dibels_benchmark_student_summary") }}
         where measure_standard = 'Composite'
     ),
 
@@ -135,7 +135,7 @@ with
                 partition by academic_year, student_number order by client_date desc
             ) as rn_benchmark,
 
-        from {{ ref("int_amplify__all_assessments") }}
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where measure_standard = 'Composite'
     ),
 
@@ -151,7 +151,7 @@ with
             right(sp.specprog_name, length(sp.specprog_name) - 5) as discipline,
 
             if(t.abbreviation like 'S%', t.name, 'Year') as mtss_enrollment,
-        from {{ ref("int_powerschool__spenrollments") }} as sp
+        from {{ ref("int_students__program_enrollments") }} as sp
         inner join
             {{ ref("int_students__terms") }} as t
             on sp.enter_date = t.firstday

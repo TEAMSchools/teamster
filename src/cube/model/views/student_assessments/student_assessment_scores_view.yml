@@ -12,16 +12,15 @@ views:
       it differs by source; scale_score is null for Illuminate and Focus
       Assessments rows and percent_correct is null for every other source.
       response_type splits scores into overall, standard and group rows:
-      standard covers Illuminate and Focus Assessments, and group covers
-      Illuminate, i-Ready and DIBELS. There is no growth measure. The Date
-      members resolve for every source but read different dates: the
-      administration date for Illuminate, Focus Assessments and college, the
-      test date for state tests and vendor diagnostics, so a cross-source date
-      cut mixes the two. Filter assessment_date, not date_day, for a single date
-      or a date range: it reads only the matching months of the fact, while
-      date_day reads every month. Use academic_year_label for school-year
-      filters. Contains direct student identifiers; see access_policy for PII
-      gating.
+      standard covers Illuminate, Focus Assessments and DIBELS, and group covers
+      Illuminate and i-Ready. There is no growth measure. The Date members
+      resolve for every source but read different dates: the administration date
+      for Illuminate, Focus Assessments and college, the test date for state
+      tests and vendor diagnostics, so a cross-source date cut mixes the two.
+      Filter assessment_date, not date_day, for a single date or a date range:
+      it reads only the matching months of the fact, while date_day reads every
+      month. Use academic_year_label for school-year filters. Contains direct
+      student identifiers; see access_policy for PII gating.
 
     cubes:
       - join_path: student_assessment_scores
@@ -101,7 +100,8 @@ views:
           - school_week_start_date
           - school_week_end_date
 
-      - join_path: student_assessment_scores.student_assessment_goals
+      - join_path: >-
+          student_assessment_scores.student_assessment_expectations.student_assessment_goals
         includes:
           - grade_goal
           - school_goal
@@ -110,6 +110,11 @@ views:
           - grade_band_goal
           - assessment_band_goal
           - quarterly_assessment_goal
+          - starting_score_goal
+          - round_growth_goal
+          - cumulative_growth_goal
+          - benchmark_goal
+          - benchmark_goal_padded
 
       - join_path: student_assessment_scores.student_section_enrollments.course_sections.courses
         includes:
@@ -119,6 +124,7 @@ views:
           - credit_type
           - name: is_foundations
             meta:
+              contains_pii: false
               ai_context: >-
                 The only intervention signal on this view; there is no program-
                 or MTSS-tracking dimension. Treat it as course enrollment, not a
@@ -134,7 +140,7 @@ views:
           - student_section_enrollment_key
           - student_enrollment_key
           - entry_date
-          - exit_date
+          - last_enrolled_date
           - is_dropped_section
           - is_dropped_course
           - lead_teacher_staff_key
@@ -144,6 +150,7 @@ views:
         includes:
           - name: full_name
             meta:
+              contains_pii: true
               ai_context: >-
                 Stored Last, First. Resolve a name against staff_directory
                 before filtering; a zero-row result is not proof the teacher has
@@ -173,6 +180,7 @@ views:
           - is_sipps
           - is_tutoring
           - is_self_contained
+          - is_out_of_district
           - homeroom_name
           - homeroom_section_number
 
@@ -192,6 +200,17 @@ views:
           - is_gifted
 
       - join_path: >-
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.students.student_latest_enrollments
+        includes:
+          - most_recent_grade_level
+
+      - join_path: >-
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.students.student_latest_middle_school_enrollments.student_middle_schools
+        includes:
+          - middle_school_name
+          - middle_school_abbreviation
+
+      - join_path: >-
           student_assessment_scores.student_section_enrollments.student_school_enrollments.locations
         includes:
           - location_name
@@ -199,6 +218,7 @@ views:
           - region_key
           - name: grade_band
             meta:
+              contains_pii: false
               ai_context: >-
                 A grade_band filter is a school filter. For a student's grade,
                 use grade_level.
@@ -213,6 +233,7 @@ views:
         includes:
           - name: full_name
             meta:
+              contains_pii: true
               ai_context: >-
                 Stored Last, First. Resolve a name against staff_directory
                 before filtering; a zero-row result is not proof the head of
@@ -297,6 +318,11 @@ views:
             - grade_band_goal
             - assessment_band_goal
             - quarterly_assessment_goal
+            - starting_score_goal
+            - round_growth_goal
+            - cumulative_growth_goal
+            - benchmark_goal
+            - benchmark_goal_padded
             - grade_goal_differentiated
             - school_goal_differentiated
             - region_goal_differentiated
@@ -354,6 +380,9 @@ views:
             - race
             - enrollment_status
             - is_gifted
+            - most_recent_grade_level
+            - middle_school_name
+            - middle_school_abbreviation
         - name: Status
           members:
             - is_ell
@@ -369,6 +398,7 @@ views:
             - is_sipps
             - is_tutoring
             - is_self_contained
+            - is_out_of_district
             - homeroom_name
             - homeroom_section_number
             - is_low_25
@@ -379,7 +409,7 @@ views:
             - student_section_enrollment_key
             - student_enrollment_key
             - entry_date
-            - exit_date
+            - last_enrolled_date
             - grade_level
             - graduation_year
             - year_in_network

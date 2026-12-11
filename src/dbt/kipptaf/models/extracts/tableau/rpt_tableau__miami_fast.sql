@@ -209,7 +209,7 @@ select
 from {{ ref("int_extracts__student_enrollments_subjects") }} as co
 cross join unnest(['PM1', 'PM2', 'PM3']) as administration_window
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as ce
+    {{ ref("int_students__course_enrollments") }} as ce
     on co.student_number = ce.students_student_number
     and co.academic_year = ce.cc_academic_year
     and co.powerschool_credittype = ce.courses_credittype

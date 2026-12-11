@@ -6,17 +6,23 @@ models:
       branches (PowerSchool, and Focus for Miami from AY2026), minus dropped
       courses, unioned with synthesized Newark and Camden ES Writing enrollments
       for grades K-4. Focus rows are normalized to the PowerSchool shape so the
-      same matching works for every region: the window end comes from exit_date
-      because Focus leaves cc_dateleft null on open sections, the subject comes
-      from the crosswalk's core subject when Focus has no Illuminate subject,
-      and homerooms flagged by title get credit type HR. One row per student,
-      academic year, subject (or, for rows with no subject, course number) and
-      enrollment date, keeping the latest exit; rows with no subject dedupe by
-      course so a homeroom never collapses into an elective that starts the same
-      day.
+      same matching works for every region: homerooms flagged by title get
+      credit type HR. One row per student, academic year, subject (or, for rows
+      with no subject, course number) and enrollment date, keeping the latest
+      exit; rows with no subject dedupe by course so a homeroom never collapses
+      into an elective that starts the same day.
     config:
       materialized: table
       meta:
+        standard_exempt:
+          A5:
+            dbt_utils.deduplicate:
+              reason: >-
+                Sets the grain: when a student holds 2 distinct sections in 1
+                subject that start the same day, the latest-ending one counts
+                for that subject. Not dup-masking; cc double-writes are already
+                deduped upstream.
+              sha: 946d07e66448
         dagster:
           # Cron instead of the default eager table condition, which
           # re-fires on ANY upstream data change, recursing through view
@@ -57,30 +63,34 @@ models:
         description: >-
           Date the student entered the section; for ES Writing rows, the
           student's school entry date.
-      - name: exit_date
+      - name: last_enrolled_date
         data_type: date
         description: >-
-          First day the student is no longer in the section, so a date is in the
-          window when `date >= cc_dateenrolled and date < exit_date`. The course
-          enrollment's SIS-neutral exit_date, never null on an open Focus
-          section. For ES Writing rows, the student's school exit date.
+          The last day of the section enrollment window: the last day the
+          student is enrolled in the section. For ES Writing rows, the last day
+          of the student's school enrollment.
         config:
           meta:
-            source_column: int_students__course_enrollments.exit_date
+            source_column: int_students__course_enrollments.last_enrolled_date
+      - name: section_window_end_date
+        data_type: date
+        description: >-
+          last_enrolled_date plus a 1-day grace, the end of the closed window
+          int_assessments__scaffold matches assessment dates against. The grace
+          keeps sittings on the day a PowerSchool section ends, since
+          PowerSchool sometimes records a section's end as the last day attended
+          instead of the first day out.
       - name: subject_area
         data_type: string
         description: >-
           Illuminate subject area of the course from the course-subject
-          crosswalk. Focus courses carry no Illuminate subject on the crosswalk,
-          so their core subject maps to the matching Illuminate label (ELA to
-          Text Study, Math to Mathematics). Null for courses with no subject,
-          such as homeroom, PE and electives. Writing for ES Writing rows.
+          crosswalk. Null for courses with no subject, such as homeroom, PE and
+          electives. Writing for ES Writing rows.
       - name: discipline
         data_type: string
         description: >-
           Course discipline from the course-subject crosswalk (ELA, Math,
-          Science, Social Studies, and so on), falling back to the crosswalk's
-          core subject for Focus courses. ELA for ES Writing rows.
+          Science, Social Studies, and so on). ELA for ES Writing rows.
       - name: subject_or_course_key
         data_type: string
         description: >-
@@ -139,62 +149,59 @@ models:
         data_type: boolean
         description: >-
           True when the student takes any advanced math course in the same
-          credit type that year. False, not null, when the SIS carries no
-          advanced-math flag (Focus), so those rows pass the scaffold's
-          advanced-math gate.
+          credit type that year. False, not null, when the course is missing
+          from the crosswalk, so those rows pass the scaffold's advanced-math
+          gate.
 
 unit_tests:
-  - name: test_focus_rows_get_window_end_subject_and_homeroom
+  - name: test_focus_rows_get_window_end_and_homeroom
     description: >-
-      Focus rows leave cc_dateleft null on open sections and carry no Illuminate
-      subject area, discipline or credit type. An open ELA section takes its
-      window end from exit_date and maps core_subject ELA to Text Study and ELA.
-      A homeroom section, flagged only by is_homeroom, comes out with credit
-      type HR. With no advanced-math flag on Focus, is_advanced_math_student is
-      false rather than null.
+      Focus rows carry no credit type. An open ELA section keeps its last
+      enrolled date and its crosswalk subject and discipline. A homeroom
+      section, flagged only by is_homeroom, comes out with credit type HR. With
+      no advanced-math flag (a course missing from the crosswalk),
+      is_advanced_math_student is false rather than null.
     model: int_assessments__course_enrollments
     given:
       - input: ref('int_students__course_enrollments')
-        rows:
-          - {
-              students_student_number: 11,
-              _dbt_source_project: kippmiami,
-              cc_academic_year: 2026,
-              cc_schoolid: 30200804,
-              cc_dcid: 9001,
-              cc_course_number: "1001010",
-              cc_dateenrolled: 2026-08-12,
-              cc_dateleft: null,
-              exit_date: 2026-12-18,
-              courses_credittype: null,
-              illuminate_subject_area: null,
-              discipline: null,
-              core_subject: ELA,
-              is_homeroom: false,
-              is_foundations: null,
-              is_advanced_math: null,
-              is_dropped_course: false,
-            }
-          - {
-              students_student_number: 11,
-              _dbt_source_project: kippmiami,
-              cc_academic_year: 2026,
-              cc_schoolid: 30200804,
-              cc_dcid: 9002,
-              cc_course_number: HR6,
-              cc_dateenrolled: 2026-08-12,
-              cc_dateleft: null,
-              exit_date: 2026-12-18,
-              courses_credittype: null,
-              illuminate_subject_area: null,
-              discipline: null,
-              core_subject: null,
-              is_homeroom: true,
-              is_foundations: null,
-              is_advanced_math: null,
-              is_dropped_course: false,
-            }
-      - input: ref('base_powerschool__student_enrollments')
+        format: sql
+        rows: |
+          select
+              11 as students_student_number,
+              'kippmiami' as _dbt_source_project,
+              2026 as cc_academic_year,
+              30200804 as cc_schoolid,
+              9001 as cc_dcid,
+              '1001010' as cc_course_number,
+              date('2026-08-12') as cc_dateenrolled,
+              date('2026-12-17') as last_enrolled_date,
+              cast(null as string) as courses_credittype,
+              'Text Study' as illuminate_subject_area,
+              'ELA' as discipline,
+              'ELA' as core_subject,
+              false as is_homeroom,
+              cast(null as bool) as is_foundations,
+              cast(null as bool) as is_advanced_math,
+              false as is_dropped_course
+          union all
+          select
+              11 as students_student_number,
+              'kippmiami' as _dbt_source_project,
+              2026 as cc_academic_year,
+              30200804 as cc_schoolid,
+              9002 as cc_dcid,
+              'HR6' as cc_course_number,
+              date('2026-08-12') as cc_dateenrolled,
+              date('2026-12-17') as last_enrolled_date,
+              cast(null as string) as courses_credittype,
+              cast(null as string) as illuminate_subject_area,
+              cast(null as string) as discipline,
+              cast(null as string) as core_subject,
+              true as is_homeroom,
+              cast(null as bool) as is_foundations,
+              cast(null as bool) as is_advanced_math,
+              false as is_dropped_course
+      - input: ref('int_students__student_enrollments')
         rows:
           - {
               student_number: 11,
@@ -205,14 +212,14 @@ unit_tests:
               grade_level: 6,
               schoolid: 30200804,
               entrydate: 2026-08-12,
-              exitdate: 2027-06-04,
+              last_enrolled_date: 2027-06-03,
             }
     expect:
       rows:
         - {
             student_number: 11,
             courses_credittype: null,
-            exit_date: 2026-12-18,
+            last_enrolled_date: 2026-12-17,
             subject_area: Text Study,
             discipline: ELA,
             subject_or_course_key: Text Study,
@@ -221,7 +228,7 @@ unit_tests:
         - {
             student_number: 11,
             courses_credittype: HR,
-            exit_date: 2026-12-18,
+            last_enrolled_date: 2026-12-17,
             subject_area: null,
             discipline: null,
             subject_or_course_key: HR6,
@@ -239,141 +246,134 @@ unit_tests:
     model: int_assessments__course_enrollments
     given:
       - input: ref('int_students__course_enrollments')
-        rows:
-          - {
-              students_student_number: 12,
-              _dbt_source_project: kippnewark,
-              cc_academic_year: 2025,
-              cc_schoolid: 73253,
-              cc_dcid: 9101,
-              cc_course_number: HR8,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              exit_date: 2026-06-19,
-              courses_credittype: HR,
-              illuminate_subject_area: null,
-              discipline: null,
-              core_subject: null,
-              is_homeroom: true,
-              is_foundations: null,
-              is_advanced_math: null,
-              is_dropped_course: false,
-            }
-          - {
-              students_student_number: 12,
-              _dbt_source_project: kippnewark,
-              cc_academic_year: 2025,
-              cc_schoolid: 73253,
-              cc_dcid: 9102,
-              cc_course_number: PE8,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              exit_date: 2026-06-19,
-              courses_credittype: PHYSED,
-              illuminate_subject_area: null,
-              discipline: null,
-              core_subject: null,
-              is_homeroom: false,
-              is_foundations: null,
-              is_advanced_math: null,
-              is_dropped_course: false,
-            }
-          - {
-              students_student_number: 12,
-              _dbt_source_project: kippnewark,
-              cc_academic_year: 2025,
-              cc_schoolid: 73253,
-              cc_dcid: 9103,
-              cc_course_number: ENG8,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-01-30,
-              exit_date: 2026-01-30,
-              courses_credittype: ENG,
-              illuminate_subject_area: Text Study,
-              discipline: ELA,
-              core_subject: ELA,
-              is_homeroom: false,
-              is_foundations: false,
-              is_advanced_math: false,
-              is_dropped_course: false,
-            }
-          - {
-              students_student_number: 12,
-              _dbt_source_project: kippnewark,
-              cc_academic_year: 2025,
-              cc_schoolid: 73253,
-              cc_dcid: 9105,
-              cc_course_number: MATH8,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              exit_date: 2026-06-19,
-              courses_credittype: MATH,
-              illuminate_subject_area: Mathematics,
-              discipline: Math,
-              core_subject: Math,
-              is_homeroom: false,
-              is_foundations: false,
-              is_advanced_math: false,
-              is_dropped_course: false,
-            }
-          - {
-              students_student_number: 12,
-              _dbt_source_project: kippnewark,
-              cc_academic_year: 2025,
-              cc_schoolid: 73253,
-              cc_dcid: 9106,
-              cc_course_number: MATH8,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              exit_date: 2026-06-19,
-              courses_credittype: MATH,
-              illuminate_subject_area: Mathematics,
-              discipline: Math,
-              core_subject: Math,
-              is_homeroom: false,
-              is_foundations: false,
-              is_advanced_math: false,
-              is_dropped_course: false,
-            }
-          - {
-              students_student_number: 12,
-              _dbt_source_project: kippnewark,
-              cc_academic_year: 2025,
-              cc_schoolid: 73253,
-              cc_dcid: 9107,
-              cc_course_number: ENG100,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              exit_date: 2026-06-19,
-              courses_credittype: ENG,
-              illuminate_subject_area: English 100,
-              discipline: ELA,
-              core_subject: ELA,
-              is_homeroom: false,
-              is_foundations: false,
-              is_advanced_math: false,
-              is_dropped_course: false,
-            }
-          - {
-              students_student_number: 12,
-              _dbt_source_project: kippnewark,
-              cc_academic_year: 2025,
-              cc_schoolid: 73253,
-              cc_dcid: 9104,
-              cc_course_number: ENG8,
-              cc_dateenrolled: 2025-09-02,
-              cc_dateleft: 2026-06-19,
-              exit_date: 2026-06-19,
-              courses_credittype: ENG,
-              illuminate_subject_area: Text Study,
-              discipline: ELA,
-              core_subject: ELA,
-              is_homeroom: false,
-              is_foundations: false,
-              is_advanced_math: false,
-              is_dropped_course: false,
-            }
-      - input: ref('base_powerschool__student_enrollments')
+        format: sql
+        rows: |
+          select
+              12 as students_student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as cc_academic_year,
+              73253 as cc_schoolid,
+              9101 as cc_dcid,
+              'HR8' as cc_course_number,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              'HR' as courses_credittype,
+              cast(null as string) as illuminate_subject_area,
+              cast(null as string) as discipline,
+              cast(null as string) as core_subject,
+              true as is_homeroom,
+              cast(null as bool) as is_foundations,
+              cast(null as bool) as is_advanced_math,
+              false as is_dropped_course
+          union all
+          select
+              12 as students_student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as cc_academic_year,
+              73253 as cc_schoolid,
+              9102 as cc_dcid,
+              'PE8' as cc_course_number,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              'PHYSED' as courses_credittype,
+              cast(null as string) as illuminate_subject_area,
+              cast(null as string) as discipline,
+              cast(null as string) as core_subject,
+              false as is_homeroom,
+              cast(null as bool) as is_foundations,
+              cast(null as bool) as is_advanced_math,
+              false as is_dropped_course
+          union all
+          select
+              12 as students_student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as cc_academic_year,
+              73253 as cc_schoolid,
+              9103 as cc_dcid,
+              'ENG8' as cc_course_number,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-01-29') as last_enrolled_date,
+              'ENG' as courses_credittype,
+              'Text Study' as illuminate_subject_area,
+              'ELA' as discipline,
+              'ELA' as core_subject,
+              false as is_homeroom,
+              false as is_foundations,
+              false as is_advanced_math,
+              false as is_dropped_course
+          union all
+          select
+              12 as students_student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as cc_academic_year,
+              73253 as cc_schoolid,
+              9105 as cc_dcid,
+              'MATH8' as cc_course_number,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              'MATH' as courses_credittype,
+              'Mathematics' as illuminate_subject_area,
+              'Math' as discipline,
+              'Math' as core_subject,
+              false as is_homeroom,
+              false as is_foundations,
+              false as is_advanced_math,
+              false as is_dropped_course
+          union all
+          select
+              12 as students_student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as cc_academic_year,
+              73253 as cc_schoolid,
+              9106 as cc_dcid,
+              'MATH8' as cc_course_number,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              'MATH' as courses_credittype,
+              'Mathematics' as illuminate_subject_area,
+              'Math' as discipline,
+              'Math' as core_subject,
+              false as is_homeroom,
+              false as is_foundations,
+              false as is_advanced_math,
+              false as is_dropped_course
+          union all
+          select
+              12 as students_student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as cc_academic_year,
+              73253 as cc_schoolid,
+              9107 as cc_dcid,
+              'ENG100' as cc_course_number,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              'ENG' as courses_credittype,
+              'English 100' as illuminate_subject_area,
+              'ELA' as discipline,
+              'ELA' as core_subject,
+              false as is_homeroom,
+              false as is_foundations,
+              false as is_advanced_math,
+              false as is_dropped_course
+          union all
+          select
+              12 as students_student_number,
+              'kippnewark' as _dbt_source_project,
+              2025 as cc_academic_year,
+              73253 as cc_schoolid,
+              9104 as cc_dcid,
+              'ENG8' as cc_course_number,
+              date('2025-09-02') as cc_dateenrolled,
+              date('2026-06-18') as last_enrolled_date,
+              'ENG' as courses_credittype,
+              'Text Study' as illuminate_subject_area,
+              'ELA' as discipline,
+              'ELA' as core_subject,
+              false as is_homeroom,
+              false as is_foundations,
+              false as is_advanced_math,
+              false as is_dropped_course
+      - input: ref('int_students__student_enrollments')
         rows:
           - {
               student_number: 12,
@@ -384,7 +384,7 @@ unit_tests:
               grade_level: 8,
               schoolid: 73253,
               entrydate: 2025-09-02,
-              exitdate: 2026-06-19,
+              last_enrolled_date: 2026-06-18,
             }
     expect:
       rows:

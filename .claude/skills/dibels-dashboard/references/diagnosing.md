@@ -8,6 +8,7 @@ anyone trusts it.
 - Explain a gap before reporting it
 - A whole region missing: read Amplify's file before tracing any join
 - Not Tested here, but Amplify shows a score: check the collision warn tests
+- Two Benchmark sittings in one window: the SIS-grade one wins
 - In the extract but not on the dashboard: three causes outside the SQL
 - The dashboard's BANs against the extract: a QA baseline
 - SY2026-2027 header rename: null ids are a column move, not missing data
@@ -16,10 +17,13 @@ anyone trusts it.
 - Check the paste before anyone trusts it
 - Every field change runs this check sequence before you report it
 - The PM branches cannot match prod's row count, and should not
+- PM probe rows: a baseline, and what an ungated count looks like
 - A student's two grade columns can disagree -- known, and not fixable
 - A stale dev relation will hide a filter you removed
 - Comparing two builds: one roster row can flip, and one query cannot hold both
 - The expectation bridges against the dashboard: a QA baseline
+- PM rows on the expectation bridge: a baseline
+- A view built with its upstream unselected reads prod
 
 ## Explain a gap before reporting it
 
@@ -50,14 +54,26 @@ state mid-rollover, not a defect.
 ## Not Tested here, but Amplify shows a score: check the collision warn tests
 
 Before tracing any join, check the uniqueness warn tests on
-`stg_amplify__mclass__sftp__benchmark_student_summary` and
-`stg_amplify__mclass__sftp__pm_student_summary`. A collision there means Amplify
-filed 2 results under 1 student ID, or 2 benchmark sittings on 1 day, and the
-mCLASS intermediates dropped every row in it on purpose. Do not "restore" the
-rows in SQL or pick one of them. The fix is in mCLASS: Amplify or the school
+`stg_amplify__mclass__sftp__benchmark_student_summary`,
+`stg_amplify__mclass__sftp__pm_student_summary` and
+`stg_amplify__mclass__sftp__pm_student_summary_aimline` in the amplify package.
+A collision there means Amplify filed 2 results under 1 student ID, or 2
+benchmark sittings on 1 day, and the mCLASS intermediates (for the aimline file,
+its kipptaf staging model) dropped every row in it on purpose. Do not "restore"
+the rows in SQL or pick one of them. The fix is in mCLASS: Amplify or the school
 moves the result to the right student, and the next load brings it back. The
-rule is the data team's, awaiting T&L's confirmation. It covers same-day
-sittings at 2 grades too, which the data team treats as mistakes.
+drop changes reported counts, so it is a business rule: Anthony Walters confirms
+it with T&L or replaces it. It covers same-day sittings at 2 grades too, which
+the data team treats as mistakes.
+
+## Two Benchmark sittings in one window: the SIS-grade one wins
+
+When a student has 2 sittings in one Benchmark window, the models keep the one
+at the student's SIS grade, even if the other has more scores. Only when neither
+matches does the later one win. This is academics' rule (approved under #6508,
+built in #6606), not a bug: do not switch `rn_sitting` back to "latest". The
+SIS-grade sitting can hold fewer scores than the other, such as Maze only. Then
+the student shows no composite for that window and gets no PM rows from it.
 
 ## A whole region missing: read Amplify's file before tracing any join
 
@@ -304,10 +320,11 @@ AY2026: grades K-5 carry both MOY and EOY foundation goals, grades 6-8 carry EOY
 alone. This is academics' intent, not a truncated paste -- confirm the shape
 before reporting a gap.
 
-The BM calculation fills the gap from EOY. `int_amplify__all_assessments` sets
-`benchmark_goal_season` to the goal season a row is measured AGAINST, which is
-the NEXT one: a BOY row carries `MOY`, an MOY row carries `EOY`, an EOY row
-carries null. `rpt_gsheets__dibels_bm_goals_calculations` joins
+The BM calculation fills the gap from EOY.
+`int_assessments__dibels_all_assessments` sets `benchmark_goal_season` to the
+goal season a row is measured AGAINST, which is the NEXT one: a BOY row carries
+`MOY`, an MOY row carries `EOY`, an EOY row carries null.
+`rpt_gsheets__dibels_bm_goals_calculations` joins
 `a.benchmark_goal_season = f.period`, so a BOY row needs an MOY foundation goal.
 It reads `int_assessments__benchmark_goals`, which adds an MOY copy of the EOY
 goal for every (year, region, grade, population, goal type) that has no MOY row
@@ -430,10 +447,10 @@ records what the goals were.
 
 ## Every field change runs this check sequence before you report it
 
-Standing instruction from the dashboard owner, 2026-09-19, after a week in which
-unverified model changes made the Tableau build harder than the data warranted.
-Run ALL of it after ANY column add, rename, drop or logic change in the DIBELS
-chain. Do not report a change as done on a subset.
+Standing instruction from the dashboard owner (Anthony Walters), 2026-09-19,
+after a week in which unverified model changes made the Tableau build harder
+than the data warranted. Run ALL of it after ANY column add, rename, drop or
+logic change in the DIBELS chain. Do not report a change as done on a subset.
 
 1. **Read back what changed.** `git diff --name-only`, then `git diff` on the
    SQL. A scripted edit is not evidence it landed where intended.
@@ -491,6 +508,63 @@ the dashboard each re-derive eligibility independently, and both return zero
 rows for them. Verify that before accepting the drop, then treat the change as
 consolidating one gate from three places to one.
 
+## PM probe rows: a baseline, and what an ungated count looks like
+
+Measured 2026-12-07 on the probe-grain build (#6611), PM rows of
+`int_assessments__dibels_all_assessments` by academic year:
+
+| Year | Probes | No round | Best in a round (`rn_highest = 1`) |
+| ---- | -----: | -------: | ---------------------------------: |
+| 2022 |     22 |       22 |                                  0 |
+| 2023 | 23,956 |   23,956 |                                  0 |
+| 2024 | 40,018 |   14,081 |                             25,396 |
+| 2025 | 67,984 |    9,020 |                             56,949 |
+| 2026 | 38,716 |    4,886 |                             32,800 |
+
+AY2024 probes do get rounds: the Expected Assessments sheet holds AY2024 rows,
+but every one is switched off with `assessment_include`, so neither gate keeps
+an AY2024 probe. No round means `After EOY` or a day outside every window.
+
+Probes that tie on the pick's order (same student, measure, day and score): 88
+groups in AY2025, 47 in AY2026. Tied probes never differ in `aimline_status` or
+`sync_date`, so the `probe_number desc` tie-break changes no verdict. Before it,
+64 gated rows (36 Internal, 28 Aimline) flipped between builds on
+`probe_number`, `total_number_of_probes` and `sync_date` only; exclude those 3
+columns when comparing against a build from before #6611.
+
+The same build matched prod on every reported number: each gated method's probes
+against prod's per-method rows (Internal 63,853, Aimline 61,778), the results
+union against the 2 models it replaced, the roster (170,330), and both PM
+expected intermediates by fingerprint. The dashboard matched too: 654,042 rows,
+0 differing, at 22:40 UTC.
+
+Getting that dashboard match took 2 corrections, and the next comparison needs
+both. A plain dev-against-prod diff showed 67 and 39 differing Benchmark rows,
+and none of them came from the change. Prod's
+`int_assessments__benchmark_expected_tests` and
+`int_extracts__student_enrollments_subjects` are tables that were built before
+their upstreams refreshed, while the dev build read the fresh upstreams.
+
+- Compare against prod's stored view SQL
+  (`INFORMATION_SCHEMA.VIEWS.view_definition` of
+  `rpt_tableau__dibels_dashboard`) instead of the prod view's rows. Replace each
+  stale table in that SQL with the model's own compiled SQL, its refs pointed at
+  prod schemas, so both sides read the same live upstreams.
+- Rebuild dev and run the comparison in 1 command. Prod rebuilt the benchmark
+  summary 2 minutes after a dev build, and that alone moved 14 rows.
+
+Select from `int_amplify__mclass__pm_student_summary` down, not from
+`all_assessments`. With `--favor-state`, an unselected changed upstream resolves
+to prod's old copy, and the build fails on a missing column.
+
+A PM count well above the best-in-round column above means the reader skipped
+its method gate (`model-architecture.md` -> PM rows are 1 per probe).
+
+When you test the probe-key grain test locally, run `dbt test` without
+`--favor-state` after a dev build. With it, the test reads the prod relation,
+which until #6611 merges holds a row per method, and reports about 62,000
+duplicates that are not there.
+
 ## A student's two grade columns can disagree -- known, and not fixable
 
 On a PM row, `assessment_grade` comes from the score side (the grade the probe
@@ -537,13 +611,14 @@ What _must_ match prod is the Benchmark half. That was verified byte-for-byte:
 ## A stale dev relation will hide a filter you removed
 
 After the `assessment_grade_int >= 3` floor was removed from
-`int_amplify__mclass__pm_student_summary_aimline`, downstream queries still
-returned grades 3-8 only. The SQL was correct; the dev relation was not rebuilt,
-and dbt prefers an existing dev relation over the deferred prod one. Rebuild the
-edited model before reading anything downstream of it, and reach for
-`--favor-state` when deferring. Same trap with the Google Sheets externals: the
-external reads the sheet live, but `stg_*` is frozen at its last build, so a
-fresh paste is invisible until you rebuild the staging model.
+`int_amplify__mclass__pm_student_summary_aimline` (since merged into
+`int_amplify__mclass__pm_student_summary`), downstream queries still returned
+grades 3-8 only. The SQL was correct; the dev relation was not rebuilt, and dbt
+prefers an existing dev relation over the deferred prod one. Rebuild the edited
+model before reading anything downstream of it, and reach for `--favor-state`
+when deferring. Same trap with the Google Sheets externals: the external reads
+the sheet live, but `stg_*` is frozen at its last build, so a fresh paste is
+invisible until you rebuild the staging model.
 
 Watch for orphaned relations from renames too -- `__dibels__` (double
 underscore) renames left single-underscore copies of both by-levels models in
@@ -556,11 +631,12 @@ Two things look like a regression in a dev-versus-prod comparison and are not.
 
 One roster row can differ between two reads of the same data. The roster keeps
 one row per round with a pick ordered by exit date only, and its join to
-`int_amplify__all_assessments` is at measure grain. When that model carries two
-different `actual_row_count` values inside one round, the surviving value is
-arbitrary. Before tracing a lone `actual_row_count` or `round_test_status`
-difference, run the query under _The roster's actual count is arbitrary_ in the
-reference document's _Known issues_. A student it returns is this case.
+`int_assessments__dibels_all_assessments` is at measure grain. When that model
+carries two different `actual_row_count` values inside one round, the surviving
+value is arbitrary. Before tracing a lone `actual_row_count` or
+`round_test_status` difference, run the query under _The roster's actual count
+is arbitrary_ in the reference document's _Known issues_. A student it returns
+is this case.
 
 A query that references `rpt_tableau__dibels_dashboard` twice fails with "query
 is too complex", so a full join or `except` between two builds will not run. Run
@@ -575,8 +651,11 @@ Measured on a dev build, 2026-12-03, all years and regions. Rerun it after any
 change to the bridges, the resolver or the Benchmark intermediate, and explain
 any change in these numbers before reporting.
 
-- Every dashboard Benchmark student-window matches exactly 1 DIBELS row on one
-  of the two bridges, at the same grade, with no duplicate keys.
+- Every dashboard Benchmark student-window matches exactly 1 DIBELS Benchmark
+  row (administration `test_type = 'Benchmark'`) on one of the two bridges, at
+  the same grade, with no duplicate keys. Since 2026-12-11 the enrollment bridge
+  also holds PM rows, so a check that filters only on the DIBELS assessment
+  counts them too.
 - Fewer than 10 student-windows are on the bridges only: AY2026 Miami MOY and
   EOY, grades 6 and 8, at 1 school. Those students have no Reading row in
   `int_extracts__student_enrollments_subjects`, so the dashboard's inner join
@@ -592,5 +671,38 @@ any change in these numbers before reporting.
 
 The dashboard has no `_dbt_source_project` column. To reproduce a bridge
 `assessment_expectation_key` from it, use `concat('kipp', lower(region))` as the
-project. Read the dashboard once in a CTE and aggregate: several scalar
-subqueries over the view run out of memory in the BigQuery MCP.
+project, `'Benchmark'` as the administration's 8th key input (`test_type`), and
+a null `response_type_code` as the key's 3rd input (since 2026-12-11). Read the
+dashboard once in a CTE and aggregate: several scalar subqueries over the view
+run out of memory in the BigQuery MCP.
+
+## PM rows on the expectation bridge: a baseline
+
+Measured on a dev build, 2026-12-11, all years and regions. Rerun it after any
+change to the union's PM branch, the resolver or the PM expectations.
+
+- Internal measure rows 99,091 and aimline measure rows 94,326, each equal to
+  the rows of `int_assessments__dibels_pm_expected` for that method whose
+  student-round has a resolved section. Round rows 43,704, 1 per such
+  student-round.
+- 71 student-rounds have no section and are dropped. The spec's 90 counted
+  AY2024 rounds, which the `assessment_include` filter now removes.
+- No AY2024 row. Every internal measure row has a goal key; no other PM row
+  does.
+- Benchmark rows are unchanged: 82,591 Benchmark expectation keys, identical to
+  prod, key for key.
+
+To reproduce a PM bridge key: the administration key takes `'dibels'`,
+`'Composite'`, null date, the year, the project, the round label
+(`BOY->MOY: R2`), null id and `'Progress Monitoring'`; the expectation key adds
+the section key before it and `response_type_code` (the measure, or null for the
+round row) after it.
+
+## A view built with its upstream unselected reads prod
+
+A `--defer --favor-state` build resolves every unselected `ref()` to prod. A
+view keeps that reference, so a dev `int_assessments__expected_tests_union`
+built without `int_assessments__dibels_pm_expected` in the selection reads
+prod's PM rows, AY2024 included, after a filter was added on the branch. On
+2026-12-11 that showed 25,697 AY2024 rows that the branch had already removed.
+Select the changed upstream in the same build before checking a view.

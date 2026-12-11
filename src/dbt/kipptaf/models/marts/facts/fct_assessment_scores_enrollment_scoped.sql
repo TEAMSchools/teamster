@@ -1,8 +1,7 @@
 with
-    -- Per `src/dbt/CLAUDE.md` hash-derivation rule: fact must re-join
-    -- int_assessments__assessments_members to read raw `academic_year`, since
-    -- response_rollup propagates `academic_year_clean as academic_year`
-    -- (+1 offset) while dim_assessment_administrations hashes the raw value.
+    -- the administration key hashes academic_year_clean read from the
+    -- assessment models, as dim_assessment_administrations does, never the
+    -- rollup's copy (marts CLAUDE.md, hash-change discipline)
     internal_assessments as (
         select
             rr.student_number,
@@ -31,9 +30,8 @@ with
 
             rr.assessment_id as source_assessment_id,
 
-            a.academic_year,
+            a.academic_year_clean as academic_year,
             a.module_code,
-            a.module_type,
 
             c.administered_date,
 
@@ -93,7 +91,7 @@ with
     ),
 
     -- iReady overall and DIBELS benchmark rows (Composite as overall, each
-    -- sub-measure as group). DIBELS is already unique at the (student, year,
+    -- measure as standard). DIBELS is already unique at the (student, year,
     -- period, date, measure_standard) grain, so no dedupe here. The unique test
     -- on assessment_score_key is what holds that.
     benchmark_scores as (
@@ -103,6 +101,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -114,6 +113,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -150,10 +151,14 @@ with
 
             domain_name as response_type_code,
 
+            cast(null as string) as test_type,
+
             initcap(replace(domain_name, '_', ' ')) as response_type_description,
 
             cast(scale_score as numeric) as scale_score,
             cast(null as numeric) as national_percentile,
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_second_period,
 
             -- Matched on labels, not an ordinal, because no per-domain
             -- equivalent of overall_relative_placement_int exists upstream. The
@@ -176,6 +181,7 @@ with
             d.module_code,
             d.raw_subject,
             d.source_system,
+            d.test_type,
             d.administration_period,
             d.test_date,
             d._dbt_source_project,
@@ -187,6 +193,8 @@ with
             d.response_type,
             d.response_type_code,
             d.response_type_description,
+            d.proficiency_level_change_since_first_period,
+            d.proficiency_level_change_since_second_period,
 
             coalesce(x.illuminate_subject_area, d.raw_subject) as illuminate_subject,
         from iready_domain_scores_raw as d
@@ -203,6 +211,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -215,6 +224,8 @@ with
             response_type_code,
             response_type_description,
             assessment_id,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -263,6 +274,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -274,6 +286,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
             illuminate_subject,
         from benchmark_scores
 
@@ -285,6 +299,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -296,6 +311,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
             illuminate_subject,
         from star_scores
 
@@ -307,6 +324,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -318,6 +336,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
             illuminate_subject,
         from iready_domain_scores
     ),
@@ -334,45 +354,6 @@ with
             `type`, code, `name`, `start_date`, end_date, region, school_id, grade_band,
         from {{ ref("stg_google_sheets__reporting__terms") }}
         where `type` = 'RT'
-    ),
-
-    -- dim_assessment_goals' rows, with its key rebuilt through the same macro
-    academic_goals as (
-        select
-            academic_year,
-            school_id,
-            grade_level,
-            state_assessment_code,
-            illuminate_subject_area,
-
-            {{
-                assessment_goal_key(
-                    "academic_year",
-                    "school_id",
-                    "state_assessment_code",
-                    "grade_level",
-                    "illuminate_subject_area",
-                )
-            }} as assessment_goal_key,
-        from {{ ref("int_assessments__academic_goals") }}
-    ),
-
-    -- dim_assessment_module_goal_rules' rows, with its key rebuilt through the
-    -- same macro
-    module_goal_rules as (
-        select
-            region,
-            module_type,
-            illuminate_subject_area,
-            grade_min,
-            grade_max,
-
-            {{
-                assessment_module_goal_rule_key(
-                    "region", "module_type", "illuminate_subject_area", "grade_min"
-                )
-            }} as assessment_module_goal_rule_key,
-        from {{ ref("int_assessments__module_goal_rules") }}
     )
 
 /* internal assessments */
@@ -422,11 +403,6 @@ select
         cast(null as string)
     ) as term_key,
 
-    coalesce(gg.assessment_goal_key, gs.assessment_goal_key) as assessment_goal_key,
-    coalesce(
-        mgs.assessment_module_goal_rule_key, mga.assessment_module_goal_rule_key
-    ) as assessment_module_goal_rule_key,
-
     sr.student_section_enrollment_key,
 
     ia.test_date as test_date_key,
@@ -448,6 +424,9 @@ select
     ia.mastery_level,
     ia.is_far_below,
 
+    cast(null as int64) as proficiency_level_change_since_first_period,
+    cast(null as int64) as proficiency_level_change_since_second_period,
+
     sr.resolution_type as enrollment_resolution,
 from internal_assessments as ia
 -- ia.assessment_id is canonical-grain: int_assessments__response_rollup aliases
@@ -466,35 +445,6 @@ left join
     on sr.powerschool_school_id = rt.school_id
     and sr.region = rt.region
     and ia.assessment_date_key between rt.`start_date` and rt.end_date
--- the goal for the student's grade; high school goal rows carry no grade and
--- apply to every grade at the school
-left join
-    academic_goals as gg
-    on sr.powerschool_school_id = gg.school_id
-    and sr.enrollment_academic_year = gg.academic_year
-    and sr.grade_level = gg.grade_level
-    and sr.subject_area = gg.illuminate_subject_area
-left join
-    academic_goals as gs
-    on sr.powerschool_school_id = gs.school_id
-    and sr.enrollment_academic_year = gs.academic_year
-    and sr.subject_area = gs.illuminate_subject_area
-    and gs.grade_level is null
--- the goal rule for the score's module type: the subject's own rule, or the
--- rule for every subject. Overlapping rules are dropped upstream, so at most
--- one of the two matches.
-left join
-    module_goal_rules as mgs
-    on sr.region = mgs.region
-    and ia.module_type = mgs.module_type
-    and sr.subject_area = mgs.illuminate_subject_area
-    and sr.grade_level between mgs.grade_min and mgs.grade_max
-left join
-    module_goal_rules as mga
-    on sr.region = mga.region
-    and ia.module_type = mga.module_type
-    and sr.grade_level between mga.grade_min and mga.grade_max
-    and mga.illuminate_subject_area is null
 
 union all
 
@@ -545,10 +495,6 @@ select
         cast(null as string)
     ) as term_key,
 
-    gc.assessment_goal_key,
-
-    cast(null as string) as assessment_module_goal_rule_key,
-
     sr.student_section_enrollment_key,
 
     su.test_date as test_date_key,
@@ -570,6 +516,8 @@ select
     cast(null as numeric) as performance_band_label_number,
     cast(null as string) as mastery_level,
     cast(null as bool) as is_far_below,
+    cast(null as int64) as proficiency_level_change_since_first_period,
+    cast(null as int64) as proficiency_level_change_since_second_period,
 
     sr.resolution_type as enrollment_resolution,
 from state_union as su
@@ -591,12 +539,6 @@ left join
     on sr.powerschool_school_id = rt.school_id
     and sr.region = rt.region
     and su.test_date between rt.`start_date` and rt.end_date
--- state goals are keyed on the state test code, not on subject and grade
-left join
-    academic_goals as gc
-    on sr.powerschool_school_id = gc.school_id
-    and sr.enrollment_academic_year = gc.academic_year
-    and su.module_code = gc.state_assessment_code
 
 union all
 
@@ -618,17 +560,15 @@ select
     }} as assessment_score_key,
 
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "va.score_source",
-                "va.module_code",
-                "null",
-                "va.academic_year",
-                "va._dbt_source_project",
-                "va.administration_period",
-                "null",
-                "null",
-            ]
+        assessment_administration_key(
+            "va.score_source",
+            "va.module_code",
+            "null",
+            "va.academic_year",
+            "va._dbt_source_project",
+            "va.administration_period",
+            "null",
+            "va.test_type",
         )
     }} as assessment_administration_key,
 
@@ -649,9 +589,6 @@ select
         }},
         cast(null as string)
     ) as term_key,
-
-    cast(null as string) as assessment_goal_key,
-    cast(null as string) as assessment_module_goal_rule_key,
 
     sr.student_section_enrollment_key,
 
@@ -674,6 +611,9 @@ select
     cast(null as numeric) as performance_band_label_number,
     cast(null as string) as mastery_level,
     cast(null as bool) as is_far_below,
+
+    va.proficiency_level_change_since_first_period,
+    va.proficiency_level_change_since_second_period,
 
     sr.resolution_type as enrollment_resolution,
 from vendor_all as va

@@ -109,6 +109,12 @@ while read -r google_url; do
 	[[ -n ${google_url} ]] && page_tokens+=("pageToken=${google_url##*pageToken=}")
 done <<<"${google_urls}"
 
+# GCP audit logs: authenticationInfo.loggableShortLivedCredential.oauthToken.tokenPrefix
+# is a truncated prefix of the caller's access token, not a usable credential, but
+# it trips the ya29 alternative in secret_re. Delete the value only under a
+# tokenPrefix key (JSON or YAML) and only up to 40 chars, so a full token stays caught.
+[[ ${combined} == *tokenPrefix* ]] && combined=$(echo "${combined}" | sed -E 's/(tokenPrefix"?[[:space:]]*:[[:space:]]*"?)ya29\.[A-Za-z0-9._-]{1,40}([^A-Za-z0-9._-]|$)/\1\2/g')
+
 decode_input=${combined}
 for page_token in "${page_tokens[@]}"; do
 	decode_input=${decode_input//"${page_token}"/pageToken=}
@@ -146,7 +152,10 @@ stripped=${combined//[[:space:]]/}
 # on doc placeholders (e.g. "password: enter-your-password-here"); the
 # high-entropy heuristic below still catches opaque values (not in connector
 # output; see the heuristic's gate).
-secret_re='op://[^/{}[:space:]]+/|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|PRIVATE KEY-----|AIza[0-9A-Za-z_-]{35}|ya29\.[0-9A-Za-z_-]+|goog_[a-zA-Z0-9_-]+|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}|ops_eyJ[A-Za-z0-9_-]{50,}|AKIA[0-9A-Z]{16}|(postgres(ql)?|mysql|mongodb(\+srv)?)://[^[:space:]]+:[^[:space:]]+@|"type"[[:space:]]*:[[:space:]]*"service_account"|gh[pusor]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{22,}|xox[baprs]-[0-9A-Za-z-]{10,}|\b(sk|rk)_(live|test)_[0-9A-Za-z]{16,}|hooks\.slack\.com/services/[A-Za-z0-9/]+|aws_secret_access_key["[:space:]:=]+[A-Za-z0-9/+]{40}'
+# service_account alone is not a key: GCP audit entries carry resource.type
+# service_account. The alternative requires "project_id" right after it, as in
+# Google key files.
+secret_re='op://[^/{}[:space:]]+/|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|PRIVATE KEY-----|AIza[0-9A-Za-z_-]{35}|ya29\.[0-9A-Za-z_-]+|goog_[a-zA-Z0-9_-]+|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}|ops_eyJ[A-Za-z0-9_-]{50,}|AKIA[0-9A-Z]{16}|(postgres(ql)?|mysql|mongodb(\+srv)?)://[^[:space:]]+:[^[:space:]]+@|"type"[[:space:]]*:[[:space:]]*"service_account"[[:space:]]*,[[:space:]]*"project_id"|gh[pusor]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{22,}|xox[baprs]-[0-9A-Za-z-]{10,}|\b(sk|rk)_(live|test)_[0-9A-Za-z]{16,}|hooks\.slack\.com/services/[A-Za-z0-9/]+|aws_secret_access_key["[:space:]:=]+[A-Za-z0-9/+]{40}'
 
 # Asana PAT: 1/<gid>:<32 hex> (legacy) or 2/<gid>/<gid>:<32 hex>. Mirrored in
 # check-sensitive.sh Section 4.
@@ -175,6 +184,12 @@ fi
 # 16 chars is a path or slug: GitHub blob URLs for claude-* branches run
 # 129-169 chars past `github.com`, mixed case from the org name. Random url-safe
 # base64 passes that test at 2e-5 (120 chars), 0 in 200k at 160.
+# A run with Hive-style /account=<id>/.../run=<uuid> segments is a dbt Cloud
+# S3 object key (artifact_s3_path, run_steps[].log_path, debug_log_path from
+# get_job_run_details): the opaque account id defeats the separator test. It
+# is a bare key, not a signed URL, so it grants nothing without AWS creds.
+# shortcut: a secret inside the same run as such a key skips this heuristic
+# (named patterns still apply); scope it by tool name if that ever matters.
 # ponytail: case-mix + separator-spacing tests, not Shannon entropy; an
 # entropy floor would stop flagging the 1-bit/char gG fixture in the scanner
 # suite, so revisit that fixture before switching.
@@ -183,11 +198,40 @@ for page_token in "${page_tokens[@]}"; do
 	entropy_input=${entropy_input//"${page_token}"/pageToken=}
 done
 
+# VPC Service Controls audit metadata (cloudaudit.googleapis.com/policy log)
+# carries a vpcServiceControlsTroubleshootToken / troubleshootToken: an opaque
+# id Google's troubleshooter decodes, not a credential, and long enough to trip
+# the run test below. Blank only that key's value; named patterns still scan it.
+[[ ${entropy_input} == *roubleshootToken* ]] && entropy_input=$(echo "${entropy_input}" | sed -E 's#(\\?"(vpcServiceControlsT|t)roubleshootToken\\?"[[:space:]]*:[[:space:]]*\\?")[A-Za-z0-9+/=_-]+#\1#g')
+
+# Dagster multi-partition cursors (Dagster+ list_asset_partition_keys) are
+# base64 of {"last_seen_key": {<dimension>: <key>, ...}}, 130+ chars for two
+# dimensions. Blank a whole run only when all of it decodes to exactly that shape
+# with short string values; the decode pass above already sent the decoded keys
+# through the named patterns. base64 -d prints what it decoded before a bad
+# char, so only a run in the standard alphabet with trailing padding qualifies.
+[[ ${combined} == *last_seen_key* ]] && while read -r run; do
+	[[ ${run} =~ ^[A-Za-z0-9+/]+={0,2}$ ]] || continue
+	# trunk-ignore(shellcheck/SC2312): a failed decode or parse means "not a cursor"
+	printf '%s' "${run}" | base64 -d 2>/dev/null | jq -e 'type == "object" and keys == ["last_seen_key"] and (.last_seen_key | type == "object" and all(.[]; type == "string" and length <= 64))' >/dev/null 2>&1 &&
+		entropy_input=${entropy_input//"${run}"/}
+done < <(echo "${entropy_input}" | grep -oE '[A-Za-z0-9+/=_-]{120,}' || true)
+
+# Dagster partition paths in GCS (teamster get_partition_key_path) carry
+# Hive-style _dagster_partition_<dimension>=<key> segments, and a static key such
+# as Grade3FASTELAReading defeats the separator test below. Blank only a key of
+# at most 64 chars, the GCP segment cap, so a longer blob there still trips.
+[[ ${entropy_input} == *_dagster_partition_* ]] && entropy_input=$(echo "${entropy_input}" | sed -E 's#(_dagster_partition_[a-z0-9_]+=)[A-Za-z0-9+=_.-]{1,64}(/|$|[^A-Za-z0-9+=_.-])#\1\2#g')
+
 # Connector output skips this heuristic: claude.ai connector and Context7 ids and
 # cursors (Outlook, Drive) are long opaque runs. Named patterns above still scan
 # it. Project MCP servers (logs, file contents) keep the heuristic.
+# A run shaped like a GCP resource name (projects|organizations|folders/<id>/...,
+# optionally after a URL tail such as com/v1/) is an identifier: Cloud Logging
+# operation names pass 120 chars, mixed case from collection names such as
+# workloadIdentityPools. Segments cap at 64 chars, so a blob inside one still trips.
 long_runs=$(echo "${entropy_input}" | grep -oE '[A-Za-z0-9+/=_-]{120,}' || true)
 if [[ ${tool_name} != mcp__claude_ai_* && ${tool_name} != mcp__context7__* &&
-	${tool_name} != mcp__plugin_context7_* && -n ${long_runs} ]] && echo "${long_runs}" | grep -qvE '^[0-9a-fA-F]+$|^[^a-z]*$|^[^A-Z]*$|^([^_]{0,23}_+)*[^_]{0,23}$|^([^_/-]{0,15}[_/-]+)*[^_/-]{0,15}$'; then
+	${tool_name} != mcp__plugin_context7_* && -n ${long_runs} ]] && echo "${long_runs}" | grep -qvE '^[0-9a-fA-F]+$|^[^a-z]*$|^[^A-Z]*$|^([^_]{0,23}_+)*[^_]{0,23}$|^([^_/-]{0,15}[_/-]+)*[^_/-]{0,15}$|/account=[A-Za-z0-9_]+/(.+/)?run=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(/|$)|^([a-z0-9]{1,8}/)*(projects|organizations|folders)/([A-Za-z0-9_-]{1,64}/)*[A-Za-z0-9_-]{1,64}$'; then
 	emit_redacted "⛔ Tool output contained a high-entropy string (possible encoded secret) — redacted by check-output.sh"
 fi

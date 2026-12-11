@@ -28,8 +28,18 @@ models:
       Newark in this union, so it must not be used here. `cc_sectionid` ends the
       sort only to keep the pick STABLE — 12 SY26-27 students sit in two
       non-dropped homerooms with identical `cc_termid`, `cc_dateenrolled` and
-      `cc_dateleft`, and nothing distinguishes those rows, so without it the
-      teacher and section flap between refreshes.
+      `last_enrolled_date`, and nothing distinguishes those rows, so without it
+      the teacher and section flap between refreshes.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn_schedule:
+              reason: >-
+                Picks the 1 course that stands in for a student's CCR schedule
+                (CCR, then Advisory, then homeroom), the business rule this
+                model exists for, not dup-masking.
+              sha: 37c7564b0817
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

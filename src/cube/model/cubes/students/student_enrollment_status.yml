@@ -5,9 +5,15 @@ cubes:
 
     dimensions:
       - name: student_enrollment_key
+        description: >-
+          PK. Surrogate key matching
+          dim_student_enrollments.student_enrollment_key. Derived from
+          student_number, _dbt_source_project, academic_year, entrydate.
         sql: student_enrollment_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: true
 
       - name: is_ell
         description: >-
@@ -18,6 +24,8 @@ cubes:
         sql: is_ell
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_iep
         description: >-
@@ -27,6 +35,8 @@ cubes:
         sql: is_iep
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_504
         description: >-
@@ -38,6 +48,8 @@ cubes:
         sql: is_504
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: iep_classification
         description: >-
@@ -47,6 +59,8 @@ cubes:
         sql: iep_classification
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: special_education_code
         description: >-
@@ -54,6 +68,8 @@ cubes:
         sql: special_education_code
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: special_education_name
         description: >-
@@ -62,6 +78,8 @@ cubes:
         sql: special_education_name
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: special_education_placement
         description: >-
@@ -70,6 +88,8 @@ cubes:
         sql: special_education_placement
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_meal_eligible
         description: >-
@@ -78,6 +98,8 @@ cubes:
         sql: is_meal_eligible
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: meal_eligibility
         description: >-
@@ -87,6 +109,8 @@ cubes:
         sql: meal_eligibility
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_sipps
         description: >-
@@ -96,6 +120,8 @@ cubes:
         sql: is_sipps
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_tutoring
         description: >-
@@ -106,21 +132,25 @@ cubes:
         type: boolean
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             A current-status flag, not a history. Do not read FALSE on a past
             school year as "not tutored that year"; the source keeps no record
             of past tutoring here. Say so when a question asks about tutoring in
             a past year.
 
-      # Hidden: student_assessment_scores.is_in_reporting_scope reads it, and the
-      # assessment view filters those students' internal scores out.
+      # student_assessment_scores.is_in_reporting_scope also reads it, and the
+      # assessment view filters those students' internal scores out, so on that
+      # view TRUE rows carry state and vendor scores only.
       - name: is_out_of_district
         description: >-
           TRUE when the student attends an out-of-district placement during this
           enrollment stint instead of a KIPP school; FALSE otherwise.
         sql: is_out_of_district
         type: boolean
-        public: false
+        public: true
+        meta:
+          contains_pii: true
 
       - name: is_self_contained
         description: >-
@@ -131,6 +161,7 @@ cubes:
         type: boolean
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Null for every Miami student, not FALSE. A filter on FALSE leaves
             Miami out; say so when a question covers Miami, and do not read the
@@ -147,6 +178,8 @@ cubes:
         sql: homeroom_name
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: homeroom_section_number
         description: >-
@@ -156,6 +189,8 @@ cubes:
         sql: homeroom_section_number
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: ela_bucket
         description: >-
@@ -168,6 +203,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             For assessment scores, slice by bucket on
             student_assessment_scores_view instead; it picks this member or
@@ -185,6 +221,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             For assessment scores, slice by bucket on
             student_assessment_scores_view instead; it picks this member or

@@ -25,7 +25,7 @@ Requires the local Cube server with the SQL API enabled (`CUBEJS_PG_SQL_PORT`,
 
 Start it with auth ON, not the plain "Cube: Dev Server" task:
 
-    cd src/cube && NODE_ENV=production CUBEJS_DEV_MODE=false npm run dev
+    cd src/cube && CUBEJS_DEV_MODE=false npm run dev
 
 Scoped viewers report the same rows either way, but a DEV-MODE server downgrades
 an out-of-tier member request to a quiet "0 rows" where production hard-fails

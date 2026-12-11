@@ -17,7 +17,7 @@ views:
           - student_enrollment_key
           - academic_year
           - entry_date
-          - exit_date
+          - last_enrolled_date
           - is_dropped_section
           - is_dropped_course
           - is_homeroom
@@ -79,6 +79,7 @@ views:
           - region_key
           - name: grade_band
             meta:
+              contains_pii: false
               ai_context: >-
                 A grade_band filter is a school filter. For a student's grade,
                 use grade_level.
@@ -135,7 +136,7 @@ views:
             - student_enrollment_key
             - academic_year
             - entry_date
-            - exit_date
+            - last_enrolled_date
             - is_homeroom
             - is_current_section_enrollment
             - is_dropped_section

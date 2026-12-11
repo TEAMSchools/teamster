@@ -2,6 +2,11 @@ models:
   - name: int_extracts__student_enrollments_weeks
     config:
       schema: extracts
+      # Builds outside its folder's dataset, so it carries its own list. Checked
+      # by scripts/check_view_authorizations.py.
+      grant_access_to: >-
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_students'}, ] if
+        target.name == 'prod' else [] }}
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -108,18 +113,6 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: entrydate
-      - name: exitdate
-        data_type: date
-        description:
-          The date the student exited for the current/last enrollment. This is
-          the day after a student-attended class. For example, if the last day
-          the student is in school is a Wednesday, Thursdayis the exit day.
-          Indexed.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: exitdate
       - name: last_enrolled_date
         data_type: date
         description:
@@ -130,8 +123,8 @@ models:
           (exitdate_clipped in the PowerSchool package); Focus trims each stint
           to the day before the next one starts, so Focus stints use exitdate
           unchanged. Null for graduate placeholder rows, which carry no exit
-          date. Use this column, not exitdate, for any "enrolled on date X"
-          test.
+          date. A date-range test is inclusive on both ends — `d between
+          entrydate and last_enrolled_date`.
       - name: exitcode
         data_type: string
         description:

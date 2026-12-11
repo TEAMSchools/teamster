@@ -19,7 +19,15 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import SEPARATED_DIGITS, Decision
+from .config import (
+    NOTE_PURPOSE,
+    NOTE_WAITING,
+    OFF_PURPOSE_HEADING,
+    OFF_UNRECORDED_HEADING,
+    OFF_WAITING_HEADING,
+    SEPARATED_DIGITS,
+    Decision,
+)
 from .decisions import Applied
 from .moment import Build
 from .reconcile import Gap, Group
@@ -91,6 +99,8 @@ class RunResult:
     reshaped: dict[str, str] = field(default_factory=dict)
     clauses: dict[str, list[str]] = field(default_factory=dict)
     fingerprints: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Comparison id to the Cube measure's own fingerprint.
+    measure_fingerprints: dict[str, str] = field(default_factory=dict)
     # The `decisions:` block the run applied; `ask-owner` refuses a changed one.
     decisions_fingerprint: str = ""
     # Comparisons whose rebuild check predates missing cuts and filters.
@@ -101,6 +111,12 @@ class RunResult:
     # `dataset.table` fact, so an analyst can say so in a PR description.
     cube_host: str = ""
     fact: str = ""
+    # The `local_main.Source` (`commit`, `tree`) of the Cube source a
+    # `--local-main` run served; None for a run against a deployed Cube.
+    cube_source: dict | None = None
+    # The `also_facts` the run read; None for a run saved before runs recorded
+    # them, which `verdicts` never writes from.
+    also_facts: list[str] | None = None
     # What an owner's hand check needs, kept in run.json and never printed:
     # each cell that neither passes nor is dashboard-filtered (`comparison`,
     # `cut`, `key`, `dims` as Cube name and value pairs, `dashboard`, `cube`,
@@ -120,6 +136,16 @@ class RunResult:
     # The comparisons this compare process skipped, each `{comparison, why}`
     # (`pipeline.Skip`); each keeps its latest result from before.
     skipped: list[dict] = field(default_factory=list)
+    # Comparison id to `{reason, task}` for each comparison with `confirmed:
+    # false`, from the file as the run (or `reapply`) read it; empty strings
+    # when it carries no `why_off:`. A run saved before the key reads as empty.
+    off_comparisons: dict[str, dict[str, str]] = field(default_factory=dict)
+    # The validation file's name, which keys the run's folder; `view` stays
+    # the Cube view. Empty reads as the view.
+    key: str = ""
+
+    def __post_init__(self) -> None:
+        self.key = self.key or self.view
 
     def moment_of(self, comparison_id: str) -> Build:
         """The moment the comparison's rows were read: its own, or the run's
@@ -247,6 +273,74 @@ def gap_line(g: Gap) -> str:
     )
 
 
+def _reconfirm_line(applied, d):
+    """A decision to approve again: why it re-opened, and the owner's answer it holds."""
+    line = _decision_line(d)
+    why = applied.reconfirm_why.get(d.id)
+    if why:
+        line += f"; re-confirm: {why}"
+    if d.answer:
+        line += f"; holds the owner's answer ({d.answer})"
+    return line
+
+
+def _off_lines(run: RunResult) -> list[str]:
+    """The `## Comparisons off` section: 3 groups, each comparison with the
+    decisions kept on it."""
+    kept: dict[str, list[str]] = {}
+    for d in run.applied.off:
+        kept.setdefault(d.comparison, []).append(d.id)
+    groups: dict[str, list[str]] = {"purpose": [], "waiting": [], "unrecorded": []}
+    for cid, off in sorted(run.off_comparisons.items()):
+        ids = kept.get(cid)
+        tail = f" (decisions kept: {', '.join(ids)})" if ids else ""
+        if not off.get("reason"):
+            groups["unrecorded"].append(f"{cid}{tail}")
+        elif off.get("task"):
+            groups["waiting"].append(f"{cid}: {off['task']}: {off['reason']}{tail}")
+        else:
+            groups["purpose"].append(f"{cid}: {off['reason']}{tail}")
+    out = ["", "## Comparisons off", ""]
+    for heading, key in (
+        (OFF_PURPOSE_HEADING, "purpose"),
+        (OFF_WAITING_HEADING, "waiting"),
+        (OFF_UNRECORDED_HEADING, "unrecorded"),
+    ):
+        out += [heading, *_bullets(groups[key])]
+    return out
+
+
+def off_notes(
+    off: dict[str, dict[str, dict[str, str]]], names: dict[str, str]
+) -> list[str]:
+    """One note per off comparison that records a reason, for the review's Notes.
+
+    Args:
+        off: Per validation file's key, each off comparison's `{reason, task}`
+            (`config.off_comparisons`). One with no reason is left out: it is
+            named on stderr, never in the body.
+        names: Each key's view, with the key when 2 files share that view.
+    """
+    out = []
+    for key, comparisons in sorted(off.items()):
+        for cid, why in sorted(comparisons.items()):
+            if not why.get("reason"):
+                continue
+            reason = safe_reason(why["reason"], [])
+            where = {
+                "id": cid,
+                "view": names.get(key, key),
+                "file": _file_note(key, names),
+                "reason": reason,
+            }
+            out.append(
+                NOTE_WAITING.format(task=why["task"], **where)
+                if why.get("task")
+                else NOTE_PURPOSE.format(**where)
+            )
+    return out
+
+
 def render_local(run: RunResult) -> str:
     """Render the full result for the analyst's terminal and cache.
 
@@ -340,9 +434,9 @@ def render_local(run: RunResult) -> str:
     )
     out += [
         "",
-        "To re-confirm (the SQL changed, or a formula difference's cells did):",
+        "To re-confirm (approve each again through `decide`):",
     ]
-    out += _bullets([_decision_line(d) for d in run.applied.reconfirm])
+    out += _bullets([_reconfirm_line(run.applied, d) for d in run.applied.reconfirm])
     out += ["", "No longer needed (no group matches):"]
     out += _bullets([_decision_line(d) for d in run.applied.no_longer_needed])
     out += ["", "Partly no longer needed (some values match no group):"]
@@ -378,6 +472,8 @@ def render_local(run: RunResult) -> str:
             for cid, fp in sorted(run.fingerprints.items())
         ]
     )
+
+    out += _off_lines(run)
 
     out += ["", "## Sources read live", ""]
     out += _bullets([f"`{s}`" for s in run.live_sources])
@@ -444,10 +540,10 @@ def run_stamp(moment: Build) -> str:
     return end.strftime("%Y-%m-%dT%H%M%SZ")
 
 
-def run_dir(root: Path, view: str, moment: Build) -> Path:
-    """The folder a run of `view` at `moment` keeps its results and
-    checkpoints in."""
-    return root / view / run_stamp(moment)
+def run_dir(root: Path, key: str, moment: Build) -> Path:
+    """The folder a run of the validation file `key` at `moment` keeps its
+    results and checkpoints in."""
+    return root / key / run_stamp(moment)
 
 
 class Ticker:
@@ -488,7 +584,7 @@ class Ticker:
 
 
 def save_local(run: RunResult, text: str, root: Path | None = None) -> Path:
-    """Write the local result under the view and moment.
+    """Write the local result under the validation file's key and moment.
 
     Args:
         run: The run the text describes.
@@ -498,7 +594,7 @@ def save_local(run: RunResult, text: str, root: Path | None = None) -> Path:
     Returns:
         The path of `result.md`.
     """
-    path = run_dir(root or CACHE_ROOT, run.view, run.moment) / "result.md"
+    path = run_dir(root or CACHE_ROOT, run.key, run.moment) / "result.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
     return path
@@ -715,7 +811,7 @@ def question_parts(q: dict) -> list[str]:
     and names each comparison's view only when it spans several."""
     if not q.get("head"):
         return list(q["parts"])
-    views = {v for v, _, _ in q["comparisons"]}
+    views = {q["names"][k] for k, _, _ in q["comparisons"]}
     parts = q["parts"]
     if len(views) == 1:
         (view,) = views
@@ -764,6 +860,13 @@ class Unsettled:
     lead: str = ""
     hidden: tuple[str, ...] = ()
     explained: bool = False
+    # The validation file's name, which groups items; `view` is what the owner
+    # reads. Empty reads as the view.
+    key: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.key:
+            object.__setattr__(self, "key", self.view)
 
 
 # A trace lead (`trace.ItemTrace.leads`): its step labels and counts. A label
@@ -837,13 +940,25 @@ class _Bucket:
         return out
 
 
-def _buckets(items: list[Unsettled]) -> list[_Bucket]:
+def _file_note(key: str, names: dict[str, str]) -> str:
+    """` (<key>)` when another validation file in `names` (key to view)
+    shares this file's view, so the owner can tell the 2 apart; else empty."""
+    view = names.get(key, key)
+    shared = sum(1 for v in names.values() if v == view) > 1
+    return f" ({key})" if shared else ""
+
+
+def _buckets(
+    items: list[Unsettled], names: dict[str, str] | None = None
+) -> list[_Bucket]:
     by: dict[tuple[str, str, str], list[Unsettled]] = {}
     for u in items:
         what = f"{u.what}, explained, not decided" if u.explained else u.what
-        by.setdefault((u.view, u.comparison, what), []).append(u)
+        by.setdefault((u.key, u.comparison, what), []).append(u)
+    names = {u.key: u.view for u in items} | (names or {})
     out = []
-    for (view, comparison, what), us in by.items():
+    for (key, comparison, what), us in by.items():
+        view = us[0].view
         shown: dict[int, str] = {}
         totals = []
         for word in ("rows", "cells"):
@@ -861,7 +976,7 @@ def _buckets(items: list[Unsettled]) -> list[_Bucket]:
             )
         out.append(
             _Bucket(
-                f"`{comparison}` in `{view}` ({what})",
+                f"`{comparison}` in `{view}`{_file_note(key, names)} ({what})",
                 [(u, shown.get(i)) for i, u in enumerate(us)],
                 totals,
             )
@@ -939,7 +1054,9 @@ def nothing_unsettled(name: str) -> str:
 
 
 def still_with_analyst(
-    items: list[Unsettled], waiting: dict[str, dict[str, str]]
+    items: list[Unsettled],
+    waiting: dict[str, dict[str, str]],
+    names: dict[str, str] | None = None,
 ) -> list[str]:
     """The review's lines for what is not settled yet, never asked as questions.
 
@@ -949,12 +1066,18 @@ def still_with_analyst(
     by one go to `unsettled_detail`'s file, since a view can hold thousands.
     Then one line per comparison in `waiting` (per view, id to why: missing,
     stale or skipped, `sort.comparisons_waiting`). No stub value and no SQL.
+    `names` maps each validation file's key to the view the owner reads; a
+    view 2 files share also names the file (`_file_note`).
     What the run left unchecked is no difference to settle: `analyst_notes`.
     """
-    out = [f"{b.head}: " + ", ".join([b.count, *b.totals]) for b in _buckets(items)]
+    names = {u.key: u.view for u in items} | (names or {})
+    out = [
+        f"{b.head}: " + ", ".join([b.count, *b.totals]) for b in _buckets(items, names)
+    ]
     out += [
-        f"`{cid}` in `{view}`: {_posted_why(why)}"
-        for view, whys in waiting.items()
+        f"`{cid}` in `{names.get(key, key)}`{_file_note(key, names)}: "
+        f"{_posted_why(why)}"
+        for key, whys in waiting.items()
         for cid, why in whys.items()
     ]
     return out
@@ -963,31 +1086,38 @@ def still_with_analyst(
 def analyst_notes(
     unchecked: dict[str, dict[str, dict[str, int]]],
     totals: dict[str, dict[str, int | None]] | None = None,
+    names: dict[str, str] | None = None,
 ) -> list[str]:
     """The review's notes on what the run did not check, sorted and masked.
 
     Args:
-        unchecked: Per view, comparison and reason, the cells the formula
-            check left to coverage (`sort.formulas_not_compared`).
-        totals: Per view and comparison, the export's total rows its rebuild
+        unchecked: Per validation file's key, comparison and reason, the cells
+            the formula check left to coverage (`sort.formulas_not_compared`).
+        totals: Per key and comparison, the export's total rows its rebuild
             check skipped (`totals_skipped`, None when it records no count).
             A comparison that skipped none is left out.
+        names: Each key's view, which the lines name, with the key when 2
+            files share that view (`_file_note`); a key without one is
+            named as it is.
     """
+    names = names or {}
     out = [
-        f"`{cid}` in `{view}`: formulas not compared: {safe_reason(reason, [])}; "
-        f"{mask(cells)} cells closed by coverage only"
-        for view, comparisons in sorted(unchecked.items())
+        f"`{cid}` in `{names.get(key, key)}`{_file_note(key, names)}: "
+        "formulas not compared: "
+        f"{safe_reason(reason, [])}; {mask(cells)} cells closed by coverage only"
+        for key, comparisons in sorted(unchecked.items())
         for cid, reasons in sorted(comparisons.items())
         for reason, cells in sorted(reasons.items())
     ]
     out += [
-        f"`{cid}` in `{view}`: total rows not checked: "
+        f"`{cid}` in `{names.get(key, key)}`{_file_note(key, names)}: "
+        "total rows not checked: "
         + (
             "unknown (its rebuild check records no count)"
             if skipped is None
             else f"{mask(skipped)} rows"
         )
-        for view, comparisons in sorted((totals or {}).items())
+        for key, comparisons in sorted((totals or {}).items())
         for cid, skipped in sorted(comparisons.items())
         if skipped is None or skipped > 0
     ]
@@ -1002,7 +1132,7 @@ def owner_questions(
 
     One question per reason and task, across decision kinds and files: each
     kind and view adds a part to its bullet, and the reason prints once. A
-    cause in `causes` (per view, `sort.cause_asks`) is its own question,
+    cause in `causes` (per key, `sort.cause_asks`) is its own question,
     whatever its reason: one per side, words and task, never one per school
     or comparison, with a part per comparison it covers. Every count a part
     posts is a bound (`bounded`), never exact (`_group_part`).
@@ -1011,10 +1141,11 @@ def owner_questions(
         In the order the issue asks them, dicts of `reason`, `task`, `parts`
         (the bounded count text per kind and view; a cause question's per
         comparison, after its `head`), `kinds`, `hidden` (values
-        the reason and any evidence must lose), `decisions` as (view,
-        Decision) pairs and `comparisons` as (view, comparison id, kind)
-        triples, each listed once per kind; a cause question also has `asks`, (view,
-        `CauseAsk`) pairs.
+        the reason and any evidence must lose), `decisions` as (key,
+        Decision) pairs and `comparisons` as (key, comparison id, kind)
+        triples, each listed once per kind, where `key` is the validation
+        file's; a cause question also has `asks`, (key, `CauseAsk`) pairs,
+        and every question has `names`, each key's view.
     """
     questions: dict[tuple, dict] = {}
 
@@ -1048,25 +1179,27 @@ def owner_questions(
         for decisions, groups in _by_reason(run.applied.quiet):
             part, hidden = _group_part(run.view, decisions, groups)
             add(
-                run.view,
+                run.key,
                 "group",
                 decisions,
                 part,
                 hidden,
                 [g.comparison_id for g in groups],
             )
-        for ask in (causes or {}).get(run.view, []):
+        for ask in (causes or {}).get(run.key, []):
             part, hidden = _cause_part(run.view, ask)
             d = ask.decision
             # One rule explained on several comparisons is one question.
             key = ("cause", d.cause.get("side"), d.cause.get("label"), d.task)
-            add(run.view, "cause", [d], part, hidden, [d.comparison], key=key)
-            questions[key].setdefault("asks", []).append((run.view, ask))
+            add(run.key, "cause", [d], part, hidden, [d.comparison], key=key)
+            questions[key].setdefault("asks", []).append((run.key, ask))
             questions[key]["head"] = _cause_head(ask)
         # Only a `formula` decision quiets cells: a formula difference.
-        for decisions, diffs in _by_reason(run.applied.quiet_cells):
+        for decisions, diffs in _by_reason(
+            [(d, c) for d, c in run.applied.quiet_cells if not d.answer]
+        ):
             add(
-                run.view,
+                run.key,
                 "formula",
                 decisions,
                 f"{', '.join(f'`{c.comparison_id}`' for c in diffs)} in `{run.view}`: "
@@ -1077,13 +1210,17 @@ def owner_questions(
             )
         for decisions, gaps in _by_reason(run.applied.quiet_gaps):
             add(
-                run.view,
+                run.key,
                 "gap",
                 decisions,
                 _gap_part(run.view, gaps),
                 [],
                 [c for g in gaps for c in g.comparisons],
             )
+    # The parts name views; the pairs name validation files.
+    names = {run.key: run.view for run in runs}
+    for q in questions.values():
+        q["names"] = names
     return list(questions.values())
 
 
@@ -1117,7 +1254,7 @@ def also_decided(
         entry["hidden"] += hidden
 
     for run in runs:
-        for ask in (decided or {}).get(run.view, []):
+        for ask in (decided or {}).get(run.key, []):
             d = ask.decision
             _, hidden = _cause_part(run.view, ask)
             key = ("cause", d.cause.get("side"), d.cause.get("label"), d.call,
@@ -1127,7 +1264,7 @@ def also_decided(
         for decisions, groups in _by_reason(by_group, owner=False):
             part, hidden = _group_part(run.view, decisions, groups)
             d = decisions[0]
-            add(("group", run.view, part, d.call), part, [], d, hidden)
+            add(("group", run.key, part, d.call), part, [], d, hidden)
         # A comparison decision is always deliberate: listed, never asked.
         whole: dict[str, tuple[Decision, list[Group]]] = {}
         for d, g in run.applied.quiet:
@@ -1135,7 +1272,7 @@ def also_decided(
                 whole.setdefault(d.id, (d, []))[1].append(g)
         for d, groups in whole.values():
             part, hidden = _comparison_part(run.view, groups)
-            add(("comparison", run.view, d.id), part, [], d, hidden)
+            add(("comparison", run.key, d.id), part, [], d, hidden)
         for decisions, diffs in _by_reason(run.applied.quiet_cells, owner=False):
             part = (
                 f"{', '.join(f'`{c.comparison_id}`' for c in diffs)} in "
@@ -1189,8 +1326,8 @@ def question_reason(q: dict) -> str:
     return " ".join(_ended(r) for r in reasons)
 
 
-def defined_comparisons(questions: list[dict], view: str) -> set[str]:
-    """The view's comparisons whose definitions the issue shows.
+def defined_comparisons(questions: list[dict], key: str) -> set[str]:
+    """The validation file's comparisons whose definitions the issue shows.
 
     Those are the comparisons with a domain-owner row group, cause or
     formula difference.
@@ -1199,7 +1336,7 @@ def defined_comparisons(questions: list[dict], view: str) -> set[str]:
         cid
         for q in questions
         for v, cid, kind in q["comparisons"]
-        if v == view and kind in ("group", "cause", "formula")
+        if v == key and kind in ("group", "cause", "formula")
     }
 
 
@@ -1421,8 +1558,8 @@ def render_review_issue(
     asked_ids = [d.id for q in asked for _, d in q["decisions"]]
     definition_lines = []
     for run in runs:
-        shown = defined_comparisons(asked, run.view)
-        for cid, sides in sorted((definitions or {}).get(run.view, {}).items()):
+        shown = defined_comparisons(asked, run.key)
+        for cid, sides in sorted((definitions or {}).get(run.key, {}).items()):
             if cid in shown:
                 definition_lines.append(
                     f"`{cid}` in `{run.view}`. "
@@ -1509,16 +1646,23 @@ def render_review_issue(
 def _review_moments(runs: list[RunResult]) -> list[str]:
     """When each comparison's rows were read: 1 line when they share a
     moment, else 1 per comparison, named with its view when there are
-    several."""
-    by: dict[str, Build] = {}
+    several, and with its file when 2 share that view (`_file_note`)."""
+    # Keyed by validation file, so 2 files on one view keep their own lines.
+    names = {run.key: run.view for run in runs}
+    by: dict[tuple[str, str], tuple[str, Build]] = {}
     for run in runs:
+        note = _file_note(run.key, names)
         if not run.moments:  # saved before each comparison kept its own
-            by[run.view] = run.moment
+            by[run.key, ""] = (f"{run.view}{note}", run.moment)
         for cid, m in run.moments.items():
-            by[cid if len(runs) == 1 else f"{cid} in {run.view}"] = m
-    if len(set(by.values())) == 1:
-        return [f"Moment: {_span(next(iter(by.values())))}."]
-    return _moment_lines(by)
+            by[run.key, cid] = (
+                cid if len(runs) == 1 else f"{cid} in {run.view}{note}",
+                m,
+            )
+    moments = {m for _, m in by.values()}
+    if len(moments) == 1:
+        return [f"Moment: {_span(next(iter(moments)))}."]
+    return ["Moments:", ""] + [f"- {label}: {_span(m)}" for label, m in by.values()]
 
 
 def _ended(text: str) -> str:

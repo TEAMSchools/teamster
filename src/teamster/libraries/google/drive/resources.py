@@ -246,8 +246,8 @@ class GoogleDriveResource(ConfigurableResource):
             else:
                 file["path"] = f"{file_path}/{file['name']}"
                 file["size"] = int(file["size"])
-                file["modified_timestamp"] = datetime.strptime(
-                    file["modifiedTime"], "%Y-%m-%dT%H:%M:%S.%fZ"
+                file["modified_timestamp"] = datetime.fromisoformat(
+                    file["modifiedTime"]
                 ).timestamp()
 
                 files.append(file)

@@ -146,10 +146,40 @@ with
             mp.end_date
     )
 
-select *,
+select
+    _dbt_source_project,
+    cc_dcid,
+    region,
+    schoolid,
+    yearid,
+    academic_year,
+    storecode,
+    storecode_type,
+    storecode_order,
+    reporting_term,
+    `quarter`,
+    percent_grade,
+    citizenship_grade,
+    percent_grade_y1_running,
+    is_current,
 from powerschool_conformed
 
-full union all corresponding
+union all
 
-select *,
+select
+    _dbt_source_project,
+    cc_dcid,
+    region,
+    schoolid,
+    yearid,
+    academic_year,
+    storecode,
+    storecode_type,
+    storecode_order,
+    reporting_term,
+    `quarter`,
+    percent_grade,
+    citizenship_grade,
+    percent_grade_y1_running,
+    is_current,
 from focus_conformed

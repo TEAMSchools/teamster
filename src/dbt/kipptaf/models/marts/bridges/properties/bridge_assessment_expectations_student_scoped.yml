@@ -1,15 +1,15 @@
 models:
   - name: bridge_assessment_expectations_student_scoped
     description: |
-      Bridges internal assessment expectations that cannot be attributed to
-      a student section enrollment to their student and assessment
-      administration. Covers four classes — replacement assessments (which
-      have no enrollment by definition), ES Writing in grades K-4 Newark and
-      Camden (where no course enrollment exists for the writing program), Apex
-      results whose student did not match exactly 1 section, and DIBELS
-      Benchmark windows with no section at any tier. DIBELS rows are one per student and Benchmark window. Apex rows
-      cover only students who tested, so every Apex expectation is met. Rows
-      whose expectations can be attributed to a section enrollment live in
+      Bridges each assessment a student is expected to sit that has no student
+      section enrollment to the student and the assessment administration. One
+      row per student and administration, so a test given in several parts is
+      1 row. Covers internal tests with no section at any tier, ES Writing in
+      grades K-4 Newark and Camden (where no course enrollment exists for the
+      writing program), Apex results whose student did not match exactly 1
+      section, and DIBELS Benchmark windows and state tests with no section at
+      any tier. Apex rows cover only students who tested, so every Apex
+      expectation is met. Expectations with a section live in
       `bridge_assessment_expectations_enrollment_scoped`.
     config:
       materialized: table
@@ -22,7 +22,8 @@ models:
     columns:
       - name: assessment_expectation_key
         data_type: string
-        description: Surrogate key. Primary key.
+        description: >-
+          Surrogate key of the student and the administration. Primary key.
         constraints:
           - type: primary_key
             warn_unsupported: false
@@ -33,8 +34,9 @@ models:
       - name: term_key
         data_type: string
         description: >-
-          FK to dim_terms. Resolves via (region x administered_date x school)
-          against the reporting terms sheet.
+          FK to dim_terms. The reporting term holding the test's administered
+          date at the student's school. Null for DIBELS and state tests, which
+          carry no administered date, and when no school resolves.
         config:
           meta:
             foreign_key:
@@ -62,130 +64,51 @@ models:
 unit_tests:
   - name: test_bridge_assessment_expectations_student_scoped_scope
     description:
-      The bridge keeps replacement rows and rows with no section, and leaves out
-      rows that have a section, which the enrollment-scoped bridge holds. Feeds
-      a replacement row, a non-replacement row with no section, and a
-      non-replacement row with a section; asserts the first 2 are kept.
+      The bridge keeps rows with no section, from every family, and leaves out
+      rows with a section, which the enrollment-scoped bridge holds. Feeds an
+      internal row with no section, an internal row with a section, and a state
+      row with no section; asserts rows 1 and 3 are kept. Row 1 falls in a
+      reporting term at its school, so it carries that term.
     model: bridge_assessment_expectations_student_scoped
     given:
-      - input: ref('int_assessments__scaffold')
-        rows:
-          - student_number: 1001
-            source: illuminate
-            assessment_id: 1
-            canonical_assessment_id: 1
-            administered_at: 2025-10-08
-            region: Newark
-            _dbt_source_project: kippnewark
-            is_internal_assessment: true
-            is_replacement: true
-            cc_dcid: null
-          - student_number: 1002
-            source: illuminate
-            assessment_id: 1
-            canonical_assessment_id: 1
-            administered_at: 2025-10-08
-            region: Paterson
-            _dbt_source_project: kipppaterson
-            is_internal_assessment: true
-            is_replacement: false
-            cc_dcid: 5001
-          - student_number: 1003
-            source: illuminate
-            assessment_id: 1
-            canonical_assessment_id: 1
-            administered_at: 2025-10-08
-            region: Paterson
-            _dbt_source_project: kipppaterson
-            is_internal_assessment: true
-            is_replacement: false
-            cc_dcid: null
-      - input: ref('int_assessments__assessments_members')
-        rows:
-          - source: illuminate
-            assessment_id: 1
-            module_code: QA1
-            academic_year: 2026
-      - input: ref('int_assessments__assessments_canonical')
+      - input: ref('int_assessments__expected_tests_union')
         format: sql
         rows: |
           select
-            'illuminate' as source,
-            1 as canonical_assessment_id,
-            date '2025-10-08' as administered_date
-      - input: ref('stg_google_sheets__reporting__terms')
-        rows: []
-      - input: ref('int_assessments__benchmark_expected_tests')
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as student_number,
-            cast(null as int64) as academic_year,
-            cast(null as string) as _dbt_source_project,
-            cast(null as string) as expected_test,
-            cast(null as int64) as rn_student_window
-          from unnest([1])
-          where false
-      - input: ref('int_assessments__resolved_section_enrollments')
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as student_number,
-            cast(null as int64) as academic_year,
-            cast(null as string) as administration_period,
-            cast(null as string) as _dbt_source_project,
-            cast(null as string) as source_type,
+            1002 as student_number,
+            'Newark' as region,
+            'illuminate' as admin_source,
+            'QA1' as admin_module_code,
+            date '2025-10-08' as admin_administered_date,
+            2025 as admin_academic_year,
+            'kippnewark' as admin_source_project,
+            cast(null as string) as admin_period,
+            1 as admin_source_assessment_id,
+            cast(null as string) as admin_test_type,
             cast(null as int64) as section_enrollment_id,
-            cast(null as string) as section_enrollment_source_project
-          from unnest([1])
-          where false
-    expect:
-      rows:
-        # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
-        - assessment_expectation_key: 26e913105f4ab32f98c5a17a5a538725
-        # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
-        - assessment_expectation_key: 5e6753698640e0de72f3cf353f2d238e
-
-  - name: test_bridge_assessment_expectations_student_scoped_dibels
-    description:
-      A DIBELS expectation with no resolved section lands here, once per student
-      and window although the intermediate holds a row per measure. A DIBELS
-      expectation with a resolved section stays out, because the
-      enrollment-scoped bridge holds it.
-    model: bridge_assessment_expectations_student_scoped
-    given:
-      - input: ref('int_assessments__scaffold')
-        rows: []
-      - input: ref('int_assessments__assessments_members')
-        rows: []
-      - input: ref('int_assessments__assessments_canonical')
-        rows: []
+            73252 as powerschool_school_id
+          union all
+          select
+            1003, 'Newark', 'illuminate', 'QA1', date '2025-10-08', 2025,
+            'kippnewark', null, 1, null, 7003, 73252
+          union all
+          select
+            1004, 'Camden', 'state_nj_njsla', 'ELA03', null, 2025,
+            'kippcamden', 'Spring', null, null, null, null
       - input: ref('stg_google_sheets__reporting__terms')
-        rows: []
-      - input: ref('int_assessments__benchmark_expected_tests')
-        format: sql
-        rows: |
-          select
-            2001 as student_number,
-            2026 as academic_year,
-            'kippnewark' as _dbt_source_project,
-            'BOY' as expected_test,
-            1 as rn_student_window
-          union all
-          select 2001, 2026, 'kippnewark', 'BOY', 2
-          union all
-          select 2002, 2026, 'kippnewark', 'BOY', 1
-      - input: ref('int_assessments__resolved_section_enrollments')
-        format: sql
-        rows: |
-          select
-            2002 as student_number,
-            2026 as academic_year,
-            'BOY' as administration_period,
-            'kippnewark' as _dbt_source_project,
-            'dibels' as source_type,
-            7001 as section_enrollment_id,
-            'kippnewark' as section_enrollment_source_project
+        rows:
+          - type: RT
+            code: RT1
+            name: Q1
+            start_date: 2025-08-01
+            end_date: 2025-11-01
+            region: Newark
+            school_id: 73252
+            grade_band: null
     expect:
       rows:
-        - { student_key: d0fb963ff976f9c37fc81fe03c21ea7b, term_key: null }
+        # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+        - student_key: fba9d88164f3e2d9109ee770223212a0
+          # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+          term_key: 2209676ab758f982d39d27e8ac613d1c
+        - { student_key: fed33392d3a48aa149a87a38b875ba4a, term_key: null }

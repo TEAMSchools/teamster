@@ -1,0 +1,60 @@
+# Fails a PR whose Cube members lack contains_pii or drift from the dbt marts.
+name: cube-model-check
+
+on:
+  pull_request:
+    paths:
+      - src/cube/model/**
+      - src/cube/access.js
+      - src/cube/compile-meta.js
+      - src/cube/package.json
+      - src/cube/package-lock.json
+      - pyproject.toml
+      - uv.lock
+      - src/dbt/kipptaf/models/marts/**/properties/*.yml
+      - scripts/sync_cube_descriptions.py
+      - tests/cube/**
+      - tests/test_sync_cube_descriptions.py
+      - .github/workflows/cube-model-check.yaml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # For repo checkout. Nothing here writes.
+
+    steps:
+      # https://github.com/actions/checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # https://github.com/actions/setup-node
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/cube/package-lock.json
+
+      # The schema test compiles the model with Cube's own node packages.
+      - name: Install Cube dependencies
+        run: npm ci --prefix src/cube
+
+      # The compile tests skip without these packages; fail here instead.
+      - name: Require the Cube schema compiler
+        run: test -d src/cube/node_modules/@cubejs-backend/schema-compiler
+
+      # https://github.com/astral-sh/setup-uv
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      # Named files only: the rest of tests/cube/ imports the MCP server, whose
+      # dependencies are not in pyproject.toml.
+      - name: Check the Cube model
+        run: >-
+          uv run --with ruamel.yaml pytest tests/cube/test_cube_schema.py
+          tests/cube/test_cube_pii_tags.py tests/test_sync_cube_descriptions.py
+          -q -rs

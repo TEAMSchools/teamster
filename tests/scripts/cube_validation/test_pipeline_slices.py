@@ -1,8 +1,15 @@
+import hashlib
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
-from cube_validation import pipeline
-from cube_validation.config import Comparison
+# trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+from cube_validation import decisions, latest, pipeline
+from cube_validation.config import Comparison, Off
+
+# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
+from cube_validation.cube_client import sort_school_filters
 from cube_validation.reconcile import Group
 
 
@@ -55,6 +62,26 @@ def test_merging_slices_adds_every_part():
     assert [c.comparison for c in a.cells] == ["c", "d"]
     assert set(a.fingerprints) == {"c", "d"}
     assert a.moved == {"m.dim": False, "m.other": True}
+
+
+def test_an_off_key_leaves_both_fingerprints_as_they_were():
+    plain = Comparison(id="c", measure="m", decimals=2)
+    off = replace(plain, off=Off("retired", "#6705"))
+    fp = {"cube": "1", "dashboard": "2"}
+    # What the fingerprints hashed before the comparison had an `off` field.
+    before = asdict(plain)
+    del before["off"], before["unpublished"]
+
+    assert (
+        pipeline.checkpoint_fingerprint(plain, fp)
+        == hashlib.sha256(
+            json.dumps([before, fp], sort_keys=True, default=str).encode()
+        ).hexdigest()
+    )
+    assert pipeline.checkpoint_fingerprint(off, fp) == pipeline.checkpoint_fingerprint(
+        plain, fp
+    )
+    assert latest.entry_fingerprint(off) == latest.entry_fingerprint(plain)
 
 
 def test_a_changed_comparison_entry_changes_its_checkpoint_fingerprint():
@@ -194,3 +221,96 @@ def test_dashboard_rows_keep_their_sql_beside_the_scoped_rows():
         "(COALESCE(CAST(future AS STRING) IN ('no'), FALSE) AND TRUE) DESC, "
         "__reduce_by DESC) = 1"
     )
+
+
+def test_cell_sql_drops_cubes_default_limit(monkeypatch):
+    class FakeCube:
+        def compiled(self, query):
+            return pipeline.Compiled("SELECT 1 LIMIT 10000", [], [])
+
+    monkeypatch.setattr(pipeline, "refuse_unless_safe", lambda *a, **k: None)
+    cfg = SimpleNamespace(fact="m.fct", also_facts=[])
+    ex = pipeline.Expand(cfg, FakeCube(), set(), None)
+
+    assert pipeline._cube_sql(cfg, FakeCube(), {}, set()) == "SELECT 1"
+    assert ex.cube_sql({"cell": 1}) == "SELECT 1"
+    assert ex.cube_sql({"row": 1}) == "SELECT 1"
+
+
+def test_cube_fingerprint_unchanged_by_limit_drop(monkeypatch):
+    cell = "SELECT c FROM m.fct WHERE s IN ('X') LIMIT 10000"
+
+    class FakeCube:
+        def compiled(self, query):
+            return pipeline.Compiled(cell, [], [])
+
+    monkeypatch.setattr(pipeline, "refuse_unless_safe", lambda *a, **k: None)
+    monkeypatch.setattr(pipeline, "sheet_query", lambda *a, **k: "SELECT d")
+    monkeypatch.setattr(
+        pipeline, "checked_as_of", lambda sql, ts, wh: SimpleNamespace(sql=sql)
+    )
+    cfg = SimpleNamespace(fact="m.fct", also_facts=[], view="v")
+    comparison = Comparison(id="c", measure="m", dims=[], rows=None)
+    build = SimpleNamespace(
+        start=datetime(2026, 1, 1, tzinfo=UTC), end=datetime(2026, 1, 2, tzinfo=UTC)
+    )
+    ex = pipeline.Expand(cfg, FakeCube(), set(), None)
+
+    got = pipeline.expanded_fingerprints(cfg, comparison, ex, build)["cube"]
+
+    # The hash of the cell SQL as Cube compiles it, limit kept.
+    assert got == decisions.sql_fingerprint(sort_school_filters(cell))
+    # What `compare` runs has no limit.
+    run = ex.cube_sql(pipeline.cell_query("v", comparison, {}))
+    assert "LIMIT" not in run
+
+
+def test_the_measure_fingerprint_follows_the_measure_s_own_expression(monkeypatch):
+    monkeypatch.setattr(pipeline, "refuse_unless_safe", lambda *a, **k: None)
+    cfg = SimpleNamespace(fact="d.f", also_facts=[], view="v")
+    c = Comparison(id="ada", measure="avg_ada", dims=[], rows=None)
+
+    def fingerprint(sql):
+        class FakeCube:
+            def compiled(self, query):
+                # The comparison's cell query, never a measure-only one, which
+                # Cube may answer from a rollup's stored sums.
+                assert query == pipeline.cell_query("v", c, {})
+                return pipeline.Compiled(sql, [], [])
+
+        return pipeline.measure_fingerprint(
+            cfg, c, pipeline.Expand(cfg, FakeCube(), set(), None)
+        )
+
+    a = fingerprint(
+        "SELECT t.s `v__school`, sum(x) / NULLIF(count(y), 0) `v__avg_ada` FROM d.f t"
+    )
+    moved = fingerprint(
+        "select t.g `v__grade`,   sum(x) / NULLIF(count(y), 0) `v__avg_ada`\nFROM d.g t"
+    )
+    other = fingerprint(
+        "SELECT t.s `v__school`, sum(x) / NULLIF(count(z), 0) `v__avg_ada` FROM d.f t"
+    )
+
+    # A view or dim edit under the measure changes Cube's SQL, not the measure.
+    assert a == moved and a != other
+
+    # A staged query selects the measure as its last stage's column, so the
+    # stages, which hold the formula, are what is fingerprinted.
+    staged = "WITH q AS (SELECT sum(x) `m` FROM d.f) SELECT q.`m` `v__avg_ada` FROM q"
+    assert fingerprint(staged) != fingerprint(staged.replace("sum(x)", "max(x)"))
+
+
+def test_a_slice_keeps_its_measure_fingerprint_outside_the_sql_fingerprints():
+    sides = _slice()
+    cid = next(iter(sides.fingerprints))
+    before = dict(sides.fingerprints[cid])
+    sides.measures[cid] = "m1"
+
+    saved = sides.to_json()
+
+    assert pipeline.Sides.from_json(saved).measures == {cid: "m1"}
+    # What `checkpoint_fingerprint` hashes is unchanged.
+    assert saved["fingerprints"][cid] == before
+    del saved["measures"]
+    assert pipeline.Sides.from_json(saved).measures == {}

@@ -85,6 +85,7 @@ views:
           - region_key
           - name: grade_band
             meta:
+              contains_pii: false
               ai_context: >-
                 A grade_band filter is a school filter. For a student's grade,
                 use grade_level.
@@ -98,7 +99,7 @@ views:
           - grade_level
           - graduation_year
           - entry_date
-          - exit_date
+          - last_enrolled_date
           - is_retained_year
 
       - join_path: student_attendance_enrollment_periods.student_school_enrollments.students
@@ -212,7 +213,7 @@ views:
             - grade_level
             - graduation_year
             - entry_date
-            - exit_date
+            - last_enrolled_date
             - is_retained_year
         - name: Teacher
           members:

@@ -11,7 +11,7 @@ data-team Codespaces via `npx mcp-remote`.
   `graphql_to_json`. Every read-only Cube REST endpoint has one; the excluded
   ones and why are in
   `docs/superpowers/specs/2026-10-15-cube-mcp-rest-coverage-design.md`.
-- `Dockerfile` — Python 3.13-slim; bare `python` entrypoint (uv installs PEP 723
+- `Dockerfile` — Python 3.14-slim; bare `python` entrypoint (uv installs PEP 723
   deps at build time).
 
 ## Transport modes

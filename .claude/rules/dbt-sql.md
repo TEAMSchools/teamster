@@ -35,8 +35,8 @@ formatting. The rules below are where we add to or differ from that guide.
 
 Common remedy for S3, S8, S9, and S10: derive the expression as a named column
 upstream, then reference the plain column. A value derived from 1 source row
-goes in the staging model that reads it (S9); anything else goes in an upstream
-CTE.
+goes in the staging model that reads it, unless it conforms to a value set
+another source system shares (S9); anything else goes in an upstream CTE.
 
 #### S1. ANSI SQL or a dbt macro first
 
@@ -140,6 +140,10 @@ columns of the same source row. Never nest `cast()` inside another function.
   that only rounds a staging column so a join can match on it; a tier or
   category label mapped from a score in staging (a reporting rule goes in an
   `int_`).
+- Decoding stops at the source's own meaning. Mapping a value onto a set another
+  source system shares is conforming: write it in each branch of the domain
+  `int_` that combines them, not in staging or a source package. Conforming is
+  not a business rule.
 - Enforced by: review.
 
 #### S10. `where` and `on` hold only plain comparisons
@@ -178,9 +182,10 @@ join's `on`, for an `inner join` as well as a `left join`. Exception: a
 To get 1 row per key, read a model that is already at that grain. When none
 exists, filter an upstream `rn_` column at that grain, or add one to the
 upstream `stg_` or source `int_` (A5). Use `distinct` only when none of these
-works: for a grouping with no aggregate, or when every column is fixed by the
-partition key. Annotate it `grain projection, not dup-masking`. Never use it to
-hide duplicates.
+works and every projected column is fixed by the key. Write it as
+`select distinct`, never as a `group by` with no aggregate: that is the same
+projection under another name, and this rule covers it. Annotate it
+`grain projection, not dup-masking`. Never use it to hide duplicates.
 
 - Why: a model at the grain states the grain; a rank or a `distinct` reshapes a
   finer one and depends on rows the reader never sees. A masking `distinct`
@@ -189,18 +194,23 @@ hide duplicates.
 - Good: join the model whose grain is the key; failing that, `where rn_year = 1`
   on the enrollment model's own rank.
 - Bad: `select distinct *` after a join that fans out; `select distinct` over a
-  source `int_` that could carry the rank.
+  source `int_` that could carry the rank; a `group by` that lists every
+  selected column and aggregates nothing.
 - Enforced by: review.
 
-#### S13. Half-open intervals for date ranges that touch
+#### S13. Date ranges that share no boundary date use `between`; ranges that do use `>=` and `<`
 
-When ranges can share a boundary date, use `>=` start and `<` end, not
-`between`.
+Enrollment end dates are the literal last enrolled day (`last_enrolled_date`),
+so consecutive stints share no date and `between` matches 1 stint. When ranges
+can share a boundary date (a half-open range whose end is the next start), use
+`>=` start and `<` end, not `between`.
 
-- Why: `between` matches both ranges on the shared date and fans out.
-- Good: `enr.entrydate <= cc.dateenrolled and enr.exitdate > cc.dateenrolled`.
-- Bad: `cc.dateenrolled between enr.entrydate and enr.exitdate` across
-  enrollment stints.
+- Why: `between` matches both ranges on a shared date and fans out; a range that
+  ends on its last day has no shared date.
+- Good: `cc.dateenrolled between enr.entrydate and enr.last_enrolled_date`; for
+  a half-open source, `r.start_date <= d.date and r.end_date > d.date`.
+- Bad: `between r.start_date and r.end_date` where `end_date` is the next
+  range's `start_date`.
 - Enforced by: review.
 
 #### S14. Booleans are `is_` / `has_` columns
@@ -280,7 +290,7 @@ Reviewers, human or Claude, check these and cite the rule ID:
 4. An `rpt_` reads a mart when 1 exists (A2).
 5. Join types are right, with no `full join`; filters sit in `on` or `where`
    correctly (S10, S11, S19).
-6. Date-range joins are half-open where ranges touch (S13).
+6. Date-range joins use `>=` and `<` where ranges share a boundary date (S13).
 7. Nested logic is split into named columns past 1 level (S8, S9).
 8. Comments say only what the line cannot show, and every business-rule literal
    has one (S18, S20).
@@ -433,17 +443,22 @@ validation/profiling goes through BigQuery MCP, not `dbt show`.
 
 ## Date-range joins (S13)
 
-Consecutive student enrollment stints share a boundary date (a stint's
-`exitdate` equals the next stint's `entrydate`), so `between` matches both and
-fans out:
+Enrollment end dates are the literal last enrolled day: a stint ends the day
+before the next one begins, so consecutive stints share no date and `between`
+matches 1 stint:
 
 ```sql
--- wrong: matches both stints on the shared boundary
-and cc.dateenrolled between enr.entrydate and enr.exitdate
+-- right: last_enrolled_date is the last enrolled day, inclusive
+and cc.dateenrolled between enr.entrydate and enr.last_enrolled_date
+```
 
--- right: half-open interval
-and enr.entrydate <= cc.dateenrolled
-and enr.exitdate > cc.dateenrolled
+A source whose range end is the next range's start (a half-open range) shares
+that boundary date, so `between` matches both and fans out. Use `>=` start and
+`<` end:
+
+```sql
+and r.start_date <= d.date_value
+and r.end_date > d.date_value
 ```
 
 `between` is fine — and is the repo norm — for joins to non-overlapping,

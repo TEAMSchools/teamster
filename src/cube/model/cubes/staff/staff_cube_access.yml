@@ -22,6 +22,8 @@ cubes:
         type: string
         primary_key: true
         public: false
+        meta:
+          contains_pii: true
 
       - name: job_function_level
         description: >-
@@ -32,6 +34,8 @@ cubes:
         sql: job_function_level
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: job_function_code
         description: >-
@@ -41,6 +45,8 @@ cubes:
         sql: job_function_code
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: department_group
         description: >-
@@ -50,3 +56,5 @@ cubes:
         sql: department_group
         type: string
         public: true
+        meta:
+          contains_pii: false

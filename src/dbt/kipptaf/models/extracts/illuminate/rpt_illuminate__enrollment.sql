@@ -11,7 +11,7 @@ select
     dob as `06 Birth Date`,
     schoolid as `07 Site ID`,
     entrydate as `08 Entry Date`,
-    exitdate as `09 Leave Date`,
+    last_enrolled_date as `09 Leave Date`,
 
     case
         when grade_level in (-2, -1)

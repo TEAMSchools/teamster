@@ -58,6 +58,9 @@ models:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique
 
@@ -73,6 +76,7 @@ models:
           is null for state and vendor rows.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -88,11 +92,14 @@ models:
         description: >-
           Response-type breakdown. Never null; 4 values: overall (a subject,
           course-level or composite score; every source), group (a strand or
-          domain rollup within a subject; Illuminate, i-Ready and DIBELS),
-          standard (one standard; Illuminate and Focus Assessments only) and
+          domain rollup within a subject; Illuminate and i-Ready), standard (one
+          standard or measure; Illuminate, Focus Assessments and DIBELS) and
           not_taken (an Illuminate assessment a student was assigned and never
           sat, with no recorded response; Illuminate only). Not additive across
           values.
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - accepted_values:
               arguments:
@@ -107,6 +114,7 @@ models:
           year, region, season/window) that this score belongs to.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
@@ -122,6 +130,7 @@ models:
           subject_section rows.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_section_enrollments')
               to_columns: [student_section_enrollment_key]
@@ -137,38 +146,10 @@ models:
           that school and date.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_terms')
               to_columns: [term_key]
-
-      - name: assessment_goal_key
-        data_type: string
-        description: >-
-          FK to dim_assessment_goals. The goal set for the student's enrolled
-          school and academic year. Internal assessments (Illuminate and Focus
-          Assessments) match on the assessment's subject and the student's
-          enrolled grade; a goal row with no grade, as at high schools, covers
-          every grade at its school. State assessments match on the state test
-          code. Null for vendor assessments, and wherever no goal is set.
-        config:
-          meta:
-            foreign_key:
-              to: ref('dim_assessment_goals')
-              to_columns: [assessment_goal_key]
-
-      - name: assessment_module_goal_rule_key
-        data_type: string
-        description: >-
-          FK to dim_assessment_module_goal_rules. The DDI goal rule for the
-          score's module type, matched on the student's region and enrolled
-          grade and the assessment's subject; a rule with no subject covers
-          every subject. Internal assessments only; null for state and vendor
-          assessments, and wherever no rule applies.
-        config:
-          meta:
-            foreign_key:
-              to: ref('dim_assessment_module_goal_rules')
-              to_columns: [assessment_module_goal_rule_key]
 
       - name: test_date_key
         data_type: date
@@ -181,6 +162,7 @@ models:
           rows, where assessment_date_key uses the administration date.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -191,22 +173,31 @@ models:
           How the section enrollment was resolved: subject_section (the section
           for the assessment's subject, active on the test date) or homeroom
           (the student's HR section, used when no subject section resolved).
+        config:
+          meta:
+            contains_pii: true
 
       - name: scale_score
         data_type: numeric
         description: >-
           Scale score achieved. Every source except Illuminate and Focus
           Assessments, which report percent_correct instead; also null on some
-          i-Ready and DIBELS group rows. Scales differ by source and are not
-          comparable across sources or subjects; within i-Ready the scale also
-          compresses at higher grades, so a change in score is not comparable
-          between elementary and middle grades.
+          i-Ready group and DIBELS standard rows. Scales differ by source and
+          are not comparable across sources or subjects; within i-Ready the
+          scale also compresses at higher grades, so a change in score is not
+          comparable between elementary and middle grades.
+        config:
+          meta:
+            contains_pii: true
 
       - name: percent_correct
         data_type: numeric
         description: >-
           Percent of questions answered correctly, on a 0 to 100 scale.
           Illuminate and Focus Assessments only; null for every other source.
+        config:
+          meta:
+            contains_pii: true
 
       - name: national_percentile
         data_type: numeric
@@ -215,6 +206,9 @@ models:
           vendor provides one (i-Ready percentile, STAR percentile rank, DIBELS
           measure percentile). This is an achievement percentile, not a growth
           percentile. Null for internal and state assessments.
+        config:
+          meta:
+            contains_pii: true
 
       - name: proficiency_level
         data_type: string
@@ -233,6 +227,9 @@ models:
           Low Level 1, Low 1). Tier-movement rates are not comparable across
           instruments: fewer, wider tiers mechanically raise the stayed-the-same
           rate.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_mastery
         data_type: boolean
@@ -248,6 +245,9 @@ models:
           DIBELS Tested Out subtests, STAR rows with no level, Focus Assessments
           tests with no band set, and a few Illuminate, Focus Assessments and
           DIBELS rows with no band or level.
+        config:
+          meta:
+            contains_pii: true
 
       # Lineage: custom_code (Illuminate standard rows), the Focus standard's
       # short_name (Apex standard rows), domain_name (i-Ready),
@@ -260,11 +260,14 @@ models:
           Breakdown identifier — the standard code on Illuminate and Focus
           Assessments standard rows (a Florida B.E.S.T. code on Focus
           Assessments, for example ELA.3.V.1.3), the domain on i-Ready group
-          rows, the subtest on DIBELS group rows. Null on Illuminate group rows
-          and on every overall and not_taken row. Some CCSS Math standards carry
-          2 spellings (CCSS.Math.Content.8.EE.C.8.b and
+          rows, the measure on DIBELS standard rows. Null on Illuminate group
+          rows and on every overall and not_taken row. Some CCSS Math standards
+          carry 2 spellings (CCSS.Math.Content.8.EE.C.8.b and
           CCSS.Math.Content.8.EE.C.8b), and a small share of older rows have an
           empty code (an empty string, not null).
+        config:
+          meta:
+            contains_pii: false
 
       # Lineage: an Illuminate standard's own description or its reporting-group
       # label, the Focus standard's title for Apex, the rendered i-Ready domain
@@ -277,6 +280,9 @@ models:
           and group rows, carry punctuation, capitalization or spacing variants
           of the same text. On Focus Assessments standard rows it repeats
           response_type_code.
+        config:
+          meta:
+            contains_pii: false
 
       - name: response_type_root_description
         data_type: string
@@ -287,6 +293,9 @@ models:
           aligned to Florida's own standards, whose codes do not fit the CCSS
           hierarchy. On Focus Assessments rows, the whole subject framework (for
           example Mathematics (B.E.S.T.)(Focus)), not a domain.
+        config:
+          meta:
+            contains_pii: false
 
       - name: is_replacement
         data_type: boolean
@@ -299,6 +308,9 @@ models:
           replacement-curriculum concept. Never TRUE here: no
           replacement-curriculum sitting resolves to a section enrollment, so
           none survive enrollment scoping.
+        config:
+          meta:
+            contains_pii: true
 
       - name: performance_band_label_number
         data_type: numeric
@@ -310,6 +322,9 @@ models:
           comparable across assessments, or across response types within one
           assessment: standard and group rows can carry different band labels
           than the assessment's overall rows.
+        config:
+          meta:
+            contains_pii: true
 
       # Read from int_assessments__performance_band_union on source, band set
       # id and band number.
@@ -323,6 +338,9 @@ models:
           band. Illuminate and Focus Assessments only; null for every other
           source, for not-taken rows, and when the band set's setup breaks the
           rule's assumptions.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_far_below
         data_type: boolean
@@ -331,247 +349,33 @@ models:
           Illuminate and Focus Assessments only; null for every other source,
           for not-taken rows, and when the band set's setup breaks the level
           rule's assumptions.
+        config:
+          meta:
+            contains_pii: true
 
-unit_tests:
-  - name: test_fct_assessment_scores_enrollment_scoped_module_goal_rule
-    description: >-
-      Matches each internal score to the goal rule for its region, module type,
-      subject and enrolled grade. A subject's own rule matches at both ends of
-      its grade range, and the rule with no subject covers every subject in its
-      range. A score in another region, module type, subject or grade gets no
-      rule. percent_correct identifies each score.
-    model: fct_assessment_scores_enrollment_scoped
-    given:
-      - input: ref("int_assessments__response_rollup")
-        format: sql
-        rows: |
-          select
-              s.student_number,
-              'illuminate' as source,
-              s.assessment_id,
-              cast(null as int64) as response_type_id,
-              cast(null as string) as response_type_code,
-              cast(null as string) as response_type_description,
-              cast(null as string) as response_type_root_description,
-              false as is_replacement,
-              cast(null as string) as performance_band_label,
-              cast(null as numeric) as performance_band_label_number,
-              true as is_mastery,
-              1 as n_assessments,
-              s.percent_correct,
-              s.source_project as _dbt_source_project,
-              cast('2026-10-01' as date) as date_taken,
-              'overall' as response_type,
-              [s.assessment_id] as assessment_ids,
-              cast(null as int64) as performance_band_set_id,
-              true as is_internal_assessment,
-          from
-              unnest(
-                  [
-                      struct(
-                          1 as student_number,
-                          1 as assessment_id,
-                          cast(0.1 as numeric) as percent_correct,
-                          'kippnewark' as source_project
-                      ),
-                      struct(2, 1, cast(0.2 as numeric), 'kippnewark'),
-                      struct(3, 1, cast(0.3 as numeric), 'kippnewark'),
-                      struct(4, 1, cast(0.4 as numeric), 'kippnewark'),
-                      struct(5, 1, cast(0.5 as numeric), 'kippnewark'),
-                      struct(6, 1, cast(0.6 as numeric), 'kippnewark'),
-                      struct(7, 1, cast(0.7 as numeric), 'kippcamden'),
-                      struct(8, 2, cast(0.8 as numeric), 'kippnewark')
-                  ]
-              ) as s
-      - input: ref("int_assessments__assessments_members")
-        rows:
-          - {
-              source: illuminate,
-              assessment_id: 1,
-              academic_year: 2026,
-              module_code: M1,
-              module_type: ET,
-            }
-          - {
-              source: illuminate,
-              assessment_id: 2,
-              academic_year: 2026,
-              module_code: M2,
-              module_type: QA,
-            }
-      - input: ref("int_assessments__assessments_canonical")
-        rows:
-          - {
-              source: illuminate,
-              canonical_assessment_id: 1,
-              administered_date: 2026-10-01,
-            }
-          - {
-              source: illuminate,
-              canonical_assessment_id: 2,
-              administered_date: 2026-10-01,
-            }
-      - input: ref("int_assessments__resolved_section_enrollments")
-        rows:
-          # subject rule, lowest grade
-          - {
-              student_number: 1,
-              source: illuminate,
-              canonical_assessment_id: 1,
-              _dbt_source_project: kippnewark,
-              source_type: internal,
-              region: Newark,
-              grade_level: 3,
-              subject_area: Mathematics,
-              enrollment_academic_year: 2026,
-              powerschool_school_id: 1,
-            }
-          # subject rule, highest grade
-          - {
-              student_number: 2,
-              source: illuminate,
-              canonical_assessment_id: 1,
-              _dbt_source_project: kippnewark,
-              source_type: internal,
-              region: Newark,
-              grade_level: 5,
-              subject_area: Mathematics,
-              enrollment_academic_year: 2026,
-              powerschool_school_id: 1,
-            }
-          # any-subject rule, a subject with no rule of its own
-          - {
-              student_number: 3,
-              source: illuminate,
-              canonical_assessment_id: 1,
-              _dbt_source_project: kippnewark,
-              source_type: internal,
-              region: Newark,
-              grade_level: 6,
-              subject_area: English Language Arts,
-              enrollment_academic_year: 2026,
-              powerschool_school_id: 1,
-            }
-          # any-subject rule, past the subject rule's range
-          - {
-              student_number: 4,
-              source: illuminate,
-              canonical_assessment_id: 1,
-              _dbt_source_project: kippnewark,
-              source_type: internal,
-              region: Newark,
-              grade_level: 6,
-              subject_area: Mathematics,
-              enrollment_academic_year: 2026,
-              powerschool_school_id: 1,
-            }
-          # no rule: subject rule is for another subject
-          - {
-              student_number: 5,
-              source: illuminate,
-              canonical_assessment_id: 1,
-              _dbt_source_project: kippnewark,
-              source_type: internal,
-              region: Newark,
-              grade_level: 4,
-              subject_area: English Language Arts,
-              enrollment_academic_year: 2026,
-              powerschool_school_id: 1,
-            }
-          # no rule: grade above every range
-          - {
-              student_number: 6,
-              source: illuminate,
-              canonical_assessment_id: 1,
-              _dbt_source_project: kippnewark,
-              source_type: internal,
-              region: Newark,
-              grade_level: 9,
-              subject_area: Mathematics,
-              enrollment_academic_year: 2026,
-              powerschool_school_id: 1,
-            }
-          # no rule: another region
-          - {
-              student_number: 7,
-              source: illuminate,
-              canonical_assessment_id: 1,
-              _dbt_source_project: kippcamden,
-              source_type: internal,
-              region: Camden,
-              grade_level: 4,
-              subject_area: Mathematics,
-              enrollment_academic_year: 2026,
-              powerschool_school_id: 1,
-            }
-          # no rule: another module type
-          - {
-              student_number: 8,
-              source: illuminate,
-              canonical_assessment_id: 2,
-              _dbt_source_project: kippnewark,
-              source_type: internal,
-              region: Newark,
-              grade_level: 4,
-              subject_area: Mathematics,
-              enrollment_academic_year: 2026,
-              powerschool_school_id: 1,
-            }
-      - input: ref("int_assessments__module_goal_rules")
-        rows:
-          - {
-              region: Newark,
-              module_type: ET,
-              illuminate_subject_area: Mathematics,
-              grade_min: 3,
-              grade_max: 5,
-              goal: 0.8,
-              goal_offset: null,
-            }
-          - {
-              region: Newark,
-              module_type: ET,
-              illuminate_subject_area: null,
-              grade_min: 6,
-              grade_max: 8,
-              goal: 0.8,
-              goal_offset: null,
-            }
-      - input: ref("int_assessments__performance_band_union")
-        rows: []
-      - input: ref("int_assessments__state_scores")
-        rows: []
-      - input: ref("int_assessments__benchmark_scores")
-        rows: []
-      - input: ref("int_assessments__iready_domain_unpivot")
-        rows: []
-      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
-        rows: []
-      - input: ref("stg_google_sheets__reporting__terms")
-        rows: []
-      - input: ref("int_assessments__academic_goals")
-        rows: []
-    expect:
-      rows:
-        # fa44baa2...: Newark ET Mathematics 3-5
-        # c27ae70b...: Newark ET any subject 6-8
-        - {
-            percent_correct: 0.1,
-            assessment_module_goal_rule_key: fa44baa2dae4c56b9b0a5369e09a9d3b,
-          }
-        - {
-            percent_correct: 0.2,
-            assessment_module_goal_rule_key: fa44baa2dae4c56b9b0a5369e09a9d3b,
-          }
-        - {
-            percent_correct: 0.3,
-            assessment_module_goal_rule_key: c27ae70bff7d3f0d0e524eaa5cea6183,
-          }
-        - {
-            percent_correct: 0.4,
-            assessment_module_goal_rule_key: c27ae70bff7d3f0d0e524eaa5cea6183,
-          }
-        - { percent_correct: 0.5, assessment_module_goal_rule_key: null }
-        - { percent_correct: 0.6, assessment_module_goal_rule_key: null }
-        - { percent_correct: 0.7, assessment_module_goal_rule_key: null }
-        - { percent_correct: 0.8, assessment_module_goal_rule_key: null }
+      # Read by the Literacy Dashboard composite growth members in Cube (#6691).
+      - name: proficiency_level_change_since_first_period
+        data_type: int64
+        description: >-
+          Levels the student moved on this measure since the year's first
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS rows in the MOY and EOY windows, against the
+          student's BOY sitting. Null on BOY rows, when the student has no BOY
+          sitting, and for every other source. The 2 sittings can be at
+          different grades; each level is against its own grade's cut points.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: proficiency_level_change_since_second_period
+        data_type: int64
+        description: >-
+          Levels the student moved on this measure since the year's second
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS EOY rows, against the student's MOY sitting.
+          Null on BOY and MOY rows, when the student has no MOY sitting, and for
+          every other source. The 2 sittings can be at different grades; each
+          level is against its own grade's cut points.
+        config:
+          meta:
+            contains_pii: true

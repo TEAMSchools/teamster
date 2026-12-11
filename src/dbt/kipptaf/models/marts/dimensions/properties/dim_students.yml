@@ -16,6 +16,9 @@ models:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique
 
@@ -110,6 +113,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: gender
@@ -120,6 +124,7 @@ models:
           the PowerSchool NJ extension or Miami user-fields extension.
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model:
               stg_powerschool__s_nj_stu_x, stg_powerschool__u_studentsuserfields
@@ -134,6 +139,7 @@ models:
           Cross-model consistency with dim_staff.race.
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: ethnicity
@@ -147,6 +153,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: enroll_status
