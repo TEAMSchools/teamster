@@ -1845,7 +1845,21 @@ def test_inputs_digest_ignores_measure_fingerprints():
 
 
 def test_inputs_digest_changes_with_the_cube():
-    a = {"cube_source": {"tree": "a"}}
-    b = {"cube_source": {"tree": "b"}}
+    a = {"cube_host": "localhost:4101", "tree": "a"}
+    b = {"cube_host": "localhost:4101", "tree": "b"}
+
+    assert inputs_digest(_run(), None, a) != inputs_digest(_run(), None, b)
+
+
+def test_inputs_digest_ignores_a_local_servers_port():
+    a = {"cube_host": "localhost:4101", "tree": "t1"}
+    b = {"cube_host": "localhost:4207", "tree": "t1"}
+
+    assert inputs_digest(_run(), None, a) == inputs_digest(_run(), None, b)
+
+
+def test_inputs_digest_changes_with_a_deployed_cubes_host():
+    a = {"cube_host": "one.example", "tree": None}
+    b = {"cube_host": "two.example", "tree": None}
 
     assert inputs_digest(_run(), None, a) != inputs_digest(_run(), None, b)

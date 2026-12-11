@@ -327,6 +327,15 @@ POSTED_VERSION = 1
 INPUTS_KEY = "inputs"
 
 
+def _cube_identity(sorted_on: dict | None) -> dict | None:
+    """The part of `sorted_on` that names the Cube, by `same_cube`'s rule."""
+    if not isinstance(sorted_on, dict):
+        return None
+    if sorted_on.get("tree"):
+        return {"tree": sorted_on["tree"]}
+    return {"cube_host": sorted_on.get("cube_host")}
+
+
 def inputs_digest(
     run: RunResult, explanations: Path | None, sorted_on: dict | None
 ) -> str:
@@ -334,6 +343,9 @@ def inputs_digest(
     lists, the stored explanation files, `sorted_on`, `formula.CHECK_VERSION`
     and `POSTED_VERSION`. A re-key of `measure_fingerprints` or a decision
     changes no input, so neither is in it.
+
+    `sorted_on` counts as the Cube `same_cube` reads it: a local server's
+    tree, never its port, which changes every session; a deployed Cube's host.
 
     A same-moment re-run whose rows changed is caught by `checked_sort`'s
     open-item check, not here. A validator update that changes sorting without
@@ -353,7 +365,7 @@ def inputs_digest(
         "missing": run.missing,
         "skipped": run.skipped,
         "explanations": [[f.name, f.read_text()] for f in files],
-        "sorted_on": sorted_on,
+        "sorted_on": _cube_identity(sorted_on),
         "check_version": formula.CHECK_VERSION,
         "posted_version": POSTED_VERSION,
     }
