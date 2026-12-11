@@ -23,7 +23,16 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import checkpoints, coverage, latest, local_main, pipeline, results, sort
+from . import (
+    checkpoints,
+    coverage,
+    latest,
+    local_main,
+    pipeline,
+    results,
+    sheet_coverage,
+    sort,
+)
 from .config import DEFAULT_FACT_DATASET, Comparison, ViewConfig
 from .formula import NO_ROWS
 from .moment import Build
@@ -221,8 +230,13 @@ def member_verdicts(
     return out
 
 
-def build(cfg: ViewConfig, run: RunResult, loaded: dict) -> dict:
+def build(
+    cfg: ViewConfig, run: RunResult, loaded: dict, *, sheets: dict | None = None
+) -> dict:
     """The verdicts file's contents; `moment` names the sorted run's folder.
+
+    `sheets` is the sheet coverage (`sheet_coverage.sheets_verdict`); None
+    when the sheets were not checked.
 
     No write time: a rewrite with the same verdicts changes nothing to commit.
     """
@@ -233,6 +247,7 @@ def build(cfg: ViewConfig, run: RunResult, loaded: dict) -> dict:
         "moment": run_stamp(run.moment),
         "stale": False,
         "members": member_verdicts(cfg, outcomes(cfg, run, loaded)),
+        "sheets": sheets,
     }
 
 
@@ -381,7 +396,7 @@ def mark_stale(cfg: ViewConfig, base: Path, moment: Build | None = None) -> Path
     target = path(cfg, base)
     try:
         data = json.loads(target.read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     if not isinstance(data, dict):
         return None
@@ -708,5 +723,6 @@ def write(
         say_not_production(cfg, why)
         return None
     target = path(cfg, base)
-    checkpoints.write_text(target, dumps(build(cfg, run, loaded)))
+    sheets = sheet_coverage.sheets_verdict(cfg, cache_root, base)
+    checkpoints.write_text(target, dumps(build(cfg, run, loaded, sheets=sheets)))
     return target

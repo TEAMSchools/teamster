@@ -32,7 +32,7 @@ from cube_validation.report import (
     mask,
     off_notes,
     render_local,
-    render_review_issue,
+    render_owner_comment,
     save_local,
     suppress,
 )
@@ -186,7 +186,7 @@ def test_local_result_is_not_masked():
 
 
 def test_review_issue_has_no_raw_small_counts():
-    body = render_review_issue("Registrar", [_run()])
+    body = render_owner_comment("Registrar", [_run()])
     # Every count an owner question posts is a bound.
     assert "<10 row groups, 10+ rows, 10+ students" in body
     assert "<10 row groups, <10 rows, <10 students" in body
@@ -194,10 +194,18 @@ def test_review_issue_has_no_raw_small_counts():
     assert "Camden" not in body  # deliberate group, not domain owner
 
 
-def test_review_issue_structure_and_redaction():
-    body = render_review_issue("Registrar", [_run()])
-    assert body.index("## What and why") < body.index("## Proposed approach")
-    assert body.index("## Proposed approach") < body.index(
+def test_a_comment_with_no_questions_does_not_ask_for_approval():
+    body = render_owner_comment("Registrar", [], day="2026-12-11")
+    assert "Nothing needs review." in body
+    assert "approval subtask" not in body
+
+
+def test_owner_comment_structure_and_redaction():
+    body = render_owner_comment("Registrar", [_run()], day="2026-12-11")
+    assert body.startswith("## Registrar owner review 2026-12-11\n")
+    assert "## What and why" not in body and "## Proposed approach" not in body
+    assert "approval subtask in Asana" in body
+    assert body.index("approval subtask in Asana") < body.index(
         "<details>\n<summary>For Claude</summary>"
     )
     assert body.rstrip().endswith("</details>")
@@ -205,6 +213,22 @@ def test_review_issue_structure_and_redaction():
     assert "student_number" in body and "<redacted>" in body
     assert "Newark" in body
     assert "withdrawn" not in body and "enrolled" not in body
+
+
+def test_owner_comment_without_a_day_has_a_bare_marker():
+    body = render_owner_comment("Registrar", [_run()])
+    assert body.startswith("## Registrar owner review\n")
+
+
+def test_still_and_notes_are_subsections_of_the_comment():
+    body = render_owner_comment(
+        "Registrar", [_run()],
+        still=["`c1` in `v` (cube_only): 1 listed item, 40 rows"],
+        notes=["`c2` in `v`: x"],
+    )  # fmt: skip
+    assert "\n### Still with the analyst\n" in body
+    assert "\n### Notes\n" in body
+    assert "## Still with the analyst" not in body.splitlines()
 
 
 def _issue_with(group, reason="ok", measures=None):
@@ -218,7 +242,7 @@ def _issue_with(group, reason="ok", measures=None):
     run = _run(applied=Applied(quiet=[(d, group)]))
     if measures is not None:
         run.measures = measures
-    return render_review_issue("Registrar", [run])
+    return render_owner_comment("Registrar", [run])
 
 
 def test_review_issue_bullets_stay_on_one_line():
@@ -302,7 +326,7 @@ def test_reason_with_unquoted_numeric_values():
         "dx", "enrollment", "domain_owner", "Grade 9 is split",
         {"column": "grade_level", "values": [9]},
     )  # fmt: skip
-    body = render_review_issue("Registrar", [_run(applied=Applied(quiet=[(d, g)]))])
+    body = render_owner_comment("Registrar", [_run(applied=Applied(quiet=[(d, g)]))])
     assert "Reason: Grade 9 is split" in body
 
 
@@ -377,7 +401,7 @@ def test_gap_decision_line_names_the_field():
 
 def test_review_issue_carries_domain_owner_missing_cuts():
     run = _run(applied=Applied(quiet_gaps=[(_gap_decision(), GAP_TEAM)]))
-    body = render_review_issue("Registrar", [run])
+    body = render_owner_comment("Registrar", [run])
     assert (
         "`Team` on `Roster` in `enrollment_view`: a sheet cut Cube has no member "
         "for. Reason: owner decides the cut. Task: #6150" in body
@@ -388,7 +412,7 @@ def test_review_issue_carries_domain_owner_missing_cuts():
 def test_review_issue_reports_other_missing_cut_calls_without_asking():
     run = _run(applied=Applied(quiet_gaps=[(_gap_decision("fix_cube"), GAP_TEAM)]))
 
-    body = render_review_issue("Registrar", [run])
+    body = render_owner_comment("Registrar", [run])
 
     asked, also = body.split("Also decided (no answer needed)")
     assert "`Team`" not in asked and "Missing cuts and filters: 0." in body
@@ -408,7 +432,7 @@ def test_a_cause_and_a_missing_filter_decided_alike_show_as_one_line():
     run = _run(applied=Applied(quiet_gaps=[(gap, GAP_TEAM)]))
     decided = {"enrollment_view": [CauseAsk(cause, [], 0)]}
 
-    body = render_review_issue("Registrar", [run], decided=decided)
+    body = render_owner_comment("Registrar", [run], decided=decided)
 
     also = [x for x in body.split("Also decided")[1].splitlines() if "Reason" in x]
     assert also == [
@@ -432,7 +456,7 @@ TARDY_DEFS = {
 
 def test_review_issue_shows_definitions_side_by_side():
     run = _run()
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [run], definitions={"enrollment_view": TARDY_DEFS}
     )
     section = body.split("Definitions side by side", 1)[1]
@@ -444,7 +468,7 @@ def test_review_issue_shows_definitions_side_by_side():
 
 def test_review_issue_skips_definitions_with_no_owner_question():
     run = _run(applied=Applied())
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [run], definitions={"enrollment_view": TARDY_DEFS}
     )
     assert "Definitions side by side" not in body
@@ -467,7 +491,10 @@ def test_local_result_lists_domain_owner_decisions_without_a_task():
     )  # fmt: skip
     g = Group("enrollment", (("region", "Newark"),), "value_differs", 40, 12)
     text = render_local(_run(applied=Applied(quiet=[(d, g)])))
-    assert "Fill in `task` once the review issue posts: `owner-1`" in text
+    assert (
+        "Fill in `task` with each question's approval subtask link once the "
+        "subtasks exist: `owner-1`"
+    ) in text
 
 
 TARDY_DIFF = CellDiff(
@@ -524,7 +551,7 @@ def test_a_formula_question_shows_both_definitions_and_masks_its_count():
     d = _formula("formula-1", "enrollment", "owner picks codes")
     small = dataclasses.replace(TARDY_DIFF, kind="formula")
     run = _run(applied=Applied(quiet_cells=[(d, small)]))
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [run], definitions={"enrollment_view": TARDY_DEFS}
     )
     assert f"- Q1. `enrollment` in `enrollment_view`: 10+ {FORMULA_ASK} Reason:" in body
@@ -536,7 +563,7 @@ def test_a_formula_question_shows_both_definitions_and_masks_its_count():
     assert "Formula differences: 1" in body
 
     few = Applied(quiet_cells=[(d, _formula_diff("enrollment", 4))])
-    body = render_review_issue("Registrar", [_run(applied=few)])
+    body = render_owner_comment("Registrar", [_run(applied=few)])
     assert f"`enrollment` in `enrollment_view`: <10 {FORMULA_ASK}" in body
     assert "4 cells" not in body
     q = report.owner_questions([_run(applied=few)])[0]
@@ -548,11 +575,11 @@ def test_review_question_says_its_sheet_is_on_no_published_dashboard():
     d = _formula("formula-1", "enrollment", "owner picks codes")
     run = _run(applied=Applied(quiet_cells=[(d, _formula_diff("enrollment", 40))]))
 
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [run], unpublished={"enrollment_view": {"enrollment"}}
     )
     assert "`enrollment`'s sheet is on no published dashboard" in body
-    other = render_review_issue(
+    other = render_owner_comment(
         "Registrar", [run], unpublished={"enrollment_view": {"other"}}
     )
     assert "no published dashboard" not in other
@@ -560,7 +587,7 @@ def test_review_question_says_its_sheet_is_on_no_published_dashboard():
 
 def test_group_and_cause_questions_say_their_sheet_is_on_no_published_dashboard():
     # A domain-owner row group on `enrollment`.
-    group = render_review_issue(
+    group = render_owner_comment(
         "Registrar", [_run()], unpublished={"enrollment_view": {"enrollment"}}
     )
     (line,) = [x for x in group.splitlines() if "Q1." in x]
@@ -568,7 +595,7 @@ def test_group_and_cause_questions_say_their_sheet_is_on_no_published_dashboard(
 
     run = _run(applied=Applied())
     causes = _cause_asks(["Team filter was set by hand"])
-    cause = render_review_issue(
+    cause = render_owner_comment(
         "Registrar",
         [run],
         causes=causes,
@@ -606,7 +633,7 @@ def _enrolled_only(task=""):
 
 
 def test_review_issue_prints_one_bullet_per_decision():
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [_run(applied=Applied(quiet=_enrolled_only()))]
     )
     bullets = [x for x in body.splitlines() if x.startswith("- Q1. `dashboard_filter`")]
@@ -621,21 +648,21 @@ def test_review_issue_keeps_reviewed_values_in_a_reason():
     d = Decision("newark", "enrollment", "domain_owner", "Some Newark students moved",
                  {"column": "region", "values": ["Newark"]})  # fmt: skip
     g = Group("enrollment", (("region", "Newark"),), "value_differs", 40, 12)
-    body = render_review_issue("Registrar", [_run(applied=Applied(quiet=[(d, g)]))])
+    body = render_owner_comment("Registrar", [_run(applied=Applied(quiet=[(d, g)]))])
     assert "Reason: Some Newark students moved." in body
-    assert "<redacted>" not in body.split("## Proposed approach")[0]
+    assert "<redacted>" not in body.split("Each question has an approval subtask")[0]
 
 
 def test_review_issue_adds_no_period_after_a_question():
     q = "Should TD count as tardy?"
     d = _formula("td", "enrollment", q)
     diff = _formula_diff("enrollment", 58)
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [_run(applied=Applied(quiet_cells=[(d, diff)]))]
     )
     assert f"Reason: {q}\n" in body + "\n" and "?." not in body
     tasked = _formula("td", "enrollment", q, task="#6200")
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [_run(applied=Applied(quiet_cells=[(tasked, diff)]))]
     )
     assert f"Reason: {q} Task: #6200" in body
@@ -651,7 +678,7 @@ def test_review_issue_counts_questions_and_lists_every_decision():
             quiet_gaps=[(gap, GAP_TEAM)],
         )
     )
-    body = render_review_issue("Registrar", [run])
+    body = render_owner_comment("Registrar", [run])
     # 3 decisions, however many groups they cover.
     assert "owns the rule behind 3 questions" in body
     fold = body.split("<summary>For Claude</summary>", 1)[1]
@@ -663,10 +690,10 @@ def test_a_small_group_hides_its_value_in_the_reason_too():
     d = Decision("newark", "enrollment", "domain_owner", "Some Newark students moved",
                  {"column": "region", "values": ["Newark"]})  # fmt: skip
     g = Group("enrollment", (("region", "Newark"),), "cube_only", 39, 3)
-    body = render_review_issue("Registrar", [_run(applied=Applied(quiet=[(d, g)]))])
+    body = render_owner_comment("Registrar", [_run(applied=Applied(quiet=[(d, g)]))])
     assert "- Q1. `region` = `<redacted>`" in body
     assert "Reason: Some <redacted> students moved." in body
-    assert "Newark" not in body.split("## Proposed approach")[0]
+    assert "Newark" not in body.split("Each question has an approval subtask")[0]
 
 
 def test_each_value_needs_10_students_of_its_own():
@@ -674,12 +701,12 @@ def test_each_value_needs_10_students_of_its_own():
                  {"column": "region", "values": ["Newark", "Camden"]})  # fmt: skip
     big = Group("enrollment", (("region", "Newark"),), "cube_only", 400, 40)
     small = Group("enrollment", (("region", "Camden"),), "cube_only", 30, 3)
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [_run(applied=Applied(quiet=[(d, big), (d, small)]))]
     )
     assert "- Q1. `region` = `Newark, <redacted>`" in body
     assert "Reason: Newark and <redacted> moved." in body
-    assert "Camden" not in body.split("## Proposed approach")[0]
+    assert "Camden" not in body.split("Each question has an approval subtask")[0]
 
 
 LEFT = "Owner: should Cube's default answer include students who left?"
@@ -697,7 +724,7 @@ def _left(comparison, students=20):
 
 def test_review_issue_merges_decisions_that_share_a_reason():
     quiet = [_left("tardy-roster"), _left("absences-roster")]
-    body = render_review_issue("Registrar", [_run(applied=Applied(quiet=quiet))])
+    body = render_owner_comment("Registrar", [_run(applied=Applied(quiet=quiet))])
     bullets = [x for x in body.splitlines() if LEFT in x]
     assert bullets == [
         "- Q1. `dashboard_filter` = `enroll_status` in absences-roster, tardy-roster of "
@@ -720,9 +747,9 @@ def test_merged_values_still_need_10_students_each():
         (a, Group("c1", (("region", "Newark"),), "cube_only", 400, 40)),
         (b, Group("c2", (("region", "Camden"),), "cube_only", 30, 3)),
     ]
-    body = render_review_issue("Registrar", [_run(applied=Applied(quiet=quiet))])
+    body = render_owner_comment("Registrar", [_run(applied=Applied(quiet=quiet))])
     assert "- Q1. `region` = `Newark, <redacted>` in c1, c2" in body
-    assert "Camden" not in body.split("## Proposed approach")[0]
+    assert "Camden" not in body.split("Each question has an approval subtask")[0]
 
 
 def test_decisions_with_different_reasons_stay_apart():
@@ -730,7 +757,7 @@ def test_decisions_with_different_reasons_stay_apart():
     other = Decision("other", "absences-roster", "domain_owner", "A different question?",
                      {"column": "dashboard_filter", "values": ["enroll_status"]})  # fmt: skip
     quiet = [(a, g), (other, _left("absences-roster")[1])]
-    body = render_review_issue("Registrar", [_run(applied=Applied(quiet=quiet))])
+    body = render_owner_comment("Registrar", [_run(applied=Applied(quiet=quiet))])
     assert (
         sum(
             re.match(r"- Q[12]\. `dashboard_filter`", x) is not None
@@ -752,7 +779,7 @@ def test_review_issue_merges_missing_fields_and_formula_differences_on_a_reason(
         for c in ("tardy-roster", "oss-roster")
     ]  # fmt: skip
     run = _run(applied=Applied(quiet_gaps=gaps, quiet_cells=cells))
-    body = render_review_issue("Registrar", [run])
+    body = render_owner_comment("Registrar", [run])
     assert (
         "- Q2. `Gender`, `Ethnicity` on `Roster` in `enrollment_view`: sheet filters "
         "Cube has no member for. Reason: " + reason
@@ -769,14 +796,14 @@ def test_a_school_year_is_a_reviewed_value():
                  {"column": "regions_region_name", "values": ["Newark"]})  # fmt: skip
     g = Group("board", (("regions_region_name", "Newark"), ("dates_academic_year", "2026")),
               "value_differs", 400, 40)  # fmt: skip
-    body = render_review_issue("Registrar", [_run(applied=Applied(quiet=[(d, g)]))])
+    body = render_owner_comment("Registrar", [_run(applied=Applied(quiet=[(d, g)]))])
     assert "Reason: Newark's AY2026 ADA reads lower." in body
 
 
 def test_merged_comparisons_never_add_up_to_unmask_a_value():
     # 3 students in each of 4 comparisons are the same 3 students, not 12.
     quiet = [_left(c, students=3) for c in ("a", "b", "c", "d")]
-    body = render_review_issue("Registrar", [_run(applied=Applied(quiet=quiet))])
+    body = render_owner_comment("Registrar", [_run(applied=Applied(quiet=quiet))])
     line = next(x for x in body.splitlines() if LEFT in x)
     assert "`dashboard_filter` = `<redacted>`" in line
     assert "at least <10 students in one comparison" in line
@@ -788,7 +815,7 @@ def test_groups_of_one_value_never_add_up_to_unmask_it():
     d, g = _left("tardy-roster", students=6)
     other = Group("tardy-roster", g.dims, "cube_only", 60, 6)
     quiet = [(d, g), (d, other)]
-    body = render_review_issue("Registrar", [_run(applied=Applied(quiet=quiet))])
+    body = render_owner_comment("Registrar", [_run(applied=Applied(quiet=quiet))])
     line = next(x for x in body.splitlines() if LEFT in x)
     assert "`dashboard_filter` = `<redacted>`" in line
     assert "at least <10 students." in line
@@ -809,7 +836,7 @@ def test_one_reason_across_decision_kinds_is_one_bullet():
             quiet_cells=[(cells, _formula_diff("board", 3))],
         )
     )
-    body = render_review_issue("Registrar", [run])
+    body = render_owner_comment("Registrar", [run])
     bullets = [x for x in body.splitlines() if OOD in x]
     assert bullets == [
         "- Q1. `region` = `Newark` in board of `enrollment_view` (cube_only): <10 row "
@@ -829,7 +856,7 @@ def test_one_reason_across_files_is_one_bullet():
         r = _run(view=view, applied=Applied(quiet_gaps=[(d, g)]))
         return r
 
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [run_for("daily_view"), run_for("periods_view")]
     )
     bullets = [x for x in body.splitlines() if reason in x]
@@ -843,7 +870,7 @@ def test_one_reason_across_files_is_one_bullet():
 
 
 def test_review_footnote_names_students_and_staff():
-    body = render_review_issue("Registrar", [_run()])
+    body = render_owner_comment("Registrar", [_run()])
     assert (
         "Row, cell and student counts under 10 show as `<10`, and identifiers of "
         "students and staff are hidden." in body
@@ -880,7 +907,7 @@ def test_review_issue_ends_with_fenced_json_in_details():
     )
     questions = questions_json([run], [cfg], {}, {}, START)
 
-    body = render_review_issue("Registrar", [run], None, questions)
+    body = render_owner_comment("Registrar", [run], None, questions)
 
     tail = re.search(
         r"<details>\n<summary>Questions for Claude \(JSON\)</summary>\n\n"
@@ -1039,7 +1066,7 @@ def test_a_review_refuses_questions_json_that_does_not_match_its_questions():
     assert asked
 
     with pytest.raises(ValueError, match="questions JSON"):
-        render_review_issue("Registrar", [run], questions=[])
+        render_owner_comment("Registrar", [run], questions=[])
 
 
 def test_a_lead_posts_its_counts_only_when_its_total_is_exact():
@@ -1086,7 +1113,7 @@ def _cause_review(reasons):
     causes = _cause_asks(reasons)
     cfg = ViewConfig(view="enrollment_view", fact="d.t", comparisons=[])
     questions = questions_json([run], [cfg], {}, {}, START, causes=causes)
-    body = render_review_issue("Registrar", [run], None, questions, causes=causes)
+    body = render_owner_comment("Registrar", [run], None, questions, causes=causes)
     return body, questions
 
 
@@ -1110,7 +1137,7 @@ def test_a_cause_question_with_one_reason_is_unchanged():
 
     assert questions[0]["reason"] == "Team filter was set by hand"
     assert "reasons" not in questions[0]
-    assert "Reasons" not in body.split("## Proposed approach")[0]
+    assert "Reasons" not in body.split("Each question has an approval subtask")[0]
 
 
 def test_a_measure_with_an_open_item_reads_differs():
@@ -1183,10 +1210,10 @@ def test_local_result_names_comparisons_with_no_result():
 
 
 def test_review_issue_lists_each_comparison_s_moment():
-    shared = render_review_issue(
+    shared = render_owner_comment(
         "Registrar", [_run(moments={"enrollment": Build(START, END, "job-1")})]
     )
-    differ = render_review_issue(
+    differ = render_owner_comment(
         "Registrar",
         [_run(moments={"enrollment": EARLIER, "withdrawn": Build(START, END, "j")})],
     )
@@ -1297,13 +1324,13 @@ def test_a_review_with_over_1000_open_groups_stays_under_the_cap():
     ]  # fmt: skip
     run = _run()
 
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [run], still=report.still_with_analyst(items, {}),
         still_link="https://github.com/o/r/blob/abc/v-still-with-analyst.md",
     )  # fmt: skip
 
     assert len(body) <= report.BODY_WARN_CHARS
-    section = body.split("## Still with the analyst\n", 1)[1].split("Also decided")[0]
+    section = body.split("### Still with the analyst\n", 1)[1].split("Also decided")[0]
     assert "[v-still-with-analyst.md](https://github.com/o/r/blob/abc/" in section
     assert (
         "`c0` in `v` (cube_only): 416 listed items, plus 234 under 10 rows or cells, "
@@ -1329,7 +1356,7 @@ def test_the_issue_and_the_file_never_give_away_the_small_items_by_subtraction(
     small_rows = sum(1 + i for i in range(small))
     run = _run()
 
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [run], still=report.still_with_analyst(items, {}),
         still_link="https://github.com/o/r/blob/abc/v-still-with-analyst.md",
     )  # fmt: skip
@@ -1519,25 +1546,25 @@ def test_analyst_notes_name_total_rows_no_check_matched():
 
 
 def test_notes_alone_say_nothing_is_left_to_explain():
-    body = render_review_issue("Registrar", [_run()], notes=["`c1` in `v`: x"])
+    body = render_owner_comment("Registrar", [_run()], notes=["`c1` in `v`: x"])
 
-    assert "## Still with the analyst" not in body
+    assert "### Still with the analyst" not in body
     assert "not explained yet" not in body
-    section = body.split("## Notes (nothing left to explain)\n\n", 1)[1]
+    section = body.split("### Notes (nothing left to explain)\n\n", 1)[1]
     assert section.startswith("Every difference is explained.")
     assert "- `c1` in `v`: x\n" in section
 
 
 def test_open_items_and_notes_take_their_own_headings():
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [_run()],
         still=["`c1` in `v` (cube_only): 1 listed item, 40 rows"],
         notes=["`c2` in `v`: x"],
     )  # fmt: skip
 
-    still = body.split("## Still with the analyst\n", 1)[1].split("## Notes\n")[0]
+    still = body.split("### Still with the analyst\n", 1)[1].split("### Notes\n")[0]
     assert "`c1`" in still and "`c2`" not in still
-    assert "- `c2` in `v`: x\n" in body.split("## Notes\n", 1)[1]
+    assert "- `c2` in `v`: x\n" in body.split("### Notes\n", 1)[1]
 
 
 def test_analyst_notes_list_formulas_not_compared_masked():
@@ -1598,9 +1625,9 @@ def test_review_posts_ready_questions_and_lists_unsettled_items():
         run, _left_in_investigate(run, lead), {run.view: {"seats": "never compared"}}
     )
 
-    body = render_review_issue("Registrar", [run], still=still)
+    body = render_owner_comment("Registrar", [run], still=still)
 
-    head, section = body.split("## Still with the analyst\n", 1)
+    head, section = body.split("### Still with the analyst\n", 1)
     assert "Q1. " in head
     section = section.split("Also decided")[0]
     assert "not compared, explained or decided" in section and "comment" in section
@@ -1609,7 +1636,7 @@ def test_review_posts_ready_questions_and_lists_unsettled_items():
     ) in section
     assert "school_id" not in body
     assert "- `seats` in `enrollment_view`: never compared" in section
-    assert body.index("## Still with the analyst") < body.index("Also decided")
+    assert body.index("### Still with the analyst") < body.index("Also decided")
     assert "SELECT" not in section
     assert _detail(run, _left_in_investigate(run, lead)) == [
         "`enrollment:grade_level=9`, 40 rows; lead: relaxing a step in main brings "
@@ -1905,3 +1932,27 @@ def test_run_json_keeps_the_off_comparisons_and_reads_an_older_one_without_them(
     older = results._run_from_json(data)
     assert older.off_comparisons == {} and older.applied.off == []
     assert "Off on purpose:\nNone." in render_local(older)
+
+
+def test_subtask_draft_fills_line_2():
+    draft = report.subtask_draft(
+        {"id": "Q2", "decisions": ["a", "b"]},
+        {"a": "src/cube/validation/x.yml", "b": "src/cube/validation/x.yml"},
+    )
+    assert draft.count("Q2 · a, b · src/cube/validation/x.yml") == 1
+    title = next(ln for ln in draft.splitlines() if ln.startswith("Title:"))
+    assert title.endswith(
+        "(deliberate | fix the dashboard | fix Cube | fix the source)"
+    )
+    assert "<reason" in draft
+    assert "<link to the owner-review comment" in draft
+    assert "(fix the source)" in draft.split("<link to the fix-source task")[1]
+
+
+def test_subtask_draft_lists_each_file_once_in_decision_order():
+    draft = report.subtask_draft(
+        {"id": "Q1", "decisions": ["a", "b", "c"]},
+        {"a": "x.yml", "b": "y.yml", "c": "x.yml"},
+    )
+    line = next(ln for ln in draft.splitlines() if ln.startswith("Q1 · "))
+    assert line.endswith(" · x.yml, y.yml")

@@ -89,6 +89,10 @@ class SessionEnded(RuntimeError):
 
     A 401 right after signing in again, a sign-in Tableau refused, or more
     than `MAX_RECONNECTS` new sign-ins in one session.
+
+    Tableau keeps one session per token, and the validator's token is shared
+    with Dagster's scheduled Tableau refreshes and any Tableau MCP call, so
+    another sign-in can end the validator's session with a 401 mid-run.
     """
 
 
@@ -516,6 +520,32 @@ _MEASURE_PILL = re.compile(r"\[(?P<derivation>[a-z]+):[^\]]*:qk(?::\d+)?\]$")
 _DATE_PARTS = frozenset(
     "yr qr mn wk dy hr mi sc wd md my tyr tqr tmn twk tdy thr tmi tsc".split()
 )
+# A field a sheet shows as a number: an aggregated pill, continuous (`qk`) or
+# discrete (`ok`, a measure shown as headers), anywhere in the sheet's XML text
+# (a shelf, a mark encoding, a title or label run). `attr` shows a dimension's
+# single value, not a computed number.
+_SHOWN_MEASURE = re.compile(r"\[(?P<derivation>[a-z]+):[^\]]*:[qo]k(?::\d+)?\]")
+
+
+def shows_a_number(worksheet: ET.Element) -> bool:
+    """Whether a worksheet draws a number: an aggregated measure, or Measure
+    Values, on its rows, columns, marks, title or labels.
+
+    A title, text, link-button or filter sheet shows none, so validation has
+    nothing on it to compare.
+    """
+    parts = [el.text or "" for tag in ("rows", "cols") for el in worksheet.iter(tag)]
+    parts += [e.get("column") or "" for enc in worksheet.iter("encodings") for e in enc]
+    parts += [run.text or "" for run in worksheet.iter("run")]
+    shown = " ".join(parts)
+    if "[Multiple Values]" in shown:
+        return True
+    return any(
+        m["derivation"] not in _DATE_PARTS | {"none", "attr"}
+        for m in _SHOWN_MEASURE.finditer(shown)
+    )
+
+
 _DEPENDENCIES = re.compile(
     r"<datasource-dependencies\b[^>]*>.*?</datasource-dependencies>", re.DOTALL
 )
