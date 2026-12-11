@@ -29,8 +29,12 @@ with
             student_number,
             _dbt_source_project,
 
-            min(if(module_code = 'ELAGP', academic_year, null)) as elagp_first_year,
-            min(if(module_code = 'MATGP', academic_year, null)) as matgp_first_year,
+            min(
+                if(module_code = 'ELAGP' and is_proficient, academic_year, null)
+            ) as elagp_first_pass_year,
+            min(
+                if(module_code = 'MATGP' and is_proficient, academic_year, null)
+            ) as matgp_first_pass_year,
             min(
                 if(module_code = 'ALG01' and is_proficient, academic_year, null)
             ) as alg01_first_pass_year,
@@ -124,8 +128,8 @@ with
             e.region,
             e.grade_level,
 
-            h.elagp_first_year,
-            h.matgp_first_year,
+            h.elagp_first_pass_year,
+            h.matgp_first_pass_year,
             h.alg01_first_pass_year,
             h.geo01_first_pass_year,
             h.alg02_first_pass_year,
@@ -224,8 +228,12 @@ with
             coalesce(
                 c.hs_math_first_year < c.academic_year, false
             ) as has_hs_math_sitting,
-            coalesce(c.elagp_first_year < c.academic_year, false) as has_prior_elagp,
-            coalesce(c.matgp_first_year < c.academic_year, false) as has_prior_matgp,
+            coalesce(
+                c.elagp_first_pass_year < c.academic_year, false
+            ) as has_passed_elagp,
+            coalesce(
+                c.matgp_first_pass_year < c.academic_year, false
+            ) as has_passed_matgp,
 
             c.grade_level >= 9 as is_high_school,
         from candidates as c
@@ -323,11 +331,11 @@ with
                     module_code in ('ELAGP', 'MATGP')
                     and administration_period = 'Spring'
                 then grade_level = 11
-                -- NJGPA Fall: grade 12 students who never sat that subject
+                -- NJGPA Fall: grade 12 students with no passing score in that subject
                 when module_code = 'ELAGP' and administration_period = 'Fall'
-                then grade_level = 12 and not has_prior_elagp
+                then grade_level = 12 and not has_passed_elagp
                 when module_code = 'MATGP' and administration_period = 'Fall'
-                then grade_level = 12 and not has_prior_matgp
+                then grade_level = 12 and not has_passed_matgp
                 else false
             end as is_owed,
         from math_eligibility
