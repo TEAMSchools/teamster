@@ -62,10 +62,9 @@ select
     se.advisor_lastfirst as home_room,
     se.student_email as u_studentsuserfields__studentemail,
     se._dbt_source_project as code_location,
-
-    ds.street_address as street,
-    ds.city,
-    ds.postal_code as zip,
+    se.street,
+    se.city,
+    se.zip,
 
     g.s_nj_stu_x__graduation_pathway_math,
     g.s_nj_stu_x__graduation_pathway_ela,
@@ -144,5 +143,3 @@ left join
 left join
     active_504_plans as ap on se.student_enrollment_key = ap.student_enrollment_key
 left join edplan_504_regions as er on se._dbt_source_project = er._dbt_source_project
-left join
-    {{ ref("dim_students") }} as ds on se.student_number = ds.lea_student_identifier

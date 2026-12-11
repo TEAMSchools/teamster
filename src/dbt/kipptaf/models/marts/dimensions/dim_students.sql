@@ -23,9 +23,6 @@ select
 
     s.dob as birth_date,
     s.gender as gender_identity,
-    s.street as street_address,
-    s.city,
-    s.zip as postal_code,
 
     coalesce(njs.gifted_and_talented, suf.gifted_and_talented, 'N') != 'N' as is_gifted,
 

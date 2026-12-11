@@ -345,16 +345,6 @@ unit_tests:
         rows: []
       - input: ref('stg_powerschool__s_stu_x')
         rows: []
-      - input: ref('dim_students')
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as lea_student_identifier,
-            cast(null as string) as street_address,
-            cast(null as string) as city,
-            cast(null as string) as postal_code
-          from unnest([1])
-          where false
     expect:
       rows:
         - {
@@ -480,16 +470,6 @@ unit_tests:
         rows: []
       - input: ref('stg_powerschool__s_stu_x')
         rows: []
-      - input: ref('dim_students')
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as lea_student_identifier,
-            cast(null as string) as street_address,
-            cast(null as string) as city,
-            cast(null as string) as postal_code
-          from unnest([1])
-          where false
     expect:
       rows:
         - {
