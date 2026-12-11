@@ -9,6 +9,14 @@ models:
       used for school accountability (FLDOE 2026-27 FAST 3-10 Fact Sheet). Rows
       FLDOE could not score (insufficient to score, invalidated) are dropped.
       Grade 9 ELA Reading is held back until a downstream model is ready for it.
+    config:
+      meta:
+        dagster:
+          automation_condition:
+            # Each fast partition is one whole FLDOE file. Some never arrive
+            # (Grade 9 before SY27) and the current PM window stays missing
+            # until FLDOE releases it, so a gap must not hold the build.
+            allow_missing_deps: true
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
