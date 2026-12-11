@@ -14,8 +14,8 @@ models:
       Monitoring goals sheet's word goals for a round and measure, which the
       sheet sets by region and grade; every school in the region with that grade
       holds them. A sheet row marked to leave out of goals gives none, and so
-      does a round the internal method does not expect, since that round has no
-      administration.
+      does a round the internal method does not expect, since only the internal
+      method sets PM goals.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

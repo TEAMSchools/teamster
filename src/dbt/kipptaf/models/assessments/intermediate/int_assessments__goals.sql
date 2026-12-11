@@ -135,15 +135,14 @@ with
         select
             *,
 
-            -- twin of int_assessments__dibels_pm_expected.expected_round_label,
-            -- an administration key input: keep in step
-            format('%s: R%d', admin_season, round_number) as administration_period,
+            {{ dibels_pm_round_label("admin_season", "round_number") }}
+            as administration_period,
         from {{ ref("stg_google_sheets__dibels_pm_goals") }}
         where pm_goal_include is null
     ),
 
     -- grain projection, not dup-masking: 1 row per round the internal method
-    -- expects, the rounds dim_assessment_administrations holds
+    -- expects
     internal_pm_rounds as (
         select distinct academic_year, region, expected_round_label,
         from {{ ref("int_assessments__dibels_pm_expected") }}
@@ -168,7 +167,7 @@ with
             l.location_key,
             l.dagster_code_location as code_location,
         from dibels_pm_goals as g
-        -- a round the internal method does not expect has no administration
+        -- only the internal method sets PM goals
         inner join
             internal_pm_rounds as r
             on g.academic_year = r.academic_year

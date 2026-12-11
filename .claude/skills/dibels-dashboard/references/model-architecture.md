@@ -838,18 +838,19 @@ several models, and nothing but the hash ties them together:
   `dim_assessment_administrations`, `dim_assessments`, `int_assessments__goals`
   and `int_assessments__expected_tests_union`. Each carries a "keep in step"
   comment.
-- The round label `format('%s: R%d', admin_season, round_number)`: computed in
-  `int_assessments__dibels_pm_expected` (`expected_round_label`) and again in
-  `int_assessments__goals` from the goals sheet. Change one, change both.
+- The round label: built only by the `dibels_pm_round_label` macro
+  (`macros/utils.sql`), which `int_assessments__dibels_pm_expected` and
+  `int_assessments__goals` both call. Never inline the `format`.
 - `assessment_goal_key` hashes `response_type_code` last, so a PM goal is per
   measure. `dim_assessment_goals` and the union's `goals` CTE call the same
   macro; a goal key mismatch means one of them is passing different inputs.
 - Only measures the internal method expects carry a goal key. Do not give
   aimline rows one: their target is per student and belongs on the score row.
 - `int_assessments__goals` keeps a PM goal row only for a round the internal
-  method expects in `int_assessments__dibels_pm_expected`. The goals sheet still
-  holds rows for switched-off rounds (AY2024 Newark and Camden); without the
-  gate they orphan their administration key.
+  method expects in `int_assessments__dibels_pm_expected`, because only that
+  method sets PM goals. The goals sheet still holds rows for switched-off rounds
+  (AY2024 Newark and Camden); without the gate they orphan their administration
+  key.
 
 PM goal schools join the locations sheet on `school_short_name = abbreviation`,
 as the Benchmark goals do. 3 school numbers repeat on the locations sheet with a

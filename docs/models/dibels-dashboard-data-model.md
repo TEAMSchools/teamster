@@ -925,11 +925,11 @@ PM goals in `dim_assessment_goals` come from
 `stg_google_sheets__dibels_pm_goals`. The sheet sets them by region and grade,
 so every school with that grade holds the same values. A sheet row with
 `pm_goal_include` set gives no goal row, and so does a round the internal method
-does not expect, because that round has no administration. Only measures the
-internal method expects carry a goal key on the bridge. Aimline-only measures
-and round rows carry none, because the aimline target is set per student, not
-per group. `assessment_goal_key` hashes `response_type_code`, so 2 measures in 1
-round have 2 goals.
+does not expect, because only the internal method sets PM goals. Only measures
+the internal method expects carry a goal key on the bridge. Aimline-only
+measures and round rows carry none, because the aimline target is set per
+student, not per group. `assessment_goal_key` hashes `response_type_code`, so 2
+measures in 1 round have 2 goals.
 
 Internal PM rows with `assessment_include` set on the PM expectations sheet are
 not expected, on the dashboard or in the marts, as the participation roster and

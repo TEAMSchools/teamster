@@ -75,7 +75,8 @@ cubes:
           Whether the student tested in the window. Tested means a Composite
           score, Round Incomplete means some measure scores but no Composite,
           and Not Tested means no score. The dashboard's Fully Tested instead
-          needs every measure the round expected.
+          needs every measure the round expected. Defined for Benchmark windows;
+          a Progress Monitoring round has no Composite score.
         sql: >-
           CASE
             WHEN COALESCE({_n_overall_scores}, 0) > 0 THEN 'Tested'

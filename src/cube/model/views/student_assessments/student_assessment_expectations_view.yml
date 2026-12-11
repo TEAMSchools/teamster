@@ -3,11 +3,11 @@ views:
     description: >-
       DIBELS participation, one row per student and Benchmark window the student
       was expected to test in, under the student's ELA section, plus one row per
-      Progress Monitoring round and measure the student was expected in. Tested
-      means a Composite score, round incomplete means some measure scores but no
-      Composite, and not tested means no score. A student with no ELA section in
-      a window is not here. Contains direct student identifiers; see
-      access_policy for PII gating.
+      Progress Monitoring round and measure the student was expected in. On a
+      Benchmark row, tested means a Composite score, round incomplete means some
+      measure scores but no Composite, and not tested means no score. A student
+      with no ELA section in a window is not here. Contains direct student
+      identifiers; see access_policy for PII gating.
 
     cubes:
       - join_path: student_assessment_expectations
