@@ -245,8 +245,8 @@ models:
           DIBELS progress monitoring, the Internal method's verdict for the
           measure standard, measure code or round. Null where the source gives
           no verdict: Illuminate not_taken rows, DIBELS Tested Out subtests,
-          STAR rows with no level, Focus Assessments tests with no band set, and
-          a few Illuminate, Focus Assessments and DIBELS rows with no band or
+          STAR rows with no level, Focus Assessments tests with no band set, a
+          few Illuminate, Focus Assessments and DIBELS rows with no band or
           level, and DIBELS progress monitoring rows the Internal method does
           not cover.
         config:
