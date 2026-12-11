@@ -107,6 +107,7 @@ def test_dashboard_files_skips_a_sibling_that_fails_to_load(tmp_path, capsys):
     err = capsys.readouterr().err
     assert [c.key for c in got] == ["a", "b"]
     assert "bad.yml: skipped for sheet coverage:" in err
+    assert "bad2.yml: skipped for sheet coverage:" in err
 
 
 def test_workbooks_ignores_comparisons_without_workbook_or_sheet():
@@ -223,6 +224,33 @@ def test_coverage_step_saves_and_prints_the_gaps(tmp_path, capsys):
         "Sheets not covered: 1",
         "  Shown B",
     ]
+
+
+def test_coverage_step_keeps_checked_when_the_worksheets_did_not_change(tmp_path):
+    path = _file(tmp_path, "a.yml", None, "Shown A")
+    cfg = load_view_config(path)
+    cache = tmp_path / "cache"
+    saved = sheet_coverage.Coverage("old", {"wb1": ["Shown A", "Shown B"]})
+    sheet_coverage.save(cache, "a", saved)
+
+    got = _step(path, cfg, FakeTableau(), cache)
+
+    assert got == saved
+    assert sheet_coverage.load(cache, "a") == saved
+
+
+def test_coverage_step_gives_a_new_checked_when_the_worksheets_changed(tmp_path):
+    path = _file(tmp_path, "a.yml", None, "Shown A")
+    cfg = load_view_config(path)
+    cache = tmp_path / "cache"
+    sheet_coverage.save(
+        cache, "a", sheet_coverage.Coverage("old", {"wb1": ["Shown A"]})
+    )
+
+    got = _step(path, cfg, FakeTableau(), cache)
+
+    assert got == sheet_coverage.Coverage(NOW, {"wb1": ["Shown A", "Shown B"]})
+    assert sheet_coverage.load(cache, "a") == got
 
 
 def test_coverage_step_saves_nothing_when_one_workbook_errs(tmp_path, capsys):

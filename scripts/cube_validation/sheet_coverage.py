@@ -37,7 +37,9 @@ class Coverage:
     """What Tableau published when last checked.
 
     Attributes:
-        checked: ISO 8601 UTC time of the check.
+        checked: ISO 8601 UTC time the published worksheets last changed, as
+            of a check; a check that finds the same worksheets keeps it, so a
+            verdict file that carries it does not churn.
         workbooks: Workbook luid to its sorted published worksheet names.
     """
 
@@ -199,7 +201,8 @@ def coverage_step(
 
     Never raises: this check must not end the command that runs it. When it
     cannot finish it prints why on one `Sheets not checked:` line, saves
-    nothing (the earlier save stands) and returns None.
+    nothing (the earlier save stands) and returns None. A check that finds the
+    same worksheets as the save keeps its `checked` time and rewrites nothing.
 
     Args:
         path: The validation file; its siblings on the same Asana dashboard
@@ -228,11 +231,15 @@ def coverage_step(
                         f"Sheets not checked: workbook {luid}: {exc.code} {exc.summary}"
                     )
                     return None
-        cov = Coverage(
-            checked=now().astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            workbooks=found,
-        )
-        save(cache_root, cfg.key, cov)
+        saved = load(cache_root, cfg.key)
+        if saved is not None and saved.workbooks == found:
+            cov = saved
+        else:
+            cov = Coverage(
+                checked=now().astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                workbooks=found,
+            )
+            save(cache_root, cfg.key, cov)
         print("\n".join(coverage_lines(cov, configs)))
         return cov
     except pipeline.Refusal as exc:

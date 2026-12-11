@@ -1514,6 +1514,18 @@ def test_write_carries_the_saved_sheet_check(tmp_path):
     assert written["sheets"] == {"checked": NOW, "not_covered": ["Only"]}
 
 
+@pytest.mark.usefixtures("fakes")
+def test_write_says_when_there_is_no_saved_sheet_check(tmp_path, capsys):
+    path = _file(tmp_path, YML + f"asana_dashboard: '{GID}'\n")
+    assert cli.main(["compare", str(path)]) == 0
+    capsys.readouterr()
+
+    _sort(path)
+
+    err = capsys.readouterr().err
+    assert "v: sheets not checked: no saved check; run validate" in err
+
+
 def test_the_asana_sync_reads_what_build_writes():
     cfg = dataclasses.replace(
         _cfg(

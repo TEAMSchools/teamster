@@ -1029,7 +1029,9 @@ def main(argv):
             f"\nNot validated: Cube differs from a dashboard the row serves (dashboard: failing members) ({len(report_not_validated)}):"
         )
         print("\n".join("  " + x for x in report_not_validated))
-    if gaps := {d: u for d, u in verdicts_uncovered.items() if d in dashboards}:
+    if gaps := {
+        d: u for d, u in verdicts_uncovered.items() if d in (scope or dashboards)
+    }:
         print(
             f"\nNot validated: a dashboard's published sheets are not all covered (dashboard: files) ({len(gaps)}):"
         )

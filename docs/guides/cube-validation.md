@@ -227,10 +227,11 @@ which is not a dashboard task.
 
 ### Sheet coverage
 
-A dashboard built measure-first covers 1 sheet per measure. Other sheets of the
-same dashboard can differ in their own filters, gates and table calculations,
-and nothing compares them. So `validate` ends with a `== Sheets ==` section that
-lists the published sheets no comparison covers.
+A dashboard built measure-first gets 1 comparison per measure, so it checks only
+the sheets its author picked. Other sheets of the same dashboard can differ in
+their own filters, gates and table calculations, and nothing compares them. So
+`validate` ends with a `== Sheets ==` section that lists the published sheets no
+comparison covers.
 
 A sheet is covered when any comparison of the dashboard names it, on or off, or
 a `not_compared` entry does. The entry is a top-level list in a validation file,
@@ -238,18 +239,19 @@ a `not_compared` entry does. The entry is a top-level list in a validation file,
 not compared. Coverage counts across every validation file that shares the
 file's `asana_dashboard`.
 
-The output reads 1 of these:
+The output has these lines:
 
 - `Sheets not covered: N`, then 1 sheet per line. Add a comparison or a
   `not_compared` entry for each.
 - `Every published sheet is covered.`
-- `Stale not_compared entries: N`: an entry for a sheet that is gone or now has
-  a comparison. Fix each.
+- `Stale not_compared entries: N`, after either of the first two: an entry for a
+  sheet that is gone or now has a comparison. Fix each.
 - `Sheets not checked: <why>`: Tableau could not be read. The command does not
   fail on it.
 
-`validate` saves what it found to `coverage.json` in the run's cache folder and
-writes it to each verdict file as `sheets` (`null` when not checked). Gaps are
+`validate` saves the published worksheets to `<cache>/<key>/coverage.json` (the
+file's key folder in the validator cache) and writes the verdict file's `sheets`
+with `checked` and `not_covered`, the gaps (`null` when not checked). Gaps are
 computed from today's files, so a new comparison clears its sheet without
 another Tableau check.
 
