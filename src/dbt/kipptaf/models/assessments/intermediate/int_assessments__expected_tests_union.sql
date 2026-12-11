@@ -29,6 +29,7 @@ with
             illuminate_subject_area,
             module_type,
             administration_period,
+            response_type_code,
 
             {{
                 assessment_goal_key(
@@ -40,6 +41,7 @@ with
                     "illuminate_subject_area",
                     "module_type",
                     "administration_period",
+                    "response_type_code",
                 )
             }} as assessment_goal_key,
         from {{ ref("int_assessments__goals") }}

@@ -140,6 +140,7 @@
     subject_area,
     module_type,
     administration_period,
+    response_type_code,
     nullable=false
 ) %}
     {{
@@ -154,6 +155,7 @@
                     subject_area,
                     module_type,
                     administration_period,
+                    response_type_code,
                 ],
                 nullable,
             )
