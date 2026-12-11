@@ -6,7 +6,9 @@ models:
       row per section enrollment, administration and test level
       (response_type_code). A null level covers the whole test, so a test
       given in several parts is 1 row. Covers internal assessments, DIBELS
-      Benchmark windows and state tests. Internal assessment rows resolve through a course enrollment
+      Benchmark windows, DIBELS Progress Monitoring rounds and state tests. A
+      Progress Monitoring round is 1 row per expected measure plus 1 round row
+      with a null level; a round with no section is left out of both bridges. Internal assessment rows resolve through a course enrollment
       in the assessed subject; DIBELS and state rows take the section the
       assessment section rule picks, the same section the enrollment-scoped
       scores fact uses. Expectations with no section live in
@@ -74,6 +76,20 @@ models:
               to: ref('dim_assessment_goals')
               to_columns: [assessment_goal_key]
 
+      - name: is_internal_expected
+        data_type: boolean
+        description: >-
+          True when the internal progress monitoring method expects the measure
+          or round, the method T&L sets goals for. DIBELS Progress Monitoring
+          rows only; null on every other row.
+
+      - name: is_aimline_expected
+        data_type: boolean
+        description: >-
+          True when the aimline progress monitoring method expects the measure
+          or round. DIBELS Progress Monitoring rows only; null on every other
+          row.
+
 unit_tests:
   - name: test_bridge_assessment_expectations_enrollment_scoped_scope
     description:
@@ -99,15 +115,17 @@ unit_tests:
             cast(null as string) as response_type_code,
             7001 as section_enrollment_id,
             'kippnewark' as section_enrollment_source_project,
-            cast(null as string) as assessment_goal_key
+            cast(null as string) as assessment_goal_key,
+            cast(null as bool) as is_internal_expected,
+            cast(null as bool) as is_aimline_expected
           union all
           select
             'dibels', 'dibels', 'Composite', null, 2025, 'kippnewark', 'BOY',
-            null, 'Benchmark', null, null, null, null
+            null, 'Benchmark', null, null, null, null, null, null
           union all
           select
             'state', 'state_nj_njsla', 'ELA03', null, 2025, 'kippcamden',
-            'Spring', null, null, null, 7004, 'kippcamden', null
+            'Spring', null, null, null, 7004, 'kippcamden', null, null, null
     expect:
       rows:
         # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret

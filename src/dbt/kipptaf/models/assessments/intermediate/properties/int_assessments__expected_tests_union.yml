@@ -1,15 +1,18 @@
 models:
   - name: int_assessments__expected_tests_union
     description: >-
-      Every assessment a student is expected to sit, across the 3 expectation
+      Every assessment a student is expected to sit, across the 4 expectation
       families. internal is each Illuminate and Apex canonical test a student is
       expected to sit, 1 row per student and canonical test, from the score
       anchors: replacement sittings, which are tests a student took off their
       grade rather than tests they were scheduled for, and tests with no
       administered date are not expected. dibels is each DIBELS benchmark window
-      a student is expected in. state is each state test administration a
-      student owes, in the scores fact's state scope, Florida in every year and
-      New Jersey from 7 years before the current academic year on.
+      a student is expected in. dibels_pm is each DIBELS Progress Monitoring
+      round a student is expected in, 1 row per expected measure and 1 round row
+      with a null level, kept only when the round resolves a section. state is
+      each state test administration a student owes, in the scores fact's state
+      scope, Florida in every year and New Jersey from 7 years before the
+      current academic year on.
 
       One row per family, student, district and administration. The admin_
       columns are the 8 inputs of the assessment_administration_key macro in
@@ -41,7 +44,8 @@ models:
     columns:
       - name: expectation_family
         description: >-
-          Which kind of expectation the row is, internal, dibels or state.
+          Which kind of expectation the row is, internal, dibels, dibels_pm or
+          state.
       - name: student_number
         description: The student's network student number.
         config:
@@ -139,9 +143,20 @@ models:
           with none; state tests on school, academic year and test code; DIBELS
           windows on school, academic year, grade and benchmark window, so a
           window carries the goal set in it, which the next window's results are
-          meant to meet. School, grade and the internal and state year come from
-          the resolved section enrollment. Null when no goal row matches, which
-          includes every row with no resolved section.
+          meant to meet. DIBELS PM measures the internal method expects match on
+          school, academic year, grade, round and measure; aimline-only measures
+          and round rows carry none. School, grade and the internal and state
+          year come from the resolved section enrollment. Null when no goal row
+          matches, which includes every row with no resolved section.
+
+      - name: is_internal_expected
+        description: >-
+          True when the internal progress monitoring method expects the measure,
+          or any measure of the round on the round row. dibels_pm rows only.
+      - name: is_aimline_expected
+        description: >-
+          True when the aimline progress monitoring method expects the measure,
+          or any measure of the round on the round row. dibels_pm rows only.
 
 unit_tests:
   - name: test_internal_reads_anchors
@@ -175,6 +190,8 @@ unit_tests:
       - input: ref("int_assessments__benchmark_expected_tests")
         rows: []
       - input: ref("int_assessments__state_expected_tests")
+        rows: []
+      - input: ref("int_assessments__dibels_pm_expected")
         rows: []
       - input: ref("int_assessments__goals")
         rows: []
@@ -234,6 +251,8 @@ unit_tests:
             score_source: state_nj
             window_start_date: 2026-05-12
             grade_level: 3
+      - input: ref("int_assessments__dibels_pm_expected")
+        rows: []
       - input: ref("int_assessments__goals")
         rows: []
       - input: ref("int_assessments__resolved_section_enrollments")
@@ -276,6 +295,8 @@ unit_tests:
             rn_student_window: 1
           - { <<: *window, rn_student_window: 2 }
       - input: ref("int_assessments__state_expected_tests")
+        rows: []
+      - input: ref("int_assessments__dibels_pm_expected")
         rows: []
       - input: ref("int_assessments__goals")
         rows: []
@@ -340,6 +361,8 @@ unit_tests:
               score_source: state_fl,
               assessment_type: state_fl_fsa,
             }
+      - input: ref("int_assessments__dibels_pm_expected")
+        rows: []
       - input: ref("int_assessments__goals")
         rows: []
       - input: ref("int_assessments__resolved_section_enrollments")
@@ -410,6 +433,8 @@ unit_tests:
             administration_period: Spring
             illuminate_subject: Text Study
             score_source: state_nj
+      - input: ref("int_assessments__dibels_pm_expected")
+        rows: []
       - input: ref("int_assessments__goals")
         rows:
           - goal_scope: internal
@@ -498,3 +523,77 @@ unit_tests:
           student_number: 104
           # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
           assessment_goal_key: 0e2eac62b2c470c68e7daea6a85a8f86
+
+  - name: test_dibels_pm_measure_and_round_rows
+    description: >-
+      A PM round gives 1 row per expected measure and 1 round row with a null
+      level. Each row flags which methods expect it. Only a measure the internal
+      method expects carries its goal key. A student with no resolved section
+      for the round gives no row.
+    model: int_assessments__expected_tests_union
+    given:
+      - input: ref("int_assessments__score_anchors")
+        rows: []
+      - input: ref("int_assessments__assessments_members")
+        rows: []
+      - input: ref("int_assessments__assessments_canonical")
+        rows: []
+      - input: ref("int_assessments__benchmark_expected_tests")
+        rows: []
+      - input: ref("int_assessments__state_expected_tests")
+        rows: []
+      - input: ref("int_assessments__dibels_pm_expected")
+        rows:
+          - &pm
+            student_number: 101
+            _dbt_source_project: kippnewark
+            region: Newark
+            academic_year: 2026
+            expected_round_label: "BOY->MOY: R2"
+            expected_measure_standard: ORF
+            model_type: Internal
+          - { <<: *pm, model_type: Aimline }
+          - { <<: *pm, expected_measure_standard: NWF, model_type: Aimline }
+          - { <<: *pm, student_number: 102 }
+      - input: ref("int_assessments__goals")
+        rows:
+          - goal_scope: dibels_pm
+            academic_year: 2026
+            school_id: 303
+            grade_level: 1
+            administration_period: "BOY->MOY: R2"
+            response_type_code: ORF
+      - input: ref("int_assessments__resolved_section_enrollments")
+        rows:
+          - student_number: 101
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            administration_period: "BOY->MOY: R2"
+            source_type: dibels_pm
+            section_enrollment_id: 700
+            section_enrollment_source_project: kippnewark
+            powerschool_school_id: 303
+            grade_level: 1
+    expect:
+      rows:
+        - &pm_row
+          expectation_family: dibels_pm
+          student_number: 101
+          admin_source: dibels
+          admin_module_code: Composite
+          admin_academic_year: 2026
+          admin_period: "BOY->MOY: R2"
+          admin_test_type: Progress Monitoring
+          section_enrollment_id: 700
+          response_type_code: ORF
+          is_internal_expected: true
+          is_aimline_expected: true
+          # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+          assessment_goal_key: cdf4706ee0469b2fbd728f6108f3a422
+        - {
+            <<: *pm_row,
+            response_type_code: NWF,
+            is_internal_expected: false,
+            assessment_goal_key: null,
+          }
+        - { <<: *pm_row, response_type_code: null, assessment_goal_key: null }
