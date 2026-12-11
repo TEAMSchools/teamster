@@ -119,10 +119,8 @@ models:
       - name: test_type
         data_type: string
         description: >-
-          Distinguishes Official from Practice administrations for
-          college-entrance assessments. Values are Official or Practice. Null
-          for all non-college branches (Illuminate, Focus Assessments, state,
-          AP).
+          Kind of administration. Official or Practice for college-entrance
+          assessments, Benchmark for DIBELS. Null for every other source.
 
       - name: window_start_date
         data_type: date

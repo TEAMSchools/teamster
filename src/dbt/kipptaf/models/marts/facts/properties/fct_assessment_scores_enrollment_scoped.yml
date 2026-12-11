@@ -88,8 +88,8 @@ models:
         description: >-
           Response-type breakdown. Never null; 4 values: overall (a subject,
           course-level or composite score; every source), group (a strand or
-          domain rollup within a subject; Illuminate, i-Ready and DIBELS),
-          standard (one standard; Illuminate and Focus Assessments only) and
+          domain rollup within a subject; Illuminate and i-Ready), standard (one
+          standard or measure; Illuminate, Focus Assessments and DIBELS) and
           not_taken (an Illuminate assessment a student was assigned and never
           sat, with no recorded response; Illuminate only). Not additive across
           values.
@@ -168,10 +168,10 @@ models:
         description: >-
           Scale score achieved. Every source except Illuminate and Focus
           Assessments, which report percent_correct instead; also null on some
-          i-Ready and DIBELS group rows. Scales differ by source and are not
-          comparable across sources or subjects; within i-Ready the scale also
-          compresses at higher grades, so a change in score is not comparable
-          between elementary and middle grades.
+          i-Ready group and DIBELS standard rows. Scales differ by source and
+          are not comparable across sources or subjects; within i-Ready the
+          scale also compresses at higher grades, so a change in score is not
+          comparable between elementary and middle grades.
 
       - name: percent_correct
         data_type: numeric
@@ -231,9 +231,9 @@ models:
           Breakdown identifier — the standard code on Illuminate and Focus
           Assessments standard rows (a Florida B.E.S.T. code on Focus
           Assessments, for example ELA.3.V.1.3), the domain on i-Ready group
-          rows, the subtest on DIBELS group rows. Null on Illuminate group rows
-          and on every overall and not_taken row. Some CCSS Math standards carry
-          2 spellings (CCSS.Math.Content.8.EE.C.8.b and
+          rows, the measure on DIBELS standard rows. Null on Illuminate group
+          rows and on every overall and not_taken row. Some CCSS Math standards
+          carry 2 spellings (CCSS.Math.Content.8.EE.C.8.b and
           CCSS.Math.Content.8.EE.C.8b), and a small share of older rows have an
           empty code (an empty string, not null).
 

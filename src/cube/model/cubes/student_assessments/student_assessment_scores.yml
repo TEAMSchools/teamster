@@ -37,17 +37,26 @@ cubes:
         relationship: many_to_one
 
       # The expected test this score sits: the bridge is 1 row per section
-      # enrollment and administration, so each score reaches at most 1. Goals
-      # are reached only through it (student_assessment_expectations joins
-      # student_assessment_goals). Expectations also joins back to scores,
-      # one-to-many, for its sub_query dimensions; each view routes 1 way, so
-      # neither direction forms a diamond.
+      # enrollment, administration and response_type_code, so each score
+      # reaches at most 1. A score reaches the expectation set at its own
+      # level: a coded expectation reaches rows with the same code, and a
+      # whole-test (null-coded) expectation reaches only overall and not_taken
+      # rows. The response_type test keeps Illuminate group rows, which also
+      # carry a null code, off the whole-test goal, as i-Ready group rows are.
+      # Goals are reached only through it (student_assessment_expectations
+      # joins student_assessment_goals). Expectations also joins back to
+      # scores, one-to-many, for its sub_query dimensions; each view routes 1
+      # way, so neither direction forms a diamond.
       - name: student_assessment_expectations
         sql: >
           {student_assessment_expectations}.student_section_enrollment_key =
           {CUBE}.student_section_enrollment_key AND
           {student_assessment_expectations}.assessment_administration_key =
-          {CUBE}.assessment_administration_key
+          {CUBE}.assessment_administration_key AND
+          ({student_assessment_expectations}.response_type_code =
+          {CUBE}.response_type_code OR
+          ({student_assessment_expectations}.response_type_code IS NULL AND
+          {CUBE}.response_type IN ('overall', 'not_taken')))
         relationship: many_to_one
 
     dimensions:
@@ -213,10 +222,10 @@ cubes:
         description: >-
           Scale score achieved. Every source except Illuminate and Focus
           Assessments, which report percent_correct instead; also null on some
-          i-Ready and DIBELS group rows. Scales differ by source and are not
-          comparable across sources or subjects; within i-Ready the scale also
-          compresses at higher grades, so a change in score is not comparable
-          between elementary and middle grades.
+          i-Ready group and DIBELS standard rows. Scales differ by source and
+          are not comparable across sources or subjects; within i-Ready the
+          scale also compresses at higher grades, so a change in score is not
+          comparable between elementary and middle grades.
         sql: scale_score
         type: number
         public: true
@@ -239,8 +248,8 @@ cubes:
         description: >-
           Response-type breakdown. Never null; 4 values: overall (a subject,
           course-level or composite score; every source), group (a strand or
-          domain rollup within a subject; Illuminate, i-Ready and DIBELS),
-          standard (one standard; Illuminate and Focus Assessments only) and
+          domain rollup within a subject; Illuminate and i-Ready), standard (one
+          standard or measure; Illuminate, Focus Assessments and DIBELS) and
           not_taken (an Illuminate assessment a student was assigned and never
           sat, with no recorded response; Illuminate only). Not additive across
           values.
@@ -257,9 +266,9 @@ cubes:
           Breakdown identifier — the standard code on Illuminate and Focus
           Assessments standard rows (a Florida B.E.S.T. code on Focus
           Assessments, for example ELA.3.V.1.3), the domain on i-Ready group
-          rows, the subtest on DIBELS group rows. Null on Illuminate group rows
-          and on every overall and not_taken row. Some CCSS Math standards carry
-          2 spellings (CCSS.Math.Content.8.EE.C.8.b and
+          rows, the measure on DIBELS standard rows. Null on Illuminate group
+          rows and on every overall and not_taken row. Some CCSS Math standards
+          carry 2 spellings (CCSS.Math.Content.8.EE.C.8.b and
           CCSS.Math.Content.8.EE.C.8b), and a small share of older rows have an
           empty code (an empty string, not null).
         sql: response_type_code
@@ -273,7 +282,7 @@ cubes:
             over summed count_scored); never average the 2 reported rates. For
             an Illuminate group-level cut, group on response_type_description —
             this code is null there, so keying on it drops every Illuminate
-            group row and keeps i-Ready and DIBELS.
+            group row and keeps i-Ready.
 
       - name: response_type_description
         description: >-

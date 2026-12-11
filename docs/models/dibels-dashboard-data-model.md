@@ -824,17 +824,29 @@ Three marts carry the Benchmark expectations and goals for Cube. They read the
 same intermediate as the dashboard, so a student expected on the dashboard is
 expected in the marts.
 
-| Mart                                               | One row per                                                          | What it gives                                                                           |
-| -------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `bridge_assessment_expectations_enrollment_scoped` | Student and Benchmark window, for a student with a resolved section  | The section enrollment the window is reported under                                     |
-| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section | The student                                                                             |
-| `dim_assessment_goals`                             | Benchmark window, school and grade (DIBELS rows)                     | Students needed At or Above Benchmark, school and region, for All Students, IEP and MLL |
+| Mart                                               | One row per                                                                     | What it gives                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `bridge_assessment_expectations_enrollment_scoped` | Student, Benchmark window and test level, for a student with a resolved section | The section enrollment the window is reported under                                     |
+| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section            | The student                                                                             |
+| `dim_assessment_goals`                             | Benchmark window, school and grade (DIBELS rows)                                | Students needed At or Above Benchmark, school and region, for All Students, IEP and MLL |
 
 DIBELS rows on the bridges are the ones whose administration's assessment has
 `type = 'dibels'` in `dim_assessments`. A window lands on one bridge or the
 other, never both. The section is the one
 `int_assessments__resolved_section_enrollments` picks, the same section the
 scores fact and the dashboard's teacher use.
+
+DIBELS Benchmark administrations and the DIBELS assessment carry `test_type`
+`Benchmark`, so PM rounds can sit beside them. On the scores fact the Composite
+is the `overall` row and each measure (ORF, NWF and the rest) is a `standard`
+row, with the measure in `response_type_code`. Before 2026-12-11 the measures
+were `group` rows.
+
+The enrollment-scoped bridge also carries `response_type_code`, the level of the
+test a row covers. Null means the whole test, and every Benchmark row is null. A
+score row reaches the expectation at its own level, so a Composite reaches its
+window's expectation and goal, and a measure row reaches neither. Counting from
+the expectation side still reads every score of the window (see below).
 
 A region goal is the sheet's own value. It is not the sum of the region's school
 goals, so a region total never comes from adding school rows. A school row
@@ -849,7 +861,9 @@ the region goal, until the goals sheet names the school by its abbreviation.
    window.
 2. For an enrollment-scoped row, take the student's score rows from
    `fct_assessment_scores_enrollment_scoped` on `assessment_administration_key`
-   and `student_section_enrollment_key`.
+   and `student_section_enrollment_key`. A bridge row with a null
+   `response_type_code` takes every score row of the window; one with a code
+   takes only score rows with that code.
 3. Fully Tested: an `overall` (Composite) score. Round Incomplete: some score
    rows but no Composite. Not Tested: no score rows.
 

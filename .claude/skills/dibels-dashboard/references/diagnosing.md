@@ -666,5 +666,7 @@ any change in these numbers before reporting.
 
 The dashboard has no `_dbt_source_project` column. To reproduce a bridge
 `assessment_expectation_key` from it, use `concat('kipp', lower(region))` as the
-project. Read the dashboard once in a CTE and aggregate: several scalar
-subqueries over the view run out of memory in the BigQuery MCP.
+project, `'Benchmark'` as the administration's 8th key input (`test_type`), and
+a null `response_type_code` as the key's 3rd input (since 2026-12-11). Read the
+dashboard once in a CTE and aggregate: several scalar subqueries over the view
+run out of memory in the BigQuery MCP.

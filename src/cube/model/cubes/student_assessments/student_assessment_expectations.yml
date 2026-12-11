@@ -17,7 +17,10 @@ cubes:
         relationship: many_to_one
 
       # The scores for the expected student and window, read only by the
-      # sub_query dimensions below. Scores also joins
+      # sub_query dimensions below. A whole-test expectation (null
+      # response_type_code) reaches every score of the test, so round_status
+      # still counts measure rows; a level expectation reaches only scores at
+      # its level. Not symmetric with the scores-side join. Scores also joins
       # student_section_enrollments and student_assessment_administrations, a
       # diamond: the view routes those members through this cube's own joins,
       # never through scores. A measure that read scores directly would fan
@@ -29,7 +32,9 @@ cubes:
           {student_assessment_scores}.student_section_enrollment_key =
           {CUBE}.student_section_enrollment_key AND
           {student_assessment_scores}.assessment_administration_key =
-          {CUBE}.assessment_administration_key
+          {CUBE}.assessment_administration_key AND ({CUBE}.response_type_code IS
+          NULL OR {CUBE}.response_type_code =
+          {student_assessment_scores}.response_type_code)
         relationship: one_to_many
 
       # The goal matched in dbt for this expectation. Scores reach goals only
@@ -43,8 +48,8 @@ cubes:
     dimensions:
       - name: assessment_expectation_key
         description: >-
-          Surrogate key of the section enrollment and the administration.
-          Primary key.
+          Surrogate key of the section enrollment, the administration and
+          response_type_code. Primary key.
         sql: assessment_expectation_key
         type: string
         primary_key: true

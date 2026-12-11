@@ -36,6 +36,7 @@ select
 
     illuminate_subject_area as academic_subject,
 
+    -- 'Benchmark' is the DIBELS test_type key input: keep in step across models
     {{
         assessment_administration_key(
             "'dibels'",
@@ -45,7 +46,7 @@ select
             "code_location",
             "administration_period",
             "null",
-            "null",
+            "'Benchmark'",
             nullable="code_location",
         )
     }} as assessment_administration_key,
