@@ -7503,7 +7503,9 @@ def test_two_files_on_one_view_keep_their_state_apart_through_the_whole_cycle(
 
     # Each file decides its own groups: c1 for the owner, c2 as a Cube fix.
     for key in keys:
-        paths[key] = _file(tmp_path, text + _decisions_for(fp, WHY[key]), key)
+        # Decision ids are unique across the files reviewed together.
+        decided = _decisions_for(fp, WHY[key]).replace("  - id: ", f"  - id: {key[0]}-")
+        paths[key] = _file(tmp_path, text + decided, key)
         assert cli.main(["compare", str(paths[key]), "--all"]) == 0
         assert cli.main(["sort", str(paths[key]), "--no-trace"]) == 0
     capsys.readouterr()
