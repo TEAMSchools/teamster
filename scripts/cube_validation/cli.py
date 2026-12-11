@@ -1,8 +1,9 @@
 """Command line: `uv run python -m scripts.cube_validation <command> ...`.
 
 Commands: `find-field`, `read-sheet`, `rebuild-sheet`, `compare`, `sort`,
-`explain`, `decide`, `reapply`, `ask-owner`, `record-answers`, `describe`,
-`members`, `inventory-workbook`, `inventory`. Exit codes: 0 done, 1 refused
+`validate` (`compare` and `sort` in order on one Cube), `explain`, `decide`,
+`reapply`, `ask-owner`, `record-answers`, `describe`, `members`,
+`inventory-workbook`, `inventory`. Exit codes: 0 done, 1 refused
 (the message says why), 2 usage error. This module parses arguments and builds
 the clients; the command modules (`compare`, `results`, `rebuild`, `review`)
 and their shared core, `pipeline`, do the work. Tests replace
@@ -49,6 +50,7 @@ from . import (
     sort,
     tableau,
     trace,
+    validate,
     verdicts,
 )
 from .bq import CostCapError, ViewHistoryError, Warehouse
@@ -348,38 +350,52 @@ def _parser() -> argparse.ArgumentParser:
     )
     max_usd(p)
 
+    def compare_flags(p: argparse.ArgumentParser) -> None:
+        validation_file(p)
+        fact_dataset(p)
+        p.add_argument(
+            "--moment", type=_moment, help="ISO time; the build ending by it"
+        )
+        again = p.add_mutually_exclusive_group()
+        again.add_argument(
+            "--resume",
+            action="store_true",
+            help="finish an unfinished run stopped 24 hours to 7 days ago, at its "
+            "moment",
+        )
+        again.add_argument(
+            "--restart",
+            action="store_true",
+            help="drop an unfinished run's saved comparisons and start a new run",
+        )
+        which = p.add_mutually_exclusive_group()
+        which.add_argument(
+            "--comparison",
+            dest="only",
+            action="append",
+            help="comparison id to compare; repeat it for several (default: the "
+            "stale and the never-compared ones)",
+        )
+        which.add_argument(
+            "--all",
+            dest="every",
+            action="store_true",
+            help="compare every confirmed comparison, current or not",
+        )
+        email(p)
+        local_main_flag(p)
+        max_usd(p)
+
     p = sub.add_parser("compare", help="compare a view with Cube at one fact build")
-    validation_file(p)
-    fact_dataset(p)
-    p.add_argument("--moment", type=_moment, help="ISO time; the build ending by it")
-    again = p.add_mutually_exclusive_group()
-    again.add_argument(
-        "--resume",
-        action="store_true",
-        help="finish an unfinished run stopped 24 hours to 7 days ago, at its moment",
+    compare_flags(p)
+
+    # Its flags pick what is compared; the sort is always full. For a trace,
+    # no explanations or a narrowed sort, run `sort`.
+    p = sub.add_parser(
+        "validate",
+        help="re-key, compare, apply the decisions and sort, on one Cube",
     )
-    again.add_argument(
-        "--restart",
-        action="store_true",
-        help="drop an unfinished run's saved comparisons and start a new run",
-    )
-    which = p.add_mutually_exclusive_group()
-    which.add_argument(
-        "--comparison",
-        dest="only",
-        action="append",
-        help="comparison id to compare; repeat it for several (default: the "
-        "stale and the never-compared ones)",
-    )
-    which.add_argument(
-        "--all",
-        dest="every",
-        action="store_true",
-        help="compare every confirmed comparison, current or not",
-    )
-    email(p)
-    local_main_flag(p)
-    max_usd(p)
+    compare_flags(p)
 
     p = sub.add_parser("sort", help="sort each open item of a run into a pile")
     validation_file(p)
@@ -518,6 +534,111 @@ def _load(path: Path) -> ViewConfig:
     if not path.is_file():
         raise pipeline.Refusal(f"{path}: no such validation file")
     return load_view_config(path)
+
+
+def _configs(args: argparse.Namespace) -> tuple[ViewConfig, ViewConfig]:
+    """The validation file as the command reads it, and as written."""
+    own = cfg = _load(args.view)
+    # Without the flag the file's `fact:` is used exactly as written.
+    if getattr(args, "fact_dataset", None) is not None:
+        cfg = with_fact_dataset(cfg, args.fact_dataset, args.keep_also_fact)
+    return cfg, own
+
+
+NOTHING_TO_SORT = (
+    "Nothing to sort: the saved sort read the same run, explanations and Cube; "
+    "run `sort` to force one."
+)
+
+
+def _validate(
+    args: argparse.Namespace,
+    cfg: ViewConfig,
+    own: ViewConfig,
+    known: dict[Path, str],
+) -> int:
+    """Re-key, compare, apply the decisions and sort `args.view` in one Cube
+    session, so the sort reads the Cube the compare used.
+
+    The second re-key runs only after a compare that made a run: only then
+    can a result saved under the old reading be new. The sort runs after a
+    compare that made a run, else when `validate.should_sort` says the saved
+    one no longer fits. A step's refusal is printed as `refused at <step>:
+    <why>` and ends the command; what earlier steps wrote is kept.
+
+    Returns:
+        0 when every step finished, 1 when one refused.
+    """
+    root = cache_root()
+    with _cube_session(args, known) as session:
+        cube, host, served = session
+        tree = (served or {}).get("tree")
+
+        def rekey(cfg: ViewConfig, own: ViewConfig) -> None:
+            wh = _warehouse(args)
+            with wh.budget(args.max_usd):
+                validate.rekey_step(
+                    args.view, cfg, own, cube=cube, wh=wh, cache_root=root, now=utcnow()
+                )
+
+        step = "re-key"
+        try:
+            print("== Re-key ==")
+            rekey(cfg, own)
+            step = "compare"
+            print("== Compare ==")
+            # The re-key may have rewritten the file's decisions.
+            cfg, own = _configs(args)
+            run = _compare_in(args, cfg, own, session, known)
+            if run is not None:
+                step = "re-key"
+                rekey(cfg, own)
+            step = "decisions"
+            cfg, own = _configs(args)
+            if results.saved_decisions_fingerprint(
+                cfg, root
+            ) != decisions.decisions_fingerprint(cfg.decisions):
+                print("== Decisions ==")
+                _reapply(cfg, args.view, known=known)
+            step = "sort"
+            print("== Sort ==")
+            _sort_check(cfg, own)(tree)
+            if run is not None or _sort_needed(cfg, args.view, host, tree):
+                _sort_in(
+                    args,
+                    cfg,
+                    own,
+                    session,
+                    trace=False,
+                    comparisons=None,
+                    manifest=trace.MANIFEST,
+                    trace_max_minutes=trace.TRACE_MAX_MINUTES,
+                    explanations=True,
+                )
+            else:
+                print(NOTHING_TO_SORT)
+        except REFUSALS as exc:
+            print(f"refused at {step}: {exc}", file=sys.stderr)
+            return 1
+    return 0
+
+
+def _sort_needed(cfg: ViewConfig, path: Path, host: str, tree: str | None) -> bool:
+    """`validate.should_sort` on the latest run; a run `results.latest_run`
+    refuses is sorted, so the sort says why."""
+    try:
+        run, run_json = results.latest_run(cfg, cache_root())
+    except pipeline.Refusal:
+        return True
+    return validate.should_sort(
+        cfg,
+        run,
+        run_json,
+        base=path.parent,
+        explanations=explain.explanations_dir(path, cfg.key),
+        # As `_sort_in` passes it, so the digests compare.
+        sorted_on={"cube_host": host, "tree": tree},
+    )
 
 
 def _compare_in(
@@ -697,10 +818,10 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "inventory":
         return _inventory(args.catalog, args.slug, args.review, args.asana)
 
-    own = cfg = _load(args.view)
-    # Without the flag the file's `fact:` is used exactly as written.
-    if getattr(args, "fact_dataset", None) is not None:
-        cfg = with_fact_dataset(cfg, args.fact_dataset, args.keep_also_fact)
+    cfg, own = _configs(args)
+
+    if args.command == "validate":
+        return _validate(args, cfg, own, known)
 
     if args.command == "compare":
         with _cube_session(args, known) as session:

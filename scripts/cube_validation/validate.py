@@ -21,14 +21,16 @@ fingerprint read one compiled cell query; a test pins that.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import yaml
 
-from . import config, latest, pipeline, results
+from . import config, decisions, latest, pipeline, results, sort, verdicts
 from .bq import Warehouse
 from .config import Comparison, ViewConfig
-from .cube_client import Cube
+from .cube_client import Cube, network_schools
+from .report import RunResult
 
 
 @dataclass(frozen=True)
@@ -157,3 +159,103 @@ def rekey_lines(rekeys: list[Rekey], path: Path) -> list[str]:
     ]
     lines.append(f"Commit {path} as a validation-file change.")
     return lines
+
+
+def rekey_step(
+    path: Path,
+    cfg: ViewConfig,
+    own: ViewConfig,
+    *,
+    cube: Cube,
+    wh: Warehouse,
+    cache_root: Path,
+    now: datetime,
+) -> list[Rekey]:
+    """Find and write the re-keys of the validation file at `path`, and print
+    them. Call it inside `wh.budget`: it compiles and expands, and bills only
+    the network's school list.
+
+    Args:
+        path: The validation file.
+        cfg: The file as the command reads it (`--fact-dataset` applied).
+        own: The file as written; a run whose facts differ, or a file on a dev
+            build's facts, is no production run (`verdicts.from_production`),
+            and re-keys nothing.
+        cube: The command's Cube.
+        wh: The command's warehouse.
+        cache_root: The local cache.
+        now: When the SQL is built, for `results.stale_comparisons`.
+
+    Returns:
+        The re-keys written; none without a saved run of `cfg.fact` that
+        `results.latest_run` reads, so a file whose decisions changed since its
+        run re-keys after they are applied.
+    """
+    if not verdicts.from_production(cfg, own):
+        print(
+            f"{cfg.view}: nothing re-keyed: decisions belong to production, and "
+            f"this run reads {cfg.fact}."
+        )
+        return []
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
+    held = latest.read_all(results_dir, cfg.fact)
+    kept = [c for c in cfg.comparisons if c.confirmed and c.id in held]
+    if not kept:
+        return []
+    try:
+        _, run_json = results.latest_run(cfg, cache_root)
+    except pipeline.Refusal as exc:
+        saved = results.saved_decisions_fingerprint(cfg, cache_root)
+        if saved and saved != decisions.decisions_fingerprint(cfg.decisions):
+            print(
+                f"{cfg.view}: nothing re-keyed: the decisions changed since the "
+                "saved run. `validate` applies them below; its next run re-keys."
+            )
+        else:
+            print(f"Nothing re-keyed: {exc}.")
+        return []
+    schools = network_schools(wh)
+    stale = results.stale_comparisons(
+        cfg, kept, held, wh=wh, cube=cube, schools=schools, now=now
+    )
+    today = today_measures(
+        cfg, [c for c in kept if c.id not in stale], cube=cube, wh=wh, schools=schools
+    )
+    rekeys = find_rekeys(cfg, held, today, stale)
+    if rekeys:
+        apply_rekeys(path, cfg, rekeys, results_dir=results_dir, run_json=run_json)
+    for line in rekey_lines(rekeys, path):
+        print(line)
+    return rekeys
+
+
+def should_sort(
+    cfg: ViewConfig,
+    run: RunResult,
+    run_json: Path,
+    *,
+    base: Path,
+    explanations: Path,
+    sorted_on: dict,
+) -> bool:
+    """Whether the run in `run_json` needs a full sort: False only when its
+    saved sort passes `sort.checked_sort` and read what a sort would read
+    today (`sort.INPUTS_KEY` equals `sort.inputs_digest`). A sort narrowed by
+    `--comparison`, or run without explanations, recorded no digest, so the
+    run is sorted.
+
+    Args:
+        cfg: The validation file.
+        run: Its latest run (`results.latest_run`).
+        run_json: The `run.json` that run came from.
+        base: The validation file's directory.
+        explanations: The file's explanations folder (`explain.explanations_dir`).
+        sorted_on: The Cube a sort would run on, as `sort.sort_run` takes it.
+    """
+    try:
+        loaded = sort.checked_sort(run, run_json, cfg.decisions, base)
+    except pipeline.Refusal:
+        return True
+    return loaded.get(sort.INPUTS_KEY) != sort.inputs_digest(
+        run, explanations, sorted_on
+    )

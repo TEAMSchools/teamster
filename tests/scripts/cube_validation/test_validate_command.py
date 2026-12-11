@@ -1,0 +1,181 @@
+import json
+
+import pytest
+
+# trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+from cube_validation import cli, config, explain, pipeline, results, sort, validate
+
+from .test_cli import (  # noqa: F401 (`fakes` is a fixture the tests use)
+    DEFINED,
+    YML,
+    _file,
+    _latest_run,
+    _saved_fingerprints,
+    _sort_json,
+    _with_decision,
+    fakes,
+)
+
+
+@pytest.fixture
+def deps(request):
+    """The command line's fakes (`test_cli.fakes`)."""
+    return request.getfixturevalue("fakes")
+
+
+def _sorts(bq, since):
+    """Whether a reconcile query ran after the first `since` queries."""
+    return any("-- outer" in sql for sql in bq.ran[since:])
+
+
+def test_validate_compares_then_sorts_on_one_cube(deps, tmp_path, monkeypatch):
+    made = []
+    monkeypatch.setattr(
+        cli, "make_cube", lambda url, secret, email: made.append(url) or deps.cube
+    )
+    events = []
+    compiled, meta = deps.cube.compiled, deps.cube.meta
+    monkeypatch.setattr(
+        deps.cube, "compiled", lambda q: events.append("compiled") or compiled(q)
+    )
+    monkeypatch.setattr(deps.cube, "meta", lambda: events.append("meta") or meta())
+    path = _file(tmp_path)
+
+    assert cli.main(["validate", str(path)]) == 0
+
+    run_json = _latest_run(tmp_path)
+    assert (run_json.parent / sort.FILE).exists()
+    assert len(made) == 1
+    # The sort asks for the model after the compare compiled its queries.
+    assert events.index("compiled") < len(events) - 1 - events[::-1].index("meta")
+
+
+def test_validate_skips_the_sort_when_nothing_changed(deps, tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["validate", str(path)]) == 0
+    before = len(deps.bq.ran)
+    capsys.readouterr()
+
+    assert cli.main(["validate", str(path)]) == 0
+
+    out = capsys.readouterr().out
+    assert "Nothing to sort" in out
+    assert not _sorts(deps.bq, before)
+
+
+def test_validate_sorts_after_an_explanation_changed(
+    deps, tmp_path, capsys, monkeypatch
+):
+    path = _file(tmp_path)
+    assert cli.main(["validate", str(path)]) == 0
+    sorted_once = _sort_json(tmp_path).read_text()
+    monkeypatch.setattr(explain, "run_stored", lambda cfg, run, d, **k: [])
+    folder = explain.explanations_dir(path, "v")
+    folder.mkdir(parents=True)
+    (folder / "ada-region__miami.sql").write_text("select 1\n")
+    capsys.readouterr()
+
+    assert cli.main(["validate", str(path)]) == 0
+
+    assert "Nothing to sort" not in capsys.readouterr().out
+    assert _sort_json(tmp_path).read_text() != sorted_once
+
+
+def test_validate_applies_changed_decisions_before_sorting(deps, tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["validate", str(path)]) == 0
+    _with_decision(_saved_fingerprints(tmp_path), tmp_path, call="deliberate")
+    capsys.readouterr()
+
+    assert cli.main(["validate", str(path)]) == 0
+
+    captured = capsys.readouterr()
+    assert "Re-applied decisions" in captured.out
+    # The re-key waits for them, and says the command applies them.
+    assert "`validate` applies them below" in captured.out
+    assert "reapply` it" not in captured.out + captured.err
+
+
+def test_validate_stops_before_the_sort_when_compare_refuses(deps, tmp_path, capsys):
+    deps.cube.dropped = {"v.attendance_value"}
+    path = _file(tmp_path)
+
+    assert cli.main(["validate", str(path)]) == 1
+
+    err = capsys.readouterr().err
+    assert "refused at compare: " in err
+    assert "refused: " not in err
+    assert not list((tmp_path / "cache").glob("**/sort.json"))
+
+
+def test_validate_without_a_cube_refuses_before_comparing(deps, tmp_path, monkeypatch):
+    monkeypatch.delenv("CUBE_REST_URL")
+
+    assert cli.main(["validate", str(_file(tmp_path))]) == 1
+
+    assert deps.bq.ran == []
+
+
+def _formula_decision(path, run_json):
+    """Record a formula decision on the run's formula difference, as `decide`
+    would, then re-apply it."""
+    measure = json.loads(run_json.read_text())["measure_fingerprints"]["ada-region"]
+    config.write_decision(
+        path,
+        {
+            "id": "ada-formula",
+            "comparison": "ada-region",
+            "formula": True,
+            "call": "deliberate",
+            "reason": "The dashboard rounds before it averages.",
+            "task": "",
+            "fingerprints": {
+                "kinds": "all_rows_matched",
+                "measure": measure,
+                "sheet": "abc",
+            },
+        },
+    )
+    assert cli.main(["reapply", str(path)]) == 0
+    return measure
+
+
+def test_validate_rekeys_before_comparing(deps, tmp_path, monkeypatch, capsys):
+    deps.bq.cells = [{"regions_region_name": "Newark", "value": 0.95}]
+    path = _file(tmp_path, DEFINED)
+    assert cli.main(["compare", str(path)]) == 0
+    old = _formula_decision(path, _latest_run(tmp_path))
+    # The validator now reads the same formula as another fingerprint.
+    monkeypatch.setattr(pipeline, "measure_fingerprint", lambda cfg, c, ex: "m-new")
+    capsys.readouterr()
+
+    assert cli.main(["validate", str(path)]) == 0
+
+    out = capsys.readouterr().out
+    assert "Re-keyed ada-region" in out
+    (decision,) = config.load_view_config(path).decisions
+    assert decision.fingerprints["measure"] == "m-new" != old
+    run = json.loads(_latest_run(tmp_path).read_text())
+    assert run["applied"]["reconfirm"] == []
+    items = json.loads(_sort_json(tmp_path).read_text())["items"]
+    assert "ada-region:formula" not in {i["id"] for i in items}
+
+
+def test_should_sort_is_true_for_a_narrowed_saved_sort(deps, tmp_path, monkeypatch):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    monkeypatch.setattr(explain, "run_stored", lambda cfg, run, d, **k: [])
+    argv = ["sort", str(path), "--no-trace", "--comparison", "ada-region"]
+    assert cli.main(argv) == 0
+    assert sort.INPUTS_KEY not in json.loads(_sort_json(tmp_path).read_text())
+    cfg = config.load_view_config(path)
+    run, run_json = results.latest_run(cfg, tmp_path / "cache")
+
+    assert validate.should_sort(
+        cfg,
+        run,
+        run_json,
+        base=path.parent,
+        explanations=explain.explanations_dir(path, cfg.key),
+        sorted_on={"cube_host": "cube.test", "tree": None},
+    )
