@@ -5321,6 +5321,28 @@ def test_sort_of_one_comparison_prints_its_items_and_keeps_every_item(
     assert kwargs["progress_dir"] == saved.parent
 
 
+def test_a_full_sort_writes_the_inputs_key(fakes, tmp_path):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+
+    assert cli.main(["sort", str(path), "--no-trace"]) == 0
+
+    (saved,) = (tmp_path / "cache" / "v").glob("*/sort.json")
+    assert len(json.loads(saved.read_text())[sort.INPUTS_KEY]) == 64
+
+
+def test_a_narrowed_sort_writes_no_inputs_key(fakes, tmp_path, monkeypatch):
+    path = _four(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    monkeypatch.setattr(explain, "run_stored", lambda cfg, run, d, **k: [])
+
+    argv = ["sort", str(path), "--no-trace"]
+    assert cli.main([*argv, "--comparison", "ada-region-2"]) == 0
+
+    (saved,) = (tmp_path / "cache" / "v").glob("*/sort.json")
+    assert sort.INPUTS_KEY not in json.loads(saved.read_text())
+
+
 def test_sort_refuses_a_comparison_the_view_lacks(fakes, tmp_path, capsys):
     path = _four(tmp_path)
     assert cli.main(["compare", str(path)]) == 0

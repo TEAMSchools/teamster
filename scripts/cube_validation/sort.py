@@ -323,6 +323,38 @@ def formulas_not_compared(loaded: dict) -> dict[str, dict[str, int]]:
 # sort written under an older rule until `sort` runs again.
 POSTED_VERSION = 1
 
+# The `sort.json` key holding `inputs_digest`, written by a full sort only.
+INPUTS_KEY = "inputs"
+
+
+def inputs_digest(
+    run: RunResult, explanations: Path | None, sorted_on: dict | None
+) -> str:
+    """A hash of everything a full sort reads: the run's results, the stored
+    explanation files, the Cube it ran on and the check versions. A re-key
+    of `measure_fingerprints` or a decision changes no input, so neither is
+    in it."""
+    from . import formula
+
+    files = (
+        sorted(explanations.glob("*__*.sql"))
+        if explanations is not None and explanations.is_dir()
+        else []
+    )
+    parts = {
+        "moments": {k: m.to_json() for k, m in run.moments.items()},
+        "entries": run.entries,
+        "fingerprints": run.fingerprints,
+        "missing": run.missing,
+        "skipped": run.skipped,
+        "explanations": [[f.name, f.read_text()] for f in files],
+        "sorted_on": sorted_on,
+        "check_version": formula.CHECK_VERSION,
+        "posted_version": POSTED_VERSION,
+    }
+    blob = json.dumps(parts, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
 
 def posted_current(loaded: dict) -> bool:
     """Whether the sort's posted lines were masked by the current rule
@@ -2083,6 +2115,13 @@ def sort_run(
                 # The Cube its queries and the formula check's recompose went
                 # to; verdicts are written only when it may vouch for the run.
                 "sorted_on": sorted_on,
+                # Hash of what the sort read, to skip a repeat of it; a sort
+                # narrowed by `--comparison` or without explanations has none.
+                **(
+                    {INPUTS_KEY: inputs_digest(run, explanations, sorted_on)}
+                    if complete
+                    else {}
+                ),
             },
             indent=1,
         ),

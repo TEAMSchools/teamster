@@ -20,6 +20,7 @@ from cube_validation.sort import (
     Item,
     Suggestion,
     batch_lines,
+    inputs_digest,
     open_items,
     pii_members,
     suggest,
@@ -1824,3 +1825,27 @@ def test_saved_counts_keep_what_the_sort_cannot_know():
     # Complete, no baseline: the fresh counts, for comparisons that are current.
     first = saved_counts(fresh, {}, recorded, set(), {"enrollment"}, complete=True)
     assert first == {"causes": {}, "formulas": fresh["formulas"]}
+
+
+def test_inputs_digest_changes_with_an_explanation_file(tmp_path):
+    (tmp_path / "c1__cube_only.sql").write_text("select 1")
+    before = inputs_digest(_run(), tmp_path, None)
+
+    (tmp_path / "c1__cube_only.sql").write_text("select 2")
+
+    assert inputs_digest(_run(), tmp_path, None) != before
+
+
+def test_inputs_digest_ignores_measure_fingerprints():
+    a, b = _run(), _run()
+    a.measure_fingerprints = {"c1": "x"}
+    b.measure_fingerprints = {"c1": "y"}
+
+    assert inputs_digest(a, None, None) == inputs_digest(b, None, None)
+
+
+def test_inputs_digest_changes_with_the_cube():
+    a = {"cube_source": {"tree": "a"}}
+    b = {"cube_source": {"tree": "b"}}
+
+    assert inputs_digest(_run(), None, a) != inputs_digest(_run(), None, b)
