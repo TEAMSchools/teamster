@@ -122,14 +122,15 @@ models:
           and state.
       - name: assessment_goal_key
         description: >-
-          The goal the expectation is measured against, hashed as
-          dim_assessment_goals hashes it. Internal tests match on school,
-          academic year, grade, subject and module type, a test with no module
-          type taking the goal with none; state tests on school, academic year
-          and test code; DIBELS windows on school, academic year, grade and
-          benchmark window. School, grade and the internal and state year come
-          from the resolved section enrollment. Null when no goal row matches,
-          which includes every row with no resolved section.
+          The goal matched to the expectation, hashed as dim_assessment_goals
+          hashes it. Internal tests match on school, academic year, grade,
+          subject and module type, a test with no module type taking the goal
+          with none; state tests on school, academic year and test code; DIBELS
+          windows on school, academic year, grade and benchmark window, so a
+          window carries the goal set in it, which the next window's results are
+          meant to meet. School, grade and the internal and state year come from
+          the resolved section enrollment. Null when no goal row matches, which
+          includes every row with no resolved section.
 
 unit_tests:
   - name: test_internal_reads_anchors

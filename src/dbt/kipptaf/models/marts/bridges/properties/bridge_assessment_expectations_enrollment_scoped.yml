@@ -56,9 +56,10 @@ models:
       - name: assessment_goal_key
         data_type: string
         description: >-
-          FK to dim_assessment_goals. The goal the expectation is measured
-          against, at the section's school and grade. Null when no goal is set
-          for it.
+          FK to dim_assessment_goals. The goal set for the expectation's school,
+          grade and test. A DIBELS window carries the goal set in that window,
+          which the next window's results are meant to meet. Null when no goal
+          is set for it.
         config:
           meta:
             foreign_key:
