@@ -10,18 +10,24 @@ cubes:
         sql: course_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: course_code
         description: PowerSchool course number.
         sql: course_code
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: course_title
         description: Course name.
         sql: course_title
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: discipline
         description: >-
@@ -32,12 +38,16 @@ cubes:
         sql: academic_subject
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: credit_type
         description: Credit type for the course.
         sql: credit_type
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: is_foundations
         description: >-
@@ -47,6 +57,7 @@ cubes:
         type: boolean
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Treat it as course enrollment, not a record of intervention services
             delivered.

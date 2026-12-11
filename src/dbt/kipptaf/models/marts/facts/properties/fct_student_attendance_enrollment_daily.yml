@@ -127,6 +127,9 @@ models:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique
 
@@ -136,6 +139,7 @@ models:
           Calendar date of the attendance record. FK to dim_dates.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -149,6 +153,7 @@ models:
           the terms sheet for that school-year.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_terms')
               to_columns: [term_key]
@@ -160,6 +165,7 @@ models:
           student_number, _dbt_source_project, academic_year, and entrydate.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_enrollments')
               to_columns: [student_enrollment_key]
@@ -171,6 +177,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool + Focus
             source_model: int_students__attendance_daily
             source_column: att_code
@@ -185,6 +192,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool + Focus
             source_model: int_students__attendance_daily
             source_column: attendancevalue
@@ -199,6 +207,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool + Focus
             source_model: int_students__attendance_daily
             source_column: membershipvalue
@@ -208,6 +217,9 @@ models:
           Weighted presence value. 0.67 for tardy (T-prefix codes), otherwise
           equals attendance_value. Fractional by design — not a 0/1 flag. Null
           after exit.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_truant
         data_type: boolean
@@ -223,6 +235,9 @@ models:
           a pinned Saturday would return a chronic-absence tier beside a null
           truancy flag. Consequence: on a session day whose register was never
           taken this reports the prior value rather than null.
+        config:
+          meta:
+            contains_pii: true
 
       - name: n_absent_days_rolling_90
         data_type: float64
@@ -241,6 +256,7 @@ models:
           Computed for every region, though only Miami's truancy rule reads it.
         config:
           meta:
+            contains_pii: true
             source_model: int_students__attendance_daily
             source_column: n_absent_running_90
 
@@ -249,6 +265,9 @@ models:
         description: >-
           1 if the student was absent, 0 if present. Sum-friendly flag. Null
           after exit.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_tardy
         data_type: int64
@@ -256,12 +275,18 @@ models:
           1 if the student was tardy (T-prefix attendance code), 0 otherwise.
           Null for Focus-sourced Miami rows — Focus records tardies only at
           period grain. Null after exit.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_ontime
         data_type: int64
         description: >-
           1 if the student arrived on time (non-tardy), 0 if tardy. Null for
           Focus-sourced Miami rows. Null after exit.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_oss
         data_type: int64
@@ -269,6 +294,9 @@ models:
           1 if the student received out-of-school suspension on this date (OS,
           OSS, OSSP, SHI codes), 0 otherwise. Null for Focus-sourced Miami rows
           — Focus carries no suspension codes. Null after exit.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_iss
         data_type: int64
@@ -276,6 +304,9 @@ models:
           1 if the student received in-school suspension on this date (S, ISS
           codes), 0 otherwise. Null for Focus-sourced Miami rows. Null after
           exit.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_suspended
         data_type: int64
@@ -283,6 +314,9 @@ models:
           1 if the student was suspended (any type) on this date. Union of
           is_oss and is_iss codes. Null for Focus-sourced Miami rows. Null after
           exit.
+        config:
+          meta:
+            contains_pii: true
 
       - name: attendance_category
         data_type: string
@@ -294,6 +328,9 @@ models:
           attendance_code for specific-code drill-down. Null when no attendance
           row joined -- a break day, or a session day whose register was never
           taken. Null means unknown, never Present. Null after exit.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_enrolled
         data_type: boolean
@@ -306,6 +343,9 @@ models:
           - not_null:
               config:
                 severity: error
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_full_year_credited
         data_type: boolean
@@ -317,6 +357,9 @@ models:
           enrolled days and wherever no credit date applies. ADE membership on a
           day is membership_value plus 1 when is_full_year_credited and
           is_in_session_day.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_in_session_day
         data_type: boolean
@@ -325,6 +368,9 @@ models:
           False on every carried break day. A false row carries enrollment but
           no attendance and a membership_value of zero, so it can never reach a
           rate denominator.
+        config:
+          meta:
+            contains_pii: true
 
       - name: location_key
         data_type: string
@@ -344,6 +390,9 @@ models:
           dim_student_enrollments, and a second edge here would put two paths to
           dim_locations in the generated marts reference. The Cube layer reaches
           location by traversing the enrollment chain for the same reason.
+        config:
+          meta:
+            contains_pii: false
 
       - name: academic_year
         data_type: int64
@@ -353,6 +402,9 @@ models:
           spine rather than from dim_dates, whose academic_year is a pure July 1
           calendar cutover and can disagree at a June 30 / July 1 boundary.
           Partitions every cumulative column below.
+        config:
+          meta:
+            contains_pii: true
 
       - name: week_start_monday
         data_type: date
@@ -362,6 +414,9 @@ models:
           this fact because a school week's Monday has no formula -- unlike the
           academic year (July 1) or the month (date_trunc) -- so week-grain
           bucketing downstream cannot be derived from date_key alone.
+        config:
+          meta:
+            contains_pii: true
 
       - name: n_membership_days_ytd
         data_type: float64
@@ -381,6 +436,9 @@ models:
           values in play -- membership_value is 1 or 0.5, so products are dyadic
           and well inside 2^53 -- so the tier boundaries below are
           deterministic.
+        config:
+          meta:
+            contains_pii: true
 
       - name: n_present_days_ytd
         data_type: float64
@@ -391,6 +449,9 @@ models:
           cumulative ADA as of this date; that is a different number from the
           day-weighted ADA over a date range, which sums both sides over the
           slice instead. Null after exit.
+        config:
+          meta:
+            contains_pii: true
 
       - name: ada_tier
         data_type: string
@@ -412,6 +473,9 @@ models:
           expressed. fct_student_attendance_enrollment_periods reads this column
           at period end rather than recomputing it, so the two facts cannot
           disagree.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_chronically_absent
         data_type: boolean
@@ -425,6 +489,9 @@ models:
           mid-year carries the position they built at the previous school. No
           minimum-membership-day floor is applied anywhere, so a student judged
           on very few days still carries a tier and this flag.
+        config:
+          meta:
+            contains_pii: true
 
 unit_tests:
   - name: test_days_tier_ladder_boundaries_on_one_membership_day

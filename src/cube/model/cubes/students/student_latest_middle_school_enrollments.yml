@@ -22,12 +22,16 @@ cubes:
         sql: student_enrollment_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: true
 
       - name: student_key
         description: >-
           Surrogate key derived from student_number. FK to dim_students.
         sql: student_key
         type: string
+        meta:
+          contains_pii: true
 
       - name: location_key
         description: >-
@@ -36,6 +40,8 @@ cubes:
           grade_level 99 placeholder schools).
         sql: location_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: is_latest_middle_school_enrollment
         description: >-
@@ -44,3 +50,5 @@ cubes:
           school stints.
         sql: is_latest_middle_school_enrollment
         type: boolean
+        meta:
+          contains_pii: true

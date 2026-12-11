@@ -38,6 +38,9 @@ models:
             warn_unenforced: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: false
 
       - name: assessment_key
         data_type: string
@@ -53,6 +56,7 @@ models:
             foreign_key:
               to: ref('dim_assessments')
               to_columns: [assessment_key]
+            contains_pii: false
 
       - name: administered_date_key
         data_type: date
@@ -74,12 +78,16 @@ models:
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
+            contains_pii: false
 
       - name: academic_year
         data_type: int64
         description: >-
           Academic year of the administration, as the calendar year it starts
           (2025 for 2025-26), for every source.
+        config:
+          meta:
+            contains_pii: false
 
       - name: _dbt_source_project
         data_type: string
@@ -90,6 +98,9 @@ models:
           Illuminate, derived by unnesting the regions_assessed list — a
           multi-region assessment produces one row per district. For Focus
           Assessments, the district whose Focus instance holds the assessment.
+        config:
+          meta:
+            contains_pii: false
 
       # The upstream NJ value FallBlock is normalized to Fall.
       - name: administration_period
@@ -104,6 +115,9 @@ models:
           and PSAT. Null for Illuminate, Focus Assessments and AP. i-Ready EOY
           falls after spring state testing and DIBELS EOY overlaps it; MOY is
           the last named round before it.
+        config:
+          meta:
+            contains_pii: false
 
       # A discriminator within the administration hash, so region-specific
       # copies of the same Illuminate module checkpoint stay distinct
@@ -115,12 +129,18 @@ models:
           canonical id). Illuminate and Focus Assessments only; null for every
           other source. Each source numbers its assessments separately, so an id
           names an assessment only together with assessment_type.
+        config:
+          meta:
+            contains_pii: false
 
       - name: test_type
         data_type: string
         description: >-
           Kind of administration. Official or Practice for college-entrance
           assessments, Benchmark for DIBELS. Null for every other source.
+        config:
+          meta:
+            contains_pii: false
 
       - name: window_start_date
         data_type: date
@@ -128,6 +148,9 @@ models:
           First day of the administration's testing window in its region. DIBELS
           Benchmark only; null for every other source, and for a DIBELS window
           that has scores but no expectations.
+        config:
+          meta:
+            contains_pii: false
 
       - name: window_end_date
         data_type: date
@@ -135,3 +158,6 @@ models:
           Last day of the administration's testing window in its region. DIBELS
           Benchmark only; null for every other source, and for a DIBELS window
           that has scores but no expectations.
+        config:
+          meta:
+            contains_pii: false

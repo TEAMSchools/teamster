@@ -27,6 +27,8 @@ cubes:
         sql: assessment_goal_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: grade_level
         description: >-
@@ -35,6 +37,8 @@ cubes:
         sql: grade_level
         type: number
         public: true
+        meta:
+          contains_pii: false
 
     measures:
       - name: sum_school_students_needed
@@ -44,6 +48,8 @@ cubes:
         sql: school_students_needed_count
         type: sum
         public: true
+        meta:
+          contains_pii: false
 
       - name: sum_school_students_needed_iep
         description: >-
@@ -52,6 +58,8 @@ cubes:
         sql: school_students_needed_count_iep
         type: sum
         public: true
+        meta:
+          contains_pii: false
 
       - name: sum_school_students_needed_mll
         description: >-
@@ -60,6 +68,8 @@ cubes:
         sql: school_students_needed_count_mll
         type: sum
         public: true
+        meta:
+          contains_pii: false
 
       # A region's count repeats on every school row in the region: take it
       # once per region, grade and administration, then sum across those.
@@ -67,16 +77,22 @@ cubes:
         sql: region_students_needed_count
         type: max
         public: false
+        meta:
+          contains_pii: false
 
       - name: _max_region_students_needed_iep
         sql: region_students_needed_count_iep
         type: max
         public: false
+        meta:
+          contains_pii: false
 
       - name: _max_region_students_needed_mll
         sql: region_students_needed_count_mll
         type: max
         public: false
+        meta:
+          contains_pii: false
 
       - name: sum_region_students_needed
         description: >-
@@ -94,6 +110,7 @@ cubes:
             - student_assessment_administrations.assessment_administration_key
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             A region goal is set for the region, not summed from its schools, so
             never add sum_school_students_needed to this.
@@ -113,6 +130,8 @@ cubes:
             - grade_level
             - student_assessment_administrations.assessment_administration_key
         public: true
+        meta:
+          contains_pii: false
 
       - name: sum_region_students_needed_mll
         description: >-
@@ -129,3 +148,5 @@ cubes:
             - grade_level
             - student_assessment_administrations.assessment_administration_key
         public: true
+        meta:
+          contains_pii: false

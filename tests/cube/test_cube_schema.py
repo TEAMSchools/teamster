@@ -677,7 +677,7 @@ TWINS.update(
         },
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
-            for c in ["ela_bucket", "math_bucket"]
+            for c in ["ela_bucket", "math_bucket", "student_enrollment_key"]
         },
         ("student_assessment_administrations", "administration_period"): (
             "dim_assessment_administrations",
