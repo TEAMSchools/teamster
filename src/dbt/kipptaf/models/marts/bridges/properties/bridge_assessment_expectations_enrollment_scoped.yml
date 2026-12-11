@@ -112,12 +112,7 @@ unit_tests:
     expect:
       rows:
         # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
-        - {
-            student_section_enrollment_key: 20c35108b913bb9578bd329195f6d9cf,
-            response_type_code: null,
-          }
-        # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
-        - {
-            student_section_enrollment_key: ada8d565bb2986c3c3b7dc37379bf76b,
-            response_type_code: null,
-          }
+        - student_section_enrollment_key: 20c35108b913bb9578bd329195f6d9cf
+          response_type_code: null
+        - student_section_enrollment_key: ada8d565bb2986c3c3b7dc37379bf76b
+          response_type_code: null
