@@ -430,7 +430,7 @@ def test_view_not_blocked_by_external_source_asset():
     """Views should NOT be blocked by unmaterialized external source assets.
 
     Without .ignore(_EXTERNAL_SOURCE_SELECTION) on the any_deps_missing guard,
-    an external source asset (SourceAsset) that has never been materialized or
+    an external source asset (AssetSpec) that has never been materialized or
     observed would cause any_deps_missing() to be true, permanently blocking
     downstream automation.
 

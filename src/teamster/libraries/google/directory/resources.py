@@ -21,9 +21,14 @@ from tenacity import (
 _TRANSIENT_HTTP_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 
 # googleapiclient retries a single request itself (5xx, 429, rate-limit 403s,
-# connection errors) with waits of rand() * 2**n seconds; 6 retries total about
-# 63s on average, past a per-minute rateLimitExceeded.
-_NUM_RETRIES: int = 6
+# connection errors) with random waits of rand() * 2**n seconds. 7 retries
+# average about 127s, so most runs outlast a per-minute rateLimitExceeded; 6
+# would average 63s and fall short about 4 times in 10.
+_NUM_RETRIES: int = 7
+
+# Batch envelope attempts (1 initial + 6 retries): deterministic waits of 1, 2,
+# 4, 8, 16, 32s plus jitter, 63s in all.
+_BATCH_ENVELOPE_ATTEMPTS: int = 7
 
 # Total attempts per batch (1 initial + retries) for sub-requests that fail with
 # a transient code.
@@ -40,7 +45,7 @@ class _TransientHttpError(errors.HttpError):
 
 @retry(
     retry=retry_if_exception_type(_TransientHttpError),
-    stop=stop_after_attempt(_NUM_RETRIES + 1),
+    stop=stop_after_attempt(_BATCH_ENVELOPE_ATTEMPTS),
     wait=wait_exponential_jitter(initial=1, max=32),
     reraise=True,
 )
@@ -457,7 +462,8 @@ class GoogleDirectoryResource(ConfigurableResource):
 
         A ``BatchHttpRequest`` never raises for an individual sub-request
         failure — the result is delivered to :meth:`callback` and ``execute()``
-        returns normally — so :func:`_execute_batch_envelope` retries only a failure of the whole batch envelope, not a per-sub-request 5xx.
+        returns normally — so :func:`_execute_batch_envelope` retries only a
+        failure of the whole batch envelope, not a per-sub-request 5xx.
         This helper adds sub-request-level retry: after each batch, sub-requests
         that failed with a transient code (429, 5xx) are re-submitted in a
         follow-up batch with exponential backoff, up to ``_MAX_BATCH_ATTEMPTS``

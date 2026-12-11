@@ -117,7 +117,7 @@ def test_list_passes_num_retries_on_every_page():
     data = resource._list("users", customer="C123")
 
     assert data == [{"id": "u1"}, {"id": "u2"}]
-    assert [c.kwargs for c in mock_execute.call_args_list] == [{"num_retries": 6}] * 2
+    assert [c.kwargs for c in mock_execute.call_args_list] == [{"num_retries": 7}] * 2
 
 
 def test_list_returns_single_page():

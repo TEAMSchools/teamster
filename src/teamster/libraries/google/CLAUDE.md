@@ -33,13 +33,14 @@ can post instead. Batches built from that client go through
 same root client as its requests.
 
 **Retry pattern**: Single requests call `.execute(num_retries=_NUM_RETRIES)`
-(6): googleapiclient retries 5xx, 429, rate-limit 403s, and connection errors
-itself, waiting `rand() * 2**n` seconds (about 63s in all, enough to outlast a
-per-minute 429), and raises other 4xx at once. `BatchHttpRequest.execute()`
-takes no `num_retries`, so the batch envelope goes through
-`_execute_batch_envelope`, a `tenacity` retry on `_TransientHttpError` (codes
-`{429, 500, 502, 503, 504}`) with the same attempt count and budget. Never retry
-bare `errors.HttpError` there: 4xx client errors must not be retried.
+(7): googleapiclient retries 5xx, 429, rate-limit 403s, and connection errors
+itself, waiting `rand() * 2**n` seconds (about 127s on average; 6 retries would
+average 63s and often fall short of a per-minute 429), and raises other 4xx at
+once. `BatchHttpRequest.execute()` takes no `num_retries`, so the batch envelope
+goes through `_execute_batch_envelope`, a `tenacity` retry on
+`_TransientHttpError` (codes `{429, 500, 502, 503, 504}`) with the same attempt
+count and budget. Never retry bare `errors.HttpError` there: 4xx client errors
+must not be retried.
 
 **Batch sub-request retry**: `BatchHttpRequest.execute()` never raises for an
 individual sub-request failure — it delivers the error to the `callback`, so the
