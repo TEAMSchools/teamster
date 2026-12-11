@@ -50,6 +50,7 @@ in `scripts/cube_validation/`.
 - `not compared: identifier column` means values were not compared, for privacy;
   never compare them by hand.
 - Never loosen `decimals` to make a rebuild match.
+- Tableau writes go only to the `TEMP-CB` project.
 - Validation-file changes, explanation files under
   `src/cube/validation/explanations/` included, go in their own commits, apart
   from tool changes, with each file staged by name.
@@ -101,8 +102,9 @@ Cube):
 
 - Leave `CUBE_REST_URL` out of the runner, except on `validate --local-main`:
   keep it set there to get the deployed check (does Cube Cloud serve the model
-  just validated?); without it, that check prints "Cube Cloud not checked".
-  `CUBE_API_SECRET` is not needed for the run itself.
+  just validated?). The deployed check needs `CUBE_REST_URL` and
+  `CUBE_API_SECRET`, which the secrets fixture supplies; without them it prints
+  "Cube Cloud not checked". The local run itself needs neither.
 - The runner still goes through the pytest secrets fixture, for Tableau.
 - When it refuses over the main checkout's `src/cube/package-lock.json`, the fix
   is `npm ci` there, and running it is the user's call.
@@ -227,9 +229,9 @@ Ask the analyst which measures and which view.
   within the last 7 days). Read `cli.py` `_validate`'s docstring and
   `validate.py`'s module docstring for what it runs: re-key, compare, apply the
   decisions, sort, then the deployed check, on one Cube.
-- Do not start one between 8 pm and midnight ET on a Saturday: the week a
-  `days_from_week_end` filter reads can shift if Tableau Server's clock is not
-  Eastern.
+- Do not start a `validate` or a `compare` between 8 pm and midnight ET on a
+  Saturday: the week a `days_from_week_end` filter reads can shift if Tableau
+  Server's clock is not Eastern.
 - When it re-keys, it prints each comparison and the decisions it rewrote, then
   says to commit the validation file: commit it as a validation-file change.
 - Fix what each skip reason names (most say to run `rebuild-sheet` again). A
