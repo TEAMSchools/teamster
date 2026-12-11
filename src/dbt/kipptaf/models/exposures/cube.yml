@@ -70,6 +70,8 @@ exposures:
       - ref("fct_behavioral_incidents")
       - ref("fct_family_communications")
       - ref("fct_grants_timesheet_forms")
+      - ref("fct_signature_request_signers")
+      - ref("fct_signature_requests")
       - ref("fct_grades_assignments")
       - ref("fct_grades_category")
       - ref("fct_grades_gpa")
