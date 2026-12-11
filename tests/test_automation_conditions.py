@@ -332,8 +332,11 @@ def test_update_propagates_through_view_between_tables():
     assert result.get_num_requested(AssetKey("downstream_table")) == 1
 
 
-def test_view_requested_on_execution_failure():
-    """Views SHOULD be requested when their last execution failed."""
+def test_view_not_requested_on_execution_failure():
+    """Views should NOT be re-requested just because their last execution failed.
+
+    A failed dbt asset waits for a manual re-run or a new trigger.
+    """
 
     @asset(tags=_TABLE_TAG)
     def upstream_table():
@@ -378,7 +381,7 @@ def test_view_requested_on_execution_failure():
     result = evaluate_automation_conditions(
         defs=defs_fail, instance=instance, cursor=result.cursor
     )
-    assert result.get_num_requested(AssetKey("my_view")) == 1
+    assert result.get_num_requested(AssetKey("my_view")) == 0
 
 
 def test_view_requested_on_code_version_change():
@@ -486,7 +489,7 @@ def test_view_code_version_change_after_failed_materialization():
     Scenario:
     1. View materialized with code_version="1" — success
     2. View is re-run and FAILS
-    3. execution_failed triggers re-request, succeeds
+    3. The failure is not re-requested; a manual re-run succeeds
     4. Code version changes to "2"
     5. code_version_changed should detect this and request the view
 
@@ -537,11 +540,11 @@ def test_view_code_version_change_after_failed_materialization():
         raise_on_error=False,
     )
 
-    # Step 3: execution_failed should trigger re-request
+    # Step 3: the failure alone does not re-request the view
     result = evaluate_automation_conditions(
         defs=defs_fail, instance=instance, cursor=result.cursor
     )
-    assert result.get_num_requested(AssetKey("my_view")) == 1
+    assert result.get_num_requested(AssetKey("my_view")) == 0
 
     # Simulate recovery: re-materialize successfully with code_version="1"
     materialize(assets=[my_view_v1], instance=instance, selection=[my_view_v1])
