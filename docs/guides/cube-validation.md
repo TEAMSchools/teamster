@@ -37,15 +37,13 @@ Each dashboard has 1 validation file per Cube view it reads,
 `cube-validation` skill has the naming rule). A dashboard that reads several
 views has 1 file per view, such as `lit_dashboard__scores.yml`. It holds the
 comparisons (1 sheet and 1 measure each), the decisions, and the links to the
-owner review issue. Cube never loads these files.
+owner's approval subtasks in Asana. Cube never loads these files.
 
-A dashboard is validated in at most 2 waves, each a GitHub issue under the
-validate issue, `test(cube): validate <dashboard> in Cube`. Wave 1 holds every
-sheet Cube can already answer that no planned build touches; wave 2 holds every
-sheet that waits on a build, or reads a view or mart a build will change,
-grouped by what it waits on, and each group runs once that work lands. Each
-sheet is validated once. A dashboard whose sheets are all of one kind has no
-wave issues: the validate issue holds them.
+A dashboard has 1 validate issue in GitHub,
+`test(cube): validate <dashboard> in Cube`, and a validate task in Asana. It
+holds the whole validation: the owner's questions go in a comment on it. Each
+sheet is validated once, after the last build that changes what it reads, so
+validation starts when the build's last PR has merged.
 
 ## What a validation checks
 
@@ -152,19 +150,22 @@ its options: `uv run python -m scripts.cube_validation <command> --help`.
    explanation makes it sort.
 7. Decide: `decide` writes the batch of decisions the analyst approved into the
    validation file. See [Decisions](#decisions).
-8. Ask the owner: `ask-owner` drafts the body of the owner review issue,
-   "Validate `<dashboard>` in Cube: owner review `<date>`", one per round of
-   questions, a sub-issue of the wave's issue (or of the validate issue, when
-   there are no waves). It runs twice. The first run writes the questions file
-   and the "Still with the analyst" file, then stops. Read both, then commit and
-   push them with the explanations. The second run prints the body. Claude posts
-   it after the analyst reads it, then writes the issue number into each
-   `domain_owner` decision's `task`.
-9. The owner answers in 1 comment on that issue. See
+8. Ask the owner: `ask-owner` drafts the owner review comment for the validate
+   issue, `## <domain> owner review <date>`, 1 per round of questions, and 1
+   approval subtask draft per question. It runs twice. The first run writes the
+   questions file and the "Still with the analyst" file, then stops. Read both,
+   then commit and push them with the explanations. The second run prints the
+   comment. Claude posts it after the analyst reads it, creates the approval
+   subtasks in Asana, writes each subtask's link into its decisions' `task`, and
+   edits the comment so each question links its subtask (see
+   [The owner's side](#the-owners-side)).
+9. The owner answers in Asana: each approval subtask holds the analyst's
+   proposed answer, and the owner approves it or asks for changes. See
    [The owner's side](#the-owners-side).
-10. Record the answers: `record-answers` reads that comment and writes each
-    answer as a decision. It first prints the changes. It writes them only when
-    run again with `--yes`.
+10. Record the answers: when the analyst says "pick up the approved answers for
+    `<dashboard>`", Claude reads the approved subtasks and `record-answers`
+    writes each answer as a decision. It first prints the changes. It writes
+    them only when run again with `--yes`.
 11. Describe: `describe` drafts a sentence for each measure that differs on
     purpose. That sentence goes into the Cube member's `ai_context`, so Claude
     can tell Cube's users why the number differs from the dashboard.
@@ -429,7 +430,7 @@ another `sort`.
 
 ### "Still with the analyst"
 
-This section of the owner review issue counts what the analyst has not settled
+This section of the owner review comment counts what the analyst has not settled
 yet, per comparison: items not explained yet, and items explained but not
 decided yet. It also lists comparisons that were never compared, are stale, or
 were skipped, unless the analyst decided the whole comparison and its entry has
@@ -440,7 +441,7 @@ one, are in the "Still with the analyst" file beside the questions file (see
 
 ### "Notes"
 
-This section of the owner review issue lists what the run did not check:
+This section of the owner review comment lists what the run did not check:
 formulas not compared, and total rows that the rebuild check skipped. A measure
 that reads "validated" covers its cells, not its total rows. When nothing else
 is open, the heading reads "Notes (nothing left to explain)".
@@ -458,10 +459,10 @@ none either: it closes once the row groups in its cells close.
 | `fix_dashboard` | The workbook or its view is wrong          | The domain's Asana dashboard-fix task |
 | `fix_cube`      | The Cube model is wrong                    | The domain's GitHub Cube-fix issue    |
 | `fix_source`    | The source data is wrong                   | A GitHub issue for the data's owner   |
-| `domain_owner`  | Only the owner can say which side is right | The owner review issue                |
+| `domain_owner`  | Only the owner can say which side is right | The owner's approval subtask          |
 
 Only `domain_owner` decisions become questions for the owner. The other calls
-are listed in the owner review issue under "Also decided (no answer needed)".
+are listed in the owner review comment under "Also decided (no answer needed)".
 
 What a decision holds on depends on its kind:
 
@@ -495,7 +496,7 @@ cannot be confirmed again. Give it `why_off: {reason: ..., task: ...}`: no
 fix. The decisions on it are kept as written, listed under "Comparisons off" in
 the result and not to re-confirm, and they apply again when the comparison is
 turned on. `compare` says why it skips an off comparison, and the owner review
-issue's "Notes" list the ones with a reason, so the reason must never name a
+comment's "Notes" list the ones with a reason, so the reason must never name a
 person. The tool files no issue for the fix: Claude drafts one for the analyst
 to approve, and its body says which comparison to turn back on when it closes.
 
@@ -530,8 +531,8 @@ The re-key has 2 limits:
 `compare` checks every comparison before it spends anything, and skips a few
 more while it runs. A comparison with a problem prints `Skipping <id>: <why>.`
 and keeps its previous result. The rest are compared. Then `sort` names it as
-`not compared: <why>`, and the owner review issue lists it under "Still with the
-analyst".
+`not compared: <why>`, and the owner review comment lists it under "Still with
+the analyst".
 
 | The reason says                                                   | What to do                                                                            |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -559,11 +560,28 @@ nothing changed, so nothing needed comparing.
 
 ## The owner's side
 
-The owner answers in their own Claude Code session. They say "walk me through
-issue #N", and the `cube-validation-answers` skill takes over. The owner needs
-no code.
+The owner needs no code. Each question has an approval subtask in Asana that
+holds the analyst's proposed answer. The owner approves it or asks for changes.
 
-1. Claude reads the questions from the file the owner review issue links.
+What the analyst sets up:
+
+1. Claude posts the owner review comment,
+   `## <domain> owner review <YYYY-MM-DD>`, on the validate issue. It holds the
+   numbered questions, each with its evidence and the owner's own checks.
+2. For each question, Claude creates 1 approval subtask under the dashboard's
+   decisions task in Asana, assigned to the owner. The title is the proposed
+   answer in policy words, ending in 1 label. Line 1 of the description is the
+   reason, line 2 names the question and the decisions it covers, and line 3
+   links the comment.
+3. The validate task depends on each approval subtask, so it stays blocked until
+   the owner answers.
+4. Claude edits the comment so each question links its subtask.
+
+What the owner does, in their own Claude Code session. They say "walk me through
+the `<domain>` owner review on #N", and the `cube-validation-answers` skill
+takes over:
+
+1. Claude reads the questions from the file the comment links.
 2. Claude asks 1 question at a time, in policy words, such as "Should archived
    records count as books read?"
 3. For each question, Claude shows both definitions side by side, who differs
@@ -571,30 +589,38 @@ no code.
 4. Claude shows the owner's own checks: the dashboard cell to read, and SQL to
    paste into the BigQuery console, with its price. The owner runs them, not
    Claude.
-5. The owner picks an answer.
-6. At the end, the owner reads a summary of the answers. Claude posts it as 1
-   comment on the owner review issue only after the owner confirms the text.
+5. Claude shows the analyst's proposed answer. The owner approves it, or asks
+   for changes with a note saying what they want instead.
+6. At the end, the owner reads a summary. Only after the owner confirms it does
+   Claude set each subtask in Asana: approved, or changes requested with the
+   owner's note as a comment. The owner can also do this in Asana.
 
-| The owner says            | The call it records |
-| ------------------------- | ------------------- |
-| The dashboard is right    | `fix_cube`          |
-| Cube is right             | `fix_dashboard`     |
-| Both are fine, on purpose | `deliberate`        |
-| The source data is wrong  | `fix_source`        |
-| Something else, in words  | `domain_owner`      |
+The label on a subtask's title is the call it records:
 
-The pinned SQL in a check stops working 7 days after the start of the fact build
-the run compared, when BigQuery's history ends. The owner's session says when. A
-cause question also carries reproduce queries on today's data, which keep
-working. The owner can use those, or ask the analyst to run the validation
-again.
+| The label             | The call it records |
+| --------------------- | ------------------- |
+| `(deliberate)`        | `deliberate`        |
+| `(fix the dashboard)` | `fix_dashboard`     |
+| `(fix Cube)`          | `fix_cube`          |
+| `(fix the source)`    | `fix_source`        |
 
-The analyst then runs `record-answers` on the owner's comment. An owner review
-issue closes when its answers are recorded. A wave issue closes when every
-comparison in it passes or is settled and its owner reviews are closed. The
-validate issue closes when every wave issue is closed (with no waves, when every
-comparison passes or is settled): every question has a decision, every fix has
-its issue or task, and nothing is left with the analyst.
+A different answer is a new subtask from the analyst: the owner's session never
+creates one. The pinned SQL in a check stops working 7 days after the start of
+the fact build the run compared, when BigQuery's history ends. The owner's
+session says when. A cause question also carries reproduce queries on today's
+data, which keep working. The owner can use those, or ask the analyst to run the
+validation again.
+
+What the analyst does next: say "pick up the approved answers for
+`<dashboard>`". Claude reads the approved subtasks, shows the changes
+`record-answers` would make, and writes them after the analyst confirms. Each
+decision's reason ends with the owner's note and a link to the subtask, such as
+`Owner: <note> (approved: <link>)`. A subtask that was rejected or has changes
+requested is reported to the analyst and writes nothing.
+
+The validate issue closes with the results PR, once every question is recorded,
+nothing is left with the analyst and no sheet is left uncovered. Every fix has
+its issue or task.
 
 ## What it costs
 
@@ -640,7 +666,7 @@ every shared surface.
   Unmatched rows wait in a BigQuery dataset that only the Data Team can read,
   and each table there expires.
 - Every count of students or rows the validator writes for posting or committing
-  shows a count under 10 as `<10`: the owner review issue, the questions file,
+  shows a count under 10 as `<10`: the owner review comment, the questions file,
   the "Still with the analyst" file, and the masked evidence in `sort.json`. A
   total that would give away a hidden count reads `10+`. Small counts can single
   out a student, so the owner's questions show every count as a bound, even a
@@ -660,8 +686,8 @@ every shared surface.
   ID-like number in one. In a reason, quote the masked evidence from
   `sort.json`, never a count from the terminal. Neither command can detect a
   name, so read every reason and definition before it is written. The review
-  issue promises that student and staff identifiers are hidden, and that promise
-  holds only if no reason names a person.
+  comment promises that student and staff identifiers are hidden, and that
+  promise holds only if no reason names a person.
 - Example students the owner asks to see come from the owner's own BigQuery
   access and stay in the owner's chat. Nothing posted carries a student's name,
   number, or row.

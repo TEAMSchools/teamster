@@ -262,7 +262,8 @@ _Build_ step 4.
 4. Swap each `blocked by` in the sheet map for the planned PR row (or `#<PR>`)
    that ships the piece.
 5. A sheet that `needs a decision` gets an approval subtask under the decisions
-   task (created first if the dashboard has none, under the build task):
+   task (created first if the dashboard has none, under the build task), created
+   after the analyst approves the plan:
    - `create_tasks` with `resource_subtype: approval`, assigned to the person
      who decides.
    - Title: the proposed answer, with no label. Description line 1: the reason;
@@ -372,7 +373,9 @@ unchanged. Only the analyst-approval gate is Claude's.
    PR whose title or body refs either (search for `#<number>`), a Cube-fix issue
    (`Refs #<validate>`) included; and the PRs the build issue's plan names by
    reference, whose bodies may not ref it. Closed and merged items are listed so
-   a PR merged between sessions is still placed.
+   a PR merged between sessions is still placed. Also list the decisions task's
+   subtasks (the approval subtasks): step 4's validate-task dependencies read
+   them.
 2. Find each one's synced `#NNNN |` task in TEAMster. Its Type field tells a PR
    task (`Pull Request`) from an issue task (`Issue`); the title's type and
    scope never do, since the build issue, `#B | feat(cube): …`, is an issue. For
@@ -400,9 +403,12 @@ unchanged. Only the analyst-approval gate is Claude's.
      subtask whose line 2 starts with `Q`;
    - another dashboard's build task depends on the shared PR task it lists by
      reference.
-5. Complete the task of each merged PR and each closed issue.
+5. Complete the task of each merged PR. Propose completing the build task only
+   when every PR task under it is complete and the build issue is closed, and
+   the validate task only when the results PR has merged.
 6. Report the placements, rows moved, dependencies to add, tasks to complete and
-   what could not be placed. Make the changes after the analyst approves.
+   what could not be placed, and name each PR task's assignee and due date as
+   the analyst's to set. Make the changes after the analyst approves.
 7. When rows were created or moved (plan approval, a hand fix), ask the analyst
    to run
    `uv run --with requests python scripts/asana_sync.py --only <dashboard gid>`

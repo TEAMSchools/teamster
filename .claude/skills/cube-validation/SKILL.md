@@ -478,8 +478,9 @@ MCP: `.claude/context/claude_ai_Asana.md`.
    confirmation edit the first posted comment so each question links its
    subtask: write the body to a file in the session scratchpad, then
    `gh api -X PATCH repos/TEAMSchools/teamster/issues/comments/<id> -F body=@<file>`.
-   A later round for the same domain edits that domain's comment in place; a new
-   domain gets a new comment.
+   Then read the comment back (`mcp__github__issue_read`) and check its body
+   matches the rendered file. A later round for the same domain edits that
+   domain's comment in place; a new domain gets a new comment.
 1. Tell the analyst the owner answers in their own Claude Code session by saying
    "walk me through the <domain> owner review on #<validate>" (the
    `cube-validation-answers` skill). When that session reports the pinned SQL

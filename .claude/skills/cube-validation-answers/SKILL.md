@@ -67,14 +67,14 @@ and neither does this session. Why the flow works this way:
    (they belong to no project, so list the parent's subtasks), matched by the
    decision ids on the description's line 2 (`Q<n> · <decision ids> · <files>`;
    `Q<n>` is a label only). Skip a question whose subtask is already `approved`
-   or has the owner's earlier note, unless the owner wants to change it, and
-   then send them to the analyst. Say how many questions there are. A question
-   with `expired: true` has pinned SQL that no longer runs: the owner can answer
-   without the checks, check a cause through its `reproduce` entries (which
-   never expire), or wait for the analyst to re-run so they work. For the wait,
-   offer to draft a short comment on the validate issue asking the analyst to
-   re-run, posted only on the owner's confirmation. When `expires` is within 1
-   day, say when the checks stop working, so the owner runs them first.
+   or is `changes_requested` with the owner's comment, unless the owner wants to
+   change it, and then send them to the analyst. Say how many questions there
+   are. A question with `expired: true` has pinned SQL that no longer runs: the
+   owner can answer without the checks, check a cause through its `reproduce`
+   entries (which never expire), or wait for the analyst to re-run so they work.
+   For the wait, offer to draft a short comment on the validate issue asking the
+   analyst to re-run, posted only on the owner's confirmation. When `expires` is
+   within 1 day, say when the checks stop working, so the owner runs them first.
 3. Ask one question at a time, with everything up front, in this order:
    1. The question in policy words ("Which attendance codes should count as
       tardy?"), built from `reason` and `counts`, with no column names. A
