@@ -355,8 +355,8 @@ Read each pile's items and pick the call (the calls and their tasks:
   formulas.
 - `deliberate`: say what the Cube member counts in its `description:`; the
   reasoning stays in the decision.
-- The tool does not read GitHub: when a `fix_source` issue closes, run
-  `validate --all` again.
+- The tool does not read Asana: when a `fix_source` call's fix-source task under
+  the fixes task is completed, run `validate --all` again.
 - A `fix_source` call opens no GitHub issue: it gets a subtask under the fixes
   task (`tasks.dashboard_fix`), created in step 8 for the analyst to confirm.
   Only a Cube-fix issue (`tasks.cube_fix`, 1 per domain) is opened for a call,
@@ -455,25 +455,29 @@ MCP: `.claude/context/claude_ai_Asana.md`.
 1. Fill in `owner-subtasks.md` with the analyst, 1 draft per question:
    - Title: the proposed answer in policy words, ending in exactly 1 label:
      `(deliberate)`, `(fix the dashboard)`, `(fix Cube)` or `(fix the source)`.
-   - Line 1: the reason. It becomes the decision's note, so no name, email, ID
-     or phone number in it.
+   - Line 1: the reason. It becomes the decision's note in git, so check it for
+     a name, email, ID or phone number before creating the subtask.
    - Lines 2 and 3 stay as `ask-owner` printed them, with line 3 the posted
      comment's link.
-   - For `(fix the source)`, create the fix-source task under the fixes task
-     (`tasks.dashboard_fix`) first, and put its link on line 4.
+   - For `(fix the source)`, line 4 is the fix-source task's link; the task is
+     created below, with the subtasks.
 1. Show the analyst each subtask's title and description, then on their
    confirmation, with the Asana MCP:
+   - For each `(fix the source)` question, create its fix-source task under the
+     fixes task (`tasks.dashboard_fix`) and put its link on line 4.
    - Create the decisions task if the dashboard has none (`create_tasks`,
      `Type: Decision`) under the dashboard's **build task**, never under a PR
      task.
    - Create 1 approval subtask per question under it (`create_tasks`,
-     `resource_subtype: approval`, assigned to the owner). `html_notes` takes
-     only the tag allowlist in the context file: no `<p>`, no `<br>`.
+     `resource_subtype: approval`, assigned to the owner). Give the description
+     as plain `notes`, lines separated by newlines, not `html_notes`.
    - Make the validate task depend on each (`update_tasks` `add_dependencies` on
      the validate task).
 1. Run cube-builder's _Sweep_ again. Then write `task: "<subtask link>"` into
    each decision of each question (the decision ids on its line 2) and commit it
-   as a validation-file change.
+   as a validation-file change. The link is the subtask's `permalink_url`, as
+   `get_task` returns it (request `opt_fields`
+   `approval_status,notes,permalink_url`).
 1. Render `ask-owner` again, show the analyst the comment, and on their
    confirmation edit the first posted comment so each question links its
    subtask: write the body to a file in the session scratchpad, then
@@ -493,32 +497,43 @@ Written so a scheduled job could follow it unchanged. Triggered by "pick up the
 approved answers for <dashboard>".
 
 1. List the dashboard's decisions task's subtasks (the parent's subtasks:
-   approval subtasks belong to no project). Keep those whose description line 2
-   starts with `Q` and whose `approval_status` is `approved`. Never read
-   `completed`: Asana completes approve, reject and request changes alike.
+   approval subtasks belong to no project), with `opt_fields`
+   `approval_status,notes,permalink_url`. Keep those whose description (`notes`,
+   split on newlines) has a line 2 starting with `Q` and whose `approval_status`
+   is `approved`. Never read `completed`: Asana completes approve, reject and
+   request changes alike. Skip any subtask with an Asana comment starting
+   `Handled:`.
 1. Skip a kept subtask when every decision id on its line 2 already carries
-   `(approved: <its link>)` in its reason.
-1. A subtask with `approval_status` `rejected` or `changes_requested`: tell the
-   analyst, with the owner's note from its comments. Write nothing. A subtask
-   whose decision ids are gone from the files, or are no longer `domain_owner`
-   (re-decided since): list it for the analyst every run and never record it.
+   `(approved: <its permalink_url>)` in its reason.
+1. A subtask with `approval_status` `rejected` or `changes_requested`, or whose
+   decision ids are gone from the files or no longer `domain_owner` (re-decided
+   since): tell the analyst, with the owner's note from its comments, and write
+   nothing. List it every run until the analyst closes it out with an Asana
+   comment on it starting `Handled:` (for example
+   `Handled: replaced by <new subtask link>` or `Handled: re-decided`). A
+   rejected or replaced `(fix the source)` subtask's fix-source task under the
+   fixes task is completed by the analyst in that close-out.
 1. Build the answers file in the session scratchpad: 1 fenced `json` block, 1
-   entry per kept subtask, `{question, decisions, call, note, approval, task?}`:
+   entry per subtask that passes every keep rule above (a misfit entry refuses
+   the whole file, so leave out any other),
+   `{question, decisions, call, note, approval, task?}`:
    - `question` and `decisions`: from line 2 (`Q<n>`, the ids split on `, `).
    - `call`: from the title's label (`(deliberate)` `deliberate`,
      `(fix the dashboard)` `fix_dashboard`, `(fix Cube)` `fix_cube`,
      `(fix the source)` `fix_source`).
-   - `note`: line 1. Check it for a student's or staff member's name first; if
-     one is there, tell the analyst and ask the owner to reword the subtask.
-   - `approval`: the subtask's Asana link.
+   - `note`: line 1. Check it for a name, ID, email or phone number first; if
+     one is there, tell the analyst, who proposes a corrected subtask for the
+     owner to approve again (the bad one is closed out with `Handled:`).
+   - `approval`: the subtask's `permalink_url`.
    - `task`: line 4's link, for `fix_source` only.
-1. Run `record-answers <files> --answers <file>` without `--yes`, show the
-   analyst the printed changes, and on their confirmation run it again with
+1. Run `record-answers <files> --answers <file>` (`<files>`: the union of the
+   validation file paths on line 2 of the kept subtasks) without `--yes`, show
+   the analyst the printed changes, and on their confirmation run it again with
    `--yes`. It re-applies the decisions to each file's saved run offline; a file
    it prints as "not re-applied" needs `validate`. "already recorded" means the
    answer is in the files: nothing to do.
 1. On a refusal, tell the analyst why; never edit the answers file to make it
-   pass. A bad note goes back to the owner through the subtask.
+   pass. A bad note goes back to the analyst's corrected subtask.
 1. Draft the recording commit for the analyst: on the dashboard's open
    validation PR, else a new PR with `Refs #<validate>`. Push on their word.
 

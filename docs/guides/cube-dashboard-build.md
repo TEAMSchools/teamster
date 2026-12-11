@@ -274,6 +274,11 @@ Claude lists these items, open, closed and merged:
   it;
 - the decisions task's approval subtasks.
 
+When a planned PR opens, Claude proposes the plan row it matches, by PR type and
+table or view. After you approve, it writes `#<PR>` into that row of the build
+issue's plan. From then on the sweep matches the PR to its row by that number
+only, and a Cube PR row's blocked-by `#<dbt PR>` gives the dependency.
+
 Then it finds each one's synced `#NNNN |` task in TEAMster and proposes a parent
 for any task that has none.
 
@@ -281,7 +286,7 @@ for any task that has none.
 | ------------------------------------------------ | --------------------------------------------------------------------- |
 | Build issue or validate issue                    | The dashboard task                                                    |
 | A PR that refs the build issue or is in its plan | The build task of the dashboard whose build issue it refs             |
-| A Cube-fix issue (refs the validate issue)       | The validate task                                                     |
+| A Cube-fix issue (refs the validate issue)       | The validate task of the first validate issue it refs                 |
 | Cross-dashboard epic                             | None: it stays at the top of TEAMster                                 |
 | Anything else                                    | The build task, or the validate task for what refs the validate issue |
 | A decisions task found under a PR task           | The build task                                                        |
@@ -294,14 +299,17 @@ It proposes these blocked-by links, each added once:
 
 - the build task is blocked by each PR task under it;
 - a Cube PR task is blocked by its dbt PR task;
-- the validate task is blocked by the build task and by each open approval
-  subtask for an owner question;
+- the validate task is blocked by the build task and by each approval subtask
+  for an owner question that is still pending;
 - another dashboard's build task is blocked by a shared PR task it lists by
   reference.
 
 It proposes completing the task of each merged PR. It proposes completing the
 build task only when every PR task under it is complete and the build issue is
 closed, and the validate task only when the results PR has merged.
+
+The report also lists each approved `Plan ·` subtask whose answer is not yet in
+the build issue's plan, with the edit Claude drafted.
 
 What you approve: the placements, the links and the completions.
 
@@ -552,11 +560,12 @@ Cube other than production. Ask Claude to run `members` again.
 
 ## Starting from a dashboard already in progress
 
-- Existing issues: kickoff reuses an open build or validate issue. Close each
-  open wave issue into the validate issue, as the Literacy dashboard's 2 waves
-  closed into #6671. Leave an open work issue until its PR merges, and open no
-  new ones. An older owner review issue is read the old way: the analyst records
-  its answers, and new questions use the comment and approval subtasks.
+- Existing issues: kickoff reuses an open build or validate issue. After you
+  approve, Claude closes each older wave issue into the validate issue, as the
+  Literacy dashboard's 2 waves closed into #6671. An older work issue stays open
+  until its PR merges, and Claude opens no new ones. An older owner review issue
+  with no recorded answers has its questions asked again through the owner
+  review comment and approval subtasks.
 - Existing issues and PRs that build a planned piece: the plan adopts an open PR
   as a planned PR, and Claude adds `Refs #<build issue>` to its body after you
   approve. An open issue that covers a piece is linked from the plan. An issue

@@ -61,13 +61,17 @@ and neither does this session. Why the flow works this way:
    bounds (`10+`, `<10`). If the owner disagrees, send them to the analyst
    rather than answering it here.
    - An older owner review issue ("Validate <dashboard> in Cube: owner review",
-     with an answers comment) is read the same way, but its answers are the
-     analyst's to record: send the owner to the analyst.
+     with an answers comment) is read the same way. `record-answers` no longer
+     reads an answers comment: the analyst asks its unanswered questions again
+     through `ask-owner`'s comment and approval subtasks, so send the owner to
+     the analyst.
 2. Find each question's approval subtask: the decisions task's subtasks in Asana
    (they belong to no project, so list the parent's subtasks), matched by the
-   decision ids on the description's line 2 (`Q<n> · <decision ids> · <files>`;
-   `Q<n>` is a label only). Skip a question whose subtask is already `approved`
-   or is `changes_requested` with the owner's comment, unless the owner wants to
+   decision ids on the description's line 2 (read `notes`, split on newlines;
+   `Q<n> · <decision ids> · <files>`; `Q<n>` is a label only). A question with
+   no subtask yet: tell the owner the analyst has not proposed an answer yet,
+   and skip it. Skip a question whose subtask is already `approved` or is
+   `changes_requested` with the owner's comment, unless the owner wants to
    change it, and then send them to the analyst. Say how many questions there
    are. A question with `expired: true` has pinned SQL that no longer runs: the
    owner can answer without the checks, check a cause through its `reproduce`
@@ -134,11 +138,12 @@ and neither does this session. Why the flow works this way:
    validation file, the owner's BigQuery access), say so when it does not answer
    it, then ask the question again with its choices.
 5. At the end, show a summary: each question, approve or changes requested, and
-   each note. A note becomes a decision reason in git, once the analyst records
-   the answer, so check each for a student's or staff member's name, an email,
-   or an ID or phone number, and ask the owner to reword any (dates and school
-   years are fine). If the owner stops early, the summary covers only what they
-   answered; the rest wait for a later session.
+   each note. A changes-requested note posts to Asana and is never written to
+   git, but check it for a student's or staff member's name, an email, or an ID
+   or phone number, and ask the owner to reword any (dates and school years are
+   fine). An approval records the subtask's line 1, which the analyst wrote. If
+   the owner stops early, the summary covers only what they answered; the rest
+   wait for a later session.
 6. On the owner's confirmation of the summary, per subtask with the Asana MCP:
    - Approve: `update_tasks` with `approval_status: approved`.
    - Changes requested: `update_tasks` with

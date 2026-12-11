@@ -461,6 +461,8 @@ none either: it closes once the row groups in its cells close.
 | `fix_source`    | The source data is wrong                   | A subtask under the Asana fixes task  |
 | `domain_owner`  | Only the owner can say which side is right | The owner's approval subtask          |
 
+A recorded owner `deliberate` answer keeps its approval subtask link as `task`.
+
 Only `domain_owner` decisions become questions for the owner. The other calls
 are listed in the owner review comment under "Also decided (no answer needed)".
 
@@ -569,10 +571,11 @@ What the analyst sets up:
    `## <domain> owner review <YYYY-MM-DD>`, on the validate issue. It holds the
    numbered questions, each with its evidence and the owner's own checks.
 2. For each question, Claude creates 1 approval subtask under the dashboard's
-   decisions task in Asana, assigned to the owner. The title is the proposed
-   answer in policy words, ending in 1 label. Line 1 of the description is the
-   reason, line 2 names the question and the decisions it covers, and line 3
-   links the comment.
+   decisions task in Asana, assigned to the owner, with a plain-text
+   description. The title is the proposed answer in policy words, ending in 1
+   label. Line 1 of the description is the reason (Claude checks it for a name,
+   ID, email or phone number first), line 2 names the question and the decisions
+   it covers, and line 3 links the comment.
 3. The validate task depends on each approval subtask, so it stays blocked until
    the owner answers.
 4. Claude edits the comment so each question links its subtask.
@@ -593,7 +596,8 @@ takes over:
    for changes with a note saying what they want instead.
 6. At the end, the owner reads a summary. Only after the owner confirms it does
    Claude set each subtask in Asana: approved, or changes requested with the
-   owner's note as a comment. The owner can also do this in Asana.
+   owner's note as a comment (posted to Asana, never written to git). The owner
+   can also do this in Asana.
 
 The label on a subtask's title is the call it records:
 
@@ -617,9 +621,18 @@ validation again.
 What the analyst does next: say "pick up the approved answers for
 `<dashboard>`". Claude reads the approved subtasks, shows the changes
 `record-answers` would make, and writes them after the analyst confirms. Each
-decision's reason ends with the owner's note and a link to the subtask, such as
-`Owner: <note> (approved: <link>)`. A subtask that was rejected or has changes
-requested is reported to the analyst and writes nothing.
+decision's reason ends with line 1 of the approved subtask and its link
+(`permalink_url`), such as `Owner: <line 1> (approved: <link>)`. The owner's
+free text never reaches git. Only subtasks that pass every check are recorded.
+
+A subtask that was rejected or has changes requested, or whose decisions were
+re-decided since, is reported to the analyst on every run and writes nothing. It
+stays listed until the analyst closes it out with an Asana comment on it that
+starts with `Handled:`, such as `Handled: replaced by <new subtask link>`.
+Closing out a rejected or replaced `(fix the source)` subtask includes
+completing its fix-source task. A line 1 that names a person or holds an ID,
+email or phone number is closed out the same way, and the analyst proposes a
+corrected subtask for the owner to approve again.
 
 The validate issue closes with the results PR, once every question is recorded,
 nothing is left with the analyst and no sheet is left uncovered. Every fix has
@@ -684,13 +697,13 @@ every shared surface.
 - Explanations hold SQL only. `explain` refuses a query that compares a literal
   value with a column that names or reaches a person, and an ID-like number or
   email in the query's text.
-- Decision reasons and the owner's notes are free text, and the validator does
-  not mask them. `decide` and `record-answers` refuse only an email or an
-  ID-like number in one. In a reason, quote the masked evidence from
-  `sort.json`, never a count from the terminal. Neither command can detect a
-  name, so read every reason and definition before it is written. The review
-  comment promises that student and staff identifiers are hidden, and that
-  promise holds only if no reason names a person.
+- Decision reasons are free text, and the validator does not mask them. `decide`
+  and `record-answers` refuse only an email or an ID-like number in one. In a
+  reason, quote the masked evidence from `sort.json`, never a count from the
+  terminal. Neither command can detect a name, so read every reason and
+  definition before it is written. The review comment promises that student and
+  staff identifiers are hidden, and that promise holds only if no reason names a
+  person.
 - Example students the owner asks to see come from the owner's own BigQuery
   access and stay in the owner's chat. Nothing posted carries a student's name,
   number, or row.

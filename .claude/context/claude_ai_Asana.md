@@ -15,6 +15,9 @@ task can proceed, read the GitHub issue's comments and the task's `Approval:` or
 misses them; find them with `search_tasks(text: "Approval", is_subtask: true)`
 or the parent's subtasks.
 
+- Approval subtasks take plain `notes` (lines separated by newlines), not
+  `html_notes`; read `notes` and the subtask's `permalink_url` back with
+  `opt_fields` `approval_status,notes,permalink_url`.
 - `create_tasks` `html_notes` only accepts this tag allowlist: `body`, `strong`,
   `em`, `u`, `s`, `code`, `ol`, `ul`, `li`, `a`, `blockquote`, `pre`, `h1`,
   `h2`, `hr/`, `img`. `<p>` and `<br>` are rejected with "XML is invalid" —

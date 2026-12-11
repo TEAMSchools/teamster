@@ -109,9 +109,12 @@ Run when a build starts, before _Inventory_.
    `asana_sync.py --only` takes.
 2. Search open issues for "build <dashboard> in Cube" and "validate <dashboard>
    in Cube"; reuse the build or validate issue if one exists. An older
-   `Validate <dashboard> in Cube: wave …` or `…: owner review <YYYY-MM-DD>`
-   issue, or a work issue, belongs to the old flow: leave it open until its PR
-   merges or the analyst closes it, and open no new ones.
+   `Validate <dashboard> in Cube: wave …` issue is closed into the validate
+   issue (as Literacy's 2 waves closed into #6671) after the analyst approves. A
+   work issue stays open until its PR merges. An older
+   `…: owner review <YYYY-MM-DD>` issue with no recorded answers has its
+   questions asked again through `ask-owner`'s comment and approval subtasks.
+   Open no new wave, work or owner review issues.
 3. Draft each missing issue with the title from the intro and show the drafts;
    open them after approval. Both bodies link the dashboard's Asana task, and
    the validate issue's body names the build issue. The build issue body starts
@@ -272,7 +275,8 @@ _Build_ step 4.
      it.
    - Its answer reaches the build issue's plan (an edit Claude drafts once
      `approval_status` is `approved`; never read `completed`), not a validation
-     file.
+     file. Give the description as plain `notes` (lines separated by newlines),
+     and refer to the subtask by its `permalink_url` as `get_task` returns it.
 6. Once _Sweep_ has put the build task under the dashboard's task, give the rows
    of each planned PR a home under the build task:
    - A row is moved, never copied: 1 field has 1 row. A row that already exists
@@ -374,8 +378,9 @@ unchanged. Only the analyst-approval gate is Claude's.
    (`Refs #<validate>`) included; and the PRs the build issue's plan names by
    reference, whose bodies may not ref it. Closed and merged items are listed so
    a PR merged between sessions is still placed. Also list the decisions task's
-   subtasks (the approval subtasks): step 4's validate-task dependencies read
-   them.
+   subtasks (the approval subtasks, with `opt_fields`
+   `approval_status,notes,permalink_url`): step 4's validate-task dependencies
+   read them.
 2. Find each one's synced `#NNNN |` task in TEAMster. Its Type field tells a PR
    task (`Pull Request`) from an issue task (`Issue`); the title's type and
    scope never do, since the build issue, `#B | feat(cube): …`, is an issue. For
@@ -384,7 +389,11 @@ unchanged. Only the analyst-approval gate is Claude's.
    - a PR that refs the build issue, or that the plan names by reference: the
      build task of the dashboard whose build issue the PR refs (a shared PR:
      _Items shared across dashboards_);
-   - a Cube-fix issue: the validate task;
+   - a Cube-fix issue: the validate task of the first validate issue it refs;
+   - a planned PR that has opened: propose the plan row it matches (by PR type
+     and table or view) and, on the analyst's approval, write `#<PR>` into that
+     row of the build issue's plan. From then on match the PR to its row by that
+     number only; a Cube PR row's blocked-by `#<dbt PR>` gives its dependency;
    - anything else: the build task (or the validate task, for what refs the
      validate issue).
 
@@ -400,15 +409,17 @@ unchanged. Only the analyst-approval gate is Claude's.
    - the build task depends on each PR task nested under it;
    - a Cube PR task depends on its dbt PR task (the plan row's blocked-by);
    - the validate task depends on the build task and on each open approval
-     subtask whose line 2 starts with `Q`;
+     subtask (`approval_status: pending`) whose line 2 starts with `Q`;
    - another dashboard's build task depends on the shared PR task it lists by
      reference.
 5. Complete the task of each merged PR. Propose completing the build task only
    when every PR task under it is complete and the build issue is closed, and
    the validate task only when the results PR has merged.
 6. Report the placements, rows moved, dependencies to add, tasks to complete and
-   what could not be placed, and name each PR task's assignee and due date as
-   the analyst's to set. Make the changes after the analyst approves.
+   what could not be placed; list each approved `Plan ·` subtask whose answer is
+   not yet in the build issue's plan, with the drafted edit; and name each PR
+   task's assignee and due date as the analyst's to set. Make the changes after
+   the analyst approves.
 7. When rows were created or moved (plan approval, a hand fix), ask the analyst
    to run
    `uv run --with requests python scripts/asana_sync.py --only <dashboard gid>`
