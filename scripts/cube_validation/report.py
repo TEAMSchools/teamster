@@ -20,6 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import (
+    ANSWER_CALLS,
+    CALL_LABELS,
     NOTE_PURPOSE,
     NOTE_WAITING,
     OFF_PURPOSE_HEADING,
@@ -1509,6 +1511,34 @@ def _reproduce_lines(question_id: str, block: dict) -> list[str]:
 # room for small edits; the comment is re-rendered, not hand-edited.
 GITHUB_CAP = 65_536
 BODY_WARN_CHARS = GITHUB_CAP - 2_000
+
+
+def subtask_draft(question: dict, files: dict[str, str]) -> str:
+    """Return the Markdown draft of 1 question's approval subtask.
+
+    Line 2 of the description is filled in; the analyst fills the placeholders.
+
+    Args:
+        question: One `answers.questions_json` entry (`id`, `decisions`).
+        files: Each decision id's repo-relative validation file path.
+    """
+    paths = list(dict.fromkeys(files[d] for d in question["decisions"]))
+    labels = " | ".join(CALL_LABELS[c] for c in ANSWER_CALLS)
+    return "\n".join(
+        [
+            f"## {question['id']}",
+            "",
+            f"Title: <proposed answer> ({labels})",
+            "",
+            "Description:",
+            "",
+            "<reason for the proposed answer, with no name, email, ID or phone number>",
+            f"{question['id']} · {', '.join(question['decisions'])} · {', '.join(paths)}",
+            "<link to the owner-review comment on the validate issue>",
+            "<link to the fix-source task; keep this line only with (fix the source)>",
+            "",
+        ]
+    )
 
 
 def render_owner_comment(

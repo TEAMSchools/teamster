@@ -24,6 +24,7 @@ def ask_owner(
     view_files: list[Path],
     comments: list[str],
     json_file: Path,
+    drafts: list[str] | None = None,
 ) -> str:
     """Return the owner-review comment from each view's latest saved run.
 
@@ -53,6 +54,8 @@ def ask_owner(
         json_file: Where the questions JSON is written (`reviews/` beside the
             validation file); the body links it at the commit that holds it,
             instead of carrying it.
+        drafts: Receives 1 approval-subtask draft per question, in question
+            order (`report.subtask_draft`).
 
     Raises:
         Refusal: A view has no usable saved run (see `latest_run`), or its
@@ -122,6 +125,11 @@ def ask_owner(
         causes,
         sources,
     )
+    if drafts is not None:
+        files_of = {
+            d.id: sources[cfg.key].view_file for cfg in configs for d in cfg.decisions
+        }
+        drafts.extend(report.subtask_draft(q, files_of) for q in questions)
     # The analyst's other calls, which the body reports without asking.
     decided = {
         run.key: sort.cause_asks(run, sorts[run.key], cfg.decisions, owner=False)

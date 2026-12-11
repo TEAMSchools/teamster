@@ -4830,6 +4830,43 @@ decisions:
     assert "set `task`" not in captured.out
 
 
+def test_ask_owner_writes_a_subtask_draft_per_question(fakes, tmp_path, capsys):
+    text = (
+        YML.replace(REBUILD_CHECK, GAP_REBUILD_CHECK)
+        + """\
+decisions:
+  - id: team-cut
+    missing_cut: Team
+    call: domain_owner
+    reason: the owner decides whether ADA needs a team cut
+"""
+    )
+    path = _file(tmp_path, text)
+    assert cli.main(["compare", str(path)]) == 0
+    _write_sorted_everywhere(tmp_path)
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    drafts = next(cli.cache_root().glob("*/owner-subtasks.md"))
+    assert "Q1 · team-cut · " in drafts.read_text()
+    assert (
+        f"Approval subtask drafts, 1 per question: {drafts}" in capsys.readouterr().err
+    )
+
+
+def test_ask_owner_writes_no_drafts_without_questions(fakes, tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["compare", str(path)]) == 0
+    _write_sorted_everywhere(tmp_path)
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
+
+    assert not list(cli.cache_root().glob("*/owner-subtasks.md"))
+    assert "owner-subtasks" not in capsys.readouterr().err
+
+
 def test_compare_probes_again_without_dashboard_filters_only_when_set(fakes, tmp_path):
     def probes():
         return [s for s in fakes.bq.ran if "AS value" in s and "rpt_d" in s]

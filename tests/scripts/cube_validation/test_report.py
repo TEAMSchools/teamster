@@ -1926,3 +1926,27 @@ def test_run_json_keeps_the_off_comparisons_and_reads_an_older_one_without_them(
     older = results._run_from_json(data)
     assert older.off_comparisons == {} and older.applied.off == []
     assert "Off on purpose:\nNone." in render_local(older)
+
+
+def test_subtask_draft_fills_line_2():
+    draft = report.subtask_draft(
+        {"id": "Q2", "decisions": ["a", "b"]},
+        {"a": "src/cube/validation/x.yml", "b": "src/cube/validation/x.yml"},
+    )
+    assert draft.count("Q2 · a, b · src/cube/validation/x.yml") == 1
+    title = next(ln for ln in draft.splitlines() if ln.startswith("Title:"))
+    assert title.endswith(
+        "(deliberate | fix the dashboard | fix Cube | fix the source)"
+    )
+    assert "<reason" in draft
+    assert "<link to the owner-review comment" in draft
+    assert "(fix the source)" in draft.split("<link to the fix-source task")[1]
+
+
+def test_subtask_draft_lists_each_file_once_in_decision_order():
+    draft = report.subtask_draft(
+        {"id": "Q1", "decisions": ["a", "b", "c"]},
+        {"a": "x.yml", "b": "y.yml", "c": "x.yml"},
+    )
+    line = next(ln for ln in draft.splitlines() if ln.startswith("Q1 · "))
+    assert line.endswith(" · x.yml, y.yml")

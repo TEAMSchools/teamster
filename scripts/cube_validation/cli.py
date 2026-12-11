@@ -866,6 +866,7 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "ask-owner":
         configs = [_load(v) for v in args.views]
         comments: list[str] = []
+        drafts: list[str] = []
         print(
             review.ask_owner(
                 configs,
@@ -875,8 +876,16 @@ def _dispatch(args: argparse.Namespace) -> int:
                 view_files=args.views,
                 comments=comments,
                 json_file=review.review_file(args.views, configs, args.domain),
+                drafts=drafts,
             )
         )
+        if drafts:
+            folder = cache_root() / configs[0].key
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / "owner-subtasks.md"
+            path.write_text("\n".join(drafts))
+            # stderr, so the note never lands in the comment.
+            print(f"Approval subtask drafts, 1 per question: {path}", file=sys.stderr)
         if comments:
             folder = cache_root() / configs[0].key
             folder.mkdir(parents=True, exist_ok=True)
