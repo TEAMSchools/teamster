@@ -181,7 +181,8 @@ join's `on`, for an `inner join` as well as a `left join`. Exception: a
 
 To get 1 row per key, read a model that is already at that grain. When none
 exists, filter an upstream `rn_` column at that grain, or add one to the
-upstream `stg_` or source `int_` (A5). Use `distinct` only when none of these
+upstream model: the `stg_` or source `int_` for a source value, or the domain
+`int_` that computes the value (A5). Use `distinct` only when none of these
 works and every projected column is fixed by the key. Write it as
 `select distinct`, never as a `group by` with no aggregate: that is the same
 projection under another name, and this rule covers it. Annotate it
