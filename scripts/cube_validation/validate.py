@@ -67,6 +67,10 @@ def find_rekeys(
     """Each current, confirmed comparison whose saved measure fingerprint
     differs from `today`'s.
 
+    A result saved with no measure fingerprint gets today's, and re-keys no
+    decision: no decision can hold an empty value, and the result is current,
+    so today's reading is the one the next formula decision keys off.
+
     Args:
         cfg: The validation file.
         results: Each comparison's latest result, by id.

@@ -595,7 +595,15 @@ def _validate(
         cube, _, served = session
         tree = (served or {}).get("tree")
 
+        dev_build_said = False
+
         def rekey(cfg: ViewConfig, own: ViewConfig) -> list[validate.Rekey]:
+            nonlocal dev_build_said
+            if not verdicts.from_production(cfg, own):
+                # A dev build re-keys nothing; `rekey_step` says why, once.
+                if dev_build_said:
+                    return []
+                dev_build_said = True
             wh = _warehouse(args)
             with wh.budget(args.max_usd):
                 return validate.rekey_step(

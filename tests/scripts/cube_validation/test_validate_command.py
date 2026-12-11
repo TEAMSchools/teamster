@@ -57,6 +57,18 @@ def test_validate_compares_then_sorts_on_one_cube(deps, tmp_path, monkeypatch):
     assert events.index("compiled") < len(events) - 1 - events[::-1].index("meta")
 
 
+def test_validate_says_once_that_a_dev_build_rekeys_nothing(
+    deps, tmp_path, monkeypatch, capsys
+):
+    # Read as a dev build while the fakes still answer the production fact, so
+    # compare makes a run and the re-key is asked again.
+    monkeypatch.setattr(cli.verdicts, "from_production", lambda cfg, own: False)
+
+    cli.main(["validate", str(_file(tmp_path))])
+
+    assert capsys.readouterr().out.count("nothing re-keyed: decisions belong") == 1
+
+
 def test_validate_skips_the_sort_when_nothing_changed(deps, tmp_path, capsys):
     path = _file(tmp_path)
     assert cli.main(["validate", str(path)]) == 0
