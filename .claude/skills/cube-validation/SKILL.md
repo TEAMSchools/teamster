@@ -498,9 +498,12 @@ rebased onto `main`:
    `<key>/` may already exist as cube-builder's working folder, and a bare `mv`
    would nest the view's folder inside it.
 1. Commit the moves as a validation-file change, apart from tool changes.
-1. Run `validate` before `explain` or `sort`: scratch tables saved before the
-   rename carry the old name and label, and their label mismatch reads like SQL
-   drift. That production run also writes the key's verdict file; commit it.
+1. Run `validate <file> --all` before `explain` or `sort`. Scratch tables are
+   named by key, so the old ones are not found: `explain` and `sort` refuse with
+   "no saved rows" until a compare saves them under the new name. A plain
+   `validate` would read the moved results as current and compare nothing; a
+   file whose `fact:` changed compares in full either way. That production run
+   also writes the key's verdict file; commit it.
 
 ## Reporting a result
 
