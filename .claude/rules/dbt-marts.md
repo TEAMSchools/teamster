@@ -36,12 +36,18 @@ time carries effective dates, like a type 2 dimension.
     join the parent to the flagged child rows.
   - Across: a value that varies by subject, assessment, or period goes in a fact
     at that grain, not on the dimension.
+- Fact or dimension: a dimension is what each event row carries exactly 1 key
+  to. Rows of measures about a population (counts, rates, published benchmark
+  figures that many scores are compared against) are a fact. Classify by that
+  test, not by an existing model's `dim_` or `fct_` prefix.
 - Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
-  (`_latest`). When a "latest" or "as of" value is an event's own value (the
-  latest test's score), keep it on the event fact and flag the event with an
-  upstream `is_latest_*` column (A5); Cube filters on the flag. A periodic
-  snapshot fact, with the period as its grain, is only for a value no single
-  event row holds (a balance, or a status as of a date).
+  (`_latest`). A period suffix (`_annual`, `_daily`, `_term`) tells apart
+  sibling facts at different periods; with no sibling, the name carries what is
+  distinctive about the grain instead. When a "latest" or "as of" value is an
+  event's own value (the latest test's score), keep it on the event fact and
+  flag the event with an upstream `is_latest_*` column (A5); Cube filters on the
+  flag. A periodic snapshot fact, with the period as its grain, is only for a
+  value no single event row holds (a balance, or a status as of a date).
 - 1 fact per grain. Before adding a fact, check whether an existing fact has its
   grain and keys (`fct_assessment_scores_enrollment_scoped` holds 1 row per
   score sat, for every source). If one does, add the values there under
@@ -74,6 +80,9 @@ time carries effective dates, like a type 2 dimension.
   out when a consumer can derive it: through an FK (R9), or by a fixed mapping
   from another column on the same row (`next_window` when it is always the
   window after `window`). Matching a dashboard label is not a reason on its own.
+  A rollup of another fact's rows (KTAF's own rate beside its comparison
+  figures) is a Cube measure over that fact, not a stored mart column; store it
+  only when Cube cannot compute it, and say why in the PR.
 - A column and the key input it stands for hold the same value. When an exposed
   column differs from the value the surrogate key hashes, change the key and
   migrate its consumers (`src/dbt/kipptaf/models/marts/CLAUDE.md`, _Hash-change
@@ -168,11 +177,10 @@ avoid a join, the chain is probably already there — use it instead.
   multiple FKs to the same target coexist (e.g. `submitter_staff_key` +
   `assignee_staff_key` on `fct_support_tickets`). Never expose the raw natural
   key alongside its surrogate (R9).
-- FK constraint form: declare foreign keys with the ref-aware `to: ref(...)` +
-  `to_columns:` form (dbt 1.9+) at the column level for single-column FKs — not
-  model-level `expression: ref(...)`, which is free text that doesn't capture
-  the ref dependency. View marts only: a table mart carries no outgoing FK
-  constraints and records the edge under `config.meta.foreign_key` instead.
+- FK declaration form: every mart, view or table, records each outgoing FK under
+  the column's `config.meta.foreign_key`, with the ref-aware `to: ref(...)` +
+  `to_columns:` shape. No mart declares a `foreign_key` constraint
+  (`src/dbt/kipptaf/models/marts/CLAUDE.md` says why).
 - Date FK (`_date_key`): raw DATE value matching `dim_dates.date_key`, not a
   hash. Never also expose the same date as a degenerate `_date` column next to
   its `_date_key` (R9).

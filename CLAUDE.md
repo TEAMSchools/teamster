@@ -27,6 +27,11 @@ Read the relevant subdirectory CLAUDE.md before any work there (reading,
 explaining, reviewing, or modifying). Project-wide conventions live here; domain
 specifics live there.
 
+Judging a proposed mart or domain `int_` in an issue, spec, or PR body opens no
+model file, so the path-scoped dbt rules never load. Read
+`.claude/rules/dbt-architecture.md` and `.claude/rules/dbt-marts.md` with the
+Read tool before giving a verdict.
+
 ## Before you start
 
 - Before writing a spec or plan: stop and ask the user whether to open a GitHub
