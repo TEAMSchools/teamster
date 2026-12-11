@@ -1505,25 +1505,13 @@ def test_write_carries_the_saved_sheet_check(tmp_path):
     path = _file(tmp_path, YML + f"asana_dashboard: '{GID}'\n")
     assert cli.main(["compare", str(path)]) == 0
     sheet_coverage.save(
-        tmp_path / "cache", "v", sheet_coverage.Coverage(NOW, {"wb": ["Only"]})
+        tmp_path / "cache", "v", sheet_coverage.Coverage(NOW, {"wb-1": ["Only"]})
     )
 
     _sort(path)
 
     written = json.loads(_verdicts_file(tmp_path).read_text())
     assert written["sheets"] == {"checked": NOW, "not_covered": ["Only"]}
-
-
-@pytest.mark.usefixtures("fakes")
-def test_write_says_when_there_is_no_saved_sheet_check(tmp_path, capsys):
-    path = _file(tmp_path, YML + f"asana_dashboard: '{GID}'\n")
-    assert cli.main(["compare", str(path)]) == 0
-    capsys.readouterr()
-
-    _sort(path)
-
-    err = capsys.readouterr().err
-    assert "v: sheets not checked: no saved check; run validate" in err
 
 
 def test_the_asana_sync_reads_what_build_writes():

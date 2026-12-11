@@ -8,6 +8,11 @@ excuses.
 The published worksheets are read from Tableau once and saved; the gaps are
 computed from today's files against that save. A comparison added afterwards
 clears its sheet without another trip to Tableau.
+
+Two limits, by design: only the workbooks some comparison names are read, so a
+workbook of the dashboard that no comparison names is not checked; and sheets
+are matched by name across those workbooks, so 2 published sheets with one
+name count as 1.
 """
 
 from __future__ import annotations
@@ -150,8 +155,9 @@ def sheets_verdict(cfg: ViewConfig, cache_root: Path, base: Path) -> dict | None
     """The sheet coverage a verdicts file carries: today's gaps against the save.
 
     Never raises: a verdict write must not fail on coverage. None means the
-    sheets were not checked: no saved check, or the files could not be read
-    (one stderr line says why).
+    sheets were not checked, and one stderr line says why: no saved check, a
+    workbook today's files name that the save never read (its sheets are
+    unknown, so they cannot count as covered), or files that could not be read.
 
     Args:
         cfg: The validation file as loaded.
@@ -160,9 +166,20 @@ def sheets_verdict(cfg: ViewConfig, cache_root: Path, base: Path) -> dict | None
     """
     cov = load(cache_root, cfg.key)
     if cov is None:
+        print(
+            f"{cfg.key}: sheets not checked: no saved check; run validate",
+            file=sys.stderr,
+        )
         return None
     try:
         configs = dashboard_files(base / f"{cfg.key}.yml", cfg)
+        if unread := sorted(set(workbooks(configs)) - set(cov.workbooks)):
+            print(
+                f"{cfg.key}: sheets not checked: workbook {', '.join(unread)} is "
+                "named since the last check; run validate",
+                file=sys.stderr,
+            )
+            return None
         return {"checked": cov.checked, "not_covered": gaps(cov, configs)}
     # Deliberately broad: a verdict write must not fail on coverage.
     except Exception as exc:

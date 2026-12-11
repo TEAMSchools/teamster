@@ -724,10 +724,5 @@ def write(
         return None
     target = path(cfg, base)
     sheets = sheet_coverage.sheets_verdict(cfg, cache_root, base)
-    if sheets is None:
-        print(
-            f"{cfg.key}: sheets not checked: no saved check; run validate",
-            file=sys.stderr,
-        )
     checkpoints.write_text(target, dumps(build(cfg, run, loaded, sheets=sheets)))
     return target

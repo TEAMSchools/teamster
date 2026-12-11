@@ -340,6 +340,30 @@ def test_sheets_verdict_is_none_without_a_saved_check(tmp_path):
     assert got is None
 
 
+def test_sheets_verdict_says_when_there_is_no_saved_check(tmp_path, capsys):
+    own = _file(tmp_path, "a.yml", None, "S1")
+
+    sheet_coverage.sheets_verdict(load_view_config(own), tmp_path / "cache", tmp_path)
+
+    assert capsys.readouterr().err == (
+        "a: sheets not checked: no saved check; run validate\n"
+    )
+
+
+def test_sheets_verdict_is_none_for_a_workbook_the_save_never_read(tmp_path, capsys):
+    own = _file(tmp_path, "a.yml", None, "S1")
+    sheet_coverage.save(
+        tmp_path / "cache", "a", sheet_coverage.Coverage(NOW, {"wb0": ["S1"]})
+    )
+
+    got = sheet_coverage.sheets_verdict(
+        load_view_config(own), tmp_path / "cache", tmp_path
+    )
+
+    assert got is None
+    assert "workbook wb1 is named since the last check" in capsys.readouterr().err
+
+
 def test_sheets_verdict_lists_todays_gaps(tmp_path):
     own = _file(tmp_path, "a.yml", None, "S1")
     cov = sheet_coverage.Coverage(NOW, {"wb1": ["S1", "S2"]})

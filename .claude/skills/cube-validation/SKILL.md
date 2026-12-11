@@ -248,7 +248,10 @@ Ask the analyst which measures and which view.
   entry with its why (`- {sheet: <name>, why: <reason>}`). Fix each
   `Stale not_compared entries` line: a sheet that is gone or now has a
   comparison. `Sheets not checked: <why>` means Tableau was not read: fix the
-  cause and run `validate` again. The command never fails on it.
+  cause and run `validate` again. The command never fails on it. In a dashboard
+  of several files, run `validate` on each file: each keeps its own check. Only
+  workbooks a comparison names are read, so give each of the dashboard's
+  workbooks at least 1 comparison.
 - Run `compare` or `sort` alone only for a narrow job:
   `compare --comparison <id>` forces one comparison, `sort --trace` traces (step
   6), and `sort --comparison <id>` sorts and prints only those. `sort` writes

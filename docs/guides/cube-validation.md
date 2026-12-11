@@ -253,7 +253,15 @@ The output has these lines:
 file's key folder in the validator cache) and writes the verdict file's `sheets`
 with `checked` and `not_covered`, the gaps (`null` when not checked). Gaps are
 computed from today's files, so a new comparison clears its sheet without
-another Tableau check.
+another Tableau check. A comparison on a workbook the last check never read
+turns the file back to not checked until `validate` runs again, since that
+workbook's sheets are unknown.
+
+Each file keeps its own check, so in a dashboard of several files, run
+`validate` on each one. Two limits are by design: only the workbooks some
+comparison names are read, so a workbook of the dashboard with no comparison at
+all is not checked; and sheets are matched by name, so 2 published sheets with
+one name across the dashboard's workbooks count as 1.
 
 The Asana `validated` tag waits for coverage. The sync withholds it while any of
 the dashboard's files has an uncovered sheet or was never checked.
