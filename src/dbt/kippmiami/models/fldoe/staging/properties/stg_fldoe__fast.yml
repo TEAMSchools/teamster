@@ -1,8 +1,22 @@
 models:
   - name: stg_fldoe__fast
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_id
+              - academic_year
+              - assessment_subject
+              - administration_window
+          config:
+            severity: error
     columns:
       - name: student_id
         data_type: string
+        data_tests:
+          - not_null:
+              config:
+                severity: error
       - name: local_id
         data_type: string
       - name: date_taken

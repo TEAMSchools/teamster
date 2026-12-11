@@ -4,7 +4,7 @@ with
         select
             * except (student_id, fleid),
 
-            -- FLDOE renamed `Student ID` to `FLEID` in the 2026-27 PM2 export
+            -- newer FLDOE exports send the same id under the `FLEID` header
             coalesce(student_id, fleid) as student_id,
         from {{ source("fldoe", "src_fldoe__fast") }}
     ),
