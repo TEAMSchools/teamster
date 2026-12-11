@@ -300,3 +300,49 @@ def test_coverage_lines_list_stale_not_compared_entries():
         "Stale not_compared entries: 1",
         "  Gone",
     ]
+
+
+def test_sheets_verdict_is_none_without_a_saved_check(tmp_path):
+    own = _file(tmp_path, "a.yml", None, "S1")
+
+    got = sheet_coverage.sheets_verdict(
+        load_view_config(own), tmp_path / "cache", tmp_path
+    )
+
+    assert got is None
+
+
+def test_sheets_verdict_lists_todays_gaps(tmp_path):
+    own = _file(tmp_path, "a.yml", None, "S1")
+    cov = sheet_coverage.Coverage(NOW, {"wb1": ["S1", "S2"]})
+    sheet_coverage.save(tmp_path / "cache", "a", cov)
+
+    got = sheet_coverage.sheets_verdict(
+        load_view_config(own), tmp_path / "cache", tmp_path
+    )
+
+    assert got == {"checked": NOW, "not_covered": ["S2"]}
+
+
+def test_sheets_verdict_is_none_and_says_why_when_reading_the_files_fails(
+    tmp_path, capsys, monkeypatch
+):
+    own = _file(tmp_path, "a.yml", "1", "S1")
+    sheet_coverage.save(
+        tmp_path / "cache", "a", sheet_coverage.Coverage(NOW, {"wb1": ["S1"]})
+    )
+
+    def boom(path, cfg):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(sheet_coverage, "dashboard_files", boom)
+
+    got = sheet_coverage.sheets_verdict(
+        load_view_config(own), tmp_path / "cache", tmp_path
+    )
+
+    assert got is None
+    assert (
+        capsys.readouterr().err
+        == "a: sheet coverage not read: PermissionError: denied\n"
+    )

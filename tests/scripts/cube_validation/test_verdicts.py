@@ -10,7 +10,17 @@ from pathlib import Path
 import pytest
 
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
-from cube_validation import cli, formula, latest, local_main, pipeline, sort, verdicts
+# trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+from cube_validation import (
+    cli,
+    formula,
+    latest,
+    local_main,
+    pipeline,
+    sheet_coverage,
+    sort,
+    verdicts,
+)
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
@@ -60,6 +70,7 @@ BUILD = Build(
     end=datetime(2026, 10, 22, 20, 44, tzinfo=timezone.utc),
     job_id="j",
 )
+NOW = "2026-12-11T00:00:00Z"
 GID = "1209876543210123"
 # Read before `_fake_cube_is_production` patches it.
 REAL_PRODUCTION_HOST = getattr(verdicts, "PRODUCTION_CUBE_HOST", None)
@@ -597,7 +608,9 @@ def test_sort_writes_the_verdicts_beside_the_validation_file(tmp_path):
         "moment",
         "stale",
         "members",
+        "sheets",
     ]
+    assert written["sheets"] is None
     assert written["key"] == "v" and written["view"] == "v"
     assert written["asana_dashboard"] == GID
     assert written["moment"] == _latest_run(tmp_path).parent.name
@@ -1471,6 +1484,32 @@ def _asana_sync():
     sys.modules["asana_sync_contract"] = module
     spec.loader.exec_module(module)
     return module
+
+
+def test_build_carries_sheets():
+    cfg = _cfg(_comparison("a", measure="m"))
+    run = _run(Applied(open=[]))
+    sheets = {"checked": "2026-12-11T00:00:00Z", "not_covered": ["S2"]}
+
+    got = verdicts.build(cfg, run, {"items": []}, sheets=sheets)
+
+    assert list(got)[-2:] == ["members", "sheets"]
+    assert got["sheets"] == sheets
+    assert verdicts.build(cfg, run, {"items": []})["sheets"] is None
+
+
+@pytest.mark.usefixtures("fakes")
+def test_write_carries_the_saved_sheet_check(tmp_path):
+    path = _file(tmp_path, YML + f"asana_dashboard: '{GID}'\n")
+    assert cli.main(["compare", str(path)]) == 0
+    sheet_coverage.save(
+        tmp_path / "cache", "v", sheet_coverage.Coverage(NOW, {"wb": ["Only"]})
+    )
+
+    _sort(path)
+
+    written = json.loads(_verdicts_file(tmp_path).read_text())
+    assert written["sheets"] == {"checked": NOW, "not_covered": ["Only"]}
 
 
 def test_the_asana_sync_reads_what_build_writes():

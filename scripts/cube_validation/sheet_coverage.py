@@ -144,6 +144,33 @@ def load(cache_root: Path, key: str) -> Coverage | None:
         return None
 
 
+def sheets_verdict(cfg: ViewConfig, cache_root: Path, base: Path) -> dict | None:
+    """The sheet coverage a verdicts file carries: today's gaps against the save.
+
+    Never raises: a verdict write must not fail on coverage. None means the
+    sheets were not checked: no saved check, or the files could not be read
+    (one stderr line says why).
+
+    Args:
+        cfg: The validation file as loaded.
+        cache_root: Where the check was saved, under `cfg.key`.
+        base: The validation file's directory.
+    """
+    cov = load(cache_root, cfg.key)
+    if cov is None:
+        return None
+    try:
+        configs = dashboard_files(base / f"{cfg.key}.yml", cfg)
+        return {"checked": cov.checked, "not_covered": gaps(cov, configs)}
+    # Deliberately broad: a verdict write must not fail on coverage.
+    except Exception as exc:
+        print(
+            f"{cfg.key}: sheet coverage not read: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return None
+
+
 def coverage_lines(cov: Coverage, configs: list[ViewConfig]) -> list[str]:
     """The report: the uncovered sheets, then any stale `not_compared` entries."""
     missing = gaps(cov, configs)
