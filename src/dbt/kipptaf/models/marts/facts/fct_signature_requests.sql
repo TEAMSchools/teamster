@@ -2,7 +2,7 @@ select
     sent_date as sent_date_key,
     sent_timestamp,
     form_title,
-    envelope_status,
+    envelope_status as status,
     is_completed,
     is_voided_or_declined,
 

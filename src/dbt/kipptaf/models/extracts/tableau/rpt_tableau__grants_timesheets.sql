@@ -2,7 +2,7 @@ select
     f.signature_request_key as grants_timesheet_form_key,
     f.form_title,
     f.sent_timestamp,
-    f.envelope_status,
+    f.status as envelope_status,
     f.is_completed,
     f.is_voided_or_declined,
 
@@ -36,7 +36,7 @@ select
 
     -- ADP job versions before 2025 carry no job function; the assignment's
     -- current job stands in for the missing value
-    coalesce(h.job_function, j.job_function_description) as job_function,
+    coalesce(h.job_function_name, j.job_function_description) as job_function,
     coalesce(h.job_function_code, j.job_function_code) as job_function_code,
 
     ss.staff_work_history_key is not null as is_staff_matched,

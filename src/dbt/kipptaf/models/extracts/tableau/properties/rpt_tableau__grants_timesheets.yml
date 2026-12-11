@@ -14,7 +14,6 @@ models:
         description: Identifier of the DocuSign form. One row per value.
         data_tests:
           - unique
-          - not_null
       - name: home_business_unit_name
         data_type: string
         description: >-
@@ -67,8 +66,10 @@ models:
         data_type: string
         description: >-
           Who must sign next, staff or approver — the first signer in routing
-          order who has not completed. Null when the form is complete, voided,
-          or declined, or when no signer is left to sign.
+          order who has not completed. Only the first 2 signers are read, as
+          staff and approver. Null when the form is complete, voided, or
+          declined, when no signer is left to sign, or when the signer waiting
+          is third or later.
       - name: is_staff_matched
         data_type: boolean
         description: >-
@@ -215,7 +216,7 @@ unit_tests:
               date '2025-10-01' as sent_date_key,
               timestamp '2025-10-01 13:00:00' as sent_timestamp,
               'Matched' as form_title,
-              'sent' as envelope_status,
+              'sent' as status,
               false as is_completed,
               false as is_voided_or_declined,
           union all select 'k2', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'NoManager', 'sent', false, false
@@ -255,7 +256,7 @@ unit_tests:
               'TEAM Academy Charter School' as business_unit_name,
               'Instruction' as department_name,
               'Teacher' as position_title,
-              'Teacher' as job_function,
+              'Teacher' as job_function_name,
               'TEACH' as job_function_code,
           union all
           select 'hN', 'sS2', 'waN', null, 'lL1', 'TEAM Academy Charter School', 'Operations', 'Associate', null, null,

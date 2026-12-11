@@ -102,7 +102,7 @@ models:
         config:
           meta:
             contains_pii: false
-      - name: job_function
+      - name: job_function_name
         data_type: string
         description: Job function of the work assignment during this period.
         config:

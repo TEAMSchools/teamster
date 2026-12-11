@@ -5,7 +5,7 @@ with
             form_title,
 
             lower(sender) as sender_email,
-            nullif(trim(envelope_status), '') as envelope_status_trimmed,
+            lower(trim(envelope_status)) as envelope_status_lower,
 
             array(
                 select trim(s),
@@ -63,7 +63,7 @@ with
             signer_roles,
             signer_sent_timestamps,
 
-            lower(envelope_status_trimmed) as envelope_status,
+            nullif(envelope_status_lower, '') as envelope_status,
 
             -- Paterson Prep staff sign with their school domain; the roster
             -- holds their kippnj.org address
@@ -78,14 +78,14 @@ with
             (select min(t), from unnest(signer_sent_timestamps) as t) as sent_timestamp,
 
             coalesce(
-                lower(envelope_status_trimmed) in ('voided', 'declined')
+                envelope_status_lower in ('voided', 'declined')
                 or 'declined' in unnest(signer_statuses),
                 false
             ) as is_voided_or_declined,
 
             case
-                when envelope_status_trimmed is not null
-                then lower(envelope_status_trimmed) = 'completed'
+                when envelope_status_lower != ''
+                then envelope_status_lower = 'completed'
                 else
                     coalesce(
                         (

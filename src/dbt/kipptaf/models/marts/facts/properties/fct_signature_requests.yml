@@ -33,7 +33,7 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: envelope_status
+      - name: status
         data_type: string
         description: >-
           Status of the request as a whole (sent, delivered, completed, voided,
