@@ -19,9 +19,10 @@ models:
       and GEO01 are owed by students in the matching course on the window's
       first day. SOC08, the Florida civics EOC, is owed by grade 7 students in a
       Social Studies course, since Miami files civics under Social Studies. A
-      dropped section counts for none of these course rules. ELAGP and MATGP
-      (NJGPA) in Spring are owed by grade 11. In Fall they are owed by grade 12
-      students with no proficient NJGPA score in that subject before the window.
+      section counts for these course rules when its dates cover the window's
+      first day, even if it was dropped later. ELAGP and MATGP (NJGPA) in Spring
+      are owed by grade 11. In Fall they are owed by grade 12 students with no
+      proficient NJGPA score in that subject before the window.
 
       A student owes every window of a test their rule covers, so FAST PM1, PM2
       and PM3 each get a row.
@@ -377,7 +378,8 @@ unit_tests:
       Geometry section ended the day before the window and owes nothing. 104
       enrolled on the window's first day, in Geometry, and owes GEO01. In Miami,
       105 in grade 7 Social Studies owes SOC08 and 106 in grade 8 Social Studies
-      does not. 107 dropped their Geometry section and owes nothing.
+      does not. 107's Geometry section covers the window's first day and was
+      dropped later, so 107 owes GEO01.
     model: int_assessments__state_expected_tests
     given:
       - input: ref("int_assessments__state_scores")
@@ -483,3 +485,4 @@ unit_tests:
         - { student_number: 102, module_code: GEO01 }
         - { student_number: 104, module_code: GEO01 }
         - { student_number: 105, module_code: SOC08 }
+        - { student_number: 107, module_code: GEO01 }
