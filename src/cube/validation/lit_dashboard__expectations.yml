@@ -1,0 +1,155 @@
+view: student_assessment_expectations_view
+fact: kipptaf_marts.bridge_assessment_expectations_enrollment_scoped
+# The tested and not-tested counts classify each expected row from the scores fact.
+also_facts:
+  - kipptaf_marts.fct_assessment_scores_enrollment_scoped
+# The view has no date member. The validator casts a dim to DATE only when it is
+# the time dimension, so this names a member no comparison maps.
+time_dimension: assessment_expectation_key
+
+# The Literacy Dashboard's task in "Data Marts + Semantic Layer"; asana_sync.py
+# tags its rows validated from this file's verdicts.
+# trunk-ignore(gitleaks/asana-client-id): an Asana task gid, not a credential
+asana_dashboard: "1213823922716082"
+
+tasks:
+  dashboard_fix: https://app.asana.com/0/0/1221179394581546
+
+comparisons:
+  - id: pct_tested__lp_region
+    measure: pct_tested
+    confirmed: true
+    rebuild_check:
+      fingerprint: 257abe11c8e51c0c25b6aa083789f0bded59e13e634be0a50c3d771ee2a446b6
+      cells: 4
+      matched_at: "2026-12-04T19:04:29.339083+00:00"
+      workbook_updated_at: "2026-12-04T10:11:18+00:00"
+      sheet_query_fingerprint: fffad67bcb0634a37e1b1cafd97589956a94f4bf290feabf96ce1ff602548ddd
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - '{"Expected Round Selection": "BOY"}'
+      totals_skipped: 1
+      shelves:
+        clear_filters:
+          - Participation Group
+      missing_cuts: []
+      missing_filters:
+        - Enroll Status
+        - Is SIPPS
+        - Participation Group
+      restricting_filters:
+        - Enroll Status
+      filter_notes: {}
+      missing_columns:
+        Participation Group: participation_group
+        Enroll Status: enroll_status
+        Is SIPPS: is_sipps
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: LP - Participation Rates by Region
+    sheet_field: "% Participation"
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims:
+      - { dashboard: region, cube: region_name }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      # The landing page shows the Current round, now a PM round; Cube holds
+      # Benchmark only, so the copy is set to the BOY window.
+      Expected Round Selection:
+        { dashboard: expected_round_selection, cube: administration_period }
+      Grade Level: { dashboard: grade_level, cube: grade_level }
+    defaults:
+      Academic Year: 2026
+    # A cut, not a default: the export applies only cuts, and the sheet is
+    # saved on Current.
+    cuts:
+      - { Expected Round Selection: BOY }
+    # Participation Group (Combo or Not Combo) splits the 2 PM methods; every
+    # Benchmark row is Combo, so clearing it changes nothing once the round is
+    # a Benchmark window.
+    shelves:
+      clear_filters: [Participation Group]
+    # The sheet keeps currently enrolled students. The dashboard codes them 0,
+    # Cube as Currently Enrolled, so each side gets its own filter.
+    dashboard_filters:
+      - { dashboard: enroll_status, values: [0] }
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+    sheet_query:
+      COUNT(DISTINCT IF(completed_test_round, schedule_student_number, NULL)) /
+      COUNT(DISTINCT schedule_student_number)
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_test, cube: administration_period }
+      values: []
+      # The dashboard holds a row per expected measure; the Composite row is the
+      # one per student and window that Cube's row matches.
+      dashboard_scope:
+        - { dashboard: expected_measure_standard, values: [Composite] }
+        - { dashboard: enroll_status, values: [0] }
+    definitions:
+      dashboard:
+        Scheduled students who completed the round (tested on every measure the
+        round expected), over scheduled students, per year and window.
+      cube:
+        Expected students with a Composite score, over expected students (those
+        with an ELA section), per student and window.
+decisions:
+  - id: lit-1
+    missing_filter: Is SIPPS
+    call: deliberate
+    reason:
+      Keeps every member on LP - Participation Rates by Region, so it filters
+      nothing on this sheet; Cube needs no member for it here.
+  - id: lit-2
+    missing_filter: Participation Group
+    call: deliberate
+    reason:
+      Keeps every member on LP - Participation Rates by Region. It splits the 2
+      PM methods; every Benchmark row is Combo, and Cube holds Benchmark only.
+  - id: lit-3
+    missing_filter: Enroll Status
+    call: deliberate
+    reason:
+      The sheet keeps currently enrolled students (enroll_status 0). Cube does
+      the same with enrollment_status = Currently Enrolled, coded differently,
+      so the comparison scopes each side with its own filter.
+  - id: lit-4
+    comparison: pct_tested__lp_region
+    cause:
+      side: cube
+      label:
+        the student's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the row
+    call: fix_dashboard
+    reason:
+      "Same rule the DDI Suite validation took (ddi-117): drop a row whose
+      section enrollment is linked to no school enrollment. Cube already drops
+      it; the Literacy Dashboard should too. <10 rows."
+    fingerprints:
+      cube: f59ccd0e3df67cdb53bba849e39118deee0672e6f201c3411742376a54c12868
+      dashboard: 1bdc8f8fe520df50392b3fe94a89c7eb6907d53e783cfa955981f9196d2048ea
+      explanation: 063d64d0b5c9a58b35f3d2beb6d95930fce80e6628bf87df7884d81c2068f59d
+    task: https://app.asana.com/0/0/1221179394581546
+  - id: lit-5
+    comparison: pct_tested__lp_region
+    cause:
+      side: cube
+      label:
+        Cube keeps an expectation only when it resolves to a section enrollment
+        (inner join to int_assessments__resolved_section_enrollments); the
+        dashboard keeps every expected student
+    call: deliberate
+    reason:
+      Cube's expectations need an ELA section enrollment, so a student with none
+      is not expected in Cube. Those students are the no-ELA-section data
+      quality flag on the student-scoped bridge, which stays out of Cube by
+      design. <10 rows.
+    fingerprints:
+      cube: f59ccd0e3df67cdb53bba849e39118deee0672e6f201c3411742376a54c12868
+      dashboard: 1bdc8f8fe520df50392b3fe94a89c7eb6907d53e783cfa955981f9196d2048ea
+      explanation: 063d64d0b5c9a58b35f3d2beb6d95930fce80e6628bf87df7884d81c2068f59d
