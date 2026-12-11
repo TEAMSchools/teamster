@@ -31,7 +31,7 @@
   `FOCUS_DB`) fail at module load on eager credential resolution. Run only in a
   bootstrapped terminal where all locations import.
 - `generate_marts_reference.py` — no prerequisites; run after adding/removing a
-  fact table or changing FK constraints:
+  fact table or changing FK declarations:
   `uv run scripts/generate_marts_reference.py`. Like `automations.md`, commit
   the output in its prettier-formatted form — the generator emits compact tables
   that the pre-commit formatter pads, so the working tree shows table-padding
