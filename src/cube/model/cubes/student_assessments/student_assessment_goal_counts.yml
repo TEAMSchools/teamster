@@ -87,10 +87,11 @@ cubes:
         sql: "{_max_region_students_needed}"
         type: sum
         multi_stage: true
-        add_group_by:
-          - regions.region_key
-          - grade_level
-          - student_assessment_administrations.assessment_administration_key
+        grain:
+          include:
+            - regions.region_key
+            - grade_level
+            - student_assessment_administrations.assessment_administration_key
         public: true
         meta:
           ai_context: >-
@@ -106,10 +107,11 @@ cubes:
         sql: "{_max_region_students_needed_iep}"
         type: sum
         multi_stage: true
-        add_group_by:
-          - regions.region_key
-          - grade_level
-          - student_assessment_administrations.assessment_administration_key
+        grain:
+          include:
+            - regions.region_key
+            - grade_level
+            - student_assessment_administrations.assessment_administration_key
         public: true
 
       - name: sum_region_students_needed_mll
@@ -121,8 +123,9 @@ cubes:
         sql: "{_max_region_students_needed_mll}"
         type: sum
         multi_stage: true
-        add_group_by:
-          - regions.region_key
-          - grade_level
-          - student_assessment_administrations.assessment_administration_key
+        grain:
+          include:
+            - regions.region_key
+            - grade_level
+            - student_assessment_administrations.assessment_administration_key
         public: true

@@ -75,7 +75,7 @@ def build_illuminate_dlt_assets(
     if op_tags is None:
         op_tags = {}
 
-    dlt_source = sql_database.with_args(name="illuminate", parallelized=True)(
+    dlt_source = sql_database.clone(name="illuminate", parallelized=True)(
         credentials=sql_database_credentials,
         schema=schema,
         table_names=[table_name],

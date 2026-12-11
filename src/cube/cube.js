@@ -89,8 +89,9 @@ async function resolveAccess(email) {
   const cached = groupCache.get(email);
   if (cached && cached.expiresAt > Date.now()) return cached.ctx;
 
-  // Local dev bypass (unchanged intent): CUBE_GROUP_MAP supplies groups only.
-  if (process.env.NODE_ENV !== "production" && process.env.CUBE_GROUP_MAP) {
+  // Local dev bypass: CUBE_GROUP_MAP supplies groups only. Gated on an explicit
+  // CUBEJS_DEV_MODE=true so it fails closed wherever that is unset.
+  if (process.env.CUBEJS_DEV_MODE === "true" && process.env.CUBE_GROUP_MAP) {
     const map = JSON.parse(process.env.CUBE_GROUP_MAP);
     const ctx = {
       ...access.buildSecurityContext(null, []),
@@ -131,11 +132,11 @@ async function resolveAccess(email) {
       // looks nothing like the cause. Say so once per process. This is a
       // diagnostic only: it gates nothing.
       //
-      // NODE_ENV is deliberately NOT the discriminator. The documented local RLS
-      // sign-off runs `NODE_ENV=production CUBEJS_DEV_MODE=false npm run dev`,
-      // so refusing the fallback under NODE_ENV=production would fail-close the
-      // exact workflow the fallback exists for. There is no reliable Cube Cloud
-      // marker to gate on, so warn rather than throw.
+      // Dev mode is deliberately NOT the discriminator. The documented local RLS
+      // sign-off runs `CUBEJS_DEV_MODE=false npm run dev`, so refusing the
+      // fallback outside dev mode would fail-close the exact workflow the
+      // fallback exists for. There is no reliable Cube Cloud marker to gate on,
+      // so warn rather than throw.
       adcFallbackWarned = true;
       console.warn(
         JSON.stringify({
@@ -358,7 +359,7 @@ module.exports = {
 
   checkSqlAuth: async (req, user, password) => {
     const email =
-      (process.env.NODE_ENV !== "production" &&
+      (process.env.CUBEJS_DEV_MODE === "true" &&
         process.env.CUBE_SQL_DEV_EMAIL) ||
       user;
     // Fail closed on an unset/blank SQL password: Cube validates the presented
