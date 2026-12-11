@@ -131,9 +131,11 @@ every existing branch) and gains a `dibels_pm` branch over
 - Sections come from `int_assessments__resolved_section_enrollments`, as every
   family does today.
 - Only live sheet rows: `assessment_include` and `pm_goal_include` blank. The
-  flag has to reach the expected rows first (_Decisions to confirm_, item 1).
-  This is a filter on the sheet's switch, not on a year: today it leaves out all
-  of AY2024, and AY2024 comes in on the next build if T&L switches it on.
+  flag reaches the expected rows through
+  `int_google_sheets__dibels_pm_expectations`, which gains both columns
+  (_Decisions_, item 1). This is a filter on the sheet's switch, not on a year:
+  today it leaves out all of AY2024, and AY2024 comes in on the next build if
+  T&L switches it on.
 
 The enrollment-scoped bridge gains `response_type_code` and the 2 method flags.
 The flags are null on other families' rows.
@@ -147,19 +149,18 @@ round and measure standard.
 
 - A measure axis: `response_type_code`, the measure standard. Null on every
   other family's rows.
-- The goal values, as columns (names are proposals; see item 3):
-  `starting_score_goal` (Starting Words), `round_growth_goal`,
-  `cumulative_growth_goal` (Cumulative Growth Words, the bar a probe is held
-  to), `benchmark_goal` and `benchmark_goal_padded`.
+- The goal values, as columns (_Decisions_, item 3): `starting_score_goal`
+  (Starting Words), `round_growth_goal`, `cumulative_growth_goal` (Cumulative
+  Growth Words, the bar a probe is held to), `benchmark_goal` and
+  `benchmark_goal_padded`.
 - `assessment_administration_key` points at the round administration.
 - `assessment_goal_key` gains `response_type_code` as an input. That rehashes
   every goal key (see _Breaking changes_).
 
 On the bridge, a measure-standard expectation row carries the PM goal key for
-its own round's goal when the Internal method expects it (_Decisions to
-confirm_, item 2). The Aimline method has no group goal: each student's aimline
-is a per-student target on the score row. Round expectation rows carry no goal
-key.
+its own round's goal when the Internal method expects it (_Decisions_, item 2).
+The Aimline method has no group goal: each student's aimline is a per-student
+target on the score row. Round expectation rows carry no goal key.
 
 ### Scores
 
@@ -167,11 +168,11 @@ key.
 the fact (left to the builder). Every PM score row sits on the round
 administration. 3 response types, the same for Benchmark and PM:
 
-| `response_type` | PM row                                    | Benchmark row          |
-| --------------- | ----------------------------------------- | ---------------------- |
-| `overall`       | 1 per student and round                   | Composite (unchanged)  |
-| `group`         | 1 per student, round and measure code     | not built (see item 4) |
-| `standard`      | 1 per probe: student, round, measure std. | each measure standard  |
+| `response_type` | PM row                                    | Benchmark row                   |
+| --------------- | ----------------------------------------- | ------------------------------- |
+| `overall`       | 1 per student and round                   | Composite (unchanged)           |
+| `group`         | 1 per student, round and measure code     | not built (_Decisions_, item 4) |
+| `standard`      | 1 per probe: student, round, measure std. | each measure standard           |
 
 Benchmark measure standards move from `group` to `standard`, as decided on
 #6625. `response_type_code` holds the measure code on `group` rows and the
@@ -231,21 +232,22 @@ Each says `Refs #6625`. This branch is linked to #6625, so the PR that merges
 from it closes the issue: open PRs 1 and 2 from their own branches, and PR 3
 from this one.
 
-## Decisions to confirm (data model owner)
+## Decisions
 
-1. **How `assessment_include` reaches the expected rows.** Proposed: add it to
-   `int_google_sheets__dibels_pm_expectations`, so each consumer filters on it
-   as every other DIBELS consumer does. Alternative: join the expected rows to
-   the Expected Assessments sheet's flag in the union branch.
-2. **Which goal a PM expectation carries.** Proposed: its own round's goal. A
-   Benchmark window carries the goal its next window is measured against; a PM
-   round's goal is set for that round.
-3. **Goal value column names.** Proposed above; the sheet's names (Starting
-   Words, Cumulative Growth Words) are reading-specific, so the mart names say
-   score.
-4. **Benchmark `group` rows.** Proposed: none. The decision on #6625 adds
-   measure-code rows for PM, where a verdict exists at that grain. Benchmark has
-   no measure-code verdict to store.
+Decided by the data model owner, 2026-12-11.
+
+1. **How `assessment_include` reaches the expected rows.** Added to
+   `int_google_sheets__dibels_pm_expectations`, with `pm_goal_include`, so each
+   consumer filters on it as every other DIBELS consumer does. Not chosen: a
+   join to the Expected Assessments sheet's flag in the union branch.
+2. **Which goal a PM expectation carries.** Its own round's goal. A Benchmark
+   window carries the goal its next window is measured against; a PM round's
+   goal is set for that round.
+3. **Goal value column names.** Score-based names, as listed under _Goals_. The
+   sheet's names (Starting Words, Cumulative Growth Words) are reading-specific
+   (R1).
+4. **Benchmark `group` rows.** None. PM gets measure-code rows because a verdict
+   exists at that grain. Benchmark has no measure-code verdict to store.
 
 ## Open questions
 
