@@ -70,7 +70,7 @@ def find_rekeys(
         new = today.get(c.id, "")
         if not c.confirmed or held is None or c.id in stale or not new:
             continue
-        old = held.data.get("measures", {}).get(c.id, "") or ""
+        old = (held.data.get("measures") or {}).get(c.id, "") or ""
         if old == new:
             continue
         ids = tuple(
@@ -115,13 +115,14 @@ def apply_rekeys(
     results_dir: Path,
     run_json: Path,
 ) -> None:
-    """Write the re-keys: the decisions in `path` first, then each saved result,
-    then `run.json`.
+    """Write the re-keys: the decisions in `path` first, then `run.json`, then
+    each saved result.
 
     The file is written whole or not at all: on any failure its original text
-    is restored and nothing else is written. A failure after the file leaves a
-    result at the old value, which the next `find_rekeys` re-keys with no
-    decisions left to change.
+    is restored and nothing else is written. `find_rekeys` keys off the saved
+    result, so it is written last: a failure at `run.json` or at a result
+    leaves the result at the old value, and the next `find_rekeys` re-keys it
+    with no decisions left to change, rewriting both again.
     """
     original = path.read_text()
     raw = {d["id"]: d for d in yaml.safe_load(original).get("decisions") or []}
@@ -134,9 +135,9 @@ def apply_rekeys(
     except BaseException:
         config.replace_text(path, original)
         raise
+    results.set_run_measures(run_json, {rk.comparison: rk.new for rk in rekeys})
     for rk in rekeys:
         latest.set_measure(results_dir, rk.comparison, rk.new)
-    results.set_run_measures(run_json, {rk.comparison: rk.new for rk in rekeys})
 
 
 def rekey_lines(rekeys: list[Rekey], path: Path) -> list[str]:

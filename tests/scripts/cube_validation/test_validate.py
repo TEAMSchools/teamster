@@ -215,3 +215,29 @@ def test_set_run_measures_and_saved_decisions_fingerprint(tmp_path):
 
     assert results.saved_decisions_fingerprint(cfg, cache) == "d1"
     assert json.loads(run.read_text())["measure_fingerprints"] == {"c1": "m-new"}
+
+
+def test_a_failed_run_json_write_is_repaired_by_the_next_find(tmp_path, monkeypatch):
+    path, cfg = _cfg(tmp_path)
+    folder, run_json = _kept(tmp_path, cfg)
+    rekey = validate.Rekey("c1", "m-old", "m-new", ("f1",))
+
+    def fail(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(results, "set_run_measures", fail)
+    with pytest.raises(OSError):
+        validate.apply_rekeys(path, cfg, [rekey], results_dir=folder, run_json=run_json)
+
+    cfg = config.load_view_config(path)
+    got = validate.find_rekeys(cfg, latest.read_all(folder, ""), {"c1": "m-new"}, {})
+    assert got == [validate.Rekey("c1", "m-old", "m-new", ())]
+
+
+def test_find_rekeys_reads_a_null_measures_key(tmp_path):
+    _, cfg = _cfg(tmp_path)
+    held = latest.Latest(BUILD, "f", "e", "t", {"measures": None})
+
+    got = validate.find_rekeys(cfg, {"c1": held}, {"c1": "m-new"}, {})
+
+    assert got == [validate.Rekey("c1", "", "m-new", ())]
