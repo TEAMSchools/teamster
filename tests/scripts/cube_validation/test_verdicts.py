@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-# trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+# trunk-ignore-begin(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
 from cube_validation import (
     cli,
     formula,
@@ -63,6 +63,9 @@ from .test_cli import (  # noqa: F401 (`fakes` is a fixture the tests use)
     _with_decision,
     fakes,
 )
+
+# trunk-ignore-end(pyright/reportAttributeAccessIssue)
+
 
 BUILD = Build(
     start=datetime(2026, 10, 22, 20, 30, tzinfo=timezone.utc),
