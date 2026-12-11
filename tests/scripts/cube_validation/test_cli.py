@@ -4849,7 +4849,8 @@ decisions:
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
     drafts = next(cli.cache_root().glob("*/owner-subtasks.md"))
-    assert "Q1 · team-cut · " in drafts.read_text()
+    line = next(ln for ln in drafts.read_text().splitlines() if ln.startswith("Q1 · "))
+    assert line == f"Q1 · team-cut · {path}"
     assert (
         f"Approval subtask drafts, 1 per question: {drafts}" in capsys.readouterr().err
     )
@@ -4859,12 +4860,35 @@ def test_ask_owner_writes_no_drafts_without_questions(fakes, tmp_path, capsys):
     path = _file(tmp_path)
     assert cli.main(["compare", str(path)]) == 0
     _write_sorted_everywhere(tmp_path)
+    stale = cli.cache_root() / "v" / "owner-subtasks.md"
+    stale.write_text("old")
     capsys.readouterr()
 
     assert cli.main(["ask-owner", str(path), "--domain", "Registrar"]) == 0
 
+    assert not stale.exists()
     assert not list(cli.cache_root().glob("*/owner-subtasks.md"))
     assert "owner-subtasks" not in capsys.readouterr().err
+
+
+def test_ask_owner_refuses_a_decision_id_shared_by_two_files(fakes, tmp_path, capsys):
+    text = (
+        YML
+        + """\
+decisions:
+  - id: team-cut
+    missing_cut: Team
+    call: domain_owner
+    reason: the owner decides whether ADA needs a team cut
+"""
+    )
+    a = _file(tmp_path, text, name="v")
+    b = _file(tmp_path, text, name="w")
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(a), str(b), "--domain", "Registrar"]) != 0
+
+    assert "team-cut" in capsys.readouterr().err
 
 
 def test_compare_probes_again_without_dashboard_filters_only_when_set(fakes, tmp_path):

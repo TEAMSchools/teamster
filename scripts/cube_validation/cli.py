@@ -886,6 +886,11 @@ def _dispatch(args: argparse.Namespace) -> int:
             path.write_text("\n".join(drafts))
             # stderr, so the note never lands in the comment.
             print(f"Approval subtask drafts, 1 per question: {path}", file=sys.stderr)
+        else:
+            # An earlier run's drafts would pass for this run's.
+            (cache_root() / configs[0].key / "owner-subtasks.md").unlink(
+                missing_ok=True
+            )
         if comments:
             folder = cache_root() / configs[0].key
             folder.mkdir(parents=True, exist_ok=True)

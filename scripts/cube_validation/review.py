@@ -58,13 +58,23 @@ def ask_owner(
             order (`report.subtask_draft`).
 
     Raises:
-        Refusal: A view has no usable saved run (see `latest_run`), or its
+        Refusal: A decision id is in 2 of the validation files, or a view has
+            no usable saved run (see `latest_run`), or its
             sort is missing, stale, unreadable, or has a cause decision and
             a `group` decision disagreeing (see `sort.checked_sort`). Or
             `json_file` or the open items' file is new or changed, or its
             commit is not pushed (each is written; commit and push them, then
             review again).
     """
+    owners: dict[str, Path] = {}
+    for cfg, f in zip(configs, view_files, strict=True):
+        for d in cfg.decisions:
+            if d.id in owners and owners[d.id] != f:
+                raise Refusal(
+                    f"decision id `{d.id}` is in both {owners[d.id]} and {f}; "
+                    "rename one, since an answer finds its decision by id"
+                )
+            owners[d.id] = f
     saved = [latest_run(cfg, cache_root) for cfg in configs]
     runs = [run for run, _ in saved]
     # Stored explanation paths are relative to each validation file's directory.
