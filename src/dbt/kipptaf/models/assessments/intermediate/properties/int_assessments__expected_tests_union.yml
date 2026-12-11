@@ -14,7 +14,8 @@ models:
       scope, Florida in every year and New Jersey from 7 years before the
       current academic year on.
 
-      One row per family, student, district and administration. The admin_
+      One row per family, student, district, administration and level
+      (response_type_code); only dibels_pm rows carry a level. The admin_
       columns are the 8 inputs of the assessment_administration_key macro in
       order, conformed so each family hashes the same administration key the
       scores fact and the expectation bridges hash for it. For every family the
@@ -555,12 +556,14 @@ unit_tests:
           - { <<: *pm, student_number: 102 }
       - input: ref("int_assessments__goals")
         rows:
-          - goal_scope: dibels_pm
+          - &pm_goal
+            goal_scope: dibels_pm
             academic_year: 2026
             school_id: 303
             grade_level: 1
             administration_period: "BOY->MOY: R2"
             response_type_code: ORF
+          - { <<: *pm_goal, response_type_code: NWF }
       - input: ref("int_assessments__resolved_section_enrollments")
         rows:
           - student_number: 101

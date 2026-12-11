@@ -164,7 +164,7 @@ pick up a band's dates that did not include it.
 Tempting and wrong: `assessment_include is null` is repeated across consumers
 (`int_students__dibels_participation_roster`, the method gates in every PM
 reader, both branches of `int_assessments__dibels_benchmark_student_summary`,
-the dashboard's BM branch, and the aimline branch of
+the dashboard's BM branch, and both method branches of
 `int_assessments__dibels_pm_expected`), so putting it once in
 `int_google_sheets__dibels_expected_assessments` looks like a cleanup. Two
 things break.
@@ -176,10 +176,12 @@ things break.
    a cancelled round should still bound the season is a real question for
    academics -- it is not a question to answer as a side effect of deduplicating
    a filter.
-2. **`pm_expectations` stops matching prod.** It does not project
-   `assessment_include`, so its consumers cannot filter and prod's dashboard PM
-   branch has always included cancelled rounds. Dropping them upstream changes
-   PM participation counts network-wide.
+2. **`pm_days` changes too.** `int_google_sheets__dibels_pm_expectations`
+   projects `assessment_include` since 2026-12-11, and the Internal branch of
+   `int_assessments__dibels_pm_expected` filters on it, so cancelled rounds are
+   already off the dashboard. Its `pm_days` still counts their school days.
+   Filtering in the gate would drop those days from goal setting, which is the
+   same academics question as point 1.
 
 The gate's own properties yml already documents the contract -- _"Rows are
 switched off with `assessment_include` rather than filtered in SQL... downstream

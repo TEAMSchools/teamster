@@ -39,8 +39,9 @@ cubes:
       - name: window_start_date
         description: >-
           First day of the administration's testing window in its region. DIBELS
-          Benchmark only; null for every other source, and for a DIBELS window
-          that has scores but no expectations.
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
         sql: CAST({CUBE}.window_start_date AS TIMESTAMP)
         type: time
         public: true
@@ -48,8 +49,9 @@ cubes:
       - name: window_end_date
         description: >-
           Last day of the administration's testing window in its region. DIBELS
-          Benchmark only; null for every other source, and for a DIBELS window
-          that has scores but no expectations.
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
         sql: CAST({CUBE}.window_end_date AS TIMESTAMP)
         type: time
         public: true

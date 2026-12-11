@@ -929,8 +929,9 @@ carry none, because the aimline target is set per student, not per group.
 2 goals.
 
 Internal PM rows with `assessment_include` set on the PM expectations sheet are
-not expected, as the dashboard already treats them. Today that leaves out
-AY2024's internal rounds.
+not expected, on the dashboard or in the marts, as the participation roster and
+the aimline method already treated them. Today that leaves out AY2024's internal
+rounds, which have no scores.
 
 In Cube, the participation measures on `student_assessment_expectations_view`
 count Benchmark windows only, and `student_assessment_goals_view` shows
@@ -1138,12 +1139,14 @@ name contains those letters for another reason (a homeroom named after a college
 such as USC) reads unscheduled too, which is why Miami AY2024 shows a lower
 `scheduled` rate than other years.
 
-### Cancelled PM rounds still count in the internal method
+### Cancelled PM rounds still count in internal goal setting
 
-`int_google_sheets__dibels_pm_expectations` does not carry `assessment_include`,
-so a cancelled round keeps its school days in goal setting and still appears in
-the dashboard's Internal branch. Fixing it changes whether a cancelled round
-bounds the season, which is academics' decision.
+A cancelled round keeps its school days in internal goal setting, and still
+bounds the season's first and last round. Fixing it changes whether a cancelled
+round bounds the season, which is academics' decision. Since 2026-12-11 a
+cancelled round no longer appears in the dashboard's Internal branch:
+`int_google_sheets__dibels_pm_expectations` carries `assessment_include` and
+`int_assessments__dibels_pm_expected` filters it, as the aimline method did.
 
 ```sql
 select academic_year, region, admin_season, count(*) as switched_off_pm_rows,

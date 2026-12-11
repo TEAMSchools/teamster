@@ -127,12 +127,14 @@ models:
         data_type: date
         description: >-
           First day of the administration's testing window in its region. DIBELS
-          Benchmark only; null for every other source, and for a DIBELS window
-          that has scores but no expectations.
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
 
       - name: window_end_date
         data_type: date
         description: >-
           Last day of the administration's testing window in its region. DIBELS
-          Benchmark only; null for every other source, and for a DIBELS window
-          that has scores but no expectations.
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
