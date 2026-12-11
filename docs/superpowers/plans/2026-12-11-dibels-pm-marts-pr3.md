@@ -7,16 +7,15 @@
 
 **Goal:** Land DIBELS PM score rows in `fct_assessment_scores_enrollment_scoped`
 at 3 response types, with the Internal and Aimline verdicts, and keep every
-existing DIBELS Benchmark Cube number unchanged.
+DIBELS Benchmark Cube number unchanged on queries that name `test_type` or a
+window.
 
-**Architecture:** A new domain reshape model,
-`int_assessments__dibels_pm_scores_union`, builds `standard`, `group` and
-`overall` PM rows from the probes and joins each grain's verdicts from
-`int_assessments__dibels_pm_expected`. The fact gains a 4th branch for those
-rows, keyed onto the PM round administrations PR 2 built and resolved to a
-section through the `dibels_pm` rows the resolver already holds. Cube gains
-`test_type` in its rollup and keeps PM rows out of the scores view's DIBELS
-answers unless asked for.
+**Architecture:** A `dibels_pm` branch in `int_assessments__benchmark_scores`
+builds `standard`, `group` and `overall` PM rows from the probes and joins each
+grain's verdicts from `int_assessments__dibels_pm_expected`. The fact gains a
+4th branch for those rows, keyed onto the PM round administrations PR 2 built
+and resolved to a section through the `dibels_pm` rows the resolver already
+holds. Cube gains `test_type` in its rollup.
 
 **Tech Stack:** dbt (BigQuery), Cube YAML, pytest for the Cube schema tests.
 
@@ -44,19 +43,23 @@ answers unless asked for.
 
 ## Decisions taken in this plan (confirm before Task 1)
 
-- **D1. A sibling model, not a branch in `int_assessments__benchmark_scores`.**
-  That model also feeds `rpt_gsheets__assessment_roster` and
-  `fct_student_subjects_annual`, which must not gain PM rows.
+- **D1. A branch in `int_assessments__benchmark_scores`, not a sibling model**
+  (A4: 1 model per grain). PM rows carry `score_source = 'dibels_pm'`. Its other
+  readers (`rpt_gsheets__assessment_roster`, `fct_student_subjects_annual`,
+  `int_assessments__score_anchors`) filter on `score_source = 'dibels'` or on
+  iready and star, so none of them picks up PM rows. The fact still needs its
+  own PM branch: its vendor branch hashes `score_source` into the administration
+  key, and the PM round administrations hash `'dibels'`.
 - **D2. `is_two_rounds_below_aimline` sits on `standard` rows, not `overall`
   rows.** The source, `missed_aimline_consecutive`, is set per measure standard;
   no round-level value exists. Putting it on `overall` rows would need a new
   rollup rule ("any standard"), which is T&L's call. This departs from the spec
   and needs the user's yes.
-- **D3. PM rows stay out of `student_assessment_scores_view` by default.** The
-  view gets a `test_type` filter so a DIBELS query with no `test_type` returns
-  Benchmark numbers only. PM is reached by filtering
-  `test_type = 'Progress Monitoring'`. Without this, every existing DIBELS query
-  that does not filter by period would start counting PM rows.
+- **D3. No view filter on PM rows.** `test_type`, the PM assessment row and the
+  round labels already tell PM from Benchmark; a DIBELS query that names none of
+  them combines both, as any query that drops a dimension does. The rollup gains
+  `test_type` and the view's `ai_context` says to use it. The spec's anti-goal
+  is reworded to match (spec revision, 2026-12-11).
 - **D4. A probe with 2 rows at one round and standard (`<10` keys in prod) lands
   twice**, once per test date, with verdicts only on the row whose date matches
   the expected row. Each row is a real sitting; `assessment_score_key` hashes
@@ -69,8 +72,8 @@ answers unless asked for.
 2. A round where the first measure standard of a code was not sat: the `group`
    and `overall` rows still take the verdict from a sat row (Task 1's ranks).
 3. A probe scored by both methods lands once, not twice (Task 2 grain test).
-4. A DIBELS Benchmark Cube query that names no `test_type` returns the same
-   numbers as on `main` (Task 4).
+4. A DIBELS Cube query grouped or filtered by `test_type` or window returns the
+   same Benchmark numbers as on `main` (Task 4).
 5. PM rows that resolve no section drop out of the fact, the same as every other
    vendor score; the drop count is reported, not silent (Task 3 Step 5).
 
@@ -109,14 +112,16 @@ answers unless asked for.
 - [ ] **Step 5: Commit**
       `feat(dbt): rank DIBELS PM expected rows per code and round`.
 
-### Task 2: `int_assessments__dibels_pm_scores_union`
+### Task 2: `dibels_pm` branch in `int_assessments__benchmark_scores`
 
 **Files:**
 
-- Create:
-  `src/dbt/kipptaf/models/assessments/intermediate/int_assessments__dibels_pm_scores_union.sql`
-- Create:
-  `src/dbt/kipptaf/models/assessments/intermediate/properties/int_assessments__dibels_pm_scores_union.yml`
+- Modify:
+  `src/dbt/kipptaf/models/assessments/intermediate/int_assessments__benchmark_scores.sql`
+- Modify:
+  `src/dbt/kipptaf/models/assessments/intermediate/properties/int_assessments__benchmark_scores.yml`
+- Check: every `select *` reader of the model, whose contract gains the new
+  columns (`marts/CLAUDE.md`, last paragraph).
 
 **Interfaces:**
 
@@ -125,9 +130,14 @@ answers unless asked for.
   `dibels_pm_round_label(admin_season, round_number)` macro; the vendor subject
   crosswalk row for `('amplify', 'DIBELS')`, as `int_assessments__score_anchors`
   reads it.
-- Produces, 1 row per `student_number`, `academic_year`, `_dbt_source_project`,
-  `administration_period` (the round label), `response_type`,
-  `response_type_code`, `test_date`:
+- Produces: PM rows with `score_source = 'dibels_pm'`,
+  `source_system = 'amplify'`, `raw_subject = 'DIBELS'`,
+  `test_type = 'Progress Monitoring'`, `module_code = 'Composite'` and
+  `administration_period` = the round label, inside the model's existing grain
+  test (no change to its columns). The 6 verdict columns below are new on the
+  model, null on the iready, star and dibels branches. `illuminate_subject_area`
+  comes from the model's existing crosswalk join, so the PM branch sets only
+  `raw_subject`.
 
   | Column                        | Type    | Rows     | Source                                            |
   | ----------------------------- | ------- | -------- | ------------------------------------------------- |
@@ -136,7 +146,6 @@ answers unless asked for.
   | `response_type_description`   | string  | all      | `measure_name` / code name / `Composite`          |
   | `test_date`                   | date    | all      | probe `client_date`; `max()` on group and overall |
   | `scale_score`                 | numeric | standard | `measure_standard_score`                          |
-  | `illuminate_subject`          | string  | all      | crosswalk value, else `'DIBELS'`                  |
   | `is_mastery`                  | bool    | all      | Internal: standard / code / round verdict `= 1`   |
   | `is_aimline_met`              | bool    | all      | Aimline: same 3 grains `= 1`                      |
   | `aimline_score_goal`          | numeric | standard | Aimline `goal`                                    |
@@ -160,22 +169,22 @@ answers unless asked for.
       (Internal-only student: `is_aimline_met` null on all 3 grains),
       `..._group_and_overall_from_sat_row` (Task 1's fixture shape: group and
       overall verdicts come from the sat row).
-- [ ] **Step 2: Run them; expect failure** (model missing).
-- [ ] **Step 3: Write the model.** CTEs: `probes`, `internal`, `aimline` (sat
-      expected rows per method), `standard_rows`, `group_rows`, `overall_rows`,
-      then a `union all` with identical column order (S17). The group and
-      overall `group by` aggregates `max(client_date)` (a measure, not a
-      collapse, A5).
-- [ ] **Step 4: Add the data tests:** `dbt_utils.unique_combination_of_columns`
-      on the 7 grain columns (error), `accepted_values` on `response_type`,
-      `not_null` on `test_date`. Tag every column `contains_pii` per
-      `.claude/rules/ferpa-pii.md` (keys and content `true`, `response_type*`
-      and `illuminate_subject` `false`).
+- [ ] **Step 2: Run them; expect failure** (columns missing).
+- [ ] **Step 3: Add the branch.** CTEs: `dibels_pm_probes`,
+      `dibels_pm_internal`, `dibels_pm_aimline` (sat expected rows per method),
+      then the 3 grains as 3 more `union all` members of the existing union,
+      with identical column order (S17); pad the 6 new columns on the old
+      branches. The group and overall `group by` aggregates `max(client_date)`
+      (a measure, not a collapse, A5).
+- [ ] **Step 4: Document the 6 columns** in the yml with which rows carry them,
+      and check the existing grain test and `accepted_values` still cover the
+      new rows. Fix any `select *` reader's contract.
 - [ ] **Step 5: Build the model and its tests; expect PASS.** Then check in dev:
       standard rows equal the probe count (115,145 rows as of 2026-12-11, give
       or take new loads), and `countif(is_mastery is not null)` on standard rows
       equals the Internal sat count (63,729).
-- [ ] **Step 6: Commit** `feat(dbt): build DIBELS PM score rows at 3 grains`.
+- [ ] **Step 6: Commit**
+      `feat(dbt): add DIBELS PM score rows to int_assessments__benchmark_scores`.
 
 ### Task 3: PM branch in `fct_assessment_scores_enrollment_scoped`
 
@@ -188,7 +197,7 @@ answers unless asked for.
 
 **Interfaces:**
 
-- Consumes: Task 2's columns.
+- Consumes: Task 2's rows, `where score_source = 'dibels_pm'`.
 - Produces: 6 new fact columns, null on the 3 existing branches:
   `is_aimline_met`, `aimline_score_goal`, `is_padded_benchmark_met`,
   `is_next_benchmark_met`, `is_two_rounds_below_aimline`,
@@ -201,9 +210,9 @@ answers unless asked for.
     `assessment_administration_key("'dibels'", "'Composite'", "null", "pm.academic_year", "pm._dbt_source_project", "pm.administration_period", "null", "'Progress Monitoring'")`,
     the same inputs PR 2's administrations hash.
   - Section: `inner join` the resolver on student, year,
-    `administration_period`, `illuminate_subject = sr.subject_area`, project,
-    and `sr.source_type = 'dibels_pm'`. `term_key` from the same reporting-terms
-    `left join` the vendor branch uses.
+    `administration_period`, `illuminate_subject_area = sr.subject_area`,
+    project, and `sr.source_type = 'dibels_pm'`. `term_key` from the same
+    reporting-terms `left join` the vendor branch uses.
 
 - [ ] **Step 1: Write the unit test**
       `fct_assessment_scores_enrollment_scoped__dibels_pm_row`: 1 PM standard
@@ -235,28 +244,28 @@ answers unless asked for.
 
 **Interfaces:**
 
-- Consumes: Task 3's columns.
-- Produces: 6 new dimensions on `student_assessment_scores`, included in the
-  view; `count_aimline_met` (count where `is_aimline_met`) beside the existing
-  mastery counts; `student_assessment_administrations.test_type` in
-  `proficiency_rollup`.
+- Consumes: Task 3's rows. No new Cube members: PM tiles are Cristina's (#6461,
+  a spec non-goal), and she is the reader of the 6 new fact columns.
+- Produces: `student_assessment_administrations.test_type` in
+  `proficiency_rollup`; a sentence in the scores view's `ai_context` that a
+  DIBELS question filters or groups by `test_type` (D3).
 
-- [ ] **Step 1: Capture baseline numbers** on `main`'s Cube for DIBELS
-      Benchmark: `count_taken`, `count_proficient` by region and
-      `administration_period`, current and prior year, no `test_type` filter.
-      Save them in the session scratchpad.
-- [ ] **Step 2: Add the dimensions and the measure**, run the sync script, and
-      add `test_type` to the rollup's dimensions.
-- [ ] **Step 3: Add the D3 filter** to the view's `access_policy` `row_level` as
-      an `or` of `test_type` not set and `test_type` notEquals
-      `Progress Monitoring`. If Cube rejects the `or` in a row-level filter,
-      fall back to a view-level `segment` and record the ruling.
-- [ ] **Step 4: Run** `uv run --with ruamel.yaml pytest tests/cube/` after
+- [ ] **Step 1: Capture baseline numbers** on `main`'s Cube for DIBELS:
+      `count_taken`, `count_proficient` by region and `administration_period`,
+      and by region and `test_type`, current and prior year. Save them in the
+      session scratchpad.
+- [ ] **Step 2: Add `test_type` to the rollup's dimensions**, the `ai_context`
+      sentence, and register its key phrase in `PHRASES` in
+      `tests/cube/test_cube_schema.py`. Run the sync script for the 6 new fact
+      columns' tags.
+- [ ] **Step 3: Run** `uv run --with ruamel.yaml pytest tests/cube/` after
       `npm ci` in `src/cube`; expect all pass, none skipped.
-- [ ] **Step 5: Compare on the branch staging deployment.** Step 1's numbers
-      match; a `test_type = 'Progress Monitoring'` query returns PM rows; the
-      pre-aggregation build stays inside its `build_range`.
-- [ ] **Step 6: Commit** `feat(cube): expose DIBELS PM scores`.
+- [ ] **Step 4: Compare on the branch staging deployment.** Step 1's numbers
+      match with `test_type = 'Benchmark'`; a
+      `test_type = 'Progress Monitoring'` query returns PM rows; `dry_run` shows
+      a `test_type` query hits the rollup; the pre-aggregation build stays
+      inside its `build_range`.
+- [ ] **Step 5: Commit** `feat(cube): add test_type to the scores rollup`.
 
 ### Task 5: Verification against the dashboard, docs and skill
 

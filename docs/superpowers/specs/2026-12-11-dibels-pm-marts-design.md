@@ -283,3 +283,23 @@ Decided by the data model owner, 2026-12-11.
 ## Data rules
 
 Nothing in a commit, PR or issue names a student. Counts under 10 read `<10`.
+
+## Revision 2026-12-11: PM rows in the scores view
+
+Decided by the data model owner while planning PR 3.
+
+- The first anti-goal now reads: a DDI, state or DIBELS Benchmark count or goal
+  measure in Cube returns a different number than today on a slice that includes
+  `overall` rows and, for DIBELS, is grouped or filtered by `test_type` or
+  window, for the current or prior year.
+- Why: `test_type`, the PM assessment row and the round labels already tell PM
+  rows from Benchmark rows. A DIBELS query that names none of them combines
+  both, as any query that leaves out a dimension does. Hiding PM rows from the
+  scores view would get in the way of the PM tiles (#6461).
+- PR 3 adds `test_type` to the scores rollup and tells callers in the view's
+  `ai_context` to filter or group DIBELS by it.
+- `is_two_rounds_below_aimline` sits on `standard` rows, not `overall` rows. Its
+  source is set per measure standard, and a round-level value would need a new
+  T&L rule.
+- PM score rows are a branch in `int_assessments__benchmark_scores` with
+  `score_source = 'dibels_pm'`.
