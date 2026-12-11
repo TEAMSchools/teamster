@@ -39,7 +39,9 @@ cubes:
       # The expected test this score sits: the bridge is 1 row per section
       # enrollment, administration and response_type_code, so each score
       # reaches at most 1. A score reaches the expectation set at its own
-      # level, and a score whose level has no expectation reaches none. Goals
+      # level. A null code reads as the whole test, so overall, not_taken and
+      # Illuminate group rows (all null-coded) reach a whole-test expectation
+      # and its goal; standard and i-Ready group rows reach none. Goals
       # are reached only through it (student_assessment_expectations joins
       # student_assessment_goals). Expectations also joins back to scores,
       # one-to-many, for its sub_query dimensions; each view routes 1 way, so

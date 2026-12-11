@@ -81,8 +81,8 @@ cubes:
 
       - name: test_type
         description: >-
-          Official vs Practice for college-entrance administrations. Null for
-          Illuminate, Focus Assessments, state, and AP.
+          Kind of administration. Official or Practice for college-entrance
+          assessments, Benchmark for DIBELS. Null for every other source.
         sql: test_type
         type: string
         public: true

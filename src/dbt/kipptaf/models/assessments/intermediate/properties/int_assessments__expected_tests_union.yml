@@ -97,7 +97,7 @@ models:
         description: >-
           The level of the test the expectation covers, matching the scores
           fact's response_type_code. Null when the expectation covers the whole
-          test, which is every row today.
+          test.
       - name: section_enrollment_id
         description: >-
           Row id of the student's course enrollment for the expectation, in

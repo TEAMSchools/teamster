@@ -754,6 +754,10 @@ TWINS.update(
             "dim_assessment_administrations",
             "academic_year",
         ),
+        ("student_assessment_administrations", "test_type"): (
+            "dim_assessment_administrations",
+            "test_type",
+        ),
         ("student_assessment_expectations", "assessment_expectation_key"): (
             "bridge_assessment_expectations_enrollment_scoped",
             "assessment_expectation_key",

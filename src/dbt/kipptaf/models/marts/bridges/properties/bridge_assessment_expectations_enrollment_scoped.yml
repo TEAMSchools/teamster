@@ -4,9 +4,9 @@ models:
       Bridges each assessment a student is expected to sit to the student
       section enrollment it falls under and the assessment administration. One
       row per section enrollment, administration and test level
-      (response_type_code), so a test given in several parts is 1 row. Every
-      row today covers the whole test, with a null response_type_code. Covers internal assessments, DIBELS Benchmark windows and
-      state tests. Internal assessment rows resolve through a course enrollment
+      (response_type_code). A null level covers the whole test, so a test
+      given in several parts is 1 row. Covers internal assessments, DIBELS
+      Benchmark windows and state tests. Internal assessment rows resolve through a course enrollment
       in the assessed subject; DIBELS and state rows take the section the
       assessment section rule picks, the same section the enrollment-scoped
       scores fact uses. Expectations with no section live in
@@ -59,8 +59,7 @@ models:
         description: >-
           The level of the test the expectation covers, matching
           response_type_code on the scores fact. Null when it covers the whole
-          test, so it applies to every score of the administration; set when it
-          covers 1 breakdown only. Null on every row today.
+          test; otherwise the 1 breakdown it covers.
 
       - name: assessment_goal_key
         data_type: string

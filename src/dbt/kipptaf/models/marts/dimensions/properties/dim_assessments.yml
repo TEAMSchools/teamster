@@ -195,10 +195,10 @@ models:
         description: >-
           `'Official'` for college-entrance assessments delivered by the test
           vendor (SAT, ACT, PSAT). `'Practice'` for mock administrations of the
-          same assessments delivered through Illuminate. Null for Illuminate,
-          Focus Assessments, state, and AP rows. Discriminator in
-          `assessment_key` so Official and Practice sittings of the same test
-          family don't collide.
+          same assessments delivered through Illuminate. `'Benchmark'` for
+          DIBELS. Null for every other source. Discriminator in `assessment_key`
+          so Official and Practice sittings of the same test family don't
+          collide.
 
       - name: bucket_subject
         data_type: string
