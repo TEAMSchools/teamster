@@ -62,6 +62,27 @@ def test_a_cause_decided_deliberate_drafts_one_line_per_measure():
     )
 
 
+def test_the_approval_link_never_reaches_the_draft():
+    d = Decision(
+        id="d1",
+        comparison="count",
+        call="deliberate",
+        reason="Both are right. Owner: ok (approved: https://app.asana.com/0/1/2)",
+        missing_cut="Team",
+    )
+    d2 = Decision(
+        id="d2",
+        comparison="count",
+        call="deliberate",
+        reason="Fine. Owner: x (approved: https://app.asana.com/0/1/2)",
+        group={"column": "abbreviation", "values": ["S"]},
+    )
+
+    text = describe.render([_cfg(d, d2)])
+
+    assert "Owner: x" in text and "app.asana.com" not in text
+
+
 def test_a_comparison_decision_drafts_no_cube_text():
     whole = Decision("w", "mastery-school", "deliberate", "an old sheet",
                      all_groups=True)  # fmt: skip

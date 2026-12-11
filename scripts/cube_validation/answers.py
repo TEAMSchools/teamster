@@ -6,9 +6,9 @@ access, and the texts go into a GitHub comment, so the example is never one
 person's row: every dimension is a reviewed column and at least `MASK_BELOW`
 students stand behind it.
 
-In: turn an approved sort batch, or the answers file built from
-the owner's approved subtasks, into decisions. Their reasons are committed to git, so a note naming a person by
-email or number is refused. This module runs no queries and writes no files;
+In: turn an approved sort batch, or the answers file built from the owner's
+approved subtasks, into decisions. Their reasons are committed to git, so a
+note naming a person by email or number is refused. This module runs no queries and writes no files;
 it selects and formats saved data.
 """
 

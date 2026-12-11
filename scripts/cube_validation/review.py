@@ -58,7 +58,7 @@ def ask_owner(
             order (`report.subtask_draft`).
 
     Raises:
-        Refusal: A decision id is in 2 of the validation files, or a view has
+        Refusal: A `domain_owner` decision id is in 2 of the validation files, or a view has
             no usable saved run (see `latest_run`), or its
             sort is missing, stale, unreadable, or has a cause decision and
             a `group` decision disagreeing (see `sort.checked_sort`). Or
@@ -66,9 +66,14 @@ def ask_owner(
             commit is not pushed (each is written; commit and push them, then
             review again).
     """
+    # Only an id the owner is asked about must be unique: an answer finds its
+    # decision by id. The analyst's own calls (`deliberate`, `fix_*`) may
+    # repeat across files.
     owners: dict[str, Path] = {}
     for cfg, f in zip(configs, view_files, strict=True):
         for d in cfg.decisions:
+            if d.call != "domain_owner":
+                continue
             if d.id in owners and owners[d.id] != f:
                 raise Refusal(
                     f"decision id `{d.id}` is in both {owners[d.id]} and {f}; "

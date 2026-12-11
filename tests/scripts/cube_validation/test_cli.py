@@ -4891,6 +4891,30 @@ decisions:
     assert "team-cut" in capsys.readouterr().err
 
 
+def test_ask_owner_allows_an_analyst_decision_id_shared_by_two_files(
+    fakes, tmp_path, capsys
+):
+    text = (
+        YML
+        + """\
+decisions:
+  - id: team-cut
+    missing_cut: Team
+    call: deliberate
+    reason: Cube has no team cut yet
+"""
+    )
+    a = _file(tmp_path, text, name="v")
+    b = _file(tmp_path, text, name="w")
+    for p in (a, b):
+        assert cli.main(["compare", str(p)]) == 0
+    for run_json in (tmp_path / "cache").glob("*/*/run.json"):
+        _write_sorted(run_json, [])
+    capsys.readouterr()
+
+    assert cli.main(["ask-owner", str(a), str(b), "--domain", "Registrar"]) == 0
+
+
 def test_compare_probes_again_without_dashboard_filters_only_when_set(fakes, tmp_path):
     def probes():
         return [s for s in fakes.bq.ran if "AS value" in s and "rpt_d" in s]
