@@ -11,7 +11,7 @@ exposures:
       - ref("bridge_survey_expectations")
       - ref("bridge_survey_questions")
       - ref("dim_assessment_administrations")
-      - ref("dim_assessment_comparisons")
+      - ref("fct_assessment_comparisons")
       - ref("dim_assessment_goals")
       - ref("dim_assessments")
       - ref("dim_college_enrollments")
