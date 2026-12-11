@@ -39,6 +39,8 @@ cubes:
         sql: academic_year
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: window_start_date
         description: >-
@@ -48,6 +50,8 @@ cubes:
         sql: CAST({CUBE}.window_start_date AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: false
 
       - name: window_end_date
         description: >-
@@ -57,6 +61,8 @@ cubes:
         sql: CAST({CUBE}.window_end_date AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: false
 
       - name: administration_period
         description: >-

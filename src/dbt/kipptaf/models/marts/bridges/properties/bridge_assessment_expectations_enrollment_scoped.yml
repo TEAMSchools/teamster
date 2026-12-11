@@ -33,6 +33,9 @@ models:
             warn_unenforced: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: false
 
       - name: student_section_enrollment_key
         data_type: string
@@ -40,6 +43,7 @@ models:
           FK to dim_student_section_enrollments.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_section_enrollments')
               to_columns: [student_section_enrollment_key]
@@ -50,6 +54,7 @@ models:
           FK to dim_assessment_administrations.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
@@ -60,6 +65,9 @@ models:
           The level of the test the expectation covers, matching
           response_type_code on the scores fact. Null when it covers the whole
           test; otherwise the 1 breakdown it covers.
+        config:
+          meta:
+            contains_pii: false
 
       - name: assessment_goal_key
         data_type: string
@@ -70,6 +78,7 @@ models:
           is set for it.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_assessment_goals')
               to_columns: [assessment_goal_key]

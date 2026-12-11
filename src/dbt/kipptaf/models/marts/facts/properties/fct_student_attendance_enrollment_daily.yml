@@ -343,6 +343,9 @@ models:
           - not_null:
               config:
                 severity: error
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_full_year_credited
         data_type: boolean
@@ -354,6 +357,9 @@ models:
           enrolled days and wherever no credit date applies. ADE membership on a
           day is membership_value plus 1 when is_full_year_credited and
           is_in_session_day.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_in_session_day
         data_type: boolean

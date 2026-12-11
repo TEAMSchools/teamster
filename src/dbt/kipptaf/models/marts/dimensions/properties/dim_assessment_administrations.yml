@@ -85,6 +85,9 @@ models:
         description: >-
           Academic year of the administration, as the calendar year it starts
           (2025 for 2025-26), for every source.
+        config:
+          meta:
+            contains_pii: false
 
       - name: _dbt_source_project
         data_type: string
@@ -145,6 +148,9 @@ models:
           First day of the administration's testing window in its region. DIBELS
           Benchmark only; null for every other source, and for a DIBELS window
           that has scores but no expectations.
+        config:
+          meta:
+            contains_pii: false
 
       - name: window_end_date
         data_type: date
@@ -152,3 +158,6 @@ models:
           Last day of the administration's testing window in its region. DIBELS
           Benchmark only; null for every other source, and for a DIBELS window
           that has scores but no expectations.
+        config:
+          meta:
+            contains_pii: false

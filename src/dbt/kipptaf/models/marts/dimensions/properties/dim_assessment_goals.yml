@@ -48,6 +48,7 @@ models:
           key.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_locations')
               to_columns: [location_key]
@@ -60,6 +61,7 @@ models:
           internal assessment goals.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
@@ -168,6 +170,9 @@ models:
           quarterly assessment goal; otherwise the grade goal plus the rule's
           offset. A module type no rule covers uses the grade goal. Internal
           assessment goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_goal_differentiated
         data_type: float64
@@ -175,6 +180,9 @@ models:
           School-level goal adjusted by the DDI goal rule for the module type,
           by the same rule as grade_goal_differentiated. Internal assessment
           goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: region_goal_differentiated
         data_type: float64
@@ -182,24 +190,36 @@ models:
           Region-level goal adjusted by the DDI goal rule for the module type,
           by the same rule as grade_goal_differentiated. The same on every
           school row in the region. Internal assessment goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_students_needed_count
         data_type: int64
         description: >-
           Students the school's goal needs scoring At or Above Benchmark. DIBELS
           Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_students_needed_count_iep
         data_type: int64
         description: >-
           Students with an IEP the school's goal needs scoring At or Above
           Benchmark. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: school_students_needed_count_mll
         data_type: int64
         description: >-
           Multilingual learners the school's goal needs scoring At or Above
           Benchmark. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: region_students_needed_count
         data_type: int64
@@ -207,6 +227,9 @@ models:
           Students the region's goal needs scoring At or Above Benchmark, the
           same on every school row in the region. Null when the sheet's school
           rows disagree. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: region_students_needed_count_iep
         data_type: int64
@@ -214,6 +237,9 @@ models:
           Students with an IEP the region's goal needs scoring At or Above
           Benchmark, the same on every school row in the region. Null when the
           sheet's school rows disagree. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false
 
       - name: region_students_needed_count_mll
         data_type: int64
@@ -221,3 +247,6 @@ models:
           Multilingual learners the region's goal needs scoring At or Above
           Benchmark, the same on every school row in the region. Null when the
           sheet's school rows disagree. DIBELS Benchmark goals only.
+        config:
+          meta:
+            contains_pii: false

@@ -620,6 +620,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.response_type != 'not_taken'"
+        meta:
+          contains_pii: false
 
       - name: _count_overall_rows
         description: Overall score rows (the Composite on DIBELS).
@@ -627,6 +629,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.response_type = 'overall'"
+        meta:
+          contains_pii: false
 
       # Exact count_distinct: non-additive, so proficiency_rollup cannot serve
       # it and every query using it reads the fact. Fast enough at standard
