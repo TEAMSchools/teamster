@@ -581,8 +581,8 @@ def _validate(
     the dashboard's published worksheets and prints those no comparison or
     `not_compared` entry covers; it never refuses. The sort runs after a
     compare that made a run, else when `validate.should_sort` says the saved
-    one no longer fits; a skipped sort still rewrites the verdicts, which a sort that stopped or declined to
-    write may have left stale. A step's refusal is printed as `refused at
+    one no longer fits; a skipped sort still rewrites the verdicts, which a
+    sort that stopped or declined to write may have left stale. A step's refusal is printed as `refused at
     <step>: <why>` and ends the command; what earlier steps wrote is kept.
     Last, `validate.deployed_step` reports whether Cube Cloud compiles what
     the session's Cube did; it never refuses.
