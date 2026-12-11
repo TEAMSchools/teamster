@@ -39,11 +39,11 @@ members that were compared on 1 sheet only.
    it: a list of `{sheet, why}`, `why` required and non-empty. A `not_compared`
    sheet that is not published, or that a comparison also names, prints as a
    stale entry, never a refusal, so every file keeps loading.
-3. **Saved.** `validate` signs in to Tableau once (after the sort step, before
-   the deployed check), and writes `<cache_root>/<key>/coverage.json`: when it
-   was checked and each workbook's published worksheets. It prints
-   `Sheets not covered: N` and 1 line per sheet, or
-   `Every published sheet is covered.` Any error prints
+3. **Saved.** `validate` signs in to Tableau once (before the sort step, so the
+   verdicts that step writes carry this check), and writes
+   `<cache_root>/<key>/coverage.json`: when it was checked and each workbook's
+   published worksheets. It prints `Sheets not covered: N` and 1 line per sheet,
+   or `Every published sheet is covered.` Any error prints
    `Sheets not checked: <why>` and the command goes on.
 4. **Gaps are computed, not stored.** Gaps = saved published worksheets minus
    what the dashboard's files cover today. So a comparison added after the check
