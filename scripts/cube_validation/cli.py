@@ -3,8 +3,9 @@
 Commands: `find-field`, `read-sheet`, `rebuild-sheet`, `compare`, `sort`,
 `validate` (on one Cube: re-key formula decisions whose reading changed,
 `compare`, `reapply` when the decisions changed, list the published sheets
-no comparison covers, `sort` unless the saved sort still fits, then report whether Cube Cloud serves the model a `--local-main`
-run validated), `explain`, `decide`, `reapply`, `ask-owner`, `record-answers`,
+no comparison covers, `sort` unless the saved sort still fits, then report
+whether Cube Cloud serves the model a `--local-main` run validated),
+`explain`, `decide`, `reapply`, `ask-owner`, `record-answers`,
 `describe`, `members`, `inventory-workbook`, `inventory`. Exit codes: 0 done,
 1 refused (the message says why), 2 usage error. This module parses
 arguments and builds the clients; the command modules (`compare`, `results`,
@@ -578,9 +579,9 @@ def _validate(
     once the decisions are applied it runs again, and a re-key then is
     applied too. The sheet check (`sheet_coverage.coverage_step`) then saves
     the dashboard's published worksheets and prints those no comparison or
-    `not_compared` entry covers; it never refuses. The sort runs after a compare that made a run, else when
-    `validate.should_sort` says the saved one no longer fits; a skipped sort
-    still rewrites the verdicts, which a sort that stopped or declined to
+    `not_compared` entry covers; it never refuses. The sort runs after a
+    compare that made a run, else when `validate.should_sort` says the saved
+    one no longer fits; a skipped sort still rewrites the verdicts, which a sort that stopped or declined to
     write may have left stale. A step's refusal is printed as `refused at
     <step>: <why>` and ends the command; what earlier steps wrote is kept.
     Last, `validate.deployed_step` reports whether Cube Cloud compiles what

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import sys
+
+# trunk-ignore(bandit/B405): only parses workbook XML from the org's own Tableau server
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
 from contextlib import AbstractContextManager
@@ -208,6 +210,7 @@ def coverage_step(
         return cov
     except pipeline.Refusal as exc:
         print(f"Sheets not checked: {exc}")
-    except Exception as exc:  # noqa: BLE001 (the step must never end the command)
+    # Deliberately broad: the step must never end the command.
+    except Exception as exc:
         print(f"Sheets not checked: {type(exc).__name__}: {exc}")
     return None

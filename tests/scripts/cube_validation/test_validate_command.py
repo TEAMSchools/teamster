@@ -2,6 +2,7 @@ import contextlib
 import json
 
 import pytest
+import tableauserverclient as TSC
 
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
 from cube_validation import cli, config, explain, pipeline, results, sort, validate
@@ -375,11 +376,12 @@ def test_validate_checks_sheets_before_the_sort(local_main, tmp_path, capsys):
     assert (tmp_path / "cache" / "v" / "coverage.json").exists()
 
 
-def test_validate_goes_on_when_the_sheet_check_errs(
+def test_validate_goes_on_when_tableau_errs_on_the_sheet_check(
     local_main, tmp_path, monkeypatch, capsys
 ):
+    # Only the coverage step calls this; compare reads the same fake.
     def boom(twb, views):
-        raise RuntimeError("bad workbook")
+        raise TSC.ServerResponseError("404", "Resource Not Found", "gone")
 
     monkeypatch.setattr(cli.sheet_coverage, "published_worksheets", boom)
     path = _file(tmp_path)
@@ -387,6 +389,6 @@ def test_validate_goes_on_when_the_sheet_check_errs(
     assert cli.main(["validate", str(path), "--local-main"]) == 0
 
     captured = capsys.readouterr()
-    assert "Sheets not checked: RuntimeError: bad workbook" in captured.out
+    assert "Sheets not checked: workbook wb-1: 404 Resource Not Found" in captured.out
     assert "refused at" not in captured.err
     assert "== Sort ==" in captured.out
