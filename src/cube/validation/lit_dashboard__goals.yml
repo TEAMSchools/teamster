@@ -1,12 +1,26 @@
 view: student_assessment_goals_view
 fact: kipptaf_marts.dim_assessment_goals
 
+# The Literacy Dashboard's task in "Data Marts + Semantic Layer"; asana_sync.py
+# tags its rows validated from this file's verdicts.
+# trunk-ignore(gitleaks/asana-client-id): an Asana task gid, not a credential
+asana_dashboard: "1213823922716082"
+
 tasks:
   dashboard_fix: https://app.asana.com/0/0/1221179394581546
 
 shared:
   mobility: &mobility
-    confirmed: true
+    # Off until remapped: #6711 replaced sum_students_needed, goal_level and
+    # student_group with sum_school_students_needed and
+    # sum_region_students_needed. The goals group runs after #6730 anyway.
+    confirmed: false
+    why_off:
+      reason: >-
+        The goals view no longer has sum_students_needed, goal_level or
+        student_group; remap to sum_school_students_needed and
+        sum_region_students_needed.
+      task: "#6730"
     rebuild_check: null
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard

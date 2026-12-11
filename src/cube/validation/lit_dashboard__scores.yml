@@ -1,6 +1,11 @@
 view: student_assessment_scores_view
 fact: kipptaf_marts.fct_assessment_scores_enrollment_scoped
 
+# The Literacy Dashboard's task in "Data Marts + Semantic Layer"; asana_sync.py
+# tags its rows validated from this file's verdicts.
+# trunk-ignore(gitleaks/asana-client-id): an Asana task gid, not a credential
+asana_dashboard: "1213823922716082"
+
 tasks:
   dashboard_fix: https://app.asana.com/0/0/1221179394581546
 
