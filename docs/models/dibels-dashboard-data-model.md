@@ -820,15 +820,17 @@ day before a window opens is not expected to test in it.
 
 ## The DIBELS marts
 
-Three marts carry the Benchmark expectations and goals for Cube. They read the
-same intermediate as the dashboard, so a student expected on the dashboard is
-expected in the marts.
+Three marts carry the Benchmark and progress monitoring (PM) expectations and
+goals for Cube. They read the same intermediates as the dashboard, so a student
+expected on the dashboard is expected in the marts. PM rows are described under
+_PM rounds in the marts_ below.
 
 | Mart                                               | One row per                                                                     | What it gives                                                                           |
 | -------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `bridge_assessment_expectations_enrollment_scoped` | Student, Benchmark window and test level, for a student with a resolved section | The section enrollment the window is reported under                                     |
 | `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section            | The student                                                                             |
 | `dim_assessment_goals`                             | Benchmark window, school and grade (DIBELS rows)                                | Students needed At or Above Benchmark, school and region, for All Students, IEP and MLL |
+| `dim_assessment_goals`                             | PM round, measure, school and grade (DIBELS PM rows)                            | The internal method's word goals for the round                                          |
 
 DIBELS rows on the bridges are the ones whose administration's assessment has
 `type = 'dibels'` in `dim_assessments`. A window lands on one bridge or the
@@ -900,6 +902,40 @@ mid-year. The change still counts level steps, each against its own grade's cut
 points. No Cube member reads these columns yet; the growth labels that will map
 them are planned in
 [#6691](https://github.com/TEAMSchools/teamster/issues/6691).
+
+### PM rounds in the marts
+
+Each region's PM round is a row in `dim_assessment_administrations` with
+`test_type` `Progress Monitoring`. Its `administration_period` is the season and
+round number, as `BOY->MOY: R2`. Its window runs from the earliest expected
+start to the latest expected end across the round's grades and measures. The
+DIBELS assessment has a matching `Progress Monitoring` row in `dim_assessments`.
+
+The enrollment-scoped bridge holds 1 row per expected measure
+(`response_type_code` is the measure) and 1 round row with a null
+`response_type_code`. `is_internal_expected` and `is_aimline_expected` say which
+method expects the row. A round row is flagged for a method when that method
+expects any measure of the round. A PM round with no resolved section is
+dropped. It does not go to the student-scoped bridge, so that bridge has no PM
+rows. The data model owner decided this on 2026-12-11.
+
+PM goals in `dim_assessment_goals` come from
+`stg_google_sheets__dibels_pm_goals`. The sheet sets them by region and grade,
+so every school with that grade holds the same values. A sheet row with
+`pm_goal_include` set gives no goal row. Only measures the internal method
+expects carry a goal key on the bridge. Aimline-only measures and round rows
+carry none, because the aimline target is set per student, not per group.
+`assessment_goal_key` hashes `response_type_code`, so 2 measures in 1 round have
+2 goals.
+
+Internal PM rows with `assessment_include` set on the PM expectations sheet are
+not expected, as the dashboard already treats them. Today that leaves out
+AY2024's internal rounds.
+
+In Cube, the participation measures on `student_assessment_expectations_view`
+count Benchmark windows only, and `student_assessment_goals_view` shows
+Benchmark goals only. PM scores arrive in the scores fact in a later change.
+Until then every PM row on the expectations view reads Not Tested.
 
 ### Progress monitoring goes into the same marts
 

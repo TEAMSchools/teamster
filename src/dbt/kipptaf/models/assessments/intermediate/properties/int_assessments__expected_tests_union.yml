@@ -517,11 +517,9 @@ unit_tests:
           assessment_goal_key: null
         - expectation_family: state
           student_number: 103
-          # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
           assessment_goal_key: 514e1a7d29e1944559756ce05efea25e
         - expectation_family: dibels
           student_number: 104
-          # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
           assessment_goal_key: 0e2eac62b2c470c68e7daea6a85a8f86
 
   - name: test_dibels_pm_measure_and_round_rows

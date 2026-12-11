@@ -195,9 +195,6 @@ with
             expected_round_label as administration_period,
             _dbt_source_project,
 
-            min(expected_start_date) as window_start_date,
-            max(expected_end_date) as window_end_date,
-
             'Composite' as module_code,
             'Reading' as subject_area,
             'dibels' as assessment_type,
@@ -209,6 +206,9 @@ with
             cast(null as int64) as source_assessment_id,
             -- DIBELS test_type, an administration key input: keep in step across models
             'Progress Monitoring' as test_type,
+
+            min(expected_start_date) as window_start_date,
+            max(expected_end_date) as window_end_date,
         from {{ ref("int_assessments__dibels_pm_expected") }}
         group by academic_year, expected_round_label, _dbt_source_project
     ),

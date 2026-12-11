@@ -27,6 +27,7 @@ grain hazards that have bitten.
 - The Benchmark branch reads one intermediate
 - One section rule: the resolver's
 - A region goal is not a sum of school goals
+- PM rows in the marts: 4 key inputs to keep in step
 - The roster and the Benchmark intermediate read enrollment live, the dashboard
   spine reads it nightly
 - TODO -- shared active/current schools model needs more eyes
@@ -781,13 +782,15 @@ PM rows use it too, since 2026-12-07 (Charlie's call as data model owner).
 student and PM round from `int_assessments__dibels_pm_expected`, across both
 methods, on the round's latest probe date, else the round's last day. Its
 `administration_period` is the round label (`BOY->MOY: R3`), and the dashboard
-joins it on `expected_round_label`. No mart reads `dibels_pm` rows: every mart
-join on the resolver names its own source type. Before the move, PM rows took
-the student's primary ELA section at the stint's school.
+joins it on `expected_round_label`. Since 2026-12-11 the expectations union
+reads `dibels_pm` rows too, with an inner join: a PM round with no section is
+dropped, not sent to the student-scoped bridge (the data model owner's call).
+Every mart join on the resolver names its own source type. Before the move, PM
+rows took the student's primary ELA section at the stint's school.
 
-A student the resolver gives no section goes on the student-scoped bridge. Its
-score is in no scores fact yet (_Known issues_ in the reference doc), so a mart
-count reads that student Not Tested.
+A Benchmark student the resolver gives no section goes on the student-scoped
+bridge. Its score is in no scores fact yet (_Known issues_ in the reference
+doc), so a mart count reads that student Not Tested.
 
 The resolver sees only sections that `base_powerschool__course_enrollments`
 keeps. PowerSchool marks every section a student leaves as dropped, final
@@ -821,6 +824,34 @@ A goals-sheet school that matches no abbreviation on the locations sheet is
 dropped on purpose too, region count included, so a typo cannot open a region
 group with no `location_key`. The warn `relationships` test on
 `stg_google_sheets__dibels_bm_goals.school` names it.
+
+## PM rows in the marts: 4 key inputs to keep in step
+
+Added 2026-12-11. A PM round is an administration keyed on `'dibels'`,
+`'Composite'`, the year, the region's project, the round label and
+`test_type = 'Progress Monitoring'`. These literals and the label are hashed in
+several models, and nothing but the hash ties them together:
+
+- `test_type` `'Progress Monitoring'` (or `'Benchmark'`):
+  `dim_assessment_administrations`, `dim_assessments`, `int_assessments__goals`
+  and `int_assessments__expected_tests_union`. Each carries a "keep in step"
+  comment.
+- The round label `format('%s: R%d', admin_season, round_number)`: computed in
+  `int_assessments__dibels_pm_expected` (`expected_round_label`) and again in
+  `int_assessments__goals` from the goals sheet. Change one, change both.
+- `assessment_goal_key` hashes `response_type_code` last, so a PM goal is per
+  measure. `dim_assessment_goals` and the union's `goals` CTE call the same
+  macro; a goal key mismatch means one of them is passing different inputs.
+- Only measures the internal method expects carry a goal key. Do not give
+  aimline rows one: their target is per student and belongs on the score row.
+
+PM goal schools join the locations sheet on `school_short_name = abbreviation`,
+as the Benchmark goals do. 3 school numbers repeat on the locations sheet with a
+second, unabbreviated row, so a join on `powerschool_school_id` fans out.
+
+In Cube, the participation measures filter `test_type = 'Benchmark'` and the
+goals view filters it in its access policy. A new DIBELS measure on those cubes
+needs the same filter, or it counts PM rows.
 
 ## The roster and the Benchmark intermediate read enrollment live, the dashboard spine reads it nightly
 
