@@ -112,6 +112,11 @@ adding a sibling.
 - Good: a source `int_` ranks its rows (`rn_measure_year`), and a domain `int_`
   filters `rn_measure_year = 1`. A filter on an upstream `rn_` column is not a
   pick.
+- Good: a domain `int_` ranks the rows of a value it computes (a round's
+  verdict, repeated on each measure row), and a downstream model filters the
+  rank to `= 1` to reach the round's grain. That is a grain projection, not a
+  dedup: no row is a duplicate the source sent, and the rank only chooses which
+  row carries the value.
 - Bad: `dbt_utils.deduplicate` on the PK at the end of a mart.
 - Bad: a domain `int_` or a mart that collapses rows differing only in a value
   their source repeats on every row (`group by` keeping 1 agreed value,
