@@ -579,17 +579,20 @@ cubes:
             (a null group, or no row); the dashboard's Missing Assessment group
             comes from student_assessment_expectations_view.
 
+      # The same mapping is composite_expectations in
+      # rpt_deanslist__reading_levels; a label change goes in both.
       - name: dibels_benchmark_expectation
         description: >-
           The DIBELS benchmark level read as an expectation: Exceeded (Above
           Benchmark), Met (At Benchmark) or Not Met (Below or Well Below
           Benchmark). Null on Tested Out rows and for every other source.
         sql: >-
-          CASE {CUBE}.proficiency_level
-            WHEN 'Above Benchmark' THEN 'Exceeded'
-            WHEN 'At Benchmark' THEN 'Met'
-            WHEN 'Below Benchmark' THEN 'Not Met'
-            WHEN 'Well Below Benchmark' THEN 'Not Met'
+          CASE
+            WHEN {student_assessments.assessment_type} != 'dibels' THEN NULL
+            WHEN {CUBE}.proficiency_level = 'Above Benchmark' THEN 'Exceeded'
+            WHEN {CUBE}.proficiency_level = 'At Benchmark' THEN 'Met'
+            WHEN {CUBE}.proficiency_level
+              IN ('Below Benchmark', 'Well Below Benchmark') THEN 'Not Met'
           END
         type: string
         public: true
