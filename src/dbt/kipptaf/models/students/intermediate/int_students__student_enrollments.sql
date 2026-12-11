@@ -721,6 +721,20 @@ select
         njr.homelessprimarynighttimeres
     ) as homeless_primary_nighttime_residence_code,
 
+    -- the student-level table is overwritten in place and has no re-enrollment
+    -- copy, so only the current year's value is known
+    if(
+        ar.academic_year = {{ var("current_academic_year") }},
+        njs.is_graduation_iep_exempt_ela,
+        null
+    ) as is_graduation_iep_exempt_ela,
+
+    if(
+        ar.academic_year = {{ var("current_academic_year") }},
+        njs.is_graduation_iep_exempt_math,
+        null
+    ) as is_graduation_iep_exempt_math,
+
     coalesce(if(ar.region = 'Miami', ar.spedlep, sped.spedlep), 'No IEP') as spedlep,
 
     case
