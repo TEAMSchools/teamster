@@ -1,5 +1,5 @@
 view: student_assessment_goals_view
-fact: kipptaf_marts.fct_assessment_goals
+fact: kipptaf_marts.dim_assessment_goals
 
 tasks:
   dashboard_fix: https://app.asana.com/0/0/1221179394581546
