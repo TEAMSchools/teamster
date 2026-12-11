@@ -261,6 +261,7 @@ class FAST(FLDOECore, FLDOECategories):
     fast_grade_8_mathematics_achievement_level: str | None = None
     fast_grade_8_mathematics_percentile_rank: str | None = None
     fast_grade_8_mathematics_scale_score: str | None = None
+    fleid: str | None = None
     grade_3_fast_ela_reading_achievement_level: str | None = None
     grade_3_fast_ela_reading_percentile_rank: str | None = None
     grade_3_fast_ela_reading_scale_score: str | str | None = None

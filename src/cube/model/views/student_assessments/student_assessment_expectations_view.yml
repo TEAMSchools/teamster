@@ -54,6 +54,18 @@ views:
           - is_ell
           - is_iep
           - is_504
+          - is_sipps
+          - is_tutoring
+          - homeroom_name
+          - name: ela_bucket
+            meta:
+              ai_context: >-
+                DIBELS is a reading assessment, so ela_bucket is the bucket for
+                every row of this view, and it keeps the students who never
+                tested. For assessment scores, slice by bucket on
+                student_assessment_scores_view instead; it picks this member or
+                math_bucket by each assessment's subject. A null before 2025-26
+                is not an unbucketed student: the bucket model starts that year.
 
       - join_path: >-
           student_assessment_expectations.student_section_enrollments.student_school_enrollments.students
@@ -63,6 +75,7 @@ views:
           - lea_student_identifier
           - state_student_identifier
           - enrollment_status
+          - is_gifted
 
       - join_path: >-
           student_assessment_expectations.student_section_enrollments.student_school_enrollments.locations
@@ -70,11 +83,29 @@ views:
           - location_name
           - abbreviation
           - region_key
+          - name: grade_band
+            meta:
+              ai_context: >-
+                A grade_band filter is a school filter. For a student's grade,
+                use grade_level.
+          - head_of_school_staff_key
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments.locations.staff_head_of_school
+        prefix: true
+        includes:
+          - name: full_name
+            meta:
+              ai_context: >-
+                Stored Last, First. Resolve a name against staff_directory
+                before filtering; a zero-row result is not proof the head of
+                school has no schools.
 
       - join_path: >-
           student_assessment_expectations.student_section_enrollments.student_school_enrollments.locations.regions
         includes:
           - region_name
+          - state
 
     meta:
       ai_context: >-
@@ -101,6 +132,10 @@ views:
             - abbreviation
             - region_key
             - region_name
+            - state
+            - grade_band
+            - head_of_school_staff_key
+            - staff_head_of_school_full_name
         - name: Student
           members:
             - student_key
@@ -108,11 +143,16 @@ views:
             - lea_student_identifier
             - state_student_identifier
             - enrollment_status
+            - is_gifted
         - name: Status
           members:
             - is_ell
             - is_iep
             - is_504
+            - ela_bucket
+            - is_sipps
+            - is_tutoring
+            - homeroom_name
         - name: Enrollment
           members:
             - student_section_enrollment_key
