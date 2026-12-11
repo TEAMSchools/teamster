@@ -394,6 +394,14 @@ class Decision:
 
 
 @dataclass(frozen=True)
+class NotCompared:
+    """A published sheet the file's owner chose not to compare, and why."""
+
+    sheet: str
+    why: str
+
+
+@dataclass(frozen=True)
 class ViewConfig:
     view: str
     fact: str
@@ -410,6 +418,8 @@ class ViewConfig:
     # The gid of the dashboard's task in the Asana project "Data Marts +
     # Semantic Layer", copied into the file's verdicts for `asana_sync.py`.
     asana_dashboard: str | None = None
+    # Published sheets that no comparison covers, each with the reason.
+    not_compared: list[NotCompared] = field(default_factory=list)
 
     def __post_init__(self):
         if not self.key:
@@ -1049,6 +1059,25 @@ def _tasks(root: _Reader) -> dict[str, str]:
     return tasks
 
 
+def _not_compared(root: _Reader) -> list[NotCompared]:
+    """The `not_compared:` list: each item a `sheet` and a `why`, both text."""
+    items = []
+    for item in _list_of(root, "not_compared"):
+        for key in item.data:
+            if key not in ("sheet", "why"):
+                item.fail(
+                    str(key), "unknown key; `not_compared` takes only sheet and why"
+                )
+        values = {}
+        for key in ("sheet", "why"):
+            value = item.get(key, str, required=True)
+            if not value.strip():
+                item.fail(key, "must not be empty")
+            values[key] = value
+        items.append(NotCompared(**values))
+    return items
+
+
 def _asana_gid(root: _Reader, key: str) -> str | None:
     """An Asana task gid.
 
@@ -1139,6 +1168,7 @@ def load_view_config(path: Path) -> ViewConfig:
         also_facts=_table_refs(root, "also_facts"),
         key=path.stem,
         asana_dashboard=_asana_gid(root, "asana_dashboard"),
+        not_compared=_not_compared(root),
     )
 
 

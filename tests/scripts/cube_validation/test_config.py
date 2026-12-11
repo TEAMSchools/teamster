@@ -1930,3 +1930,36 @@ def test_a_comparison_off_loads_or_refuses(tmp_path, entry, off, error):
 )
 def test_the_skip_line_says_why_a_comparison_is_off(off, line):
     assert skip_line(Comparison(id="c1", measure="m", off=off)).startswith(line)
+
+
+# --- not_compared ---------------------------------------------------------------
+
+
+def test_not_compared_reads_sheet_and_why(tmp_path):
+    text = (
+        EXAMPLE + "not_compared:\n  - { sheet: Legend, why: a key with no numbers }\n"
+    )
+
+    cfg = load_view_config(_write(tmp_path, text))
+
+    assert [(n.sheet, n.why) for n in cfg.not_compared] == [
+        ("Legend", "a key with no numbers")
+    ]
+
+
+def test_not_compared_is_empty_without_the_list(tmp_path):
+    assert load_view_config(_write(tmp_path, EXAMPLE)).not_compared == []
+
+
+def test_not_compared_refuses_an_empty_why(tmp_path):
+    text = EXAMPLE + "not_compared:\n  - { sheet: Legend, why: '' }\n"
+
+    with pytest.raises(ConfigError, match=r"not_compared\[0\]\.why"):
+        load_view_config(_write(tmp_path, text))
+
+
+def test_not_compared_refuses_an_unknown_key(tmp_path):
+    text = EXAMPLE + "not_compared:\n  - { sheet: Legend, why: x, note: y }\n"
+
+    with pytest.raises(ConfigError, match=r"not_compared\[0\]\.note"):
+        load_view_config(_write(tmp_path, text))
