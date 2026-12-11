@@ -188,8 +188,9 @@ def rekey_step(
 
     Returns:
         The re-keys written; none without a saved run of `cfg.fact` that
-        `results.latest_run` reads, so a file whose decisions changed since its
-        run re-keys after they are applied.
+        `results.latest_run` reads. A file whose decisions changed since its
+        run re-keys nothing here: `cli._validate` applies them, then calls
+        this again.
     """
     if not verdicts.from_production(cfg, own):
         print(
@@ -208,8 +209,8 @@ def rekey_step(
         saved = results.saved_decisions_fingerprint(cfg, cache_root)
         if saved and saved != decisions.decisions_fingerprint(cfg.decisions):
             print(
-                f"{cfg.view}: nothing re-keyed: the decisions changed since the "
-                "saved run. `validate` applies them below; its next run re-keys."
+                f"{cfg.view}: nothing re-keyed yet: the decisions changed since "
+                "the saved run. `validate` applies them below, then re-keys."
             )
         else:
             print(f"Nothing re-keyed: {exc}.")
@@ -235,7 +236,7 @@ def should_sort(
     run_json: Path,
     *,
     base: Path,
-    explanations: Path,
+    explanations: Path | None,
     sorted_on: dict,
 ) -> bool:
     """Whether the run in `run_json` needs a full sort: False only when its
@@ -249,7 +250,8 @@ def should_sort(
         run: Its latest run (`results.latest_run`).
         run_json: The `run.json` that run came from.
         base: The validation file's directory.
-        explanations: The file's explanations folder (`explain.explanations_dir`).
+        explanations: The file's explanations folder (`explain.explanations_dir`);
+            None for a sort without them, which records no digest.
         sorted_on: The Cube a sort would run on, as `sort.sort_run` takes it.
     """
     try:

@@ -1,9 +1,10 @@
 """Command line: `uv run python -m scripts.cube_validation <command> ...`.
 
 Commands: `find-field`, `read-sheet`, `rebuild-sheet`, `compare`, `sort`,
-`validate` (`compare` and `sort` in order on one Cube), `explain`, `decide`,
-`reapply`, `ask-owner`, `record-answers`, `describe`, `members`,
-`inventory-workbook`, `inventory`. Exit codes: 0 done, 1 refused
+`validate` (on one Cube: re-key formula decisions whose reading changed,
+`compare`, `reapply` when the decisions changed, and `sort` unless the saved
+sort still fits), `explain`, `decide`, `reapply`, `ask-owner`,
+`record-answers`, `describe`, `members`, `inventory-workbook`, `inventory`. Exit codes: 0 done, 1 refused
 (the message says why), 2 usage error. This module parses arguments and builds
 the clients; the command modules (`compare`, `results`, `rebuild`, `review`)
 and their shared core, `pipeline`, do the work. Tests replace
@@ -561,25 +562,40 @@ def _validate(
     session, so the sort reads the Cube the compare used.
 
     The second re-key runs only after a compare that made a run: only then
-    can a result saved under the old reading be new. The sort runs after a
-    compare that made a run, else when `validate.should_sort` says the saved
-    one no longer fits. A step's refusal is printed as `refused at <step>:
-    <why>` and ends the command; what earlier steps wrote is kept.
+    can a result saved under the old reading be new. A re-key waits while
+    the file's decisions differ from the run's (`validate.rekey_step`), so
+    once the decisions are applied it runs again, and a re-key then is
+    applied too. The sort runs after a compare that made a run, else when
+    `validate.should_sort` says the saved one no longer fits; a skipped sort
+    still rewrites the verdicts, which a sort that stopped or declined to
+    write may have left stale. A step's refusal is printed as `refused at
+    <step>: <why>` and ends the command; what earlier steps wrote is kept.
 
     Returns:
         0 when every step finished, 1 when one refused.
     """
     root = cache_root()
     with _cube_session(args, known) as session:
-        cube, host, served = session
+        cube, _, served = session
         tree = (served or {}).get("tree")
 
-        def rekey(cfg: ViewConfig, own: ViewConfig) -> None:
+        def rekey(cfg: ViewConfig, own: ViewConfig) -> list[validate.Rekey]:
             wh = _warehouse(args)
             with wh.budget(args.max_usd):
-                validate.rekey_step(
+                return validate.rekey_step(
                     args.view, cfg, own, cube=cube, wh=wh, cache_root=root, now=utcnow()
                 )
+
+        def apply_decisions() -> bool:
+            """`_reapply` when the file's decisions differ from the run's."""
+            cfg, _ = _configs(args)
+            saved = results.saved_decisions_fingerprint(cfg, root)
+            # With no saved run, the sort says why.
+            if not saved or saved == decisions.decisions_fingerprint(cfg.decisions):
+                return False
+            print("== Decisions ==")
+            _reapply(cfg, args.view, known=known)
+            return True
 
         step = "re-key"
         try:
@@ -594,16 +610,17 @@ def _validate(
                 step = "re-key"
                 rekey(cfg, own)
             step = "decisions"
+            if apply_decisions():
+                step = "re-key"
+                cfg, own = _configs(args)
+                if rekey(cfg, own):
+                    step = "decisions"
+                    apply_decisions()
             cfg, own = _configs(args)
-            if results.saved_decisions_fingerprint(
-                cfg, root
-            ) != decisions.decisions_fingerprint(cfg.decisions):
-                print("== Decisions ==")
-                _reapply(cfg, args.view, known=known)
             step = "sort"
             print("== Sort ==")
             _sort_check(cfg, own)(tree)
-            if run is not None or _sort_needed(cfg, args.view, host, tree):
+            if run is not None or _sort_needed(cfg, args.view, session):
                 _sort_in(
                     args,
                     cfg,
@@ -617,27 +634,55 @@ def _validate(
                 )
             else:
                 print(NOTHING_TO_SORT)
+                # Offline: reads the saved run and sort, queries no Cube.
+                verdicts.write(
+                    cfg,
+                    root,
+                    args.view.parent,
+                    own,
+                    main_tree=verdicts.main_tree_of(args.view.parent, known),
+                )
         except REFUSALS as exc:
             print(f"refused at {step}: {exc}", file=sys.stderr)
             return 1
     return 0
 
 
-def _sort_needed(cfg: ViewConfig, path: Path, host: str, tree: str | None) -> bool:
+def _sort_reads(
+    path: Path,
+    cfg: ViewConfig,
+    session: tuple[Cube, str, dict | None],
+    *,
+    explanations: bool = True,
+) -> tuple[Path | None, dict]:
+    """The explanations folder a sort of `path` re-runs (None without
+    `explanations`) and the `sorted_on` it records, for `_sort_in` and
+    `_sort_needed` alike: the inputs digest compares only when both build
+    them the same."""
+    _, host, served = session
+    return (
+        explain.explanations_dir(path, cfg.key) if explanations else None,
+        {"cube_host": host, "tree": (served or {}).get("tree")},
+    )
+
+
+def _sort_needed(
+    cfg: ViewConfig, path: Path, session: tuple[Cube, str, dict | None]
+) -> bool:
     """`validate.should_sort` on the latest run; a run `results.latest_run`
     refuses is sorted, so the sort says why."""
     try:
         run, run_json = results.latest_run(cfg, cache_root())
     except pipeline.Refusal:
         return True
+    explanations, sorted_on = _sort_reads(path, cfg, session)
     return validate.should_sort(
         cfg,
         run,
         run_json,
         base=path.parent,
-        explanations=explain.explanations_dir(path, cfg.key),
-        # As `_sort_in` passes it, so the digests compare.
-        sorted_on={"cube_host": host, "tree": tree},
+        explanations=explanations,
+        sorted_on=sorted_on,
     )
 
 
@@ -737,8 +782,8 @@ def _sort_in(
 
     `explanations` re-runs the stored explanations of `args.view`.
     """
-    cube, host, served = session
-    tree = (served or {}).get("tree")
+    cube, _, served = session
+    folder, sorted_on = _sort_reads(args.view, cfg, session, explanations=explanations)
     sort.sort_run(
         cfg,
         wh=_warehouse(args),
@@ -748,12 +793,10 @@ def _sort_in(
         trace_rows=trace,
         manifest=manifest,
         trace_max_minutes=trace_max_minutes,
-        explanations=(
-            explain.explanations_dir(args.view, cfg.key) if explanations else None
-        ),
+        explanations=folder,
         comparisons=comparisons,
         now=utcnow(),
-        sorted_on={"cube_host": host, "tree": tree},
+        sorted_on=sorted_on,
     )
     verdicts.write(
         cfg,

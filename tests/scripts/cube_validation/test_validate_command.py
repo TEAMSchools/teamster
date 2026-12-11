@@ -92,7 +92,7 @@ def test_validate_applies_changed_decisions_before_sorting(deps, tmp_path, capsy
     captured = capsys.readouterr()
     assert "Re-applied decisions" in captured.out
     # The re-key waits for them, and says the command applies them.
-    assert "`validate` applies them below" in captured.out
+    assert "`validate` applies them below, then re-keys" in captured.out
     assert "reapply` it" not in captured.out + captured.err
 
 
@@ -116,9 +116,9 @@ def test_validate_without_a_cube_refuses_before_comparing(deps, tmp_path, monkey
     assert deps.bq.ran == []
 
 
-def _formula_decision(path, run_json):
+def _formula_decision(path, run_json, *, reapply=True):
     """Record a formula decision on the run's formula difference, as `decide`
-    would, then re-apply it."""
+    would, then re-apply it; without `reapply`, as a hand edit leaves it."""
     measure = json.loads(run_json.read_text())["measure_fingerprints"]["ada-region"]
     config.write_decision(
         path,
@@ -136,7 +136,8 @@ def _formula_decision(path, run_json):
             },
         },
     )
-    assert cli.main(["reapply", str(path)]) == 0
+    if reapply:
+        assert cli.main(["reapply", str(path)]) == 0
     return measure
 
 
@@ -159,6 +160,59 @@ def test_validate_rekeys_before_comparing(deps, tmp_path, monkeypatch, capsys):
     assert run["applied"]["reconfirm"] == []
     items = json.loads(_sort_json(tmp_path).read_text())["items"]
     assert "ada-region:formula" not in {i["id"] for i in items}
+
+
+def test_validate_rekeys_a_hand_written_decision_in_one_run(
+    deps, tmp_path, monkeypatch, capsys
+):
+    deps.bq.cells = [{"regions_region_name": "Newark", "value": 0.95}]
+    path = _file(tmp_path, DEFINED)
+    assert cli.main(["compare", str(path)]) == 0
+    old = _formula_decision(path, _latest_run(tmp_path), reapply=False)
+    monkeypatch.setattr(pipeline, "measure_fingerprint", lambda cfg, c, ex: "m-new")
+    capsys.readouterr()
+
+    assert cli.main(["validate", str(path)]) == 0
+
+    out = capsys.readouterr().out
+    assert out.index("Re-applied decisions") < out.index("Re-keyed ada-region")
+    (decision,) = config.load_view_config(path).decisions
+    assert decision.fingerprints["measure"] == "m-new" != old
+    run = json.loads(_latest_run(tmp_path).read_text())
+    assert run["applied"]["reconfirm"] == []
+    assert run["measure_fingerprints"]["ada-region"] == "m-new"
+    items = json.loads(_sort_json(tmp_path).read_text())["items"]
+    assert "ada-region:formula" not in {i["id"] for i in items}
+
+
+def test_validate_rewrites_stale_verdicts_when_it_skips_the_sort(
+    deps, tmp_path, capsys
+):
+    path = _file(tmp_path)
+    assert cli.main(["validate", str(path)]) == 0
+    cfg = config.load_view_config(path)
+    written = cli.verdicts.path(cfg, path.parent)
+    # As a sort whose verdict write declined, or stopped before it, leaves it.
+    assert cli.verdicts.mark_stale(cfg, path.parent) == written
+    assert json.loads(written.read_text())["stale"] is True
+    capsys.readouterr()
+
+    assert cli.main(["validate", str(path)]) == 0
+
+    assert "Nothing to sort" in capsys.readouterr().out
+    assert json.loads(written.read_text())["stale"] is False
+
+
+def test_validate_all_sorts_the_run_it_compares(deps, tmp_path, capsys):
+    path = _file(tmp_path)
+    assert cli.main(["validate", str(path)]) == 0
+    capsys.readouterr()
+
+    assert cli.main(["validate", str(path), "--all"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Nothing to sort" not in out
+    assert f"Saved {_sort_json(tmp_path)}" in out
 
 
 def test_should_sort_is_true_for_a_narrowed_saved_sort(deps, tmp_path, monkeypatch):
