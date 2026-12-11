@@ -944,6 +944,7 @@ with
                 e.start_date between s.entrydate and s.last_enrolled_date
                 or e.end_date between s.entrydate and s.last_enrolled_date
             )
+            and e.assessment_include is null
             and e.pm_goal_include is null
 
         union all
