@@ -14,31 +14,39 @@ The data model owner decided on 2026-12-07 that no PM fact or goals model gets
 built. PM data goes into the marts that already exist. The decisions recorded on
 #6625 (2026-12-09, 2026-12-10, 2026-12-11) are the base of this spec.
 
+PM is the first family whose goals and expectations are set below the test, per
+measure standard. The data model owner decided on 2026-12-11 that the
+expectation bridge takes that level as part of its grain for every family,
+rather than PM working around it. Illuminate standard goals, if T&L sets them,
+then fit the same grain.
+
 ## Goals, non-goals, anti-goals
 
 - Goals:
   - PM rounds are administrations in `dim_assessment_administrations`, with the
     round label and window dates. Every DIBELS administration has a `test_type`
     of `Benchmark` or `Progress Monitoring`.
-  - The enrollment-scoped expectation bridge lists who was expected to sit each
-    PM measure standard in each round, with a flag per method (Internal,
-    Aimline), and carries the PM goal key.
+  - The enrollment-scoped expectation bridge holds expectations at the test
+    level or below it. PM rows list who was expected to sit each measure
+    standard in each round, with a flag per method (Internal, Aimline), and
+    carry the PM goal key.
   - PM group goals are rows in `dim_assessment_goals`.
   - The scores fact holds PM probe rows, measure-code verdict rows and round
     rows.
 - Non-goals:
   - Cube members and views for the PM tiles. Cristina builds them on these marts
     (#6461). This spec ships only the Cube changes that keep existing members
-    working after the keys and labels below change.
+    working after the keys, joins and labels below change.
+  - Standard-level expectations or goals for any family other than PM.
   - Trajectory categories. The workbook dropped Trajectory on 2026-09-28.
   - Changing any met, status or category rule. Those are T&L's, and the
     intermediate already holds them.
   - Moving PM rows to the resolver's section rule follow-up (see _For Claude_ on
     #6625).
 - Anti-goals (a failure even if it builds):
-  - A DIBELS Benchmark count or goal measure in Cube returns a different number
-    than today, for the current or prior year, other than the relabelled
-    response type the design names.
+  - A DDI, state or DIBELS Benchmark count or goal measure in Cube returns a
+    different number than today on a slice that includes `overall` rows, for the
+    current or prior year.
   - A PM probe lands twice because both methods scored it.
   - A switched-off sheet row (`assessment_include` not blank) reaches a mart.
 
@@ -57,60 +65,78 @@ built. PM data goes into the marts that already exist. The decisions recorded on
 - AY2025 Miami has fewer Internal rows than Aimline rows. Not a defect: in K, 4
   and 5 the Aimline sheet lists 3 measure standards per round and the Internal
   sheet 2.
+- Of the goal sheets feeding `dim_assessment_goals`, only the PM goals sheet
+  sets a goal below the test (per measure standard). The others are set per test
+  code, subject and grade, module type, or Benchmark window.
 - `dim_assessment_administrations` holds 1 DIBELS administration per region and
   Benchmark window, all with a null `test_type`. `dim_assessment_goals` holds
   DIBELS Benchmark rows only, with the students-needed counts.
 - The scores fact holds DIBELS Benchmark Composite rows as `overall` and 8
   measure standards as `group`.
+- The DDI goal measures in Cube (`_max_grade_goal_differentiated` and its
+  siblings) filter on `is_mastery` and internal assessments, not on
+  `response_type`. So standard-level DDI score rows reach the test's goal today.
 
 ## Design
+
+### Expectation grain: the level the expectation is set at
+
+`bridge_assessment_expectations_enrollment_scoped` moves to 1 row per student,
+section, administration and `response_type_code`:
+
+- `response_type_code` null: the expectation covers the whole test. Every
+  existing row, for every family.
+- `response_type_code` set: the expectation covers 1 part of the test. PM
+  measure standards today.
+
+`assessment_expectation_key` gains `response_type_code` as an input, so every
+bridge key rehashes. The student-scoped bridge is unchanged: it has no PM rows.
+
+**A score row reaches the expectation at its own level** (data model owner,
+2026-12-11). Cube's join from scores to expectations adds `response_type_code`,
+matching null to null. An `overall` row reaches the test-level expectation; a PM
+probe reaches its measure standard's expectation. A score row whose level has no
+expectation row reaches nothing: a DDI `standard` row no longer reaches the
+test's goal, because a goal set for the test is not a goal for 1 standard.
+Slices that include `overall` rows return the same goal as today; a slice
+filtered to `standard` rows only shows no goal.
 
 ### Administrations
 
 PM administrations come from `int_assessments__dibels_pm_expected`, filtered to
-live sheet rows. 2 kinds, both `assessment_type = 'dibels'` and
-`test_type = 'Progress Monitoring'`:
-
-- A **round administration**: 1 per region, academic year and round.
-  `module_code = 'Composite'`, `administration_period` = the round label (for
-  example `BOY->MOY R2`), window dates from the round.
-- A **measure administration**: 1 per region, academic year, round and measure
-  standard. `module_code` = the measure standard.
-
-Both are needed because expectations, goals and probes are set per measure
-standard, while round results and measure-code verdicts span several measure
-standards. Each score row and each expectation row then points at 1
-administration, and the bridges stay at 1 row per student, section and
-administration (#6730). See _Decisions to confirm_, item 1.
+live sheet rows: 1 per region, academic year and round, with
+`assessment_type = 'dibels'`, `module_code = 'Composite'`,
+`test_type = 'Progress Monitoring'`, `administration_period` = the round label
+(for example `BOY->MOY R2`), and the round's window dates.
 
 Existing DIBELS Benchmark administrations get `test_type = 'Benchmark'`.
 `test_type` is an input to `assessment_key` and `assessment_administration_key`,
 so every DIBELS Benchmark key is rehashed (see _Breaking changes_).
 
-`dim_assessments` gains the PM assessments: 1 for the round (`Composite`) and 1
-per measure standard, each with `test_type = 'Progress Monitoring'`.
+`dim_assessments` gains 1 PM assessment (`Composite`,
+`test_type = 'Progress Monitoring'`).
 
 ### Expectations
 
-`int_assessments__expected_tests_union` gains a `dibels_pm` branch over
+`int_assessments__expected_tests_union` carries `response_type_code` (null on
+every existing branch) and gains a `dibels_pm` branch over
 `int_assessments__dibels_pm_expected`:
 
-- 1 row per student, measure administration, with `is_internal_expected` and
-  `is_aimline_expected` flags. A measure standard both methods expect is 1 row
-  with both flags true.
-- 1 row per student and round administration, with the same 2 flags, true when
-  the method expected any measure standard that round. Cube counts round
-  participation from these rows.
+- 1 row per student, round and measure standard (`response_type_code` = the
+  measure standard), with `is_internal_expected` and `is_aimline_expected`
+  flags. A measure standard both methods expect is 1 row with both flags true.
+- 1 row per student and round (`response_type_code` null), with the same 2
+  flags, true when the method expected any measure standard that round. Cube
+  counts round participation from these rows, and round score rows reach them.
 - Sections come from `int_assessments__resolved_section_enrollments`, as every
   family does today.
 - Only live sheet rows: `assessment_include` and `pm_goal_include` blank. The
-  flag has to reach the expected rows first (_Decisions to confirm_, item 2).
+  flag has to reach the expected rows first (_Decisions to confirm_, item 1).
   This is a filter on the sheet's switch, not on a year: today it leaves out all
   of AY2024, and AY2024 comes in on the next build if T&L switches it on.
 
-`bridge_assessment_expectations_enrollment_scoped` gains the 2 method flags.
-They are null on other families' rows. PM rows have no place on the
-student-scoped bridge, which holds rows without a section.
+The enrollment-scoped bridge gains `response_type_code` and the 2 method flags.
+The flags are null on other families' rows.
 
 ### Goals
 
@@ -119,38 +145,37 @@ student-scoped bridge, which holds rows without a section.
 region values repeated, as #6711 does: 1 row per school, academic year, grade,
 round and measure standard.
 
-- A measure axis: `response_type_code`, the measure standard. It joins to the
-  score rows' column of the same name. Null on every other family's rows.
-- The goal values, as columns (names are proposals; see item 4):
+- A measure axis: `response_type_code`, the measure standard. Null on every
+  other family's rows.
+- The goal values, as columns (names are proposals; see item 3):
   `starting_score_goal` (Starting Words), `round_growth_goal`,
   `cumulative_growth_goal` (Cumulative Growth Words, the bar a probe is held
   to), `benchmark_goal` and `benchmark_goal_padded`.
-- `assessment_administration_key` points at the measure administration.
+- `assessment_administration_key` points at the round administration.
 - `assessment_goal_key` gains `response_type_code` as an input. That rehashes
   every goal key (see _Breaking changes_).
 
-On the bridge, a measure expectation row carries the PM goal key for its own
-round's goal when the Internal method expects it (_Decisions to confirm_, item
-3). The Aimline method has no group goal: each student's aimline is a
-per-student target on the score row. Round expectation rows carry no goal key.
+On the bridge, a measure-standard expectation row carries the PM goal key for
+its own round's goal when the Internal method expects it (_Decisions to
+confirm_, item 2). The Aimline method has no group goal: each student's aimline
+is a per-student target on the score row. Round expectation rows carry no goal
+key.
 
 ### Scores
 
 `int_assessments__benchmark_scores` gains a PM branch, or a sibling model feeds
-the fact (left to the builder). 3 response types, the same for Benchmark and PM:
+the fact (left to the builder). Every PM score row sits on the round
+administration. 3 response types, the same for Benchmark and PM:
 
 | `response_type` | PM row                                    | Benchmark row          |
 | --------------- | ----------------------------------------- | ---------------------- |
 | `overall`       | 1 per student and round                   | Composite (unchanged)  |
-| `group`         | 1 per student, round and measure code     | not built (see item 5) |
+| `group`         | 1 per student, round and measure code     | not built (see item 4) |
 | `standard`      | 1 per probe: student, round, measure std. | each measure standard  |
 
 Benchmark measure standards move from `group` to `standard`, as decided on
 #6625. `response_type_code` holds the measure code on `group` rows and the
-measure standard on `standard` rows.
-
-PM `standard` rows sit on the measure administration; `group` and `overall` rows
-sit on the round administration. A probe lands once, whatever the number of
+measure standard on `standard` rows. A probe lands once, whatever the number of
 methods that scored it. Columns:
 
 - `is_mastery`: the Internal verdict. On `standard` rows, the score is at or
@@ -177,6 +202,10 @@ the rules behind them.
 Each ships with its Cube update in the same PR (`marts/CLAUDE.md`, _Spec
 authoring context_):
 
+- Every `assessment_expectation_key` on the enrollment-scoped bridge rehashes
+  (`response_type_code` added), and Cube's join from scores to expectations
+  gains `response_type_code`. Standard-level score rows of every family stop
+  reaching the test's expectation and goal.
 - DIBELS Benchmark `assessment_key` and `assessment_administration_key` rehash
   (`test_type` added). Consumers: the scores fact, both bridges, the goals
   dimension and every Cube join on them.
@@ -188,13 +217,14 @@ authoring context_):
 
 ## Delivery: 3 PRs
 
-1. **Benchmark relabel.** `test_type` on DIBELS administrations and assessments,
-   and Benchmark measure standards moved to `standard`. No PM rows. Breaking,
-   with its Cube update. Proves the Benchmark anti-goal before PM rows land.
-2. **PM administrations, expectations and goals.** Both administration kinds,
-   the PM assessments, the `dibels_pm` union branch and bridge flags, the PM
-   goal rows and the goal key widening. Breaking for goal keys, with its Cube
-   update.
+1. **Expectation grain and Benchmark relabel.** `response_type_code` on the
+   union and the enrollment-scoped bridge (null everywhere), the Cube join
+   change, `test_type` on DIBELS administrations and assessments, and Benchmark
+   measure standards moved to `standard`. No PM rows. Breaking, with its Cube
+   update. Proves the anti-goals before PM rows land.
+2. **PM administrations, expectations and goals.** PM round administrations and
+   the PM assessment, the `dibels_pm` union branch and bridge flags, the PM goal
+   rows and the goal key widening. Breaking for goal keys, with its Cube update.
 3. **PM scores.** The 3 PM response types and the new score columns.
 
 Each says `Refs #6625`. This branch is linked to #6625, so the PR that merges
@@ -203,22 +233,17 @@ from this one.
 
 ## Decisions to confirm (data model owner)
 
-1. **Administration grain.** Proposed: round administrations plus measure
-   administrations, as above. The alternative, round administrations only, puts
-   several measure-standard expectation rows on 1 administration and breaks the
-   bridge's 1-row-per-test grain from #6730: a score would reach every measure
-   standard's expectation and each goal measure would double-count.
-2. **How `assessment_include` reaches the expected rows.** Proposed: add it to
+1. **How `assessment_include` reaches the expected rows.** Proposed: add it to
    `int_google_sheets__dibels_pm_expectations`, so each consumer filters on it
    as every other DIBELS consumer does. Alternative: join the expected rows to
    the Expected Assessments sheet's flag in the union branch.
-3. **Which goal a PM expectation carries.** Proposed: its own round's goal. A
+2. **Which goal a PM expectation carries.** Proposed: its own round's goal. A
    Benchmark window carries the goal its next window is measured against; a PM
    round's goal is set for that round.
-4. **Goal value column names.** Proposed above; the sheet's names (Starting
+3. **Goal value column names.** Proposed above; the sheet's names (Starting
    Words, Cumulative Growth Words) are reading-specific, so the mart names say
    score.
-5. **Benchmark `group` rows.** Proposed: none. The decision on #6625 adds
+4. **Benchmark `group` rows.** Proposed: none. The decision on #6625 adds
    measure-code rows for PM, where a verdict exists at that grain. Benchmark has
    no measure-code verdict to store.
 
@@ -234,8 +259,10 @@ from this one.
 - dbt: uniqueness tests on each changed model; `unique` on each mart's key; FK
   population of the new administration and goal keys (`marts/CLAUDE.md`, _Verify
   FK population_).
-- PR 1: every DIBELS Benchmark Cube measure returns the same numbers before and
-  after, for the current and prior year.
+- PR 1: every DDI, state and DIBELS Benchmark Cube count and goal measure
+  returns the same numbers before and after on slices that include `overall`
+  rows, for the current and prior year. List every member whose `standard`-only
+  slice loses its goal, and check no dashboard sheet reads one.
 - PR 2: PM expectation rows per region, year, round and method match
   `int_assessments__dibels_pm_expected`'s live rows; no AY2024 row while the
   sheet keeps it off.
