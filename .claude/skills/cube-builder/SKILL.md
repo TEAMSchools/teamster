@@ -396,6 +396,45 @@ Asana and GitHub MCPs and needs no token.
 When step 1 lists a closed work issue whose task is not complete, the sweep also
 runs _Close-out_.
 
+## Midway check
+
+Run it when the analyst asks where a dashboard stands, and before each wave
+starts. Work outside the hub changes what a wave compares: another builder's PR
+on the same fact, an issue that never refs the hub, a decision that moved a
+field to another issue. The check finds those before validation does.
+
+1. Run _Sweep_ step 1.
+2. List what the dashboard reads: each Cube view its validation files name (or
+   the hub's sheet map names), the cubes in each view's `join_path`s, the
+   `kipptaf_marts` table each cube reads, and every dbt model up to 3 levels
+   upstream of those marts (`depends_on` in
+   `src/dbt/kipptaf/target/prod/manifest.json`).
+3. Open PRs, whoever opened them: list them with
+   `mcp__github__list_pull_requests`, then
+   `git diff --name-only $(git merge-base origin/main origin/<head>) origin/<head>`
+   for each, after `git fetch origin`. Report each PR that changes a file from
+   step 2, split into: changes a view, cube or the marts the dashboard reads;
+   changes a model upstream of them. A change to a model's properties YAML alone
+   (a materialization, a test) is missed by the file list; name the PRs the
+   sweep already knows of that do this.
+4. Open issues not in the sweep: search open issues for each mart, each view,
+   and the dashboard's domain words (`mcp__github__search_issues`, or
+   `gh api -X GET search/issues` with `in:title,body`). Keep the ones whose work
+   changes a field a wave sheet shows.
+5. Today's Cube: what `origin/main`'s `src/cube` has for each field the sheet
+   map marks as built or waiting, read from the model files (a member on `main`
+   may not be deployed yet; _Close-out_ step 2 says how to tell).
+6. Report, per wave sheet group: what is built on `main`; what is in flight (PR,
+   who); what waits with an issue (who, and what blocks it); and what is needed
+   with no issue or PR. Then name the drift: the hub's plan or a wave's
+   `Blocked by` lines naming a closed issue, missing a blocking issue, or
+   disagreeing with a decision recorded since; a validation file the wave names
+   that sits on an unmerged branch or under another name.
+
+Draft the hub and wave edits the report implies, and make them after the analyst
+approves. A sheet group with a needed field that has no issue or PR is not ready
+for its wave; take it to the analyst before the wave runs.
+
 ## Close-out
 
 1. Run `members` through the runner against production Cube, never a local one:
@@ -432,11 +471,11 @@ runs _Close-out_.
 
 ## Finish
 
-1. Run the sheets through the `cube-validation` runbook, `validate` included:
-   wave 1 (or, with no waves, every sheet) before any build, and each wave 2
-   group as _Close-out_ reports its blockers closed (`cube-validation` runbook
-   step 9 says which issue closes when); the owner answers with the
-   `cube-validation-answers` skill.
+1. Run _Midway check_ before each wave. Then run the sheets through the
+   `cube-validation` runbook, `validate` included: wave 1 (or, with no waves,
+   every sheet) before any build, and each wave 2 group as _Close-out_ reports
+   its blockers closed (`cube-validation` runbook step 9 says which issue closes
+   when); the owner answers with the `cube-validation-answers` skill.
 2. When the validate issue closes, with the analyst's approval, record the
    validation result on the dashboard's task in the Asana project "Data Marts +
    Semantic Layer".

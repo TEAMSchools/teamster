@@ -9,7 +9,8 @@ guide covers the validator in depth.
 
 **Jump to:** [The process at a glance](#the-process-at-a-glance) ·
 [2 checks](#2-checks-build-check-and-validation) · [Kickoff](#kickoff) ·
-[Plan](#plan) · [Build](#build) · [Validate a wave](#validate-a-wave) ·
+[Plan](#plan) · [Build](#build) · [Midway check](#midway-check) ·
+[Validate a wave](#validate-a-wave) ·
 [Verdicts and the Asana sync](#verdicts-and-the-asana-sync) ·
 [What you will see in GitHub](#what-you-will-see-in-github) ·
 [What you will see in Asana](#what-you-will-see-in-asana) ·
@@ -290,6 +291,30 @@ What you run: the sync, when rows were created or moved.
 
 When the sweep finds a closed work issue whose task is not complete, it also
 runs [close-out](#close-out-and-finish).
+
+## Midway check
+
+Ask Claude "where does `<dashboard>` stand?" at any point in the build. Claude
+also runs it before each wave starts. It finds work that changes what a wave
+will compare but never refs the hub: another builder's PR on the same fact, an
+issue filed from another project, or a decision that moved a field to another
+issue.
+
+Claude checks 4 things:
+
+- the sweep's issues and PRs;
+- every open PR, whoever opened it, that changes a view, cube or mart the
+  dashboard reads, or a dbt model up to 3 levels upstream of those marts;
+- open issues that name those marts or views, or the dashboard's subject;
+- which fields are on `main` in Cube today.
+
+It reports, for each wave sheet group: what is built, what is in flight and who
+has it, what waits on an issue, and what is needed with no issue or PR. It also
+names where the hub's plan or a wave's blockers no longer match what happened.
+
+What you approve: the edits to the hub and wave issues that the report implies.
+A sheet group with a needed field that has no issue or PR waits for your call
+before its wave runs.
 
 ## Validate a wave
 
