@@ -6,10 +6,10 @@ views:
       Progress Monitoring round and measure the student was expected in. On a
       Benchmark row, tested means a Composite score, round incomplete means some
       measure scores but no Composite, and not tested means no score. On a
-      Progress Monitoring row, tested means a score for the measure, or for any
-      measure on the round row. A student with no ELA section in a window is not
-      here. Contains direct student identifiers; see access_policy for PII
-      gating.
+      Progress Monitoring measure row, tested means a score for the measure; on
+      a round row, it means every expected measure was sat. A student with no
+      ELA section in a window is not here. Contains direct student identifiers;
+      see access_policy for PII gating.
 
     cubes:
       - join_path: student_assessment_expectations

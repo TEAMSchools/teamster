@@ -360,6 +360,7 @@ with
             is_next_benchmark_met,
             is_two_rounds_below_aimline,
             aimline_round_category,
+            is_round_complete,
             illuminate_subject_area,
         from {{ ref("int_assessments__benchmark_scores") }}
         where score_source = 'dibels_pm'
@@ -456,6 +457,7 @@ select
     cast(null as bool) as is_next_benchmark_met,
     cast(null as bool) as is_two_rounds_below_aimline,
     cast(null as string) as aimline_round_category,
+    cast(null as bool) as is_round_complete,
 
     sr.resolution_type as enrollment_resolution,
 from internal_assessments as ia
@@ -555,6 +557,7 @@ select
     cast(null as bool) as is_next_benchmark_met,
     cast(null as bool) as is_two_rounds_below_aimline,
     cast(null as string) as aimline_round_category,
+    cast(null as bool) as is_round_complete,
 
     sr.resolution_type as enrollment_resolution,
 from state_union as su
@@ -658,6 +661,7 @@ select
     cast(null as bool) as is_next_benchmark_met,
     cast(null as bool) as is_two_rounds_below_aimline,
     cast(null as string) as aimline_round_category,
+    cast(null as bool) as is_round_complete,
 
     sr.resolution_type as enrollment_resolution,
 from vendor_all as va
@@ -759,6 +763,7 @@ select
     pm.is_next_benchmark_met,
     pm.is_two_rounds_below_aimline,
     pm.aimline_round_category,
+    pm.is_round_complete,
 
     sr.resolution_type as enrollment_resolution,
 from dibels_pm_scores as pm

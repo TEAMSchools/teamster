@@ -747,6 +747,16 @@ done | sort -k2 -n
 A reader with neither is not automatically a bug -- check what else scopes it --
 but it is always worth reading.
 
+**A round's criteria must agree across its measure rows.** Both methods judge a
+round with the `pm_goal_criteria` on each measure's sheet row (AND, or null for
+OR). When the rows of one round disagree, `int_assessments__dibels_pm_expected`
+sets `met_pm_round_criteria` to null for the whole round, under that method, so
+the round reads not met everywhere instead of met on some rows. The singular
+tests `stg_google_sheets__dibels_pm_goals__round_criteria_disagree` and
+`stg_google_sheets__dibels__expected_assessments_by_levels__round_criteria_disagree`
+warn with the rounds to fix on the sheet. Do not resolve the clash in the model
+(for example "AND wins"): which criteria applies is T&L's call.
+
 ## The Benchmark branch reads one intermediate
 
 The dashboard model's Benchmark rows read

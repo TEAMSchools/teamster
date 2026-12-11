@@ -38,6 +38,7 @@ with
             missed_aimline_consecutive,
             goal,
             aimline_round_category,
+            completed_test_round,
             rn_measure_name_code,
             rn_round,
         from {{ ref("int_assessments__dibels_pm_expected") }}
@@ -120,6 +121,7 @@ with
             cast(null as bool) as is_next_benchmark_met,
             cast(null as bool) as is_two_rounds_below_aimline,
             cast(null as string) as aimline_round_category,
+            cast(null as bool) as is_round_complete,
         from {{ ref("int_assessments__iready_diagnostic_results") }}
 
         union all
@@ -169,6 +171,7 @@ with
             cast(null as bool) as is_next_benchmark_met,
             cast(null as bool) as is_two_rounds_below_aimline,
             cast(null as string) as aimline_round_category,
+            cast(null as bool) as is_round_complete,
         from {{ ref("stg_renlearn__star") }}
 
         union all
@@ -227,6 +230,7 @@ with
             cast(null as bool) as is_next_benchmark_met,
             cast(null as bool) as is_two_rounds_below_aimline,
             cast(null as string) as aimline_round_category,
+            cast(null as bool) as is_round_complete,
         from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark'
 
@@ -277,6 +281,7 @@ with
             a.missed_aimline_consecutive = 1 as is_two_rounds_below_aimline,
 
             cast(null as string) as aimline_round_category,
+            cast(null as bool) as is_round_complete,
         from dibels_pm_probes as p
         left join
             dibels_pm_sat as i
@@ -342,6 +347,7 @@ with
             cast(null as bool) as is_next_benchmark_met,
             cast(null as bool) as is_two_rounds_below_aimline,
             cast(null as string) as aimline_round_category,
+            cast(null as bool) as is_round_complete,
         from dibels_pm_codes as p
         left join
             dibels_pm_sat as i
@@ -408,6 +414,12 @@ with
             cast(null as bool) as is_two_rounds_below_aimline,
 
             a.aimline_round_category,
+
+            -- both methods agree on completion wherever both cover the round; a
+            -- round sat with no expected measure is not complete
+            coalesce(
+                i.completed_test_round, a.completed_test_round, false
+            ) as is_round_complete,
         from dibels_pm_rounds as p
         left join
             dibels_pm_sat as i
@@ -460,6 +472,7 @@ select
     u.is_next_benchmark_met,
     u.is_two_rounds_below_aimline,
     u.aimline_round_category,
+    u.is_round_complete,
 
     coalesce(x.illuminate_subject_area, u.raw_subject) as illuminate_subject_area,
 from unioned as u

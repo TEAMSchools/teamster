@@ -973,6 +973,7 @@ columns:
 | `is_next_benchmark_met`       | `standard` | The score meets the next benchmark (aimline method)             |
 | `is_two_rounds_below_aimline` | `standard` | Below the aimline this round and in the previous expected round |
 | `aimline_round_category`      | `overall`  | T&L's reporting bucket for the round                            |
+| `is_round_complete`           | `overall`  | The student sat every measure the round expected                |
 
 `is_two_rounds_below_aimline` sits on `standard` rows because it is judged per
 measure standard. The data model owner decided this on 2026-12-11.
@@ -988,9 +989,17 @@ view's guidance says so, and the proficiency rollup carries `test_type`. No view
 filter keeps PM rows out; the data model owner decided this on 2026-12-11.
 
 On `student_assessment_expectations_view`, a PM round row reads Tested when the
-student sat any measure of the round, and a PM measure row reads Tested when the
-student has a score for that measure. A PM measure row is never Round
-Incomplete.
+student sat every measure the round expected (`is_round_complete`), and Round
+Incomplete when they sat some. A PM measure row reads Tested when the student
+has a score for that measure, and is never Round Incomplete. This matches the
+dashboard's Fully Tested.
+
+A round's verdict reads the AND or OR criteria on each measure's sheet row. When
+the rows of one round disagree, the round gets no verdict under that method,
+rather than one that depends on which measure's row is read. A warn test on each
+sheet lists those rounds for T&L to correct: on the PM Goals sheet (internal)
+and the expected assessments by levels sheet (aimline). AY2025 had a few; AY2026
+has none.
 
 ### Progress monitoring goes into the same marts
 

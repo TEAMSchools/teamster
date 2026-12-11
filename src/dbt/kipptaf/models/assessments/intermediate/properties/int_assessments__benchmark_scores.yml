@@ -215,6 +215,11 @@ models:
         description: >-
           T&L's reporting bucket for the round under the Aimline method. DIBELS
           progress monitoring overall rows only.
+      - name: is_round_complete
+        data_type: boolean
+        description: >-
+          Whether the student sat every measure the round expected. DIBELS
+          progress monitoring overall rows only; null elsewhere.
       - name: illuminate_subject_area
         data_type: string
         description: >-
@@ -299,6 +304,7 @@ unit_tests:
               cast(null as int64) as missed_aimline_consecutive,
               cast(null as float64) as goal,
               cast(null as string) as aimline_round_category,
+              cast(null as bool) as completed_test_round,
               cast(null as int64) as rn_measure_name_code,
               cast(null as int64) as rn_round,
           from unnest([1])
@@ -418,6 +424,7 @@ unit_tests:
               cast(null as int64) as missed_aimline_consecutive,
               cast(null as float64) as goal,
               cast(null as string) as aimline_round_category,
+              cast(null as bool) as completed_test_round,
               cast(null as int64) as rn_measure_name_code,
               cast(null as int64) as rn_round,
           from unnest([1])
@@ -533,6 +540,7 @@ unit_tests:
               cast(null as int64) as missed_aimline_consecutive,
               cast(null as float64) as goal,
               cast(null as string) as aimline_round_category,
+              cast(null as bool) as completed_test_round,
               1 as rn_measure_name_code,
               1 as rn_round,
           union all
@@ -552,6 +560,7 @@ unit_tests:
               1 as missed_aimline_consecutive,
               50.0 as goal,
               'Below Aimline' as aimline_round_category,
+              cast(null as bool) as completed_test_round,
               1 as rn_measure_name_code,
               1 as rn_round,
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
@@ -657,6 +666,7 @@ unit_tests:
               cast(null as int64) as missed_aimline_consecutive,
               cast(null as float64) as goal,
               cast(null as string) as aimline_round_category,
+              cast(null as bool) as completed_test_round,
               1 as rn_measure_name_code,
               1 as rn_round,
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
@@ -712,7 +722,8 @@ unit_tests:
   - name: int_assessments__benchmark_scores__dibels_pm_group_and_overall_from_sat_row
     description: >-
       The measure-code and round rows read the verdict from the rank-1 expected
-      row, the sat one, and ignore the unsat standard of the same code.
+      row, the sat one, and ignore the unsat standard of the same code. The
+      round row carries whether the round was complete; it was not.
     model: int_assessments__benchmark_scores
     given:
       - input: ref('int_assessments__iready_diagnostic_results')
@@ -762,6 +773,7 @@ unit_tests:
               cast(null as int64) as missed_aimline_consecutive,
               cast(null as float64) as goal,
               cast(null as string) as aimline_round_category,
+              false as completed_test_round,
               1 as rn_measure_name_code,
               1 as rn_round,
           union all
@@ -781,6 +793,7 @@ unit_tests:
               cast(null as int64) as missed_aimline_consecutive,
               cast(null as float64) as goal,
               cast(null as string) as aimline_round_category,
+              false as completed_test_round,
               2 as rn_measure_name_code,
               2 as rn_round,
       - input: ref('stg_google_sheets__assessments__vendor_subject_crosswalk')
@@ -802,6 +815,7 @@ unit_tests:
           is_next_benchmark_met: null
           is_two_rounds_below_aimline: null
           aimline_round_category: null
+          is_round_complete: null
         - score_source: dibels_pm
           test_type: Progress Monitoring
           module_code: Composite
@@ -817,6 +831,7 @@ unit_tests:
           is_next_benchmark_met: null
           is_two_rounds_below_aimline: null
           aimline_round_category: null
+          is_round_complete: null
         - score_source: dibels_pm
           test_type: Progress Monitoring
           module_code: Composite
@@ -832,3 +847,4 @@ unit_tests:
           is_next_benchmark_met: null
           is_two_rounds_below_aimline: null
           aimline_round_category: null
+          is_round_complete: false

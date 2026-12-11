@@ -637,6 +637,19 @@ cubes:
         meta:
           contains_pii: false
 
+      - name: _count_complete_overall_rows
+        description: >-
+          Overall score rows for a complete sitting: every overall row except a
+          DIBELS progress monitoring round the student did not finish.
+        type: count
+        public: false
+        filters:
+          - sql: >-
+              {CUBE}.response_type = 'overall' AND {CUBE}.is_round_complete IS
+              NOT FALSE
+        meta:
+          contains_pii: false
+
       # Exact count_distinct: non-additive, so proficiency_rollup cannot serve
       # it and every query using it reads the fact. Fast enough at standard
       # grain that it needs no timeout caveat.

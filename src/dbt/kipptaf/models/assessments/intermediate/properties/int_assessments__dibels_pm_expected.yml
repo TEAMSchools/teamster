@@ -804,3 +804,67 @@ unit_tests:
         - expected_measure_standard: Maze
           rn_measure_name_code: 1
           rn_round: 3
+
+  - name: int_assessments__dibels_pm_expected__mixed_round_criteria_no_verdict
+    description: >-
+      A round whose sheet rows disagree on the criteria gets no round verdict,
+      rather than one that depends on the row. 1003 finished the round, met ORF
+      and missed Maze; the ORF rows say AND and the Maze row says OR, which
+      would read not met on the ORF rows and met on the Maze row.
+    model: int_assessments__dibels_pm_expected
+    given:
+      - *given_pm_goals
+      - *given_expected_assessments
+      - *given_pm_expectations
+      - *given_course_enrollments
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - { <<: *enrollment, student_number: 1003 }
+      - input: ref("int_assessments__dibels_benchmark_student_summary")
+        rows:
+          - { <<: *summary, student_number: 1003 }
+      - input: ref("int_google_sheets__dibels__expected_assessments_by_levels")
+        rows:
+          - *expected
+          - <<: *expected
+            expected_measure_standard: Reading Accuracy (ORF-Accu)
+            benchmark_goal: 95
+          - <<: *expected
+            expected_measure_standard: Maze
+            benchmark_goal: 10
+            pm_goal_criteria: null
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows:
+          - <<: *score
+            student_number: 1003
+            measure_standard_score: 75
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1003
+            measure_standard: Reading Accuracy (ORF-Accu)
+            measure_standard_score: 96
+            met_measure_standard_goal: 1
+          - <<: *score
+            student_number: 1003
+            measure_standard: Maze
+            measure_name_code: Comprehension
+            measure_standard_score: 5
+            met_measure_standard_goal: 0
+      - input: ref("int_students__dibels_participation_roster")
+        rows:
+          - <<: *roster
+            student_number: 1003
+            completed_test_round: true
+            completed_test_round_int: 1
+            round_test_status: Fully Tested
+    expect:
+      rows:
+        - expected_measure_standard: Reading Fluency (ORF)
+          met_pm_round_criteria: null
+          met_pm_round_overall_criteria: 0
+        - expected_measure_standard: Reading Accuracy (ORF-Accu)
+          met_pm_round_criteria: null
+          met_pm_round_overall_criteria: 0
+        - expected_measure_standard: Maze
+          met_pm_round_criteria: null
+          met_pm_round_overall_criteria: 0

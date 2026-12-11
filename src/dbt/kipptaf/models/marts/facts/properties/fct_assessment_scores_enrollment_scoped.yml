@@ -447,6 +447,15 @@ models:
           meta:
             contains_pii: true
 
+      - name: is_round_complete
+        data_type: boolean
+        description: >-
+          Whether the student sat every measure the round expected. DIBELS
+          progress monitoring overall rows only; null elsewhere.
+        config:
+          meta:
+            contains_pii: true
+
 unit_tests:
   - name: fct_assessment_scores_enrollment_scoped__dibels_pm_row
     description: >-
@@ -508,6 +517,7 @@ unit_tests:
               false as is_next_benchmark_met,
               true as is_two_rounds_below_aimline,
               cast(null as string) as aimline_round_category,
+              false as is_round_complete,
               'DIBELS' as illuminate_subject_area,
       - input: ref("int_assessments__resolved_section_enrollments")
         rows:
@@ -531,3 +541,4 @@ unit_tests:
           is_next_benchmark_met: false
           is_two_rounds_below_aimline: true
           aimline_round_category: null
+          is_round_complete: false
