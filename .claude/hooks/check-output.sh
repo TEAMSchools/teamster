@@ -208,9 +208,10 @@ done
 # base64 of {"last_seen_key": {<dimension>: <key>, ...}}, 130+ chars for two
 # dimensions. Blank a whole run only when all of it decodes to exactly that shape
 # with short string values; the decode pass above already sent the decoded keys
-# through the named patterns.
-while read -r run; do
-	[[ -n ${run} ]] || continue
+# through the named patterns. base64 -d prints what it decoded before a bad
+# char, so only a run in the standard alphabet with trailing padding qualifies.
+[[ ${combined} == *last_seen_key* ]] && while read -r run; do
+	[[ ${run} =~ ^[A-Za-z0-9+/]+={0,2}$ ]] || continue
 	# trunk-ignore(shellcheck/SC2312): a failed decode or parse means "not a cursor"
 	printf '%s' "${run}" | base64 -d 2>/dev/null | jq -e 'type == "object" and keys == ["last_seen_key"] and (.last_seen_key | type == "object" and all(.[]; type == "string" and length <= 64))' >/dev/null 2>&1 &&
 		entropy_input=${entropy_input//"${run}"/}

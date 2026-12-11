@@ -98,13 +98,20 @@ check_output "120 lowercase-only run is not a blob" clean "$(printf 'g%.0s' {1..
 check_output "120 uppercase-only run is not a blob" clean "$(printf 'G%.0s' {1..120})"
 # The Dagster cursor and partition-path exemptions (test_fp_corpus.sh) are
 # shape-bound: base64 JSON that is not exactly a cursor, a cursor with an extra
-# key or an over-long value, and an over-long partition key still trip.
+# key or an over-long value, a cursor glued to a blob, and an over-long partition
+# key still trip.
 not_cursor=$(printf '{"last_seen": {"grade_level_subject": "Grade3FASTELAReading", "school_year_term": "SY27/PM2"}}' | base64 -w0)
 check_output "base64 JSON without last_seen_key is not a cursor" deny "{\"cursor\": \"${not_cursor}\"}"
 extra_key=$(printf '{"last_seen_key": {"grade_level_subject": "Grade3FASTELAReading", "school_year_term": "SY27/PM2"}, "x": "1"}' | base64 -w0)
 check_output "cursor JSON with an extra key" deny "{\"cursor\": \"${extra_key}\"}"
 long_val=$(printf '{"last_seen_key": {"d": "%s"}}' "$(printf 'gG%.0s' {1..40})" | base64 -w0)
 check_output "cursor JSON with an 80-char key value" deny "{\"cursor\": \"${long_val}\"}"
+# base64 -d prints what it decoded before a non-alphabet char, so a valid cursor
+# glued to a blob with - _ or a mid-run = must not pass as a cursor.
+cursor=$(printf '{"last_seen_key": {"grade_level_subject": "Grade3FASTELAReading", "school_year_term": "SY27/PM2"}}' | base64 -w0)
+for sep in - _ =; do
+	check_output "cursor glued to a blob with '${sep}'" deny "{\"cursor\": \"${cursor}${sep}${str_120}\"}"
+done
 check_output "partition path with a 120-char key" deny \
 	"dagster/kippmiami/fldoe/fast/_dagster_partition_grade_level_subject=${str_120}/data"
 
