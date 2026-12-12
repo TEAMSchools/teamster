@@ -107,6 +107,8 @@ select
 
     cw2.scale_low as scale_for_proficiency,
 
+    cw3.scale_low as prev_pm3_sublevel_scale_low,
+
     if(
         cw2.scale_low - py.prev_pm3_scale <= 0, null, cw2.scale_low - py.prev_pm3_scale
     ) as scale_points_to_proficiency_pm3,

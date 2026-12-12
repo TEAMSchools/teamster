@@ -120,11 +120,12 @@ models:
         {{ [ {'project': 'teamster-332318', 'dataset': 'kipptaf_amplify'},
         {'project': 'teamster-332318', 'dataset': 'kipptaf_collegeboard'},
         {'project': 'teamster-332318', 'dataset': 'kipptaf_extracts'},
-        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'},
-        {'project': 'teamster-332318', 'dataset': 'kipptaf_kippadb'},
-        {'project': 'teamster-332318', 'dataset': 'kipptaf_renlearn'},
-        {'project': 'teamster-332318', 'dataset': 'kipptaf_students'}, ] if
-        target.name == 'prod' else [] }}
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_fldoe'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_google_sheets'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_kippadb'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_renlearn'}, {'project':
+        'teamster-332318', 'dataset': 'kipptaf_students'}, ] if target.name ==
+        'prod' else [] }}
     branchingminds:
       +schema: branchingminds
       staging:
@@ -193,7 +194,8 @@ models:
           'dataset': 'kipptaf_extracts'}, {'project': 'teamster-332318',
           'dataset': 'kipptaf_finalsite'}, {'project': 'teamster-332318',
           'dataset': 'kipptaf_finance'}, {'project': 'teamster-332318',
-          'dataset': 'kipptaf_focus'}, {'project': 'teamster-332318', 'dataset':
+          'dataset': 'kipptaf_fldoe'}, {'project': 'teamster-332318', 'dataset':
+          'kipptaf_focus'}, {'project': 'teamster-332318', 'dataset':
           'kipptaf_google_appsheet'}, {'project': 'teamster-332318', 'dataset':
           'kipptaf_google_forms'}, {'project': 'teamster-332318', 'dataset':
           'kipptaf_google_sheets'}, {'project': 'teamster-332318', 'dataset':
@@ -236,7 +238,8 @@ models:
     fldoe:
       +schema: fldoe
       +grant_access_to: >-
-        {{ [ {'project': 'teamster-332318', 'dataset': 'kippmiami_fldoe'}, ] if
+        {{ [ {'project': 'teamster-332318', 'dataset': 'kippmiami_fldoe'},
+        {'project': 'teamster-332318', 'dataset': 'kipptaf_google_sheets'}, ] if
         target.name == 'prod' else [] }}
     focus:
       +schema: focus
