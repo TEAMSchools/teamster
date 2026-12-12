@@ -109,6 +109,12 @@ models:
         description:
           Lowest scale score of sublevel 6, the first proficient sublevel, at
           the student's current grade.
+      - name: prev_pm3_sublevel_scale_low
+        data_type: int64
+        description:
+          Lowest scale score of prev_pm3_sublevel_number at the student's
+          current grade, from the i-Ready crosswalk sheet. Null when the sheet
+          has no scale for that grade, as for grade 9 math.
       - name: scale_points_to_growth_pm3
         data_type: int64
         description:
