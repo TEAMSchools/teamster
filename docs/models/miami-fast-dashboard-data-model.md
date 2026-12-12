@@ -85,9 +85,13 @@ took both would get 2 Math PM3 rows, and the uniqueness test would fail.
 ## The default window: `is_latest_window`
 
 `is_latest_window` is true on the latest window that has any FAST score this
-year, worked out separately for ELA and Math. Before PM3 scores exist it points
-at PM2, so the workbook's default window is never an empty one. It moves to PM3
-on its own once the first PM3 score loads.
+year, worked out separately for ELA and Math. Before any score loads it is true
+on PM1, so the workbook's default window always shows the roster.
+
+It moves on its own as soon as any Miami student has a score in a later window.
+The first PM3 score flips the default to PM3 for every grade, including grades
+whose PM3 scores have not loaded yet. Until they load, those grades show as
+untested in the default view.
 
 ## Learning gains
 
@@ -121,8 +125,10 @@ The floors come from `prev_pm3_sublevel_scale_low` in
 `int_assessments__fast_previous_year`: the lowest scale score of last spring's
 sublevel, at the student's current grade.
 
-Do not use `fast_scale_points_to_growth` for this: it measures the distance to
-the next sublevel from this window's score, not from last spring.
+The old workbook's `fast_scale_points_to_growth` (`points_to_growth` in
+`int_fldoe__all_assessments`) is not the same measure, and this model drops it.
+It measures the distance to the next sublevel from this window's score, not from
+last spring.
 
 ## FTE flags
 
@@ -130,10 +136,10 @@ the next sublevel from this window's score, not from last spring.
 student was on the county FTE survey file for Survey 2, Survey 3, or both. They
 come from `int_fldoe__fte_pivot` through `int_students__student_enrollments`.
 
-The FTE file has no 2026-27 rows, so all 3 flags are false for every student
-this year. The workbook's FTE filter defaults to All for that reason: set to
-true, it hides every student. A new source for the survey fields is tracked in
-the TEAMster Asana task
+The flags are false for every student until the FTE file has rows for the
+current year. The workbook's FTE filter defaults to All for that reason: set to
+true before then, it hides every student. A new source for the survey fields is
+tracked in the TEAMster Asana task
 [Miami FTE survey fields are blank for 2026-27](https://app.asana.com/1/913513768672/project/1205971774138578/task/1221439330239081).
 The column change waits on it.
 
@@ -162,3 +168,10 @@ None of these changes the model's shape; each could change a definition.
 3. ESOL: LY only, or LY plus LF (exited and still monitored)?
 4. Should students with no bucket show as their own group instead of Bucket 4?
 5. Is "close to a gain" within 6 points the right line?
+6. Should the default window move to PM3 at the first PM3 score, or only once
+   every grade's PM3 scores have loaded?
+7. Grade 8 Math: most students do not take FAST Math. Should Algebra 1 scores
+   count for them?
+8. Grade 9 at Miami Tech has no FAST scores this year in either subject, though
+   FAST ELA runs through grade 10. Are the scores missing from the file, or
+   should these students be left off the dashboard?

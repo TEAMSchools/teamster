@@ -176,7 +176,10 @@ select
     is_fldoe_growth,
     rn_test_fast,
 
-    if(administration_window = latest_window, true, false) as is_latest_window,
+    -- PM1 until the first FAST score of the year loads
+    if(
+        administration_window = coalesce(latest_window, 'PM1'), true, false
+    ) as is_latest_window,
 
     -- sublevels 6, 7 and 8 are Levels 3, 4 and 5
     case

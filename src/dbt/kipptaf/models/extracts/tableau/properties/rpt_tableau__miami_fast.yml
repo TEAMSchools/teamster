@@ -92,8 +92,9 @@ models:
       - name: is_esol
         data_type: boolean
         description: >-
-          True when the student is coded LY (receiving ESOL services) in Focus.
-          Null when Focus has no ESOL code for the student.
+          True when the student is coded LY (receiving ESOL services) in Focus,
+          false for LF, LA, LZ, TZ and ZZ. Null when the code is missing or is
+          any other value.
         config:
           meta:
             contains_pii: true
@@ -195,7 +196,9 @@ models:
             contains_pii: true
       - name: is_proficient
         data_type: int64
-        description: 1 when the score is Level 3 or above, 0 when below.
+        description: >-
+          1 when the score is Level 3 or above, 0 when below. Null when the
+          student has no FAST score in the window.
         config:
           meta:
             contains_pii: true
@@ -235,7 +238,9 @@ models:
         data_type: int64
         description: >-
           Lowest scale score of the sublevel above last spring's, at the
-          student's current grade.
+          student's current grade. Null when last spring's score was Level 5,
+          which has no sublevel above it, and when the current grade has no FAST
+          test in the subject, such as grade 9 Math.
         config:
           meta:
             contains_pii: true
@@ -270,7 +275,10 @@ models:
             contains_pii: true
       - name: is_prev_pm3_proficient
         data_type: boolean
-        description: True when last spring's PM3 score was Level 3 or above.
+        description: >-
+          True when last spring's PM3 score was Level 3 or above. False when it
+          was below Level 3 and when the student has no PM3 score from last
+          spring.
         config:
           meta:
             contains_pii: true
@@ -278,7 +286,8 @@ models:
         data_type: boolean
         description: >-
           True when fldoe_dynamic_percentile_rank is below .255, the lowest 25
-          percent of last spring's PM3 scores.
+          percent of last spring's PM3 scores. False when the student has no PM3
+          score from last spring.
         config:
           meta:
             contains_pii: true
@@ -304,7 +313,10 @@ models:
         data_type: boolean
         description: >-
           True for the latest window with any FAST score this year in the
-          subject, across all Miami students. The workbook's default window.
+          subject, across all Miami students, and for PM1 before any score
+          loads. The workbook's default window. The first score in a window
+          moves it, so it can point at PM3 while other grades still wait for
+          theirs.
       - name: points_to_learning_gain
         data_type: int64
         description: >-
@@ -707,5 +719,80 @@ unit_tests:
             administration_window: PM3,
             is_fldoe_growth: null,
             points_to_learning_gain: null,
+            is_latest_window: false,
+          }
+  - name: rpt_tableau__miami_fast__latest_window_defaults_to_pm1
+    description: >-
+      Before any FAST score loads for the year, the default window is PM1, so
+      the workbook's default filter still shows the roster.
+    model: rpt_tableau__miami_fast
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref('int_extracts__student_enrollments_subjects')
+        rows:
+          - {
+              student_number: 1,
+              academic_year: 2026,
+              fleid: FL001,
+              region: Miami,
+              is_enrolled_y1: true,
+              rn_year: 1,
+              grade_level: 5,
+              discipline: ELA,
+              fast_subject: English Language Arts,
+              _dbt_source_project: kippmiami,
+            }
+      - input: ref('int_students__course_enrollments')
+        rows: []
+      - input: ref('int_fldoe__all_assessments')
+        rows: []
+      - input: ref('int_assessments__fast_previous_year')
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as student_number,
+            cast(null as int64) as academic_year,
+            cast(null as string) as assessment_subject,
+            cast(null as string) as _dbt_source_project,
+            cast(null as int64) as prev_pm3_scale,
+            cast(null as int64) as prev_pm3_level_int,
+            cast(null as string) as prev_pm3_sublevel_name,
+            cast(null as int64) as prev_pm3_sublevel_number,
+            cast(null as int64) as scale_for_growth,
+            cast(null as int64) as prev_pm3_sublevel_scale_low,
+            cast(null as float64) as fldoe_dynamic_percentile_rank
+          limit 0
+      - input: ref('int_fldoe__fast_standard_performance_unpivot')
+        format: sql
+        rows: |
+          select
+            cast(null as string) as student_id,
+            cast(null as int64) as academic_year,
+            cast(null as string) as assessment_subject,
+            cast(null as string) as _dbt_source_project,
+            cast(null as string) as administration_window,
+            cast(null as string) as `standard`,
+            cast(null as string) as performance
+          limit 0
+    expect:
+      rows:
+        - {
+            student_number: 1,
+            discipline: ELA,
+            administration_window: PM1,
+            is_latest_window: true,
+          }
+        - {
+            student_number: 1,
+            discipline: ELA,
+            administration_window: PM2,
+            is_latest_window: false,
+          }
+        - {
+            student_number: 1,
+            discipline: ELA,
+            administration_window: PM3,
             is_latest_window: false,
           }
