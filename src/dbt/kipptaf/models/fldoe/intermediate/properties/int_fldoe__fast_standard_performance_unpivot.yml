@@ -1,0 +1,51 @@
+models:
+  - name: int_fldoe__fast_standard_performance_unpivot
+    description: >-
+      One row per student, academic year, FAST progress monitoring window, and
+      reporting category, with how the student performed in that category.
+      Passthrough over the kippmiami model of the same name, which unpivots the
+      reporting-category columns of the FAST score file. Reporting categories
+      differ by subject and, in math, by grade.
+    config:
+      meta:
+        contains_pii: true
+    columns:
+      - name: _dbt_source_relation
+        data_type: string
+        description: District relation the row was read from.
+      - name: _dbt_source_project
+        data_type: string
+        description: District code location derived from _dbt_source_relation.
+      - name: student_id
+        data_type: string
+        description: >-
+          Florida Education Identifier (FLEID) of the student, as the FAST score
+          file reports it.
+      - name: academic_year
+        data_type: int64
+        description:
+          Academic year of the administration, named by its fall year.
+      - name: administration_window
+        data_type: string
+        description: FAST progress monitoring window — PM1, PM2, or PM3.
+      - name: assessment_grade
+        data_type: int64
+        description: Grade level of the FAST test the student took.
+      - name: assessment_subject
+        data_type: string
+        description: FAST subject — English Language Arts or Mathematics.
+      - name: standard
+        data_type: string
+        description: >-
+          Reporting category code in snake case, such as
+          reading_prose_and_poetry or number_sense_and_additive_reasoning.
+      - name: performance
+        data_type: string
+        description: >-
+          The student's performance in the reporting category — Below the
+          Standard, At/Near the Standard, or Above the Standard.
+      - name: performance_int
+        data_type: int64
+        description: >-
+          Performance as a number — 1 for Below the Standard, 2 for At/Near the
+          Standard, 3 for Above the Standard.
