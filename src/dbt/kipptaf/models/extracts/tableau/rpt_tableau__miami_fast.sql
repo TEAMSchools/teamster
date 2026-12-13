@@ -19,6 +19,7 @@ with
             co.is_fldoe_fte_all as is_enrolled_fte,
             co.discipline,
             co.fast_subject as fsa_subject,
+            co.is_current_academic_year,
 
             administration_window,
 
@@ -53,10 +54,6 @@ with
 
             -- first year in the KIPP network
             if(co.year_in_network = 1, true, false) as is_new_to_kipp,
-
-            if(
-                co.academic_year = {{ var("current_academic_year") }}, true, false
-            ) as is_current_academic_year,
 
             -- Level 3 is proficient
             if(p.prev_pm3_level_int >= 3, true, false) as is_prev_pm3_proficient,
