@@ -19,6 +19,7 @@ with
             co.is_fldoe_fte_all as is_enrolled_fte,
             co.discipline,
             co.fast_subject as fsa_subject,
+            co.is_current_academic_year,
 
             administration_window,
 
@@ -50,6 +51,9 @@ with
             fs.performance as category_performance,
 
             if(co.spedlep = 'SPED', true, false) as is_ese,
+
+            -- first year at KIPP Miami
+            if(co.year_in_network = 1, true, false) as is_new_to_kipp,
 
             -- Level 3 is proficient
             if(p.prev_pm3_level_int >= 3, true, false) as is_prev_pm3_proficient,
@@ -123,7 +127,8 @@ with
             co.region = 'Miami'
             and co.is_enrolled_y1
             and co.rn_year = 1
-            and co.academic_year = {{ var("current_academic_year") }}
+            -- this year and last, for the year-over-year comparison
+            and co.academic_year >= {{ var("current_academic_year") - 1 }}
             -- FAST starts at grade 3
             and co.grade_level >= 3
     )
@@ -171,6 +176,8 @@ select
     reporting_category,
     category_performance,
     is_ese,
+    is_new_to_kipp,
+    is_current_academic_year,
     is_prev_pm3_proficient,
     is_low_25,
     is_fldoe_growth,
