@@ -52,7 +52,7 @@ with
 
             if(co.spedlep = 'SPED', true, false) as is_ese,
 
-            -- first year in the KIPP network
+            -- first year at KIPP Miami
             if(co.year_in_network = 1, true, false) as is_new_to_kipp,
 
             -- Level 3 is proficient

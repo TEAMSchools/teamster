@@ -279,8 +279,10 @@ models:
       - name: is_new_to_kipp
         data_type: boolean
         description: >-
-          True when the academic year is the student's first year in the KIPP
-          network (year_in_network = 1); false for a returning student.
+          True when the academic year is the student's first year at KIPP Miami
+          (year_in_network = 1); false for a returning student. Years are
+          counted from Miami's own enrollment records, so a student who came
+          from another KTAF region counts as new in their first Miami year.
         config:
           meta:
             contains_pii: true
@@ -741,7 +743,7 @@ unit_tests:
   - name: rpt_tableau__miami_fast__current_and_prior_year
     description: >-
       This year and last year are kept and the year before is dropped, a student
-      is new to KIPP only in their first year in the network, and only this
+      is new to KIPP only in their first year at KIPP Miami, and only this
       year's rows are flagged as the current academic year.
     model: rpt_tableau__miami_fast
     overrides:

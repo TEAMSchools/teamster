@@ -45,21 +45,21 @@ i-Ready crosswalk Google Sheet (`stg_google_sheets__iready__crosswalk`).
 
 ## Terms
 
-| term               | meaning                                                                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| FAST               | Florida Assessment of Student Thinking, the state's ELA and Math progress-monitoring test.                              |
-| PM1, PM2, PM3      | The 3 FAST windows: fall, winter, spring. PM3 is the state's end-of-year score.                                         |
-| Level              | FAST achievement level, 1 to 5. Level 3 and up is proficient.                                                           |
-| Sublevel           | A finer cut from the crosswalk sheet, 1 to 8. Sublevels 1 to 5 sit in Levels 1 and 2; 6, 7 and 8 are Levels 3, 4 and 5. |
-| Prior PM3          | The student's PM3 score from last spring, in the same subject.                                                          |
-| Learning gain      | FLDOE's growth measure from last spring's PM3 to this window's score. See _Learning gains_.                             |
-| Lowest 25%         | `is_low_25`: last spring's percentile rank under .255.                                                                  |
-| Bucket             | `bucket`, Bucket 1 to 4, from the network's bucket assignments. Bucket 4 also holds students with no bucket.            |
-| ESE / ESOL         | `is_ese` is true for students coded SPED in Focus. `is_esol` is true for students coded LY, and null with no ESOL code. |
-| New to KIPP        | `is_new_to_kipp`: the row's year is the student's first year in the KIPP network (`year_in_network = 1`).               |
-| Current year       | `is_current_academic_year`: true on this year's rows, false on last year's.                                             |
-| Reporting category | A FAST reporting category: a group of standards FLDOE reports on. Math categories differ by grade.                      |
-| `rn_test_fast`     | 1 on one row per student, subject and window. Every student count in the workbook filters on it.                        |
+| term               | meaning                                                                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FAST               | Florida Assessment of Student Thinking, the state's ELA and Math progress-monitoring test.                                                                                                              |
+| PM1, PM2, PM3      | The 3 FAST windows: fall, winter, spring. PM3 is the state's end-of-year score.                                                                                                                         |
+| Level              | FAST achievement level, 1 to 5. Level 3 and up is proficient.                                                                                                                                           |
+| Sublevel           | A finer cut from the crosswalk sheet, 1 to 8. Sublevels 1 to 5 sit in Levels 1 and 2; 6, 7 and 8 are Levels 3, 4 and 5.                                                                                 |
+| Prior PM3          | The student's PM3 score from last spring, in the same subject.                                                                                                                                          |
+| Learning gain      | FLDOE's growth measure from last spring's PM3 to this window's score. See _Learning gains_.                                                                                                             |
+| Lowest 25%         | `is_low_25`: last spring's percentile rank under .255.                                                                                                                                                  |
+| Bucket             | `bucket`, Bucket 1 to 4, from the network's bucket assignments. Bucket 4 also holds students with no bucket.                                                                                            |
+| ESE / ESOL         | `is_ese` is true for students coded SPED in Focus. `is_esol` is true for students coded LY, and null with no ESOL code.                                                                                 |
+| New to KIPP        | `is_new_to_kipp`: the row's year is the student's first year at KIPP Miami (`year_in_network = 1`). Years count from Miami's own records, so a student who came from another KTAF region counts as new. |
+| Current year       | `is_current_academic_year`: true on this year's rows, false on last year's.                                                                                                                             |
+| Reporting category | A FAST reporting category: a group of standards FLDOE reports on. Math categories differ by grade.                                                                                                      |
+| `rn_test_fast`     | 1 on one row per student, subject and window. Every student count in the workbook filters on it.                                                                                                        |
 
 ## Grain and population
 
