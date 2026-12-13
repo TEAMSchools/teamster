@@ -3,9 +3,10 @@
 ## What is it?
 
 The KIPP Miami FAST dashboard shows this year's Florida FAST progress-monitoring
-results for Miami students in grade 3 and up. School leaders and teachers use it
-to see who is proficient, who has earned a learning gain since last spring, and
-which students sit just short of either.
+results for Miami students in grade 3 and up, with last year's results for
+comparison. School leaders and teachers use it to see who is proficient, who has
+earned a learning gain since last spring, and which students sit just short of
+either.
 
 The Tableau workbook has 2 dashboards:
 
@@ -34,8 +35,8 @@ int_fldoe__fast_standard_performance_unpivot ─┘  reporting categories
 | model                                          | gives the dashboard                                                                                                     |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `int_extracts__student_enrollments_subjects`   | The roster: 1 row per student and subject, with school, grade, ESE, ESOL, bucket and the FTE flags. Drives every row.   |
-| `int_students__course_enrollments`             | The student's ELA or Math teacher, course and section this year (`rn_core_subject_year = 1`).                           |
-| `int_fldoe__all_assessments`                   | This year's FAST scores per window: scale score, level, sublevel, proficiency, points to Level 3.                       |
+| `int_students__course_enrollments`             | The student's ELA or Math teacher, course and section that year (`rn_core_subject_year = 1`).                           |
+| `int_fldoe__all_assessments`                   | The year's FAST scores per window: scale score, level, sublevel, proficiency, points to Level 3.                        |
 | `int_assessments__fast_previous_year`          | Last spring's PM3 score, level and sublevel, the scale needed for a gain, the lowest-25% rank, and the sublevel floor.  |
 | `int_fldoe__fast_standard_performance_unpivot` | 1 row per student, window and reporting category, with below, near or above the standard. A passthrough over kippmiami. |
 
@@ -55,26 +56,32 @@ i-Ready crosswalk Google Sheet (`stg_google_sheets__iready__crosswalk`).
 | Lowest 25%         | `is_low_25`: last spring's percentile rank under .255.                                                                  |
 | Bucket             | `bucket`, Bucket 1 to 4, from the network's bucket assignments. Bucket 4 also holds students with no bucket.            |
 | ESE / ESOL         | `is_ese` is true for students coded SPED in Focus. `is_esol` is true for students coded LY, and null with no ESOL code. |
+| New to KIPP        | `is_new_to_kipp`: the row's year is the student's first year in the KIPP network (`year_in_network = 1`).               |
+| Current year       | `is_current_academic_year`: true on this year's rows, false on last year's.                                             |
 | Reporting category | A FAST reporting category: a group of standards FLDOE reports on. Math categories differ by grade.                      |
 | `rn_test_fast`     | 1 on one row per student, subject and window. Every student count in the workbook filters on it.                        |
 
 ## Grain and population
 
-One row per student, subject, window and reporting category.
+One row per student, academic year, subject, window and reporting category.
 
-- The population is Miami students enrolled this academic year, in grade 3 and
-  up (FAST starts at grade 3), on their current enrollment (`rn_year = 1`).
+- The population is Miami students in grade 3 and up (FAST starts at grade 3),
+  on their enrollment for the year (`rn_year = 1`).
+- Two years are kept: the current academic year (`current_academic_year`) and
+  the one before it. Last year's rows let the workbook set a group, such as a
+  grade or school, beside the same group last year. That compares groups, not
+  the same students.
 - Each student gets PM1, PM2 and PM3 rows in each subject whether or not they
   tested. A tested window has 1 row per reporting category. An untested window
   has 1 row with a null category.
-- Only the current academic year (`current_academic_year`) is kept. Last year
-  appears only as each student's prior PM3 columns.
 - The uniqueness test covers `student_number`, `academic_year`, `discipline`,
   `administration_window` and `reporting_category`, at `error`.
 
 Because a tested student repeats once per category, a count of rows is not a
 count of students. Count distinct students where `rn_test_fast = 1`, and divide
-percents by students with a score in the selected window.
+percents by students with a score in the selected window. A count of this year
+alone also filters on `is_current_academic_year`; without it, a student enrolled
+both years counts twice.
 
 ## FAST scores only
 
@@ -84,9 +91,11 @@ took both would get 2 Math PM3 rows, and the uniqueness test would fail.
 
 ## The default window: `is_latest_window`
 
-`is_latest_window` is true on the latest window that has any FAST score this
-year, worked out separately for ELA and Math. Before any score loads it is true
-on PM1, so the workbook's default window always shows the roster.
+`is_latest_window` is true on the latest window that has any FAST score in the
+year, worked out separately for each year and for ELA and Math. Before any score
+loads it is true on PM1, so the workbook's default window always shows the
+roster. Last year's rows mark PM3, so a default window must be read from this
+year's rows only.
 
 It moves on its own as soon as any Miami student has a score in a later window.
 The first PM3 score flips the default to PM3 for every grade, including grades
