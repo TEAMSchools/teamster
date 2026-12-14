@@ -678,10 +678,6 @@ TWINS.update(
             ]
             for c in cols
         },
-        **{
-            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
-            for c in ["ela_bucket", "math_bucket", "student_enrollment_key"]
-        },
         ("student_assessment_administrations", "administration_period"): (
             "dim_assessment_administrations",
             "administration_period",
@@ -731,6 +727,8 @@ TWINS.update(
                 "is_tutoring",
                 "is_self_contained",
                 "is_out_of_district",
+                "ela_bucket",
+                "math_bucket",
             ]
         },
         ("homeroom_course_section", "homeroom_name"): (

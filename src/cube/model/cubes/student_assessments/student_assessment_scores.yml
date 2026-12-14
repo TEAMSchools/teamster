@@ -371,8 +371,8 @@ cubes:
           subject; null before 2025-26 and on grade 99 rows.
         sql: >-
           CASE {student_assessments.bucket_subject}
-            WHEN 'Reading' THEN {student_enrollment_status.ela_bucket}
-            WHEN 'Math' THEN {student_enrollment_status.math_bucket}
+            WHEN 'Reading' THEN {student_school_enrollments.ela_bucket}
+            WHEN 'Math' THEN {student_school_enrollments.math_bucket}
           END
         type: string
         public: true
@@ -1273,7 +1273,7 @@ cubes:
           - student_school_enrollments.grade_level
           # is_iep is the one independent addition (binary, so at most 2x rows);
           # it serves the IEP-vs-gen-ed disparity cut.
-          - student_enrollment_status.is_iep
+          - student_school_enrollments.is_iep
           # is_in_reporting_scope is the view's row-level filter, so every query
           # carries it and the rollup must too. It follows from the module and
           # assessment type already here, plus a rare out-of-district flag, so

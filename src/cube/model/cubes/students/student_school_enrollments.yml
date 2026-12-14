@@ -12,12 +12,6 @@ cubes:
         sql: "{locations.location_key} = {CUBE}.location_key"
         relationship: many_to_one
 
-      - name: student_enrollment_status
-        sql: >
-          {student_enrollment_status.student_enrollment_key} =
-          {CUBE}.student_enrollment_key
-        relationship: one_to_one
-
       # Homeroom teacher, via the student's current homeroom section. Joins
       # student_homeroom_section (a role alias of student_section_enrollments)
       # filtered to the current homeroom (is_current_homeroom => one section per
@@ -211,3 +205,123 @@ cubes:
             Null for every Miami student, not FALSE. A filter on FALSE leaves
             Miami out; say so when a question covers Miami, and do not read the
             missing Miami rows as students who are not self-contained.
+
+      - name: is_ell
+        description: >-
+          TRUE if the student was classified as an English Language Learner
+          during this enrollment stint. FALSE when no ELL span exists for the
+          stint. Newark, Camden, and Paterson draw from historical LEP
+          entry/exit dates; Miami uses a single current-state span.
+        sql: is_ell
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_iep
+        description: >-
+          TRUE if the student had an active Individualized Education Program
+          during this enrollment stint. Derived from the latest IEP span by
+          effective date.
+        sql: is_iep
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: iep_classification
+        description: >-
+          IEP placement classification for this enrollment stint (latest span).
+          Examples: Resource Center, In-Class Resource, Self-Contained. NULL
+          when no IEP span exists.
+        sql: iep_classification
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: special_education_code
+        description: >-
+          NJ state special education code (NJ regions only; NULL for Miami).
+        sql: special_education_code
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: special_education_name
+        description: >-
+          Human-readable label for the NJ special education code (NJ regions
+          only; NULL for Miami).
+        sql: special_education_name
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: special_education_placement
+        description: >-
+          NJ special education placement category (NJ regions only; NULL for
+          Miami).
+        sql: special_education_placement
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_meal_eligible
+        description: >-
+          TRUE if the student was eligible for free, reduced-price, or direct
+          certification meals during this enrollment stint.
+        sql: is_meal_eligible
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: meal_eligibility
+        description: >-
+          Meal eligibility category for this enrollment stint. Values: F (Free),
+          R (Reduced), FDC (Free Direct Certification), P (Paid), Unknown. NULL
+          when no meal span exists.
+        sql: meal_eligibility
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: ela_bucket
+        description: >-
+          The student's ELA bucket for this enrollment stint — the bucket of the
+          latest span in the stint, or Bucket 4 when the stint has none. Null
+          before 2025-26 and on grade 99 rows. Use it when the subject being
+          analyzed is ELA or reading; for assessments, pick ela_bucket or
+          math_bucket by the assessment's bucket_subject.
+        sql: ela_bucket
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            For assessment scores, slice by bucket on
+            student_assessment_scores_view instead; it picks this member or
+            math_bucket by each assessment's subject. A null before 2025-26 is
+            not an unbucketed student: the bucket model starts that year.
+
+      - name: math_bucket
+        description: >-
+          The student's math bucket for this enrollment stint — the bucket of
+          the latest span in the stint, or Bucket 4 when the stint has none.
+          Null before 2025-26 and on grade 99 rows. Use it when the subject
+          being analyzed is math; for assessments, pick ela_bucket or
+          math_bucket by the assessment's bucket_subject.
+        sql: math_bucket
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            For assessment scores, slice by bucket on
+            student_assessment_scores_view instead; it picks this member or
+            ela_bucket by each assessment's subject. A null before 2025-26 is
+            not an unbucketed student: the bucket model starts that year.

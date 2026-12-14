@@ -102,6 +102,16 @@ views:
           - last_enrolled_date
           - is_retained_year
           - is_504
+          - is_ell
+          - is_iep
+          - iep_classification
+          - special_education_code
+          - special_education_name
+          - special_education_placement
+          - is_meal_eligible
+          - meal_eligibility
+          - ela_bucket
+          - math_bucket
 
       - join_path: student_attendance_enrollment_periods.student_school_enrollments.students
         prefix: false
@@ -115,20 +125,6 @@ views:
           - race
           - enrollment_status
           - is_gifted
-
-      - join_path: student_attendance_enrollment_periods.student_school_enrollments.student_enrollment_status
-        prefix: false
-        includes:
-          - is_ell
-          - is_iep
-          - iep_classification
-          - special_education_code
-          - special_education_name
-          - special_education_placement
-          - is_meal_eligible
-          - meal_eligibility
-          - ela_bucket
-          - math_bucket
 
       - join_path: student_attendance_enrollment_periods.student_school_enrollments.student_homeroom_section.staff_homeroom_teacher
         prefix: true
