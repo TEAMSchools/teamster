@@ -49,6 +49,15 @@ models:
           enrollment that year, the school with the most potential GPA credit
           hours, ties broken by the higher school number. A label for the row,
           not a join key.
+      - name: cumulative_gpa_schoolid
+        data_type: int64
+        description:
+          The school whose cumulative GPA record applies to the row, and the key
+          to join cumulative GPA on. For a past year, the school the student's
+          stored GPA grades sit under, which can differ from schoolid. When they
+          sit under more than one school, the enrollment school if it is one of
+          them, otherwise the one with the most credit hours. For the current
+          year, schoolid.
       - name: yearid
         data_type: int64
         description:

@@ -142,6 +142,13 @@ with
 
             coalesce(cs.schoolid, sc.schoolid) as schoolid,
 
+            -- cumulative GPA keys on the school grades are stored under
+            if(
+                gr.yearid < {{ var("current_academic_year") - 1990 }},
+                coalesce(scc.schoolid, sc.schoolid),
+                coalesce(cs.schoolid, sc.schoolid)
+            ) as cumulative_gpa_schoolid,
+
             round(
                 safe_divide(weighted_gpa_points_term, total_credit_hours_term), 2
             ) as gpa_term,
@@ -163,11 +170,17 @@ with
             current_school as cs
             on gr.studentid = cs.studentid
             and gr.yearid = cs.yearid
+        left join
+            school_credits as scc
+            on gr.studentid = scc.studentid
+            and gr.yearid = scc.yearid
+            and cs.schoolid = scc.schoolid
     )
 
 select
     gc.studentid,
     gc.schoolid,
+    gc.cumulative_gpa_schoolid,
     gc.yearid,
     gc.academic_year,
     gc.storecode as term_name,

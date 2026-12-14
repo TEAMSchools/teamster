@@ -26,6 +26,14 @@ models:
       - name: schoolid
         data_type: int64
         description: PowerSchool school number.
+      - name: cumulative_gpa_schoolid
+        data_type: int64
+        description:
+          The school whose cumulative GPA record the row's cumulative measures
+          come from. For a past year, the school the student's stored GPA grades
+          sit under, which can differ from schoolid. When they sit under more
+          than one school, the enrollment school if it is one of them, otherwise
+          the one with the most credit hours.
       - name: yearid
         data_type: int64
         description:
@@ -94,15 +102,18 @@ models:
 unit_tests:
   - name: int_powerschool__gpa__joins_cumulative
     description:
-      One term row joins its student's single cumulative row, and a term row
-      with no cumulative match survives with null cumulative measures.
+      One term row joins its student's single cumulative row on
+      cumulative_gpa_schoolid, even when its schoolid label is another school,
+      and a term row with no cumulative match survives with null cumulative
+      measures.
     model: int_powerschool__gpa
     given:
       - input: ref('int_powerschool__gpa_term')
         format: sql
         rows: |
           select
-            1 as studentid, 100 as schoolid, 35 as yearid, 2025 as academic_year,
+            1 as studentid, 200 as schoolid, 100 as cumulative_gpa_schoolid,
+            35 as yearid, 2025 as academic_year,
             'Q1' as term_name, 'S1' as semester,
             3.5 as gpa_term, 3.4 as gpa_y1, 3.3 as gpa_y1_unweighted,
             3.45 as gpa_semester, 0 as n_failing_y1,
@@ -111,7 +122,7 @@ unit_tests:
             8400001 as students_student_number
           union all
           select
-            2, 100, 35, 2025, 'Q1', 'S1',
+            2, 100, 100, 35, 2025, 'Q1', 'S1',
             2.0, 2.0, 2.0, 2.0, 1, 5.0, 5.0, 70, 70, 8400002
       - input: ref('int_powerschool__gpa_cumulative')
         format: sql
@@ -126,7 +137,8 @@ unit_tests:
     expect:
       rows:
         - studentid: 1
-          schoolid: 100
+          schoolid: 200
+          cumulative_gpa_schoolid: 100
           yearid: 35
           academic_year: 2025
           term_name: Q1
@@ -148,6 +160,7 @@ unit_tests:
           potential_credits_cum: 22.0
         - studentid: 2
           schoolid: 100
+          cumulative_gpa_schoolid: 100
           yearid: 35
           academic_year: 2025
           term_name: Q1

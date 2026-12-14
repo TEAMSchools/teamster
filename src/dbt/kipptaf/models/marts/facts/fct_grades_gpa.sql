@@ -47,7 +47,7 @@ with
         left join
             {{ ref("int_students__gpa_cumulative") }} as c
             on t.student_number = c.student_number
-            and t.schoolid = c.schoolid
+            and t.cumulative_gpa_schoolid = c.schoolid
             and t._dbt_source_project = c._dbt_source_project
 
         union all
