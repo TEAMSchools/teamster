@@ -7,7 +7,7 @@ with
             academic_year,
             entrydate,
             last_enrolled_date,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }}
     ),
 
     -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
