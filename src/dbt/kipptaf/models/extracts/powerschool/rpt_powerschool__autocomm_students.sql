@@ -62,6 +62,9 @@ select
     se.advisor_lastfirst as home_room,
     se.student_email as u_studentsuserfields__studentemail,
     se._dbt_source_project as code_location,
+    se.street,
+    se.city,
+    se.zip,
 
     g.s_nj_stu_x__graduation_pathway_math,
     g.s_nj_stu_x__graduation_pathway_ela,

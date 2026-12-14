@@ -314,3 +314,37 @@ def test_a_slice_keeps_its_measure_fingerprint_outside_the_sql_fingerprints():
     assert saved["fingerprints"][cid] == before
     del saved["measures"]
     assert pipeline.Sides.from_json(saved).measures == {}
+
+
+def test_measure_and_cube_fingerprints_read_one_compiled_query(monkeypatch):
+    monkeypatch.setattr(pipeline, "refuse_unless_safe", lambda *a, **k: None)
+    monkeypatch.setattr(pipeline, "sheet_query", lambda *a, **k: "SELECT d")
+    monkeypatch.setattr(
+        pipeline, "checked_as_of", lambda sql, ts, wh: SimpleNamespace(sql=sql)
+    )
+    seen = []
+
+    class FakeCube:
+        def compiled(self, query):
+            seen.append(query)
+            return pipeline.Compiled(
+                "SELECT t.s `v__school`, sum(x) `v__m` FROM d.f t", [], []
+            )
+
+    cfg = SimpleNamespace(fact="d.f", also_facts=[], view="v")
+    comparison = Comparison(
+        id="c", measure="m", dims=[], rows=None, cuts=[{}, {"Region": "Miami"}]
+    )
+    build = SimpleNamespace(
+        start=datetime(2026, 1, 1, tzinfo=UTC), end=datetime(2026, 1, 2, tzinfo=UTC)
+    )
+
+    pipeline.expanded_fingerprints(
+        cfg, comparison, pipeline.Expand(cfg, FakeCube(), set(), None), build
+    )
+    pipeline.measure_fingerprint(
+        cfg, comparison, pipeline.Expand(cfg, FakeCube(), set(), None)
+    )
+
+    expected = pipeline.cell_query("v", comparison, {})
+    assert seen == [expected, expected]

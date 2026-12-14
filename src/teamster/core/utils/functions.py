@@ -1,6 +1,6 @@
 import csv
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from io import StringIO
 
@@ -84,15 +84,6 @@ def partition_key_to_vars(
 ) -> dict[str, str]:
     path = get_partition_key_path(partition_key=partition_key, path=[])
     return {"partition_path": "/".join(path)}
-
-
-def chunk(obj: list, size: int) -> Iterator[list]:
-    """https://stackoverflow.com/a/312464
-    Yield successive chunks from list object.
-    """
-
-    for i in range(0, len(obj), size):
-        yield obj[i : i + size]
 
 
 def dict_reader_to_records(

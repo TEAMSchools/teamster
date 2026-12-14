@@ -317,37 +317,47 @@ models:
             contains_pii: true
       - name: street
         data_type: string
-        description: Student's street address.
+        description:
+          Student's home street address, the same on every stint. For the New
+          Jersey regions it is int_students__students.street, which prefers a
+          complete Finalsite address over PowerSchool's. Null for Miami.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
+            source_system: Finalsite, PowerSchool
+            source_model: int_students__students
             source_column: street
             contains_pii: true
       - name: city
         data_type: string
-        description: City element of the students address.
+        description:
+          City of the student's home address, from the same source as street.
+          Null for Miami.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
+            source_system: Finalsite, PowerSchool
+            source_model: int_students__students
             source_column: city
             contains_pii: true
       - name: state
         data_type: string
-        description: State element of address.
+        description:
+          State of the student's home address. For the New Jersey regions it
+          comes from the same source as street; for Miami it comes from Focus.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
+            source_system: Finalsite, PowerSchool, Focus
+            source_model: int_students__students
             source_column: state
+            contains_pii: true
       - name: zip
         data_type: string
-        description: Students zip code.
+        description:
+          ZIP code of the student's home address, from the same source as
+          street. Null for Miami.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
+            source_system: Finalsite, PowerSchool
+            source_model: int_students__students
             source_column: zip
             contains_pii: true
       - name: home_phone
@@ -1030,6 +1040,30 @@ models:
           Projected graduation year from the Salesforce contact's actual or
           expected high school graduation date, using a July academic-year
           cutoff.
+      - name: is_graduation_iep_exempt_ela
+        data_type: boolean
+        description:
+          True when the student's IEP sets the Dynamic Learning Maps (DLM)
+          alternate assessment as the way to meet New Jersey's ELA graduation
+          assessment requirement. Current academic year only — the source keeps
+          no history, so past years are null. Null for Miami and for NJ students
+          with no NJ state extension record.
+        config:
+          meta:
+            contains_pii: true
+            source_column: stg_powerschool__s_nj_stu_x.is_graduation_iep_exempt_ela
+      - name: is_graduation_iep_exempt_math
+        data_type: boolean
+        description:
+          True when the student's IEP sets the Dynamic Learning Maps (DLM)
+          alternate assessment as the way to meet New Jersey's math graduation
+          assessment requirement. Current academic year only — the source keeps
+          no history, so past years are null. Null for Miami and for NJ students
+          with no NJ state extension record.
+        config:
+          meta:
+            contains_pii: true
+            source_column: stg_powerschool__s_nj_stu_x.is_graduation_iep_exempt_math
 
 unit_tests:
   - name: test_student_enrollments_literal_end
@@ -1163,6 +1197,8 @@ unit_tests:
             cast(null as string) as gifted_and_talented,
             cast(null as bool) as is_504,
             cast(null as int64) as homelessprimarynighttimeres,
+            cast(null as bool) as is_graduation_iep_exempt_ela,
+            cast(null as bool) as is_graduation_iep_exempt_math,
           from unnest([1])
           where false
       - input: ref('stg_powerschool__s_nj_ren_x')
@@ -1186,6 +1222,8 @@ unit_tests:
       - input: ref('int_students__program_enrollments')
         rows: []
       - input: ref('int_students__course_enrollments')
+        rows: []
+      - input: ref('int_students__students')
         rows: []
       - input: ref('int_students__calendar_day')
         rows:

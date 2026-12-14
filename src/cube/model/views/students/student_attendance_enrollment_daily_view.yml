@@ -124,6 +124,7 @@ views:
           - region_key
           - name: grade_band
             meta:
+              contains_pii: false
               ai_context: >-
                 A grade_band filter is a school filter. For a student's grade,
                 use grade_level.

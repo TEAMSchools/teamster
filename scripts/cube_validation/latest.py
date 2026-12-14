@@ -110,13 +110,28 @@ def add_formula_check(results: Path, comparison_id: str, check: dict) -> None:
         data["data"]["formula_check"] = check
     except FileNotFoundError:
         return
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         print(
             f"Latest result {path.name} skipped: it cannot be read, so its "
             "formula check is not kept."
         )
         return
     checkpoints.write_json(path, data)
+
+
+def set_measure(results: Path, comparison_id: str, value: str) -> bool:
+    """Write the comparison's measure fingerprint into its latest result in
+    `results` (`folder`), keeping all else. Returns whether it was written:
+    a missing result file, or one that cannot be read, is left as it is."""
+    path = _file(results, comparison_id)
+    try:
+        data = json.loads(path.read_text())
+        measures = data["data"].setdefault("measures", {})
+        measures[comparison_id] = value
+    except OSError, ValueError, KeyError, TypeError, AttributeError:
+        return False
+    checkpoints.write_json(path, data)
+    return True
 
 
 def drop_formula_check(results: Path, comparison_id: str) -> bool:
@@ -128,7 +143,7 @@ def drop_formula_check(results: Path, comparison_id: str) -> bool:
         data = json.loads(path.read_text())
         if data["data"].pop("formula_check", None) is None:
             return False
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except OSError, ValueError, KeyError, TypeError, AttributeError:
         return False
     checkpoints.write_json(path, data)
     return True
@@ -153,6 +168,6 @@ def read_all(results: Path, fact: str) -> dict[str, Latest]:
                 data=e["data"],
                 fact=e.get("fact", ""),
             )
-        except (OSError, ValueError, KeyError, TypeError):
+        except OSError, ValueError, KeyError, TypeError:
             print(f"Latest result {path.name} skipped: it cannot be read.")
     return {cid: r for cid, r in out.items() if r.fact == fact}

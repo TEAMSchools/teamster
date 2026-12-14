@@ -358,7 +358,7 @@ def _load_prctl():
         return None
     try:
         return ctypes.CDLL(None, use_errno=True).prctl
-    except (OSError, AttributeError):
+    except OSError, AttributeError:
         return None
 
 
@@ -487,7 +487,6 @@ def serve(
     settings = {
         "CUBEJS_DB_TYPE": "bigquery",
         "CUBEJS_DB_BQ_PROJECT_ID": BQ_PROJECT,
-        "NODE_ENV": "production",
         "CUBEJS_DEV_MODE": "false",
         "CUBEJS_REFRESH_WORKER": "false",
         # No Cube Store locally; production mode otherwise fails every /load.

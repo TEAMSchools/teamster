@@ -12,16 +12,16 @@ views:
       it differs by source; scale_score is null for Illuminate and Focus
       Assessments rows and percent_correct is null for every other source.
       response_type splits scores into overall, standard and group rows:
-      standard covers Illuminate and Focus Assessments, and group covers
-      Illuminate, i-Ready and DIBELS. There is no growth measure. The Date
-      members resolve for every source but read different dates: the
-      administration date for Illuminate, Focus Assessments and college, the
-      test date for state tests and vendor diagnostics, so a cross-source date
-      cut mixes the two. Filter assessment_date, not date_day, for a single date
-      or a date range: it reads only the matching months of the fact, while
-      date_day reads every month. Use academic_year_label for school-year
-      filters. Contains direct student identifiers; see access_policy for PII
-      gating.
+      standard covers Illuminate, Focus Assessments and DIBELS, and group covers
+      Illuminate, i-Ready and DIBELS Progress Monitoring. There is no growth
+      measure. The Date members resolve for every source but read different
+      dates: the administration date for Illuminate, Focus Assessments and
+      college, the test date for state tests and vendor diagnostics, so a
+      cross-source date cut mixes the two. Filter assessment_date, not date_day,
+      for a single date or a date range: it reads only the matching months of
+      the fact, while date_day reads every month. Use academic_year_label for
+      school-year filters. Contains direct student identifiers; see
+      access_policy for PII gating.
 
     cubes:
       - join_path: student_assessment_scores
@@ -108,7 +108,8 @@ views:
           - school_week_start_date
           - school_week_end_date
 
-      - join_path: student_assessment_scores.student_assessment_goals
+      - join_path: >-
+          student_assessment_scores.student_assessment_expectations.student_assessment_goals
         includes:
           - grade_goal
           - school_goal
@@ -117,6 +118,11 @@ views:
           - grade_band_goal
           - assessment_band_goal
           - quarterly_assessment_goal
+          - starting_score_goal
+          - round_growth_goal
+          - cumulative_growth_goal
+          - benchmark_goal
+          - benchmark_goal_padded
 
       - join_path: student_assessment_scores.student_section_enrollments.course_sections.courses
         includes:
@@ -126,6 +132,7 @@ views:
           - credit_type
           - name: is_foundations
             meta:
+              contains_pii: false
               ai_context: >-
                 The only intervention signal on this view; there is no program-
                 or MTSS-tracking dimension. Treat it as course enrollment, not a
@@ -151,6 +158,7 @@ views:
         includes:
           - name: full_name
             meta:
+              contains_pii: true
               ai_context: >-
                 Stored Last, First. Resolve a name against staff_directory
                 before filtering; a zero-row result is not proof the teacher has
@@ -218,6 +226,7 @@ views:
           - region_key
           - name: grade_band
             meta:
+              contains_pii: false
               ai_context: >-
                 A grade_band filter is a school filter. For a student's grade,
                 use grade_level.
@@ -232,6 +241,7 @@ views:
         includes:
           - name: full_name
             meta:
+              contains_pii: true
               ai_context: >-
                 Stored Last, First. Resolve a name against staff_directory
                 before filtering; a zero-row result is not proof the head of
@@ -275,7 +285,9 @@ views:
         say which you kept. A missing current-year state result is a release
         lag, not a defect. Query this view, not upstream i-Ready tables, which
         carry re-pull duplicates. A CCSS code's own grade can differ from
-        grade_level_tested; that is spiral review, not an error.
+        grade_level_tested; that is spiral review, not an error. DIBELS holds
+        Benchmark and Progress Monitoring rows, which measure different things;
+        filter or group DIBELS questions by test_type.
       folders:
         - name: Assessment
           members:
@@ -316,6 +328,11 @@ views:
             - grade_band_goal
             - assessment_band_goal
             - quarterly_assessment_goal
+            - starting_score_goal
+            - round_growth_goal
+            - cumulative_growth_goal
+            - benchmark_goal
+            - benchmark_goal_padded
             - grade_goal_differentiated
             - school_goal_differentiated
             - region_goal_differentiated

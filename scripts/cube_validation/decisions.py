@@ -128,7 +128,7 @@ def decisions_fingerprint(decisions: list[Decision]) -> str:
     """Hash a validation file's `decisions:` block as it was parsed.
 
     Comments and layout do not change it; any key or value does, except
-    `task`, which is filled in after the review issue posts. `all_groups` is
+    `task`, which is filled in once the approval subtask exists. `all_groups` is
     left out where false, so a file with no comparison decision hashes as it
     did before the key existed.
 

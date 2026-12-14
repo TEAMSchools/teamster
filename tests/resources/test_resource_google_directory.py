@@ -8,7 +8,7 @@ from googleapiclient.errors import HttpError
 
 from teamster.libraries.google.directory.resources import (
     GoogleDirectoryResource,
-    _retryable_execute,
+    _execute_batch_envelope,
     _TransientHttpError,
     members_for_created_users,
 )
@@ -55,80 +55,69 @@ def _make_batch_side_effect(responses_per_batch: list[list[tuple]]):
     return new_batch
 
 
-# ── _retryable_execute ────────────────────────────────────────────────────────
+# ── _execute_batch_envelope ───────────────────────────────────────────────────
 
 
-def test_retryable_execute_returns_response_on_success():
-    mock_request = MagicMock()
-    mock_request.execute.return_value = {"kind": "admin#directory#user"}
-    assert _retryable_execute(mock_request)() == {"kind": "admin#directory#user"}
+@pytest.fixture
+def no_envelope_wait(monkeypatch) -> MagicMock:
+    """Replace the envelope retry's sleep with a mock that records each wait."""
+    mock_sleep = MagicMock()
+    monkeypatch.setattr(_execute_batch_envelope.retry, "sleep", mock_sleep)
+    return mock_sleep
 
 
 @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
-def test_retryable_execute_wraps_transient_codes_as_TransientHttpError(status: int):
-    mock_request = MagicMock()
-    mock_request.execute.side_effect = _http_error(status)
+def test_batch_envelope_raises_TransientHttpError_after_exhausting_retries(
+    status: int, no_envelope_wait: MagicMock
+):
+    mock_batch = MagicMock()
+    mock_batch.execute.side_effect = _http_error(status)
     with pytest.raises(_TransientHttpError):
-        _retryable_execute(mock_request)()
+        _execute_batch_envelope(mock_batch)
+    assert mock_batch.execute.call_count == 7
 
 
-def test_retryable_execute_does_not_wrap_client_error():
-    mock_request = MagicMock()
-    mock_request.execute.side_effect = _http_error(404)
+def test_batch_envelope_does_not_retry_client_error(no_envelope_wait: MagicMock):
+    mock_batch = MagicMock()
+    mock_batch.execute.side_effect = _http_error(404)
     with pytest.raises(HttpError) as exc_info:
-        _retryable_execute(mock_request)()
+        _execute_batch_envelope(mock_batch)
     assert type(exc_info.value) is HttpError  # not a _TransientHttpError subclass
+    assert mock_batch.execute.call_count == 1
 
 
-# ── _list ─────────────────────────────────────────────────────────────────────
-
-
-def test_list_retries_on_503_mid_pagination():
-    resource, mock_api = _make_resource()
-    mock_execute = mock_api.users.return_value.list.return_value.execute
-    mock_execute.side_effect = [
-        {"users": [{"id": "u1"}], "nextPageToken": "token1"},
-        _http_error(503),
-        {"users": [{"id": "u2"}]},
-    ]
-
-    with patch("dagster._utils.backoff.time.sleep"):
-        data = resource._list("users", customer="C123")
-
-    assert data == [{"id": "u1"}, {"id": "u2"}]
-    assert mock_execute.call_count == 3
-
-
-def test_list_outlasts_a_sustained_429():
-    """A per-minute rateLimitExceeded needs a retry budget measured in tens of
-    seconds, not the dagster.backoff default of 1.5s across 5 attempts."""
-    resource, mock_api = _make_resource()
-    mock_execute = mock_api.users.return_value.list.return_value.execute
-    mock_execute.side_effect = [_http_error(429)] * 6 + [{"users": [{"id": "u1"}]}]
-
-    with patch("dagster._utils.backoff.time.sleep") as mock_sleep:
-        data = resource._list("users", customer="C123")
-
-    assert data == [{"id": "u1"}]
-    assert mock_execute.call_count == 7
-    assert sum(c.args[0] for c in mock_sleep.call_args_list) >= 60
-
-
-def test_batch_envelope_outlasts_a_sustained_429():
-    """The whole-batch ``execute()`` shares the 63s budget with ``_list``."""
+def test_batch_envelope_outlasts_a_sustained_429(no_envelope_wait: MagicMock):
+    """A per-minute rateLimitExceeded needs a retry budget of about 60s."""
     resource, mock_api = _make_resource()
     mock_batch = MagicMock()
     mock_batch.execute.side_effect = [_http_error(429)] * 6 + [None]
     mock_api.new_batch_http_request.return_value = mock_batch
 
-    with patch("dagster._utils.backoff.time.sleep") as mock_sleep:
-        failures = resource._execute_batch_with_retry(
-            [{"primaryEmail": "a@x.org"}], request_factory=MagicMock()
-        )
+    failures = resource._execute_batch_with_retry(
+        [{"primaryEmail": "a@x.org"}], request_factory=MagicMock()
+    )
 
     assert failures == []
     assert mock_batch.execute.call_count == 7
-    assert sum(c.args[0] for c in mock_sleep.call_args_list) >= 60
+    assert sum(c.args[0] for c in no_envelope_wait.call_args_list) >= 60
+
+
+# ── _list ─────────────────────────────────────────────────────────────────────
+
+
+def test_list_passes_num_retries_on_every_page():
+    """googleapiclient retries each page itself (5xx, 429) when given num_retries."""
+    resource, mock_api = _make_resource()
+    mock_execute = mock_api.users.return_value.list.return_value.execute
+    mock_execute.side_effect = [
+        {"users": [{"id": "u1"}], "nextPageToken": "token1"},
+        {"users": [{"id": "u2"}]},
+    ]
+
+    data = resource._list("users", customer="C123")
+
+    assert data == [{"id": "u1"}, {"id": "u2"}]
+    assert [c.kwargs for c in mock_execute.call_args_list] == [{"num_retries": 7}] * 2
 
 
 def test_list_returns_single_page():
@@ -271,9 +260,8 @@ def test_batch_insert_users_sleeps_between_batches_not_after_last():
 
 def test_batch_insert_users_retries_transient_subrequest_and_succeeds():
     # A transient 503 on an individual sub-request must be retried, not recorded
-    # as a permanent error. Regression: only the outer batch envelope was wrapped
-    # in backoff, but a sub-request failure is delivered to the callback and never
-    # raised out of execute(), so it was never retried.
+    # as a permanent error. A sub-request failure is delivered to the callback and
+    # never raised out of execute(), so the envelope retry alone never sees it.
     resource, mock_api = _make_resource()
     transient = _http_error(503, b"Backend Error")
     mock_api.new_batch_http_request.side_effect = _make_batch_side_effect(

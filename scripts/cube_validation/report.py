@@ -1,7 +1,7 @@
-"""Render a validation run as a local result and as a review issue.
+"""Render a validation run as a local result and as an owner-review comment.
 
 The local result stays on the analyst's machine and shows every value. The
-review issue goes to GitHub, which is permanent: it carries only the groups a
+owner-review comment goes to GitHub, which is permanent: it carries only the groups a
 domain owner must judge, masks every count under 10, and prints a group's
 value only for a reviewed reference column. A decision's `reason` is free text:
 the group's values and long digit runs are stripped, but a name is not caught,
@@ -20,6 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import (
+    ANSWER_CALLS,
+    CALL_LABELS,
     NOTE_PURPOSE,
     NOTE_WAITING,
     OFF_PURPOSE_HEADING,
@@ -37,7 +39,7 @@ MASK_BELOW = 10
 # Reviewed columns whose values name no person (reference data, tier 6 of
 # `.claude/rules/ferpa-pii.md`), under the names the Cube views expose them by:
 # a view that joins a cube unprefixed (`.claude/rules/cube-authoring.md`) uses
-# the bare name. The review issue shows no other column's values, and shows
+# the bare name. The owner-review comment shows no other column's values, and shows
 # these only for a group or cell of 10+ students. A course or section name can
 # single out a small group, so none is listed; a subject or module code names
 # what was taught or tested, never who.
@@ -218,7 +220,7 @@ def bounded(n: int) -> str:
 def shown_counts(total: int, parts: list[int], posted: bool) -> tuple[str, list[str]]:
     """A total and its parts as text: masked only where the text is posted.
 
-    Text bound for GitHub or a commit (the review issue, decision YAML, the
+    Text bound for GitHub or a commit (the owner-review comment, decision YAML, the
     run report the runbook posts) goes through `suppress`. The terminal and
     the local cache show exact counts.
     """
@@ -250,7 +252,7 @@ def _decision_line(d: Decision) -> str:
 
 
 def untasked(decisions) -> list[str]:
-    """Ids of domain-owner decisions whose task (the review issue) is unset."""
+    """Ids of domain-owner decisions whose task (the approval subtask) is unset."""
     return list(
         dict.fromkeys(
             d.id for d in decisions if d.call == "domain_owner" and not d.task
@@ -274,7 +276,11 @@ def gap_line(g: Gap) -> str:
 
 
 def _reconfirm_line(applied, d):
-    """A decision to approve again: why it re-opened, and the owner's answer it holds."""
+    """A decision to approve again: why it re-opened, and the owner's answer it holds.
+
+    A cause decision whose explanation moved is not listed here: its note
+    opens its item's evidence in `sort`.
+    """
     line = _decision_line(d)
     why = applied.reconfirm_why.get(d.id)
     if why:
@@ -461,8 +467,8 @@ def render_local(run: RunResult) -> str:
     if waiting:
         out += [
             "",
-            "Fill in `task` once the review issue posts: "
-            + ", ".join(f"`{i}`" for i in waiting),
+            "Fill in `task` with each question's approval subtask link once "
+            "the subtasks exist: " + ", ".join(f"`{i}`" for i in waiting),
         ]
 
     out += ["", "Fingerprints a new decision records (`fingerprints:`):"]
@@ -836,7 +842,7 @@ def _gap_part(view: str, gaps: list[Gap]) -> str:
 
 
 # Why a comparison's SQL cannot be built (`results.stale_comparisons`). The
-# error after it can quote SQL, so the review issue stops at these words.
+# error after it can quote SQL, so the owner-review comment stops at these words.
 SQL_BROKEN = "its SQL cannot be built today"
 
 
@@ -845,7 +851,7 @@ class Unsettled:
     """One open item not settled yet, as `ask-owner` lists it: still in the
     sort's `investigate` pile, or `explained` with no decision yet.
 
-    `item` is its sort id, which masks values as the issue does. `what` is
+    `item` is its sort id, which masks values as the comment does. `what` is
     a row group's bucket, else the item's kind. `rows` and `cells` are exact
     here and masked when listed. `lead` is the trace's first lead, masked
     (`evidence_posted`), or empty; `hidden` holds the values it must lose.
@@ -878,7 +884,7 @@ _SCOPE = re.compile(r"(?:^| / )([^\s:/][^\s:]*): ")
 
 
 def _posted_lead(lead: str, counts: bool = True) -> str:
-    """A trace lead as the issue shows it: each step's scope and, with
+    """A trace lead as the comment shows it: each step's scope and, with
     `counts`, the counts; never the step's SQL. The full lead stays in the
     local sort. Its `of M rows` is the item's row count, so a lead beside
     a count that is not posted exact must leave `counts` out; and one whose
@@ -897,7 +903,7 @@ def _posted_lead(lead: str, counts: bool = True) -> str:
 
 
 def _posted_why(why: str) -> str:
-    """Why a comparison waits, as the issue shows it: no SQL, no long digits."""
+    """Why a comparison waits, as the comment shows it: no SQL, no long digits."""
     at = why.find(SQL_BROKEN)
     if at != -1:
         why = why[: at + len(SQL_BROKEN)]
@@ -922,7 +928,7 @@ class _Bucket:
 
     @property
     def count(self) -> str:
-        """The issue's count of the bucket's items, saying no more than the
+        """The comment's count of the bucket's items, saying no more than the
         linked file does.
 
         It gives the items the file lists (anyone can count those lines) and
@@ -992,14 +998,14 @@ def _small(u: Unsettled) -> bool:
 def unsettled_detail(items: list[Unsettled], name: str) -> str:
     """The file beside the review JSON that lists the open items one by one.
 
-    It is posted (the issue links it), so it is masked like the issue: per
+    It is posted (the comment links it), so it is masked like the comment: per
     comparison and bucket, each item of `MASK_BELOW` or more rows or cells
     with its sort id, its count as `still_with_analyst`'s total masks it,
     and the trace's lead (`_posted_lead`: its steps' scopes, and its counts
     only beside an exact count, since a lead's `of M rows` is the item's
     count) or `no lead yet`; an explained item with no decision says so
     instead. Items under `MASK_BELOW` rows or cells are never listed; their
-    number is stated only when it is `MASK_BELOW` or more, and the issue
+    number is stated only when it is `MASK_BELOW` or more, and the comment
     says no more (`_Bucket.count`), so no count here and there gives away a
     masked one. No stub value and no SQL.
 
@@ -1010,7 +1016,7 @@ def unsettled_detail(items: list[Unsettled], name: str) -> str:
     out = [
         f"# Still with the analyst: `{_clean(name)}`",
         "",
-        "The open items behind the review issue's counts, not settled yet. "
+        "The open items behind the owner-review comment's counts, not settled yet. "
         f"Row and cell counts under {MASK_BELOW} show as `{mask(0)}`, and a "
         "total beside a hidden count as a bound; an item under "
         f"{MASK_BELOW} rows or cells is not listed.",
@@ -1138,7 +1144,7 @@ def owner_questions(
     posts is a bound (`bounded`), never exact (`_group_part`).
 
     Returns:
-        In the order the issue asks them, dicts of `reason`, `task`, `parts`
+        In the order the comment asks them, dicts of `reason`, `task`, `parts`
         (the bounded count text per kind and view; a cause question's per
         comparison, after its `head`), `kinds`, `hidden` (values
         the reason and any evidence must lose), `decisions` as (key,
@@ -1245,6 +1251,9 @@ def also_decided(
     the reason and the task. `decided` is per view, `sort.cause_asks` for
     those calls. Never part of the questions JSON, so `record-answers` cannot
     take one for an answer.
+
+    A comparison decision reads "every open row group of `<comparison>`" with
+    its buckets, and a `group` decision its column, never a group's values.
     """
     lines: dict[tuple, dict] = {}
 
@@ -1318,7 +1327,7 @@ def question_reasons(q: dict) -> list[str]:
 
 
 def question_reason(q: dict) -> str:
-    """The question's reason as the issue shows it, without its task: each
+    """The question's reason as the comment shows it, without its task: each
     distinct reason, ended once and joined, so none is dropped."""
     reasons = question_reasons(q)
     if len(reasons) == 1:
@@ -1327,7 +1336,7 @@ def question_reason(q: dict) -> str:
 
 
 def defined_comparisons(questions: list[dict], key: str) -> set[str]:
-    """The validation file's comparisons whose definitions the issue shows.
+    """The validation file's comparisons whose definitions the comment shows.
 
     Those are the comparisons with a domain-owner row group, cause or
     formula difference.
@@ -1341,7 +1350,7 @@ def defined_comparisons(questions: list[dict], key: str) -> set[str]:
 
 
 def definition_text(text: str) -> str:
-    """A comparison's definition as the issue shows it, scrubbed like a reason."""
+    """A comparison's definition as the comment shows it, scrubbed like a reason."""
     return safe_reason(text, [])
 
 
@@ -1498,13 +1507,42 @@ def _reproduce_lines(question_id: str, block: dict) -> list[str]:
     return out + ["</details>", ""]
 
 
-# GitHub caps an issue body and a comment at 65,536 characters. `ask-owner` keeps
-# under it with room for small edits; the body is re-rendered, not hand-edited.
+# GitHub caps a comment at 65,536 characters. `ask-owner` keeps under it with
+# room for small edits; the comment is re-rendered, not hand-edited.
 GITHUB_CAP = 65_536
 BODY_WARN_CHARS = GITHUB_CAP - 2_000
 
 
-def render_review_issue(
+def subtask_draft(question: dict, files: dict[str, str]) -> str:
+    """Return the Markdown draft of 1 question's approval subtask.
+
+    Line 2 of the description is filled in; the analyst fills the placeholders.
+
+    Args:
+        question: One `answers.questions_json` entry (`id`, `decisions`).
+        files: Each decision id's repo-relative validation file path.
+    """
+    paths = list(dict.fromkeys(files[d] for d in question["decisions"]))
+    labels = " | ".join(CALL_LABELS[c] for c in ANSWER_CALLS)
+    return "\n".join(
+        [
+            f"## {question['id']}",
+            "",
+            f"Title: <proposed answer> ({labels})",
+            "",
+            "Description:",
+            "",
+            "<reason for the proposed answer, with no name, email, ID or phone number>",
+            f"{question['id']} · {', '.join(question['decisions'])} · "
+            f"{', '.join(paths)}",
+            "<link to the owner-review comment on the validate issue>",
+            "<link to the fix-source task; keep this line only with (fix the source)>",
+            "",
+        ]
+    )
+
+
+def render_owner_comment(
     domain: str,
     runs: list[RunResult],
     definitions: dict[str, dict[str, dict[str, str]]] | None = None,
@@ -1517,8 +1555,9 @@ def render_review_issue(
     unpublished: dict[str, set[str]] | None = None,
     still_link: str | None = None,
     notes: list[str] | None = None,
+    day: str = "",
 ) -> str:
-    """Render the issue body asking a domain owner to judge open items.
+    """Render the comment asking a domain owner to judge open items.
 
     Args:
         domain: The domain whose owner reviews (for example `Registrar`).
@@ -1548,10 +1587,13 @@ def render_review_issue(
         notes: What the run did not check (`analyst_notes`), under its own
             heading, which says nothing is left to explain when `still` is
             empty.
+        day: The date (`YYYY-MM-DD`) in the opening marker line; left out of
+            the marker when empty.
 
     Returns:
-        Markdown in the feature-request structure. Every count is masked and
-        values outside the reviewed reference columns read `<redacted>`.
+        Markdown opening with the `## <domain> owner review <day>` marker.
+        Every count is masked and values outside the reviewed reference
+        columns read `<redacted>`.
     """
     asked = owner_questions(runs, causes)
     kinds = [k for q in asked for k in q["kinds"]]
@@ -1624,7 +1666,7 @@ def render_review_issue(
             domain, question_lines, definition_lines, check_lines,
             asked_ids, kinds, shown, also, moved=moved if blocks else 0,
             json_link=json_link, moment_lines=moment_lines, still=still,
-            still_link=still_link, notes=notes,
+            still_link=still_link, notes=notes, day=day,
         )  # fmt: skip
         return body, _comment_chunks(blocks, moved) if moved and blocks else []
 
@@ -1751,10 +1793,14 @@ def _review_body(
     still: list[str] | None = None,
     still_link: str | None = None,
     notes: list[str] | None = None,
+    day: str = "",
 ) -> str:
-    """The review body from its rendered parts; `moved` says the Reproduce
-    blocks follow in comments (2: the hand checks too); `questions` is the
-    JSON to post, without the `explain` commands, which are the analyst's."""
+    """The owner comment from its rendered parts, opening with its marker.
+
+    `moved` says the Reproduce blocks follow in comments (2: the hand checks
+    too); `questions` is the JSON to post, without the `explain` commands,
+    which are the analyst's.
+    """
     link_lines = (
         [
             f"Each open item, masked: [{still_link.rsplit('/', 1)[-1]}]({still_link}).",
@@ -1767,7 +1813,7 @@ def _review_body(
     n = len(question_lines)
     plural = "question" if n == 1 else "questions"
     out = [
-        "## What and why",
+        f"## {domain} owner review {day}".rstrip(),
         "",
         f"The {domain} team owns the rule behind {n} {plural} in the Cube validation.",
         "Cube and the dashboard disagree on them.",
@@ -1778,7 +1824,7 @@ def _review_body(
     if still:
         out += [
             "",
-            "## Still with the analyst",
+            "### Still with the analyst",
             "",
             "The analyst has not compared, explained or decided these yet, so "
             "they are not questions. If one looks familiar, say so in a comment.",
@@ -1788,7 +1834,7 @@ def _review_body(
     if notes and still:
         out += [
             "",
-            "## Notes",
+            "### Notes",
             "",
             "What the run did not check. Nothing here needs an answer.",
             "",
@@ -1796,7 +1842,7 @@ def _review_body(
     elif notes:
         out += [
             "",
-            "## Notes (nothing left to explain)",
+            "### Notes (nothing left to explain)",
             "",
             "Every difference is explained. These are notes on what the run did "
             "not check.",
@@ -1828,15 +1874,18 @@ def _review_body(
         what = "checks and Reproduce block" if moved == 2 else "Reproduce block"
         out += [
             "",
-            f"Each question's {what} is in the comments below, to keep this body "
+            f"Each question's {what} is in the comments below, to keep this comment "
             "under GitHub's size limit.",
         ]
+    if question_lines:
+        out += [
+            "",
+            "Each question has an approval subtask in Asana assigned to you. "
+            "Approve it, or request changes with a note saying what you want "
+            "instead. An approved answer is recorded as a decision, so later "
+            "runs stay quiet on it.",
+        ]
     out += [
-        "",
-        "## Proposed approach",
-        "",
-        "Review each item and tell us which side is right.",
-        "We will record the answer as a decision so the next run stays quiet.",
         "",
         "<details>",
         "<summary>For Claude</summary>",
@@ -1868,7 +1917,7 @@ def _review_body(
             "<summary>Questions for Claude (JSON)</summary>",
             "",
             "```json",
-            # Compact: GitHub caps an issue body at 65,536 characters.
+            # Compact: GitHub caps a comment at 65,536 characters.
             json.dumps(posted_json(questions), separators=(",", ":")),
             "```",
             "",

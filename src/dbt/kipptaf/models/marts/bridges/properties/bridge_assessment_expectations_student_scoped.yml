@@ -84,16 +84,17 @@ unit_tests:
             'kippnewark' as admin_source_project,
             cast(null as string) as admin_period,
             1 as admin_source_assessment_id,
+            cast(null as string) as admin_test_type,
             cast(null as int64) as section_enrollment_id,
             73252 as powerschool_school_id
           union all
           select
             1003, 'Newark', 'illuminate', 'QA1', date '2025-10-08', 2025,
-            'kippnewark', null, 1, 7003, 73252
+            'kippnewark', null, 1, null, 7003, 73252
           union all
           select
             1004, 'Camden', 'state_nj_njsla', 'ELA03', null, 2025,
-            'kippcamden', 'Spring', null, null, null
+            'kippcamden', 'Spring', null, null, null, null
       - input: ref('stg_google_sheets__reporting__terms')
         rows:
           - type: RT

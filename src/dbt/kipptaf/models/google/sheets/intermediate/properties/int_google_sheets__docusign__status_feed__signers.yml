@@ -1,0 +1,202 @@
+models:
+  - name: int_google_sheets__docusign__status_feed__signers
+    description: >-
+      One row per signer of each DocuSign envelope on the docusign_status_feed
+      tab, in routing order. Splits the staging model's parallel signer arrays
+      by position. An envelope with no recipients has no rows.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - envelope_id
+              - routing_order
+          config:
+            severity: error
+    columns:
+      - name: signer_role
+        data_type: string
+        description: >-
+          DocuSign role of this signer. A role name containing a comma splits
+          and shifts the roles after it.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - Staff Member
+                  - Employee
+              config:
+                severity: warn
+                where: routing_order = 1 and not is_voided_or_declined
+                description: >-
+                  A new value means a DocuSign template whose first signer is
+                  not the staff member, or a role name containing a comma. Check
+                  the template's routing order in DocuSign; if the staff member
+                  signs first, add the role here.
+      - name: envelope_id
+        data_type: string
+        description: DocuSign envelope id.
+      - name: routing_order
+        data_type: int64
+        description: >-
+          Signer's position in the envelope's routing order, starting at 1. On
+          grants timesheet forms, 1 is the staff member and 2 the approver.
+      - name: signer_email
+        data_type: string
+        description: >-
+          Signer's email, lowercased and trimmed, with Paterson Prep addresses
+          rewritten to the kippnj.org domain.
+        config:
+          meta:
+            contains_pii: true
+      - name: signer_status
+        data_type: string
+        description: >-
+          Signer's DocuSign recipient status (created, sent, delivered,
+          completed, declined). Null when the status list is shorter than the
+          signer list.
+      - name: signer_sent_timestamp
+        data_type: timestamp
+        description: >-
+          When DocuSign sent the envelope to this signer, in UTC. Null when the
+          row holds 1 timestamp for a multi-signer envelope, or when the
+          timestamp and signer lists differ in length.
+      - name: is_voided_or_declined
+        data_type: boolean
+        description: >-
+          The envelope's voided-or-declined flag, repeated on each signer row
+          for the signer_role test scope.
+
+unit_tests:
+  - name: int_google_sheets__docusign__status_feed__signers__unnest
+    description: >-
+      Splits signers by position, gives a signer its own timestamp only when
+      every signer has one, keeps a single signer's timestamp, drops envelopes
+      with no recipients, and nulls a missing status.
+    model: int_google_sheets__docusign__status_feed__signers
+    given:
+      - input: ref("stg_google_sheets__docusign__status_feed")
+        format: sql
+        rows: |
+          select
+              'e_iso' as envelope_id,
+              'Form B' as form_title,
+              'grants@example.org' as sender_email,
+              'sent' as envelope_status,
+              timestamp '2025-11-03 14:00:00' as sent_timestamp,
+              date '2025-11-03' as sent_date,
+              false as is_completed,
+              false as is_voided_or_declined,
+              ['c@kippnj.org', 'd@kippnj.org'] as signer_emails,
+              ['completed', 'sent'] as signer_statuses,
+              ['Employee', 'Supervisor'] as signer_roles,
+              [
+                  timestamp '2025-11-03 15:20:11',
+                  timestamp '2025-11-03 14:00:00'
+              ] as signer_sent_timestamps,
+          union all
+          select
+              'e_bare',
+              'Form A',
+              'grants@example.org',
+              'completed',
+              timestamp '2025-05-01 11:51:01',
+              date '2025-05-01',
+              true,
+              false,
+              ['a@kippnj.org', 'b@kippnj.org'],
+              ['completed', 'completed'],
+              ['Staff Member', 'Timesheet Approver'],
+              [timestamp '2025-05-01 11:51:01'],
+          union all
+          select
+              'e_paterson',
+              'Form C',
+              'grants@example.org',
+              'sent',
+              timestamp '2025-11-04 09:00:00',
+              date '2025-11-04',
+              false,
+              false,
+              ['e@kippnj.org'],
+              ['sent'],
+              ['Employee'],
+              [timestamp '2025-11-04 09:00:00'],
+          union all
+          select
+              'e_blank',
+              'Form D',
+              'grants@example.org',
+              null,
+              timestamp '2025-11-05 09:00:00',
+              date '2025-11-05',
+              false,
+              false,
+              cast([] as array<string>),
+              cast([] as array<string>),
+              cast([] as array<string>),
+              [timestamp '2025-11-05 09:00:00'],
+          union all
+          select
+              'e_short',
+              'Form J',
+              'grants@example.org',
+              'voided',
+              timestamp '2025-11-11 09:00:00',
+              date '2025-11-11',
+              false,
+              true,
+              ['q@kippnj.org', 'r@kippnj.org'],
+              ['sent'],
+              ['Staff Member', 'Timesheet Approver'],
+              [timestamp '2025-11-11 09:00:00'],
+    expect:
+      rows:
+        - envelope_id: e_iso
+          routing_order: 1
+          signer_email: c@kippnj.org
+          signer_status: completed
+          signer_role: Employee
+          signer_sent_timestamp: 2025-11-03 15:20:11
+          is_voided_or_declined: false
+        - envelope_id: e_iso
+          routing_order: 2
+          signer_email: d@kippnj.org
+          signer_status: sent
+          signer_role: Supervisor
+          signer_sent_timestamp: 2025-11-03 14:00:00
+          is_voided_or_declined: false
+        - envelope_id: e_bare
+          routing_order: 1
+          signer_email: a@kippnj.org
+          signer_status: completed
+          signer_role: Staff Member
+          signer_sent_timestamp: null
+          is_voided_or_declined: false
+        - envelope_id: e_bare
+          routing_order: 2
+          signer_email: b@kippnj.org
+          signer_status: completed
+          signer_role: Timesheet Approver
+          signer_sent_timestamp: null
+          is_voided_or_declined: false
+        - envelope_id: e_paterson
+          routing_order: 1
+          signer_email: e@kippnj.org
+          signer_status: sent
+          signer_role: Employee
+          signer_sent_timestamp: 2025-11-04 09:00:00
+          is_voided_or_declined: false
+        - envelope_id: e_short
+          routing_order: 1
+          signer_email: q@kippnj.org
+          signer_status: sent
+          signer_role: Staff Member
+          signer_sent_timestamp: null
+          is_voided_or_declined: true
+        - envelope_id: e_short
+          routing_order: 2
+          signer_email: r@kippnj.org
+          signer_status: null
+          signer_role: Timesheet Approver
+          signer_sent_timestamp: null
+          is_voided_or_declined: true

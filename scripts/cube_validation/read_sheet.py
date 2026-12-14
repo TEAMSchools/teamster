@@ -3,8 +3,10 @@
 For each sheet a validation file names, `read-sheet` lists what the rebuild
 will meet: the shelf fields and the Cube member each maps to, table calculations,
 filters (context, code group, relative date, parameter-driven), the parameters
-the sheet reads, and whether `sheet_field` is on the sheet. It ends with the
-items to settle before `rebuild-sheet`. It reads a local `.twb` and the
+the sheet reads, and whether `sheet_field` is on the sheet. A table
+calculation is listed with what it runs along, and a filter with whether other
+sheets share it through `filter-group`. It ends with the items to settle
+before `rebuild-sheet`. It reads a local `.twb` and the
 `members` cache, and prints a filter's chosen values only for a field on
 `find_field.SHOWN_FILTER_FIELDS` (one that cannot identify a person). It prints
 no parameter value. Whether the server publishes a sheet takes its views

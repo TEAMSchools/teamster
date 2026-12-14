@@ -380,7 +380,7 @@ def test_serve_starts_with_settings_and_yields_url(export_dir, source):
         assert fake.env["CUBEJS_API_SECRET"] == cube.secret and len(cube.secret) == 64
         assert fake.env["CUBEJS_DB_TYPE"] == "bigquery"
         assert fake.env["CUBEJS_DB_BQ_PROJECT_ID"] == "teamster-332318"
-        assert fake.env["NODE_ENV"] == "production"
+        assert "NODE_ENV" not in fake.env
         assert fake.env["CUBEJS_DEV_MODE"] == "false"
         assert fake.env["CUBEJS_REFRESH_WORKER"] == "false"
         assert fake.env["CUBEJS_CACHE_AND_QUEUE_DRIVER"] == "memory"

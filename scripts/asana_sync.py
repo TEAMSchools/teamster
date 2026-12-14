@@ -20,10 +20,12 @@ developer console (app.asana.com/0/my-apps), then load it without echoing it or 
 Dashboards are the project's top-level tasks tagged `dashboard`. Rows are:
   - a dashboard task's measure subtasks (tagged `measure`, or notes carrying a `Status:` line);
   - an untagged subtask of a dashboard task whose notes carry a `Used by:` line (a deferred row): a dimension;
-  - rows tagged `measure` or `dimension` at any depth below a dashboard: under its hub issue (`#NNNN | feat(cube):
-    build <dashboard> in Cube`) and the work issues under that (`#NNNN | feat(dbt|cube): <what> · <table>`), or
-    under a legacy PR task (`PR (dbt|Cube): <what> · <table>`, or a synced `#NNNN |` task directly below the
-    dashboard). A row's parent is its nearest work item; hub and validate tasks are not work items. With no stage
+  - rows tagged `measure` or `dimension` at any depth below a dashboard: under its PR task (a synced `#NNNN | <conventional
+    title>` task) below the build task (`#NNNN | feat(cube): build <dashboard> in Cube`), or under a legacy
+    layout: work issues (`#NNNN | feat(dbt|cube): <what> · <table>`) under the build task (then called the hub),
+    a legacy PR task (`PR (dbt|Cube): <what> · <table>`), or a synced `#NNNN |` task directly below the
+    dashboard. A row's parent is its nearest PR task or work item; the build task, its decisions task (approval
+    subtasks, never rows) and validate tasks are not work items. With no stage
     blockers left, a row with a parent takes its status from it: needs-data while the parent is an open dbt PR
     or an open dbt PR blocks it, needs-cube otherwise. A row with no work item above it takes the `Needs:` line.
     An untagged task below the top level whose notes carry a `Used by:` line is tagged `dimension`; any other
@@ -41,7 +43,7 @@ Each run:
      `src/cube` has changed on origin/main. Validation does not gate done. A row blocks only on the stage or addition that
      builds its own member: a cut belongs on its dimension row, so the report lists rows whose members are on main
      but a blocker is open. Every other done row is unticked, with the reason in the report. Each row under a
-     work issue that is not live is listed under "Not live yet under a work issue" with the members it misses.
+     PR task that is not live is listed under "Not live yet under a PR task" with the members it misses.
   3. Gives each open row at most one status tag; done rows carry none:
        an open mart stage or column addition -> needs-data
        otherwise an open cube / view stage   -> needs-cube
@@ -55,7 +57,9 @@ Each run:
      each of its members as `fail`. A row's dashboards are the dashboard it sits under (none for a table-task row) and
      each one its `Used by:` line links; its members are the Cube members its notes name, as for step 2. A
      member named by its view takes that view's verdict; a bare one, or one named by its cube, takes every view's.
-     It is validated when one of its dashboards has a verdict for every member and none has a `fail` for any. A
+     It is validated when one of its dashboards has a verdict for every member, every published sheet of that
+     dashboard is covered (a file's `sheets`: missing or null, or `not_covered` listing any, withholds the tag), and
+     none has a `fail` for any. A
      row naming no member is left alone. With no verdict file that names a dashboard, the step is skipped and every
      tag stays; otherwise a row whose dashboards have no verdicts loses the tag. A file with no `asana_dashboard`,
      one naming a task not tagged `dashboard`, one marked stale, and one that cannot be read, is reported.
@@ -129,8 +133,8 @@ status_gid, kind_gid, old_gid = {}, {}, {}
 stage_map = {}
 report_ticked, report_untick, report_unverified = [], [], []
 report_blocked_on_main, report_not_live, report_untagged = [], [], []
-# Step 5: per dashboard gid, {member: verdict}; None skips the step.
-verdicts, validated_gid = None, None
+# Step 5: per dashboard gid, {member: verdict} (None skips the step) and its files with sheets not covered.
+verdicts, validated_gid, verdicts_uncovered = None, None, {}
 report_not_validated, report_validated_open = [], []
 
 
@@ -211,7 +215,8 @@ LEGACY_PR = re.compile(r"(?i)^PR\b[^:]*\((dbt|cube)\):")
 def is_work_item(task):
     """A task that does the work a row waits on: a synced `#NNNN |` task, or a legacy `PR (dbt|Cube):` placeholder.
 
-    The hub (`build <dashboard> in Cube`) and validate tasks only group their subtasks, so they are not work items.
+    The build task (`build <dashboard> in Cube`, the hub in legacy layouts), its decisions task and validate tasks
+    only group their subtasks, so they are not work items. A legacy owner review task is one.
     """
     name = task.get("name") or ""
     if m := SYNCED.match(name):
@@ -223,7 +228,7 @@ def rows_under(dashboard, tree):
     """Rows below one dashboard task at any depth, and the untagged tasks that look like rows, each with its parent.
 
     `tree` maps a task gid to its subtasks. A row is a task tagged `measure` or `dimension`; its parent is the
-    nearest ancestor that is a work item (a hub or validate task is not), or None. Below the dashboard's own
+    nearest ancestor that is a work item (a build or validate task is not), or None. Below the dashboard's own
     subtasks, an untagged task whose notes carry a `Used by:` line is a row too, a dimension, as on a table task.
     Table tasks keep their own path. Any other untagged task whose nearest work item is a PR task comes back with
     that PR task, for the report: without its kind tag it drops off the status page.
@@ -443,13 +448,16 @@ def used_by_gids(notes):
 
 def read_verdicts(files):
     """(per dashboard gid {member part: {view: verdict}}, keys of files naming no dashboard, unreadable files,
-    keys of stale files, [(key, dashboard gid)] of files naming one).
+    keys of stale files, [(key, dashboard gid)] of files naming one, per dashboard gid the files whose published
+    sheets are not all covered).
 
     `files` is `(path, text)` of each verdicts file. A member is filed under its part (`member`) and the view its
     verdict names; across files on one dashboard a `fail` wins. A file marked `"stale": true` (`compare` ran since
-    its sort, so its verdicts may not hold) counts each of its members as `fail` until `sort` writes it again.
+    its sort, so its verdicts may not hold) counts each of its members as `fail` until `sort` writes it again. A
+    file whose `sheets` is missing or null, or lists `not_covered` sheets, is listed as `<key>: not checked` or
+    `<key>: N sheets not covered`.
     """
-    by_dash, unlinked, malformed, stale, named = {}, [], [], [], []
+    by_dash, unlinked, malformed, stale, named, uncovered = {}, [], [], [], [], {}
     for path, text in files:
         try:
             data = json.loads(text)
@@ -462,6 +470,13 @@ def read_verdicts(files):
             is_stale = data.get("stale", False)
             if not isinstance(is_stale, bool):
                 raise ValueError(f"stale must be true or false, not {is_stale!r}")
+            sheets = data.get("sheets")
+            if sheets is not None and not (
+                isinstance(sheets, dict) and isinstance(sheets.get("not_covered"), list)
+            ):
+                raise ValueError(
+                    f"sheets must be null or hold a not_covered list, not {sheets!r}"
+                )
             dash = data.get("asana_dashboard")
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             malformed.append(f"{path} ({e})")
@@ -473,12 +488,18 @@ def read_verdicts(files):
         named.append((key, str(dash)))
         if is_stale:
             stale.append(key)
+        if sheets is None:
+            uncovered.setdefault(str(dash), []).append(f"{key}: not checked")
+        elif sheets["not_covered"]:
+            uncovered.setdefault(str(dash), []).append(
+                f"{key}: {len(sheets['not_covered'])} sheets not covered"
+            )
         got = by_dash.setdefault(str(dash), {})
         for view, m, verdict in found:
             views = got.setdefault(m, {})
             if views.get(view) != "fail":
                 views[view] = "fail" if is_stale else verdict
-    return by_dash, unlinked, malformed, stale, named
+    return by_dash, unlinked, malformed, stale, named, uncovered
 
 
 def verdict_files_on_main():
@@ -491,12 +512,13 @@ def verdict_files_on_main():
     ]
 
 
-def want_validated(names, dashboards, by_dash):
+def want_validated(names, dashboards, by_dash, uncovered=None):
     """(whether the row is validated, [(dashboard gid, its failing members)]).
 
     A member named `<view>.<member>`, where the view is one the verdicts name, takes that view's verdict only; a
     bare name, or one naming a cube, takes every view's verdict on its member part, and fails if any fails.
-    Validated when one dashboard has a verdict for every member and no dashboard has a `fail` for any.
+    Validated when one dashboard has a verdict for every member, none of its files has a sheet left uncovered
+    (`uncovered`, from read_verdicts), and no dashboard has a `fail` for any.
     """
     views = {v for parts in by_dash.values() for got in parts.values() for v in got}
 
@@ -513,7 +535,10 @@ def want_validated(names, dashboards, by_dash):
     for d in sorted(dashboards):
         if bad := sorted(n for n in names if verdict(d, n) == "fail"):
             fails.append((d, bad))
-    covered = any(all(verdict(d, n) for n in names) for d in dashboards)
+    covered = any(
+        d not in (uncovered or {}) and all(verdict(d, n) for n in names)
+        for d in dashboards
+    )
     return covered and not fails, fails
 
 
@@ -703,7 +728,7 @@ def sync_row(r, kind, parent=None, parent_blockers=(), dashboard=None):
     # 5. validated: Cube matches every dashboard the row serves
     if verdicts is not None and cube_named:
         dashboards = used_by_gids(notes) | ({dashboard} if dashboard else set())
-        ok, fails = want_validated(cube_named, dashboards, verdicts)
+        ok, fails = want_validated(cube_named, dashboards, verdicts, verdicts_uncovered)
         if ok and validated_gid not in have:
             write(
                 f"{name}: add '{VALIDATED}'",
@@ -737,7 +762,7 @@ def sync_row(r, kind, parent=None, parent_blockers=(), dashboard=None):
 
 # ---------------------------------------------------------------- the run
 def main(argv):
-    global APPLY, ONLY, WHERE, verdicts, validated_gid
+    global APPLY, ONLY, WHERE, verdicts, validated_gid, verdicts_uncovered
 
     APPLY = "--apply" in argv
     # a flag left last would read as absent and widen the run to every dashboard
@@ -835,6 +860,7 @@ def main(argv):
         verdicts_malformed,
         verdicts_stale,
         verdicts_named,
+        verdicts_uncovered,
     ) = read_verdicts(verdict_files_on_main())
     if by_dash:
         verdicts = by_dash
@@ -936,7 +962,7 @@ def main(argv):
             if parent is not None
         ]
         plan += [(r, kind, None) for r, kind in direct]
-        # no work item above the row (under the hub, a validate task or a holder): it takes its `Needs:` line
+        # no work item above the row (under the build task, a validate task or a holder): it takes its `Needs:` line
         plan += [
             (r, row_kind(r) or "dimension", None)
             for r, parent in nested
@@ -993,7 +1019,7 @@ def main(argv):
         print("\n".join("  " + x for x in report_unverified))
     if report_not_live:
         print(
-            f"\nNot live yet under a work issue (the members each row misses {WHERE}) ({len(report_not_live)}):"
+            f"\nNot live yet under a PR task (the members each row misses {WHERE}) ({len(report_not_live)}):"
         )
         print("\n".join("  " + x for x in report_not_live))
     if report_untagged:
@@ -1006,6 +1032,13 @@ def main(argv):
             f"\nNot validated: Cube differs from a dashboard the row serves (dashboard: failing members) ({len(report_not_validated)}):"
         )
         print("\n".join("  " + x for x in report_not_validated))
+    if gaps := {
+        d: u for d, u in verdicts_uncovered.items() if d in (scope or dashboards)
+    }:
+        print(
+            f"\nNot validated: a dashboard's published sheets are not all covered (dashboard: files) ({len(gaps)}):"
+        )
+        print("\n".join(f"  {d}: {', '.join(u)}" for d, u in sorted(gaps.items())))
     if report_validated_open:
         print(
             f"\nValidated but not done: check the members are live {WHERE} ({len(report_validated_open)}):"

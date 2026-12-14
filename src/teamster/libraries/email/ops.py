@@ -1,8 +1,8 @@
+from itertools import batched
 from pathlib import Path
 
 from dagster import Config, OpExecutionContext, op
 
-from teamster.core.utils.functions import chunk
 from teamster.libraries.email.resources import EmailResource
 
 
@@ -24,7 +24,7 @@ def send_email_op(
     else:
         alternative_args = None
 
-    for i, batch in enumerate(chunk(obj=recipients, size=email.chunk_size)):
+    for i, batch in enumerate(batched(recipients, email.chunk_size, strict=False)):
         context.log.info(f"Processing batch {i} ({len(batch)} recipients)")
 
         email.send_message(

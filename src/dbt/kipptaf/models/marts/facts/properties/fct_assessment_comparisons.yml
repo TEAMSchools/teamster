@@ -1,0 +1,113 @@
+models:
+  - name: fct_assessment_comparisons
+    description: >-
+      Published state test results for the populations KTAF compares itself
+      against: the host city, the state, and Miami's neighborhood schools. One
+      row per academic year, test, region, school level, comparison entity,
+      demographic group, and subgroup. State rows repeat once per region in the
+      state, so their counts do not add across regions. Groups overlap, so
+      counts do not add across subgroups either. KTAF's own results are not
+      stored here; compute them from the assessment scores fact.
+    columns:
+      - name: assessment_comparison_key
+        data_type: string
+        description: >-
+          Surrogate key of the academic year, assessment type, test code, school
+          level, business unit code, comparison entity, demographic group, and
+          subgroup. Primary key.
+        constraints:
+          - type: primary_key
+            warn_unsupported: false
+        data_tests:
+          - unique
+        config:
+          meta:
+            contains_pii: false
+
+      - name: assessment_key
+        data_type: string
+        description: FK to dim_assessments.
+        config:
+          meta:
+            contains_pii: false
+            foreign_key:
+              to: ref('dim_assessments')
+              to_columns: [assessment_key]
+
+      - name: region_key
+        data_type: string
+        description: >-
+          FK to dim_regions. The KTAF region the comparison applies to, not the
+          place the comparison population is in.
+        config:
+          meta:
+            contains_pii: false
+            foreign_key:
+              to: ref('dim_regions')
+              to_columns: [region_key]
+
+      - name: academic_year
+        data_type: int64
+        description: Academic year the published result applies to.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: school_level
+        data_type: string
+        description: >-
+          School level the result applies to (ES, MS, HS). ALG01 has separate MS
+          and HS rows for the Total group; its other groups combine both.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: comparison_entity
+        data_type: string
+        description: >-
+          Population the result describes (City, State, Neighborhood Schools).
+        config:
+          meta:
+            contains_pii: false
+
+      - name: comparison_demographic_group
+        data_type: string
+        description: >-
+          Demographic group of the subgroup (for example Total, Aggregate
+          Ethnicity, Gender).
+        config:
+          meta:
+            contains_pii: false
+
+      - name: comparison_demographic_subgroup
+        data_type: string
+        description: Demographic subgroup the result describes.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: total_proficient_students
+        data_type: float64
+        description: >-
+          Proficient students, derived as percent proficient times students
+          tested, rounded. Null when the source published no count.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: total_students
+        data_type: int64
+        description: Students tested. Null when the source published no count.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: percent_proficient
+        data_type: float64
+        description: >-
+          Published share of tested students scoring proficient or above. The
+          only figure on rows with no counts, so a rate weighted from the counts
+          leaves those rows out.
+        config:
+          meta:
+            contains_pii: false

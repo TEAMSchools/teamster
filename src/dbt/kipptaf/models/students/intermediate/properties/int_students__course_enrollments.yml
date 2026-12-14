@@ -200,6 +200,38 @@ models:
           mid-year transfer keeps a section per school. No course grade is used:
           no SIS course grade is populated reliably.
         data_type: int64
+      - name: ccr_schedule_source
+        description: >-
+          Which tier of the College and Career Readiness (CCR) schedule pick the
+          row qualifies for. `CCR` for a CCR course, matched on a name starting
+          `College and Career` or on `discipline`, because neither the credit
+          type nor the subject area code identifies one (`SEM022151G4` is
+          `STUDY` in Camden and `CAREER` in Newark). `Advisory` for KIPP Newark
+          Lab's `SEM22106G1`. `Homeroom` for a homeroom, matched on
+          `courses_credittype = 'HR'` or `is_homeroom`, since Focus rows carry
+          no credit type. Null on every other row.
+        data_type: string
+      - name: ccr_schedule_section
+        description: >-
+          Section identifier shown for the row on the CCR roster. The section
+          number (for example `9M311`) on a homeroom, whose period expression is
+          always `HR(A)` or `HR(R)`, and the period expression on any other
+          course.
+        data_type: string
+      - name: rn_ccr_schedule
+        description: >-
+          1 marks the one section per student per academic year that stands in
+          for the student's CCR schedule. Ranks only rows with a
+          `ccr_schedule_source` that are not `is_dropped_section`, and is null
+          on every other row. Order: `CCR`, then `Advisory`, then `Homeroom`
+          (from SY26-27 the regions schedule CCR for grades 11 and 12 only, so
+          most grade 9 and 10 students resolve to homeroom), then latest
+          `cc_termid`, `cc_dateenrolled` and `last_enrolled_date`, then
+          `cc_sectionid` so the pick stays stable when 2 homerooms tie on every
+          date. Partitioned on `students_student_number`, which is canonical
+          across districts, so a student holds at most 1 pick per year. A
+          student with no qualifying section has no pick.
+        data_type: int64
       - name: courses_course_name
         description: >-
           The course's display name. For PowerSchool, the course name from the

@@ -1,0 +1,181 @@
+models:
+  - name: int_people__signature_request_signers
+    description: >-
+      One row per signer of each DocuSign envelope, in routing order. Resolves
+      the signer's email to an employee number through the staff roster and
+      flags the signer the envelope is waiting on. A signer whose email matches
+      no roster row has a null employee number.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - envelope_id
+              - routing_order
+          config:
+            severity: error
+    columns:
+      - name: envelope_id
+        data_type: string
+        description: DocuSign envelope id.
+      - name: routing_order
+        data_type: int64
+        description: >-
+          Signer's position in the routing order, starting at 1. On grants
+          timesheet forms, 1 is the staff member and 2 the approver.
+      - name: signer_email
+        data_type: string
+        description: Signer's cleaned email, the roster join key.
+        config:
+          meta:
+            contains_pii: true
+      - name: signer_status
+        data_type: string
+        description: Signer's DocuSign recipient status.
+      - name: signer_role
+        data_type: string
+        description: Signer's DocuSign role name.
+      - name: signer_sent_timestamp
+        data_type: timestamp
+        description: >-
+          When DocuSign sent the envelope to this signer, in UTC. Null when the
+          feed holds 1 timestamp for a multi-signer envelope.
+      - name: employee_number
+        data_type: int64
+        description:
+          Signer's employee number, when their email matches a roster row.
+        config:
+          meta:
+            contains_pii: true
+      - name: sent_date
+        data_type: date
+        description: Local calendar date the envelope was sent.
+      - name: is_awaiting_signature
+        data_type: boolean
+        description: >-
+          True on the first signer in routing order who has not completed, while
+          the envelope is neither completed nor voided or declined. False on
+          every other signer.
+
+unit_tests:
+  - name: int_people__signature_request_signers__awaiting
+    description: >-
+      Flags the first incomplete signer of an open envelope, flags no one on a
+      completed, voided, or fully signed envelope, and keeps a signer whose
+      email matches no roster row.
+    model: int_people__signature_request_signers
+    given:
+      - input: ref("int_google_sheets__docusign__status_feed__signers")
+        format: sql
+        rows: |
+          select
+              'staff_pending' as envelope_id,
+              1 as routing_order,
+              's1@kippnj.org' as signer_email,
+              'sent' as signer_status,
+              'Staff Member' as signer_role,
+              cast(null as timestamp) as signer_sent_timestamp,
+              false as is_voided_or_declined,
+          union all select 'staff_pending', 2, 'a1@kippnj.org', 'created', 'Timesheet Approver', null, false
+          union all select 'approver_pending', 1, 's1@kippnj.org', 'completed', 'Staff Member', null, false
+          union all select 'approver_pending', 2, 'a1@kippnj.org', 'sent', 'Timesheet Approver', null, false
+          union all select 'completed', 1, 's1@kippnj.org', 'completed', 'Staff Member', null, false
+          union all select 'completed', 2, 'a1@kippnj.org', 'completed', 'Timesheet Approver', null, false
+          union all select 'voided', 1, 's1@kippnj.org', 'sent', 'Staff Member', null, true
+          union all select 'both_done_open', 1, 's1@kippnj.org', 'completed', 'Staff Member', null, false
+          union all select 'both_done_open', 2, 'a1@kippnj.org', 'completed', 'Timesheet Approver', null, false
+          union all select 'unmatched', 1, 'unknown@kippnj.org', 'sent', 'Employee', null, false
+      - input: ref("int_people__signature_requests")
+        format: sql
+        rows: |
+          select
+              'staff_pending' as envelope_id,
+              'Form' as form_title,
+              'grants@example.org' as sender_email,
+              'sent' as envelope_status,
+              timestamp '2025-11-01 09:00:00' as sent_timestamp,
+              date '2025-11-01' as sent_date,
+              false as is_completed,
+              false as is_voided_or_declined,
+          union all select 'approver_pending', 'Form', 'grants@example.org', 'sent', timestamp '2025-11-01 09:00:00', date '2025-11-01', false, false
+          union all select 'completed', 'Form', 'grants@example.org', 'completed', timestamp '2025-11-01 09:00:00', date '2025-11-01', true, false
+          union all select 'voided', 'Form', 'grants@example.org', 'voided', timestamp '2025-11-01 09:00:00', date '2025-11-01', false, true
+          union all select 'both_done_open', 'Form', 'grants@example.org', 'sent', timestamp '2025-11-01 09:00:00', date '2025-11-01', false, false
+          union all select 'unmatched', 'Form', 'grants@example.org', 'sent', timestamp '2025-11-01 09:00:00', date '2025-11-01', false, false
+      - input: ref("int_people__staff_roster")
+        rows:
+          - mail: s1@kippnj.org
+            employee_number: 101
+          - mail: a1@kippnj.org
+            employee_number: 201
+    expect:
+      rows:
+        - {
+            envelope_id: staff_pending,
+            routing_order: 1,
+            employee_number: 101,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: true,
+          }
+        - {
+            envelope_id: staff_pending,
+            routing_order: 2,
+            employee_number: 201,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: false,
+          }
+        - {
+            envelope_id: approver_pending,
+            routing_order: 1,
+            employee_number: 101,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: false,
+          }
+        - {
+            envelope_id: approver_pending,
+            routing_order: 2,
+            employee_number: 201,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: true,
+          }
+        - {
+            envelope_id: completed,
+            routing_order: 1,
+            employee_number: 101,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: false,
+          }
+        - {
+            envelope_id: completed,
+            routing_order: 2,
+            employee_number: 201,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: false,
+          }
+        - {
+            envelope_id: voided,
+            routing_order: 1,
+            employee_number: 101,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: false,
+          }
+        - {
+            envelope_id: both_done_open,
+            routing_order: 1,
+            employee_number: 101,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: false,
+          }
+        - {
+            envelope_id: both_done_open,
+            routing_order: 2,
+            employee_number: 201,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: false,
+          }
+        - {
+            envelope_id: unmatched,
+            routing_order: 1,
+            employee_number: null,
+            sent_date: 2025-11-01,
+            is_awaiting_signature: true,
+          }

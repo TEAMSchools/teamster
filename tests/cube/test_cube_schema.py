@@ -557,7 +557,7 @@ DDI_SUITE_VIEW_MEMBERS = [
 ]
 
 # Each subject-picked flag on the scores cube: the column it reads from the ELA
-# and math role cubes of fct_student_subjects_annual.
+# and math role cubes of fct_student_subject_status_annual.
 DDI_SUITE_SUBJECT_FLAGS = {
     "is_low_25": "is_prior_year_low_25",
     "state_test_proficiency": "prior_year_state_test_proficiency",
@@ -589,7 +589,10 @@ def test_subject_role_cubes_join_on_their_discipline() -> None:
         sql = _norm(joins[name]["sql"])
         assert f"{{{name}.discipline}} = '{disc}'" in sql
         assert joins[name]["relationship"] == "many_to_one"
-        assert cubes[name]["sql_table"] == "kipptaf_marts.fct_student_subjects_annual"
+        assert (
+            cubes[name]["sql_table"]
+            == "kipptaf_marts.fct_student_subject_status_annual"
+        )
 
 
 def test_dibels_composite_reads_the_ela_role_cube() -> None:
@@ -679,7 +682,7 @@ TWINS.update(
         },
         **{
             ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
-            for c in ["ela_bucket", "math_bucket"]
+            for c in ["ela_bucket", "math_bucket", "student_enrollment_key"]
         },
         ("student_assessment_administrations", "administration_period"): (
             "dim_assessment_administrations",
@@ -718,6 +721,12 @@ TWINS.update(
                 "grade_goal_differentiated",
                 "school_goal_differentiated",
                 "region_goal_differentiated",
+                "response_type_code",
+                "starting_score_goal",
+                "round_growth_goal",
+                "cumulative_growth_goal",
+                "benchmark_goal",
+                "benchmark_goal_padded",
             ]
         },
         **{
@@ -732,7 +741,10 @@ TWINS.update(
             ]
         },
         **{
-            (f"student_subjects_annual_{role}", c): ("fct_student_subjects_annual", c)
+            (f"student_subjects_annual_{role}", c): (
+                "fct_student_subject_status_annual",
+                c,
+            )
             for role in ("ela", "math")
             for c in [
                 "student_subject_annual_key",
@@ -744,7 +756,7 @@ TWINS.update(
             ]
         },
         ("student_subjects_annual_ela", "latest_dibels_composite_level"): (
-            "fct_student_subjects_annual",
+            "fct_student_subject_status_annual",
             "latest_dibels_composite_level",
         ),
         ("courses", "is_foundations"): ("dim_courses", "is_foundations"),
@@ -756,10 +768,22 @@ TWINS.update(
             "dim_assessment_administrations",
             "academic_year",
         ),
-        ("student_assessment_expectations", "assessment_expectation_key"): (
-            "bridge_assessment_expectations_enrollment_scoped",
-            "assessment_expectation_key",
+        ("student_assessment_administrations", "test_type"): (
+            "dim_assessment_administrations",
+            "test_type",
         ),
+        **{
+            ("student_assessment_expectations", c): (
+                "bridge_assessment_expectations_enrollment_scoped",
+                c,
+            )
+            for c in [
+                "assessment_expectation_key",
+                "response_type_code",
+                "is_internal_expected",
+                "is_aimline_expected",
+            ]
+        },
         **{
             ("student_assessment_goal_counts", c): ("dim_assessment_goals", c)
             for c in ["assessment_goal_key", "grade_level"]
@@ -988,7 +1012,8 @@ PHRASES.update(
         # The assessment view
         "student_assessment_scores_view": [
             "Enrollment-scoped",
-            "group covers Illuminate, i-Ready and DIBELS",
+            "covers Illuminate, i-Ready and DIBELS Progress Monitoring",
+            "filter or group DIBELS questions by test_type",
             "There is no growth measure",
             "calibration difference",
             "which sitting counts is an open decision",

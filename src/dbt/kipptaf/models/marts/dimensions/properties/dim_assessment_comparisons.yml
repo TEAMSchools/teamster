@@ -1,5 +1,7 @@
 models:
   - name: dim_assessment_comparisons
+    config:
+      enabled: false
     description: >-
       External benchmark comparisons for state assessments. One row per
       assessment test code x academic year x region. Pivots city, state, and

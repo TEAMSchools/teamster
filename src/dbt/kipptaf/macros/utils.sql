@@ -48,3 +48,9 @@
     and {{ grant_date_column }} <= current_date('{{ var("local_timezone") }}')
     and {{ expiry_date_column }} >= current_date('{{ var("local_timezone") }}')
 {% endmacro %}
+
+{#- DIBELS PM round label (BOY->MOY: R2), an administration key input. Every
+   model that builds it calls this, so goals and expectations cannot drift. #}
+{% macro dibels_pm_round_label(admin_season, round_number) %}
+    format('%s: R%d', {{ admin_season }}, {{ round_number }})
+{% endmacro %}

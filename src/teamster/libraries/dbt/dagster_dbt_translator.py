@@ -68,7 +68,7 @@ class CustomDagsterDbtTranslator(DagsterDbtTranslator):
         # - block_on_failed_deps holds the table while any dep partition's
         #   latest attempt failed, so it never builds over an incomplete pull
         # - allow_missing_deps drops the missing-deps guard, so a gap in a
-        #   snapshot feed's partitions does not freeze the table
+        #   partitioned feed does not freeze the table (when to use it: core/CLAUDE.md)
         if materialized not in ("view", "ephemeral"):
             condition_meta = (
                 _get_dbt_meta(dbt_resource_props)
