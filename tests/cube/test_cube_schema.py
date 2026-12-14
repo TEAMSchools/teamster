@@ -639,8 +639,23 @@ TWINS.update(
                 "percent_correct",
                 "is_replacement",
                 "enrollment_resolution",
+                "is_progress_goal_met",
+                "progress_goal_score",
+                "season_progress_goal_score",
+                "is_padded_benchmark_met",
+                "is_next_benchmark_met",
+                "is_two_rounds_below_progress_goal",
+                "progress_goal_category",
             ]
         },
+        ("student_assessment_administrations", "is_current_administration"): (
+            "dim_assessment_administrations",
+            "is_current_administration",
+        ),
+        ("student_assessment_expectations", "progress_goal_cohort_level"): (
+            "bridge_assessment_expectations_enrollment_scoped",
+            "progress_goal_cohort_level",
+        ),
         ("student_assessments", "assessment_type"): ("dim_assessments", "type"),
         **{
             ("student_assessments", c): ("dim_assessments", c)
@@ -778,7 +793,7 @@ TWINS.update(
                 "assessment_expectation_key",
                 "response_type_code",
                 "is_internal_expected",
-                "is_aimline_expected",
+                "is_progress_goal_expected",
             ]
         },
         **{

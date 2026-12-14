@@ -23,7 +23,26 @@ views:
           - round_status
           - response_type_code
           - is_internal_expected
-          - is_aimline_expected
+          - is_progress_goal_expected
+          - progress_goal_cohort_level
+          - progress_goal_category
+          - is_two_rounds_below_progress_goal
+          - count_pm_expected
+          - count_pm_tested
+          - pct_pm_tested
+          - count_aimline_students
+          - count_aimline_meeting
+          - count_aimline_meeting_not_yet_benchmark
+          - count_aimline_below
+          - count_aimline_round_incomplete
+          - count_aimline_not_tested
+          - count_aimline_two_rounds_below
+          - pct_aimline_meeting
+          - pct_aimline_meeting_not_yet_benchmark
+          - pct_aimline_below
+          - pct_aimline_round_incomplete
+          - pct_aimline_not_tested
+          - pct_aimline_two_rounds_below
 
       - join_path: student_assessment_expectations.student_assessment_administrations
         includes:
@@ -32,6 +51,9 @@ views:
           - window_start_date
           - window_end_date
           - test_type
+          - pm_season
+          - pm_round_number
+          - is_current_administration
 
       - join_path: >-
           student_assessment_expectations.student_assessment_administrations.student_assessments
@@ -143,8 +165,16 @@ views:
             - round_status
             - response_type_code
             - is_internal_expected
-            - is_aimline_expected
+            - is_progress_goal_expected
             - assessment_expectation_key
+        - name: Progress Monitoring
+          members:
+            - pm_season
+            - pm_round_number
+            - is_current_administration
+            - progress_goal_cohort_level
+            - progress_goal_category
+            - is_two_rounds_below_progress_goal
         - name: Location
           members:
             - location_name

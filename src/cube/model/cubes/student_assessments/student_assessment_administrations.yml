@@ -103,6 +103,52 @@ cubes:
         meta:
           contains_pii: false
 
+      - name: is_current_administration
+        description: >-
+          Whether this is the region's current DIBELS window as of the last
+          build. A Progress Monitoring round is current from its first day until
+          the next round starts; a Benchmark window is current only while it is
+          open, so between windows no Benchmark window is current. False before
+          a region's first round of the year starts and for every earlier
+          academic year. Null for every other source, which has no window dates.
+        sql: is_current_administration
+        type: boolean
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            For DIBELS questions about this round, the current round or the
+            current window, filter this to true: each region gets its own
+            current round, since regions run different rounds. Other assessments
+            have no current window here; say so rather than guessing one.
+
+      # A PM round label reads "<season>: R<n>", for example "BOY->MOY: R2".
+      - name: pm_season
+        description: >-
+          The DIBELS Progress Monitoring season a round falls in, BOY->MOY or
+          MOY->EOY. Null on every other administration.
+        sql: >-
+          IF({CUBE}.test_type = 'Progress Monitoring',
+          SPLIT({CUBE}.administration_period, ':')[SAFE_OFFSET(0)], NULL)
+        type: string
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: pm_round_number
+        description: >-
+          The DIBELS Progress Monitoring round's number within the academic
+          year. Regions run different rounds, so a number names a different
+          window in each region. Null on every other administration.
+        sql: >-
+          IF({CUBE}.test_type = 'Progress Monitoring',
+          SAFE_CAST(REGEXP_EXTRACT({CUBE}.administration_period, r'R([0-9]+)$')
+          AS INT64), NULL)
+        type: number
+        public: true
+        meta:
+          contains_pii: false
+
       - name: source_assessment_id
         description: >-
           The source system's own assessment id at the administration grain (the
