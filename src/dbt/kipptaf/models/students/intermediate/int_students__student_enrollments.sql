@@ -291,6 +291,22 @@ with
         from union_relations
     ),
 
+    -- the student spine owns the address pick (Finalsite over PowerSchool)
+    powerschool_addressed as (
+        select
+            pc.* except (street, city, state, zip),
+
+            ss.street,
+            ss.city,
+            ss.state,
+            ss.zip,
+        from powerschool_conformed as pc
+        left join
+            {{ ref("int_students__students") }} as ss
+            on pc.student_number = ss.student_number
+            and pc._dbt_source_project = ss._dbt_source_project
+    ),
+
     with_region as (
         select
             _dbt_source_relation,
@@ -377,7 +393,7 @@ with
             cast(null as string) as gifted_and_talented,
             cast(null as string) as fleid,
             cast(null as bool) as is_504,
-        from powerschool_conformed
+        from powerschool_addressed
 
         union all
 
@@ -704,6 +720,20 @@ select
         ),
         njr.homelessprimarynighttimeres
     ) as homeless_primary_nighttime_residence_code,
+
+    -- the student-level table is overwritten in place and has no re-enrollment
+    -- copy, so only the current year's value is known
+    if(
+        ar.academic_year = {{ var("current_academic_year") }},
+        njs.is_graduation_iep_exempt_ela,
+        null
+    ) as is_graduation_iep_exempt_ela,
+
+    if(
+        ar.academic_year = {{ var("current_academic_year") }},
+        njs.is_graduation_iep_exempt_math,
+        null
+    ) as is_graduation_iep_exempt_math,
 
     coalesce(if(ar.region = 'Miami', ar.spedlep, sped.spedlep), 'No IEP') as spedlep,
 

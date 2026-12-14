@@ -126,10 +126,15 @@ Put column and model semantics in the model's properties yml, workflow and
 reasoning here, and the narrative in the reference document. The repo's yml
 conventions still apply to descriptions.
 
-**Ask before a push that touches a domain decision.** Before pushing, ask the
-user, in these words:
+**Ask before a push that touches a domain decision.** Before pushing, list each
+decision the commits change, one per line: what it did before, what it does now,
+and the rows or reports it moves. Ask the user to confirm each one, then ask, in
+these words:
 
 > We need to update the skill and ref doc — do you authorize the update checks?
+
+A bare yes or no hides the decisions. The user must see each one to confirm it,
+since T&L owns the meaning and the user relays it.
 
 Ask only when the commits being pushed change a T&L or academics decision (met
 and status logic, goals, cut scores, labels, expectation sheets, aimline

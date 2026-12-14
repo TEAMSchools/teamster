@@ -18,12 +18,16 @@ cubes:
         sql: student_enrollment_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: true
 
       - name: student_key
         description: >-
           Surrogate key derived from student_number. FK to dim_students.
         sql: student_key
         type: string
+        meta:
+          contains_pii: true
 
       - name: is_latest_enrollment
         description: >-
@@ -33,6 +37,8 @@ cubes:
           stint. FALSE on every other stint.
         sql: is_latest_enrollment
         type: boolean
+        meta:
+          contains_pii: true
 
       - name: most_recent_grade_level
         description: >-
@@ -45,6 +51,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             The student's grade now, not the grade on a given row's date. For
             the grade a student was in when tested or enrolled, use grade_level.

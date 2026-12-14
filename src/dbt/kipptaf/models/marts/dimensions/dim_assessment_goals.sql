@@ -9,6 +9,7 @@ select
             "illuminate_subject_area",
             "module_type",
             "administration_period",
+            "response_type_code",
         )
     }} as assessment_goal_key,
 
@@ -33,6 +34,12 @@ select
     region_students_needed_count,
     region_students_needed_count_iep,
     region_students_needed_count_mll,
+    response_type_code,
+    starting_score_goal,
+    round_growth_goal,
+    cumulative_growth_goal,
+    benchmark_goal,
+    benchmark_goal_padded,
 
     illuminate_subject_area as academic_subject,
 
@@ -45,7 +52,7 @@ select
             "code_location",
             "administration_period",
             "null",
-            "null",
+            "test_type",
             nullable="code_location",
         )
     }} as assessment_administration_key,

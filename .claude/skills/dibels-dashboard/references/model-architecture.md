@@ -27,6 +27,7 @@ grain hazards that have bitten.
 - The Benchmark branch reads one intermediate
 - One section rule: the resolver's
 - A region goal is not a sum of school goals
+- PM rows in the marts: 4 key inputs to keep in step
 - The roster and the Benchmark intermediate read enrollment live, the dashboard
   spine reads it nightly
 - TODO -- shared active/current schools model needs more eyes
@@ -163,7 +164,7 @@ pick up a band's dates that did not include it.
 Tempting and wrong: `assessment_include is null` is repeated across consumers
 (`int_students__dibels_participation_roster`, the method gates in every PM
 reader, both branches of `int_assessments__dibels_benchmark_student_summary`,
-the dashboard's BM branch, and the aimline branch of
+the dashboard's BM branch, and both method branches of
 `int_assessments__dibels_pm_expected`), so putting it once in
 `int_google_sheets__dibels_expected_assessments` looks like a cleanup. Two
 things break.
@@ -175,10 +176,12 @@ things break.
    a cancelled round should still bound the season is a real question for
    academics -- it is not a question to answer as a side effect of deduplicating
    a filter.
-2. **`pm_expectations` stops matching prod.** It does not project
-   `assessment_include`, so its consumers cannot filter and prod's dashboard PM
-   branch has always included cancelled rounds. Dropping them upstream changes
-   PM participation counts network-wide.
+2. **`pm_days` changes too.** `int_google_sheets__dibels_pm_expectations`
+   projects `assessment_include` since 2026-12-11, and the Internal branch of
+   `int_assessments__dibels_pm_expected` filters on it, so cancelled rounds are
+   already off the dashboard. Its `pm_days` still counts their school days.
+   Filtering in the gate would drop those days from goal setting, which is the
+   same academics question as point 1.
 
 The gate's own properties yml already documents the contract -- _"Rows are
 switched off with `assessment_include` rather than filtered in SQL... downstream
@@ -694,6 +697,15 @@ student's grade and cohort, and a gate there drops or keeps different rows than
 today's counts rest on. The gate reads the probe row's own eligibility columns,
 never the roster's `eligibility_key`, for the same reason.
 
+`int_assessments__benchmark_scores` reads PM probes too (its `dibels_pm_probes`
+CTE), for the scores fact's `standard` rows, with a different gate:
+`rn_highest = 1`, a round, and `overall_aimline_composite_level is not null`. It
+takes no method gate, because each method's verdict comes from a left join to
+`int_assessments__dibels_pm_expected`, which is null where the method does not
+expect the probe. The composite-level filter is what keeps a student's 2
+same-day probes at 2 grades from becoming 2 rows for 1 sitting; dropping it
+fails the fact's `unique` key test. It also drops probes neither method counts.
+
 Why not 1 row per method, as before: both methods judge the same probes, and a
 row per method meant every consumer had to filter `model_type` or count twice.
 That bug shipped 3 times on the aimline branch, all silent:
@@ -734,6 +746,16 @@ done | sort -k2 -n
 
 A reader with neither is not automatically a bug -- check what else scopes it --
 but it is always worth reading.
+
+**A round's criteria must agree across its measure rows.** Both methods judge a
+round with the `pm_goal_criteria` on each measure's sheet row (AND, or null for
+OR). When the rows of one round disagree, `int_assessments__dibels_pm_expected`
+sets `met_pm_round_criteria` to null for the whole round, under that method, so
+the round reads not met everywhere instead of met on some rows. The singular
+tests `stg_google_sheets__dibels_pm_goals__round_criteria_disagree` and
+`stg_google_sheets__dibels__expected_assessments_by_levels__round_criteria_disagree`
+warn with the rounds to fix on the sheet. Do not resolve the clash in the model
+(for example "AND wins"): which criteria applies is T&L's call.
 
 ## The Benchmark branch reads one intermediate
 
@@ -781,13 +803,15 @@ PM rows use it too, since 2026-12-07 (Charlie's call as data model owner).
 student and PM round from `int_assessments__dibels_pm_expected`, across both
 methods, on the round's latest probe date, else the round's last day. Its
 `administration_period` is the round label (`BOY->MOY: R3`), and the dashboard
-joins it on `expected_round_label`. No mart reads `dibels_pm` rows: every mart
-join on the resolver names its own source type. Before the move, PM rows took
-the student's primary ELA section at the stint's school.
+joins it on `expected_round_label`. Since 2026-12-11 the expectations union
+reads `dibels_pm` rows too, with an inner join: a PM round with no section is
+dropped, not sent to the student-scoped bridge (the data model owner's call).
+Every mart join on the resolver names its own source type. Before the move, PM
+rows took the student's primary ELA section at the stint's school.
 
-A student the resolver gives no section goes on the student-scoped bridge. Its
-score is in no scores fact yet (_Known issues_ in the reference doc), so a mart
-count reads that student Not Tested.
+A Benchmark student the resolver gives no section goes on the student-scoped
+bridge. Its score is in no scores fact yet (_Known issues_ in the reference
+doc), so a mart count reads that student Not Tested.
 
 The resolver sees only sections that `base_powerschool__course_enrollments`
 keeps. PowerSchool marks every section a student leaves as dropped, final
@@ -821,6 +845,48 @@ A goals-sheet school that matches no abbreviation on the locations sheet is
 dropped on purpose too, region count included, so a typo cannot open a region
 group with no `location_key`. The warn `relationships` test on
 `stg_google_sheets__dibels_bm_goals.school` names it.
+
+## PM rows in the marts: 4 key inputs to keep in step
+
+Added 2026-12-11. A PM round is an administration keyed on `'dibels'`,
+`'Composite'`, the year, the region's project, the round label and
+`test_type = 'Progress Monitoring'`. These literals and the label are hashed in
+several models, and nothing but the hash ties them together:
+
+- `test_type` `'Progress Monitoring'` (or `'Benchmark'`):
+  `dim_assessment_administrations`, `dim_assessments`, `int_assessments__goals`
+  and `int_assessments__expected_tests_union`. Each carries a "keep in step"
+  comment.
+- The round label: built only by the `dibels_pm_round_label` macro
+  (`macros/utils.sql`), which `int_assessments__dibels_pm_expected` and
+  `int_assessments__goals` both call. Never inline the `format`.
+- `assessment_goal_key` hashes `response_type_code` last, so a PM goal is per
+  measure. `dim_assessment_goals` and the union's `goals` CTE call the same
+  macro; a goal key mismatch means one of them is passing different inputs.
+- Only measures the internal method expects carry a goal key. Do not give
+  aimline rows one: their target is per student and belongs on the score row.
+- `int_assessments__goals` keeps a PM goal row only for a round the internal
+  method expects in `int_assessments__dibels_pm_expected`, because only that
+  method sets PM goals. The goals sheet still holds rows for switched-off rounds
+  (AY2024 Newark and Camden); without the gate they orphan their administration
+  key.
+
+PM goal schools join the locations sheet on `school_short_name = abbreviation`,
+as the Benchmark goals do. 3 school numbers repeat on the locations sheet with a
+second, unabbreviated row, so a join on `powerschool_school_id` fans out.
+
+`fct_assessment_scores_enrollment_scoped`'s PM branch hashes the same
+administration key with `'Progress Monitoring'` literals, and its section comes
+from the resolver's `dibels_pm` rows. A change to the round label or the
+literals changes the fact, the bridge and the dim together.
+
+In Cube, the participation measures filter `test_type = 'Benchmark'` and the
+goals view filters it in its access policy. A new DIBELS measure on those cubes
+needs the same filter, or it counts PM rows. The scores view has no such filter:
+PM scores sit beside Benchmark scores, the view's `ai_context` tells callers to
+filter or group DIBELS by `test_type`, and `proficiency_rollup` carries
+`test_type`. That was the data model owner's call on 2026-12-11, not an
+oversight.
 
 ## The roster and the Benchmark intermediate read enrollment live, the dashboard spine reads it nightly
 

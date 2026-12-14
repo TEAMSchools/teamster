@@ -26,7 +26,8 @@ rows that carry their key from the start.
   - The bridges list every state test expectation, not only tests with goals.
   - The scores fact carries no goal key. Cube reaches every goal through the
     expectation.
-  - Every score that matches a goal today has an expectation row.
+  - Every score that matches a goal today has an expectation row, except state
+    scores sat outside the state rules (see _Rulings for PR 2 and PR 3_).
 - Non-goals:
   - DIBELS progress monitoring (#6625).
   - Changing any goal value, goal grain or goal rule. `dim_assessment_goals` is
@@ -38,7 +39,8 @@ rows that carry their key from the start.
 - Anti-goals (a failure even if it builds), carried from #6711:
   - Any DDI Suite, State Testing Analysis Tool or DIBELS goal measure returns a
     different number than today, for the current or prior year.
-  - A score that matches a goal today loses it.
+  - A score that matches a goal today loses it (amended for state scores sat
+    outside the state rules; see _Rulings for PR 2 and PR 3_).
 
 ## Approaches considered
 
@@ -167,16 +169,80 @@ matched in 1 place instead of in each family's branch of each bridge.
    reading the union at 1 row per test. No goal key yet. Breaking for the
    expectations cube (rehashed key, changed counts for multipart tests), which
    ships in the same PR.
-2. **DDI scores with no expectation.** 510 scored DDI student-administrations
-   with a goal key have no bridge row (prod, 2026-12-10). They span 4 years, 3
-   regions and about 10 module types; the largest group is Miami AY2026 ET
-   (135); none are replacements. Fix each cause in code, send source-data causes
-   to Asana, and name any that remain for Anthony.
+2. **Scores with no expectation.** 510 scored DDI student-administrations with a
+   goal key had no bridge row (prod, 2026-12-10; 390 by the next rebuild). PR 1
+   closes the internal gap: expectations are now the score anchors, sectioned by
+   the resolver the scores fact uses. DIBELS has 0, since its scores carry no
+   goal key. State has 19 (see _Rulings for PR 2 and PR 3_). PR 2 makes the one
+   code fix the rulings need and records the rest.
 3. **Move the key.** The goal key lands on the union and both bridges, leaves
    the scores fact, and Cube is rewired, in 1 PR. Breaking: every Cube reader
    ships in it.
 
 Each PR says `Refs #6730`; the last says `Closes #6730`.
+
+## Rulings for PR 2 and PR 3 (pending state testing owner approval)
+
+- Scores never create expectations. An expectation says who owed a test before
+  anyone sat it.
+- Course rules match a section on its dates alone. A section counts when its
+  dates cover the window's first day, even if it was dropped later. A dropped
+  section keeps its real dates, so the date range already answers whether the
+  student was in the course that day.
+- The state rules stay as built: grade-coded tests by grade; NJGPA Spring by
+  grade 11 and Fall by grade 12 with no earlier proficient score in that
+  subject; "passed" is the proficient flag; SOC08 by grade 7 in Social Studies;
+  MAT08 by grade 8 not in Algebra I; ALG01, ALG02, GEO01 by course; a student is
+  expected when enrolled on the window's first test date.
+- This amends the anti-goal "a score that matches a goal today loses it". State
+  scores sat outside these rules lose their goal key in PR 3. Today that is 19
+  scored rows, all NJ (Camden, Newark), AY2023-AY2024. The anti-goal on current
+  and prior-year goal numbers still holds.
+
+  | Group                                                                          |  Rows |
+  | ------------------------------------------------------------------------------ | ----: |
+  | NJGPA sat outside the window rule (Spring grade 10 or 12, Fall grade 11 or 12) |    10 |
+  | Grade-coded test sat off grade                                                 | `<10` |
+  | Enrolled after the window's first test date                                    | `<10` |
+  | No school enrollment on the window or test date                                | `<10` |
+
+  The last group is Newark PowerSchool entry dates, tracked in Asana
+  (https://app.asana.com/1/913513768672/project/1205971774138578/task/1221398250476740).
+  Fixing the dates restores the goal.
+
+- Proposals for the state testing owner. They do not block PR 3, because they
+  change only not-tested counts:
+  - GEO01 and ALG02: Newark GEO01 scores ran 130-229 a year through AY2018 and
+    5-30 since AY2021; NJ ALG02 has 0 scores since AY2018. Stop expecting them
+    by course after AY2018 unless NJ still requires them.
+  - Late enrollers: expect a student enrolled on any day between the window's
+    first and last test date, not only the first.
+- Approval: the state testing owner (Anthony Walters) approves these rulings
+  before PR 2 and PR 3 merge.
+
+## Revision 2026-12-11: rules from published state guidance
+
+Charlie changed 2 rulings above to follow published guidance, pending the state
+testing owner's confirmation. Sources: the NJ 2026 Test Coordination Manual
+(sections 1.3.2, 1.3.3, 2.5.5, 3.2.2).
+
+- Enrollment: a student owes a test when enrolled on any day from the window's
+  first to its last test date, not only the first. The stint on the student's
+  first enrolled day in the window (`anchor_date`) supplies the grade, the
+  courses and the section the resolver finds.
+- End-of-course math (ALG01, GEO01, ALG02): a student owes at most 1 a window,
+  in that order. A test is owed until the student passes it, including after a
+  middle school sitting that missed the cut score. In high school, GEO01 and
+  ALG02 are owed only by students with no earlier high school math test. MAT07
+  and MAT08 are not owed by a student in any of the 3 courses. Two-year courses
+  cannot be told apart in the course data, so their first year still owes the
+  test.
+- NJGPA Fall stays as ruled above: owed by grade 12 students with no earlier
+  pass in that subject, retakers included.
+
+The rules apply to every year, so GEO01 and ALG02 sittings from AY2016 to AY2018
+(PARCC, when every course took its test) mostly have no expectation. Those years
+are outside the scores fact's scope.
 
 ## Open questions (Anthony Walters, state testing)
 
@@ -193,8 +259,8 @@ Each PR says `Refs #6730`; the last says `Closes #6730`.
   population of `assessment_goal_key` on the bridges (`marts/CLAUDE.md`, _Verify
   FK population_).
 - Every scored row that carries a goal key on `main` has an expectation row
-  carrying the same goal key after PR 3. Run before PR 3 merges; any miss blocks
-  it.
+  carrying the same goal key after PR 3, except the state rows the rulings name.
+  Run before PR 3 merges; any other miss blocks it.
 - Before and after PR 3, for the current and prior academic year, the same
   numbers from every DDI Suite goal, distance and status measure, the State
   Testing Analysis Tool goal members (#6577), and the DIBELS goal measures.

@@ -22,6 +22,9 @@ anyone trusts it.
 - A stale dev relation will hide a filter you removed
 - Comparing two builds: one roster row can flip, and one query cannot hold both
 - The expectation bridges against the dashboard: a QA baseline
+- PM rows on the expectation bridge: a baseline
+- PM scores in the fact against the dashboard: a baseline
+- A view built with its upstream unselected reads prod
 
 ## Explain a gap before reporting it
 
@@ -649,8 +652,11 @@ Measured on a dev build, 2026-12-03, all years and regions. Rerun it after any
 change to the bridges, the resolver or the Benchmark intermediate, and explain
 any change in these numbers before reporting.
 
-- Every dashboard Benchmark student-window matches exactly 1 DIBELS row on one
-  of the two bridges, at the same grade, with no duplicate keys.
+- Every dashboard Benchmark student-window matches exactly 1 DIBELS Benchmark
+  row (administration `test_type = 'Benchmark'`) on one of the two bridges, at
+  the same grade, with no duplicate keys. Since 2026-12-11 the enrollment bridge
+  also holds PM rows, so a check that filters only on the DIBELS assessment
+  counts them too.
 - Fewer than 10 student-windows are on the bridges only: AY2026 Miami MOY and
   EOY, grades 6 and 8, at 1 school. Those students have no Reading row in
   `int_extracts__student_enrollments_subjects`, so the dashboard's inner join
@@ -666,5 +672,61 @@ any change in these numbers before reporting.
 
 The dashboard has no `_dbt_source_project` column. To reproduce a bridge
 `assessment_expectation_key` from it, use `concat('kipp', lower(region))` as the
-project. Read the dashboard once in a CTE and aggregate: several scalar
-subqueries over the view run out of memory in the BigQuery MCP.
+project, `'Benchmark'` as the administration's 8th key input (`test_type`), and
+a null `response_type_code` as the key's 3rd input (since 2026-12-11). Read the
+dashboard once in a CTE and aggregate: several scalar subqueries over the view
+run out of memory in the BigQuery MCP.
+
+## PM rows on the expectation bridge: a baseline
+
+Measured on a dev build, 2026-12-11, all years and regions. Rerun it after any
+change to the union's PM branch, the resolver or the PM expectations.
+
+- Internal measure rows 99,091 and aimline measure rows 94,326, each equal to
+  the rows of `int_assessments__dibels_pm_expected` for that method whose
+  student-round has a resolved section. Round rows 43,704, 1 per such
+  student-round.
+- 71 student-rounds have no section and are dropped. The spec's 90 counted
+  AY2024 rounds, which the `assessment_include` filter now removes.
+- No AY2024 row. Every internal measure row has a goal key; no other PM row
+  does.
+- Benchmark rows are unchanged: 82,591 Benchmark expectation keys, identical to
+  prod, key for key.
+
+To reproduce a PM bridge key: the administration key takes `'dibels'`,
+`'Composite'`, null date, the year, the project, the round label
+(`BOY->MOY: R2`), null id and `'Progress Monitoring'`; the expectation key adds
+the section key before it and `response_type_code` (the measure, or null for the
+round row) after it.
+
+## PM scores in the fact against the dashboard: a baseline
+
+Measured on a dev build of `fct_assessment_scores_enrollment_scoped`,
+2026-12-11, AY2026, against prod `rpt_tableau__dibels_dashboard`. Rerun it after
+any change to the PM branch of `int_assessments__benchmark_scores`, the fact's
+PM branch or the resolver.
+
+- Grain: the fact's `standard` rows against the dashboard's distinct student and
+  `expected_measure_standard` rows with a `client_date`, per region and round.
+  All 13 region-rounds match exactly.
+- Internal: `is_mastery` not null equals the dashboard's Internal rows;
+  `is_mastery` true equals `met_measure_standard_goal = 1`.
+- Aimline: `is_aimline_met` not null equals the dashboard's Aimline rows with a
+  non-null `met_measure_standard_goal` (22,135), and true equals
+  `met_measure_standard_goal = 1` (11,726).
+- Wrong check: the aimline status columns
+  (`measure_name_code_aimline_benchmark_status`) are at the measure code level,
+  not the measure standard. Comparing `is_aimline_met` against them gives a
+  false gap in every cell.
+- Non-PM rows: no value changed on any shared key against prod. Dev-only keys
+  were all in administrations prod already holds, from upstream data newer than
+  prod's last fact build.
+
+## A view built with its upstream unselected reads prod
+
+A `--defer --favor-state` build resolves every unselected `ref()` to prod. A
+view keeps that reference, so a dev `int_assessments__expected_tests_union`
+built without `int_assessments__dibels_pm_expected` in the selection reads
+prod's PM rows, AY2024 included, after a filter was added on the branch. On
+2026-12-11 that showed 25,697 AY2024 rows that the branch had already removed.
+Select the changed upstream in the same build before checking a view.

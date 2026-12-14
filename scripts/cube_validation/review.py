@@ -1,4 +1,4 @@
-"""`ask-owner`: the owner's review issue and its questions file."""
+"""`ask-owner`: the owner-review comment and its questions file."""
 
 from __future__ import annotations
 
@@ -24,8 +24,9 @@ def ask_owner(
     view_files: list[Path],
     comments: list[str],
     json_file: Path,
+    drafts: list[str] | None = None,
 ) -> str:
-    """Return the review-issue body from each view's latest saved run.
+    """Return the owner-review comment from each view's latest saved run.
 
     Reads only the local cache: each run and its sort (see
     `sort.checked_sort`), matching sort items to decisions by their stubs,
@@ -37,7 +38,7 @@ def ask_owner(
     file beside the questions JSON (`still_file`), linked the same way. What
     the run left unchecked (formulas, total rows) goes under "Notes".
     Nothing is posted; a question with no sort evidence, a decision waiting
-    to be re-confirmed (asked again only once decided again), and a body near
+    to be re-confirmed (asked again only once decided again), and a comment near
     GitHub's cap are named on stderr.
 
     Args:
@@ -49,19 +50,36 @@ def ask_owner(
         view_files: Each config's validation file, in order: stored explanation
             paths are relative to its directory.
         comments: Receives the follow-up comments a long body's Reproduce
-            blocks move to (`report.render_review_issue`).
+            blocks move to (`report.render_owner_comment`).
         json_file: Where the questions JSON is written (`reviews/` beside the
             validation file); the body links it at the commit that holds it,
             instead of carrying it.
+        drafts: Receives 1 approval-subtask draft per question, in question
+            order (`report.subtask_draft`).
 
     Raises:
-        Refusal: A view has no usable saved run (see `latest_run`), or its
+        Refusal: A `domain_owner` decision id is in 2 of the validation
+            files, or a view has no usable saved run (see `latest_run`), or its
             sort is missing, stale, unreadable, or has a cause decision and
             a `group` decision disagreeing (see `sort.checked_sort`). Or
             `json_file` or the open items' file is new or changed, or its
             commit is not pushed (each is written; commit and push them, then
             review again).
     """
+    # Only an id the owner is asked about must be unique: an answer finds its
+    # decision by id. The analyst's own calls (`deliberate`, `fix_*`) may
+    # repeat across files.
+    owners: dict[str, Path] = {}
+    for cfg, f in zip(configs, view_files, strict=True):
+        for d in cfg.decisions:
+            if d.call != "domain_owner":
+                continue
+            if d.id in owners and owners[d.id] != f:
+                raise Refusal(
+                    f"decision id `{d.id}` is in both {owners[d.id]} and {f}; "
+                    "rename one, since an answer finds its decision by id"
+                )
+            owners[d.id] = f
     saved = [latest_run(cfg, cache_root) for cfg in configs]
     runs = [run for run, _ in saved]
     # Stored explanation paths are relative to each validation file's directory.
@@ -122,6 +140,11 @@ def ask_owner(
         causes,
         sources,
     )
+    if drafts is not None:
+        files_of = {
+            d.id: sources[cfg.key].view_file for cfg in configs for d in cfg.decisions
+        }
+        drafts.extend(report.subtask_draft(q, files_of) for q in questions)
     # The analyst's other calls, which the body reports without asking.
     decided = {
         run.key: sort.cause_asks(run, sorts[run.key], cfg.decisions, owner=False)
@@ -142,7 +165,7 @@ def ask_owner(
     unpublished = {
         cfg.key: {c.id for c in cfg.comparisons if c.unpublished} for cfg in configs
     }
-    body = report.render_review_issue(
+    body = report.render_owner_comment(
         domain,
         runs,
         definitions,
@@ -155,24 +178,25 @@ def ask_owner(
         unpublished,
         still_link[0] if still_link else None,
         notes,
+        now.date().isoformat(),
     )
     if len(body) > report.BODY_WARN_CHARS:
-        # stderr, so the warning never lands in the issue body.
+        # stderr, so the warning never lands in the comment.
         print(
-            f"warning: the body is {len(body):,} characters; GitHub refuses an "
-            "issue body over 65,536, so review fewer views at a time",
+            f"warning: the comment is {len(body):,} characters; GitHub refuses a "
+            "comment over 65,536, so review fewer views at a time",
             file=sys.stderr,
         )
     for q in questions:
         if not q["evidence"]:
-            # stderr, so the note never lands in the issue body.
+            # stderr, so the note never lands in the comment.
             print(
                 f"{q['id']}: no sort evidence; `sort` the view to add it",
                 file=sys.stderr,
             )
     for run in runs:
         if ids := [d.id for d in run.applied.reconfirm]:
-            # stderr, so the note never lands in the issue body. A decision
+            # stderr, so the note never lands in the comment. A decision
             # waiting here asks nothing until it is decided again.
             n = len(ids)
             print(
@@ -183,16 +207,17 @@ def ask_owner(
             )
     for cfg in configs:
         if bare := [c for c, why in off[cfg.key].items() if not why["reason"]]:
-            # stderr, so the note never lands in the issue body.
+            # stderr, so the note never lands in the comment.
             print(
                 f"{cfg.view}: off with no reason recorded, left out of the notes: "
                 f"{', '.join(bare)}; add `why_off: {{reason: ...}}` to each",
                 file=sys.stderr,
             )
     if waiting := report.untasked(d for cfg in configs for d in cfg.decisions):
-        # stderr, so the reminder never lands in the issue body.
+        # stderr, so the reminder never lands in the comment.
         print(
-            'After posting, fill in `task: "#<issue>"` on: ' + ", ".join(waiting),
+            "Once the approval subtasks exist, set `task` to each question's "
+            "subtask link on: " + ", ".join(waiting),
             file=sys.stderr,
         )
     return body

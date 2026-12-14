@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-# trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation import pipeline, rebuild
+# trunk-ignore(pyright/reportMissingImports,pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+from cube_validation import pipeline, rebuild, tableau
 from cube_validation.config import ColumnPair, Comparison
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
@@ -1696,3 +1696,48 @@ def test_ignored_headers_matches_an_aggregate_caption_across_its_spellings():
     )
 
     assert ignored == {"Avg. x"}
+
+
+def _sheet(body: str) -> ET.Element:
+    return ET.fromstring(f"<worksheet name='s'>{body}</worksheet>")
+
+
+@pytest.mark.parametrize(
+    ("body", "shows"),
+    [
+        ("<table><rows>[ds].[sum:n:qk]</rows></table>", True),
+        (
+            "<table><panes><pane><encodings><text column='[ds].[usr:Calc:qk]'/>"
+            "</encodings></pane></panes></table>",
+            True,
+        ),
+        (
+            "<table><panes><pane><encodings><text column='[Multiple Values]'/>"
+            "</encodings></pane></panes></table>",
+            True,
+        ),
+        (
+            "<layout-options><title><formatted-text><run>&lt;[ds].[avg:n:qk]&gt;"
+            "</run></formatted-text></title></layout-options>",
+            True,
+        ),
+        ("<table><rows>[ds].[usr:pct_complete:ok]</rows></table>", True),
+        (
+            "<table><cols>[ds].[tdy:date:qk]</cols><rows>[ds].[none:name:nk]</rows>"
+            "</table>",
+            False,
+        ),
+        (
+            "<table><panes><pane><encodings><tooltip column='[ds].[attr:date:ok]'/>"
+            "</encodings></pane></panes></table>",
+            False,
+        ),
+        (
+            "<layout-options><title><formatted-text><run>Title</run>"
+            "</formatted-text></title></layout-options>",
+            False,
+        ),
+    ],
+)
+def test_shows_a_number_reads_aggregated_measures_anywhere_they_display(body, shows):
+    assert tableau.shows_a_number(_sheet(body)) is shows

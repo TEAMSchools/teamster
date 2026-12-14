@@ -129,4 +129,13 @@ check_output "GCP workload identity provider operation name" clean mcp__gcp-obse
 check_output "GCP operation name after an API host" clean mcp__gcp-observability__list_log_entries \
 	"https://iam.googleapis.com/v1/${gcp_op}"
 
+# A Dagster multi-partition cursor is base64 of {"last_seen_key": {...}} (dagster
+# MultiPartitionCursor), 132 chars for these two dimensions.
+dagster_cursor=$(printf '{"last_seen_key": {"grade_level_subject": "Grade3FASTELAReading", "school_year_term": "SY27/PM2"}}' | base64 -w0)
+check_output "Dagster multi-partition cursor" clean mcp__dagster-plus__list_asset_partition_keys \
+	"{\"partition_keys\": [\"Grade3FASTELAReading|SY27/PM1\", \"Grade3FASTELAReading|SY27/PM2\"], \"cursor\": \"${dagster_cursor}\", \"has_more\": true}"
+# GCS partition paths from get_partition_key_path, as reencode_avro_partitions.py prints them.
+check_output "Dagster GCS partition path" clean \
+	"WOULD RE-ENCODE: dagster/kippmiami/fldoe/fast/_dagster_partition_grade_level_subject=Grade3FASTELAReading/_dagster_partition_school_year_term=SY27/PM2/data"
+
 print_summary "FP corpus"

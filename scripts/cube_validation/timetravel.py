@@ -214,7 +214,11 @@ def as_of(sql: str, ts: datetime, catalog: Catalog) -> AsOf:
 
     Each view is inlined where it is read. When that SQL passes
     `INLINE_MAX_CHARS`, each distinct view is written once instead, in a
-    `WITH` clause ahead of `sql`'s own CTEs, after the views it reads.
+    `WITH` clause ahead of `sql`'s own CTEs, after the views it reads. The
+    switch changes the expanded SQL, so for a comparison near the threshold an
+    unrelated upstream view edit can change its fingerprint and send its
+    `group` or comparison decisions to re-confirm; cause decisions, and formula
+    decisions that record `kinds`, are not tied to the SQL.
 
     Args:
         sql: Cube-compiled or dbt view SQL.

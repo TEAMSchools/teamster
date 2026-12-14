@@ -43,7 +43,7 @@ from cube_validation.moment import Build
 from cube_validation.reconcile import CellDiff, Group
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
-from cube_validation.report import RunResult, render_review_issue
+from cube_validation.report import RunResult, render_owner_comment
 
 START = datetime(2026, 10, 27, 6, 0, tzinfo=timezone.utc)
 END = datetime(2026, 10, 27, 6, 5, tzinfo=timezone.utc)
@@ -419,7 +419,7 @@ def test_a_group_question_bounds_its_rows_beside_hidden_evidence(rows, evidence,
     sorts = {"enrollment": {"view": "enrollment", "items": [item]}}
 
     (q,) = _questions(run, sorts=sorts)
-    body = render_review_issue("Registrar", [run], questions=[q])
+    body = render_owner_comment("Registrar", [run], questions=[q])
 
     assert f", {total}, " in q["counts"][0]
     assert f"{rows} rows" not in " ".join(q["counts"])
@@ -485,8 +485,12 @@ def test_a_formula_question_posts_each_origin_masked_and_no_cell():
 def test_questions_json_matches_markdown_questions_one_to_one():
     run = _owner_run([_cell(cube=25.0)])
     questions = _questions(run)
-    body = render_review_issue("Registrar", [run], DEFS, questions)
-    bullets = [x for x in body.split("## Proposed")[0].splitlines() if "Reason:" in x]
+    body = render_owner_comment("Registrar", [run], DEFS, questions)
+    bullets = [
+        x
+        for x in body.split("Each question has an approval subtask")[0].splitlines()
+        if "Reason:" in x
+    ]
 
     assert [q["id"] for q in questions] == ["Q1", "Q2"]
     assert len(bullets) == len(questions)
@@ -566,7 +570,7 @@ def test_question_without_example_cell_says_find_one_locally():
         }
     ]
     assert questions[0]["evidence"] == []
-    body = render_review_issue("Registrar", [run], DEFS, questions)
+    body = render_owner_comment("Registrar", [run], DEFS, questions)
     assert "no group cell with 10+ students differs" in body.split("<details>")[0]
 
 
@@ -587,7 +591,7 @@ def test_hand_check_values_under_10_are_masked_whatever_the_measure():
         check = questions[0]["hand_checks"][0]
 
         assert (check["dashboard"], check["cube"]) == ("<10", "25"), measure
-        body = render_review_issue("Registrar", [run], DEFS, questions)
+        body = render_owner_comment("Registrar", [run], DEFS, questions)
         assert "the dashboard shows <10, Cube shows 25" in body
 
     # A rate is no count: it prints as it is.
@@ -609,6 +613,7 @@ def test_parse_answers_reads_the_one_json_block():
                 "decisions": ["a", "b"],
                 "call": "fix_cube",
                 "note": "the fact drops them",
+                "approval": "https://app.asana.com/0/1/11",
             },
             {
                 "question": "Q2",
@@ -616,14 +621,43 @@ def test_parse_answers_reads_the_one_json_block():
                 "call": "fix_source",
                 "note": "Miami entered tardies wrong",
                 "task": "#9001",
+                "approval": "https://app.asana.com/0/1/12",
             },
         ]  # fmt: skip
     )
 
     assert parse_answers(body) == [
-        Answer("Q1", ("a", "b"), "fix_cube", "the fact drops them"),
-        Answer("Q2", ("c",), "fix_source", "Miami entered tardies wrong", "#9001"),
+        Answer(
+            "Q1",
+            ("a", "b"),
+            "fix_cube",
+            "the fact drops them",
+            approval="https://app.asana.com/0/1/11",
+        ),
+        Answer(
+            "Q2",
+            ("c",),
+            "fix_source",
+            "Miami entered tardies wrong",
+            "#9001",
+            "https://app.asana.com/0/1/12",
+        ),
     ]
+
+
+_OK = "https://app.asana.com/0/1/11"
+
+
+def _entry(**over):
+    entry = {
+        "question": "Q1",
+        "decisions": ["a"],
+        "call": "deliberate",
+        "note": "n",
+        "approval": _OK,
+    }
+    entry.update(over)
+    return [{k: v for k, v in entry.items() if v is not None}]
 
 
 @pytest.mark.parametrize(
@@ -631,45 +665,15 @@ def test_parse_answers_reads_the_one_json_block():
     [
         ("no block here", "1 fenced json block"),
         (_body([], []), "1 fenced json block"),
-        (
-            _body(
-                [{"question": "Q1", "decisions": ["a"], "call": "fix_it", "note": ""}]
-            ),
-            "fix_it",
-        ),  # fmt: skip
-        (
-            _body(
-                [
-                    {
-                        "question": "Q1",
-                        "decisions": ["a"],
-                        "call": "fix_source",
-                        "note": "n",
-                    }
-                ]
-            ),
-            "fix_source needs a task",
-        ),  # fmt: skip
-        (
-            _body(
-                [
-                    {
-                        "question": "Q1",
-                        "decisions": ["a"],
-                        "call": "fix_source",
-                        "note": "n",
-                        "task": "ask Ana",
-                    }
-                ]
-            ),
-            "https://",
-        ),  # fmt: skip
-        (
-            _body(
-                [{"question": "Q1", "decisions": [], "call": "deliberate", "note": "n"}]
-            ),
-            "decision id",
-        ),  # fmt: skip
+        (_body(_entry(call="fix_it")), "fix_it"),
+        (_body(_entry(call="fix_source")), "fix_source needs a task"),
+        (_body(_entry(call="fix_source", task="ask Ana")), "https://"),
+        (_body(_entry(decisions=[])), "decision id"),
+        (_body(_entry(approval=None)), "approval"),
+        (_body(_entry(approval="#6716")), "app.asana.com"),
+        (_body(_entry(approval="https://github.com/x/y/issues/1")), "app.asana.com"),
+        (_body(_entry(call="domain_owner")), "domain_owner"),
+        (_body(_entry(note="")), "note"),
         (_body({"question": "Q1"}), "list"),
         (_body([]), "at least 1 answer"),
         ("```json\n{not json\n```", "not JSON"),
@@ -891,20 +895,22 @@ def test_approved_decisions_refuse_a_taken_id_for_a_comparison_decision():
         approved_decisions([WHOLE], UNEXPLAINED, FPS, existing=[taken])
 
 
-def test_parse_answers_reads_a_crlf_comment():
+def test_parse_answers_reads_a_crlf_answers_file():
     body = _body([{"question": "Q1", "decisions": ["a"], "call": "deliberate",
-                   "note": "n"}]).replace("\n", "\r\n")  # fmt: skip
+                   "note": "n", "approval": _OK}]).replace("\n", "\r\n")  # fmt: skip
 
-    assert parse_answers(body) == [Answer("Q1", ("a",), "deliberate", "n")]
+    assert parse_answers(body) == [
+        Answer("Q1", ("a",), "deliberate", "n", approval=_OK)
+    ]
 
 
 def test_parse_answers_reads_a_block_indented_under_a_list_item():
-    block = json.dumps(
-        [{"question": "Q1", "decisions": ["a"], "call": "deliberate", "note": "n"}]
-    )
+    block = json.dumps(_entry())
     body = f"- Q1: intended.\n\n  ```json\n  {block}\n  ```\n"
 
-    assert parse_answers(body) == [Answer("Q1", ("a",), "deliberate", "n")]
+    assert parse_answers(body) == [
+        Answer("Q1", ("a",), "deliberate", "n", approval=_OK)
+    ]
 
 
 def test_approved_decisions_refuse_a_reason_a_note_could_not_carry():
@@ -1125,7 +1131,7 @@ def _review(groups, items, decisions, runs_extra=()):
     questions = questions_json(
         [run], [_cfg()], DEFS, {"enrollment": loaded}, START, causes
     )
-    return questions, render_review_issue("Registrar", [run], DEFS, questions, causes)
+    return questions, render_owner_comment("Registrar", [run], DEFS, questions, causes)
 
 
 def _ddi():
@@ -1169,7 +1175,11 @@ def test_ask_owner_asks_one_question_per_cause_not_per_school():
     ]
     assert late["evidence"][0] == "cause (cube side): score dated after week <n>"
     assert "20250701" not in body
-    bullets = [x for x in body.split("## Proposed")[0].splitlines() if "Reason:" in x]
+    bullets = [
+        x
+        for x in body.split("Each question has an approval subtask")[0].splitlines()
+        if "Reason:" in x
+    ]
     assert len(bullets) == 2
     assert f"`{NO_SECTION}`" in bullets[0] and "<10 row groups, 10+ rows" in bullets[0]
 
@@ -1203,12 +1213,12 @@ def test_a_long_body_moves_the_reproduce_blocks_to_comments(monkeypatch):
             "explanations": [], "cube": [], "expires": "2026-11-06",
             "after": ["compare v.yml --all", "sort v.yml"],
         }  # fmt: skip
-    inline = render_review_issue("Registrar", [run], DEFS, questions, causes, [])
+    inline = render_owner_comment("Registrar", [run], DEFS, questions, causes, [])
     # Every block fits 1 comment, but not the body and a block together.
     monkeypatch.setattr(report_mod, "BODY_WARN_CHARS", len(inline) - 100)
     comments: list[str] = []
 
-    body = render_review_issue("Registrar", [run], DEFS, questions, causes, comments)
+    body = render_owner_comment("Registrar", [run], DEFS, questions, causes, comments)
 
     assert "<summary>Reproduce" not in body
     assert "Reproduce block is in the comments below" in body
@@ -1218,7 +1228,7 @@ def test_a_long_body_moves_the_reproduce_blocks_to_comments(monkeypatch):
     assert "<summary>Reproduce Q1</summary>" in comment
     assert "<summary>Reproduce Q2</summary>" in comment
     # Without a list to fill, the body keeps its blocks, however long.
-    assert render_review_issue("Registrar", [run], DEFS, questions, causes) == inline
+    assert render_owner_comment("Registrar", [run], DEFS, questions, causes) == inline
 
 
 def test_other_calls_show_once_each_as_also_decided_never_as_questions():
@@ -1244,7 +1254,7 @@ def test_other_calls_show_once_each_as_also_decided_never_as_questions():
         [run], [_cfg()], DEFS, {"enrollment": loaded}, START, causes
     )
 
-    body = render_review_issue(
+    body = render_owner_comment(
         "Registrar", [run], DEFS, questions, causes, decided=decided
     )
 
@@ -1279,11 +1289,11 @@ def test_pinned_sql_too_long_to_post_is_left_out_before_anything_else(monkeypatc
             "expires": "2026-11-06", "expired": False, "workbook": "w",
             "sheet": "s", "filters": {}, "mixed": False}]},
     ]  # fmt: skip
-    full = render_review_issue("Registrar", [run], DEFS, questions, None, [])
+    full = render_owner_comment("Registrar", [run], DEFS, questions, None, [])
     monkeypatch.setattr(report_mod, "BODY_WARN_CHARS", len(full) - 1000)
     comments: list[str] = []
 
-    body = render_review_issue("Registrar", [run], DEFS, questions, None, comments)
+    body = render_owner_comment("Registrar", [run], DEFS, questions, None, comments)
 
     assert "S" * 5000 not in body and comments == []
     assert "The pinned BigQuery SQL is left out (5,000 and 7,000 characters" in body
@@ -1618,10 +1628,7 @@ def test_a_cause_reproduces_through_cube_a_count_query_and_the_explanation(tmp_p
     assert explanation["explain"] == (
         "explain src/cube/validation/e.yml --comparison enrollment --bucket cube_only"
     )
-    assert explanation["after"] == [
-        "compare src/cube/validation/e.yml --all",
-        "sort src/cube/validation/e.yml",
-    ]
+    assert explanation["after"] == ["validate src/cube/validation/e.yml --all"]
     assert explanation["url"] == f"https://x/blob/b/dir/{path}"
 
     block = merged_reproduce([part])

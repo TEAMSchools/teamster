@@ -16,7 +16,6 @@ def build_amplify_dibels_schedule(
     job = define_asset_job(
         name=f"{asset.key.to_python_identifier()}_asset_job",
         selection=[asset],
-        partitions_def=asset.partitions_def,
     )
 
     @schedule(
@@ -27,7 +26,7 @@ def build_amplify_dibels_schedule(
     )
     def _schedule(context: ScheduleEvaluationContext):
         partitions_def = check.inst(
-            obj=job.partitions_def,
+            obj=asset.partitions_def,
             ttype=MultiPartitionsDefinition,
         )
 

@@ -606,6 +606,10 @@ def rebuild_sheet(
     """Rebuild a comparison's sheet in SQL, match it to the sheet's export, and
     write `rebuild_check:`.
 
+    The match skips three kinds of export row: blank cells, `*` total rows
+    (both counted on the terminal) and dual-axis repeats (not counted, since a
+    repeat is the same row once per pane).
+
     Failures and browser cuts print to the terminal only: a count per reason
     and a few samples, with the full list in `failures_dir` when given.
     `captures` keeps each sheet's export and each workbook's views across

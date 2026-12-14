@@ -1,0 +1,48 @@
+models:
+  - name: fct_signature_requests
+    description: >-
+      One row per document sent for electronic signature. Each signer's row is
+      in fct_signature_request_signers.
+    columns:
+      - name: signature_request_key
+        data_type: string
+        description: Surrogate primary key of the signature request.
+        constraints:
+          - type: primary_key
+            warn_unsupported: false
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: sent_date_key
+        data_type: date
+        description: Local calendar date the request was sent.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_dates')
+              to_columns: [date_key]
+      - name: sent_timestamp
+        data_type: timestamp
+        description: Time the request was sent, in UTC.
+      - name: form_title
+        data_type: string
+        description: >-
+          Subject line, which names the form and period. Some subjects include
+          the signer's name.
+        config:
+          meta:
+            contains_pii: true
+      - name: status
+        data_type: string
+        description: >-
+          Status of the request as a whole (sent, delivered, completed, voided,
+          declined). Null on requests recorded before the status was captured.
+      - name: is_completed
+        data_type: boolean
+        description: >-
+          True when the status is completed, or, when no status was recorded,
+          every signer has completed.
+      - name: is_voided_or_declined
+        data_type: boolean
+        description: True when the request was voided or any signer declined.

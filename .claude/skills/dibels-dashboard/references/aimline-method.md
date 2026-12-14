@@ -202,7 +202,9 @@ differently, on purpose:
 
 - **Internal**: `Round Incomplete` keys on `met_pm_round_criteria`, NOT on the
   overall flag -- under `AND` a measure the student sat and failed settles the
-  round however much is missing.
+  round however much is missing. `met_pm_round_criteria` is also null when the
+  round's sheet rows disagree on `pm_goal_criteria` (see _A round's criteria
+  must agree across its measure rows_ in `model-architecture.md`).
 - **Aimline**: at Round granularity every round the student did not finish reads
   `Round Incomplete`, checked first from `completed_test_round`, whatever the
   measures sat so far show, below or meeting (academics, 2026-09-24). Each

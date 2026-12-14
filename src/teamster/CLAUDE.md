@@ -37,8 +37,7 @@ defined, causing unresolved name errors.
 **kwargs forwarding**: When extracting a kwarg default before spreading
 `**kwargs`, always use `pop`, never `get` — `get` leaves the key in `kwargs`,
 causing `TypeError: got multiple values for keyword argument` if the caller
-passed it. `chunk()` from `core/utils/functions` returns `Iterator[list]`, not
-`list` — wrap in `list()` if `len()` or multiple passes are needed.
+passed it.
 
 **Docstrings**: Follow the
 [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings).
@@ -134,6 +133,17 @@ the fix is always to declare the field. One built-in exception: when the schema
 has a `filler` field, the check skips `filler_<number>` keys, the vendor spacer
 columns that `FILLER_FIELD` folds into it. Shared models (e.g. amplify mclass
 `PMStudentSummary`) fix every district that generates from them in one edit.
+
+**Changing a field's Avro type**: old partitions keep their old writer schema,
+and the schedules that rebuild only the current fiscal year never rewrite them.
+fastavro reads an old file under the new schema, but a BigQuery external table
+cannot mix the two, and its staging model then fails on the first read. A
+fastavro check alone does not show that old files are safe. Before merging, run
+`scripts/reencode_avro_partitions.py` as a dry run for the asset in every
+district that uses the model. Re-encode any file it lists with `--execute` after
+the deploy. An external table in `metadata_cache_mode = MANUAL` keeps reading
+the old files until its dbt asset runs `refresh_external_metadata_cache`, so
+materialize the staging model afterward.
 
 **Partition key substitution**: SFTP assets use regex named groups in
 `remote_dir_regex`/`remote_file_regex`. At runtime, named groups are replaced

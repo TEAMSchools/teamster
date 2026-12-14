@@ -17,6 +17,7 @@
   "python.defaultInterpreterPath": "/workspaces/teamster/.venv/bin/python",
   "python.terminal.activateEnvironment": false,
   "python.terminal.useEnvFile": true,
+  "python.testing.autoTestDiscoverOnSaveEnabled": false,
   "python.testing.pytestArgs": ["tests", "--capture=no"],
   "python.testing.pytestEnabled": true,
   "python.testing.unittestEnabled": false,

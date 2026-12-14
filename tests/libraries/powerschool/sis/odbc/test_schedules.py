@@ -9,16 +9,15 @@ from teamster.libraries.powerschool.sis.odbc.utils import StalenessResult
 
 
 class TestBuildPowerschoolSisAssetSchedule:
-    @patch("teamster.libraries.powerschool.sis.odbc.schedules.evaluate_asset_staleness")
-    @patch("teamster.libraries.powerschool.sis.odbc.schedules.with_powerschool_retry")
-    def test_groups_run_requests_by_partitions_def_and_key(self, mock_retry, mock_eval):
+    @patch(
+        "teamster.libraries.powerschool.sis.odbc.schedules.enumerate_partitions_for_schedule"
+    )
+    def test_groups_run_requests_by_partitions_def_and_key(self, mock_enumerate):
         from teamster.libraries.powerschool.sis.odbc.schedules import (
             build_powerschool_sis_asset_schedule,
         )
 
-        mock_retry.side_effect = lambda *, work_fn, **kw: work_fn(MagicMock())
-
-        mock_eval.return_value = [
+        mock_enumerate.return_value = [
             StalenessResult(
                 asset_key=AssetKey(["loc", "powerschool", "students"]),
                 partitions_def_identifier=None,
@@ -47,13 +46,8 @@ class TestBuildPowerschoolSisAssetSchedule:
         # trunk-ignore(pyright): accessing Dagster internals to test without full instance
         inner_fn = schedule_def._execution_fn.decorated_fn
 
-        context = MagicMock()
-        context.instance = MagicMock()
-        ssh = MagicMock()
-        db = MagicMock()
-
         # trunk-ignore(pyright): inner_fn return type is dynamic
-        run_requests = list(inner_fn(context, ssh, db))
+        run_requests = list(inner_fn())
 
         assert len(run_requests) == 1
         assert isinstance(run_requests[0], RunRequest)

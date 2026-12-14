@@ -766,8 +766,8 @@ methods differ only in who and what is expected:
 
 A column only one method has is null on the other method's rows. The dashboard
 adds student attributes from the enrollment spine and the teacher of the section
-the resolver picks for the student and round. A PM mart can read the same model
-without reading an `rpt_`.
+the resolver picks for the student and round. The scores fact reads the same
+model through `int_assessments__benchmark_scores`, without reading an `rpt_`.
 
 It reads enrollment from `int_students__student_enrollments`, as the roster and
 the Benchmark intermediate do. The stint is picked from every enrollment stint,
@@ -812,7 +812,8 @@ day before a window opens is not expected to test in it.
   `int_reporting__promotional_status`, `rpt_deanslist__reading_levels`, and
   `int_assessments__score_anchors`. Most are safe from the one-row-per-method
   change only because they filter Benchmark or the composite; when touching one,
-  state its `model_type` scope.
+  state its `model_type` scope. `int_assessments__benchmark_scores` reads PM
+  probes too, with the gate under _PM scores in the marts_.
 - `int_assessments__dibels_benchmark_student_summary` is also read by
   `int_extracts__student_enrollments_subjects`.
 - `int_amplify__mclass__benchmark_student_summary` is also read by
@@ -820,21 +821,36 @@ day before a window opens is not expected to test in it.
 
 ## The DIBELS marts
 
-Three marts carry the Benchmark expectations and goals for Cube. They read the
-same intermediate as the dashboard, so a student expected on the dashboard is
-expected in the marts.
+Three marts carry the Benchmark and progress monitoring (PM) expectations and
+goals for Cube. They read the same intermediates as the dashboard, so a student
+expected on the dashboard is expected in the marts. PM rows are described under
+_PM rounds in the marts_ below.
 
-| Mart                                               | One row per                                                          | What it gives                                                                           |
-| -------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `bridge_assessment_expectations_enrollment_scoped` | Student and Benchmark window, for a student with a resolved section  | The section enrollment the window is reported under                                     |
-| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section | The student                                                                             |
-| `dim_assessment_goals`                             | Benchmark window, school and grade (DIBELS rows)                     | Students needed At or Above Benchmark, school and region, for All Students, IEP and MLL |
+| Mart                                               | One row per                                                                     | What it gives                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `bridge_assessment_expectations_enrollment_scoped` | Student, Benchmark window and test level, for a student with a resolved section | The section enrollment the window is reported under                                     |
+| `bridge_assessment_expectations_student_scoped`    | Student and Benchmark window, for a student with no resolved section            | The student                                                                             |
+| `dim_assessment_goals`                             | Benchmark window, school and grade (DIBELS rows)                                | Students needed At or Above Benchmark, school and region, for All Students, IEP and MLL |
+| `dim_assessment_goals`                             | PM round, measure, school and grade (DIBELS PM rows)                            | The internal method's word goals for the round                                          |
 
 DIBELS rows on the bridges are the ones whose administration's assessment has
-`type = 'dibels'` in `dim_assessments`. A window lands on one bridge or the
-other, never both. The section is the one
+`type = 'dibels'` in `dim_assessments`. Benchmark rows are the DIBELS rows whose
+administration has `test_type = 'Benchmark'`; the rest are PM rows. A window
+lands on one bridge or the other, never both. The section is the one
 `int_assessments__resolved_section_enrollments` picks, the same section the
 scores fact and the dashboard's teacher use.
+
+DIBELS Benchmark administrations and the DIBELS assessment carry `test_type`
+`Benchmark`, so PM rounds can sit beside them. On the scores fact the Composite
+is the `overall` row and each measure (ORF, NWF and the rest) is a `standard`
+row, with the measure in `response_type_code`. Before 2026-12-11 the measures
+were `group` rows.
+
+The enrollment-scoped bridge also carries `response_type_code`, the level of the
+test a row covers. Null means the whole test, and every Benchmark row is null. A
+score row reaches the expectation at its own level, so a Composite reaches its
+window's expectation and goal, and a measure row reaches neither. Counting from
+the expectation side still reads every score of the window (see below).
 
 A region goal is the sheet's own value. It is not the sum of the region's school
 goals, so a region total never comes from adding school rows. A school row
@@ -845,11 +861,14 @@ the region goal, until the goals sheet names the school by its abbreviation.
 
 ### Counting Tested, Round Incomplete and Not Tested from the marts
 
-1. Take the DIBELS rows of both bridges. Each is one student owing one Benchmark
-   window.
+1. Take the DIBELS Benchmark rows of both bridges (administration `test_type`
+   `Benchmark`). Each is one student owing one Benchmark window. Without the
+   `test_type` filter the count takes in PM rows too.
 2. For an enrollment-scoped row, take the student's score rows from
    `fct_assessment_scores_enrollment_scoped` on `assessment_administration_key`
-   and `student_section_enrollment_key`.
+   and `student_section_enrollment_key`. A bridge row with a null
+   `response_type_code` takes every score row of the window; one with a code
+   takes only score rows with that code.
 3. Fully Tested: an `overall` (Composite) score. Round Incomplete: some score
    rows but no Composite. Not Tested: no score rows.
 
@@ -886,6 +905,101 @@ mid-year. The change still counts level steps, each against its own grade's cut
 points. No Cube member reads these columns yet; the growth labels that will map
 them are planned in
 [#6691](https://github.com/TEAMSchools/teamster/issues/6691).
+
+### PM rounds in the marts
+
+Each region's PM round is a row in `dim_assessment_administrations` with
+`test_type` `Progress Monitoring`. Its `administration_period` is the season and
+round number, as `BOY->MOY: R2`. Its window runs from the earliest expected
+start to the latest expected end across the round's grades and measures. The
+DIBELS assessment has a matching `Progress Monitoring` row in `dim_assessments`.
+
+The enrollment-scoped bridge holds 1 row per expected measure
+(`response_type_code` is the measure) and 1 round row with a null
+`response_type_code`. `is_internal_expected` and `is_aimline_expected` say which
+method expects the row. A round row is flagged for a method when that method
+expects any measure of the round. A PM round with no resolved section is
+dropped. It does not go to the student-scoped bridge, so that bridge has no PM
+rows. The data model owner decided this on 2026-12-11.
+
+PM goals in `dim_assessment_goals` come from
+`stg_google_sheets__dibels_pm_goals`. The sheet sets them by region and grade,
+so every school with that grade holds the same values. A sheet row with
+`pm_goal_include` set gives no goal row, and so does a round the internal method
+does not expect, because only the internal method sets PM goals. Only measures
+the internal method expects carry a goal key on the bridge. Aimline-only
+measures and round rows carry none, because the aimline target is set per
+student, not per group. `assessment_goal_key` hashes `response_type_code`, so 2
+measures in 1 round have 2 goals.
+
+Internal PM rows with `assessment_include` set on the PM expectations sheet are
+not expected, on the dashboard or in the marts, as the participation roster and
+the aimline method already treated them. Today that leaves out AY2024's internal
+rounds.
+
+In Cube, the participation measures on `student_assessment_expectations_view`
+count Benchmark windows only, and `student_assessment_goals_view` shows
+Benchmark goals only.
+
+### PM scores in the marts
+
+PM scores are rows in `fct_assessment_scores_enrollment_scoped`, under the PM
+round's administration. They come from a branch of
+`int_assessments__benchmark_scores` (`score_source` `dibels_pm`), which reads
+both PM chains: the probes from `int_assessments__dibels_all_assessments` and
+each method's verdicts from `int_assessments__dibels_pm_expected`. A round has 3
+kinds of row:
+
+| `response_type` | One row per                           | `response_type_code` |
+| --------------- | ------------------------------------- | -------------------- |
+| `standard`      | Probe: measure standard and test date | The measure standard |
+| `group`         | Measure code sat in the round         | The measure code     |
+| `overall`       | Round sat                             | Null                 |
+
+A probe with no aimline composite level is left out, because neither method
+counts it. A student with 2 same-day probes at 2 grades would otherwise get 2
+rows for 1 sitting.
+
+`is_mastery` is the internal method's verdict, at every level. It is null where
+the internal method does not expect the student, so `pct_proficient` on PM rows
+is the internal method's rate. The aimline method's verdicts are their own
+columns:
+
+| Column                        | Row        | Meaning                                                         |
+| ----------------------------- | ---------- | --------------------------------------------------------------- |
+| `is_aimline_met`              | All 3      | The aimline method's verdict at that level                      |
+| `aimline_score_goal`          | `standard` | The student's aimline value on the test date                    |
+| `is_padded_benchmark_met`     | `standard` | The score meets the padded benchmark (internal method)          |
+| `is_next_benchmark_met`       | `standard` | The score meets the next benchmark (aimline method)             |
+| `is_two_rounds_below_aimline` | `standard` | Below the aimline this round and in the previous expected round |
+| `aimline_round_category`      | `overall`  | T&L's reporting bucket for the round                            |
+| `is_round_complete`           | `overall`  | The student sat every measure the round expected                |
+
+`is_two_rounds_below_aimline` sits on `standard` rows because it is judged per
+measure standard. The data model owner decided this on 2026-12-11.
+
+The section comes from `int_assessments__resolved_section_enrollments`, as for
+the expectations, so a PM score lands only where the round was expected. A probe
+neither method expects is not in the fact; it stays in the intermediates and on
+the dashboard.
+
+Benchmark and PM rows share the DIBELS assessment, so a DIBELS rate in Cube
+mixes the two unless the query filters or groups by `test_type`. The scores
+view's guidance says so, and the proficiency rollup carries `test_type`. No view
+filter keeps PM rows out; the data model owner decided this on 2026-12-11.
+
+On `student_assessment_expectations_view`, a PM round row reads Tested when the
+student sat every measure the round expected (`is_round_complete`), and Round
+Incomplete when they sat some. A PM measure row reads Tested when the student
+has a score for that measure, and is never Round Incomplete. This matches the
+dashboard's Fully Tested.
+
+A round's verdict reads the AND or OR criteria on each measure's sheet row. When
+the rows of one round disagree, the round gets no verdict under that method,
+rather than one that depends on which measure's row is read. A warn test on each
+sheet lists those rounds for T&L to correct: on the PM Goals sheet (internal)
+and the expected assessments by levels sheet (aimline). AY2025 had a few; AY2026
+has none.
 
 ### Progress monitoring goes into the same marts
 
@@ -1088,12 +1202,14 @@ name contains those letters for another reason (a homeroom named after a college
 such as USC) reads unscheduled too, which is why Miami AY2024 shows a lower
 `scheduled` rate than other years.
 
-### Cancelled PM rounds still count in the internal method
+### Cancelled PM rounds still count in internal goal setting
 
-`int_google_sheets__dibels_pm_expectations` does not carry `assessment_include`,
-so a cancelled round keeps its school days in goal setting and still appears in
-the dashboard's Internal branch. Fixing it changes whether a cancelled round
-bounds the season, which is academics' decision.
+A cancelled round keeps its school days in internal goal setting, and still
+bounds the season's first and last round. Fixing it changes whether a cancelled
+round bounds the season, which is academics' decision. Since 2026-12-11 a
+cancelled round no longer appears in the dashboard's Internal branch:
+`int_google_sheets__dibels_pm_expectations` carries `assessment_include` and
+`int_assessments__dibels_pm_expected` filters it, as the aimline method did.
 
 ```sql
 select academic_year, region, admin_season, count(*) as switched_off_pm_rows,
