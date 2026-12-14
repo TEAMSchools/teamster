@@ -1720,9 +1720,9 @@ def test_request_without_a_recorded_call_sends_no_request_id(
 
 
 def _fake_cube(
-    server: ModuleType, monkeypatch: pytest.MonkeyPatch, body: dict[str, Any]
+    server: ModuleType, monkeypatch: pytest.MonkeyPatch, body: dict[str, Any] | str
 ) -> None:
-    async def fake_request(*args: object, **kwargs: object) -> dict[str, Any]:
+    async def fake_request(*args: object, **kwargs: object) -> dict[str, Any] | str:
         del args, kwargs
         return body
 
