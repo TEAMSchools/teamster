@@ -180,6 +180,15 @@ models:
           school's school days in the year. On the school's last school day it
           is the full-year ADE.
 
+      - name: school_days_left_share
+        data_type: float64
+        description: >-
+          Share of the school's school days in the year that come after
+          date_key, from 0 on the last school day to just under 1 on the first.
+          Dividing an ADE gap by it gives the students who would have to enroll
+          on date_key to close the gap. The same on every row of a school and
+          date.
+
 unit_tests:
   - name: unit_rpt_tableau__enrollment_ade_daily_ade_math
     description: >-
@@ -211,7 +220,8 @@ unit_tests:
         rows: |
           select
             d as date_key,
-            2026 as academic_year
+            2026 as academic_year,
+            extract(month from d) as month_number
           from unnest([
             date '2026-09-08', date '2026-09-09', date '2026-09-10',
             date '2026-09-11', date '2026-09-14'
@@ -368,7 +378,8 @@ unit_tests:
         rows: |
           select
             d as date_key,
-            2026 as academic_year
+            2026 as academic_year,
+            extract(month from d) as month_number
           from unnest([
             date '2026-09-08', date '2026-09-09', date '2026-09-10',
             date '2026-09-11', date '2026-09-14'
@@ -506,7 +517,8 @@ unit_tests:
         rows: |
           select
             d as date_key,
-            2026 as academic_year
+            2026 as academic_year,
+            extract(month from d) as month_number
           from unnest([
             date '2026-09-08', date '2026-09-09', date '2026-09-10',
             date '2026-09-11', date '2026-09-14'
@@ -660,7 +672,8 @@ unit_tests:
         rows: |
           select
             date '2026-09-08' as date_key,
-            2026 as academic_year
+            2026 as academic_year,
+            9 as month_number
 
       - input: ref('dim_student_enrollments')
         format: sql
@@ -750,3 +763,109 @@ unit_tests:
           is_target_self_contained: false
         - location_key: loc-mia
           is_target_self_contained: false
+
+  - name: unit_rpt_tableau__enrollment_ade_daily_july_excluded
+    description: >-
+      One Newark school whose 2025-26 calendar marks a July day in session, then
+      2 September days. July is never a school day, so the July day gets no row
+      and counts toward neither membership nor the year's school days.
+      school_days_left_share is the share of the year's school days still to
+      come after date_key.
+    model: rpt_tableau__enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            'loc-nwk' as location_key,
+            true as is_in_session
+          from unnest([
+            date '2025-07-15', date '2025-09-08', date '2025-09-09'
+          ]) as d
+
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            2025 as academic_year,
+            extract(month from d) as month_number
+          from unnest([
+            date '2025-07-15', date '2025-09-08', date '2025-09-09'
+          ]) as d
+
+      - input: ref('dim_student_enrollments')
+        format: sql
+        rows: |
+          select
+            'stint-a' as student_enrollment_key,
+            'loc-nwk' as location_key,
+            true as has_enrolled_day,
+            2025 as academic_year,
+            5 as grade_level,
+            'D1' as resident_district,
+            false as is_self_contained,
+            false as is_504,
+            false as is_out_of_district
+
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select
+            'loc-nwk' as location_key,
+            'reg-nwk' as region_key,
+            'School N' as `name`,
+            'SN' as abbreviation
+
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select
+            'reg-nwk' as region_key,
+            'Newark' as `name`
+
+      - input: ref('dim_student_enrollment_status')
+        format: sql
+        rows: |
+          select
+            'stint-a' as student_enrollment_key,
+            '00' as special_education_code,
+            false as is_ell,
+            'P' as meal_eligibility
+
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+            'Newark' as region,
+            2025 as academic_year,
+            'broken_out' as self_contained_handling,
+            'n' as notes
+
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+            'stint-a' as student_enrollment_key,
+            d as date_key,
+            true as is_enrolled,
+            false as is_full_year_credited,
+            1.0 as membership_value,
+            true as is_in_session_day
+          from unnest([
+            date '2025-07-15', date '2025-09-08', date '2025-09-09'
+          ]) as d
+    expect:
+      rows:
+        - date_key: 2025-09-08
+          membership_days_to_date: 1.0
+          projected_ade: 1.0
+          school_days_left_share: 0.5
+        - date_key: 2025-09-09
+          membership_days_to_date: 2.0
+          projected_ade: 1.0
+          school_days_left_share: 0.0

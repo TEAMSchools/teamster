@@ -26,6 +26,8 @@ with
             on sc.date_key = dd.date_key
             -- 5-year trend window: the current academic year and the 4 before it
             and dd.academic_year >= {{ var("current_academic_year") }} - 4
+            -- July is never a school month; past calendars count summer days
+            and dd.month_number != 7
         where sc.is_in_session
     ),
 
@@ -244,6 +246,9 @@ select
         + gd.n_stints_to_year_end * (gd.n_school_days_in_year - gd.school_day_number)
     )
     / gd.n_school_days_in_year as projected_ade,
+
+    (gd.n_school_days_in_year - gd.school_day_number)
+    / gd.n_school_days_in_year as school_days_left_share,
 
     if(
         ru.self_contained_handling = 'broken_out',
