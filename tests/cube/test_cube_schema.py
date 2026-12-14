@@ -639,8 +639,20 @@ TWINS.update(
                 "percent_correct",
                 "is_replacement",
                 "enrollment_resolution",
+                "is_aimline_met",
+                "aimline_score_goal",
+                "aimline_season_score_goal",
+                "is_padded_benchmark_met",
+                "is_next_benchmark_met",
+                "is_two_rounds_below_aimline",
+                "aimline_benchmark_category",
+                "aimline_round_category",
             ]
         },
+        ("student_assessment_expectations", "aimline_cohort_level"): (
+            "bridge_assessment_expectations_enrollment_scoped",
+            "aimline_cohort_level",
+        ),
         ("student_assessments", "assessment_type"): ("dim_assessments", "type"),
         **{
             ("student_assessments", c): ("dim_assessments", c)

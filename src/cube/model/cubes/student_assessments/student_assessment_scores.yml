@@ -534,6 +534,143 @@ cubes:
             The latest composite in the school year, not the one in force on the
             assessment date, so it can postdate the score it sits beside.
 
+      # DIBELS progress monitoring (PM) members. The verdicts, targets and
+      # T&L's category labels come from dbt unchanged; Cube derives only the
+      # gaps, which are a score minus a target on the same row.
+      - name: is_aimline_met
+        description: >-
+          The Aimline method's verdict on a DIBELS progress monitoring row. On a
+          standard row, the score is at or above the student's aimline; on a
+          group row, the measure code met its criteria; on an overall row, the
+          round met its criteria. Null where the Aimline method does not cover
+          the student or published no aimline, and for every other source.
+        sql: is_aimline_met
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: aimline_score_goal
+        description: >-
+          The student's aimline value on the test date. DIBELS progress
+          monitoring standard rows under the Aimline method only; null
+          elsewhere.
+        sql: aimline_score_goal
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: aimline_season_score_goal
+        description: >-
+          The score the student's aimline reaches at the end of the season.
+          DIBELS progress monitoring standard rows under the Aimline method
+          only; null elsewhere.
+        sql: aimline_season_score_goal
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_padded_benchmark_met
+        description: >-
+          Whether the student meets the padded benchmark standard, under the
+          Internal method. On a standard row, the score meets it; on a group
+          row, every measure standard of the code meets it; on an overall row,
+          every measure standard of the round meets it. Null where T&L's status
+          gives no verdict and for every other source.
+        sql: is_padded_benchmark_met
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_next_benchmark_met
+        description: >-
+          Whether the student meets the next benchmark's standard, under the
+          Aimline method. On a standard row, the score meets it; on a group row,
+          every measure standard of the code meets it; on an overall row, every
+          measure standard of the round meets it. Null where T&L's status gives
+          no verdict (a round the student has not finished, a standard not
+          published) and for every other source.
+        sql: is_next_benchmark_met
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_two_rounds_below_aimline
+        description: >-
+          Whether the student sat the measure standard below their aimline in
+          this round and in the previous round they were expected to sit. DIBELS
+          progress monitoring standard rows under the Aimline method only; null
+          elsewhere.
+        sql: is_two_rounds_below_aimline
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: aimline_benchmark_category
+        description: >-
+          T&L's reporting bucket under the Aimline method, read against both the
+          aimline and the next benchmark: for the measure standard on a standard
+          row, for the measure code on a group row. DIBELS progress monitoring
+          standard and group rows only; null elsewhere. The round's bucket is
+          aimline_round_category.
+        sql: aimline_benchmark_category
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: aimline_round_category
+        description: >-
+          T&L's reporting bucket for the round under the Aimline method. DIBELS
+          progress monitoring overall rows only; null elsewhere.
+        sql: aimline_round_category
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: aimline_gap_to_target
+        description: >-
+          The score minus the student's aimline value on the test date: negative
+          below the aimline, 0 or more at or above it. DIBELS progress
+          monitoring standard rows under the Aimline method only; null
+          elsewhere.
+        sql: "{CUBE}.scale_score - {CUBE}.aimline_score_goal"
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: aimline_season_goal_gap
+        description: >-
+          The score minus the score the student's aimline reaches at the end of
+          the season. DIBELS progress monitoring standard rows under the Aimline
+          method only; null elsewhere.
+        sql: "{CUBE}.scale_score - {CUBE}.aimline_season_score_goal"
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: benchmark_goal_gap
+        description: >-
+          The score minus the benchmark goal set for the student's school,
+          grade, round and measure standard. DIBELS progress monitoring standard
+          rows the Internal method expects only; null elsewhere.
+        sql: "{CUBE}.scale_score - {student_assessment_goals.benchmark_goal}"
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Reads the goal through the expectation the score answers, as every
+            goal member on this view does.
+
     measures:
       # Three nested counts, widest first: assigned contains taken contains
       # scored. Each answers a different question and they are not
@@ -647,6 +784,46 @@ cubes:
           - sql: >-
               {CUBE}.response_type = 'overall' AND {CUBE}.is_round_complete IS
               NOT FALSE
+        meta:
+          contains_pii: false
+
+      # Read by student_assessment_expectations' PM sub_query dimensions. An
+      # expectation row reaches 1 round's scores for 1 student, and each label
+      # is the same on every row it is read from, so MAX picks that label.
+      - name: _aimline_round_category
+        description: >-
+          T&L's round bucket under the Aimline method, from the round's overall
+          row.
+        sql: >-
+          MAX(IF({CUBE}.response_type = 'overall',
+          {CUBE}.aimline_round_category, NULL))
+        type: string
+        public: false
+        meta:
+          # a string measure: the description sync does not write its tag
+          contains_pii: true
+
+      - name: _aimline_benchmark_category
+        description: >-
+          T&L's bucket under the Aimline method for a measure standard, from its
+          standard row.
+        sql: >-
+          MAX(IF({CUBE}.response_type = 'standard',
+          {CUBE}.aimline_benchmark_category, NULL))
+        type: string
+        public: false
+        meta:
+          # a string measure: the description sync does not write its tag
+          contains_pii: true
+
+      - name: _count_two_rounds_below_aimline
+        description: >-
+          Standard rows below the aimline this round and the previous round the
+          student was expected to sit.
+        type: count
+        public: false
+        filters:
+          - sql: "{CUBE}.is_two_rounds_below_aimline"
         meta:
           contains_pii: false
 

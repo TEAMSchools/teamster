@@ -70,6 +70,17 @@ views:
           - is_low_25
           - state_test_proficiency
           - dibels_most_recent_composite
+          - is_aimline_met
+          - aimline_score_goal
+          - aimline_season_score_goal
+          - is_padded_benchmark_met
+          - is_next_benchmark_met
+          - is_two_rounds_below_aimline
+          - aimline_benchmark_category
+          - aimline_round_category
+          - aimline_gap_to_target
+          - aimline_season_goal_gap
+          - benchmark_goal_gap
 
       - join_path: student_assessment_scores.student_assessment_administrations.student_assessments
         includes:
@@ -90,6 +101,8 @@ views:
           - administration_period
           - test_type
           - source_assessment_id
+          - pm_season
+          - pm_round_number
 
       - join_path: student_assessment_scores.dates
         includes:
@@ -312,6 +325,21 @@ views:
             - response_type_description
             - response_type_root_description
             - is_replacement
+        - name: Progress Monitoring
+          members:
+            - pm_season
+            - pm_round_number
+            - is_aimline_met
+            - aimline_score_goal
+            - aimline_season_score_goal
+            - is_padded_benchmark_met
+            - is_next_benchmark_met
+            - is_two_rounds_below_aimline
+            - aimline_benchmark_category
+            - aimline_round_category
+            - aimline_gap_to_target
+            - aimline_season_goal_gap
+            - benchmark_goal_gap
         - name: Goal
           members:
             - grade_goal

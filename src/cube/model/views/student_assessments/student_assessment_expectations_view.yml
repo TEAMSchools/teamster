@@ -24,6 +24,25 @@ views:
           - response_type_code
           - is_internal_expected
           - is_aimline_expected
+          - aimline_cohort_level
+          - aimline_category
+          - is_two_rounds_below_aimline
+          - count_pm_expected
+          - count_pm_tested
+          - pct_pm_tested
+          - count_aimline_students
+          - count_aimline_meeting
+          - count_aimline_meeting_not_yet_benchmark
+          - count_aimline_below
+          - count_aimline_round_incomplete
+          - count_aimline_not_tested
+          - count_aimline_two_rounds_below
+          - pct_aimline_meeting
+          - pct_aimline_meeting_not_yet_benchmark
+          - pct_aimline_below
+          - pct_aimline_round_incomplete
+          - pct_aimline_not_tested
+          - pct_aimline_two_rounds_below
 
       - join_path: student_assessment_expectations.student_assessment_administrations
         includes:
@@ -32,6 +51,8 @@ views:
           - window_start_date
           - window_end_date
           - test_type
+          - pm_season
+          - pm_round_number
 
       - join_path: >-
           student_assessment_expectations.student_assessment_administrations.student_assessments
@@ -145,6 +166,13 @@ views:
             - is_internal_expected
             - is_aimline_expected
             - assessment_expectation_key
+        - name: Progress Monitoring
+          members:
+            - pm_season
+            - pm_round_number
+            - aimline_cohort_level
+            - aimline_category
+            - is_two_rounds_below_aimline
         - name: Location
           members:
             - location_name
