@@ -59,9 +59,6 @@ with
 
             logical_or(model_type = 'Internal') as is_internal_expected,
             logical_or(model_type = 'Aimline') as is_aimline_expected,
-
-            -- set once per student and season on Aimline rows, null on Internal
-            max(aimline_cohort_level) as aimline_cohort_level,
         from {{ ref("int_assessments__dibels_pm_expected") }}
         group by
             student_number,
@@ -84,9 +81,6 @@ with
 
             logical_or(model_type = 'Internal') as is_internal_expected,
             logical_or(model_type = 'Aimline') as is_aimline_expected,
-
-            -- set once per student and season on Aimline rows, null on Internal
-            max(aimline_cohort_level) as aimline_cohort_level,
         from {{ ref("int_assessments__dibels_pm_expected") }}
         group by
             student_number,
@@ -94,6 +88,19 @@ with
             region,
             academic_year,
             expected_round_label
+    ),
+
+    -- the aimline cohort is set per student and season on Aimline rows only;
+    -- rn_round = 1 gives 1 Aimline row per student and round
+    dibels_pm_aimline_cohorts as (
+        select
+            student_number,
+            _dbt_source_project,
+            academic_year,
+            expected_round_label,
+            aimline_cohort_level,
+        from {{ ref("int_assessments__dibels_pm_expected") }}
+        where model_type = 'Aimline' and rn_round = 1
     )
 
 -- The expected internal tests are the score anchors' internal rows: 1 per
@@ -323,7 +330,7 @@ select
 
     p.is_internal_expected,
     p.is_aimline_expected,
-    p.aimline_cohort_level,
+    ac.aimline_cohort_level,
 from dibels_pm as p
 -- a round with no resolved section is dropped, not sent to the student-scoped
 -- bridge
@@ -343,3 +350,9 @@ left join
     and rs.powerschool_school_id = g.school_id
     and rs.grade_level = g.grade_level
     and g.goal_scope = 'dibels_pm'
+left join
+    dibels_pm_aimline_cohorts as ac
+    on p.student_number = ac.student_number
+    and p._dbt_source_project = ac._dbt_source_project
+    and p.academic_year = ac.academic_year
+    and p.expected_round_label = ac.expected_round_label

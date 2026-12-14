@@ -560,12 +560,14 @@ unit_tests:
               <<: *pm,
               model_type: Aimline,
               aimline_cohort_level: Below Benchmark,
+              rn_round: 1,
             }
           - {
               <<: *pm,
               expected_measure_standard: NWF,
               model_type: Aimline,
               aimline_cohort_level: Below Benchmark,
+              rn_round: 2,
             }
           - { <<: *pm, student_number: 102 }
       - input: ref("int_assessments__goals")

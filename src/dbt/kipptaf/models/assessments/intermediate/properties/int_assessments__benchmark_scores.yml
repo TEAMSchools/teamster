@@ -575,9 +575,9 @@ unit_tests:
               cast(null as string) as aimline_round_category,
               cast(null as float64) as aimline_season_student_goal,
               cast(null as string) as aimline_category,
-              'Met Benchmark' as measure_name_code_benchmark_status,
+              cast(null as string) as measure_name_code_benchmark_status,
               cast(null as string) as measure_name_code_aimline_benchmark_status,
-              'Round Incomplete' as round_benchmark_status,
+              'Met Benchmark' as round_benchmark_status,
               cast(null as bool) as completed_test_round,
               1 as rn_measure_name_code,
               1 as rn_round,
@@ -638,7 +638,7 @@ unit_tests:
           is_mastery: true
           is_aimline_met: false
           aimline_score_goal: null
-          is_padded_benchmark_met: true
+          is_padded_benchmark_met: null
           is_next_benchmark_met: false
           is_two_rounds_below_aimline: null
           aimline_round_category: null
@@ -655,7 +655,7 @@ unit_tests:
           is_mastery: false
           is_aimline_met: false
           aimline_score_goal: null
-          is_padded_benchmark_met: null
+          is_padded_benchmark_met: true
           is_next_benchmark_met: false
           is_two_rounds_below_aimline: null
           aimline_round_category: Below Aimline
