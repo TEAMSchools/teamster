@@ -146,6 +146,7 @@ views:
           - entry_date
           - last_enrolled_date
           - is_retained_year
+          - is_504
 
       - join_path: student_attendance_enrollment_daily.student_school_enrollments.student_homeroom_section.staff_homeroom_teacher
         prefix: true
@@ -159,7 +160,6 @@ views:
         includes:
           - is_ell
           - is_iep
-          - is_504
           - iep_classification
           - special_education_code
           - special_education_name

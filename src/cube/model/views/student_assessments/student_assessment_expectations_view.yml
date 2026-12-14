@@ -54,15 +54,15 @@ views:
           student_assessment_expectations.student_section_enrollments.student_school_enrollments
         includes:
           - grade_level
+          - is_504
+          - is_sipps
+          - is_tutoring
 
       - join_path: >-
           student_assessment_expectations.student_section_enrollments.student_school_enrollments.student_enrollment_status
         includes:
           - is_ell
           - is_iep
-          - is_504
-          - is_sipps
-          - is_tutoring
           - homeroom_name
           - name: ela_bucket
             meta:

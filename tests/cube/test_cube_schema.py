@@ -701,10 +701,6 @@ TWINS.update(
                 "school_id",
             ]
         },
-        ("student_enrollment_status", "is_504"): (
-            "dim_student_enrollment_status",
-            "is_504",
-        ),
         **{
             ("student_assessment_goals", c): ("dim_assessment_goals", c)
             for c in [
@@ -728,15 +724,18 @@ TWINS.update(
             ]
         },
         **{
-            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
+            ("student_school_enrollments", c): ("dim_student_enrollments", c)
             for c in [
+                "is_504",
                 "is_sipps",
                 "is_tutoring",
                 "is_self_contained",
                 "is_out_of_district",
-                "homeroom_name",
-                "homeroom_section_number",
             ]
+        },
+        **{
+            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
+            for c in ["homeroom_name", "homeroom_section_number"]
         },
         **{
             (f"student_subjects_annual_{role}", c): (
