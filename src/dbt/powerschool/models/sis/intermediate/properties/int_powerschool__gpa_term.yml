@@ -26,14 +26,12 @@ models:
           arguments:
             expression: schoolid != 999999
           description: >-
-            A student's GPA row is labeled with the graduated-students school
-            (999999). The label comes from the student's latest PowerSchool
-            enrollment that year, so a graduate placeholder enrollment that
-            starts before the graduation year ended became the latest one. Fix
-            the entry date of the 999999 enrollment in PowerSchool. Until then
-            the row shows no school name.
+            No GPA row is labeled with the graduated-students school (999999).
+            When a student's latest enrollment that year is a graduate
+            placeholder, the label falls back to the school with the most GPA
+            credit hours; this test proves that fallback held.
           config:
-            severity: warn
+            severity: error
     columns:
       - name: studentid
         data_type: int64
@@ -157,6 +155,7 @@ unit_tests:
       - input: ref('stg_powerschool__storedgrades')
         format: sql
         rows: |
+          -- names and types the columns; not a Y1 row, so it never reaches output
           select
             9 as studentid, 100 as schoolid, 30 as yearid, 'Q1' as storecode,
             'X' as course_number, cast(null as float64) as percent,

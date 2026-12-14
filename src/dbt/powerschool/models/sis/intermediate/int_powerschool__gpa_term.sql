@@ -92,7 +92,8 @@ with
     current_school as (
         select studentid, yearid, schoolid,
         from {{ ref("base_powerschool__student_enrollments") }}
-        where rn_year = 1
+        -- a graduate placeholder is not a school; those rows fall back to credits
+        where rn_year = 1 and schoolid != 999999
     ),
 
     grade_rollup as (

@@ -1,19 +1,22 @@
 models:
   - name: fct_grades_gpa
     description: >-
-      GPA periodic-snapshot fact table. One row per student enrollment x term.
-      Contains term GPA, year-to-date GPA (weighted and unweighted), semester
-      GPA, cumulative GPA, credit hours earned and attempted, and failing course
-      count. Preserves history across terms with is_current flag to collapse to
-      the most recent row per student x school. FK to dim_student_enrollments
-      and dim_terms.
+      GPA periodic-snapshot fact table. One row per student, academic year, and
+      term. GPA covers every school the student attended that year, and the row
+      points to the student's latest enrollment stint that year. Contains term
+      GPA, year-to-date GPA (weighted and unweighted), semester GPA, cumulative
+      GPA, credit hours earned and attempted, and failing course count.
+      Preserves history across terms with is_current flag to collapse to the
+      most recent row per student x school. FK to dim_student_enrollments and
+      dim_terms.
     columns:
       - name: grades_gpa_key
         data_type: string
         description: >-
           Surrogate key derived from student_number, _dbt_source_project,
-          academic_year, entrydate, and term_name. Grain: one row per
-          student_enrollment x term, per spec.
+          academic_year, entrydate, and term_name. Grain: one row per student,
+          academic year, and term; entrydate is that of the student's latest
+          stint that year.
         constraints:
           - type: primary_key
             warn_unsupported: false
@@ -23,8 +26,10 @@ models:
       - name: student_enrollment_key
         data_type: string
         description: >-
-          FK to dim_student_enrollments. Surrogate key derived from
-          student_number, _dbt_source_project, academic_year, and entrydate.
+          FK to dim_student_enrollments, pointing to the student's latest stint
+          that year. A student's earlier stints that year carry no GPA rows.
+          Surrogate key derived from student_number, _dbt_source_project,
+          academic_year, and entrydate.
         config:
           meta:
             foreign_key:
