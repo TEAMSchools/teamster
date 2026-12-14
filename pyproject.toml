@@ -41,6 +41,7 @@ dev = [
   "dagster-plus-mcp @ git+https://github.com/TEAMSchools/dagster-plus-mcp.git",
   "dagster-webserver",
   "pytest>=8.3",
+  "ruamel-yaml>=0.18",
 ]
 docs = ["mkdocs-material>=9.7", "pyyaml>=6.0"]
 

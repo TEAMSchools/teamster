@@ -55,6 +55,6 @@ jobs:
       # dependencies are not in pyproject.toml.
       - name: Check the Cube model
         run: >-
-          uv run --with ruamel.yaml pytest tests/cube/test_cube_schema.py
+          uv run pytest tests/cube/test_cube_schema.py
           tests/cube/test_cube_pii_tags.py tests/test_sync_cube_descriptions.py
           -q -rs
