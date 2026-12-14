@@ -186,7 +186,7 @@ def _print_details(data: dict) -> None:
         run_id = f.get("runId") or "?"
         print(
             f"  {run_id} job={f.get('jobName')} loc={f.get('codeLocation')} "
-            f"cat={f.get('category')} start={f.get('startTimeEt') or f.get('startTime')}"
+            f"cat={f.get('category')} by={f.get('launchedBy')} start={f.get('startTimeEt') or f.get('startTime')}"
             f" end={f.get('endTimeEt') or f.get('endTime')}"
         )
         msg = f.get("runFailureMessage")

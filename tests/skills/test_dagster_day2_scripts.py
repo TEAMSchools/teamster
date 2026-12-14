@@ -355,3 +355,28 @@ def test_dagster_alerts_unlisted_kind_does_not_stop_paging():
     assert out["notifications"][0]["subjects"] == ["j"]
     assert out["notifications"][0]["eventTypes"] == ["JOB_FAILURE"]
     assert out["unhandledKinds"] == ["FutureAlertNotification"]
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"),
+    [
+        ({"dagster/from_ui": "true"}, "manual"),
+        (
+            {
+                "dagster/from_automation_condition": "true",
+                "dagster/sensor_name": "kipptaf__automation_condition_sensor",
+            },
+            "automation",
+        ),
+        ({"dagster/schedule_name": "s"}, "schedule:s"),
+        ({"dagster/sensor_name": "x"}, "sensor:x"),
+        ({"dagster/backfill": "b"}, "backfill"),
+        ({}, "unknown"),
+        (
+            {"dagster/schedule_name": "s", "dagster/retry_number": "1"},
+            "retry of schedule:s",
+        ),
+    ],
+)
+def test_launch_source(tags, expected):
+    assert dc.launch_source(tags) == expected
