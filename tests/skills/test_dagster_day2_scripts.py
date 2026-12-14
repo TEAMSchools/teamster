@@ -376,6 +376,10 @@ def test_dagster_alerts_unlisted_kind_does_not_stop_paging():
             {"dagster/schedule_name": "s", "dagster/retry_number": "1"},
             "retry of schedule:s",
         ),
+        (
+            {"dagster/schedule_name": "s", "dagster/parent_run_id": "p"},
+            "re-execution of schedule:s",
+        ),
     ],
 )
 def test_launch_source(tags, expected):

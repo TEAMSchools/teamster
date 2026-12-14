@@ -111,7 +111,8 @@ def launch_source(tags: dict[str, str]) -> str:
     """How a run was started, from its Dagster tags.
 
     Automation, manual, and other ad hoc runs all share the job name `__ASSET_JOB`,
-    so only the tags tell them apart. An automatic retry is prefixed `retry of`.
+    so only the tags tell them apart. Retries and re-executions copy the parent
+    run's tags, so they are prefixed `retry of` or `re-execution of`.
     """
     if tags.get("dagster/from_automation_condition"):
         source = "automation"
@@ -125,7 +126,11 @@ def launch_source(tags: dict[str, str]) -> str:
         source = "manual"
     else:
         source = "unknown"
-    return f"retry of {source}" if tags.get("dagster/retry_number") else source
+    if tags.get("dagster/retry_number"):
+        return f"retry of {source}"
+    if tags.get("dagster/parent_run_id"):
+        return f"re-execution of {source}"
+    return source
 
 
 ET = ZoneInfo("America/New_York")

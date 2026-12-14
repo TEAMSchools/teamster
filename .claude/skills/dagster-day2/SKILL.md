@@ -27,7 +27,7 @@ Output shape:
 ```json
 {
   "window": {"epoch": ..., "utc_start": "...Z", "utc_end": "...Z"},
-  "step_01_failed_runs": {"failureCount": N, "failures": [{"runId":..., "startTime":..., "endTime":..., "startTimeEt":"...", "endTimeEt":"...", "category":..., "launchedBy":"automation|manual|backfill|schedule:<name>|sensor:<name>|unknown, prefixed `retry of` on a retry", ...}], "successCount": N, "canceledCount": N, "successRunIds": [...]},
+  "step_01_failed_runs": {"failureCount": N, "failures": [{"runId":..., "startTime":..., "endTime":..., "startTimeEt":"...", "endTimeEt":"...", "category":..., "launchedBy":"automation|manual|backfill|schedule:<name>|sensor:<name>|unknown, prefixed `retry of` or `re-execution of`", ...}], "successCount": N, "canceledCount": N, "successRunIds": [...]},
   "step_02_retries":     {"retries": [{"parentRunId":..., "retryRunId":..., "retryStatus":"SUCCESS|FAILURE"}]},
   "step_03_sensor_ticks":{"<location>": {"<sensor>": {"failureCount": N, "ticks": [{"tickId": "<str>", "timestamp": <float-seconds>, "error": "<str>", "errorChainTop": "<str>"}]}}},
   "step_04_freshness":   {"flaggedAssets": [...], "policyCount": N},
@@ -136,9 +136,8 @@ Work in this order:
    by evidence (logs, pod events, query history), including a run whose retry
    succeeded and an `Unclassified` run with an empty message. "Transient" is not
    a root cause; name what was transient and show it. Read `launchedBy` before
-   saying a failure will recur: a `manual` failure recurs only if someone
-   launches it again, and a `retry of unknown` takes its source from the run it
-   retried (`dagster/parent_run_id`).
+   saying a failure will recur. A `manual` or `re-execution of …` failure recurs
+   only if someone starts it again; a `retry of …` names its parent's source.
 3. Reclassify runs with cross-signal context (below).
 4. Correlate signals across steps, passing the temporal overlap gate.
 5. Write the report in the format below.
