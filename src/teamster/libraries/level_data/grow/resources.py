@@ -4,6 +4,7 @@ from typing import NoReturn
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
 from dagster_shared import check
 from oauthlib.oauth2 import BackendApplicationClient
+from oauthlib.oauth2.rfc6749.errors import MissingTokenError
 from pydantic import Field, PrivateAttr
 from requests import Response, Session
 from requests.exceptions import ChunkedEncodingError
@@ -73,6 +74,16 @@ class GrowResource(ConfigurableResource):
             }
         )
 
+    # MissingTokenError: the token endpoint answered without a token, a Grow-side
+    # flake. Bad credentials raise InvalidClientError instead and fail fast.
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential_jitter(multiplier=5, max=30),
+        retry=retry_if_exception_type(
+            (MissingTokenError, RequestsConnectionError, Timeout)
+        ),
+        reraise=True,
+    )
     def _get_access_token(self) -> dict:
         oauth = OAuth2Session(client=BackendApplicationClient(client_id=self.client_id))
 
