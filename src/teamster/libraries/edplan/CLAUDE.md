@@ -9,8 +9,8 @@ ingestion. The asset itself is built via `sftp.build_sftp_file_asset()`.
 EdPlan SFTP server for new files and emits a `RunRequest` when a file newer than
 the cursor is found. Takes a list of assets as its `asset_selection`, so it runs
 on the implicit asset job and the assets may have different partitions
-definitions (Newark's 504 report is unpartitioned). Each run request selects
-only the asset whose file matched, with a partition key only when that asset is
+definitions (the 504 report is unpartitioned). Each run request selects only the
+asset whose file matched, with a partition key only when that asset is
 partitioned.
 
 **`schema.py`**: Avro schemas for EdPlan SFTP file formats.

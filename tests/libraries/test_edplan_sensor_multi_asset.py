@@ -1,7 +1,9 @@
+import importlib
 import json
 from collections.abc import Sequence
 from unittest.mock import MagicMock
 
+import pytest
 from dagster import AssetKey, RunRequest, SensorResult, build_sensor_context
 from dagster_shared import check
 from paramiko import SFTPAttributes
@@ -86,3 +88,25 @@ def test_only_njsmart_file_requests_only_njsmart():
 
     assert len(run_requests) == 1
     assert run_requests[0].asset_selection == [NJSMART_KEY]
+
+
+@pytest.mark.parametrize(
+    ("region", "njsmart_file"),
+    [
+        ("kippcamden", "NJSMART-PowerSchool.txt"),
+        ("kipppaterson", "EDPlan Special Education Data Export.txt"),
+    ],
+)
+def test_region_sensor_requests_its_504_asset(region, njsmart_file):
+    sensor = importlib.import_module(
+        f"teamster.code_locations.{region}.edplan.sensors"
+    ).sftp_sensor
+
+    run_requests = _run_sensor(
+        [njsmart_file, "EDPlan-504StudentReport.csv"], sensor=sensor
+    )
+
+    assert {tuple(r.asset_selection or []) for r in run_requests} == {
+        (AssetKey([region, "edplan", "njsmart_powerschool"]),),
+        (AssetKey([region, "edplan", "section_504_student_report"]),),
+    }

@@ -6,6 +6,13 @@ with
                     source(
                         "kippnewark_edplan", "stg_edplan__section_504_student_report"
                     ),
+                    source(
+                        "kippcamden_edplan", "stg_edplan__section_504_student_report"
+                    ),
+                    source(
+                        "kipppaterson_edplan",
+                        "stg_edplan__section_504_student_report",
+                    ),
                 ]
             )
         }}
