@@ -22,9 +22,35 @@ Wraps `@dbt_assets` with two additional behaviors before running `dbt build`:
 This means adding a new external source to a dbt project automatically triggers
 staging without any Dagster code changes.
 
+When `dbt build` fails and every errored node's `run_results.json` message names
+a transient BigQuery reason (`TRANSIENT_BIGQUERY_ERROR`), the step runs one more
+`dbt build --select` over the errored and skipped nodes. Only dbt v2 writes the
+reason into the message, so on dbt 1.x this never fires. The second build runs
+without `context`: with it, dagster-dbt unions `--select` with the step's whole
+selection. Its events are converted with `context` by hand, and a check already
+reported by the first build is dropped. An errored test's check result is held
+until the rebuild, so a transient error that passes on the rebuild reports only
+the pass. dagster-dbt re-joins any `--select` values into one argv string, so
+splitting them does not dodge Linux's 128 KiB per-argument cap; a selection over
+`MAX_RETRY_SELECTION_BYTES` skips the retry.
+
+Column schema comes from the `dagster` dbt package's `log_column_level_metadata`
+post-hook in each kipp\* `dbt_project.yml`, which `stream()` reads.
+`fetch_column_metadata()` and `fetch_row_counts()` do nothing on dbt v2.
+
 The `dbt build` stream drops every `AssetObservation` (reason in the code
 comment), so a dbt test reaches Dagster only as a check. Singular-test
 requirements: `.claude/rules/dbt-yaml.md`.
+
+### `selection_cache.py`
+
+Without dbt-core, dagster-dbt resolves any non-default selection by running
+`dbt list` at every definitions load, step pods included. This module replaces
+dagster-dbt's `select_unique_ids` and stores each result in
+`target/dagster_dbt_selections.json`, keyed by the manifest's invocation id. The
+image build fills it. Pass `project=` only where a selection needs it: without a
+project, dagster-dbt cannot resolve a selector at all. Delete the module when
+dagster-io/dagster#34356 adds a cache to dagster-dbt.
 
 ### `dagster_dbt_translator.py` — `CustomDagsterDbtTranslator`
 
@@ -39,7 +65,11 @@ Customizes asset key and automation condition generation:
   `union_relations` are auto-detected (via `raw_code` inspection) and assigned
   `dbt_union_relations_automation_condition()`; TABLE models opt into
   `dbt_cron_automation_condition()` via
-  `meta.dagster.automation_condition.cron_schedule`. Condition semantics:
+  `meta.dagster.automation_condition.cron_schedule`, and into
+  `with_failed_deps_guard()` (on top of either) via
+  `meta.dagster.automation_condition.block_on_failed_deps`, and drop the
+  missing-deps guard from either via
+  `meta.dagster.automation_condition.allow_missing_deps`. Condition semantics:
   `core/CLAUDE.md` → `automation_conditions.py`. The cron timezone defaults to
   the `local_timezone` the code location passes at translator construction (each
   `dbt/assets.py` passes `str(LOCAL_TIMEZONE)`). Meta is resolved by

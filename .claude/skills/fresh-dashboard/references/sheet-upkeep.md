@@ -10,10 +10,10 @@ handoff contract. The goals tab is in [goals-sheet.md](goals-sheet.md).
 ## status_crosswalk: mapping a Finalsite status
 
 The crosswalk maps each `(detailed_status, enrollment_type)` to the funnel goal
-groups, for one year (`_dagster_partition_key`, column A). A pair Finalsite
-emits that the crosswalk lacks is dropped silently by `latest_status_calc`'s
-inner join. Find the gaps with check 1 in
-[troubleshooting.md](troubleshooting.md).
+groups, for one year (`_dagster_partition_key`, column A); that mapping applies
+to both FRESH window years. A pair Finalsite emits that the crosswalk lacks is
+dropped silently by `latest_status_calc`'s inner join. Find the gaps with check
+1 in [troubleshooting.md](troubleshooting.md).
 
 - `detailed_status` is derived from the Finalsite date column name in
   `int_finalsite__status_report_unpivot` (`accepted_date` → `Accepted`). The

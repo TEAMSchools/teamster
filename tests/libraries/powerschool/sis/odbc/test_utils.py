@@ -143,14 +143,15 @@ class TestPowerschoolConnection:
         tunnel.kill.assert_called_once()
         conn.close.assert_not_called()
 
-    def test_query_error_logs_and_cleans_up(self):
+    def test_query_error_cleans_up_without_logging(self):
         ssh, db, log, tunnel, conn = self._make_mocks()
 
         with pytest.raises(ValueError, match="bad query"):
             with powerschool_connection(ssh, db, log):
                 raise ValueError("bad query")
 
-        log.exception.assert_called_once()
+        # Logging is the retry layer's job; see powerschool_connection docstring.
+        log.exception.assert_not_called()
         conn.close.assert_called_once()
         tunnel.kill.assert_called_once()
 
@@ -208,7 +209,7 @@ class TestWithPowerschoolRetry:
         db.connect.side_effect = RuntimeError("down")
 
         with pytest.raises(RuntimeError, match="down"):
-            with_powerschool_retry(ssh, db, log, work_fn=lambda c: None)
+            with_powerschool_retry(ssh, db, log, work_fn=lambda c: None, max_attempts=2)
 
         assert db.connect.call_count == 2
 

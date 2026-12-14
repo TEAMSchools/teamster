@@ -1,3 +1,5 @@
+import builtins
+
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
 from dagster_shared import check
 from pydantic import Field, PrivateAttr
@@ -46,7 +48,7 @@ class PowerSchoolEnrollmentResource(ConfigurableResource):
 
         return self._parse_response(response)
 
-    def list(self, endpoint, **kwargs) -> list[dict]:
+    def list(self, endpoint, **kwargs) -> builtins.list[dict]:
         page = 1
         all_records = []
 

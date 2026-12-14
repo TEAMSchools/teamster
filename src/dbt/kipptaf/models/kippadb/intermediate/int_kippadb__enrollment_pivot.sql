@@ -59,17 +59,19 @@ with
         union all
 
         select
-            id as enrollment_id,
-            contact,
+            em.id as enrollment_id,
+            em.contact,
 
             coalesce(
-                `start_date`, enlist_date, bmt_start_date, meps_start_date
+                em.start_date, em.enlist_date, em.bmt_start_date, em.meps_start_date
             ) as `start_date`,
 
             true as is_employment,
 
             coalesce(
-                coalesce(end_date, discharge_date, bmt_end_date, meps_end_date),
+                coalesce(
+                    em.end_date, em.discharge_date, em.bmt_end_date, em.meps_end_date
+                ),
                 '{{ var("current_fiscal_year") }}-06-30'
             ) as actual_end_date,
 
@@ -77,7 +79,8 @@ with
             null as is_ecc_degree_type,
             'Employment' as pursuing_degree_level,
             null as is_ecc_dated,
-        from {{ ref("stg_kippadb__employment") }}
+        from {{ ref("stg_kippadb__employment") }} as em
+        inner join {{ ref("base_kippadb__contact") }} as c on em.contact = c.contact_id
     ),
 
     enrollment_ordered as (

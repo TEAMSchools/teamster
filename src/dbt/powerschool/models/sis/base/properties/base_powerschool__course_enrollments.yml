@@ -454,6 +454,16 @@ models:
         data_type: int64
       - name: is_dropped_section
         data_type: boolean
+        description: >-
+          True when PowerSchool marks the section dropped (a negative section
+          id), unless the student left it on the exit date of their current
+          student record, on the day an enrollment stint at that school ended,
+          or on or after the school's last calendar day. A withdrawn or year-end
+          student keeps those final sections as enrollments, because PowerSchool
+          negates them too. A section kept only by the stint or calendar rule
+          stays dropped when another kept enrollment of the student in the same
+          course and year overlaps its dates, as happens when a returning
+          student's new enrollment is backdated into the earlier stint.
       - name: is_dropped_course
         data_type: boolean
       - name: rn_credittype_year

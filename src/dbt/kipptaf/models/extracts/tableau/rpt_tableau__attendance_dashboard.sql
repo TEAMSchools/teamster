@@ -60,7 +60,7 @@ with
             -- both branches and network-wide.
             on ad.student_number = co.student_number
             and ad.schoolid = co.schoolid
-            and ad.calendardate between co.entrydate and co.exitdate
+            and ad.calendardate between co.entrydate and co.last_enrolled_date
             and ad._dbt_source_project = co._dbt_source_project
         left join
             overall_filters as f

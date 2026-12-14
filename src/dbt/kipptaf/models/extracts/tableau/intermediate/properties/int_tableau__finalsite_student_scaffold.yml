@@ -1,19 +1,23 @@
 models:
   - name: int_tableau__finalsite_student_scaffold
     description: >-
-      Student-level FRESH dashboard roster for the current Finalsite recruitment
-      cycle (the finalsite_recruitment_year variable). One row per Finalsite
-      enrollment, enrollment_type, timeframe, goal_type and goal_name the
-      student counts toward. Finalsite statuses are mapped to funnel groups
-      through the status crosswalk; statuses the crosswalk marks invalid or
-      QA-flagged, or does not map at all, are dropped. "Ever" rows mark every
-      funnel group the student passed through; "Current" rows mark only the
-      group their latest status belongs to. Pending Offers also gets one row per
-      day bucket (<= 4, 5-10, > 10 days). Each row is matched to the student's
-      SIS enrollment for the same year (PowerSchool by infosnap_id, Focus for
-      Miami through the Finalsite contact crosswalk) and carries the QC flags
-      that compare the two. Feeds the three rpt_tableau__fresh_dashboard_*
-      views.
+      Student-level FRESH dashboard roster for the two FRESH window years -- the
+      finalsite_recruitment_year variable and the year after it. Each year is
+      read from one Finalsite export file -- its own file once that file has
+      rows for the year, otherwise the recruitment year's file. One row per
+      Finalsite enrollment, enrollment_type, timeframe, goal_type and goal_name
+      the student counts toward. Finalsite statuses are mapped to funnel groups
+      through the status crosswalk, joined on enrollment_type and
+      detailed_status only, so its one year of mapping applies to both years;
+      statuses the crosswalk marks invalid or QA-flagged, or does not map at
+      all, are dropped. "Ever" rows mark every funnel group the student passed
+      through; "Current" rows mark only the group their latest status belongs
+      to. Pending Offers also gets one row per day bucket (<= 4, 5-10, > 10
+      days). Each row is matched to the student's SIS enrollment for the same
+      year (PowerSchool by infosnap_id, Focus for Miami through the Finalsite
+      contact crosswalk) and carries the QC flags that compare the two. The SIS
+      columns are null on next-year rows until each SIS rolls over. Feeds the
+      three rpt_tableau__fresh_dashboard_* views.
     config:
       materialized: table
       meta:
@@ -45,8 +49,9 @@ models:
         data_type: int64
         description: >-
           The Finalsite recruitment cycle this record belongs to, in start-year
-          form (AY2026-2027 = 2026). Scoped to the finalsite_recruitment_year
-          variable, not current_academic_year.
+          form (AY2026-2027 = 2026). One of the two FRESH window years -- the
+          finalsite_recruitment_year variable or the year after it, not
+          current_academic_year.
       - name: enrollment_academic_year_display
         data_type: string
         description: >-
@@ -163,14 +168,13 @@ models:
       - name: custom_fdos_date
         data_type: date
         description: >-
-          First day of school for the student's region, hardcoded here rather
-          than read from either SIS -- Newark and Paterson August 28, Camden
-          August 24, Miami August 14. Month and day are hardcoded; the year
-          comes from the finalsite_recruitment_year variable, so the dates roll
-          forward with the cycle. Neither SIS's own first-day value matches what
-          the enrollment team reports against: Focus computes a single
-          network-wide first day, which reported false for nearly every Miami
-          student at a later-starting school. See
+          First day of school for the student's region, hardcoded in the
+          custom_fdos_dates CASE rather than read from either SIS. Month and day
+          are set per region and shared by both window years; the year comes
+          from the row's enrollment_academic_year. Neither SIS's own first-day
+          value matches what the enrollment team reports against -- Focus
+          computes a single network-wide first day, which reported false for
+          nearly every Miami student at a later-starting school. See
           docs/models/fresh-dashboard-data-model.md.
       - name: is_enrolled_fdos
         data_type: boolean

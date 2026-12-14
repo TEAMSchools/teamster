@@ -7,7 +7,6 @@ from dagster import (
     AutomationCondition,
     DagsterInstance,
     Definitions,
-    SourceAsset,
     StaticPartitionsDefinition,
     asset,
     evaluate_automation_conditions,
@@ -19,6 +18,7 @@ from teamster.core.automation_conditions import (
     dbt_table_automation_condition,
     dbt_union_relations_automation_condition,
     dbt_view_automation_condition,
+    with_failed_deps_guard,
 )
 
 _VIEW_TAG = {"dagster/materialized": "view"}
@@ -164,7 +164,7 @@ def test_table_code_version_change_without_intermediate_materialization():
 
 def test_table_not_blocked_by_external_source_asset():
     """Tables should NOT be blocked by unmaterialized external source assets."""
-    external_source = SourceAsset(key="external_feed")
+    external_source = AssetSpec("external_feed")
 
     @asset(
         deps=[AssetSpec("external_feed")],
@@ -332,8 +332,11 @@ def test_update_propagates_through_view_between_tables():
     assert result.get_num_requested(AssetKey("downstream_table")) == 1
 
 
-def test_view_requested_on_execution_failure():
-    """Views SHOULD be requested when their last execution failed."""
+def test_view_not_requested_on_execution_failure():
+    """Views should NOT be re-requested just because their last execution failed.
+
+    A failed dbt asset waits for a manual re-run or a new trigger.
+    """
 
     @asset(tags=_TABLE_TAG)
     def upstream_table():
@@ -378,7 +381,7 @@ def test_view_requested_on_execution_failure():
     result = evaluate_automation_conditions(
         defs=defs_fail, instance=instance, cursor=result.cursor
     )
-    assert result.get_num_requested(AssetKey("my_view")) == 1
+    assert result.get_num_requested(AssetKey("my_view")) == 0
 
 
 def test_view_requested_on_code_version_change():
@@ -427,7 +430,7 @@ def test_view_not_blocked_by_external_source_asset():
     """Views should NOT be blocked by unmaterialized external source assets.
 
     Without .ignore(_EXTERNAL_SOURCE_SELECTION) on the any_deps_missing guard,
-    an external source asset (SourceAsset) that has never been materialized or
+    an external source asset (AssetSpec) that has never been materialized or
     observed would cause any_deps_missing() to be true, permanently blocking
     downstream automation.
 
@@ -435,7 +438,7 @@ def test_view_not_blocked_by_external_source_asset():
     - The current condition (with ignore) works correctly
     - eager() (without ignore) would block the view
     """
-    external_source = SourceAsset(key="external_feed")
+    external_source = AssetSpec("external_feed")
 
     @asset(
         deps=[AssetSpec("external_feed")],
@@ -462,7 +465,7 @@ def test_view_blocked_by_external_source_without_ignore():
     unfiltered any_deps_missing(), the view should be blocked when the
     external source has no materialization/observation records.
     """
-    external_source = SourceAsset(key="external_feed")
+    external_source = AssetSpec("external_feed")
 
     @asset(
         deps=[AssetSpec("external_feed")],
@@ -486,7 +489,7 @@ def test_view_code_version_change_after_failed_materialization():
     Scenario:
     1. View materialized with code_version="1" — success
     2. View is re-run and FAILS
-    3. execution_failed triggers re-request, succeeds
+    3. The failure is not re-requested; a manual re-run succeeds
     4. Code version changes to "2"
     5. code_version_changed should detect this and request the view
 
@@ -537,11 +540,11 @@ def test_view_code_version_change_after_failed_materialization():
         raise_on_error=False,
     )
 
-    # Step 3: execution_failed should trigger re-request
+    # Step 3: the failure alone does not re-request the view
     result = evaluate_automation_conditions(
         defs=defs_fail, instance=instance, cursor=result.cursor
     )
-    assert result.get_num_requested(AssetKey("my_view")) == 1
+    assert result.get_num_requested(AssetKey("my_view")) == 0
 
     # Simulate recovery: re-materialize successfully with code_version="1"
     materialize(assets=[my_view_v1], instance=instance, selection=[my_view_v1])
@@ -1100,6 +1103,29 @@ class TestKipptafDbtAssets:
                 ["kipptaf", "powerschool", name]
             ), f"{name} lost its explicit asset_key"
 
+    def test_adp_workers_staging_blocks_on_failed_deps(self, nodes_by_name):
+        """ADP workers staging must not build over a failed ADP partition.
+
+        dbt merges meta one level deep, so the model's dagster block replaces
+        the folder's; the model restates group to keep the asset's group.
+        """
+        from teamster.libraries.dbt.dagster_dbt_translator import (
+            CustomDagsterDbtTranslator,
+        )
+
+        translator = CustomDagsterDbtTranslator(
+            code_location="kipptaf", local_timezone="America/New_York"
+        )
+        props = nodes_by_name["stg_adp_workforce_now__workers"]
+
+        assert props["config"]["meta"]["dagster"]["group"] == "adp_workforce_now"
+        assert translator.get_automation_condition(props) == with_failed_deps_guard(
+            dbt_table_automation_condition()
+        )
+        assert translator.get_asset_key(props) == AssetKey(
+            ["kipptaf", "adp_workforce_now", "stg_adp_workforce_now__workers"]
+        )
+
     def test_table_view_table_chain_exists_in_kipptaf(self, all_specs, specs_by_key):
         """Find and validate a real table→view→table chain in kipptaf.
 
@@ -1357,7 +1383,7 @@ class TestKipptafChainTopologies:
     def test_kipptaf_double_view_chain(self, translator, nodes_by_name):
         """Real topology: stg_google_sheets__reporting__terms (table) →
         int_google_sheets__dibels_expected_assessments (view) →
-        int_amplify__all_assessments (view) →
+        int_assessments__dibels_all_assessments (view) →
         int_assessments__benchmark_scores (table).
 
         Both views should NOT be requested; target table SHOULD be requested.
@@ -1368,7 +1394,9 @@ class TestKipptafChainTopologies:
         view_a_props = self._get_node(
             nodes_by_name, "int_google_sheets__dibels_expected_assessments"
         )
-        view_b_props = self._get_node(nodes_by_name, "int_amplify__all_assessments")
+        view_b_props = self._get_node(
+            nodes_by_name, "int_assessments__dibels_all_assessments"
+        )
         target_props = self._get_node(
             nodes_by_name, "int_assessments__benchmark_scores"
         )
@@ -1390,17 +1418,17 @@ class TestKipptafChainTopologies:
             return 2
 
         @asset(
-            key=["kipptaf", "int_amplify__all_assessments"],
+            key=["kipptaf", "int_assessments__dibels_all_assessments"],
             deps=[int_google_sheets__dibels_expected_assessments],
             automation_condition=translator.get_automation_condition(view_b_props),
             tags=translator.get_tags(view_b_props),
         )
-        def int_amplify__all_assessments():
+        def int_assessments__dibels_all_assessments():
             return 3
 
         @asset(
             key=["kipptaf", "int_assessments__benchmark_scores"],
-            deps=[int_amplify__all_assessments],
+            deps=[int_assessments__dibels_all_assessments],
             automation_condition=translator.get_automation_condition(target_props),
             tags=translator.get_tags(target_props),
         )
@@ -1411,7 +1439,7 @@ class TestKipptafChainTopologies:
         all_assets = [
             stg_google_sheets__reporting__terms,
             int_google_sheets__dibels_expected_assessments,
-            int_amplify__all_assessments,
+            int_assessments__dibels_all_assessments,
             int_assessments__benchmark_scores,
         ]
         defs = Definitions(assets=all_assets)
@@ -1436,7 +1464,7 @@ class TestKipptafChainTopologies:
         )
         assert (
             result.get_num_requested(
-                AssetKey(["kipptaf", "int_amplify__all_assessments"])
+                AssetKey(["kipptaf", "int_assessments__dibels_all_assessments"])
             )
             == 0
         )
@@ -1775,6 +1803,121 @@ def test_intacct_extract_partition_aware_on_payroll_update():
     )
     # Exactly 1 partition requested — not both
     assert result.get_num_requested(AssetKey("adp_payroll_date_group_code_csv")) == 1
+
+
+def test_table_held_while_dep_partition_failed():
+    """A guarded table is not requested while any parent partition's latest
+    attempt failed, stays held on later ticks, and is requested once that
+    partition succeeds. The unguarded table shows the scenario would
+    otherwise request.
+    """
+    _PARTITIONS = StaticPartitionsDefinition(["2024-01-01", "2024-01-02"])
+
+    @asset(key="workers", partitions_def=_PARTITIONS, tags=_TABLE_TAG)
+    def workers_ok():
+        return 1
+
+    @asset(key="workers", partitions_def=_PARTITIONS, tags=_TABLE_TAG)
+    def workers_fails():
+        raise Exception("intentional failure")
+
+    @asset(
+        deps=[workers_ok],
+        automation_condition=with_failed_deps_guard(dbt_table_automation_condition()),
+        tags=_TABLE_TAG,
+    )
+    def guarded():
+        return 2
+
+    @asset(
+        deps=[workers_ok],
+        automation_condition=dbt_table_automation_condition(),
+        tags=_TABLE_TAG,
+    )
+    def unguarded():
+        return 3
+
+    instance = DagsterInstance.ephemeral()
+    defs = Definitions(assets=[workers_ok, guarded, unguarded])
+
+    for pk in ["2024-01-01", "2024-01-02"]:
+        materialize(assets=[workers_ok], instance=instance, partition_key=pk)
+    materialize(assets=[guarded, unguarded], instance=instance)
+
+    result = evaluate_automation_conditions(defs=defs, instance=instance)
+    assert result.total_requested == 0
+
+    materialize(assets=[workers_ok], instance=instance, partition_key="2024-01-01")
+    materialize(
+        assets=[workers_fails],
+        instance=instance,
+        partition_key="2024-01-02",
+        raise_on_error=False,
+    )
+
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(AssetKey("unguarded")) == 1
+    assert result.get_num_requested(AssetKey("guarded")) == 0
+
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(AssetKey("guarded")) == 0
+
+    materialize(assets=[workers_ok], instance=instance, partition_key="2024-01-02")
+
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(AssetKey("guarded")) == 1
+
+
+def test_table_allow_missing_deps_builds_over_partition_gap():
+    """A table with allow_missing_deps rebuilds when a dep partition lands even
+    though an earlier dep partition was never materialized. The default table
+    stays blocked on the gap for good (#6413).
+    """
+    _PARTITIONS = StaticPartitionsDefinition(["2024-01-01", "2024-01-02", "2024-01-03"])
+
+    @asset(key="snapshot", partitions_def=_PARTITIONS, tags=_TABLE_TAG)
+    def snapshot():
+        return 1
+
+    @asset(
+        deps=[snapshot],
+        automation_condition=dbt_table_automation_condition(allow_missing_deps=True),
+        tags=_TABLE_TAG,
+    )
+    def gap_tolerant():
+        return 2
+
+    @asset(
+        deps=[snapshot],
+        automation_condition=dbt_table_automation_condition(),
+        tags=_TABLE_TAG,
+    )
+    def gap_blocked():
+        return 3
+
+    instance = DagsterInstance.ephemeral()
+    defs = Definitions(assets=[snapshot, gap_tolerant, gap_blocked])
+
+    # 2024-01-02 is never materialized
+    materialize(assets=[snapshot], instance=instance, partition_key="2024-01-01")
+    materialize(assets=[gap_tolerant, gap_blocked], instance=instance)
+
+    result = evaluate_automation_conditions(defs=defs, instance=instance)
+    assert result.total_requested == 0
+
+    materialize(assets=[snapshot], instance=instance, partition_key="2024-01-03")
+
+    result = evaluate_automation_conditions(
+        defs=defs, instance=instance, cursor=result.cursor
+    )
+    assert result.get_num_requested(AssetKey("gap_tolerant")) == 1
+    assert result.get_num_requested(AssetKey("gap_blocked")) == 0
 
 
 def test_intacct_extract_all_partitions_on_mapping_update():
@@ -2462,6 +2605,85 @@ def test_translator_meta_cron_schedule_override():
     assert (
         translator.get_automation_condition(empty_cron_props)
         == dbt_table_automation_condition()
+    )
+
+
+def test_translator_meta_block_on_failed_deps():
+    """meta.dagster.automation_condition.block_on_failed_deps wraps the table
+    or cron condition in the failed-deps guard; views ignore it."""
+    from teamster.libraries.dbt.dagster_dbt_translator import (
+        CustomDagsterDbtTranslator,
+    )
+
+    translator = CustomDagsterDbtTranslator(
+        code_location="kipptaf", local_timezone="America/New_York"
+    )
+
+    def props(materialized: str, **condition_meta) -> dict:
+        return {
+            "config": {
+                "materialized": materialized,
+                "meta": {"dagster": {"automation_condition": condition_meta}},
+            }
+        }
+
+    assert translator.get_automation_condition(
+        props("table", block_on_failed_deps=True)
+    ) == with_failed_deps_guard(dbt_table_automation_condition())
+
+    assert translator.get_automation_condition(
+        props("table", block_on_failed_deps=True, cron_schedule="0 0 * * *")
+    ) == with_failed_deps_guard(
+        dbt_cron_automation_condition("0 0 * * *", cron_timezone="America/New_York")
+    )
+
+    assert (
+        translator.get_automation_condition(props("view", block_on_failed_deps=True))
+        == dbt_view_automation_condition()
+    )
+
+    assert (
+        translator.get_automation_condition(props("table", block_on_failed_deps=False))
+        == dbt_table_automation_condition()
+    )
+
+
+def test_translator_meta_allow_missing_deps():
+    """meta.dagster.automation_condition.allow_missing_deps drops the
+    missing-deps guard from the table or cron condition; views ignore it."""
+    from teamster.libraries.dbt.dagster_dbt_translator import (
+        CustomDagsterDbtTranslator,
+    )
+
+    translator = CustomDagsterDbtTranslator(
+        code_location="kippcamden", local_timezone="America/New_York"
+    )
+
+    def props(materialized: str, **condition_meta) -> dict:
+        return {
+            "config": {
+                "materialized": materialized,
+                "meta": {"dagster": {"automation_condition": condition_meta}},
+            }
+        }
+
+    assert translator.get_automation_condition(
+        props("table", allow_missing_deps=True)
+    ) == dbt_table_automation_condition(allow_missing_deps=True)
+    assert (
+        dbt_table_automation_condition(allow_missing_deps=True)
+        != dbt_table_automation_condition()
+    )
+
+    assert translator.get_automation_condition(
+        props("table", allow_missing_deps=True, cron_schedule="0 0 * * *")
+    ) == dbt_cron_automation_condition(
+        "0 0 * * *", cron_timezone="America/New_York", allow_missing_deps=True
+    )
+
+    assert (
+        translator.get_automation_condition(props("view", allow_missing_deps=True))
+        == dbt_view_automation_condition()
     )
 
 

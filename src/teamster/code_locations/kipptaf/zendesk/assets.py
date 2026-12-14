@@ -1,4 +1,5 @@
 import time
+from itertools import batched
 
 from dagster import (
     AssetCheckResult,
@@ -12,7 +13,6 @@ from dagster import (
 from dagster_gcp import BigQueryResource
 
 from teamster.code_locations.kipptaf import CODE_LOCATION
-from teamster.core.utils.functions import chunk
 from teamster.libraries.zendesk.resources import ZendeskResource
 
 asset_key = [CODE_LOCATION, "zendesk", "user_sync"]
@@ -42,7 +42,7 @@ def zendesk_user_sync(
     arrow = query_job.to_arrow()
 
     context.log.info(msg=f"Retrieved {arrow.num_rows} rows")
-    chunked_users = chunk(obj=arrow.to_pylist(), size=100)
+    chunked_users = batched(arrow.to_pylist(), 100, strict=False)
 
     while True:
         # add job to queue
@@ -50,7 +50,7 @@ def zendesk_user_sync(
             context.log.warning("Jobs queue full...")
         else:
             try:
-                users_chunk: list[dict] = next(chunked_users)
+                users_chunk: tuple[dict, ...] = next(chunked_users)
 
                 payload = [
                     {

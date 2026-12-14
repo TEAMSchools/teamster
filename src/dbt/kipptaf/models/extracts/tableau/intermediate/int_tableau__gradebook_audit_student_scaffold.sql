@@ -253,7 +253,7 @@ select
 
 from {{ ref("int_extracts__student_enrollments") }} as s
 inner join
-    {{ ref("base_powerschool__course_enrollments") }} as ce
+    {{ ref("int_students__course_enrollments") }} as ce
     on s.studentid = ce.cc_studentid
     and s.yearid = ce.terms_yearid
     and s._dbt_source_project = ce._dbt_source_project
@@ -426,7 +426,7 @@ select
 
 from {{ ref("int_extracts__student_enrollments") }} as s
 inner join
-    {{ ref("base_powerschool__course_enrollments") }} as ce
+    {{ ref("int_students__course_enrollments") }} as ce
     on s.studentid = ce.cc_studentid
     and s.yearid = ce.terms_yearid
     and s._dbt_source_project = ce._dbt_source_project

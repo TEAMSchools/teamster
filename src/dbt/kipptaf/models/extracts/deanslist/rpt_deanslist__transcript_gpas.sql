@@ -38,6 +38,10 @@ with
 select
     student_number,
     academic_year,
+
+    cast(null as float64) as `GPA_mid_year_projected_weighted`,
+    cast(null as float64) as `GPA_mid_year_projected_unweighted`,
+
     round(weighted_points / credit_hours, 2) as `GPA_Y1_weighted`,
     round(unweighted_points / credit_hours, 2) as `GPA_Y1_unweighted`,
 from points_rollup
@@ -49,6 +53,8 @@ select
 
     null as academic_year,
 
+    cumulative_y1_gpa_projected_s1 as `GPA_mid_year_projected_weighted`,
+    cumulative_y1_gpa_projected_s1_unweighted as `GPA_mid_year_projected_unweighted`,
     cumulative_y1_gpa as `GPA_Y1_weighted`,
     cumulative_y1_gpa_unweighted as `GPA_Y1_unweighted`,
 from {{ ref("int_extracts__student_enrollments") }}

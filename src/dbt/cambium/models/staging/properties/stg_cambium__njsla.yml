@@ -78,6 +78,61 @@ models:
                   - Geometry
               config:
                 severity: error
+      - name: student_growth_percentile
+        data_type: int64
+        description: >-
+          Student growth percentile, 1 to 99. Compares the student's score with
+          students statewide who had similar prior scores. Cambium fills it for
+          ELA grades 4 to 8 and Math grades 4 to 7; null on every other test.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 99
+              config:
+                severity: error
+      - name: economic_disadvantage_status
+        data_type: string
+        description: >-
+          Economic disadvantage status from the state file, Y or N. Blank where
+          the state file has none.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - accepted_values:
+              description: >-
+                Cambium sent an economic disadvantage status other than Y or N.
+                Decide how kipptaf int_assessments__state_nj_scores should read
+                the new code before reporting on it.
+              arguments:
+                values: [Y, N]
+              config:
+                severity: warn
+      - name: nj_ml_status
+        data_type: string
+        description: >-
+          NJDOE multilingual learner status from the state file. Y is a current
+          learner; F1 to F4 is a former learner in the first to fourth year
+          after exit. Blank where the file reports no status, which does not
+          always mean the student is not a learner; some files leave it blank
+          for students that multilingual_learner marks Y.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - accepted_values:
+              description: >-
+                Cambium sent an NJ multilingual learner status other than Y or
+                F1 to F4. Decide how kipptaf int_assessments__state_nj_scores
+                should read the new code before reporting on it.
+              arguments:
+                values: [Y, F1, F2, F3, F4]
+              config:
+                severity: warn
       - name: academic_year
         data_type: int64
         description: >-

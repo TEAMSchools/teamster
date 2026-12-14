@@ -1,5 +1,3 @@
-{% set invalid_lunch_status = ["", "NoD", "1", "2"] %}
-
 with
     enrollments as (
         select
@@ -8,15 +6,10 @@ with
             _dbt_source_project,
             academic_year,
             entrydate,
-            lunchstatus,
+            lunch_status,
 
-            -- PowerSchool exitdate is half-open (first day AFTER stint).
-            -- Subtract 1 day to get the inclusive last day so boundary-sharing
-            -- stints don't produce overlapping inclusive ends in the dim.
-            coalesce(
-                date_sub(exitdate, interval 1 day), cast('9999-12-31' as date)
-            ) as enrollment_end,
-        from {{ ref("int_students__student_enrollment_union") }}
+            coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
+        from {{ ref("int_students__student_enrollments") }}
         -- graduates carry NULL entry/exit as a placeholder row; drop them
         -- (no enrollment context to clip against).
         where entrydate is not null
@@ -115,9 +108,7 @@ with
             e.academic_year,
             e.entrydate,
 
-            if(
-                e.lunchstatus in unnest({{ invalid_lunch_status }}), null, e.lunchstatus
-            ) as meal_eligibility,
+            e.lunch_status as meal_eligibility,
 
             e.entrydate as effective_date_start,
             e.enrollment_end as effective_date_end,

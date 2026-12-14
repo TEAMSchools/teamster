@@ -59,7 +59,7 @@ select
 
 from {{ ref("int_extracts__student_enrollments_subjects") }} as e
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as s
+    {{ ref("int_students__course_enrollments") }} as s
     on e.studentid = s.cc_studentid
     and e.academic_year = s.cc_academic_year
     and e._dbt_source_project = s._dbt_source_project

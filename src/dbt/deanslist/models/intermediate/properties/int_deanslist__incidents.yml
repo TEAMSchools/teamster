@@ -1,6 +1,32 @@
 models:
   - name: int_deanslist__incidents
+    description: >-
+      One row per active DeansList incident, with its custom fields pivoted onto
+      the row, the approver's name, and referral_tier, which sorts the incident
+      category into Social Work, Non-Behavioral, or a behavioral severity level.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          name: int_deanslist__incidents__non_disciplinary_counted_as_behavioral
+          description: >-
+            A DeansList incident is marked non-disciplinary, but referral_tier
+            still counts it as a behavioral referral, so it inflates referral
+            counts on the OKRTS Dashboard and other behavior reports. Its
+            category is missing from the referral_tier CASE in this model. If
+            the category is not behavior, add it to the Social Work or
+            Non-Behavioral branch. If it is behavior, ask the school to clear
+            the category's non-disciplinary setting in DeansList.
+          arguments:
+            expression: not (non_disciplinary and is_behavioral_referral)
+          config:
+            severity: warn
     columns:
+      - name: incident_id
+        data_type: int64
+        description: DeansList incident ID. Unique within a district.
+        data_tests:
+          - unique:
+              config:
+                severity: error
       - name: hearing_flag
         data_type: boolean
       - name: is_active
@@ -9,6 +35,10 @@ models:
         data_type: boolean
       - name: non_disciplinary
         data_type: boolean
+        description: >-
+          DeansList's non-disciplinary flag on the incident. Schools do not set
+          it the same way for the same category, so reporting decides what
+          counts as behavioral from referral_tier, not from this flag.
       - name: send_alert
         data_type: boolean
       - name: close_ts_timezone_type
@@ -95,8 +125,6 @@ models:
         data_type: string
       - name: update_title
         data_type: string
-      - name: incident_id
-        data_type: int64
       - name: category_id
         data_type: int64
       - name: create_staff_school_id
@@ -248,9 +276,10 @@ models:
         description: >-
           Referral level derived from the leading characters of category. Social
           Work for SW and SS categories; Non-Behavioral for TX, Documentation,
-          School Clinic, and Incident Report/Accident Report; Low, Middle, and
-          High for T1/Tier 1, T2/Tier 2, and T3/Tier 3; Other for any other
-          category; null when category is null.
+          Chronic Absence, School Clinic, and Incident Report/Accident Report;
+          Low, Middle, and High for T1/Tier 1, T2/Tier 2, and T3/Tier 3; Other
+          for any other category; null when category is null. Chronic Absence
+          entries are attendance interventions, not behavior.
       - name: is_behavioral_referral
         data_type: boolean
         description: >-
@@ -275,6 +304,8 @@ unit_tests:
           - { incident_id: 9, category: Tier 3 Fighting }
           - { incident_id: 10, category: Skipped Detention }
           - { incident_id: 11, category: null }
+          - { incident_id: 12, category: "Chronic Absence: 20" }
+          - { incident_id: 13, category: "Chronic Absence: 40" }
       - input: ref('int_deanslist__incidents__custom_fields__pivot')
         rows:
           - { incident_id: -1 }
@@ -324,5 +355,15 @@ unit_tests:
         - {
             incident_id: 11,
             referral_tier: null,
+            is_behavioral_referral: false,
+          }
+        - {
+            incident_id: 12,
+            referral_tier: Non-Behavioral,
+            is_behavioral_referral: false,
+          }
+        - {
+            incident_id: 13,
+            referral_tier: Non-Behavioral,
             is_behavioral_referral: false,
           }

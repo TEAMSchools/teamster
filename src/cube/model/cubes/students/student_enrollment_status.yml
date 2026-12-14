@@ -5,9 +5,15 @@ cubes:
 
     dimensions:
       - name: student_enrollment_key
+        description: >-
+          PK. Surrogate key matching
+          dim_student_enrollments.student_enrollment_key. Derived from
+          student_number, _dbt_source_project, academic_year, entrydate.
         sql: student_enrollment_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: true
 
       - name: is_ell
         description: >-
@@ -18,6 +24,8 @@ cubes:
         sql: is_ell
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_iep
         description: >-
@@ -27,6 +35,8 @@ cubes:
         sql: is_iep
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: iep_classification
         description: >-
@@ -36,6 +46,8 @@ cubes:
         sql: iep_classification
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: special_education_code
         description: >-
@@ -43,6 +55,8 @@ cubes:
         sql: special_education_code
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: special_education_name
         description: >-
@@ -51,6 +65,8 @@ cubes:
         sql: special_education_name
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: special_education_placement
         description: >-
@@ -59,6 +75,8 @@ cubes:
         sql: special_education_placement
         type: string
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_meal_eligible
         description: >-
@@ -67,6 +85,8 @@ cubes:
         sql: is_meal_eligible
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: meal_eligibility
         description: >-
@@ -76,3 +96,66 @@ cubes:
         sql: meal_eligibility
         type: string
         public: true
+        meta:
+          contains_pii: true
+
+      - name: homeroom_name
+        description: >-
+          The display name of the student's homeroom for this school year and
+          school. In NJ, the letters in the homeroom section number, or the
+          homeroom teacher's name when the section number has no letters; in
+          Miami, the homeroom course period's short name, or the teacher's name.
+          Null where no homeroom course exists, including Miami grades above
+          elementary.
+        sql: homeroom_name
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: homeroom_section_number
+        description: >-
+          The section number of the student's homeroom for this school year and
+          school. Null where no homeroom course exists, including Miami grades
+          above elementary.
+        sql: homeroom_section_number
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: ela_bucket
+        description: >-
+          The student's ELA bucket for this enrollment stint — the bucket of the
+          latest span in the stint, or Bucket 4 when the stint has none. Null
+          before 2025-26 and on grade 99 rows. Use it when the subject being
+          analyzed is ELA or reading; for assessments, pick ela_bucket or
+          math_bucket by the assessment's bucket_subject.
+        sql: ela_bucket
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            For assessment scores, slice by bucket on
+            student_assessment_scores_view instead; it picks this member or
+            math_bucket by each assessment's subject. A null before 2025-26 is
+            not an unbucketed student: the bucket model starts that year.
+
+      - name: math_bucket
+        description: >-
+          The student's math bucket for this enrollment stint — the bucket of
+          the latest span in the stint, or Bucket 4 when the stint has none.
+          Null before 2025-26 and on grade 99 rows. Use it when the subject
+          being analyzed is math; for assessments, pick ela_bucket or
+          math_bucket by the assessment's bucket_subject.
+        sql: math_bucket
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            For assessment scores, slice by bucket on
+            student_assessment_scores_view instead; it picks this member or
+            ela_bucket by each assessment's subject. A null before 2025-26 is
+            not an unbucketed student: the bucket model starts that year.

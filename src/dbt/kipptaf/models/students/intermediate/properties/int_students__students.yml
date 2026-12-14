@@ -90,8 +90,184 @@ models:
         description: >-
           FLEID, the Florida statewide education identifier. Consumed by
           int_students__student_user_fields as the network fleid.
+      - name: street
+        description: >-
+          Home street address, with the unit line appended after a comma. For
+          the New Jersey regions, the Finalsite address of record when it is
+          complete (street, city, state, and ZIP) on the student's latest
+          Finalsite record; otherwise PowerSchool's value. Street, city, state,
+          and zip always come from the same one of the two. Null for Miami.
+      - name: city
+        description: Home city, from the same source as street.
+      - name: state
+        description: Home state, from the same source as street.
+      - name: zip
+        description: Home ZIP code, from the same source as street.
       - name: _dbt_source_project
         description:
           District code location, passed through from the source union view.
       - name: _dbt_source_relation
         description: Source relation, passed through from the source union view.
+
+unit_tests:
+  - name: test_address_prefers_complete_finalsite_address
+    description:
+      Street, city, state, and zip come from the Finalsite address of record
+      when it is complete, with the unit line appended after a comma when
+      present. An incomplete Finalsite address, a missing one, or one on a
+      Finalsite record that is not the latest for the student number falls back
+      to PowerSchool. A Finalsite record in another region never matches.
+    model: int_students__students
+    given:
+      - input: ref('stg_powerschool__students')
+        rows:
+          - {
+              student_number: 4001,
+              _dbt_source_project: kippnewark,
+              street: 1 PS St,
+              city: PS City,
+              state: NJ,
+              zip: "07101",
+            }
+          - {
+              student_number: 4002,
+              _dbt_source_project: kippnewark,
+              street: 2 PS St,
+              city: PS City,
+              state: NJ,
+              zip: "07101",
+            }
+          - {
+              student_number: 4003,
+              _dbt_source_project: kippnewark,
+              street: 3 PS St,
+              city: PS City,
+              state: NJ,
+              zip: "07101",
+            }
+          - {
+              student_number: 4004,
+              _dbt_source_project: kippnewark,
+              street: 4 PS St,
+              city: PS City,
+              state: NJ,
+              zip: "07101",
+            }
+          - {
+              student_number: 4005,
+              _dbt_source_project: kippnewark,
+              street: 5 PS St,
+              city: PS City,
+              state: NJ,
+              zip: "07101",
+            }
+      - input: ref('int_focus__students')
+        rows: []
+      - input: ref('int_focus__student_enrollment_roster')
+        rows: []
+      - input: ref('int_finalsite__contact_id_attributes')
+        format: sql
+        rows: |
+          select
+            'fs-4001' as finalsite_enrollment_id,
+            'kippnewark' as _dbt_source_project,
+            '4001' as powerschool_student_number,
+            true as is_latest_powerschool_student_number
+          union all select 'fs-4002', 'kippnewark', '4002', true
+          union all select 'fs-4003', 'kippnewark', '4003', true
+          union all select 'fs-4004-camden', 'kippcamden', '4004', true
+          union all select 'fs-4005-old', 'kippnewark', '4005', false
+      - input: ref('int_finalsite__student_address_of_record')
+        rows:
+          - {
+              finalsite_enrollment_id: fs-4001,
+              _dbt_source_project: kippnewark,
+              address_1: 1 FS St,
+              address_2: Apt 2,
+              city: FS City,
+              state: PA,
+              zip: "07102",
+              is_complete_address: true,
+            }
+          - {
+              finalsite_enrollment_id: fs-4002,
+              _dbt_source_project: kippnewark,
+              address_1: 2 FS St,
+              address_2: null,
+              city: FS City,
+              state: PA,
+              zip: "07102",
+              is_complete_address: true,
+            }
+          - {
+              finalsite_enrollment_id: fs-4003,
+              _dbt_source_project: kippnewark,
+              address_1: 3 FS St,
+              address_2: null,
+              city: null,
+              state: PA,
+              zip: "07102",
+              is_complete_address: false,
+            }
+          - {
+              finalsite_enrollment_id: fs-4004-camden,
+              _dbt_source_project: kippcamden,
+              address_1: 4 FS St,
+              address_2: null,
+              city: FS City,
+              state: PA,
+              zip: "07104",
+              is_complete_address: true,
+            }
+          - {
+              finalsite_enrollment_id: fs-4005-old,
+              _dbt_source_project: kippnewark,
+              address_1: 5 FS St,
+              address_2: null,
+              city: FS City,
+              state: PA,
+              zip: "07102",
+              is_complete_address: true,
+            }
+    expect:
+      rows:
+        - {
+            student_number: 4001,
+            _dbt_source_project: kippnewark,
+            street: "1 FS St, Apt 2",
+            city: FS City,
+            state: PA,
+            zip: "07102",
+          }
+        - {
+            student_number: 4002,
+            _dbt_source_project: kippnewark,
+            street: 2 FS St,
+            city: FS City,
+            state: PA,
+            zip: "07102",
+          }
+        - {
+            student_number: 4003,
+            _dbt_source_project: kippnewark,
+            street: 3 PS St,
+            city: PS City,
+            state: NJ,
+            zip: "07101",
+          }
+        - {
+            student_number: 4004,
+            _dbt_source_project: kippnewark,
+            street: 4 PS St,
+            city: PS City,
+            state: NJ,
+            zip: "07101",
+          }
+        - {
+            student_number: 4005,
+            _dbt_source_project: kippnewark,
+            street: 5 PS St,
+            city: PS City,
+            state: NJ,
+            zip: "07101",
+          }

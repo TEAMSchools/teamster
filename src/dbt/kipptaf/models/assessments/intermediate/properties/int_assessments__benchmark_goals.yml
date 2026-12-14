@@ -1,0 +1,64 @@
+models:
+  - name: int_assessments__benchmark_goals
+    description: >-
+      The share of students expected at a benchmark level, per assessment,
+      academic year, region, grade, Benchmark administration, student population
+      and goal type. score_source names the assessment; DIBELS is the only one
+      today, from the foundation goals sheet.
+
+      Academics goal-set grades 6-8 at EOY only; their MOY cells on the sheet
+      read n/a, while K-5 carry both. A grade with an EOY goal and no MOY goal
+      takes the EOY figure at MOY, so the one target academics set serves both
+      measurement points and a BOY row, measured against MOY, still finds a
+      goal. K-5 gains nothing, because it already has real MOY rows. Deriving it
+      here rather than typing the goals into the sheet avoids copying one
+      region's values into another's rows.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - score_source
+              - academic_year
+              - region
+              - grade_level
+              - period
+              - population
+              - grade_goal_type
+          config:
+            severity: error
+    columns:
+      - name: score_source
+        description: >-
+          The assessment the goal belongs to, dibels for DIBELS 8th Edition.
+          Part of the grain.
+      - name: academic_year
+        description: >-
+          Starting calendar year of the school year (e.g. 2025 for 2025-2026).
+          Part of the grain.
+      - name: region
+        description: >-
+          The city form of the region, Newark, Camden, Miami or Paterson. Part
+          of the grain.
+      - name: grade_level
+        description:
+          Grade level as an integer, K mapped to 0. Part of the grain.
+      - name: period
+        description: >-
+          The Benchmark administration the goal applies to, BOY, MOY or EOY.
+          Part of the grain.
+      - name: population
+        description: >-
+          Student population the goal applies to, All, IEP or MLL. Part of the
+          grain.
+      - name: grade_goal_type
+        description: >-
+          The benchmark level the goal counts, At/Above or Well Below. Part of
+          the grain.
+      - name: grade_goal
+        description: >-
+          Share of students at this grade expected to land in the level
+          grade_goal_type names.
+      - name: grade_range_goal
+        description: >-
+          The same goal expressed for the grade range rather than a single
+          grade.

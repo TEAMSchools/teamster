@@ -23,6 +23,10 @@ description:
 - **Git resuming**: Before resuming work on an existing branch, merge `main`:
   `git fetch origin main && git merge origin/main`.
 
+- **A dbt merge that resolves a model to `main`'s version strands CI's old copy
+  of it** in the PR's `dbt_cloud_pr_*` schemas. Before pushing such a merge,
+  follow _Stale per-PR shadow_ in the `pr-ci-review` skill.
+
 - **A CI failure in a file your branch never touched usually means `main`
   moved** — run `git log <merge-base>..origin/main` before diagnosing. A clean
   prod baseline does NOT rule this out — CI builds `--full-refresh` against

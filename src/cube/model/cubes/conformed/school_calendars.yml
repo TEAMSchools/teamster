@@ -8,6 +8,8 @@ cubes:
         sql: CONCAT(CAST(date_key AS STRING), '|', location_key)
         type: string
         primary_key: true
+        meta:
+          contains_pii: false
 
       - name: date_key
         description: >-
@@ -15,17 +17,23 @@ cubes:
           the school day. Indexed.
         sql: date_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: location_key
         description: Surrogate key for the school. FK to locations.
         sql: location_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: is_in_session
         description: TRUE if this date is an instructional day at this school.
         sql: is_in_session
         type: boolean
         public: true
+        meta:
+          contains_pii: false
 
       - name: is_membership_day
         description:
@@ -33,3 +41,5 @@ cubes:
         sql: is_membership_day
         type: boolean
         public: true
+        meta:
+          contains_pii: false

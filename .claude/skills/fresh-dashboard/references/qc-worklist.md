@@ -10,15 +10,15 @@ those; this file holds the traps.
 
 - `is_enrolled_fdos` is computed in the student scaffold as
   `sis_entry_date <= custom_fdos_date`, with the month and day hardcoded per
-  region in the `custom_fdos_dates` `CASE` and the year from
-  `var("finalsite_recruitment_year")`. It does not pass through either SIS's own
+  region in the `custom_fdos_dates` `CASE` and the year from each row's
+  `enrollment_academic_year`. It does not pass through either SIS's own
   `is_enrolled_fdos`: Focus uses one network-wide first day, which marked most
   Miami students late, and PowerSchool's is per school. Don't repoint it at the
   upstream flag, and don't change `int_extracts__student_enrollments` or
   `int_focus__student_enrollment_roster`; their own flags serve other consumers.
 - When SRE changes a first day, edit the `CASE` and nothing else. The dates are
   a rollover step ([recruitment-year-rollover.md](recruitment-year-rollover.md),
-  step 0g): the var carries the year forward and leaves the month and day, so a
+  step 0g): the row's year moves forward and the month and day stay put, so a
   moved date is judged against last year's with no error and no failing test.
 - It is a bare comparison on purpose, so a student with no SIS record reads
   NULL. Wrapping it in `if(<cmp>, true, false)` to match its siblings would turn

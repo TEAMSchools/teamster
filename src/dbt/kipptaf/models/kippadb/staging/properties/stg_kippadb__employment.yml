@@ -29,8 +29,6 @@ models:
         data_type: date
       - name: bmt_start_date
         data_type: date
-      - name: career_readiness_and_college_ambassadors
-        data_type: string
       - name: category
         data_type: string
       - name: contact

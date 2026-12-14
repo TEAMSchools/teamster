@@ -141,8 +141,7 @@ Work down the list; stop at the first match.
    regulation's "student number" is the number the school uses to identify the
    student, which here is `student_number`. A database key resolves to a person
    only through a table that is already PII, so a "reasonable person in the
-   school community" cannot identify the student from it. Repo precedent agrees:
-   no `studentid` or `studentsdcid` column carries a tag. The limits: a key is
+   school community" cannot identify the student from it. The limits: a key is
    still linkable, so it never leaves the warehouse in an outbound file next to
    content, and it is never a record code for a de-identified release.
 5. **Aggregates: do not tag.** Counts, rates, and averages over a group. Watch
@@ -161,14 +160,22 @@ acceptable; both forms are `config.meta.contains_pii: true`.
   column-level `config.meta.contains_pii: true`; follow it in new YAML. The
   existing staging tags are narrower than tier 3 (they omit gender, race, and
   grades). Widen them when you touch a file for another reason; do not sweep.
+- **A mart a Cube reads tags every column `true` or `false`.** There, a
+  surrogate key that identifies a student or staff member, or one of their
+  records (`student_key`, `staff_key`, `*_staff_key`, a student-fact or staff
+  work-history row key), is `true`: its hash values would otherwise persist in
+  the Cube MCP call log. Reference keys (location, region, term, course,
+  section, assessment, goal) and the rest of tiers 4 through 6 are `false`. The
+  "do not tag" above applies to other models. An untagged column fails the Cube
+  sync check.
 - **A PII-heavy new model** gets a one-line confirmation of scope with the user
   before tagging: direct-only, or direct plus student-level content. The default
   when no one answers is tiers 1 through 3.
 - **Outbound surfaces** (commits, PR comments, issue bodies, scheduled agents):
   redact values from any tier-1 through tier-4 column to `Student A` or to the
-  column name before posting. Tier 4 is redacted here although it is not tagged:
-  a posted key sits next to the row content that makes it linkable. Aggregates
-  with no small cell may go out as numbers. The row content of a query result is
-  PII even when the query had no name column.
+  column name before posting. Tier 4 is redacted here even where it is not
+  tagged `true`: a posted key sits next to the row content that makes it
+  linkable. Aggregates with no small cell may go out as numbers. The row content
+  of a query result is PII even when the query had no name column.
 - **Staff data** is outside FERPA but not outside policy. `staff_pii` in Cube
   governs it; redact staff contact fields on outbound surfaces like tier 1.

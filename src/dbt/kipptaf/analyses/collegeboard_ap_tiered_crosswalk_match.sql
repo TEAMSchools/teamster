@@ -47,9 +47,9 @@
 -- No fuzzy/similarity matching anywhere -- every transform above is a
 -- deterministic string operation.
 with
-    -- kipptaf_dbt_test__audit.int_collegeboard__ap_unpivot__crosswalk_resolves
-    -- is a dbt test's store_failures output, not a ref()-able dbt node --
-    -- kept as a literal fully-qualified path.
+    -- The audit path below is the store_failures output of the relationships
+    -- test on stg_collegeboard__ap.ap_number_ap_id, not a ref()-able dbt node
+    -- -- kept as a literal fully-qualified path.
     gaps as (
         select
             a.ap_number_ap_id,
@@ -61,9 +61,9 @@ with
         from {{ ref("stg_collegeboard__ap") }} as a
         inner join
             -- trunk-ignore(sqlfluff/LT05): fully-qualified test-audit path, can't wrap
-            `teamster-332318`.kipptaf_dbt_test__audit.int_collegeboard__ap_unpivot__crosswalk_resolves
+            `teamster-332318`.kipptaf_dbt_test__audit.relationships_stg_collegeboard_ada115e39694b541e69e7c19ae548029
             as u
-            on a.ap_number_ap_id = u.ap_number_ap_id
+            on a.ap_number_ap_id = u.from_field
     ),
 
     ps as (
@@ -93,7 +93,7 @@ with
                 ),
                 ' '
             ) as last_name_tok,
-        from {{ ref("base_powerschool__student_enrollments") }}
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     gaps_norm as (
@@ -355,7 +355,7 @@ with
         from exam_to_course as etc
         inner join course_bridge as cb on etc.ap_number_ap_id = cb.ap_number_ap_id
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as ce
+            {{ ref("int_students__course_enrollments") }} as ce
             on cb.ps_internal_studentid = ce.cc_studentid
             and cb.enrollment_school_year = ce.cc_academic_year
             and cb._dbt_source_project = ce._dbt_source_project

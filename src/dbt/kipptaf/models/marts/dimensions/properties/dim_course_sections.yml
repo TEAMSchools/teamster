@@ -17,6 +17,9 @@ models:
             warn_unenforced: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: false
 
       - name: course_key
         data_type: string
@@ -28,6 +31,7 @@ models:
             foreign_key:
               to: ref('dim_courses')
               to_columns: [course_key]
+            contains_pii: false
       - name: location_key
         data_type: string
         description: >-
@@ -40,6 +44,7 @@ models:
             foreign_key:
               to: ref('dim_locations')
               to_columns: [location_key]
+            contains_pii: false
       - name: identifier
         data_type: string
         description: >-
@@ -51,11 +56,15 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__cc
             source_column: section_number
+            contains_pii: false
       - name: period
         data_type: string
         description: >-
           Period expression for this section. Encodes the days and periods when
           the section meets (e.g., '1(A-F)').
+        config:
+          meta:
+            contains_pii: false
 
       - name: room
         data_type: string
@@ -67,3 +76,4 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__sections
             source_column: room
+            contains_pii: false

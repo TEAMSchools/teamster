@@ -57,8 +57,8 @@
   `act_composite` row inside the same ACT/SAT-and-Total partition. 13 students
   read as 26 moved rows. Count distinct students, never rows.
 - **The BigQuery MCP cannot read Google Sheets externals** (no Drive scope), and
-  the prod `stg_*` table is frozen at the last build. Query the `src_*` external
-  live through ADC with `uv run python`, per
+  the prod `stg_*` table is frozen at the last build. Read the sheet live with
+  the Google Sheets MCP, per
   `.claude/context/claude_ai_Google_Cloud_BigQuery.md`.
 - **`rg -ril <pattern>` silently mangles output** — `-r` consumes `il` as a
   replacement string. Use plain `grep`.
@@ -105,10 +105,10 @@
   uses — leaving 737 Total rows with `actual_total_subjects_tested = 1` against
   `expected = 3` and a null score on every one.
 - **CARAT's SAT is kippadb's SAT, not College Board's.** The College Board SAT
-  files reach CARAT only after the data team loads them into Salesforce from the
-  Unified KFWD Processes Document (doc _How official SAT reaches the
-  dashboard_). When a SAT score is questioned, reconcile the two sources before
-  touching a model. Report counts only:
+  files reach CARAT only after they're loaded into Salesforce from the Unified
+  KFWD Processes Document (doc _How official SAT reaches the dashboard_). When a
+  SAT score is questioned, reconcile the two sources before touching a model.
+  Report counts only:
 
   ```sql
   with

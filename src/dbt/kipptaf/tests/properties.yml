@@ -1,13 +1,16 @@
 data_tests:
+  # TODO(#5558): runbook
   - name: test_illuminate_assessment_split_standard
     description: >-
       Illuminate keeps some standards, such as Common Core, in more than one
       standards set. Lists current-year assessments that align items to one
       standard (same code and description) through records in more than one set,
       which splits that standard's scores across records.
-      int_assessments__standard_rollup merges the split, so reports stay right.
-      Fix it in Illuminate by realigning the assessment's items to one set's
-      record.
+      int_assessments__performance_bands groups the records and
+      int_assessments__response_rollup scores them once, so reports stay right.
+      A split across records with different band sets leaves that standard
+      without a band label. Fix it in Illuminate by realigning the assessment's
+      items to one set's record.
     config:
       severity: warn
       meta:
@@ -59,6 +62,8 @@ data_tests:
       score type's grade rows, or a per-grade goal that disagrees where no over
       time goal exists to override it.
     config:
+      tags:
+        - google_sheet
       severity: error
       meta:
         dagster:
@@ -97,14 +102,17 @@ data_tests:
       same-day-tie tie-breaking in int_tableau__finalsite_student_scaffold's
       latest_status_calc with no error. This test fails loudly on any
       fs_status_field whose ranking differs between the two, or that's present
-      in one but missing from the other, scoped to the current Finalsite
-      academic year.
+      in one but missing from the other. It reads only the crosswalk rows whose
+      file_year equals the finalsite_recruitment_year variable, so it also fails
+      when the crosswalk's partition key names any other year.
     config:
+      tags:
+        - google_sheet
       severity: error
       meta:
         dagster:
           ref:
-            name: int_finalsite__status_report_unpivot
+            name: stg_google_sheets__finalsite__status_crosswalk
 
   - name: test_int_tableau__fresh_goals_scaffold_region_matches_scaffold
     description: >-
@@ -122,27 +130,78 @@ data_tests:
       the same school/grade -- that row is being silently dropped from
       int_tableau__fresh_goals_scaffold's inner join.
     config:
+      tags:
+        - google_sheet
       meta:
         dagster:
           ref:
-            name: int_tableau__fresh_goals_scaffold
+            name: stg_google_sheets__finalsite__goals
 
   - name: test_stg_google_sheets__finalsite__status_crosswalk_single_year
     description: >-
       status_crosswalk must hold config for exactly one academic year at a time
-      (a documented convention, not an enforced constraint). Several FRESH
-      dashboard models/tests hardcode "the current Finalsite cycle" as a literal
-      year (see the fresh-dashboard skill's year-toggle procedure) that must
-      match whichever year the sheet is actually configured for -- if two years'
-      config ever accumulates, joins scoped to that literal would silently miss
-      or double-count rows with no error. This test fails loudly on that
-      condition instead.
+      (a documented convention, not an enforced constraint).
+      int_tableau__finalsite_student_scaffold joins the crosswalk on
+      enrollment_type and detailed_status only, applying the one year's mapping
+      to both FRESH window years -- if two years' config ever accumulates, that
+      join fans out and double-counts students with no error. This test fails
+      loudly on that condition instead.
     config:
+      tags:
+        - google_sheet
       severity: error
       meta:
         dagster:
           ref:
             name: stg_google_sheets__finalsite__status_crosswalk
+
+  - name: test_int_tableau__finalsite_student_scaffold_window_years
+    description: >-
+      FRESH window years with no rows in
+      int_tableau__finalsite_student_scaffold. Returns one row per missing year.
+      A missing current year means the status crosswalk or the Finalsite file
+      for that year stopped matching, and the dashboard is empty. A missing next
+      year is normal just after the recruitment year is bumped, until Finalsite
+      holds records for the new next year.
+    config:
+      severity: warn
+
+  - name: test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file
+    description: >-
+      Finalsite enrollment records in a FRESH window year that FRESH is not
+      reading. FRESH reads a year from its own export file once that file has
+      rows, and from the recruitment year's file until then. A record listed
+      here sits in an earlier file of the window and is missing from the file
+      its year is read from, so it has dropped off the dashboard. It fires when
+      Finalsite starts the next year's export with only part of that year's
+      records -- compare the two status_report files and ask SRE whether the
+      missing records should carry over. Files older than the recruitment year
+      are ignored.
+    config:
+      severity: warn
+
+  - name: test_int_finalsite__status_report_unpivot_window_year_school_unmapped
+    description: >-
+      Finalsite records in a FRESH window year whose assigned school has no
+      PowerSchool school id in the locations sheet. Those records resolve to "No
+      School Assigned" and have no row to land on in Progress to Goals, so their
+      students are missing from the school's counts. Returns one row per year,
+      region and Finalsite school name. Fix it in the locations sheet -- add the
+      school's PowerSchool id. A school opening next year is the usual cause.
+    config:
+      severity: warn
+
+  - name: test_rpt_tableau__fresh_dashboard_years
+    description: >-
+      Year scope of the two FRESH reporting models that carry both window years.
+      Progress to Goals and Aggregated may hold only the recruitment year and
+      the one after it. Returns one row per model and out-of-scope year.
+    config:
+      severity: error
+      meta:
+        dagster:
+          ref:
+            name: rpt_tableau__fresh_dashboard_progress_to_goals
 
   - name: test_int_surveys__manager_survey_details__terms_coverage
     description: >-
@@ -175,21 +234,6 @@ data_tests:
         dagster:
           ref:
             name: dim_work_assignment_primary
-
-  - name: dim_student_iep_status__no_overlapping_spans
-    description: >-
-      Within a `student_key` partition, consecutive IEP status spans must not
-      overlap. A `lead(effective_date_start_key)` value less than or equal to
-      the current row's `effective_date_end_key` indicates two
-      simultaneously-active classifications for the same student in the same
-      source — most often caused by EdPlan emitting two snapshot rows with
-      overlapping date ranges and different `spedlep` values.
-    config:
-      severity: error
-      meta:
-        dagster:
-          ref:
-            name: dim_student_iep_status
 
   - name: dim_student_ell_status__no_overlapping_spans
     description: >-
@@ -232,7 +276,7 @@ data_tests:
       meta:
         dagster:
           ref:
-            name: base_powerschool__course_enrollments
+            name: int_students__course_enrollments
 
   - name: test_dim_regions_business_unit_code_coverage
     description: >-
@@ -276,11 +320,169 @@ data_tests:
       a canonical row, so a master row without aliases is unreachable from most
       upstream lookups).
     config:
+      tags:
+        - google_sheet
       severity: error
       meta:
         dagster:
           ref:
             name: stg_google_sheets__people__locations
+
+  # TODO(#5558): runbook
+  - name: stg_google_sheets__dibels_bm_goals__region_counts_disagree
+    description: >-
+      Lists region, grade and Benchmark administration groups on the DIBELS
+      Benchmark goals Google Sheet whose school rows give different region
+      counts (the n_admin_season_region_gl_at_above_expected columns, for all
+      students, IEP or MLL). The sheet repeats one region count on every school
+      row of the region, so 2 values mean one row was edited without the others.
+      Until it is fixed, the region goal for that count is left out of the goals
+      fact. To fix, the sheet owner (Teaching and Learning) sets the region
+      count to the same value on every school row of the listed group.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__dibels_bm_goals
+
+  # TODO(#5558): runbook
+  - name: stg_google_sheets__dibels_pm_goals__round_criteria_disagree
+    description: >-
+      Lists region, grade and progress monitoring round groups on the DIBELS PM
+      Goals Google Sheet whose measure rows give different pm_goal_criteria
+      (AND, or blank for OR). The criteria decide whether a round is met, so
+      every measure row of a round must agree. Until it is fixed, the internal
+      method gives those rounds no round verdict. To fix, the sheet owner
+      (Teaching and Learning) sets one criteria on every measure row of the
+      listed round.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__dibels_pm_goals
+
+  # TODO(#5558): runbook
+  - name: stg_google_sheets__dibels__expected_assessments_by_levels__round_criteria_disagree
+    description: >-
+      Lists region, grade, round and composite level groups on the DIBELS
+      expected assessments by levels Google Sheet whose measure rows give
+      different pm_goal_criteria (AND, or blank for OR). The criteria decide
+      whether a round is met, so every measure row of a round must agree. Until
+      it is fixed, the aimline method gives those rounds no round verdict. To
+      fix, the sheet owner (Teaching and Learning) sets one criteria on every
+      measure row of the listed round.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__dibels__expected_assessments_by_levels
+
+  # TODO(#5558): runbook
+  - name: stg_google_sheets__assessments__academic_goals__sheet_duplicates
+    description: >-
+      Lists keys that appear on more than one row of the academic goals Google
+      Sheet (academic year, school, grade, state assessment code and subject).
+      The staging model keeps the row with the higher school goal, so reports
+      stay at one row per key, but that pick may not be the goal the school set.
+      To fix, the sheet owner deletes the extra row for each listed key.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__assessments__academic_goals
+
+  - name: stg_google_sheets__assessments__module_goal_rules__overlap
+    description: >-
+      Lists pairs of rows on the Module Goal Rules tab of the Assessments sheet
+      that would both apply to the same DDI row: same region and module type,
+      overlapping grade ranges, and the same discipline or a blank discipline on
+      either row. `int_assessments__module_goal_rules` drops both rows, so the
+      DDI Suite shows the plain lookup goal for them. To fix, the sheet owner
+      narrows one row's grade range or deletes the duplicate rule.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+
+  # TODO(#5558): runbook
+  - name: stg_google_sheets__docusign__status_feed__sheet_duplicates
+    description: >-
+      Lists DocuSign envelope ids that appear on more than one row of the
+      docusign_status_feed Google Sheet tab. The Zapier Zap looks up each
+      envelope and creates a row when none exists; 2 events for one envelope
+      close together can both create one. The staging model keeps the row
+      furthest along (completed, then voided or declined, then the most signers
+      done). To fix, delete the stale row for each listed envelope id in the
+      sheet.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__docusign__status_feed
+
+  # TODO(#5558): runbook
+  - name: stg_google_sheets__people__location_crosswalk__sheet_duplicates
+    description: >-
+      Lists location names that appear on more than one row of the location
+      crosswalk Google Sheet. The staging model collapses copies that share one
+      clean name and drops a name mapped to 2 clean names. Staff at that
+      location then lose their location fields on the roster, and temp staff at
+      that office drop out of int_people__temp_staff. To fix, the People team
+      deletes the extra row for each listed name.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__people__location_crosswalk
+
+  # TODO(#5558): runbook
+  - name: stg_google_sheets__people__powerschool_crosswalk__sheet_duplicates
+    description: >-
+      Lists employee numbers with more than one active row on the PowerSchool
+      crosswalk Google Sheet. The staging model drops every active row for a
+      listed number, so that staff member loses their PowerSchool teacher number
+      on the roster. To fix, the sheet owner marks the wrong row inactive or
+      deletes it.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__people__powerschool_crosswalk
+
+  # TODO(#5558): runbook
+  - name: stg_ldap__user_person__source_duplicate_employee_numbers
+    description: >-
+      Lists employee numbers held by more than one Active Directory account. The
+      staging model keeps one account per number, preferring an enabled account
+      with an active IdAuto status, so the roster may show the wrong email or
+      username. To fix, IT clears the employee number from the stale account.
+    config:
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_ldap__user_person
 
   - name: test_sf_contact_note_duplicate
     description: >-
@@ -310,16 +512,65 @@ data_tests:
           ref:
             name: int_assessments__assessments_members
 
-  - name: int_assessments__scaffold__replacement_region_untagged
+  - name: int_assessments__assessments_members__replacement_region_untagged
     description: >-
-      Returns students on a replacement curriculum who took an Illuminate
-      assessment that is not tagged for their region. Fix each row in one of two
-      ways. If the region should give this assessment, add the region to the
-      assessment's regions_assessed in the AppSheet Illuminate assessments
-      extension. If the student should not have taken it, remove the student's
-      assessment in Illuminate. Until then,
-      bridge_assessment_expectations_student_scoped leaves the row out, because
-      dim_assessment_administrations has no administration for that region.
+      A student on a replacement curriculum took an Illuminate assessment that
+      is not tagged for the student's region, or the student's school maps to no
+      region. Fix each row in one of two ways. If the region should give this
+      assessment, add the region to the assessment's regions_assessed tag in the
+      AppSheet Illuminate assessments extension. If the student should not have
+      taken it, remove the student's assessment in Illuminate. Until then,
+      int_assessments__scaffold drops the sitting, so its scores are missing
+      from the response roll-up, the report card feeds and the assessment star.
+    config:
+      meta:
+        dagster:
+          ref:
+            name: int_assessments__assessments_members
+
+  - name: stg_illuminate__dna_assessments__students_assessments__taken_before_academic_year
+    description: >-
+      A student took an Illuminate assessment before the assessment's academic
+      year began (date taken before 1 July of the start year). Usually the
+      assessment was copied from a prior year and kept the old academic year.
+      Downstream, the score sits in a school year it was not taken in. Correct
+      the assessment's academic year, or the date taken, in Illuminate.
+      Assessments whose academic year is not a real year are skipped.
+    config:
+      meta:
+        dagster:
+          ref:
+            name: stg_illuminate__dna_assessments__students_assessments
+
+  - name: stg_illuminate__dna_repositories__repository_fields__sight_words_unique_label
+    description: >-
+      An Illuminate Sight Words Quiz repository holds the same field label more
+      than once, often the placeholder TBD. Downstream, the sight words
+      dashboard repeats the student's row for that word. Rename or remove the
+      duplicate field in the repository in Illuminate.
+    config:
+      meta:
+        dagster:
+          ref:
+            name: stg_illuminate__dna_repositories__repository_fields
+
+  - name: stg_illuminate__dna_repositories__repositories__sight_words_have_scores
+    description: >-
+      A Sight Words Quiz repository from this school year has no scores a week
+      after its date administered. Usually the repository is missing from the
+      hand-kept Illuminate ingestion and staging lists, so add it in the places
+      models/illuminate/CLAUDE.md names. Otherwise no one has entered scores in
+      Illuminate yet. Until then, the sight words dashboard shows every student
+      as untested on that quiz, and the DeansList sight words extract leaves it
+      out.
+    config:
+      # TODO(#6292): warn, not error, because late score entry also fires this
+      # and would stop the kipptaf build. #6292 splits the 2 causes.
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_illuminate__dna_repositories__repositories
 
   - name: int_assessments__resolved_section_enrollments__unique_per_score
     description: >-
@@ -332,10 +583,24 @@ data_tests:
       academic_year/administration_period on internal rows do not collapse the
       distinct count.
     config:
+      severity: error
       meta:
         dagster:
           ref:
             name: int_assessments__resolved_section_enrollments
+
+  - name: stg_amplify__mclass__sftp__pm_student_summary_aimline__drops_colliding_probes
+    description: >-
+      Asserts that no probe Amplify filed more than once (same region, student,
+      school year, PM period, measure, assessment grade and probe number)
+      reaches stg_amplify__mclass__sftp__pm_student_summary_aimline. Returns one
+      row per colliding probe key that got through the model's drop.
+    config:
+      severity: error
+      meta:
+        dagster:
+          ref:
+            name: stg_amplify__mclass__sftp__pm_student_summary_aimline
 
   - name: fct_assessment_scores_enrollment_scoped__term_covers_assessment_date
     description: >-
@@ -351,21 +616,6 @@ data_tests:
         dagster:
           ref:
             name: fct_assessment_scores_enrollment_scoped
-
-  - name: int_collegeboard__ap_unpivot__crosswalk_resolves
-    description: >-
-      Returns one row per `stg_collegeboard__ap.ap_number_ap_id` that has no
-      matching `college_board_id` in
-      `stg_google_sheets__collegeboard__ap_id_crosswalk`. Each row is an
-      unresolved CB-file student whose AP scores are dropped from
-      `int_assessments__ap_assessments`. Ops signal to add the missing IDs to
-      the crosswalk; failure rows persist in `kipptaf_dbt_test__audit` for
-      direct query.
-    config:
-      meta:
-        dagster:
-          ref:
-            name: int_collegeboard__ap_unpivot
 
   - name: rpt_focus__demographics__language_crosswalk_resolves
     description: >-
@@ -401,7 +651,7 @@ data_tests:
       meta:
         dagster:
           ref:
-            name: dim_student_section_enrollments
+            name: int_students__course_enrollments
 
   - name: test_miami_section_enrollment_orphan_rate
     description: >-
@@ -410,7 +660,7 @@ data_tests:
       Focus leaves a course period's end_date null while the schedule is open
       (coalesced to an open-ended sentinel for the stint join), so a residual of
       unmatched rows is expected, not a defect. Re-measured 2026-08-27, the
-      largest cause is degenerate stint windows whose exitdate lands on or
+      largest cause is degenerate stint windows whose last enrolled date lands
       before their entrydate (1,332 of 1,886 same-school orphans, tracked on
       #5024), not the null end_date. Shipped at 10.5% (2,025 of 19,295 AY2026
       rows); NJ's own completed-year norm runs higher (18.16% AY2024, 19.75%
@@ -492,11 +742,10 @@ data_tests:
       cc_dcid; for Focus that is the stint int_focus__schedule kept for the
       student and course period, so a wrong pick there surfaces here. Blank
       placeholder rows (no letter or percent grade) are skipped, since
-      PowerSchool writes them for terms the student never reached. exit_date is
-      the first day not enrolled in both SIS, so an enrollment that exits on the
-      term's first day misses it. Any returned row is a failure. Check the
-      student's schedule in the SIS; a re-add in the wrong course period or a
-      backdated drop is the usual cause.
+      PowerSchool writes them for terms the student never reached. An enrollment
+      whose last enrolled day is before the term's first day misses it. Any
+      returned row is a failure. Check the student's schedule in the SIS; a
+      re-add in the wrong course period or a backdated drop is the usual cause.
     config:
       meta:
         dagster:
@@ -505,17 +754,14 @@ data_tests:
 
   - name: test_focus_course_sections_teacher_resolves
     description: >-
-      Warns on Focus course periods whose lead teacher does not resolve through
-      the staff roster (by `ein`, falling back to email), scoped to the Focus
-      population by year so the frozen Miami PowerSchool archive (which predates
-      the roster and will never resolve) doesn't inflate the count. Measured
-      floor is 80 AY2026 course periods: 67 with no teacher assigned in Focus at
-      all, plus 13 whose assigned user resolves through neither `ein` nor email.
-      Both are source data gaps in Focus / the roster, not a modeling defect.
-      (`int_focus__course_periods` also holds 21 stale AY2025 rows that the
-      year-scope filter correctly excludes here -- a raw, unscoped count over
-      all course periods would show 101 unresolved instead, double-counting that
-      stale year.)
+      A Focus course period has a lead teacher, but that Focus user matches no
+      one on the ADP staff roster, by `ein` or by email. Downstream, the
+      section's teachernumber on int_students__course_sections is null. Fix the
+      user's employee id or email in Focus, or the worker's record in ADP, so
+      the two match. Scoped to the Focus years, because the frozen Miami
+      PowerSchool archive predates the roster. A course period with no lead
+      teacher at all is checked earlier, on stg_focus__course_periods.teacher_id
+      in the focus package.
     config:
       severity: warn
       meta:
@@ -540,6 +786,8 @@ data_tests:
       that lands on a real but inactive address, and any future spine change
       that drops a population the sheet still writes against.
     config:
+      tags:
+        - google_sheet
       severity: warn
       meta:
         dagster:
@@ -557,6 +805,8 @@ data_tests:
       a strict permissiveness order). Fails loudly on that condition instead of
       dim_staff_cube_access silently picking one via an aggregate.
     config:
+      tags:
+        - google_sheet
       severity: error
       meta:
         dagster:
@@ -600,6 +850,8 @@ data_tests:
       NOT caught here — grade 12 has no Y1 GPA goal by design, and detecting
       that case would need the intent recorded in the sheet.
     config:
+      tags:
+        - google_sheet
       severity: error
       meta:
         dagster:
@@ -623,6 +875,8 @@ data_tests:
       aggregation_hash alone is not unique across years and metrics, so the
       check needs the full three-column key.
     config:
+      tags:
+        - google_sheet
       severity: error
       meta:
         dagster:
@@ -804,6 +1058,8 @@ data_tests:
       the lowered value, which is the grain the join actually uses, and so
       subsumes the raw unique test rather than sitting alongside it.
     config:
+      tags:
+        - google_sheet
       severity: error
       meta:
         dagster:
@@ -819,7 +1075,7 @@ data_tests:
       unnoticed. A hit means either map it in the CASE, or add it to the
       exclusion list if it is intentionally out of scope.
     config:
-      severity: warn
+      severity: error
       meta:
         dagster:
           ref:
@@ -834,6 +1090,8 @@ data_tests:
       leaking, so this warns rather than errors -- it surfaces the abbreviations
       Ops still needs to map without blocking a build.
     config:
+      tags:
+        - google_sheet
       severity: warn
       meta:
         dagster:
@@ -848,6 +1106,8 @@ data_tests:
       scope its population, so a school goal without a network parent would drop
       those students with no error.
     config:
+      tags:
+        - google_sheet
       severity: error
       meta:
         dagster:
@@ -954,27 +1214,7 @@ data_tests:
       meta:
         dagster:
           ref:
-            name: stg_google_sheets__student_graduation_path_cutoffs
-
-  - name: int_extracts__student_enrollments__miami_cohort_not_ahead_of_entry
-    description: >-
-      Miami's copy of the powerschool package test
-      base_powerschool__student_enrollments__cohort_not_ahead_of_entry, which
-      covers the New Jersey regions. Miami's enrollments come from Focus, and
-      kipptaf derives their cohort the same way, frozen at the student's first
-      year in the school for grade 9 and up. A current high school student whose
-      grade level implies an earlier graduating class (`cohort_primary`) than
-      their recorded cohort has skipped a grade or is missing an enrollment
-      year, both corrected in Focus. Falling behind the cohort is ordinary
-      retention and is not tested. Anchored on this table rather than on
-      int_students__student_enrollments, a view whose tests rerun only when its
-      code changes. Warn, because no result here is fixed by a code change.
-    config:
-      severity: warn
-      meta:
-        dagster:
-          ref:
-            name: int_extracts__student_enrollments
+            name: int_students__graduation_path_codes
 
   - name: test_state_assessment_joins_resolve_miami
     description: >-
@@ -1013,7 +1253,7 @@ data_tests:
       meta:
         dagster:
           ref:
-            name: rpt_schoolmint_grow__users
+            name: stg_schoolmint_grow__schools
 
   - name: stg_google_sheets__assessments__vendor_subject_crosswalk__covers_all_sources
     description: >-
@@ -1022,6 +1262,8 @@ data_tests:
       because an unmapped subject falls back to its raw value rather than
       dropping the row.
     config:
+      tags:
+        - google_sheet
       meta:
         dagster:
           ref:
@@ -1176,6 +1418,8 @@ data_tests:
       sections, so a row that names no section silently drops its treated
       students rather than raising an error.
     config:
+      tags:
+        - google_sheet
       meta:
         dagster:
           ref:
@@ -1189,7 +1433,98 @@ data_tests:
       a goal with no scaffold row is dropped entirely rather than reported with
       a null threshold.
     config:
+      tags:
+        - google_sheet
       meta:
         dagster:
           ref:
             name: stg_google_sheets__kippfwd__goals
+
+  - name: test_kfwd_early_apps_schools_have_seniors
+    description: >-
+      Every high school on the schools tab of the KIPP Forward Early Apps
+      Settings sheet has at least 1 current senior in Overgrad under that exact
+      name. A school with none usually means Overgrad spells the name
+      differently, and the early apps tracker silently leaves its seniors out.
+      Fix the overgrad_school_name on the schools tab to match Overgrad.
+    config:
+      tags:
+        - google_sheet
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__kfwd__early_apps_schools
+
+  - name: stg_google_sheets__reporting__promo_status_policies__current_year_coverage
+    description: >-
+      Lists every current-year region and grade with enrolled students that has
+      no policy row for one of the three domains (attendance, academic,
+      overall). A scope with no rule reads NULL statuses on the promotional
+      status dashboard, and nothing else flags the gap. Fix by adding the rows
+      to the Promo Status Policies sheet; expect this to fail each July until
+      the new year's rows are added. Miami is left out while its integrations
+      are incomplete.
+    config:
+      tags:
+        - google_sheet
+      severity: error
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__reporting__promo_status_policies
+
+  - name: stg_google_sheets__reporting__promo_status_policies__detail_label_consistent
+    description: >-
+      A rule group's detail_label is emitted when the group fires, so every
+      condition row in the group must carry the same label. Lists groups whose
+      rows disagree. Fix the label on the Promo Status Policies sheet.
+    config:
+      tags:
+        - google_sheet
+      severity: error
+
+  - name: stg_google_sheets__reporting__promo_status_policies__rule_group_single_scope
+    description: >-
+      The engine ANDs a rule group's conditions only when they share one scope
+      (grade range and term), so a group whose rows overlap in grade and term
+      but differ in either splits into separate groups that each fire alone,
+      turning the AND into an OR. Lists the overlapping row pairs, where 'All'
+      overlaps every term. Fix the grade range or term on the Promo Status
+      Policies sheet, or give the rows different rule_group numbers.
+    config:
+      tags:
+        - google_sheet
+      severity: error
+
+  # TODO(#5558): runbook
+  - name: stg_kippadb__contact__id_without_region
+    description: >-
+      Lists KIPP ADB contacts that have a School Specific ID but no KIPP Region
+      Name. stg_kippadb__contact keeps an id only for contacts in a KTAF region,
+      so these contacts lose their match to our students. To fix, the KIPP
+      Forward team sets the region on each listed contact in KIPP ADB, or the
+      Data Team runs a full refresh of the KIPP ADB sync if a sync cleared it.
+    config:
+      severity: warn
+      meta:
+        dagster:
+          ref:
+            name: stg_kippadb__contact
+
+  - name: stg_google_sheets__finance__ade_rules__covers_window
+    description: >-
+      The ADE rules sheet has no row for a region and academic year inside the
+      five-year window ending at the current academic year, so the enrollment
+      mart cannot apply that region's counting rules. Fix it by adding the row
+      to the ADE Attrition Rules tab of the finance sheet. Until the row is
+      added, that region's full-year credit is off, so its ADE runs low. Owner:
+      data model owner.
+    config:
+      severity: warn
+      tags:
+        - google_sheet
+      meta:
+        dagster:
+          ref:
+            name: stg_google_sheets__finance__ade_rules

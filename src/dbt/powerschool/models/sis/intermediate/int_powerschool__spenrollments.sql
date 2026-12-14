@@ -16,9 +16,12 @@ select
     sp.exitcode,
     sp.academic_year,
     sp.rn_student_program_year_desc,
+    sp.rn_student_program_year_current,
     sp.is_current,
 
     gen.name as specprog_name,
+
+    s.student_number,
 
     if(gen.name = 'Out of District', true, false) as is_out_of_district,
 
@@ -30,3 +33,4 @@ inner join
     {{ ref("stg_powerschool__gen") }} as gen
     on sp.programid = gen.id
     and gen.cat = 'specprog'
+left join {{ ref("stg_powerschool__students") }} as s on sp.studentid = s.id

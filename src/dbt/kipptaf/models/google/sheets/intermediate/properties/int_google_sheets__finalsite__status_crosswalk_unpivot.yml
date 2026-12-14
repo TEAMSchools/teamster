@@ -26,8 +26,8 @@ models:
       - name: _dagster_partition_key
         data_type: string
         description: >
-          Recruitment cycle key from the crosswalk sheet; joins to the Finalsite
-          status report's partition key.
+          Recruitment cycle key from the crosswalk sheet, in the Finalsite
+          status report's partition-key form.
       - name: enrollment_type
         data_type: string
         description: Finalsite enrollment type (new or returning).

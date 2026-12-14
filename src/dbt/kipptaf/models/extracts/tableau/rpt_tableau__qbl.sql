@@ -83,7 +83,7 @@ inner join
     and asr.response_type in ('overall', 'standard')
     and not asr.is_replacement
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as enr
+    {{ ref("int_students__course_enrollments") }} as enr
     on co.studentid = enr.cc_studentid
     and co.yearid = enr.cc_yearid
     and co._dbt_source_project = enr._dbt_source_project
@@ -187,7 +187,7 @@ inner join
     and asr.response_type in ('overall', 'standard')
     and not asr.is_replacement
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as enr
+    {{ ref("int_students__course_enrollments") }} as enr
     on co.studentid = enr.cc_studentid
     and co.yearid = enr.cc_yearid
     and co._dbt_source_project = enr._dbt_source_project

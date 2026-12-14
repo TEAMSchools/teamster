@@ -163,7 +163,7 @@ left join
     on ei.ugrad_enrollment_id = fa.enrollment
     and fa.rn_award = 1
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as ce
+    {{ ref("int_students__course_enrollments") }} as ce
     on ktc.student_number = ce.students_student_number
     and ce.cc_academic_year = {{ var("current_academic_year") }}
     and ce.courses_course_name like 'College and Career%'

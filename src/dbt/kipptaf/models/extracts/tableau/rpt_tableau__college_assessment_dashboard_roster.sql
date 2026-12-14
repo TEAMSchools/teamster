@@ -64,6 +64,9 @@ select
     sh.sat_ebrw_highest,
     sh.sat_math_highest,
 
+    b.nj_student_tier_ela,
+    b.nj_student_tier_math,
+
     concat(
         ea.expected_field_name, ' ', ea.expected_score_category
     ) as expected_field_name_score_category,
@@ -74,10 +77,10 @@ select
     coalesce(p.sat_count_lifetime, 0) as sat_count_lifetime,
     coalesce(p.act_count_lifetime, 0) as act_count_lifetime,
 
-    coalesce(sch.ccr_course, 'No Data') as ccr_course,
-    coalesce(sch.ccr_teacher_name, 'No Data') as ccr_teacher_name,
-    coalesce(sch.ccr_section, 'No Data') as ccr_section,
-    coalesce(sch.ccr_course_source, 'No Data') as ccr_course_source,
+    coalesce(sch.courses_course_name, 'No Data') as ccr_course,
+    coalesce(sch.teacher_lastfirst, 'No Data') as ccr_teacher_name,
+    coalesce(sch.ccr_schedule_section, 'No Data') as ccr_section,
+    coalesce(sch.ccr_schedule_source, 'No Data') as ccr_course_source,
 
 from {{ ref("int_extracts__student_enrollments") }} as e
 inner join
@@ -91,9 +94,15 @@ left join
     and ea.expected_score_category = a.score_category
 left join sat_highlights as sh on e.student_number = sh.student_number
 left join
-    {{ ref("int_students__ccr_schedule") }} as sch
-    on e.student_number = sch.student_number
-    and e.academic_year = sch.academic_year
+    {{ ref("int_students__college_assessment_buckets_pivot") }} as b
+    on e.student_number = b.student_number
+    and e.academic_year = b.academic_year
+    and e._dbt_source_project = b._dbt_source_project
+left join
+    {{ ref("int_students__course_enrollments") }} as sch
+    on e.student_number = sch.students_student_number
+    and e.academic_year = sch.cc_academic_year
+    and sch.rn_ccr_schedule = 1
 left join
     {{ ref("int_students__college_assessment_participation_roster") }} as p
     on e.student_number = p.student_number

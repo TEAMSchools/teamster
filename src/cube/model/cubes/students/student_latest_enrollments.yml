@@ -1,0 +1,57 @@
+cubes:
+  # dim_student_enrollments in the role of the student's latest stint, joined
+  # from students on student_key and is_latest_enrollment (one stint per
+  # student, test-enforced in dbt). A separate cube, not extends of
+  # student_school_enrollments, so it carries none of that cube's joins and
+  # forms no cycle through students. most_recent_grade_level names the role, so
+  # it is deliberately not twinned with dim_student_enrollments.grade_level.
+  - name: student_latest_enrollments
+    public: false
+    sql_table: kipptaf_marts.dim_student_enrollments
+
+    dimensions:
+      - name: student_enrollment_key
+        description: >-
+          Surrogate key derived from student_number, _dbt_source_project,
+          academic_year, and entrydate. Primary key for this dimension — matches
+          the uniqueness grain on int_students__student_enrollments.
+        sql: student_enrollment_key
+        type: string
+        primary_key: true
+        meta:
+          contains_pii: true
+
+      - name: student_key
+        description: >-
+          Surrogate key derived from student_number. FK to dim_students.
+        sql: student_key
+        type: string
+        meta:
+          contains_pii: true
+
+      - name: is_latest_enrollment
+        description: >-
+          TRUE on the student's latest enrollment stint, skipping the graduate
+          placeholder grade (99), so a graduate's last attended stint is
+          flagged. A student moved back a grade has the lower grade on this
+          stint. FALSE on every other stint.
+        sql: is_latest_enrollment
+        type: boolean
+        meta:
+          contains_pii: true
+
+      - name: most_recent_grade_level
+        description: >-
+          The grade of the student's latest enrollment (0 = kindergarten, -1 =
+          pre-K). The graduate placeholder grade (99) is skipped, so a graduate
+          shows the grade they last attended. A student moved back a grade shows
+          the lower grade, not the highest one reached. Null for a student with
+          no enrollment.
+        sql: grade_level
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            The student's grade now, not the grade on a given row's date. For
+            the grade a student was in when tested or enrolled, use grade_level.

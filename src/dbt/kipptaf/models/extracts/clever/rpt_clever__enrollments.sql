@@ -23,7 +23,7 @@ with
             students as s
             on ce.students_student_number = s.student_number
             and ce._dbt_source_project = s._dbt_source_project
-        where ce.exit_date >= current_date('{{ var("local_timezone") }}')
+        where ce.last_enrolled_date >= current_date('{{ var("local_timezone") }}')
 
         union all
 

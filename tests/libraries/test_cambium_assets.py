@@ -18,8 +18,8 @@ from teamster.libraries.sftp.assets import compose_regex
 
 # (Couchdrop subfolder, tail after `Record_File`) for each file an asset reads,
 # verified against the real Cambium files. The NJSLA and end-of-course files
-# share the njsla folder.
-NJGPA_FILES = [("njgpa", "_GPA")]
+# share the njsla folder. The NJGPA layout has no tail.
+NJGPA_FILES = [("njgpa", "")]
 NJSLA_FILES = [("njsla", "_SLA"), ("njsla", "_SLA_EOC")]
 
 # district code embedded in each region's filename
@@ -69,7 +69,15 @@ def _declared(asset: AssetsDefinition) -> dict[str, list[str]]:
     }
 
 
-def _filename(year: str, season: str, district_code: str, tail: str) -> str:
+def _filename(
+    year: str, season: str, district_code: str, tail: str, folder: str = "njsla"
+) -> str:
+    # Cambium moved NJGPA to a new layout with Fall 2026; NJSLA keeps the old one.
+    if folder == "njgpa":
+        return (
+            f"NJGPA_District_{district_code}_Summative_Record_File_{season}{year}.csv"
+        )
+
     return f"{year}_{season}_{district_code}_District_Summative_Record_File{tail}.csv"
 
 
@@ -96,7 +104,11 @@ def test_every_matchable_filename_yields_a_declared_partition(
                     code_location=code_location,
                     folder=folder,
                     filename=_filename(
-                        year=year, season=season, district_code=district_code, tail=tail
+                        folder=folder,
+                        year=year,
+                        season=season,
+                        district_code=district_code,
+                        tail=tail,
                     ),
                 )
 
@@ -138,7 +150,11 @@ def test_the_run_time_regex_still_matches_every_file(
             code_location=code_location,
             folder=folder,
             filename=_filename(
-                year=year, season=season, district_code=district_code, tail=tail
+                folder=folder,
+                year=year,
+                season=season,
+                district_code=district_code,
+                tail=tail,
             ),
         )
 
@@ -168,7 +184,11 @@ def test_undeclared_tokens_do_not_match(asset, code_location, district_code, fil
             code_location=code_location,
             folder=folder,
             filename=_filename(
-                year=year, season=season, district_code=district_code, tail=tail
+                folder=folder,
+                year=year,
+                season=season,
+                district_code=district_code,
+                tail=tail,
             ),
         )
 
@@ -192,6 +212,7 @@ def test_the_other_districts_file_does_not_match(
                 code_location=code_location,
                 folder=folder,
                 filename=_filename(
+                    folder=folder,
                     year=declared["administration_year"][0],
                     season=declared["administration"][0],
                     district_code=other_district_code,
@@ -222,6 +243,7 @@ def test_one_feeds_asset_never_matches_another_feeds_file(
                 code_location=code_location,
                 folder=folder,
                 filename=_filename(
+                    folder=folder,
                     year=declared["administration_year"][0],
                     season=declared["administration"][0],
                     district_code=district_code,
@@ -267,3 +289,31 @@ def test_a_prefix_token_does_not_shadow_a_longer_one():
         assert match.group("administration") == season, (
             f"{filename} captured {match.group('administration')}, not {season}"
         )
+
+
+@pytest.mark.parametrize(
+    ("asset", "code_location", "district_code"),
+    [(newark_njgpa, "kippnewark", "7325"), (camden_njgpa, "kippcamden", "1799")],
+)
+def test_njgpa_fall_file_yields_its_partition_and_old_layout_is_skipped(
+    asset, code_location, district_code
+):
+    # The real Fall 2026 filename resolves to its partition, and a spring file
+    # left in the pre-Fall-2026 layout is skipped, not loaded: it must be
+    # renamed in Couchdrop to load.
+    pattern = _composed_regex(asset)
+    fall = f"NJGPA_District_{district_code}_Summative_Record_File_Fall2026.csv"
+    old = f"2026_Spring_{district_code}_District_Summative_Record_File_GPA.csv"
+
+    match = pattern.match(
+        _path(code_location=code_location, folder="njgpa", filename=fall)
+    )
+
+    assert match is not None
+    assert MultiPartitionKey(match.groupdict()) == MultiPartitionKey(
+        {"administration": "Fall", "administration_year": "2026"}
+    )
+    assert (
+        pattern.match(_path(code_location=code_location, folder="njgpa", filename=old))
+        is None
+    )

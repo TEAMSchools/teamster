@@ -10,12 +10,12 @@ with
             max(
                 if(
                     co.grade_level = 4
-                    and co.exitdate >= date(co.academic_year + 1, 6, 1),
+                    and co.last_enrolled_date >= date(co.academic_year + 1, 6, 1),
                     true,
                     false
                 )
             ) as is_es_grad,
-        from {{ ref("base_powerschool__student_enrollments") }} as co
+        from {{ ref("int_students__student_enrollments") }} as co
         inner join
             {{ ref("int_students__schools") }} as s
             on co.entry_schoolid = s.school_number
@@ -134,6 +134,20 @@ with
         }}
     ),
 
+    college_gpa_sources as (
+        select c.id as contact_id, g.`source`,
+        from {{ ref("stg_kippadb__contact") }} as c
+        inner join
+            {{ ref("stg_kippadb__gpa") }} as g
+            on c.id = g.student
+            and c.current_college_cumulative_gpa_rounded = g.gpa_rounded
+            and g.rn_student_record_type_gpa = 1
+        inner join
+            {{ ref("stg_kippadb__record_type") }} as rt
+            on g.record_type_id = rt.id
+            and rt.name = 'Cumulative College'
+    ),
+
     roster as (
         select
             se._dbt_source_relation as exit_db_name,
@@ -151,7 +165,7 @@ with
             se.schoolid as exit_schoolid,
             se.school_name as exit_school_name,
             se.grade_level as exit_grade_level,
-            se.exitdate as exit_date,
+            se.last_enrolled_date,
             se.exitcode as exit_code,
             se.is_504 as powerschool_is_504,
             se.lep_status,
@@ -320,6 +334,8 @@ with
             mal.award_letter__out_of_pocket as out_of_pocket_matriculated,
             mal.award_letter__unmet_need as unmet_need_matriculated,
 
+            gs.`source` as contact_current_college_cumulative_gpa_source,
+
             concat(
                 os.assigned_counselor__last_name,
                 ', ',
@@ -410,6 +426,7 @@ with
             and mpt.test_type = 'Military Physical Training'
             and mpt.rn_military_testing = 1
         left join matriculated_award_letter as mal on c.contact_id = mal.contact_id
+        left join college_gpa_sources as gs on c.contact_id = gs.contact_id
         -- TODO(#5181): Miami stays out until the KIPP Forward feeds downstream
         -- are reviewed for it.
         where

@@ -39,6 +39,10 @@ vars:
   bigquery_external_connection_name: projects/teamster-332318/locations/us/connections/biglake-teamster-gcs
 
 models:
+  # dbt v2 has no adapter for dagster-dbt to read columns with, so the macro
+  # logs each model's column schema and dagster-dbt attaches it to the event
+  +post-hook:
+    - "{{ dagster.log_column_level_metadata(false) }}"
   kippcamden:
     extracts:
       +schema: extracts
@@ -65,6 +69,9 @@ models:
     +materialized: table
     staging:
       stg_edplan__njsmart_powerschool_archive:
+        +enabled: false
+      # Newark-only until this region's 504 report matches Newark's layout
+      stg_edplan__section_504_student_report:
         +enabled: false
   overgrad:
     +materialized: table
@@ -103,6 +110,10 @@ models:
         +enabled: false
 
 sources:
+  edplan:
+    edplan:
+      src_edplan__section_504_student_report:
+        +enabled: false
   finalsite:
     finalsite:
       contacts:

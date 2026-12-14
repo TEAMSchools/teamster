@@ -126,10 +126,50 @@ with
         where gg.academic_year is not null and gg.standard_id is null
     )
 
-select *,
+select
+    _dbt_source_project,
+    assignmentsectionid,
+    sectionsdcid,
+    students_dcid,
+    student_number,
+    academic_year,
+    duedate,
+    assignment_name,
+    category_name,
+    category_code,
+    points_earned,
+    numeric_grade_earned,
+    totalpointvalue,
+    assign_final_score_percent,
+    is_missing,
+    is_late,
+    is_exempt,
+    is_expected,
+    iscountedinfinalgrade,
+    marking_period_id,
 from powerschool_conformed
 
-full union all corresponding
+union all
 
-select *,
+select
+    _dbt_source_project,
+    assignmentsectionid,
+    sectionsdcid,
+    students_dcid,
+    student_number,
+    academic_year,
+    duedate,
+    assignment_name,
+    category_name,
+    category_code,
+    points_earned,
+    numeric_grade_earned,
+    totalpointvalue,
+    assign_final_score_percent,
+    is_missing,
+    is_late,
+    is_exempt,
+    is_expected,
+    iscountedinfinalgrade,
+    marking_period_id,
 from focus_conformed

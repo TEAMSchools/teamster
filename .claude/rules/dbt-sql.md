@@ -34,7 +34,9 @@ formatting. The rules below are where we add to or differ from that guide.
 ### Rules
 
 Common remedy for S3, S8, S9, and S10: derive the expression as a named column
-in an upstream CTE, then reference the plain column.
+upstream, then reference the plain column. A value derived from 1 source row
+goes in the staging model that reads it, unless it conforms to a value set
+another source system shares (S9); anything else goes in an upstream CTE.
 
 #### S1. ANSI SQL or a dbt macro first
 
@@ -73,10 +75,14 @@ real work.
 - Bad: `students as (select * from {{ ref("stg_powerschool__students") }})`.
 - Enforced by: review.
 
-#### S5. No `order by` in models
+#### S5. No `order by` on a query's result
 
-- Why: ordering belongs to the tool that displays the data.
-- Good: no `order by` in the final select.
+An `order by` inside a function call, such as `over (...)` or `string_agg(...)`,
+decides a value, not the row order, so S5 does not cover it.
+
+- Why: row ordering belongs to the tool that displays the data.
+- Good: no `order by` in the final select;
+  `string_agg(plan_name, '; ' order by plan_name)`.
 - Bad: `order by student_number` at the end of a model.
 - Enforced by: review.
 
@@ -120,59 +126,92 @@ Aggregates passed as direct arguments do not count.
 - Bad: `if(coalesce(cast(x as int64), 0) > 0, 'a', 'b')`.
 - Enforced by: review.
 
-#### S9. Cast early, once, with an alias
+#### S9. Cast and derive at the point of entry, once, with an alias
 
-Cast in staging or where the raw value first appears, as a named column. Never
-nest `cast()` inside another function.
+Cast, round, trim, parse, decode, or correct a source value in the staging model
+that first reads it, as a named column. This holds when the value reads several
+columns of the same source row. Never nest `cast()` inside another function.
 
-- Why: 1 typed column downstream; an unaliased `cast()` is named `f0_` by
-  BigQuery.
-- Good: `cast(student_id as string) as student_id` in staging.
-- Bad: `date(cast(entry_ts as timestamp))` in a mart.
+- Why: 1 typed or derived column downstream that every consumer joins and
+  filters on; an unaliased `cast()` is named `f0_` by BigQuery.
+- Good: `cast(student_id as string) as student_id` and
+  `round(gpa__c, 2) as gpa_rounded` in staging.
+- Bad: `date(cast(entry_ts as timestamp))` in a mart; a CTE in an intermediate
+  that only rounds a staging column so a join can match on it; a tier or
+  category label mapped from a score in staging (a reporting rule goes in an
+  `int_`).
+- Decoding stops at the source's own meaning. Mapping a value onto a set another
+  source system shares is conforming: write it in each branch of the domain
+  `int_` that combines them, not in staging or a source package. Conforming is
+  not a business rule.
 - Enforced by: review.
 
-#### S10. No calculations on table columns in `where` or 1-sided in `on`
+#### S10. `where` and `on` hold only plain comparisons
 
-Precompute them as named columns upstream. Literals, `{{ var(...) }}`, and
-`current_date(...)` on the other side are fine; so are expressions that combine
-both join sides.
+A filter in `where`, or 1-sided in `on`, compares a column to a literal, a
+variable, or another column. Two kinds of logic become a named column upstream
+instead: a calculation on a column, and a rule built from several conditions
+(any `or`, or 3 or more literal comparisons on one table). Name a rule column
+with `is_` (S14). Literals, `{{ var(...) }}`, and `current_date(...)` on the
+other side are fine; so are expressions that combine both join sides.
 
-- Why: the filter or join reads as plain columns, and the derived value can be
-  tested.
-- Good: `where is_enrolled`.
-- Bad: `where date_diff(exit_date, entry_date, day) > 0`.
+- Why: the join or filter reads as keys plus a named condition, and the rule has
+  1 home where it can be tested.
+- Good: `where is_enrolled`; `and py.is_annual_state_test`.
+- Bad: `where date_diff(exit_date, entry_date, day) > 0`;
+  `and ((py.score_source = 'state_nj' and ...) or (...))`.
 - Enforced by: review.
 
-#### S11. Row filters on the preserved table go in `where`
+#### S11. A row filter goes with the table it filters
 
-For a `left join`, a filter in `on` keeps non-matching rows. Exception: a
+A filter on the `from` table goes in `where`; for a `left join`, a filter in
+`on` keeps non-matching rows. A 1-sided filter on a joined table goes in that
+join's `on`, for an `inner join` as well as a `left join`. Exception: a
 `full join` condition on 1 side stays in `on`.
 
-- Why: `on` decides matches; `where` decides rows.
-- Good: `left join t on a.id = t.id where a.is_active`.
-- Bad: `left join t on a.id = t.id and a.is_active`.
+- Why: `on` decides matches; `where` decides rows. Each filter sits next to the
+  table it narrows.
+- Good: `left join t on a.id = t.id where a.is_active`;
+  `inner join rt on g.record_type_id = rt.id and rt.name = 'College'`.
+- Bad: `left join t on a.id = t.id and a.is_active`;
+  `inner join rt on g.record_type_id = rt.id where rt.name = 'College'`.
 - Enforced by: review.
 
-#### S12. `distinct` only for grain projection
+#### S12. `distinct` only for grain projection, as a last resort
 
-Use `distinct` for a grouping with no aggregate, or when every column is fixed
-by the partition key; annotate it `grain projection, not dup-masking`. Never use
-it to hide duplicates.
+To get 1 row per key, read a model that is already at that grain. When none
+exists, filter an upstream `rn_` column at that grain, or add one to the
+upstream model: the `stg_` or source `int_` for a source value, or the domain
+`int_` that computes the value (A5). Use `distinct` only when none of these
+works and every projected column is fixed by the key. Write it as
+`select distinct`, never as a `group by` with no aggregate: that is the same
+projection under another name, and this rule covers it. Annotate it
+`grain projection, not dup-masking`. Never use it to hide duplicates.
 
-- Why: a masking `distinct` hides which row was meant.
-- Good: `select distinct student_number, academic_year` with the annotation.
-- Bad: `select distinct *` after a join that fans out.
+- Why: a model at the grain states the grain; a rank or a `distinct` reshapes a
+  finer one and depends on rows the reader never sees. A masking `distinct`
+  hides which row was meant, and a projecting one silently fans out when someone
+  adds a column that varies within the key.
+- Good: join the model whose grain is the key; failing that, `where rn_year = 1`
+  on the enrollment model's own rank.
+- Bad: `select distinct *` after a join that fans out; `select distinct` over a
+  source `int_` that could carry the rank; a `group by` that lists every
+  selected column and aggregates nothing.
 - Enforced by: review.
 
-#### S13. Half-open intervals for date ranges that touch
+#### S13. Date ranges that share no boundary date use `between`; ranges that do use `>=` and `<`
 
-When ranges can share a boundary date, use `>=` start and `<` end, not
-`between`.
+Enrollment end dates are the literal last enrolled day (`last_enrolled_date`),
+so consecutive stints share no date and `between` matches 1 stint. When ranges
+can share a boundary date (a half-open range whose end is the next start), use
+`>=` start and `<` end, not `between`.
 
-- Why: `between` matches both ranges on the shared date and fans out.
-- Good: `enr.entrydate <= cc.dateenrolled and enr.exitdate > cc.dateenrolled`.
-- Bad: `cc.dateenrolled between enr.entrydate and enr.exitdate` across
-  enrollment stints.
+- Why: `between` matches both ranges on a shared date and fans out; a range that
+  ends on its last day has no shared date.
+- Good: `cc.dateenrolled between enr.entrydate and enr.last_enrolled_date`; for
+  a half-open source, `r.start_date <= d.date and r.end_date > d.date`.
+- Bad: `between r.start_date and r.end_date` where `end_date` is the next
+  range's `start_date`.
 - Enforced by: review.
 
 #### S14. Booleans are `is_` / `has_` columns
@@ -252,7 +291,7 @@ Reviewers, human or Claude, check these and cite the rule ID:
 4. An `rpt_` reads a mart when 1 exists (A2).
 5. Join types are right, with no `full join`; filters sit in `on` or `where`
    correctly (S10, S11, S19).
-6. Date-range joins are half-open where ranges touch (S13).
+6. Date-range joins use `>=` and `<` where ranges share a boundary date (S13).
 7. Nested logic is split into named columns past 1 level (S8, S9).
 8. Comments say only what the line cannot show, and every business-rule literal
    has one (S18, S20).
@@ -296,6 +335,11 @@ validation/profiling goes through BigQuery MCP, not `dbt show`.
   precedent to extend. Carve-out: TODOs, tracking-issue refs, and migration
   plumbing stay inline at the derivation site — a defect belongs in the code,
   not the metadata.
+- S9: a fix for a value the source system stored wrong (a form submitted under
+  the wrong type, a known bad code) is source cleanup and goes in `stg_`, even
+  when it reads 2 columns of the row. A rule about what a value means for
+  reporting (a cut score, a tier, a category label) is business logic and goes
+  in an `int_`.
 - S9: the matching alias on a function-wrapped expression
   (`cast(col as type) as col`) is NOT an AL09 self-alias; it's the repo norm.
   Unaliased, a contracted / explicitly-projected `select` gets `f0_` and fails.
@@ -325,12 +369,22 @@ validation/profiling goes through BigQuery MCP, not `dbt show`.
   make it obvious. Never `distinct` when a projected column varies within the
   partition (`min()`, `first_value()`) — use `dbt_utils.deduplicate()` (see _Row
   picking, dedup & surrogate keys_) in `stg_`/source `int_` (A5); further down,
-  fix the grain upstream instead. When the upstream already numbers rows at the
-  grain you want (`rn_year` on the enrollment models; check the model's `rn_*`
-  columns first), filter on that column instead of `distinct`, even if you
-  select only key columns. Once a non-key column is added, a `distinct` returns
-  one row per stint again, and a later dedup on the old key then picks among
-  them unpredictably.
+  fix the grain upstream instead. First look for a model already at the grain
+  you want. Then check the upstream's `rn_*` columns (`rn_year` on the
+  enrollment models) and filter on one at that grain, even if you select only
+  key columns. When none fits, add one to the upstream `stg_` or source `int_`
+  before reaching for `distinct`, even though editing a widely read upstream
+  widens CI's `state:modified+`. Once a non-key column is added, a `distinct`
+  returns one row per stint again, and a later dedup on the old key then picks
+  among them unpredictably.
+- S12: the annotation is a claim to verify before you write it, not a label.
+  Query the CTE's input and show that rows repeat on the named key and that
+  every projected column is constant within it. Nothing repeats: the `distinct`
+  is dead code; delete it and let the grain uniqueness test guard the key.
+  Repeats come from a join or `unnest` in this model: that is masking; carry the
+  fanned-out column (region, section) into the grain and key the downstream
+  joins on it. Repeats come from a source defect: dedup in `stg_` (A5) with its
+  warn test. Never justify a `distinct` with a case not seen in the data.
 - S10: expressions that inherently combine columns from both join sides
   (`st_distance(a.geo, b.geo)`, `st_dwithin(...)`) cannot be hoisted and are
   allowed. Column-to-column inequality comparisons (half-open date-range joins)
@@ -361,8 +415,8 @@ validation/profiling goes through BigQuery MCP, not `dbt show`.
 
 ## `select *` and UNION branches
 
-- No `select *` in the final `select` of `rpt_`/mart models (A9). Get the
-  authoritative column list via `INFORMATION_SCHEMA.COLUMNS`:
+- A9 bans a final `select *` in `rpt_`/mart/view models; staging may still end
+  in a star. Get the authoritative column list via `INFORMATION_SCHEMA.COLUMNS`:
 
   ```sql
   select column_name
@@ -372,13 +426,7 @@ validation/profiling goes through BigQuery MCP, not `dbt show`.
   ```
 
 - S17: `select *` inside UNION ALL CTEs also trips CV03 — sqlfluff requires a
-  trailing comma after the last column, but `select *` has nothing to trail. In
-  a VIEW model, enumerating is also what lets an upstream column add reach the
-  view at all: BigQuery fixes a view's column list when the view is created, and
-  Dagster rebuilds a view only on `code_version_changed`, which hashes the
-  model's raw SQL. A `select *` view never picks up a column an upstream adds,
-  because its own raw SQL never changes. Enumerating makes the column add an
-  edit to the view's own SQL, so it recompiles on deploy.
+  trailing comma after the last column, but `select *` has nothing to trail.
 - A standalone `select *` takes a trailing comma (`select *,`) to satisfy
   sqlfluff CV03 (e.g. `stg_overgrad__schools.sql`; a `source` CTE) — distinct
   from the UNION-ALL case above, which must enumerate columns.
@@ -396,17 +444,22 @@ validation/profiling goes through BigQuery MCP, not `dbt show`.
 
 ## Date-range joins (S13)
 
-Consecutive student enrollment stints share a boundary date (a stint's
-`exitdate` equals the next stint's `entrydate`), so `between` matches both and
-fans out:
+Enrollment end dates are the literal last enrolled day: a stint ends the day
+before the next one begins, so consecutive stints share no date and `between`
+matches 1 stint:
 
 ```sql
--- wrong: matches both stints on the shared boundary
-and cc.dateenrolled between enr.entrydate and enr.exitdate
+-- right: last_enrolled_date is the last enrolled day, inclusive
+and cc.dateenrolled between enr.entrydate and enr.last_enrolled_date
+```
 
--- right: half-open interval
-and enr.entrydate <= cc.dateenrolled
-and enr.exitdate > cc.dateenrolled
+A source whose range end is the next range's start (a half-open range) shares
+that boundary date, so `between` matches both and fans out. Use `>=` start and
+`<` end:
+
+```sql
+and r.start_date <= d.date_value
+and r.end_date > d.date_value
 ```
 
 `between` is fine — and is the repo norm — for joins to non-overlapping,
@@ -483,9 +536,8 @@ partition key. That packs the whole row into a struct, inflates the input
 shuffle, and pushes the aggregate past BigQuery's single-round-shuffle threshold
 — so the plan gains `Repartition` stages that a window function never emits.
 
-Do not re-derive this: the ranked form was faster at every size measured, and
-the ~1M-row threshold below is interpolated, not a measured inflection point
-(evidence: #5252). Below it the saving doesn't repay the extra CTE.
+Do not re-derive this; the ~1M-row threshold below is approximate. Below it the
+saving doesn't repay the extra CTE.
 
 The default stays `dbt_utils.deduplicate()` — it is one call, and `qualify` is
 banned (S1), so the window form always costs an extra CTE plus an `rn` column.

@@ -20,10 +20,13 @@ reported at, and where our wording departs from T&L's.
 
 ## The aimline sibling, and the three traps in it
 
-`int_amplify__pm_met_criteria_aimline` mirrors the internal model stage for
-stage. Only the first stage differs: `met_measure_standard_goal` translates
-Amplify's `aimline_status` instead of comparing a score to a cohort target.
-Inputs are `int_amplify__all_assessments` (`model_type = 'Aimline'`, which
+The Aimline branch of the `pm_results` step in
+`int_assessments__dibels_pm_expected` (its `aimline_results` CTE; formerly the
+model `int_assessments__dibels_pm_met_criteria_aimline`) mirrors the Internal
+branch stage for stage. Only the first stage differs:
+`met_measure_standard_goal` translates Amplify's `aimline_status` instead of
+comparing a score to a cohort target. Inputs are the PM rows of
+`int_assessments__dibels_all_assessments` through the aimline gate (each probe
 carries `aimline_status`, `aimline_season_student_goal` and
 `met_measure_standard_goal` -- the translation lives there so every consumer
 reads one flag, under the SAME name the internal method uses), the by-levels
@@ -146,9 +149,9 @@ points).
 
 ## The met/not-met flags have labelled twins, and the workbook needs a change
 
-`int_amplify__pm_met_criteria` emits three `*_status` strings beside its flags:
-`pm_round_status` (`Met` / `Not Met` / `Round Incomplete`),
-`measure_standard_goal_status` (`Met` / `Not Met`) and
+The Internal branch of the expected model's `pm_results` step emits three
+`*_status` strings beside its flags: `pm_round_status` (`Met` / `Not Met` /
+`Round Incomplete`), `measure_standard_goal_status` (`Met` / `Not Met`) and
 `admin_benchmark_goal_status` (`Met Benchmark` / `Did Not Meet Benchmark`).
 `rpt_tableau__dibels_dashboard` passes all three through and coalesces the
 untested gap to `Not Tested`, so on a PM row they are never null and null now
@@ -199,12 +202,17 @@ differently, on purpose:
 
 - **Internal**: `Round Incomplete` keys on `met_pm_round_criteria`, NOT on the
   overall flag -- under `AND` a measure the student sat and failed settles the
-  round however much is missing.
-- **Aimline**: every round the student did not finish reads `Round Incomplete`,
-  checked first, whatever the measures sat so far show, below or meeting.
-  Academics' decision on 2026-09-24, so schools finish the testing before the
-  round is judged. Do not restore the settled-first order on either side to make
-  them match.
+  round however much is missing. `met_pm_round_criteria` is also null when the
+  round's sheet rows disagree on `pm_goal_criteria` (see _A round's criteria
+  must agree across its measure rows_ in `model-architecture.md`).
+- **Aimline**: at Round granularity every round the student did not finish reads
+  `Round Incomplete`, checked first from `completed_test_round`, whatever the
+  measures sat so far show, below or meeting (academics, 2026-09-24). Each
+  measure the student sat still carries its verdict at Measure Standard and
+  Measure on every comparison item (academics, 2026-11-24). Do not restore the
+  settled-first order at Round grain on either side to make them match, and do
+  not key the round check on a count of measure-grain `Round Incomplete` values:
+  there are none to count, so the round would silently score.
 
 **The workbook is the other half of this and is not done.** The Literacy
 Dashboard's `PM - Met Goal Selector` is a CASE returning one of the three
@@ -220,10 +228,17 @@ WHEN 'Met Benchmark Goal' THEN [Admin Benchmark Goal Status]
 END
 ```
 
+The Measure option should read the measure-grain twins,
+`measure_name_code_benchmark_status` and `measure_name_code_goal_status`, which
+already count ORF as met only when both standards are; academics' decision is in
+the reference doc's _Outside the warehouse: the workbook_. Do not offer "met
+either standard" as a fix for bars over 100%.
+
 **Also outstanding, and more urgent: every PM view must now filter
 `model_type`.** The dashboard has a third branch for the aimline method, so both
 methods emit rows for the same student and any unfiltered PM view double-counts.
-Nothing in the workbook filters it yet.
+Every PM sheet in the published workbook that reads this extract now filters it;
+a new or copied PM sheet must too.
 
 Two things to watch on the selector itself. The existing No Data alias is on the
 NULL member, and PM rows are no longer null -- repoint it to `Not Tested`. And
@@ -270,9 +285,9 @@ one grain with a flag from the other.
 
 T&L's canonical definitions live in the "Definitions Needed" table of "SY26 -
 KIPP NJ - DIBELS PM Rounds + Goals" (owner mtambawala). The model matches it
-everywhere except two places, both settled by the dashboard owner on 2026-09-19
-after reading the doc against the model. **Do not "correct" either one back to
-the doc.**
+everywhere except two places, both settled by the dashboard owner (Anthony
+Walters) on 2026-09-19 after reading the doc against the model. **Do not
+"correct" either one back to the doc.**
 
 - **`Meeting Aimline, Meeting Benchmark`** -- the doc says "On Track and Meeting
   Aimline". Academics chose this wording on 2026-09-24; it read
@@ -316,8 +331,8 @@ and keeping the multiplier -- which is what `if(period = 'BOY', 5, 0)` already
 does. Implemented, seasonal, and matching the note.
 
 So the PM `+3` is correct as shipped and that block never referred to it.
-Confirmed by the owner 2026-09-19. Do not re-open it from the doc text, and do
-not read "double padded" as a PM instruction.
+Confirmed by Anthony Walters 2026-09-19. Do not re-open it from the doc text,
+and do not read "double padded" as a PM instruction.
 
 ## Regions are not on the same round, and round numbers are not unique
 
@@ -335,14 +350,15 @@ Two consequences. `expected_round_selection` exists so a view can say "wherever
 each cohort actually is" instead of hard-coding a number -- it reads `Current`
 on the latest round whose window has OPENED, partitioned by year, region and
 grade, and carries that round's label on every other row. Benchmark rows are
-`Current` only while their window is open (owner decision, 2026-09-29): a closed
-BOY left tagged `Current` blended its near-100% completion into the landing
-page's PM-round participation. A string, not a boolean, so one filter selection
-follows each region; the cost is that a round that is current somewhere is no
-longer selectable by number on this field, so "everyone's round 3" comes from
-`expected_round_number` or `expected_round_label`. And `expected_round_label` is
-load-bearing, NOT cosmetic: a filter on the bare round number silently mixes NJ
-students mid-first-half with Miami students in their second half.
+`Current` only while their window is open (Anthony Walters's decision,
+2026-09-29): a closed BOY left tagged `Current` blended its near-100% completion
+into the landing page's PM-round participation. A string, not a boolean, so one
+filter selection follows each region; the cost is that a round that is current
+somewhere is no longer selectable by number on this field, so "everyone's round
+3" comes from `expected_round_number` or `expected_round_label`. And
+`expected_round_label` is load-bearing, NOT cosmetic: a filter on the bare round
+number silently mixes NJ students mid-first-half with Miami students in their
+second half.
 
 This is live: Miami produces rows in the extract. Do not "simplify" the label
 away on the grounds that round numbers look unique -- they only look unique in a
@@ -357,23 +373,51 @@ granularity picks the row, comparison item the column:
 | ----------------- | ------------------------------- | ------------------------------------ | -------------------------------------------- | ------------------------------------- |
 | Measure standard  | `measure_standard_goal_status`  | `admin_benchmark_goal_status`        | `aimline_category`                           | `aimline_trajectory_category`         |
 | Measure name code | `measure_name_code_goal_status` | `measure_name_code_benchmark_status` | `measure_name_code_aimline_benchmark_status` | `measure_name_code_trajectory_status` |
-| Round             | `pm_round_status`               | `round_benchmark_status`             | `aimline_round_category`                     | `round_trajectory_status`             |
+| Round             | `aimline_round_category`        | `round_benchmark_status`             | `aimline_round_category`                     | `round_trajectory_status`             |
+
+At Round the workbook reads `aimline_round_category` for both aimline items.
+`pm_round_status` is the extract's own-goal column for that grain, but no sheet
+reads it.
 
 "Own goal" is the method's own target -- cumulative growth on Internal, the
 aimline on Aimline. The right two lenses are Aimline-only. The workbook dropped
 Trajectory from its Comparison Item list and from Category Status on 2026-09-28;
 the three trajectory columns are still in the extract.
 
-**The BAN tiles do not follow the Comparison Item.** On the two Aimline
-dashboards the BANs always count `aimline_category`. The bars and the Category
-Status Over Time line read Category Status, which follows the selector. Under
-`Aimline` at measure-standard grain that is `measure_standard_goal_status`,
-which has no Round Incomplete, so a student who has not finished the round lands
-in Below or Meeting and one page shows two below-aimline rates: AY2025 BOY->MOY
-R3, Decoding, grades 3-8, 57.1% on the BAN and 63.1% on the line, both correct
-for their own column. Since 2026-09-28 the published default is
-`Aimline and Benchmark`, which makes both read `aimline_category`. Do not move
-the default back without changing the BANs too.
+**The BAN tiles follow Granularity, not the Comparison Item.** On the two
+Aimline dashboards the workbook's `BAN Category` calc reads `aimline_category`,
+`measure_name_code_aimline_benchmark_status` or `aimline_round_category`, by
+Granularity. The bars and the Category Status Over Time line read Category
+Status, which follows both selectors. Under `Aimline` at measure-standard grain
+that is `measure_standard_goal_status`, which does not apply the benchmark-wins
+rule, so one page shows two below-aimline rates, both correct for their own
+column. The published default is `Aimline and Benchmark`, which makes both read
+the same column. Do not move the default back without changing the BANs too.
+
+The ⏳ Round Incomplete tile alone does not read `BAN Category`. It counts
+`round_test_status = 'Round Incomplete'` with `measure_test_status = 'Tested'`.
+At Measure Standard and Measure a student who has not finished the round counts
+in ⏳ and in the tile for their verdict, so the tiles can add to more than 100%,
+and on a closed round that lasts for every student who never finished it. At
+Round they do not overlap: the unfinished round reads `Round Incomplete` in
+`aimline_round_category`. Academics asked on 2026-11-24 to keep the Round
+Incomplete headline as is; Anthony Walters then chose this overlap, to keep the
+still-testing count on the default view. Do not repoint the tile at
+`BAN Category`, and do not read a total over 100% at Measure Standard or Measure
+as a defect. The tile's calc reads no aimline column, so it relies on its
+sheet's `model_type = 'Aimline'` filter; both ⏳ sheets carry one, and a copy
+onto an unfiltered sheet would count Internal rows too.
+
+In Cube the tiles are the `count_aimline_` and `pct_aimline_` measures on
+`student_assessment_expectations_view`, over its `progress_goal_category`. The
+marts and Cube call the aimline method the progress goal method
+(`is_progress_goal_met`, `progress_goal_score` and so on, renamed from
+`aimline_*` on 2026-12-14); the intermediates and the extract keep `aimline_*`.
+Its `count_aimline_round_incomplete` reads round rows only, so the ⏳ tile's
+measure-standard overlap has no Cube twin; expect that difference in validation.
+Name the level on every Cube query (`response_type_code` null for the round, a
+measure standard otherwise); a query mixing the two counts a student once per
+level.
 
 **The Category Status Over Time line has its own window.** It needs every round
 in a season, so it cannot use the Admin Window filter. A Trend Window control
@@ -385,8 +429,8 @@ the season.
 `<grain>_<lens>_status`; the four older ones do not. Aligning all nine was
 considered and DEFERRED on the day, because three of the older names are shared
 with Internal and renaming them forces a rebind of the internal Tableau tabs
-too. It is recorded in the reference document as a follow-up. Additive was the
-owner's explicit choice for timing.
+too. It is recorded in the reference document as a follow-up. Additive was
+Anthony Walters's explicit choice for timing.
 
 **Coarser grains are strictly stricter.** AY2025 Aimline benchmark: 8,731 met at
 measure standard, 5,197 at name code, 3,004 at round, zero rows where a coarser
@@ -515,11 +559,12 @@ Before building on any of it:
   Academics knew and chose that on 2026-09-24. Do not move them.
 - Label renames break literal-string calcs in the workbook. Hand the user the
   old and new values when the extract changes.
-- Partial rounds differ by comparison item, on purpose. The Aimline item holds
-  them out at Round granularity only and scores each sat measure at Measure
-  Standard and Measure. Aimline and Benchmark holds them out as
-  `Round Incomplete` at every grain, because the percent-tested reporting asked
-  for by Alisha Fairfax needs incomplete as its own state. Do not align the two.
+- Partial rounds: every comparison item scores each sat measure at Measure
+  Standard and Measure, and holds an unfinished round out as `Round Incomplete`
+  only at Round granularity (academics, 2026-11-24, revising 2026-09-24). The
+  percent-tested reporting asked for by Alisha Fairfax keeps its three states in
+  `round_test_status`, and the ⏳ tile still counts the students who have not
+  finished.
 
 **Reading a roster row.** Grain is student x measure standard x season x round,
 one row per round -- "every score so far at round 3" is three stacked rows, not
@@ -615,14 +660,14 @@ So read a missing aimline as one of three tiers, not three independent gaps:
 | Season goal only, no by-date value, status | 12.8% | An endpoint, but no line placing the student |
 | All three null                             |  4.4% | No aimline at all                            |
 
-The coalesce against the base PM file in
-`int_amplify__mclass__pm_student_summary_aimline` fired on zero AY2025 rows, so
-do not read it as recovering anything. By the extract, 3,312 of 35,482 sat
-Aimline rows (9.3%) have no status: the gate drops a disproportionate share of
-the null rows, it does not repair them. Status nulls skew to Reading Accuracy
-(35.2%, against 8.4% for Reading Fluency on the same row count). The file also
-carries one `Irregular Words (DEC-IW)` row, outside every measure the gates
-know.
+The coalesce against the base PM file (then in
+`int_amplify__mclass__pm_student_summary_aimline`, now in
+`int_amplify__mclass__pm_student_summary`) fired on zero AY2025 rows, so do not
+read it as recovering anything. By the extract, 3,312 of 35,482 sat Aimline rows
+(9.3%) have no status: the gate drops a disproportionate share of the null rows,
+it does not repair them. Status nulls skew to Reading Accuracy (35.2%, against
+8.4% for Reading Fluency on the same row count). The file also carries one
+`Irregular Words (DEC-IW)` row, outside every measure the gates know.
 
 ## What the aimline verdict is judged against, and why it is not ours to change
 
@@ -631,10 +676,10 @@ so lead with it when anyone asks what "Meeting Aimline" means.
 
 **We do not compute the verdict.** `met_measure_standard_goal` on the Aimline
 branch is Amplify's own `aimline_status` translated at
-`int_amplify__all_assessments.sql` -- `'At or Above'` to 1, `'Below'` to 0, and
-null for anything else. `aimline_status` and `aimline_value_by_date` are both
-raw columns in Amplify's PM SFTP file; the staging model only casts the type.
-There is no comparison in our code to change.
+`int_assessments__dibels_all_assessments.sql` -- `'At or Above'` to 1, `'Below'`
+to 0, and null for anything else. `aimline_status` and `aimline_value_by_date`
+are both raw columns in Amplify's PM SFTP file; the staging model only casts the
+type. There is no comparison in our code to change.
 
 **Amplify judges against the by-date value, not the season goal.** On AY2025
 scored rows carrying both targets:
@@ -693,12 +738,12 @@ reached their end-of-season goal. Those are different students, and on ORF it is
    PM file on 121 of 121, the verdict model on 32,999 of 32,999. All 2,401 rows
    where the score equals the by-date value read At or Above, so the rule is
    `>=`.
-5. `int_amplify__mclass__pm_student_summary_aimline` coalesces `aimline_status`
-   and `aimline_value_by_date` from the two Amplify files independently. Today
-   each year carries both columns in one file only, so a row cannot pair one
-   file's status with the other's target. If Amplify ever ships both columns in
-   both files, re-run the raw-file check before trusting the verdict.
+5. `int_amplify__mclass__pm_student_summary` coalesces `aimline_status` and
+   `aimline_value_by_date` from the two Amplify files independently. Today each
+   year carries both columns in one file only, so a row cannot pair one file's
+   status with the other's target. If Amplify ever ships both columns in both
+   files, re-run the raw-file check before trusting the verdict.
 
-The existing note on `aimline_season_student_goal` in
-`int_amplify__pm_met_criteria_aimline.yml` already says not to derive the
-verdict from that column, and it is right. Read it before proposing otherwise.
+The note on `aimline_season_student_goal` in
+`int_assessments__dibels_pm_expected.yml` already says not to derive the verdict
+from that column, and it is right. Read it before proposing otherwise.

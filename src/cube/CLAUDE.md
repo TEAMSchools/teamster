@@ -14,12 +14,16 @@ spend profiling: invoke the `cube-ops` skill.
 ```text
 src/cube/
   cube.js                   # Auth, group resolution, sql-user gating
-  package.json              # Cube server + bigquery driver + googleapis
+  package.json              # Cube server dependencies
   .env.example              # Hook-blocked for Claude — but its local values are
                             # documented verbatim in docs/guides/cube.md, so read
                             # them there instead of asking the user to paste
   access.js                 # Pure access + emulation logic (unit-tested)
   access.test.js            # node --test
+  identity.js               # Identity read; dataset is an argument
+  identity.test.js          # node --test — fake BigQuery client
+  identity.live.js          # Opt-in: resolve emails against a zz_ dev copy.
+                            # Not *.test.js, so `npm test` never runs it
   cube.test.js              # node --test — hook tests, CUBE_GROUP_MAP-stubbed
   model/
     cubes/
@@ -48,9 +52,9 @@ The `cube` MCP wraps Cube Cloud's REST API. Auth path that works:
 - Cube Cloud "Personal Core Data API Token" (PAT) returns 403 against `/meta`
   even with the right format — labeled "for SQL API connections" and behaves
   that way. JWT-from-secret is the only reliable path.
-- Cube SQL API `SET sql_user TO '...'` does NOT persist across MCP `execute_sql`
-  calls (each call = fresh Postgres connection). REST is the right abstraction
-  for stateless tool calls.
+- Cube SQL API `SET sql_user TO '...'` lasts only for its connection, and a
+  stateless tool call opens a fresh one. REST is the right abstraction for
+  stateless tool calls.
 
 ## Operational notes
 

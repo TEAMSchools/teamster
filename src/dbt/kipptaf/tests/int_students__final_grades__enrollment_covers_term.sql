@@ -12,10 +12,12 @@ select
     g.termbin_end_date,
 
     ce.cc_dateenrolled,
-    ce.exit_date,
+    ce.last_enrolled_date,
 from graded as g
 inner join
     {{ ref("int_students__course_enrollments") }} as ce
     on g.cc_dcid = ce.cc_dcid
     and g._dbt_source_project = ce._dbt_source_project
-where ce.cc_dateenrolled > g.termbin_end_date or ce.exit_date <= g.termbin_start_date
+where
+    ce.cc_dateenrolled > g.termbin_end_date
+    or ce.last_enrolled_date < g.termbin_start_date

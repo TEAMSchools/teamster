@@ -70,14 +70,21 @@ Claude Code hooks communicate decisions via **stdout JSON + exit code 0**:
 - **PostToolUse redact**: exit 0 with
   `{"hookSpecificOutput": {"updatedToolOutput": <redacted tool_response>, ...}}`.
   PostToolUse cannot deny: the tool already ran, and `permissionDecision` is
-  silently ignored on this event (the scanner emitted it for months with no
-  effect). `updatedToolOutput` must keep the tool's output shape or the harness
-  drops it and shows the original. `{"decision": "block", "reason": ...}` ends
-  the turn with a warning and is used only when there is nothing to redact.
+  silently ignored on this event. `updatedToolOutput` must keep the tool's
+  output shape or the harness drops it and shows the original.
+  `{"decision": "block", "reason": ...}` ends the turn with a warning and is
+  used only when there is nothing to redact.
 
 **Exit 1 is a non-blocking error** — Claude Code logs it but executes the tool
 anyway. Never use `exit 1` to deny. Never write deny JSON to stderr (`>&2`). The
 regression test suite (`expect_deny_exit0`) enforces both invariants.
+
+A hook command runs from the session's current directory, so a script that
+cannot be found exits 127, which is also a non-blocking error: every tool call
+then runs with no guard. Start each hook command path with
+`"$CLAUDE_PROJECT_DIR"/`, never a relative `.claude/hooks/...`. Paths the script
+itself reads or writes need the same anchor: `cd` to
+`"${CLAUDE_PROJECT_DIR:-.}"` at the top, or the script silently finds nothing.
 
 Auto mode does not replace either hook: `permissions.deny` and PreToolUse hooks
 run before the classifier, and the classifier never sees tool results.
@@ -92,8 +99,8 @@ Add or change guidance for a server by editing that file — no hook or settings
 change needed. A new non-MCP tool needs a new `case` arm in the script.
 
 - It fails **open** (unparseable payload → exit 0, call proceeds) because it
-  only adds context. The two guard hooks fail closed — do not copy this pattern
-  into them.
+  only adds context. The two guard hooks fail closed on a bad payload — do not
+  copy this pattern into them.
 - `additionalContext` is consumed by PreToolUse at runtime but is NOT in the
   harness's documented PreToolUse schema (only `permissionDecision`,
   `permissionDecisionReason`, `updatedInput` are). If injection silently stops

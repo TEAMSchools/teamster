@@ -1,8 +1,7 @@
 with
-    -- Per `src/dbt/CLAUDE.md` hash-derivation rule: fact must re-join
-    -- int_assessments__assessments_members to read raw `academic_year`, since
-    -- response_rollup propagates `academic_year_clean as academic_year`
-    -- (+1 offset) while dim_assessment_administrations hashes the raw value.
+    -- the administration key hashes academic_year_clean read from the
+    -- assessment models, as dim_assessment_administrations does, never the
+    -- rollup's copy (marts CLAUDE.md, hash-change discipline)
     internal_assessments as (
         select
             rr.student_number,
@@ -31,10 +30,13 @@ with
 
             rr.assessment_id as source_assessment_id,
 
-            a.academic_year,
+            a.academic_year_clean as academic_year,
             a.module_code,
 
             c.administered_date,
+
+            pb.mastery_level,
+            pb.is_far_below,
 
             coalesce(c.administered_date, rr.date_taken) as assessment_date_key,
 
@@ -50,8 +52,14 @@ with
             and rr.assessment_id = a.assessment_id
         inner join
             {{ ref("int_assessments__assessments_canonical") }} as c
-            on a.source = c.source
-            and a.canonical_assessment_id = c.canonical_assessment_id
+            on rr.source = c.source
+            and rr.assessment_id = c.canonical_assessment_id
+        -- LEFT: a score with no band set or no band has no level
+        left join
+            {{ ref("int_assessments__performance_band_union") }} as pb
+            on rr.source = pb.source
+            and rr.performance_band_set_id = pb.performance_band_set_id
+            and rr.performance_band_label_number = pb.band_number
         where rr.is_internal_assessment
     ),
 
@@ -83,7 +91,7 @@ with
     ),
 
     -- iReady overall and DIBELS benchmark rows (Composite as overall, each
-    -- sub-measure as group). DIBELS is already unique at the (student, year,
+    -- measure as standard). DIBELS is already unique at the (student, year,
     -- period, date, measure_standard) grain, so no dedupe here. The unique test
     -- on assessment_score_key is what holds that.
     benchmark_scores as (
@@ -93,6 +101,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -104,6 +113,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -140,10 +151,14 @@ with
 
             domain_name as response_type_code,
 
+            cast(null as string) as test_type,
+
             initcap(replace(domain_name, '_', ' ')) as response_type_description,
 
             cast(scale_score as numeric) as scale_score,
             cast(null as numeric) as national_percentile,
+            cast(null as int64) as proficiency_level_change_since_first_period,
+            cast(null as int64) as proficiency_level_change_since_second_period,
 
             -- Matched on labels, not an ordinal, because no per-domain
             -- equivalent of overall_relative_placement_int exists upstream. The
@@ -166,6 +181,7 @@ with
             d.module_code,
             d.raw_subject,
             d.source_system,
+            d.test_type,
             d.administration_period,
             d.test_date,
             d._dbt_source_project,
@@ -177,6 +193,8 @@ with
             d.response_type,
             d.response_type_code,
             d.response_type_description,
+            d.proficiency_level_change_since_first_period,
+            d.proficiency_level_change_since_second_period,
 
             coalesce(x.illuminate_subject_area, d.raw_subject) as illuminate_subject,
         from iready_domain_scores_raw as d
@@ -193,6 +211,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -205,6 +224,8 @@ with
             response_type_code,
             response_type_description,
             assessment_id,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
 
             illuminate_subject_area as illuminate_subject,
         from {{ ref("int_assessments__benchmark_scores") }}
@@ -253,6 +274,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -264,6 +286,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
             illuminate_subject,
         from benchmark_scores
 
@@ -275,6 +299,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -286,6 +311,8 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
             illuminate_subject,
         from star_scores
 
@@ -297,6 +324,7 @@ with
             module_code,
             raw_subject,
             source_system,
+            test_type,
             administration_period,
             test_date,
             _dbt_source_project,
@@ -308,8 +336,35 @@ with
             response_type,
             response_type_code,
             response_type_description,
+            proficiency_level_change_since_first_period,
+            proficiency_level_change_since_second_period,
             illuminate_subject,
         from iready_domain_scores
+    ),
+
+    dibels_pm_scores as (
+        select
+            _dbt_source_project,
+            student_number,
+            academic_year,
+            administration_period,
+            test_date,
+            scale_score,
+            is_mastery,
+            response_type,
+            response_type_code,
+            response_type_description,
+            is_aimline_met,
+            aimline_score_goal,
+            is_padded_benchmark_met,
+            is_next_benchmark_met,
+            is_two_rounds_below_aimline,
+            is_round_complete,
+            aimline_season_score_goal,
+            aimline_category,
+            illuminate_subject_area,
+        from {{ ref("int_assessments__benchmark_scores") }}
+        where score_source = 'dibels_pm'
     ),
 
     -- Reporting quarters. A score's quarter comes from the date it was
@@ -391,6 +446,20 @@ select
     ia.response_type_root_description,
     ia.is_replacement,
     ia.performance_band_label_number,
+    ia.mastery_level,
+    ia.is_far_below,
+
+    cast(null as int64) as proficiency_level_change_since_first_period,
+    cast(null as int64) as proficiency_level_change_since_second_period,
+
+    cast(null as bool) as is_progress_goal_met,
+    cast(null as numeric) as progress_goal_score,
+    cast(null as bool) as is_padded_benchmark_met,
+    cast(null as bool) as is_next_benchmark_met,
+    cast(null as bool) as is_two_rounds_below_progress_goal,
+    cast(null as bool) as is_round_complete,
+    cast(null as numeric) as season_progress_goal_score,
+    cast(null as string) as progress_goal_category,
 
     sr.resolution_type as enrollment_resolution,
 from internal_assessments as ia
@@ -479,6 +548,19 @@ select
     cast(null as string) as response_type_root_description,
     cast(null as bool) as is_replacement,
     cast(null as numeric) as performance_band_label_number,
+    cast(null as string) as mastery_level,
+    cast(null as bool) as is_far_below,
+    cast(null as int64) as proficiency_level_change_since_first_period,
+    cast(null as int64) as proficiency_level_change_since_second_period,
+
+    cast(null as bool) as is_progress_goal_met,
+    cast(null as numeric) as progress_goal_score,
+    cast(null as bool) as is_padded_benchmark_met,
+    cast(null as bool) as is_next_benchmark_met,
+    cast(null as bool) as is_two_rounds_below_progress_goal,
+    cast(null as bool) as is_round_complete,
+    cast(null as numeric) as season_progress_goal_score,
+    cast(null as string) as progress_goal_category,
 
     sr.resolution_type as enrollment_resolution,
 from state_union as su
@@ -521,17 +603,15 @@ select
     }} as assessment_score_key,
 
     {{
-        dbt_utils.generate_surrogate_key(
-            [
-                "va.score_source",
-                "va.module_code",
-                "null",
-                "va.academic_year",
-                "va._dbt_source_project",
-                "va.administration_period",
-                "null",
-                "null",
-            ]
+        assessment_administration_key(
+            "va.score_source",
+            "va.module_code",
+            "null",
+            "va.academic_year",
+            "va._dbt_source_project",
+            "va.administration_period",
+            "null",
+            "va.test_type",
         )
     }} as assessment_administration_key,
 
@@ -572,6 +652,20 @@ select
     cast(null as string) as response_type_root_description,
     cast(null as bool) as is_replacement,
     cast(null as numeric) as performance_band_label_number,
+    cast(null as string) as mastery_level,
+    cast(null as bool) as is_far_below,
+
+    va.proficiency_level_change_since_first_period,
+    va.proficiency_level_change_since_second_period,
+
+    cast(null as bool) as is_progress_goal_met,
+    cast(null as numeric) as progress_goal_score,
+    cast(null as bool) as is_padded_benchmark_met,
+    cast(null as bool) as is_next_benchmark_met,
+    cast(null as bool) as is_two_rounds_below_progress_goal,
+    cast(null as bool) as is_round_complete,
+    cast(null as numeric) as season_progress_goal_score,
+    cast(null as string) as progress_goal_category,
 
     sr.resolution_type as enrollment_resolution,
 from vendor_all as va
@@ -592,3 +686,99 @@ left join
     on sr.powerschool_school_id = rt.school_id
     and sr.region = rt.region
     and va.test_date between rt.`start_date` and rt.end_date
+
+union all
+
+/* DIBELS progress monitoring */
+select
+    {{
+        dbt_utils.generate_surrogate_key(
+            [
+                "'dibels_pm'",
+                "pm._dbt_source_project",
+                "pm.student_number",
+                "pm.academic_year",
+                "pm.administration_period",
+                "pm.response_type",
+                "pm.response_type_code",
+                "pm.test_date",
+            ]
+        )
+    }} as assessment_score_key,
+
+    {{
+        assessment_administration_key(
+            "'dibels'",
+            "'Composite'",
+            "null",
+            "pm.academic_year",
+            "pm._dbt_source_project",
+            "pm.administration_period",
+            "null",
+            "'Progress Monitoring'",
+        )
+    }} as assessment_administration_key,
+
+    {{
+        term_key(
+            "rt.type",
+            "rt.code",
+            "rt.name",
+            "rt.start_date",
+            "rt.region",
+            "rt.school_id",
+            "rt.grade_band",
+            nullable="rt.code",
+        )
+    }} as term_key,
+
+    sr.student_section_enrollment_key,
+
+    pm.test_date as test_date_key,
+    pm.test_date as assessment_date_key,
+
+    pm.scale_score,
+
+    cast(null as numeric) as percent_correct,
+    cast(null as numeric) as national_percentile,
+    cast(null as string) as proficiency_level,
+
+    pm.is_mastery,
+    pm.response_type,
+    pm.response_type_code,
+    pm.response_type_description,
+
+    cast(null as string) as response_type_root_description,
+    cast(null as bool) as is_replacement,
+    cast(null as numeric) as performance_band_label_number,
+    cast(null as string) as mastery_level,
+    cast(null as bool) as is_far_below,
+    cast(null as int64) as proficiency_level_change_since_first_period,
+    cast(null as int64) as proficiency_level_change_since_second_period,
+
+    pm.is_aimline_met as is_progress_goal_met,
+    pm.aimline_score_goal as progress_goal_score,
+    pm.is_padded_benchmark_met,
+    pm.is_next_benchmark_met,
+    pm.is_two_rounds_below_aimline as is_two_rounds_below_progress_goal,
+    pm.is_round_complete,
+    pm.aimline_season_score_goal as season_progress_goal_score,
+    pm.aimline_category as progress_goal_category,
+
+    sr.resolution_type as enrollment_resolution,
+from dibels_pm_scores as pm
+-- INNER scopes the fact to PM scores with a resolved section, as for every
+-- vendor score.
+inner join
+    {{ ref("int_assessments__resolved_section_enrollments") }} as sr
+    on pm.student_number = sr.student_number
+    and pm.academic_year = sr.academic_year
+    and pm.administration_period = sr.administration_period
+    and pm.illuminate_subject_area = sr.subject_area
+    and pm._dbt_source_project = sr._dbt_source_project
+    and sr.source_type = 'dibels_pm'
+left join
+    reporting_terms as rt
+    on sr.powerschool_school_id = rt.school_id
+    and sr.region = rt.region
+    and pm.test_date between rt.`start_date` and rt.end_date

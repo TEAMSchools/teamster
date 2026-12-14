@@ -22,16 +22,11 @@ models:
       meta:
         contains_pii: true
         standard_exempt:
-          A5: >-
-            The rn_benchmark pick is a priority rule, not dup-masking — one
-            ranked union ordered by the grade-aware source priority before
-            score, matching the goal-setting generator's per-grade source
-            config.
-          A4: >-
-            Shares its (_dbt_source_project, academic_year, student_number,
-            subject) key with int_students__bucket_assignments, but the two hold
-            different facts from different sources (a stored bucket assignment
-            versus a benchmark score panel), so neither extends the other.
+          A5:
+            rn_benchmark: >-
+              A priority rule, not dup-masking — one ranked union ordered by the
+              grade-aware source priority before score, matching the
+              goal-setting generator's per-grade source config.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -175,6 +170,7 @@ unit_tests:
             score_source: state_fl
             assessment_name: FAST
             administration_period: PM1
+            benchmark_academic_year: 2026
             test_grade: 3
             grade_level_when_assessed: 3
             raw_subject: null
@@ -269,6 +265,7 @@ unit_tests:
             score_source: state_fl
             assessment_name: FAST
             administration_period: PM3
+            benchmark_academic_year: 2026
             test_grade: 3
             grade_level_when_assessed: 3
             raw_subject: null
@@ -338,6 +335,7 @@ unit_tests:
             score_source: state_fl
             assessment_name: FAST
             administration_period: PM1
+            benchmark_academic_year: 2026
             test_grade: 3
             grade_level_when_assessed: 3
             raw_subject: null
@@ -354,6 +352,7 @@ unit_tests:
             score_source: state_fl
             assessment_name: FAST
             administration_period: PM3
+            benchmark_academic_year: 2026
             test_grade: 3
             grade_level_when_assessed: 3
             raw_subject: null
@@ -410,6 +409,7 @@ unit_tests:
             score_source: state_fl
             assessment_name: EOC
             administration_period: PM3
+            benchmark_academic_year: 2026
             test_grade: 8
             grade_level_when_assessed: null
             raw_subject: Algebra I
@@ -426,6 +426,7 @@ unit_tests:
             score_source: state_fl
             assessment_name: FAST
             administration_period: PM3
+            benchmark_academic_year: 2026
             test_grade: 8
             grade_level_when_assessed: null
             raw_subject: null
@@ -442,6 +443,7 @@ unit_tests:
             score_source: state_fl
             assessment_name: EOC
             administration_period: PM3
+            benchmark_academic_year: 2026
             test_grade: 8
             grade_level_when_assessed: null
             raw_subject: Algebra I
@@ -458,6 +460,7 @@ unit_tests:
             score_source: state_fl
             assessment_name: EOC
             administration_period: PM3
+            benchmark_academic_year: 2026
             test_grade: 8
             grade_level_when_assessed: null
             raw_subject: Civics
@@ -474,6 +477,7 @@ unit_tests:
             score_source: state_fl
             assessment_name: EOC
             administration_period: PM3
+            benchmark_academic_year: 2026
             test_grade: 7
             grade_level_when_assessed: null
             raw_subject: Algebra I

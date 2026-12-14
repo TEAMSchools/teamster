@@ -8,7 +8,9 @@ models:
       — Composite plus subtests). Each row is linked to an assessment
       administration (via assessment_administration_key) and to the student's
       resolved section enrollment (via student_section_enrollment_key and
-      enrollment_resolution).
+      enrollment_resolution). A score that resolves to no section enrollment is
+      not in this table, most often a new student tested before their class
+      schedule starts.
 
       Vendor breakdown rows sit alongside the summary row, not in place of it.
       DIBELS contributes one row per subtest next to the Composite. i-Ready
@@ -56,6 +58,9 @@ models:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique
 
@@ -71,6 +76,7 @@ models:
           is null for state and vendor rows.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -85,12 +91,16 @@ models:
         data_type: string
         description: >-
           Response-type breakdown. Never null; 4 values: overall (a subject,
-          course-level or composite score; every source), group (a strand or
-          domain rollup within a subject; Illuminate, i-Ready and DIBELS),
-          standard (one standard; Illuminate and Focus Assessments only) and
-          not_taken (an Illuminate assessment a student was assigned and never
-          sat, with no recorded response; Illuminate only). Not additive across
-          values.
+          course-level or composite score, or a DIBELS progress monitoring
+          round; every source), group (a strand or domain rollup within a
+          subject, or a DIBELS progress monitoring measure code; Illuminate,
+          i-Ready and DIBELS), standard (one standard or measure; Illuminate,
+          Focus Assessments and DIBELS) and not_taken (an Illuminate assessment
+          a student was assigned and never sat, with no recorded response;
+          Illuminate only). Not additive across values.
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - accepted_values:
               arguments:
@@ -105,6 +115,7 @@ models:
           year, region, season/window) that this score belongs to.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_assessment_administrations')
               to_columns: [assessment_administration_key]
@@ -120,6 +131,7 @@ models:
           subject_section rows.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_student_section_enrollments')
               to_columns: [student_section_enrollment_key]
@@ -135,6 +147,7 @@ models:
           that school and date.
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_terms')
               to_columns: [term_key]
@@ -150,6 +163,7 @@ models:
           rows, where assessment_date_key uses the administration date.
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -160,22 +174,31 @@ models:
           How the section enrollment was resolved: subject_section (the section
           for the assessment's subject, active on the test date) or homeroom
           (the student's HR section, used when no subject section resolved).
+        config:
+          meta:
+            contains_pii: true
 
       - name: scale_score
         data_type: numeric
         description: >-
           Scale score achieved. Every source except Illuminate and Focus
           Assessments, which report percent_correct instead; also null on some
-          i-Ready and DIBELS group rows. Scales differ by source and are not
-          comparable across sources or subjects; within i-Ready the scale also
-          compresses at higher grades, so a change in score is not comparable
-          between elementary and middle grades.
+          i-Ready group and DIBELS standard rows. Scales differ by source and
+          are not comparable across sources or subjects; within i-Ready the
+          scale also compresses at higher grades, so a change in score is not
+          comparable between elementary and middle grades.
+        config:
+          meta:
+            contains_pii: true
 
       - name: percent_correct
         data_type: numeric
         description: >-
           Percent of questions answered correctly, on a 0 to 100 scale.
           Illuminate and Focus Assessments only; null for every other source.
+        config:
+          meta:
+            contains_pii: true
 
       - name: national_percentile
         data_type: numeric
@@ -184,6 +207,9 @@ models:
           vendor provides one (i-Ready percentile, STAR percentile rank, DIBELS
           measure percentile). This is an achievement percentile, not a growth
           percentile. Null for internal and state assessments.
+        config:
+          meta:
+            contains_pii: true
 
       - name: proficiency_level
         data_type: string
@@ -202,6 +228,9 @@ models:
           Low Level 1, Low 1). Tier-movement rates are not comparable across
           instruments: fewer, wider tiers mechanically raise the stayed-the-same
           rate.
+        config:
+          meta:
+            contains_pii: true
 
       - name: is_mastery
         data_type: boolean
@@ -212,11 +241,17 @@ models:
           and Above Benchmark; STAR and FL, Level 3 and up; NJSLA, Met and
           Exceeded Expectations; NJGPA, Graduation Ready; Illuminate, set by
           each assessment's band set, so an Illuminate rate mixes different
-          bars; Focus Assessments, Level 3 and up in the assessment's band set.
-          Null where the source gives no verdict: Illuminate not_taken rows,
-          DIBELS Tested Out subtests, STAR rows with no level, Focus Assessments
-          tests with no band set, and a few Illuminate, Focus Assessments and
-          DIBELS rows with no band or level.
+          bars; Focus Assessments, Level 3 and up in the assessment's band set;
+          DIBELS progress monitoring, the Internal method's verdict for the
+          measure standard, measure code or round. Null where the source gives
+          no verdict: Illuminate not_taken rows, DIBELS Tested Out subtests,
+          STAR rows with no level, Focus Assessments tests with no band set, a
+          few Illuminate, Focus Assessments and DIBELS rows with no band or
+          level, and DIBELS progress monitoring rows the Internal method does
+          not cover.
+        config:
+          meta:
+            contains_pii: true
 
       # Lineage: custom_code (Illuminate standard rows), the Focus standard's
       # short_name (Apex standard rows), domain_name (i-Ready),
@@ -229,11 +264,15 @@ models:
           Breakdown identifier — the standard code on Illuminate and Focus
           Assessments standard rows (a Florida B.E.S.T. code on Focus
           Assessments, for example ELA.3.V.1.3), the domain on i-Ready group
-          rows, the subtest on DIBELS group rows. Null on Illuminate group rows
-          and on every overall and not_taken row. Some CCSS Math standards carry
-          2 spellings (CCSS.Math.Content.8.EE.C.8.b and
+          rows, the measure on DIBELS standard rows, the measure code on DIBELS
+          progress monitoring group rows. Null on Illuminate group rows and on
+          every overall and not_taken row. Some CCSS Math standards carry 2
+          spellings (CCSS.Math.Content.8.EE.C.8.b and
           CCSS.Math.Content.8.EE.C.8b), and a small share of older rows have an
           empty code (an empty string, not null).
+        config:
+          meta:
+            contains_pii: false
 
       # Lineage: an Illuminate standard's own description or its reporting-group
       # label, the Focus standard's title for Apex, the rendered i-Ready domain
@@ -246,6 +285,9 @@ models:
           and group rows, carry punctuation, capitalization or spacing variants
           of the same text. On Focus Assessments standard rows it repeats
           response_type_code.
+        config:
+          meta:
+            contains_pii: false
 
       - name: response_type_root_description
         data_type: string
@@ -256,6 +298,9 @@ models:
           aligned to Florida's own standards, whose codes do not fit the CCSS
           hierarchy. On Focus Assessments rows, the whole subject framework (for
           example Mathematics (B.E.S.T.)(Focus)), not a domain.
+        config:
+          meta:
+            contains_pii: false
 
       - name: is_replacement
         data_type: boolean
@@ -268,6 +313,9 @@ models:
           replacement-curriculum concept. Never TRUE here: no
           replacement-curriculum sitting resolves to a section enrollment, so
           none survive enrollment scoping.
+        config:
+          meta:
+            contains_pii: true
 
       - name: performance_band_label_number
         data_type: numeric
@@ -279,3 +327,241 @@ models:
           comparable across assessments, or across response types within one
           assessment: standard and group rows can carry different band labels
           than the assessment's overall rows.
+        config:
+          meta:
+            contains_pii: true
+
+      # Read from int_assessments__performance_band_union on source, band set
+      # id and band number.
+      - name: mastery_level
+        data_type: string
+        description: >-
+          The band's level relative to its set's mastery band. At/Above is the
+          mastery band and every band above it; Approaching is every band below
+          it labeled Level 2 on a Focus Assessments set, or the band directly
+          below the mastery band on an Illuminate set; Below is every other
+          band. Illuminate and Focus Assessments only; null for every other
+          source, for not-taken rows, and when the band set's setup breaks the
+          rule's assumptions.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_far_below
+        data_type: boolean
+        description: >-
+          True for the lowest band of a set when it is not a mastery band.
+          Illuminate and Focus Assessments only; null for every other source,
+          for not-taken rows, and when the band set's setup breaks the level
+          rule's assumptions.
+        config:
+          meta:
+            contains_pii: true
+
+      # Read by the Literacy Dashboard composite growth members in Cube (#6691).
+      - name: proficiency_level_change_since_first_period
+        data_type: int64
+        description: >-
+          Levels the student moved on this measure since the year's first
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS rows in the MOY and EOY windows, against the
+          student's BOY sitting. Null on BOY rows, when the student has no BOY
+          sitting, and for every other source. The 2 sittings can be at
+          different grades; each level is against its own grade's cut points.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: proficiency_level_change_since_second_period
+        data_type: int64
+        description: >-
+          Levels the student moved on this measure since the year's second
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS EOY rows, against the student's MOY sitting.
+          Null on BOY and MOY rows, when the student has no MOY sitting, and for
+          every other source. The 2 sittings can be at different grades; each
+          level is against its own grade's cut points.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_progress_goal_met
+        data_type: boolean
+        description: >-
+          The progress goal method's verdict: the method that holds each student
+          to their own goal line, from a starting score to a season goal (DIBELS
+          calls it the aimline). On a standard row, the score is at or above the
+          student's goal line; on a group row, the measure code met its
+          criteria; on an overall row, the round met its criteria. DIBELS
+          progress monitoring rows only. Null where the method does not cover
+          the student or published no goal line, and for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: progress_goal_score
+        data_type: numeric
+        description: >-
+          The student's goal line value on the test date. DIBELS progress
+          monitoring standard rows under the progress goal method only; null
+          elsewhere.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_padded_benchmark_met
+        data_type: boolean
+        description: >-
+          Whether the student meets the padded benchmark standard, under the
+          Internal method. On a standard row, the score meets it; on a group
+          row, every measure standard of the code meets it; on an overall row,
+          every measure standard of the round meets it. Null where T&L's status
+          gives no verdict and for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_next_benchmark_met
+        data_type: boolean
+        description: >-
+          Whether the student meets the next benchmark's standard, under the
+          progress goal method. On a standard row, the score meets it; on a
+          group row, every measure standard of the code meets it; on an overall
+          row, every measure standard of the round meets it. Null where T&L's
+          status gives no verdict (a round the student has not finished, a
+          standard not published) and for every other source.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_two_rounds_below_progress_goal
+        data_type: boolean
+        description: >-
+          Whether the student sat the measure standard below their goal line in
+          this round and in the previous round they were expected to sit. DIBELS
+          progress monitoring standard rows under the progress goal method only;
+          null elsewhere.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_round_complete
+        data_type: boolean
+        description: >-
+          Whether the student sat every measure the round expected. DIBELS
+          progress monitoring overall rows only; null elsewhere.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: season_progress_goal_score
+        data_type: numeric
+        description: >-
+          The score the student's goal line reaches at the end of the season.
+          DIBELS progress monitoring standard rows under the progress goal
+          method only; null elsewhere.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: progress_goal_category
+        data_type: string
+        description: >-
+          T&L's reporting bucket under the progress goal method, read against
+          both the goal line and the next benchmark: for the measure standard on
+          a standard row, for the measure code on a group row, and for the round
+          on an overall row. Each level has its own label set; only the round
+          adds Round Incomplete. DIBELS progress monitoring rows only; null
+          elsewhere.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: fct_assessment_scores_enrollment_scoped__dibels_pm_row
+    description: >-
+      A DIBELS progress monitoring score lands on its round administration,
+      resolved through the resolver's dibels_pm row, and carries the PM verdict
+      columns.
+    model: fct_assessment_scores_enrollment_scoped
+    given:
+      - input: ref("int_assessments__response_rollup")
+        rows: []
+      - input: ref("int_assessments__assessments_members")
+        rows: []
+      - input: ref("int_assessments__assessments_canonical")
+        rows: []
+      - input: ref("int_assessments__performance_band_union")
+        rows: []
+      - input: ref("int_assessments__state_scores")
+        rows: []
+      - input: ref("int_assessments__iready_domain_unpivot")
+        rows: []
+      - input: ref("stg_google_sheets__assessments__vendor_subject_crosswalk")
+        rows: []
+      - input: ref("stg_google_sheets__reporting__terms")
+        rows: []
+      # sql format: the PM verdict columns are new on this model
+      - input: ref("int_assessments__benchmark_scores")
+        format: sql
+        rows: |
+          select
+              'dibels_pm' as score_source,
+              'amplify' as source_system,
+              'Progress Monitoring' as test_type,
+              'kippnewark' as _dbt_source_project,
+              1001 as student_number,
+              2026 as academic_year,
+              'BOY->MOY: R2' as administration_period,
+              date('2026-10-20') as test_date,
+              'DIBELS' as raw_subject,
+              'Composite' as module_code,
+              cast(null as string) as discipline,
+              cast(40 as numeric) as scale_score,
+              cast(null as numeric) as national_percentile,
+              cast(null as string) as proficiency_level,
+              cast(null as int64) as proficiency_level_int,
+              true as is_mastery,
+              cast(null as bool) as is_proficient,
+              'standard' as response_type,
+              'Reading Fluency (ORF)' as response_type_code,
+              'Oral Reading Fluency' as response_type_description,
+              cast(null as int64) as rn_subj_day,
+              cast(null as int64) as rn_subj_round,
+              cast(null as bool) as is_latest_in_year,
+              cast(null as string) as assessment_id,
+              cast(null as int64) as proficiency_level_change_since_first_period,
+              cast(null as int64) as proficiency_level_change_since_second_period,
+              false as is_aimline_met,
+              cast(50 as numeric) as aimline_score_goal,
+              true as is_padded_benchmark_met,
+              false as is_next_benchmark_met,
+              true as is_two_rounds_below_aimline,
+              false as is_round_complete,
+              cast(70 as numeric) as aimline_season_score_goal,
+              'Below Aimline' as aimline_category,
+              'DIBELS' as illuminate_subject_area,
+      - input: ref("int_assessments__resolved_section_enrollments")
+        rows:
+          - student_number: 1001
+            academic_year: 2026
+            administration_period: "BOY->MOY: R2"
+            subject_area: DIBELS
+            _dbt_source_project: kippnewark
+            source_type: dibels_pm
+            student_section_enrollment_key: section-a
+            resolution_type: subject_section
+    expect:
+      rows:
+        - assessment_administration_key: 94d124a014408943398374474c9ed956
+          student_section_enrollment_key: section-a
+          response_type: standard
+          is_mastery: true
+          is_progress_goal_met: false
+          progress_goal_score: 50
+          is_padded_benchmark_met: true
+          is_next_benchmark_met: false
+          is_two_rounds_below_progress_goal: true
+          is_round_complete: false
+          season_progress_goal_score: 70
+          progress_goal_category: Below Aimline

@@ -15,7 +15,7 @@ with
             e.year_in_school,
         from {{ ref("int_powerschool__gpa_cumulative") }} as g
         inner join
-            {{ ref("base_powerschool__student_enrollments") }} as e
+            {{ ref("int_students__student_enrollments") }} as e
             on g.studentid = e.studentid
             and g.schoolid = e.schoolid
             and g._dbt_source_project = e._dbt_source_project

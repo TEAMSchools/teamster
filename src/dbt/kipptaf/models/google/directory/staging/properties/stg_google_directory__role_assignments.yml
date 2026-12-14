@@ -1,5 +1,7 @@
 models:
   - name: stg_google_directory__role_assignments
+    config:
+      enabled: false
     columns:
       - name: role_assignment_id
         data_type: string

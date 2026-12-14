@@ -12,21 +12,19 @@ with
             m.module_code,
             m.module_type,
             m.is_internal_assessment,
+            m.bucket_subject,
             m.source as assessment_type,
 
-            c.grade_level,
-
             'enrollment' as assessment_scope,
+            'internal' as assessment_family,
 
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
             cast(null as string) as test_type,
+
+            m.grade_level_id - 1 as grade_level,
         from {{ ref("int_assessments__assessments_members") }} as m
-        inner join
-            {{ ref("int_assessments__assessments_canonical") }} as c
-            on m.source = c.source
-            and m.canonical_assessment_id = c.canonical_assessment_id
         where m.is_internal_assessment
     ),
 
@@ -42,6 +40,7 @@ with
 
             false as is_internal_assessment,
             'enrollment' as assessment_scope,
+            'state' as assessment_family,
 
             cast(null as int64) as source_assessment_id,
             cast(null as string) as module_type,
@@ -49,6 +48,10 @@ with
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
             cast(null as string) as test_type,
+
+            case
+                discipline when 'ELA' then 'Reading' when 'Math' then 'Math'
+            end as bucket_subject,
         from {{ ref("int_assessments__state_nj_scores") }}
         where scale_score is not null
     ),
@@ -65,6 +68,7 @@ with
 
             false as is_internal_assessment,
             'enrollment' as assessment_scope,
+            'state' as assessment_family,
 
             cast(null as int64) as source_assessment_id,
             cast(null as string) as module_type,
@@ -72,6 +76,10 @@ with
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
             cast(null as string) as test_type,
+
+            case
+                discipline when 'ELA' then 'Reading' when 'Math' then 'Math'
+            end as bucket_subject,
         from {{ ref("int_fldoe__all_assessments") }}
         where scale_score is not null
     ),
@@ -81,11 +89,13 @@ with
         select distinct
             subject as subject_area,
             subject as module_code,
+            subject as bucket_subject,
 
             'iready' as assessment_type,
             'i-Ready Diagnostic' as title,
             false as is_internal_assessment,
             'enrollment' as assessment_scope,
+            'vendor_diagnostic' as assessment_family,
 
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
@@ -110,6 +120,7 @@ with
             'STAR' as title,
             false as is_internal_assessment,
             'enrollment' as assessment_scope,
+            'vendor_diagnostic' as assessment_family,
 
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
@@ -120,6 +131,7 @@ with
             cast(null as string) as test_type,
 
             if(star_subject = 'Math', 'Math', 'ELA') as scope,
+            if(star_subject = 'Math', 'Math', 'Reading') as bucket_subject,
         from {{ ref("stg_renlearn__star") }}
         where completed_date_value is not null and unified_score is not null
     ),
@@ -133,8 +145,10 @@ with
             'dibels' as assessment_type,
             'DIBELS' as title,
             'ELA' as scope,
+            'Reading' as bucket_subject,
             false as is_internal_assessment,
             'enrollment' as assessment_scope,
+            'vendor_diagnostic' as assessment_family,
 
             cast(null as int64) as grade_level,
             cast(null as int64) as source_assessment_id,
@@ -142,9 +156,33 @@ with
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
-            cast(null as string) as test_type,
-        from {{ ref("int_amplify__all_assessments") }}
+            -- DIBELS test_type, a key input: keep in step across models
+            'Benchmark' as test_type,
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark' and measure_standard = 'Composite'
+    ),
+
+    -- DIBELS PM: 1 assessment for every round, whatever the measure
+    dibels_pm_assessments as (
+        select
+            'Composite' as module_code,
+            'Reading' as subject_area,
+            'dibels' as assessment_type,
+            'DIBELS' as title,
+            'ELA' as scope,
+            'Reading' as bucket_subject,
+            false as is_internal_assessment,
+            'enrollment' as assessment_scope,
+            'vendor_diagnostic' as assessment_family,
+
+            cast(null as int64) as grade_level,
+            cast(null as int64) as source_assessment_id,
+            cast(null as string) as module_type,
+            cast(null as string) as combined_academic_subject,
+            cast(null as string) as aligned_academic_subject,
+            cast(null as string) as credit_category,
+            -- DIBELS test_type, a key input: keep in step across models
+            'Progress Monitoring' as test_type,
     ),
 
     -- grain projection, not dup-masking
@@ -166,8 +204,13 @@ with
             'college' as assessment_type,
             false as is_internal_assessment,
             'student' as assessment_scope,
+            'college' as assessment_family,
 
             'Official' as test_type,
+
+            case
+                course_discipline when 'ENG' then 'Reading' when 'MATH' then 'Math'
+            end as bucket_subject,
         from {{ ref("int_assessments__college_assessment") }}
     ),
 
@@ -190,6 +233,7 @@ with
             'college' as assessment_type,
             false as is_internal_assessment,
             'student' as assessment_scope,
+            'college' as assessment_family,
 
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
@@ -198,6 +242,13 @@ with
             'Practice' as test_type,
 
             scope as title,
+
+            case
+                when subject_area in ('EBRW', 'English', 'Reading')
+                then 'Reading'
+                when subject_area = 'Math'
+                then 'Math'
+            end as bucket_subject,
         from {{ ref("int_assessments__college_assessment_practice") }}
     ),
 
@@ -216,19 +267,21 @@ with
             'AP' as scope,
             false as is_internal_assessment,
             'student' as assessment_scope,
+            'ap' as assessment_family,
 
             cast(null as string) as combined_academic_subject,
             cast(null as string) as aligned_academic_subject,
             cast(null as string) as credit_category,
             cast(null as string) as test_type,
+            cast(null as string) as bucket_subject,
         from {{ ref("int_assessments__ap_assessments") }}
     ),
 
     {%- set union_cols -%}
         assessment_type, source_assessment_id, title, subject_area, scope,
         module_code, module_type, grade_level, is_internal_assessment,
-        assessment_scope, combined_academic_subject, aligned_academic_subject,
-        credit_category, test_type
+        assessment_scope, assessment_family, combined_academic_subject,
+        aligned_academic_subject, credit_category, test_type, bucket_subject
     {%- endset %}
 
     -- trunk-ignore(sqlfluff/ST03): referenced by string in dbt_utils.deduplicate
@@ -250,6 +303,9 @@ with
         union all
         select {{ union_cols }},
         from dibels_assessments
+        union all
+        select {{ union_cols }},
+        from dibels_pm_assessments
         union all
         select {{ union_cols }},
         from college_assessments
@@ -289,11 +345,13 @@ select
     module_code,
     module_type,
     is_internal_assessment,
+    assessment_family,
     combined_academic_subject,
     aligned_academic_subject,
     credit_category,
     source_assessment_id,
     test_type,
+    bucket_subject,
 
     assessment_type as `type`,
     subject_area as academic_subject,

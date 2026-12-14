@@ -8,11 +8,18 @@ with
             'KTAF' as org,
             'sis' as scaffold_source,
 
+            enrollment_academic_year,
+
             {{ extract_region("stg_powerschool__schools") }} as region,
 
-            {{ var("finalsite_recruitment_year") }} as enrollment_academic_year,
-
         from {{ ref("stg_powerschool__schools") }}
+        cross join
+            unnest(
+                [
+                    {{ var("finalsite_recruitment_year") }},
+                    {{ var("finalsite_recruitment_year") }} + 1
+                ]
+            ) as enrollment_academic_year
         where state_excludefromreporting = 0
 
         union all
@@ -26,15 +33,22 @@ with
             'KTAF' as org,
             'sis' as scaffold_source,
 
-            {{ extract_region("f") }} as region,
+            enrollment_academic_year,
 
-            {{ var("finalsite_recruitment_year") }} as enrollment_academic_year,
+            {{ extract_region("f") }} as region,
 
         from {{ ref("int_focus__schools") }} as f
         inner join
             {{ ref("stg_google_sheets__people__locations") }} as loc
             on f.school_number = loc.focus_school_id
             and not loc.is_pathways
+        cross join
+            unnest(
+                [
+                    {{ var("finalsite_recruitment_year") }},
+                    {{ var("finalsite_recruitment_year") }} + 1
+                ]
+            ) as enrollment_academic_year
         where f.max_syear is null
     ),
 
@@ -81,7 +95,10 @@ with
             and ps._dbt_source_project = cgl._dbt_source_project
     ),
 
-    existing_keys as (select region, schoolid, grade_level, from sis_scaffold),
+    existing_keys as (
+        select enrollment_academic_year, region, schoolid, grade_level,
+        from sis_scaffold
+    ),
 
     /* Schools/grades Finalsite is recruiting for that don't exist in
        PowerSchool/Focus yet -- see fresh-dashboard-data-model.md and the
@@ -90,9 +107,11 @@ with
        grain projection: school and region are attributes of schoolid,
        school_level is a pure function of grade_level, and the rest are
        literals -- so every selected column is functionally determined by
-       (region, schoolid, grade_level); not a mask for upstream duplicates. */
+       (enrollment_academic_year, region, schoolid, grade_level); not a mask
+       for upstream duplicates. */
     finalsite_new as (
         select distinct
+            u.enrollment_academic_year,
             u.schoolid,
             u.school,
             u.region,
@@ -109,18 +128,19 @@ with
                 else 'ES'
             end as school_level,
 
-            {{ var("finalsite_recruitment_year") }} as enrollment_academic_year,
-
         from {{ ref("int_finalsite__status_report_unpivot") }} as u
         left join
             existing_keys as k
-            on u.region = k.region
+            on u.enrollment_academic_year = k.enrollment_academic_year
+            and u.region = k.region
             and u.schoolid = k.schoolid
             and u.grade_level = k.grade_level
         where
-            u.enrollment_academic_year = {{ var("finalsite_recruitment_year") }}
+            u.enrollment_academic_year
+            between {{ var("finalsite_recruitment_year") }}
             and {{ var("finalsite_recruitment_year") }}
-            != {{ var("current_academic_year") }}
+            + 1
+            and u.enrollment_academic_year != {{ var("current_academic_year") }}
             and u.schoolid != 0
             and k.schoolid is null
     ),

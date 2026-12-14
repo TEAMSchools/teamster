@@ -1,3 +1,4 @@
+-- columns resolve at compile time from each region's relation
 with
     union_relations as (
         {{
@@ -12,6 +13,7 @@ with
                     source(
                         "kipppaterson_powerschool", "int_powerschool__spenrollments"
                     ),
+                    source("kippmiami_powerschool", "int_powerschool__spenrollments"),
                 ]
             )
         }}

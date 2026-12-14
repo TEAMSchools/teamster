@@ -211,6 +211,40 @@ erDiagram
 | `job_posting_key`          | `dim_job_postings`   |
 | `shared_with_location_key` | `dim_locations`      |
 
+## fct_signature_request_signers
+
+```mermaid
+erDiagram
+  fct_signature_request_signers }o--|| fct_signature_requests : "signature_request_key"
+  fct_signature_request_signers }o--|| dim_staff_work_history : "staff_work_history_key"
+  dim_staff_work_history }o--|| dim_staff_work_assignments : "work_assignment_key"
+  dim_staff_work_history }o--|| dim_staff : "staff_key"
+  dim_staff_work_history }o--|| dim_staff : "manager_staff_key"
+  dim_staff_work_assignments }o--|| dim_staff : "staff_key"
+  dim_staff_work_assignments }o--|| dim_staff : "time_approver_staff_key"
+```
+
+### Foreign keys
+
+| FK column                | References               |
+| ------------------------ | ------------------------ |
+| `signature_request_key`  | `fct_signature_requests` |
+| `staff_work_history_key` | `dim_staff_work_history` |
+
+## fct_signature_requests
+
+```mermaid
+erDiagram
+  fct_signature_requests {
+  }
+```
+
+### Foreign keys
+
+| FK column       | References  |
+| --------------- | ----------- |
+| `sent_date_key` | `dim_dates` |
+
 ## fct_staff_attrition
 
 ```mermaid
@@ -274,9 +308,9 @@ erDiagram
 erDiagram
   fct_staff_observation_scores }o--|| fct_staff_observations : "staff_observation_key"
   fct_staff_observation_scores }o--|| dim_staff_observation_rubric_measurements : "staff_observation_rubric_measurement_key"
+  fct_staff_observations }o--|| dim_staff_observation_rubrics : "staff_observation_rubric_key"
   fct_staff_observations }o--|| dim_staff : "teacher_staff_key"
   fct_staff_observations }o--|| dim_staff_observation_types : "staff_observation_type_key"
-  fct_staff_observations }o--|| dim_staff_observation_rubrics : "staff_observation_rubric_key"
   fct_staff_observations }o--|| dim_staff : "observer_staff_key"
   dim_staff_observation_rubric_measurements }o--|| dim_staff_observation_rubrics : "staff_observation_rubric_key"
 ```
@@ -292,9 +326,9 @@ erDiagram
 
 ```mermaid
 erDiagram
+  fct_staff_observations }o--|| dim_staff_observation_rubrics : "staff_observation_rubric_key"
   fct_staff_observations }o--|| dim_staff : "teacher_staff_key"
   fct_staff_observations }o--|| dim_staff_observation_types : "staff_observation_type_key"
-  fct_staff_observations }o--|| dim_staff_observation_rubrics : "staff_observation_rubric_key"
   fct_staff_observations }o--|| dim_staff : "observer_staff_key"
 ```
 
@@ -309,6 +343,40 @@ erDiagram
 | `staff_observation_type_key`   | `dim_staff_observation_types`   |
 | `teacher_staff_key`            | `dim_staff`                     |
 | `term_key`                     | `dim_terms`                     |
+
+## fct_student_attendance_enrollment_daily
+
+```mermaid
+erDiagram
+  fct_student_attendance_enrollment_daily }o--|| dim_student_enrollments : "student_enrollment_key"
+  dim_student_enrollments }o--|| dim_students : "student_key"
+```
+
+### Foreign keys
+
+| FK column                | References                |
+| ------------------------ | ------------------------- |
+| `date_key`               | `dim_dates`               |
+| `student_enrollment_key` | `dim_student_enrollments` |
+| `term_key`               | `dim_terms`               |
+
+## fct_student_attendance_enrollment_periods
+
+```mermaid
+erDiagram
+  fct_student_attendance_enrollment_periods }o--|| dim_student_enrollments : "student_enrollment_key"
+  dim_student_enrollments }o--|| dim_students : "student_key"
+```
+
+### Foreign keys
+
+| FK column                          | References                |
+| ---------------------------------- | ------------------------- |
+| `period_end_date_key`              | `dim_dates`               |
+| `period_start_date_key`            | `dim_dates`               |
+| `period_start_membership_date_key` | `dim_dates`               |
+| `student_enrollment_key`           | `dim_student_enrollments` |
+| `term_key`                         | `dim_terms`               |
 
 ## fct_student_attendance_interventions
 
@@ -347,38 +415,18 @@ erDiagram
 | `streak_start_date_key`  | `dim_dates`               |
 | `student_enrollment_key` | `dim_student_enrollments` |
 
-## fct_student_attendance_enrollment_daily
+## fct_student_subject_status_annual
 
 ```mermaid
 erDiagram
-  fct_student_attendance_enrollment_daily }o--|| dim_student_enrollments : "student_enrollment_key"
-  dim_student_enrollments }o--|| dim_students : "student_key"
+  fct_student_subject_status_annual }o--|| dim_students : "student_key"
 ```
 
 ### Foreign keys
 
-| FK column                | References                |
-| ------------------------ | ------------------------- |
-| `date_key`               | `dim_dates`               |
-| `student_enrollment_key` | `dim_student_enrollments` |
-| `term_key`               | `dim_terms`               |
-
-## fct_student_attendance_enrollment_periods
-
-```mermaid
-erDiagram
-  fct_student_attendance_enrollment_periods }o--|| dim_student_enrollments : "student_enrollment_key"
-  dim_student_enrollments }o--|| dim_students : "student_key"
-```
-
-### Foreign keys
-
-| FK column                | References                |
-| ------------------------ | ------------------------- |
-| `period_end_date_key`    | `dim_dates`               |
-| `period_start_date_key`  | `dim_dates`               |
-| `student_enrollment_key` | `dim_student_enrollments` |
-| `term_key`               | `dim_terms`               |
+| FK column     | References     |
+| ------------- | -------------- |
+| `student_key` | `dim_students` |
 
 ## fct_support_tickets
 

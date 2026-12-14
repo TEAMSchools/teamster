@@ -1,23 +1,27 @@
 models:
   - name: rpt_tableau__grants_timesheets
-    config:
-      enabled: false
+    description: >-
+      One row per federal grants timesheet form sent through DocuSign, for the
+      Federal Grants Timesheet Approval workbook. Each form carries its signing
+      status, who it is waiting on, and the staff member's school, entity,
+      manager, and job as of the day the form was sent, which drive the
+      workbook's row-level security. Names and accounts are current. A form
+      whose staff signer matches no staff record keeps null staff columns and
+      shows the signer's email as the name.
     columns:
-      - name: location_clean_name
+      - name: grants_timesheet_form_key
         data_type: string
-        description: >-
-          Canonical location from int_people__location_crosswalk. Drives the
-          Tableau location gate; retired name aliases collapse onto their
-          canonical clean name here.
+        description: Identifier of the DocuSign form. One row per value.
         data_tests:
-          - not_null
+          - unique
       - name: home_business_unit_name
         data_type: string
         description: >-
-          Legal entity. Drives the Tableau entity gate. Never location_region,
-          which is a property of the location rather than the person.
+          Legal entity of the staff signer on the send date. Drives the Tableau
+          entity gate. Never location_region, which is a property of the
+          location rather than the person. Null when the staff signer matched no
+          staff record.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values:
@@ -26,43 +30,390 @@ models:
                   - KIPP Miami
                   - KIPP Paterson
                   - KIPP TEAM and Family Schools Inc.
-      - name: survey_id
-        data_type: int64
-      - name: survey_title
+      - name: form_title
         data_type: string
-      - name: survey_response_id
-        data_type: int64
-      - name: edit_link
+        description: >-
+          Envelope subject line, which names the form and period. Some subjects
+          include the staff member's name.
+        config:
+          meta:
+            contains_pii: true
+      - name: sent_timestamp
+        data_type: timestamp
+        description: Time the form was sent, in UTC.
+      - name: envelope_status
         data_type: string
-      - name: respondent_df_employee_number
-        data_type: int64
-      - name: respondent_preferred_name
+        description: >-
+          Lowercased DocuSign envelope status. Null on forms whose last update
+          came before the feed recorded it.
+      - name: is_completed
+        data_type: boolean
+        description: >-
+          True when the envelope status is completed, or, when no envelope
+          status was recorded, every signer has completed.
+      - name: is_voided_or_declined
+        data_type: boolean
+        description: True when the form was voided or a signer declined.
+      - name: staff_signer_status
         data_type: string
+        description: DocuSign recipient status of the staff signer.
+      - name: approver_signer_status
+        data_type: string
+        description: >-
+          DocuSign recipient status of the approver. Null on single-signer
+          forms.
+      - name: pending_with
+        data_type: string
+        description: >-
+          Who must sign next, staff or approver — the first signer in routing
+          order who has not completed. Only the first 2 signers are read, as
+          staff and approver. Null when the form is complete, voided, or
+          declined, when no signer is left to sign, or when the signer waiting
+          is third or later.
+      - name: is_staff_matched
+        data_type: boolean
+        description: >-
+          True when the staff signer matched a staff record with a primary
+          assignment on the send date.
+      - name: staff_email
+        data_type: string
+        description: >-
+          Staff signer's email as cleaned in staging (lowercased, Paterson Prep
+          rewritten to kippnj.org).
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_email
+        data_type: string
+        description: Approver's email as cleaned in staging.
+        config:
+          meta:
+            contains_pii: true
+      - name: staff_full_name
+        data_type: string
+        description: Staff signer's current name.
+        config:
+          meta:
+            contains_pii: true
+      - name: staff_display_name
+        data_type: string
+        description: >-
+          Label for the staff signer — the staff record's name, or the email
+          when the signer matched no staff record.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_full_name
+        data_type: string
+        description: Approver's current name.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_display_name
+        data_type: string
+        description: >-
+          Label for the approver — the staff record's name, or the email when
+          the approver matched no staff record.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_mail
+        data_type: string
+        description: >-
+          Approver's current work email, so the workbook can show approvers the
+          forms waiting on them. The approver is not always the staff member's
+          reports-to manager.
+        config:
+          meta:
+            contains_pii: true
+      - name: approver_sam_account_name
+        data_type: string
+        description: Approver's Active Directory account name.
+        config:
+          meta:
+            contains_pii: true
+      - name: location_clean_name
+        data_type: string
+        description: >-
+          Staff signer's work location on the send date. Drives the Tableau
+          location gate. Null for locations the network's location list
+          excludes.
       - name: campus_name
         data_type: string
+        description: Campus of the staff signer's send-date location.
       - name: home_department_name
         data_type: string
+        description: Staff signer's home department on the send date.
       - name: job_function
         data_type: string
         description: >-
-          Drives the Tableau role predicate. Null where the roster records no
-          job function for the person.
-      - name: mail
+          Staff signer's job function on the send date, or the assignment's
+          current job function where the send-date job records none. Drives the
+          Tableau role predicate.
+      - name: job_function_code
         data_type: string
-        description: Post-cutover Tableau identity.
-      - name: user_principal_name
-        data_type: string
-      - name: reports_to_mail
-        data_type: string
-      - name: reports_to_sam_account_name
-        data_type: string
+        description: >-
+          Stable code for job_function (for example TEACH), unchanged when the
+          display name is renamed. Same send-date rule and fallback as
+          job_function.
       - name: job_title
         data_type: string
+        description: Staff signer's position title on the send date.
+      - name: mail
+        data_type: string
+        description: >-
+          Staff signer's current work email. Post-cutover Tableau identity.
+        config:
+          meta:
+            contains_pii: true
+      - name: user_principal_name
+        data_type: string
+        description: >-
+          Staff signer's sign-in name. Matched alongside mail in the Tableau
+          identity gate.
+        config:
+          meta:
+            contains_pii: true
       - name: sam_account_name
         data_type: string
-      - name: approver_email
+        description: Staff signer's Active Directory account name.
+        config:
+          meta:
+            contains_pii: true
+      - name: reports_to_mail
         data_type: string
-      - name: teammate_signature
-        data_type: date
-      - name: approver_signature
-        data_type: date
+        description: >-
+          Current work email of the staff signer's manager on the send date.
+        config:
+          meta:
+            contains_pii: true
+      - name: reports_to_sam_account_name
+        data_type: string
+        description:
+          Active Directory account name of the staff signer's manager on the
+          send date.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: rpt_tableau__grants_timesheets__mart_joins
+    description: >-
+      Pivots each form's signers into staff and approver columns from the marts.
+      A matched staff signer takes school, campus, entity, job function, and
+      manager from their send-date work-history period. A form keeps its row
+      with no manager, with a location outside dim_locations, with an unmatched
+      staff signer, with a single signer, and with no signers. Job function
+      falls back to the assignment's current job when the send-date period
+      records none. pending_with names the signer the form waits on.
+    model: rpt_tableau__grants_timesheets
+    given:
+      - input: ref("fct_signature_requests")
+        format: sql
+        rows: |
+          select
+              'k1' as signature_request_key,
+              date '2025-10-01' as sent_date_key,
+              timestamp '2025-10-01 13:00:00' as sent_timestamp,
+              'Matched' as form_title,
+              'sent' as status,
+              false as is_completed,
+              false as is_voided_or_declined,
+          union all select 'k2', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'NoManager', 'sent', false, false
+          union all select 'k3', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'ExcludedLocation', 'sent', false, false
+          union all select 'k4', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'StaffUnmatched', 'sent', false, false
+          union all select 'k5', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'Single', 'sent', false, false
+          union all select 'k6', date '2025-10-01', timestamp '2025-10-01 13:00:00', 'NoSigners', 'sent', false, false
+      - input: ref("fct_signature_request_signers")
+        format: sql
+        rows: |
+          select
+              'k1-1' as signature_request_signer_key,
+              'k1' as signature_request_key,
+              'hM' as staff_work_history_key,
+              1 as routing_order,
+              'Staff Member' as signer_role,
+              's1@kippnj.org' as signer_email,
+              'completed' as signer_status,
+              cast(null as timestamp) as signer_sent_timestamp,
+              false as is_awaiting_signature,
+          union all select 'k1-2', 'k1', 'hA', 2, 'Timesheet Approver', 'a1@kippnj.org', 'sent', null, true
+          union all select 'k2-1', 'k2', 'hN', 1, 'Staff Member', 's2@kippnj.org', 'sent', null, true
+          union all select 'k2-2', 'k2', 'hA', 2, 'Timesheet Approver', 'a1@kippnj.org', 'created', null, false
+          union all select 'k3-1', 'k3', 'hX', 1, 'Employee', 's3@kippnj.org', 'sent', null, true
+          union all select 'k4-1', 'k4', null, 1, 'Staff Member', 'x@kippnj.org', 'sent', null, true
+          union all select 'k4-2', 'k4', 'hA', 2, 'Timesheet Approver', 'a1@kippnj.org', 'created', null, false
+          union all select 'k5-1', 'k5', 'hM', 1, 'Employee', 's1@kippnj.org', 'sent', null, true
+      - input: ref("dim_staff_work_history")
+        format: sql
+        rows: |
+          select
+              'hM' as staff_work_history_key,
+              'sS' as staff_key,
+              'waM' as work_assignment_key,
+              'sM' as manager_staff_key,
+              'lL1' as work_location_key,
+              'TEAM Academy Charter School' as business_unit_name,
+              'Instruction' as department_name,
+              'Teacher' as position_title,
+              'Teacher' as job_function_name,
+              'TEACH' as job_function_code,
+          union all
+          select 'hN', 'sS2', 'waN', null, 'lL1', 'TEAM Academy Charter School', 'Operations', 'Associate', null, null,
+          union all
+          select 'hX', 'sS3', 'waX', 'sM', 'lMissing', 'KIPP Miami', 'Instruction', 'Teacher', 'Teacher', 'TEACH',
+          union all
+          select 'hA', 'sA', 'waA', null, 'lL1', 'TEAM Academy Charter School', 'Instruction', 'Principal', 'Leader', 'LEAD',
+      - input: ref("dim_staff")
+        format: sql
+        rows: |
+          select
+              'sS' as staff_key,
+              'Staff One' as full_name,
+              's1@kippnj.org' as work_email,
+              's1' as active_directory_username,
+              's1.upn@kippnj.org' as user_principal_name,
+          union all
+          select 'sS2', 'Staff Two', 's2@kippnj.org', 's2', 's2.upn@kippnj.org',
+          union all
+          select 'sS3', 'Staff Three', 's3@kippnj.org', 's3', 's3.upn@kippnj.org',
+          union all
+          select 'sM', 'Manager One', 'm1@kippnj.org', 'm1', 'm1.upn@kippnj.org',
+          union all
+          select 'sA', 'Approver One', 'a1@kippnj.org', 'a1', 'a1.upn@kippnj.org',
+      - input: ref("dim_locations")
+        rows:
+          - location_key: lL1
+            name: School One
+            campus: Campus One
+      - input: ref("dim_work_assignment_jobs")
+        format: sql
+        rows: |
+          select
+              'waM' as work_assignment_key,
+              'Teacher Later' as job_function_description,
+              'LATER' as job_function_code,
+              true as is_current,
+          union all select 'waN', 'Operations', 'SCOPS', true
+    expect:
+      rows:
+        - {
+            grants_timesheet_form_key: k1,
+            form_title: Matched,
+            pending_with: approver,
+            staff_signer_status: completed,
+            approver_signer_status: sent,
+            approver_email: a1@kippnj.org,
+            job_function_code: TEACH,
+            user_principal_name: s1.upn@kippnj.org,
+            is_staff_matched: true,
+            staff_display_name: Staff One,
+            mail: s1@kippnj.org,
+            location_clean_name: School One,
+            campus_name: Campus One,
+            home_business_unit_name: TEAM Academy Charter School,
+            job_function: Teacher,
+            reports_to_mail: m1@kippnj.org,
+            approver_display_name: Approver One,
+            approver_mail: a1@kippnj.org,
+          }
+        - {
+            grants_timesheet_form_key: k2,
+            form_title: NoManager,
+            pending_with: staff,
+            staff_signer_status: sent,
+            approver_signer_status: created,
+            approver_email: a1@kippnj.org,
+            job_function_code: SCOPS,
+            user_principal_name: s2.upn@kippnj.org,
+            is_staff_matched: true,
+            staff_display_name: Staff Two,
+            mail: s2@kippnj.org,
+            location_clean_name: School One,
+            campus_name: Campus One,
+            home_business_unit_name: TEAM Academy Charter School,
+            job_function: Operations,
+            reports_to_mail: null,
+            approver_display_name: Approver One,
+            approver_mail: a1@kippnj.org,
+          }
+        - {
+            grants_timesheet_form_key: k3,
+            form_title: ExcludedLocation,
+            pending_with: staff,
+            staff_signer_status: sent,
+            approver_signer_status: null,
+            approver_email: null,
+            job_function_code: TEACH,
+            user_principal_name: s3.upn@kippnj.org,
+            is_staff_matched: true,
+            staff_display_name: Staff Three,
+            mail: s3@kippnj.org,
+            location_clean_name: null,
+            campus_name: null,
+            home_business_unit_name: KIPP Miami,
+            job_function: Teacher,
+            reports_to_mail: m1@kippnj.org,
+            approver_display_name: null,
+            approver_mail: null,
+          }
+        - {
+            grants_timesheet_form_key: k4,
+            form_title: StaffUnmatched,
+            pending_with: staff,
+            staff_signer_status: sent,
+            approver_signer_status: created,
+            approver_email: a1@kippnj.org,
+            job_function_code: null,
+            user_principal_name: null,
+            is_staff_matched: false,
+            staff_display_name: x@kippnj.org,
+            mail: null,
+            location_clean_name: null,
+            campus_name: null,
+            home_business_unit_name: null,
+            job_function: null,
+            reports_to_mail: null,
+            approver_display_name: Approver One,
+            approver_mail: a1@kippnj.org,
+          }
+        - {
+            grants_timesheet_form_key: k5,
+            form_title: Single,
+            pending_with: staff,
+            staff_signer_status: sent,
+            approver_signer_status: null,
+            approver_email: null,
+            job_function_code: TEACH,
+            user_principal_name: s1.upn@kippnj.org,
+            is_staff_matched: true,
+            staff_display_name: Staff One,
+            mail: s1@kippnj.org,
+            location_clean_name: School One,
+            campus_name: Campus One,
+            home_business_unit_name: TEAM Academy Charter School,
+            job_function: Teacher,
+            reports_to_mail: m1@kippnj.org,
+            approver_display_name: null,
+            approver_mail: null,
+          }
+        - {
+            grants_timesheet_form_key: k6,
+            form_title: NoSigners,
+            pending_with: null,
+            staff_signer_status: null,
+            approver_signer_status: null,
+            approver_email: null,
+            job_function_code: null,
+            user_principal_name: null,
+            is_staff_matched: false,
+            staff_display_name: null,
+            mail: null,
+            location_clean_name: null,
+            campus_name: null,
+            home_business_unit_name: null,
+            job_function: null,
+            reports_to_mail: null,
+            approver_display_name: null,
+            approver_mail: null,
+          }

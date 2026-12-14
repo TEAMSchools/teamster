@@ -1,0 +1,140 @@
+# Applied with --set-ingress-policies, which replaces the whole ingress list.
+# Autopilot node image pulls reach Artifact Registry with a private caller IP
+# and no VPC network, so the perimeter treats them as outside callers.
+- title: gke-nodes-pull-own-images
+  ingressFrom:
+    identities:
+      - serviceAccount:624231820004-compute@developer.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: artifactregistry.googleapis.com
+        methodSelectors:
+          - method: artifactregistry.googleapis.com/DockerRead
+    resources:
+      - projects/624231820004
+- title: github-actions-push-images
+  ingressFrom:
+    identities:
+      - principalSet://iam.googleapis.com/projects/624231820004/locations/global/workloadIdentityPools/github/attribute.repository/TEAMSchools/teamster
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: artifactregistry.googleapis.com
+        methodSelectors:
+          - method: artifactregistry.googleapis.com/DockerRead
+          - method: artifactregistry.googleapis.com/DockerWrite
+    resources:
+      - projects/624231820004
+- title: dbt-cloud-bigquery
+  ingressFrom:
+    identities:
+      - serviceAccount:dbt-user@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: accessPolicies/879547694886/accessLevels/dbt_cloud_us1
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+- title: tableau-server-bigquery
+  ingressFrom:
+    identities:
+      - serviceAccount:tableau@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: accessPolicies/879547694886/accessLevels/tableau_server
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+# The callers below have no fixed IPs, so these rules pin identity only.
+# Cube holds no key: it reaches cube-cloud@ through workload identity.
+- title: cube-cloud-bigquery-storage
+  ingressFrom:
+    identities:
+      - serviceAccount:cube-cloud@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+      - serviceName: storage.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+# AppSheet and Airbyte Cloud both require a key. Drop airbyte@ once its
+# Salesforce and Zendesk syncs move to dlt (#2330, #2439).
+- title: appsheet-airbyte-bigquery
+  ingressFrom:
+    identities:
+      - serviceAccount:appsheet@teamster-332318.iam.gserviceaccount.com
+      - serviceAccount:airbyte@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+# Couchdrop's only GCS use is the ADP payroll drop at
+# /teamster-kipptaf/couchdrop/adp/payroll; once that folder moves to Drive,
+# delete this rule and couchdrop@'s key.
+- title: couchdrop-storage
+  ingressFrom:
+    identities:
+      - serviceAccount:couchdrop@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: storage.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+# Developer tools in the codespace (local dbt, client libraries). No key:
+# analysts impersonate it after signing in as themselves, so it opens nothing
+# the staff rule below does not. See docs/guides/codespaces.md.
+- title: codespace-bigquery
+  ingressFrom:
+    identities:
+      - serviceAccount:codespaces@teamster-332318.iam.gserviceaccount.com
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004
+# Staff, including the claude.ai BigQuery connector, which signs in as the
+# person. IAM still decides what each one can read; an IP limit would block
+# the connector and remote work.
+- title: staff-users
+  ingressFrom:
+    identityType: ANY_USER_ACCOUNT
+    sources:
+      - accessLevel: "*"
+  ingressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - method: "*"
+      - serviceName: storage.googleapis.com
+        methodSelectors:
+          - method: "*"
+    resources:
+      - projects/624231820004

@@ -4,6 +4,11 @@ from typing import NoReturn
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
 from dagster_shared import check
 from oauthlib.oauth2 import BackendApplicationClient
+from oauthlib.oauth2.rfc6749.errors import (
+    MissingTokenError,
+    ServerError,
+    TemporarilyUnavailableError,
+)
 from pydantic import Field, PrivateAttr
 from requests import Response, Session
 from requests.exceptions import ChunkedEncodingError
@@ -73,6 +78,24 @@ class GrowResource(ConfigurableResource):
             }
         )
 
+    # oauthlib raises MissingTokenError for any body with neither `access_token` nor
+    # `error` (an empty or HTML 5xx page). A standard OAuth `invalid_client` body
+    # raises InvalidClientError, which fails fast; a non-standard 401 body is
+    # retried like a flake.
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential_jitter(multiplier=5, max=30),
+        retry=retry_if_exception_type(
+            (
+                MissingTokenError,
+                ServerError,
+                TemporarilyUnavailableError,
+                RequestsConnectionError,
+                Timeout,
+            )
+        ),
+        reraise=True,
+    )
     def _get_access_token(self) -> dict:
         oauth = OAuth2Session(client=BackendApplicationClient(client_id=self.client_id))
 
@@ -89,7 +112,7 @@ class GrowResource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(3),
-        wait=wait_exponential_jitter(initial=5, max=30),
+        wait=wait_exponential_jitter(multiplier=5, max=30),
         retry=retry_if_exception_type(GrowServerError),
         reraise=True,
     )
@@ -129,7 +152,7 @@ class GrowResource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(3),
-        wait=wait_exponential_jitter(initial=5, max=30),
+        wait=wait_exponential_jitter(multiplier=5, max=30),
         retry=retry_if_exception_type(GrowIncompleteResponseError),
         reraise=True,
     )

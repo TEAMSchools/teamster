@@ -4,7 +4,7 @@
 select cd.schoolid, cd.yearid, count(*) as n_days,
 from {{ ref("int_students__calendar_day") }} as cd
 left join
-    {{ ref("int_students__student_enrollment_union") }} as e
+    {{ ref("int_students__student_enrollments") }} as e
     on cd.schoolid = e.schoolid
     and cd.academic_year = e.academic_year
     and cd._dbt_source_project = e._dbt_source_project

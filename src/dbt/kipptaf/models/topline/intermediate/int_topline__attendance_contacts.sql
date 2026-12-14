@@ -38,7 +38,7 @@ select
     co.week_end_sunday,
     co.is_enrolled_week,
     co.entrydate,
-    co.exitdate,
+    co.last_enrolled_date,
     co.academic_year,
     co.region,
     co.schoolid,

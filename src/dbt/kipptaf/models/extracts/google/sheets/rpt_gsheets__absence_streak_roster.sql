@@ -11,7 +11,8 @@ select
     co.school as school_name,
     co.grade_level,
     co.entrydate,
-    co.exitdate,
+    -- the sheet's header stays exitdate; the value is the last enrolled day
+    co.last_enrolled_date as exitdate,
     co.exitcode,
     co.exitcomment,
 

@@ -76,6 +76,9 @@ with
 
             gt.gpa_y1,
 
+            b.nj_student_tier_ela,
+            b.nj_student_tier_math,
+
             /* The bucket the three subject blocks below pivot on. Official rows
                carry it in aligned_subject, which folds SAT EBRW and ACT Reading
                into one EBRW/Reading value; practice rows leave that column null
@@ -84,9 +87,9 @@ with
                and reading only the former would drop every practice row. */
             coalesce(sc.aligned_subject, sc.aligned_subject_area) as pivot_subject,
 
-            coalesce(c.ccr_course, 'No Data') as ccr_course,
-            coalesce(c.ccr_teacher_name, 'No Data') as ccr_teacher_name,
-            coalesce(c.ccr_section, 'No Data') as ccr_section,
+            coalesce(c.courses_course_name, 'No Data') as ccr_course,
+            coalesce(c.teacher_lastfirst, 'No Data') as ccr_teacher_name,
+            coalesce(c.ccr_schedule_section, 'No Data') as ccr_section,
 
             if(sc.scale_score >= g.min_score, 'Yes', 'No') as met_minimum,
             if(sc.rn_highest = 1, 'Yes', 'No') as highest_score_by_test,
@@ -101,9 +104,10 @@ with
             and sc.score_type = g.expected_score_type
         left join sat_highlights as sh on e.student_number = sh.student_number
         left join
-            {{ ref("int_students__ccr_schedule") }} as c
-            on e.student_number = c.student_number
-            and e.academic_year = c.academic_year
+            {{ ref("int_students__course_enrollments") }} as c
+            on e.student_number = c.students_student_number
+            and e.academic_year = c.cc_academic_year
+            and c.rn_ccr_schedule = 1
         /* is_current stays in the ON clause: in WHERE it would collapse this
            left join to an inner and drop every student with no PowerSchool GPA
            row, including all of Miami. */
@@ -113,6 +117,11 @@ with
             and e.yearid = gt.yearid
             and e._dbt_source_project = gt._dbt_source_project
             and gt.is_current
+        left join
+            {{ ref("int_students__college_assessment_buckets_pivot") }} as b
+            on e.student_number = b.student_number
+            and e.academic_year = b.academic_year
+            and e._dbt_source_project = b._dbt_source_project
         where
             e.academic_year = {{ var("current_academic_year") }}
             and e.graduation_year >= {{ var("current_academic_year") + 1 }}
@@ -153,6 +162,8 @@ with
             sat_total_superscore,
             sat_ebrw_highest,
             sat_math_highest,
+            nj_student_tier_ela,
+            nj_student_tier_math,
             scope as test_type,
             administration_type,
             test_date,
@@ -282,6 +293,8 @@ with
             sat_total_superscore,
             sat_ebrw_highest,
             sat_math_highest,
+            nj_student_tier_ela,
+            nj_student_tier_math,
             scope,
             administration_type,
             test_date
@@ -339,5 +352,8 @@ select
     math_highest_score_by_test as `Highest Score by Test - Math`,
     math_hs_grad_ready as `Meeting High School Grad Benchmark - Math`,
     math_college_ready as `Meeting College Ready Benchmark - Math`,
+
+    nj_student_tier_ela as `ELA Bucket`,
+    nj_student_tier_math as `Math Bucket`,
 
 from pivoted

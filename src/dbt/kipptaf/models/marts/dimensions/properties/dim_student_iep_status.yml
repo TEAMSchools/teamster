@@ -22,6 +22,18 @@ models:
             - kipptaf
             - marts
             - dim_student_iep_status
+    data_tests:
+      # A student holds 1 IEP classification per district on any date. End
+      # dates are inclusive, so spans must not share a day (gaps required);
+      # single-day spans are valid. A failure usually means EdPlan sent 2
+      # snapshot rows with overlapping dates and different spedlep values.
+      - dbt_utils.mutually_exclusive_ranges:
+          arguments:
+            lower_bound_column: effective_date_start_key
+            upper_bound_column: effective_date_end_key
+            partition_by: student_key, _dbt_source_project
+            gaps: required
+            zero_length_range_allowed: true
     columns:
       - name: student_iep_status_key
         data_type: string

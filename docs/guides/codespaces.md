@@ -239,18 +239,23 @@ own, so a call that worked under your user credential can still 403 under ADC.
   mount options were not used — they are not supported on all Codespaces hosts.
 - **`--cap-add` stripped**: Codespaces silently strips `--cap-add` from
   `runArgs` — namespace-based sandboxing (bwrap, unshare) will not work.
-- **dbt Core Tools extension**: activates on
-  `workspaceContains:**/dbt_project.yml` and parses projects on startup. Risk:
-  extension may activate before `uv sync` installs dbt-core.
+- **dbt extension**: dbt Labs' `dbtLabsInc.dbt` activates on
+  `workspaceContains:**/dbt_project.yml` and runs the repo's `.venv/bin/dbt`
+  (`dbt.dbtPath` in `devcontainer.json`). It may activate before `uv sync`
+  installs dbt; reload the window once setup finishes.
 - **uv cache lives outside the repo**: `UV_CACHE_DIR` points at
   `/workspaces/.uv-cache` so the cache sits on the same filesystem as the venvs,
   letting `UV_LINK_MODE=hardlink` share package files instead of copying them
   into every worktree `.venv`. Both settings come from `devcontainer.json`, so a
-  change to either needs a container rebuild. The rebuild discards the old cache
-  at `~/.cache/uv` along with the rest of the home directory, so there is
-  nothing to clean up afterwards. If a host ever puts the cache and
-  `/workspaces` on different filesystems, uv warns and falls back to copying
-  rather than failing.
+  change to either needs a container rebuild. Trunk runs actions without these
+  settings, so a script trunk runs must set them itself, as
+  `.vscode/scripts/post-merge.sh` does. Without them, uv falls back to
+  `~/.cache/uv`, which is on a different filesystem, and copies every file. It
+  warns `Failed to hardlink files; falling back to full copy` and keeps going. A
+  `~/.cache/uv` folder that keeps growing means some process is running uv
+  without these settings. Once that process is fixed, delete `~/.cache/uv`. A
+  `.venv` that was built that way keeps its copies until you delete it and run
+  `uv sync` again.
 - **A rebuild wipes the home directory**: `/home/vscode` sits on the container
   overlay and only `/workspaces` is on the persistent volume, so a rebuild
   deletes `~/.claude` — every Claude Code session transcript, the stored

@@ -41,10 +41,7 @@ with
                 score_source = 'state_nj', assessment_name, 'FAST PM3'
             ) as assessment_type,
 
-            -- grade 3 FAST reads PM1 of the same year, not PM3 of the prior year
-            academic_year + if(
-                score_source = 'state_fl' and administration_period = 'PM1', 0, 1
-            ) as academic_year_plus,
+            benchmark_academic_year as academic_year_plus,
 
             is_proficient_int,
             is_approaching_int,
@@ -261,7 +258,7 @@ with
             end as band,
         from {{ ref("int_extracts__student_enrollments_subjects") }} as co
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as cc
+            {{ ref("int_students__course_enrollments") }} as cc
             on co.studentid = cc.cc_studentid
             and co.yearid = cc.cc_yearid
             and co._dbt_source_project = cc._dbt_source_project
@@ -329,7 +326,7 @@ with
             end as band,
         from {{ ref("int_extracts__student_enrollments_subjects") }} as co
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as cc
+            {{ ref("int_students__course_enrollments") }} as cc
             on co.studentid = cc.cc_studentid
             and co.yearid = cc.cc_yearid
             and co._dbt_source_project = cc._dbt_source_project
@@ -395,7 +392,7 @@ with
             end as band,
         from {{ ref("int_extracts__student_enrollments_subjects") }} as co
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as cc
+            {{ ref("int_students__course_enrollments") }} as cc
             on co.studentid = cc.cc_studentid
             and co.yearid = cc.cc_yearid
             and co._dbt_source_project = cc._dbt_source_project

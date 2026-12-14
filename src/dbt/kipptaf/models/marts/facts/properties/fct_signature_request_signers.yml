@@ -1,0 +1,123 @@
+models:
+  - name: fct_signature_request_signers
+    description: >-
+      One row per signer of each signature request, in routing order. A signer
+      who matches a staff member is pinned to that person's primary work-history
+      period on the day the request was sent.
+    columns:
+      - name: signature_request_signer_key
+        data_type: string
+        description: Surrogate primary key of the signer row.
+        constraints:
+          - type: primary_key
+            warn_unsupported: false
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: signature_request_key
+        data_type: string
+        description: The signature request this signer belongs to.
+        config:
+          meta:
+            foreign_key:
+              to: ref('fct_signature_requests')
+              to_columns: [signature_request_key]
+      - name: staff_work_history_key
+        data_type: string
+        description: >-
+          The signer's primary work-history period that covers the request's
+          send date. Null when the signer matches no staff record or had no
+          primary assignment on that date.
+        config:
+          meta:
+            foreign_key:
+              to: ref('dim_staff_work_history')
+              to_columns: [staff_work_history_key]
+      - name: routing_order
+        data_type: int64
+        description: >-
+          Signer's position in the routing order, starting at 1. On grants
+          timesheet forms, 1 is the staff member and 2 the approver.
+      - name: signer_role
+        data_type: string
+        description: Role name the request's template gives this signer.
+      - name: signer_email
+        data_type: string
+        description: >-
+          Email the request was sent to, cleaned. Identifies a signer who
+          matches no staff record.
+        config:
+          meta:
+            contains_pii: true
+      - name: signer_status
+        data_type: string
+        description: >-
+          Signer's status (created, sent, delivered, completed, declined).
+      - name: signer_sent_timestamp
+        data_type: timestamp
+        description: >-
+          When the request was sent to this signer, in UTC. Null when only the
+          request's send time was recorded.
+      - name: is_awaiting_signature
+        data_type: boolean
+        description: >-
+          True on the signer the request is waiting on: the first in routing
+          order who has not completed, while the request is neither completed
+          nor voided or declined.
+
+unit_tests:
+  - name: fct_signature_request_signers__as_of_work_history
+    description: >-
+      Picks each signer's primary work-history period that covers the send date,
+      on both window boundaries, ignores a covering non-primary period, and
+      keeps signers who match no staff record or have no primary period.
+    model: fct_signature_request_signers
+    given:
+      - input: ref("int_people__signature_request_signers")
+        format: sql
+        rows: |
+          select
+              'e_end' as envelope_id,
+              1 as routing_order,
+              's1@kippnj.org' as signer_email,
+              'sent' as signer_status,
+              'Staff Member' as signer_role,
+              cast(null as timestamp) as signer_sent_timestamp,
+              101 as employee_number,
+              date '2025-08-31' as sent_date,
+              true as is_awaiting_signature,
+          union all select 'e_end', 2, 'a1@kippnj.org', 'created', 'Timesheet Approver', null, 201, date '2025-08-31', false
+          union all select 'e_start', 1, 's1@kippnj.org', 'sent', 'Staff Member', null, 101, date '2025-09-01', true
+          union all select 'e_nonprimary', 1, 's2@kippnj.org', 'sent', 'Staff Member', null, 102, date '2025-10-15', true
+          union all select 'e_unmatched', 1, 'x@kippnj.org', 'sent', 'Employee', null, null, date '2025-10-15', true
+      - input: ref("dim_staff_work_history")
+        format: sql
+        rows: |
+          select
+              'h1' as staff_work_history_key,
+              to_hex(md5('101')) as staff_key,
+              true as is_primary_position,
+              date '2025-07-01' as effective_start_date,
+              date '2025-08-31' as effective_end_date,
+          union all select 'h2', to_hex(md5('101')), true, date '2025-09-01', date '9999-12-31'
+          union all select 'h3', to_hex(md5('102')), false, date '2025-01-01', date '9999-12-31'
+          union all select 'h4', to_hex(md5('102')), true, date '2024-01-01', date '2024-12-31'
+          union all select 'h5', to_hex(md5('201')), true, date '2025-01-01', date '9999-12-31'
+    expect:
+      format: sql
+      rows: |
+        select
+            to_hex(md5('e_end-1')) as signature_request_signer_key,
+            to_hex(md5('e_end')) as signature_request_key,
+            'h1' as staff_work_history_key,
+            1 as routing_order,
+            'Staff Member' as signer_role,
+            's1@kippnj.org' as signer_email,
+            'sent' as signer_status,
+            cast(null as timestamp) as signer_sent_timestamp,
+            true as is_awaiting_signature,
+        union all select to_hex(md5('e_end-2')), to_hex(md5('e_end')), 'h5', 2, 'Timesheet Approver', 'a1@kippnj.org', 'created', null, false
+        union all select to_hex(md5('e_start-1')), to_hex(md5('e_start')), 'h2', 1, 'Staff Member', 's1@kippnj.org', 'sent', null, true
+        union all select to_hex(md5('e_nonprimary-1')), to_hex(md5('e_nonprimary')), null, 1, 'Staff Member', 's2@kippnj.org', 'sent', null, true
+        union all select to_hex(md5('e_unmatched-1')), to_hex(md5('e_unmatched')), null, 1, 'Employee', 'x@kippnj.org', 'sent', null, true

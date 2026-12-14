@@ -48,34 +48,33 @@ per-model unless overriding:
 
 ### kipptaf dbt asset groups
 
-`kipptaf` splits dbt into four separate `@dbt_assets` groups with different
-resource requirements and selection criteria:
+`kipptaf` splits dbt into three separate `@dbt_assets` groups with different
+selection criteria:
 
-| Variable                  | `select`              | `exclude`                                             | CPU   |
-| ------------------------- | --------------------- | ----------------------------------------------------- | ----- |
-| `core_dbt_assets`         | `fqn:*`               | `source:adp_payroll+`, `tag:google_sheet`, `extracts` | 2000m |
-| `reporting_dbt_assets`    | `extracts`            | `source:adp_payroll+`                                 | 1750m |
-| `google_sheet_dbt_assets` | `tag:google_sheet`    | —                                                     | —     |
-| `adp_payroll_dbt_assets`  | `source:adp_payroll+` | —                                                     | —     |
+| Variable                  | Selection                                                     |
+| ------------------------- | ------------------------------------------------------------- |
+| `core_dbt_assets`         | selector `core_dbt_assets` in `src/dbt/kipptaf/selectors.yml` |
+| `google_sheet_dbt_assets` | `tag:google_sheet`                                            |
+| `adp_payroll_dbt_assets`  | `source:adp_payroll+` (partitioned by payroll file)           |
 
 `core_dbt_assets` is the canonical group — it is the one Tableau workbook
 dependencies are resolved against.
 
 ### PowerSchool integration
 
-PowerSchool has two live integration paths, plus a retired one:
+PowerSchool has two live integration paths, plus two retired ones:
 
-| Integration    | Protocol               | Schools        | Notes                                              |
-| -------------- | ---------------------- | -------------- | -------------------------------------------------- |
-| SIS via dlt    | Oracle over SSH tunnel | Newark, Camden | Current pattern; replaces the ODBC path below      |
-| SIS via SFTP   | File ingestion         | Paterson only  | Schema-only use case                               |
-| Enrollment API | REST                   | All            | Separate from SIS; handles form submission records |
+| Integration    | Protocol               | Schools    | Notes                                              |
+| -------------- | ---------------------- | ---------- | -------------------------------------------------- |
+| SIS via dlt    | Oracle over SSH tunnel | NJ regions | Current pattern; replaces the ODBC path below      |
+| Enrollment API | REST                   | All        | Separate from SIS; handles form submission records |
 
 **Miami** no longer runs a live PowerSchool SIS integration — its pre-Focus
 PowerSchool data is archived in the frozen BigQuery dataset
 `kippmiami_powerschool` (do not drop). SIS via ODBC (Oracle over a live SSH
-tunnel) is archived — the code and dbt models remain in place but no district
-builds them.
+tunnel) and SIS via SFTP are retired. Their Dagster code remains in place, and
+their dbt models moved to the `TEAMSchools/powerschool-odbc` and
+`TEAMSchools/powerschool-sftp` repositories.
 
 ### PowerSchool regional extracts
 

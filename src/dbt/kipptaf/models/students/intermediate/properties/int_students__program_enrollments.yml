@@ -1,0 +1,91 @@
+models:
+  - name: int_students__program_enrollments
+    description: >-
+      One row per student special-program enrollment (counseling services,
+      student athlete, tutoring, home instruction, buckets, and so on), across
+      the network's PowerSchool regions. The domain model every kipptaf reader
+      uses for PowerSchool program enrollments. Dates are as entered in
+      PowerSchool. It passes int_powerschool__spenrollments through unchanged so
+      that domain and rpt_ models read programs from the domain layer (A1); do
+      not point readers back at the source model.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - _dbt_source_project
+              - dcid
+          config:
+            severity: error
+    columns:
+      - name: _dbt_source_relation
+        data_type: string
+        description: Region and table the row came from.
+      - name: _dbt_source_project
+        data_type: string
+        description: District code location the row came from.
+      - name: dcid
+        data_type: int64
+        description:
+          Unique identifier of the program enrollment within a region.
+      - name: id
+        data_type: int64
+        description:
+          Sequential program enrollment number. Not guaranteed unique.
+      - name: studentid
+        data_type: int64
+        description: Internal student identifier, joined to the student record.
+      - name: programid
+        data_type: int64
+        description: Program identifier.
+      - name: gradelevel
+        data_type: int64
+        description: Grade level of the student in this program.
+      - name: sp_comment
+        data_type: string
+        description: Comment on the enrollment.
+      - name: enter_date
+        data_type: date
+        description: The date the student entered the program.
+      - name: exit_date
+        data_type: date
+        description: >-
+          The program exit date as entered in PowerSchool. Staff enter either
+          the student's last day in the program or the day after, and the
+          convention varies by program.
+      - name: exitcode
+        data_type: string
+        description: Code for how or why the student exited the program.
+      - name: student_number
+        data_type: int64
+        description: School-facing student number.
+        config:
+          meta:
+            contains_pii: true
+      - name: academic_year
+        data_type: int64
+        description: Academic year of the program enrollment.
+      - name: rn_student_program_year_desc
+        data_type: int64
+        description: >-
+          Rank of the enrollment among the student's enrollments in the same
+          program and academic year, latest first.
+      - name: rn_student_program_year_current
+        data_type: int64
+        description: >-
+          1 marks one row per student, program, and school year, preferring a
+          current enrollment, then the latest enter date. Filter on 1 with
+          is_current to list each student's current programs once, even when the
+          same program was entered twice.
+      - name: specprog_name
+        data_type: string
+        description: Program name.
+      - name: is_current
+        data_type: boolean
+        description: Whether the program enrollment is current today.
+      - name: is_out_of_district
+        data_type: boolean
+        description: Whether the program is Out of District.
+      - name: is_self_contained
+        data_type: boolean
+        description:
+          Whether the program is a self-contained special education program.

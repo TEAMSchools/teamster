@@ -12,14 +12,14 @@ with
             a.scope,
             a.module_type,
             a.module_code,
-            a.canonical_assessment_id,
 
-            region,
+            rg.region,
+            rg.canonical_assessment_id,
 
             coalesce(a.tagged_grade_level_id, agl.grade_level_id) as grade_level_id,
-            concat('kipp', lower(region)) as _dbt_source_project,
+            concat('kipp', lower(rg.region)) as _dbt_source_project,
         from {{ ref("int_assessments__assessments_members") }} as a
-        cross join unnest(a.regions_assessed_array) as region
+        cross join unnest(a.region_groups) as rg
         left join
             {{ ref("stg_illuminate__dna_assessments__assessment_grade_levels") }} as agl
             on a.assessment_id = agl.assessment_id
@@ -86,7 +86,7 @@ with
             ce.student_number,
             ce.powerschool_school_id,
             ce.cc_dateenrolled,
-            ce.cc_dateleft,
+            ce.last_enrolled_date,
             ce.discipline,
             ce.cc_dcid,
 
@@ -97,7 +97,10 @@ with
             on a.student_number = ce.student_number
             and a.region = ce.region
             and a.subject_area = ce.subject_area
-            and a.administered_at between ce.cc_dateenrolled and ce.cc_dateleft
+            -- TODO(#6576): 1-day grace past the last enrolled day while PowerSchool
+            -- still records some section ends as the last day attended
+            and a.administered_at
+            between ce.cc_dateenrolled and ce.section_window_end_date
             and not ce.is_advanced_math_student
 
         union all
@@ -125,7 +128,7 @@ with
             ce.student_number,
             ce.powerschool_school_id,
             ce.cc_dateenrolled,
-            ce.cc_dateleft,
+            ce.last_enrolled_date,
             ce.discipline,
             ce.cc_dcid,
 
@@ -135,7 +138,10 @@ with
             {{ ref("int_assessments__course_enrollments") }} as ce
             on a.subject_area = ce.subject_area
             and a.region = ce.region
-            and a.administered_at between ce.cc_dateenrolled and ce.cc_dateleft
+            -- TODO(#6576): 1-day grace past the last enrolled day while PowerSchool
+            -- still records some section ends as the last day attended
+            and a.administered_at
+            between ce.cc_dateenrolled and ce.section_window_end_date
         inner join
             {{ ref("stg_illuminate__public__students") }} as s
             on ce.student_number = s.local_student_id
@@ -151,7 +157,7 @@ with
 
             row_number() over (
                 partition by source, assessment_id, illuminate_student_id
-                order by cc_dateleft desc, cc_dateenrolled desc
+                order by last_enrolled_date desc, cc_dateenrolled desc
             ) as rn,
         from internal_assessments
     ),
@@ -176,7 +182,7 @@ with
             student_number,
             powerschool_school_id,
             cc_dateenrolled,
-            cc_dateleft,
+            last_enrolled_date,
             discipline,
             cc_dcid,
             cc_source_project,
@@ -201,7 +207,9 @@ with
             a.scope,
             a.module_type,
             a.module_code,
-            a.canonical_assessment_id,
+
+            -- each Apex assessment is its own canonical group
+            a.assessment_id as canonical_assessment_id,
         from {{ ref("int_focus__apex_results") }} as r
         inner join
             {{ ref("int_assessments__assessments_members") }} as a
@@ -241,8 +249,8 @@ with
                 count(distinct ce.cc_dcid) = 1, min(ce.cc_dateenrolled), null
             ) as cc_dateenrolled,
             if(
-                count(distinct ce.cc_dcid) = 1, max(ce.cc_dateleft), null
-            ) as cc_dateleft,
+                count(distinct ce.cc_dcid) = 1, max(ce.last_enrolled_date), null
+            ) as last_enrolled_date,
         from apex_tested as t
         inner join
             {{ ref("int_assessments__course_enrollments") }} as ce
@@ -250,7 +258,7 @@ with
             and t.subject_area = ce.subject_area
             and t._dbt_source_project = ce._dbt_source_project
             and t.date_taken >= ce.cc_dateenrolled
-            and t.date_taken < ce.cc_dateleft
+            and t.date_taken <= ce.last_enrolled_date
         where ce.cc_dcid is not null
         group by t.student_number, t.assessment_id
     ),
@@ -266,11 +274,11 @@ with
             se.grade_level + 1 as grade_level_id,
         from apex_tested as t
         inner join
-            {{ ref("int_extracts__student_enrollments") }} as se
+            {{ ref("int_students__student_enrollments") }} as se
             on t.student_number = se.student_number
             and t._dbt_source_project = se._dbt_source_project
             and t.date_taken >= se.entrydate
-            and t.date_taken < se.exitdate
+            and t.date_taken <= se.last_enrolled_date
     )
 
 select
@@ -293,7 +301,7 @@ select
     ia.cc_dcid,
     ia.cc_source_project,
     ia.cc_dateenrolled,
-    ia.cc_dateleft,
+    ia.last_enrolled_date,
 
     ia._dbt_source_project,
     ia.canonical_assessment_id,
@@ -305,8 +313,6 @@ select
     false as is_replacement,
 
     cast(null as string) as section_match_method,
-
-    null as is_region_tagged,
 from internal_assessments_deduped as ia
 left join
     {{ ref("stg_illuminate__dna_assessments__students_assessments") }} as sa
@@ -347,11 +353,11 @@ select
     cast(null as int64) as cc_dcid,
     cast(null as string) as cc_source_project,
     cast(null as date) as cc_dateenrolled,
-    cast(null as date) as cc_dateleft,
+    cast(null as date) as last_enrolled_date,
 
     str.dagster_code_location as _dbt_source_project,
 
-    a.canonical_assessment_id,
+    rg.canonical_assessment_id,
 
     sa.student_assessment_id,
     sa.date_taken,
@@ -360,8 +366,6 @@ select
     true as is_replacement,
 
     cast(null as string) as section_match_method,
-
-    coalesce(str.region in unnest(c.regions_array), false) as is_region_tagged,
 from {{ ref("int_assessments__assessments_members") }} as a
 inner join
     {{ ref("stg_illuminate__dna_assessments__students_assessments") }} as sa
@@ -374,11 +378,9 @@ inner join
     and a.academic_year = ssa.academic_year
     and a.tagged_grade_level_id != ssa.grade_level_id
     and ssa.rn_student_session_desc = 1
-left join school_to_region as str on ssa.site_id = str.powerschool_school_id
-left join
-    {{ ref("int_assessments__assessments_canonical") }} as c
-    on a.source = c.source
-    and a.canonical_assessment_id = c.canonical_assessment_id
+inner join school_to_region as str on ssa.site_id = str.powerschool_school_id
+-- INNER: a score from a region the copy is not tagged for has no group
+inner join unnest(a.region_groups) as rg on str.region = rg.region
 where
     a.is_internal_assessment
     and a.source = 'illuminate'
@@ -420,11 +422,12 @@ select
     cast(null as int64) as cc_dcid,
     cast(null as string) as cc_source_project,
     cast(null as date) as cc_dateenrolled,
-    cast(null as date) as cc_dateleft,
+    cast(null as date) as last_enrolled_date,
 
     str.dagster_code_location as _dbt_source_project,
 
-    a.canonical_assessment_id,
+    -- each external assessment is its own canonical group
+    a.assessment_id as canonical_assessment_id,
 
     sa.student_assessment_id,
     sa.date_taken,
@@ -433,8 +436,6 @@ select
     false as is_replacement,
 
     cast(null as string) as section_match_method,
-
-    null as is_region_tagged,
 from {{ ref("int_assessments__assessments_members") }} as a
 inner join
     {{ ref("stg_illuminate__dna_assessments__students_assessments") }} as sa
@@ -477,7 +478,7 @@ select
     sc.cc_dcid,
     sc.cc_source_project,
     sc.cc_dateenrolled,
-    sc.cc_dateleft,
+    sc.last_enrolled_date,
 
     t._dbt_source_project,
 
@@ -495,8 +496,6 @@ select
         then 'single'
         else 'multiple'
     end as section_match_method,
-
-    null as is_region_tagged,
 from apex_tested as t
 left join
     apex_sections as sc

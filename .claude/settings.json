@@ -178,7 +178,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "rm -f .claude/scratch/.gotchas-* 2>/dev/null; true"
+            "command": "rm -f \"$CLAUDE_PROJECT_DIR\"/.claude/scratch/.gotchas-* 2>/dev/null; true"
           }
         ]
       }
@@ -189,7 +189,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/check-sensitive.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-sensitive.sh",
             "statusMessage": "Checking if path is safe to access..."
           }
         ]
@@ -199,7 +199,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/tool-gotchas.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/tool-gotchas.sh",
             "statusMessage": "Loading tool-specific gotchas..."
           }
         ]
@@ -211,7 +211,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/check-output.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-output.sh",
             "statusMessage": "Scanning output for secret leakage..."
           }
         ]
@@ -255,5 +255,21 @@
     }
   },
   "promptSuggestionEnabled": false,
-  "autoMemoryEnabled": false
+  "autoMemoryEnabled": false,
+  "claudeMdExcludes": [
+    "**/.claude/worktrees/**/.claude/rules/**",
+    "**/.claude/worktrees/**/.claude/CLAUDE.md",
+    "**/.claude/worktrees/wf_*/CLAUDE.md",
+    "**/.claude/worktrees/*/build/*/CLAUDE.md",
+    "**/.claude/worktrees/*/chore/*/CLAUDE.md",
+    "**/.claude/worktrees/*/ci/*/CLAUDE.md",
+    "**/.claude/worktrees/*/docs/*/CLAUDE.md",
+    "**/.claude/worktrees/*/feat/*/CLAUDE.md",
+    "**/.claude/worktrees/*/fix/*/CLAUDE.md",
+    "**/.claude/worktrees/*/perf/*/CLAUDE.md",
+    "**/.claude/worktrees/*/refactor/*/CLAUDE.md",
+    "**/.claude/worktrees/*/revert/*/CLAUDE.md",
+    "**/.claude/worktrees/*/style/*/CLAUDE.md",
+    "**/.claude/worktrees/*/test/*/CLAUDE.md"
+  ]
 }

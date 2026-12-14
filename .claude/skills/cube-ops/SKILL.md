@@ -54,8 +54,8 @@ compute-bound (#4464 moved the assessment star to tables for this).
   panel — staging has no log UI. Debug `cube.js` code paths on Dev Mode.
 - **Branch staging configuration doesn't fully inherit from production.** Before
   diagnosing API errors on a branch staging env, verify the BigQuery connection
-  variables (`CUBEJS_DB_TYPE`, `CUBEJS_DB_BQ_PROJECT_ID`,
-  `CUBEJS_DB_BQ_CREDENTIALS`) are set on that environment. Also verify
+  variables (`CUBEJS_DB_TYPE`, `CUBEJS_DB_BQ_PROJECT_ID`, `GCP_POOL_AUDIENCE`,
+  `GCP_SERVICE_ACCOUNT_EMAIL`) are set on that environment. Also verify
   `dim_staff_cube_access` and `dim_staff_reporting_chain` exist in prod
   `kipptaf_marts` — branch staging reads prod, so identity resolution fails
   silently (default deny) if those models haven't been deployed yet.
@@ -93,9 +93,10 @@ before merge:
    FOREGROUND call fails (a server never exits, so it hangs to timeout). The VS
    Code task runs the identical command and injects no extra configuration, so
    prefer it only when the user wants the server visible in a terminal panel.
-   Stop it with `pkill -f 'cubejs[-]server'` — the bracket is required, or the
-   pattern matches the killing shell's own command line and kills it instead. Or
-   commit+push for Cube Cloud Dev Mode.
+   Stop it by the port it listens on, `fuser -k 4000/tcp` (or the port you gave
+   it). A pattern kill such as `pkill -f cubejs-server` also stops every other
+   session's Cube server and the validator runs reading it. Or commit+push for
+   Cube Cloud Dev Mode.
 4. Revert all dev-schema redirects to `kipptaf_marts.<table>` before committing.
    Verify with `grep -r "zz_" src/cube/` before pushing.
 
@@ -118,6 +119,38 @@ semantic layer, and dbt downstream models. Overwriting a mart table corrupts
 prod for all consumers with no rollback path. Use the dev-schema redirect above
 instead.
 
+## Testing a model variant locally
+
+**To test a model VARIANT without touching the repo tree, point
+`CUBEJS_SCHEMA_PATH` at a copy** — `cp -r src/cube/model <scratch>/model-x`,
+`sed` the `sql_table` redirect there, then run `npx cubejs-server` with cwd
+`src/cube` (so the dotenv file still loads) and `CUBEJS_SCHEMA_PATH` set. No
+`zz_` redirect in the working tree means no accidental commit, and two variants
+can be compared by restarting against a different copy. Two traps:
+
+- **The path must be RELATIVE.** Cube's `FileRepository` does
+  `path.join(process.cwd(), schemaPath)`, and `path.join` does not reset on an
+  absolute second argument, so an absolute path silently resolves under the cwd.
+  Worse, `ensureDir` then CREATES the wrong directory and compiles an **empty
+  schema**, whose symptom is `Table or CTE with name '<view>' not found` — the
+  same string as an RLS denial. Count the `../` segments from `src/cube`.
+- Set `CUBEJS_REFRESH_WORKER=false` or the refresh worker starts building the
+  `student_assessment_scores` pre-agg, one BigQuery job per quarterly partition.
+
+**Cube caches a query result by its text, so a repeat run measures the cache.**
+To time anything, append a unique never-matching predicate per run
+(`AND academic_year <> <counter>`), seeded from the clock so a second PROCESS
+does not replay the first one's values — that defeats BigQuery's 24-hour results
+cache too. Confirm with `cache_hit = false` in `JOBS_BY_PROJECT`. Schema
+compilation is per-process and lands on the first query: pay it with a throwaway
+warmup query before timing.
+
+**`src/cube/node_modules` can lag the lockfile**, which silently invalidates any
+"on version X" claim from a local run. Check
+`node -e "console.log(require('./node_modules/@cubejs-backend/server/package.json').version)"`
+before attributing behaviour to a version; `npm ci` in `src/cube` closes the
+gap.
+
 ## Testing row-level security locally
 
 RLS lives in per-view `access_policy` driven by the `securityContext` that
@@ -130,23 +163,22 @@ exercise it; a plain dev server silently default-denies every gated view.
   `psycopg` v3 (not `psycopg2` — see `scripts/cube_rls_matrix.py`) as the
   viewer's email in the SQL `user`, switch viewers per connection with no
   restart. (`CUBE_SQL_DEV_EMAIL=<viewer>` optionally pins every connection to
-  one alias, overriding the connecting user — change + restart to switch.) It's
-  the prod BI/Superset surface. Tesseract (`CUBEJS_TESSERACT_SQL_PLANNER`,
-  default `true`) is the planner on both APIs and joining views is supported
-  (multi-fact views): `student_attendance_enrollment_daily_view` /
-  `staff_directory` / `student_assessment_scores_view` query cleanly.
-  `checkAuth` runs in dev mode (`.claude/rules/cube-authoring.md`), so Cube's
+  one alias, overriding the connecting user — change + restart to switch. It and
+  `CUBE_GROUP_MAP` take effect only with `CUBEJS_DEV_MODE=true`.) It's the prod
+  BI/Superset surface. Tesseract (`CUBEJS_TESSERACT_SQL_PLANNER`, default
+  `true`) is the planner on both APIs and joining views is supported (multi-fact
+  views): `student_attendance_enrollment_daily_view` / `staff_directory` /
+  `student_assessment_scores_view` query cleanly. `checkAuth` runs in dev mode
+  (`.claude/rules/cube-authoring.md`), so Cube's
   `🔓 Authentication checks are disabled in developer mode` boot banner is
   misleading. To emulate over the REST Playground, paste `{"email": "<viewer>"}`
   into its Security Context editor and `resolveAccess` enriches it. Two gotchas:
   (1) `TokenExpiredError: maxAge exceeded` is a stale cached Playground token —
   clear `localhost` local storage / re-save the context to re-mint a fresh
-  token; (2) `resolveAccess` fail-closes to deny-all locally unless
-  `CUBEJS_DB_BQ_CREDENTIALS` is set or the ADC fallback is present (a bare
-  `JSON.parse("")` throws on the unset var). See #4526.
+  token; (2) `resolveAccess` fail-closes to deny-all locally when your ADC login
+  is stale, since locally it runs on ADC. Refresh it and retry.
 - **Dev mode downgrades an out-of-tier DENIAL to a quiet 0 rows — run the
-  sign-off with auth ON**
-  (`NODE_ENV=production CUBEJS_DEV_MODE=false npm run dev`). With auth on, a
+  sign-off with auth ON** (`CUBEJS_DEV_MODE=false npm run dev`). With auth on, a
   viewer requesting a member their tier excludes gets
   `You requested hidden member` (500) on REST and
   `Table or CTE with name '<view>' not found` on the SQL API; in dev mode both

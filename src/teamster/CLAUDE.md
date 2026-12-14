@@ -20,10 +20,15 @@ generics (`list[str]`, `dict[str, int]`), `X | None` for nullable params, and
 `_` for unused unpacked variables. Callable-returning functions annotate as
 `Callable[[], ReturnType]` (import from `collections.abc`).
 
-**`defaultdict` typing**: `defaultdict(set[T])` works at runtime in 3.13
-(GenericAlias is callable) but is semantically wrong — use
-`defaultdict[K, set[T]](set)` with the subscript on the type annotation, not the
-factory argument.
+**Class that defines `list()`**: Python 3.14 resolves annotations lazily, so a
+bare `list[...]` in that class's annotations means the method. Pydantic reads
+field annotations at class creation, so `scope: list[str]` on a
+`ConfigurableResource` fails to import. Write `builtins.list[...]` (see
+`libraries/coupa/resources.py`).
+
+**`defaultdict` typing**: `defaultdict(set[T])` works at runtime (GenericAlias
+is callable) but is semantically wrong — use `defaultdict[K, set[T]](set)` with
+the subscript on the type annotation, not the factory argument.
 
 **Inline type parameters** (PEP 695): Prefer `def foo[T](x: T) -> T` over
 `TypeVar`. The formatter removes unused `TypeVar` imports before the binding is
@@ -32,8 +37,7 @@ defined, causing unresolved name errors.
 **kwargs forwarding**: When extracting a kwarg default before spreading
 `**kwargs`, always use `pop`, never `get` — `get` leaves the key in `kwargs`,
 causing `TypeError: got multiple values for keyword argument` if the caller
-passed it. `chunk()` from `core/utils/functions` returns `Iterator[list]`, not
-`list` — wrap in `list()` if `len()` or multiple passes are needed.
+passed it.
 
 **Docstrings**: Follow the
 [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings).
@@ -63,18 +67,18 @@ performance_management) contain only Avro schemas — the asset is built in the
 code location using the generic SFTP factory.
 
 `cambium` is the exception: alongside its schemas it has an `assets.py` holding
-`build_partitions_def` and `build_remote_file_regex`. The filename regex is
-composed FROM the partitions definition, so a filename the regex matches always
-captures a declared partition key — put any new Cambium feed's regex through
-that function rather than hand-writing the alternations per code location.
+`build_partitions_def` and `build_remote_file_regex` (or
+`build_njgpa_remote_file_regex`, for NJGPA's Fall 2026 layout). The filename
+regex is composed FROM the partitions definition, so a filename the regex
+matches always captures a declared partition key — put any new Cambium feed's
+regex through one of these builders rather than hand-writing the alternations
+per code location.
 
 ## Code Location Structure
 
 `kippnewark` has the widest set of district-level integrations (many
 integrations — adp, google, ldap, tableau, etc. — are kipptaf-only). Use it as
 the reference implementation when adding new integrations to other districts.
-
-Each code location carries its own CLAUDE.md — read it before working there.
 
 **GCS bucket**: `teamster-<code_location>` (redirects to `teamster-test` in
 branch deployments).
@@ -111,17 +115,10 @@ In Python, get this slash form with `key.to_user_string()` —
 `str(AssetKey([...]))` returns the `AssetKey([...])` repr, not
 `code_location/integration/name` (bites asset-key assertions in import checks).
 
-## Automation Conditions
+## Automation Conditions and IO Managers
 
-See `core/CLAUDE.md` for automation condition builders
-(`dbt_view_automation_condition`, `dbt_union_relations_automation_condition`,
-`dbt_table_automation_condition`, `dbt_cron_automation_condition`). Non-dbt
-assets use `AutomationCondition.eager()` or sensor/schedule triggers.
-
-## IO Managers
-
-See `core/CLAUDE.md` for IO manager details (three modes: default, avro, file).
-All use Hive-style partitioned GCS paths.
+Automation-condition builders and the GCS IO managers: `core/CLAUDE.md`. Non-dbt
+assets use `AutomationCondition.eager()` or a sensor/schedule.
 
 ## Common Patterns
 
@@ -134,8 +131,21 @@ flagged; a clean check is not evidence of nested coverage. Clear a drift warning
 by adding the field to the **Pydantic model** in
 `libraries/<integration>/.../schema.py` (the code-location `schema.py` only
 regenerates the Avro via `py_avro_schema.generate()`) — there is no allowlist,
-the fix is always to declare the field. Shared models (e.g. amplify mclass
+the fix is always to declare the field. One built-in exception: when the schema
+has a `filler` field, the check skips `filler_<number>` keys, the vendor spacer
+columns that `FILLER_FIELD` folds into it. Shared models (e.g. amplify mclass
 `PMStudentSummary`) fix every district that generates from them in one edit.
+
+**Changing a field's Avro type**: old partitions keep their old writer schema,
+and the schedules that rebuild only the current fiscal year never rewrite them.
+fastavro reads an old file under the new schema, but a BigQuery external table
+cannot mix the two, and its staging model then fails on the first read. A
+fastavro check alone does not show that old files are safe. Before merging, run
+`scripts/reencode_avro_partitions.py` as a dry run for the asset in every
+district that uses the model. Re-encode any file it lists with `--execute` after
+the deploy. An external table in `metadata_cache_mode = MANUAL` keeps reading
+the old files until its dbt asset runs `refresh_external_metadata_cache`, so
+materialize the staging model afterward.
 
 **Partition key substitution**: SFTP assets use regex named groups in
 `remote_dir_regex`/`remote_file_regex`. At runtime, named groups are replaced
@@ -222,9 +232,7 @@ the affected submodule alone (e.g.
 `prepare-and-package` for all 5 locations first or each dies on a missing
 `target/manifest.json`. The pytest failure is a bare
 `subprocess.CalledProcessError` that hides the cause; re-run
-`uv run dagster definitions validate -m <module>` directly to see it. With
-manifests, conftest's 1Password bootstrap resolves kipptaf's dlt credentials
-too, so only `kippmiami` (`FOCUS_DB`) and `test_definitions_all` still fail.
+`uv run dagster definitions validate -m <module>` directly to see it.
 
 Importing a kipptaf **asset submodule** (e.g.
 `teamster.code_locations.kipptaf.google.directory.assets`) transitively imports

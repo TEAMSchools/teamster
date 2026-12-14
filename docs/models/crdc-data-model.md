@@ -369,12 +369,10 @@ Every query below returns aggregates only.
    student rows use `is_enrolled_oct01`, always 1 October. They agree for
    SY2025-26 (a Wednesday). In a cycle where 1 October falls on a weekend,
    `ENRL` and the course sections would count different days. The student flag
-   is set in
-   `src/dbt/powerschool/models/sis/intermediate/int_powerschool__student_enrollment_union.sql`
-   as `date(academic_year, 10, 1) between entrydate and exitdate` (the kipptaf
-   model of that name only unions the regions).
-   `base_powerschool__student_enrollments` then takes the max over the year, so
-   the flag means "any enrollment stint that year covered 1 October".
+   is set in `int_students__student_enrollments`: each stint is flagged when
+   `date(academic_year, 10, 1) between entrydate and last_enrolled_date`, and
+   the model takes the max over the year, so the flag means "any enrollment
+   stint that year covered 1 October".
 4. **Course branches disagree on filters and joins.** `COUR` (middle school
    Algebra I) and `COUR-7` (high school math) have no `is_enrolled_oct01` filter
    and no `is_oct_01_course` filter, so they count anyone enrolled in the course

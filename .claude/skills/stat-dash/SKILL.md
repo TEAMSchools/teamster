@@ -4,9 +4,9 @@ description: >-
   Use when any question or task touches the State Testing Analysis Tool (STAT)
   dashboard or its lineage. Triggers: the "stat dash" or state assessment
   dashboard, entering or bootstrapping state/city/neighborhood comparison
-  figures into the comps sheet, a comparison reading false or a comp not
-  appearing, a student's state assessment score missing from the dashboard, the
-  Pearson-to-Cambium NJ vendor migration, the student crosswalk sheet, or
+  figures into the comps sheet, a comparison reading false or blank or a comp
+  not appearing, a student's state assessment score missing from the dashboard,
+  the Pearson-to-Cambium NJ vendor migration, the student crosswalk sheet, or
   working on rpt_tableau__state_assessments_dashboard,
   rpt_tableau__state_assessments_dashboard_comps,
   int_tableau__state_assessments_demographic_comps,
@@ -66,8 +66,8 @@ Four facts that cause most of the wrong answers here:
   - which comps path it touches: the sheet feeds both; the comps model feeds
     only Advanced Comps;
   - whether it moves a string or value on one of the nine columns the comps
-    model's Region self-join keys on. A row that loses its partner reads
-    `false`, not null;
+    model's Region self-join keys on. A row that loses its partner reads null on
+    all three booleans;
   - that both `rpt_` models and both sheet staging models are contract-enforced.
 
 ## Route by task
@@ -82,7 +82,7 @@ Read the one file for your task.
 | Enter interim comps from a screenshot, deck or press figure             | [references/comps-sheet.md](references/comps-sheet.md)                                                                          |
 | Load a year's official comps (NJDOE files, FLDOE downloads)             | [references/state-comps-files.md](references/state-comps-files.md)                                                              |
 | Replace interim comps with the official file                            | [references/state-comps-files.md](references/state-comps-files.md), then [references/comps-sheet.md](references/comps-sheet.md) |
-| A comparison reads `false`, or a comp is missing                        | [references/comps-debugging.md](references/comps-debugging.md)                                                                  |
+| A comparison reads false or null, or a comp is missing                  | [references/comps-debugging.md](references/comps-debugging.md)                                                                  |
 | Verify a comps-model change against production                          | [references/comps-debugging.md](references/comps-debugging.md)                                                                  |
 | July rollover, or spring preliminary scores                             | [references/rollover.md](references/rollover.md)                                                                                |
 | Two views show different comp numbers for the same test                 | doc _The two comps paths_ (under _How the models work_), stop at `## Supporting models`                                         |
@@ -92,8 +92,8 @@ Read the one file for your task.
 ## Gotchas
 
 - Never judge the current contents of either Google Sheet from the prod `stg_`
-  table; both are frozen at the last build. Read the `src_` external live
-  through ADC from Python (the BigQuery MCP has no Drive scope).
+  table; both are frozen at the last build. Read the sheet live with the Google
+  Sheets MCP (the BigQuery MCP has no Drive scope).
 - The Tableau MCP cannot say what the workbook does with a field: it returns no
   calculated-field text and errors on this workbook's embedded extracts. Use the
   `tableau-workbook-xml` skill to read the `.twb`.
