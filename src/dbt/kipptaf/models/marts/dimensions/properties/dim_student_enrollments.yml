@@ -239,6 +239,109 @@ models:
             contains_pii: true
             source_column: int_students__student_enrollments.is_out_of_district
 
+      - name: iep_classification
+        data_type: string
+        description: >-
+          IEP placement classification for this enrollment stint, from the
+          latest IEP span. Examples: Resource Center, In-Class Resource,
+          Self-Contained. NULL when no IEP span exists for the stint.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_code
+        data_type: string
+        description: >-
+          NJ state special education code (NJ regions only; NULL for Miami).
+          From the latest IEP span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_name
+        data_type: string
+        description: >-
+          Human-readable label for the NJ special education code (NJ regions
+          only; NULL for Miami). From the latest IEP span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_placement
+        data_type: string
+        description: >-
+          NJ special education placement category (NJ regions only; NULL for
+          Miami). From the latest IEP span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: meal_eligibility
+        data_type: string
+        description: >-
+          Meal eligibility category for this enrollment stint. Values: F (Free),
+          R (Reduced), FDC (Free Direct Certification), P (Paid), Unknown. NULL
+          when no meal span exists for the stint.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_ell
+        data_type: boolean
+        description: >-
+          TRUE if the student was classified as an English Language Learner
+          during this enrollment stint. FALSE when no ELL span exists for the
+          stint (absence of a row = not ELL).
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_iep
+        data_type: boolean
+        description: >-
+          TRUE if the student had an active Individualized Education Program
+          during this enrollment stint. Derived from the latest IEP span by
+          effective_date_start_key; coalesced from NULL to false.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_meal_eligible
+        data_type: boolean
+        description: >-
+          TRUE if the student was eligible for free, reduced-price, or direct
+          certification meals during this enrollment stint. NJ: derived from the
+          meal span covering Oct 15 of the academic year, or the earliest span
+          if none covers Oct 15. Miami: derived from the latest span. Coalesced
+          from NULL to false.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: ela_bucket
+        data_type: string
+        description: >-
+          The student's ELA bucket for this enrollment stint — the bucket of the
+          latest span in the stint, or Bucket 4 when the stint has none. Null
+          before 2025-26 and on grade 99 rows. Use it when the subject being
+          analyzed is ELA or reading; for assessments, pick ela_bucket or
+          math_bucket by the assessment's bucket_subject.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: math_bucket
+        data_type: string
+        description: >-
+          The student's math bucket for this enrollment stint — the bucket of
+          the latest span in the stint, or Bucket 4 when the stint has none.
+          Null before 2025-26 and on grade 99 rows. Use it when the subject
+          being analyzed is math; for assessments, pick ela_bucket or
+          math_bucket by the assessment's bucket_subject.
+        config:
+          meta:
+            contains_pii: true
+
 unit_tests:
   - name: test_student_enrollments_latest_flags
     description:
@@ -281,6 +384,8 @@ unit_tests:
           union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 200, 7, null, null, null, cast(null as string), null, null, null, false, null, null, null, null, null
           union all select 8400001, 'kippmiami', 2025, date '2025-08-11', date '2026-06-30', 500, 3, null, null, null, 'ES', 1, null, null, false, null, null, null, null, null
       - input: ref('int_students__schools')
+        rows: []
+      - input: ref('int_students__enrollment_status_rollup')
         rows: []
     expect:
       rows:
@@ -373,6 +478,8 @@ unit_tests:
           union all select 1003, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, null, null, false, null, null, null, null, null
       - input: ref('int_students__schools')
         rows: []
+      - input: ref('int_students__enrollment_status_rollup')
+        rows: []
     expect:
       rows:
         - academic_year: 2026
@@ -410,3 +517,75 @@ unit_tests:
           is_tutoring: null
           is_self_contained: null
           is_out_of_district: false
+
+  - name: test_student_enrollments_status_columns
+    description:
+      Each stint carries its own status columns, matched by region, student,
+      year and entry date. A graduate placeholder stint with no entry date still
+      matches its row. A student number reused in another region does not take
+      the other region's status.
+    model: dim_student_enrollments
+    given:
+      - input: ref('int_students__student_enrollments')
+        format: sql
+        rows: |
+          select
+            1001 as student_number,
+            'kippnewark' as _dbt_source_project,
+            2026 as academic_year,
+            date '2026-09-02' as entrydate,
+            date '2027-06-14' as last_enrolled_date,
+            100 as schoolid,
+            5 as grade_level,
+            cast(null as int64) as cohort_primary,
+            cast(null as bool) as is_retained_year,
+            cast(null as int64) as year_in_network,
+            'ES' as school_level,
+            1 as rn_undergrad,
+            1 as rn_school_level,
+            cast(null as string) as districtcoderesident_stint,
+            false as has_enrolled_day,
+            false as is_504,
+            false as is_sipps,
+            false as is_tutoring,
+            false as is_self_contained,
+            false as is_out_of_district
+          union all select 1001, 'kippmiami', 2026, date '2026-09-02', date '2027-06-14', 500, 5, null, null, null, 'ES', 1, 1, null, false, false, false, false, null, false
+          union all select 1003, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, null, null, false, null, null, null, null, null
+      - input: ref('int_students__schools')
+        rows: []
+      - input: ref('int_students__enrollment_status_rollup')
+        rows:
+          - student_number: 1001
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            entrydate: 2026-09-02
+            is_ell: false
+            is_iep: true
+            is_meal_eligible: false
+            ela_bucket: Bucket 1
+          - student_number: 1003
+            _dbt_source_project: kippnewark
+            academic_year: 2027
+            entrydate: null
+            is_ell: false
+            is_iep: false
+            is_meal_eligible: false
+            ela_bucket: null
+    expect:
+      rows:
+        - grade_level: 5
+          resident_district: Unknown
+          is_iep: true
+          is_ell: false
+          ela_bucket: Bucket 1
+        - grade_level: 5
+          resident_district: Unknown
+          is_iep: null
+          is_ell: null
+          ela_bucket: null
+        - grade_level: 99
+          resident_district: Unknown
+          is_iep: false
+          is_ell: false
+          ela_bucket: null
