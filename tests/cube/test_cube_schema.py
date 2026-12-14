@@ -649,6 +649,10 @@ TWINS.update(
                 "aimline_round_category",
             ]
         },
+        ("student_assessment_administrations", "is_current_administration"): (
+            "dim_assessment_administrations",
+            "is_current_administration",
+        ),
         ("student_assessment_expectations", "aimline_cohort_level"): (
             "bridge_assessment_expectations_enrollment_scoped",
             "aimline_cohort_level",

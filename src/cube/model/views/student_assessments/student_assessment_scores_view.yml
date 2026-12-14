@@ -103,6 +103,7 @@ views:
           - source_assessment_id
           - pm_season
           - pm_round_number
+          - is_current_administration
 
       - join_path: student_assessment_scores.dates
         includes:
@@ -329,6 +330,7 @@ views:
           members:
             - pm_season
             - pm_round_number
+            - is_current_administration
             - is_aimline_met
             - aimline_score_goal
             - aimline_season_score_goal

@@ -53,6 +53,7 @@ views:
           - test_type
           - pm_season
           - pm_round_number
+          - is_current_administration
 
       - join_path: >-
           student_assessment_expectations.student_assessment_administrations.student_assessments
@@ -170,6 +171,7 @@ views:
           members:
             - pm_season
             - pm_round_number
+            - is_current_administration
             - aimline_cohort_level
             - aimline_category
             - is_two_rounds_below_aimline

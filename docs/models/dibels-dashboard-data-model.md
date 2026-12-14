@@ -913,6 +913,10 @@ Each region's PM round is a row in `dim_assessment_administrations` with
 round number, as `BOY->MOY: R2`. Its window runs from the earliest expected
 start to the latest expected end across the round's grades and measures. The
 DIBELS assessment has a matching `Progress Monitoring` row in `dim_assessments`.
+`is_current_administration` flags each region's current DIBELS window with the
+dashboard's Current rule: a PM round from its start until the next round starts,
+a Benchmark window only while it is open. It is set at build time, for the
+current academic year only, and is null for every other source.
 
 The enrollment-scoped bridge holds 1 row per expected measure
 (`response_type_code` is the measure) and 1 round row with a null

@@ -103,6 +103,25 @@ cubes:
         meta:
           contains_pii: false
 
+      - name: is_current_administration
+        description: >-
+          Whether this is the region's current DIBELS window as of the last
+          build. A Progress Monitoring round is current from its first day until
+          the next round starts; a Benchmark window is current only while it is
+          open, so between windows no Benchmark window is current. False for
+          every earlier academic year. Null for every other source, which has no
+          window dates.
+        sql: is_current_administration
+        type: boolean
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            For DIBELS questions about this round, the current round or the
+            current window, filter this to true: each region gets its own
+            current round, since regions run different rounds. Other assessments
+            have no current window here; say so rather than guessing one.
+
       # A PM round label reads "<season>: R<n>", for example "BOY->MOY: R2".
       - name: pm_season
         description: >-
