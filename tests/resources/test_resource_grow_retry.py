@@ -272,13 +272,18 @@ def _patch_fetch_token(monkeypatch: pytest.MonkeyPatch, outcomes: list) -> dict:
     return calls
 
 
-def test_token_fetch_retries_on_missing_token(monkeypatch: pytest.MonkeyPatch):
-    """A token response without a token is a Grow-side flake and is retried."""
-    from oauthlib.oauth2.rfc6749.errors import MissingTokenError
+@pytest.mark.parametrize(
+    "error_name",
+    ["MissingTokenError", "ServerError", "TemporarilyUnavailableError", None],
+)
+def test_token_fetch_retries_transient_errors(
+    monkeypatch: pytest.MonkeyPatch, error_name: str | None
+):
+    """A transient token-endpoint failure is retried, then the token returns."""
+    from oauthlib.oauth2.rfc6749 import errors
 
-    calls = _patch_fetch_token(
-        monkeypatch, [MissingTokenError(), {"access_token": "t"}]
-    )
+    error = getattr(errors, error_name)() if error_name else RequestsConnectionError()
+    calls = _patch_fetch_token(monkeypatch, [error, {"access_token": "t"}])
     grow = GrowResource(client_id="x", client_secret="x", district_id="x")
 
     assert grow._get_access_token() == {"access_token": "t"}
