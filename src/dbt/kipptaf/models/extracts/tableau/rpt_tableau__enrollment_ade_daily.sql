@@ -36,13 +36,13 @@ with
             se.academic_year,
             se.grade_level,
             se.resident_district,
+            se.is_self_contained,
+            se.is_504,
+            se.is_out_of_district,
 
-            ses.is_self_contained,
             ses.special_education_code,
             ses.is_ell,
-            ses.is_504,
             ses.meal_eligibility,
-            ses.is_out_of_district,
 
             {{
                 dbt_utils.generate_surrogate_key(
@@ -50,11 +50,11 @@ with
                         "se.academic_year",
                         "se.location_key",
                         "se.grade_level",
-                        "ses.is_self_contained",
+                        "se.is_self_contained",
                         "ses.special_education_code",
                         "ses.is_ell",
                         "ses.meal_eligibility",
-                        "ses.is_out_of_district",
+                        "se.is_out_of_district",
                         "se.resident_district",
                     ]
                 )

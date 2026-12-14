@@ -732,7 +732,10 @@ models:
         description: >-
           The student's composite level at the benchmark that opened the PM
           season, Below Benchmark or Well Below Benchmark, and the cohort key
-          the by-levels expectation gate is split on. Aimline rows only.
+          the by-levels expectation gate is split on. Internal PM rows carry the
+          level of the student's Aimline rows in the same round; null on
+          Benchmark rows and for a student the Aimline method does not cover
+          that round.
       - name: missed_aimline_consecutive
         data_type: int64
         description: >-

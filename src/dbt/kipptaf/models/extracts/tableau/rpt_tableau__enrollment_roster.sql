@@ -6,14 +6,14 @@ select
     e.entry_date_key as entry_date,
     e.last_enrolled_date_key as exit_date,
     e.resident_district,
+    e.is_self_contained,
+    e.is_504,
+    e.is_out_of_district,
 
-    s.is_self_contained,
     s.special_education_code,
     s.is_iep,
     s.is_ell,
-    s.is_504,
     s.meal_eligibility,
-    s.is_out_of_district,
 
     l.`name` as school_name,
 

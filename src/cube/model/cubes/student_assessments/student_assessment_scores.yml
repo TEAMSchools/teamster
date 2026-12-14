@@ -400,7 +400,7 @@ cubes:
             {student_assessments.is_internal_assessment}
             AND (
               {student_assessments.module_type} IS NULL
-              OR {student_enrollment_status.is_out_of_district}
+              OR {student_school_enrollments.is_out_of_district}
             ),
             FALSE
           )
@@ -534,6 +534,136 @@ cubes:
             The latest composite in the school year, not the one in force on the
             assessment date, so it can postdate the score it sits beside.
 
+      # DIBELS progress monitoring (PM) members. The verdicts, targets and
+      # T&L's category labels come from dbt unchanged; Cube derives only the
+      # gaps, which are a score minus a target on the same row.
+      - name: is_progress_goal_met
+        description: >-
+          The progress goal method's verdict: the method that holds each student
+          to their own goal line, from a starting score to a season goal (DIBELS
+          calls it the aimline). On a standard row, the score is at or above the
+          student's goal line; on a group row, the measure code met its
+          criteria; on an overall row, the round met its criteria. DIBELS
+          progress monitoring rows only. Null where the method does not cover
+          the student or published no goal line, and for every other source.
+        sql: is_progress_goal_met
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: progress_goal_score
+        description: >-
+          The student's goal line value on the test date. DIBELS progress
+          monitoring standard rows under the progress goal method only; null
+          elsewhere.
+        sql: progress_goal_score
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: season_progress_goal_score
+        description: >-
+          The score the student's goal line reaches at the end of the season.
+          DIBELS progress monitoring standard rows under the progress goal
+          method only; null elsewhere.
+        sql: season_progress_goal_score
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_padded_benchmark_met
+        description: >-
+          Whether the student meets the padded benchmark standard, under the
+          Internal method. On a standard row, the score meets it; on a group
+          row, every measure standard of the code meets it; on an overall row,
+          every measure standard of the round meets it. Null where T&L's status
+          gives no verdict and for every other source.
+        sql: is_padded_benchmark_met
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_next_benchmark_met
+        description: >-
+          Whether the student meets the next benchmark's standard, under the
+          progress goal method. On a standard row, the score meets it; on a
+          group row, every measure standard of the code meets it; on an overall
+          row, every measure standard of the round meets it. Null where T&L's
+          status gives no verdict (a round the student has not finished, a
+          standard not published) and for every other source.
+        sql: is_next_benchmark_met
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_two_rounds_below_progress_goal
+        description: >-
+          Whether the student sat the measure standard below their goal line in
+          this round and in the previous round they were expected to sit. DIBELS
+          progress monitoring standard rows under the progress goal method only;
+          null elsewhere.
+        sql: is_two_rounds_below_progress_goal
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: progress_goal_category
+        description: >-
+          T&L's reporting bucket under the progress goal method, read against
+          both the goal line and the next benchmark: for the measure standard on
+          a standard row, for the measure code on a group row, and for the round
+          on an overall row. Each level has its own label set; only the round
+          adds Round Incomplete. DIBELS progress monitoring rows only; null
+          elsewhere.
+        sql: progress_goal_category
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: progress_goal_gap_to_target
+        description: >-
+          The score minus the student's goal line value on the test date:
+          negative below the goal line, 0 or more at or above it. DIBELS
+          progress monitoring standard rows under the progress goal method only;
+          null elsewhere.
+        sql: "{CUBE}.scale_score - {CUBE}.progress_goal_score"
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: season_progress_goal_gap
+        description: >-
+          The score minus the score the student's goal line reaches at the end
+          of the season. DIBELS progress monitoring standard rows under the
+          progress goal method only; null elsewhere.
+        sql: "{CUBE}.scale_score - {CUBE}.season_progress_goal_score"
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: benchmark_goal_gap
+        description: >-
+          The score minus the benchmark goal set for the student's school,
+          grade, round and measure standard. DIBELS progress monitoring standard
+          rows the Internal method expects only; null elsewhere.
+        sql: "{CUBE}.scale_score - {student_assessment_goals.benchmark_goal}"
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Reads the goal through the expectation the score answers, as every
+            goal member on this view does.
+
     measures:
       # Three nested counts, widest first: assigned contains taken contains
       # scored. Each answers a different question and they are not
@@ -647,6 +777,44 @@ cubes:
           - sql: >-
               {CUBE}.response_type = 'overall' AND {CUBE}.is_round_complete IS
               NOT FALSE
+        meta:
+          contains_pii: false
+
+      # Read by student_assessment_expectations' PM sub_query dimensions. An
+      # expectation row reaches 1 round's scores for 1 student, and each label
+      # is the same on every row it is read from, so MAX picks that label.
+      - name: _round_progress_goal_category
+        description: >-
+          T&L's round bucket under the progress goal method, from the round's
+          overall row.
+        sql: "{CUBE}.progress_goal_category"
+        type: max
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'overall'"
+        meta:
+          contains_pii: true
+
+      - name: _standard_progress_goal_category
+        description: >-
+          T&L's bucket under the progress goal method for a measure standard,
+          from its standard row.
+        sql: "{CUBE}.progress_goal_category"
+        type: max
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'standard'"
+        meta:
+          contains_pii: true
+
+      - name: _count_two_rounds_below_progress_goal
+        description: >-
+          Standard rows below the goal line this round and the previous round
+          the student was expected to sit.
+        type: count
+        public: false
+        filters:
+          - sql: "{CUBE}.is_two_rounds_below_progress_goal"
         meta:
           contains_pii: false
 

@@ -140,12 +140,100 @@ cubes:
         meta:
           contains_pii: true
 
-      - name: is_aimline_expected
+      - name: is_progress_goal_expected
         description: >-
-          True when the aimline progress monitoring method expects the measure
-          or round. DIBELS Progress Monitoring rows only; null on every other
-          row.
-        sql: is_aimline_expected
+          True when the progress goal method expects the measure or round: the
+          method that holds each student to their own goal line, from a starting
+          score to a season goal (DIBELS calls it the aimline). DIBELS Progress
+          Monitoring rows only; null on every other row.
+        sql: is_progress_goal_expected
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: progress_goal_cohort_level
+        description: >-
+          The Benchmark composite level (Below or Well Below Benchmark) that put
+          the student under the progress goal method for the season. DIBELS
+          Progress Monitoring rows of a student the method covers that round;
+          null on every other row.
+        sql: progress_goal_cohort_level
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: _round_progress_goal_category
+        description: >-
+          T&L's progress goal round bucket from the round's overall score.
+        sql: "{student_assessment_scores._round_progress_goal_category}"
+        type: string
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: true
+
+      - name: _standard_progress_goal_category
+        description: >-
+          T&L's progress goal bucket for the measure standard, from its score.
+        sql: "{student_assessment_scores._standard_progress_goal_category}"
+        type: string
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: true
+
+      - name: _n_two_rounds_below_progress_goal
+        description: >-
+          Score rows below the goal line this round and the previous expected
+          round, for this student and measure standard.
+        sql: "{student_assessment_scores._count_two_rounds_below_progress_goal}"
+        type: number
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: progress_goal_category
+        description: >-
+          T&L's progress goal bucket for an expected DIBELS Progress Monitoring
+          row the progress goal method expects: on a round row (null
+          response_type_code) the round's bucket, on a measure-standard row the
+          bucket read against the goal line and the next benchmark. Not Tested
+          when the student has no score at that level. Null on every other row.
+        # A round row with scores but no progress goal bucket stays null rather
+        # than reading Not Tested.
+        sql: >-
+          CASE
+            WHEN NOT COALESCE({CUBE}.is_progress_goal_expected, FALSE) THEN NULL
+            WHEN {CUBE}.response_type_code IS NULL THEN COALESCE(
+              {_round_progress_goal_category},
+              IF(COALESCE({_n_scores}, 0) = 0, 'Not Tested', NULL)
+            )
+            ELSE COALESCE({_standard_progress_goal_category}, 'Not Tested')
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Filter response_type_code to null for round results or to a measure
+            standard for that standard's results; a query mixing the two counts
+            a student once per level.
+
+      - name: is_two_rounds_below_progress_goal
+        description: >-
+          True when the student sat the measure standard below their goal line
+          in this round and in the previous round they were expected to sit.
+          Measure-standard rows the progress goal method expects only.
+        sql: >-
+          IF(
+            COALESCE({CUBE}.is_progress_goal_expected, FALSE)
+            AND {CUBE}.response_type_code IS NOT NULL,
+            COALESCE({_n_two_rounds_below_progress_goal}, 0) > 0,
+            NULL
+          )
         type: boolean
         public: true
         meta:
@@ -228,3 +316,306 @@ cubes:
           ai_context: >-
             This is DIBELS % participation. A window that has not opened yet
             reads 0%; say so rather than reporting low participation.
+
+      # DIBELS Progress Monitoring (PM) counts are distinct students, as the
+      # dashboard's tiles count them, so a student in 2 sections counts once.
+      - name: count_pm_expected
+        description: >-
+          Grain: DIBELS Progress Monitoring only. Distinct students expected to
+          test, under either method.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: count_pm_tested
+        description: >-
+          Grain: DIBELS Progress Monitoring only. Distinct expected students
+          whose expected row reads Tested in round_status: every expected
+          measure sat on a round row, the measure sat on a measure-standard row.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+          - sql: "{round_status} = 'Tested'"
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: count_aimline_students
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only. Distinct
+          students the aimline method expects to test; the denominator of every
+          pct_aimline_ measure.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+          - sql: "{CUBE}.is_progress_goal_expected"
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: count_aimline_meeting
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only. Distinct
+          students whose progress_goal_category reads Meeting Aimline, Meeting
+          Benchmark or Meeting Aimline, Not Yet at Benchmark.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+          - sql: "{CUBE}.is_progress_goal_expected"
+          - sql:
+              "{progress_goal_category} IN ('Meeting Aimline, Meeting
+              Benchmark', 'Meeting Aimline, Not Yet at Benchmark')"
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: count_aimline_meeting_not_yet_benchmark
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only. Distinct
+          students whose progress_goal_category reads Meeting Aimline, Not Yet
+          at Benchmark.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+          - sql: "{CUBE}.is_progress_goal_expected"
+          - sql:
+              "{progress_goal_category} = 'Meeting Aimline, Not Yet at
+              Benchmark'"
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: count_aimline_below
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only. Distinct
+          students whose progress_goal_category reads Below Aimline.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+          - sql: "{CUBE}.is_progress_goal_expected"
+          - sql: "{progress_goal_category} = 'Below Aimline'"
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: count_aimline_round_incomplete
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method, round rows only.
+          Distinct students whose round progress_goal_category reads Round
+          Incomplete: they sat part of the round.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+          - sql: "{CUBE}.is_progress_goal_expected"
+          - sql: "{CUBE}.response_type_code IS NULL"
+          - sql: "{progress_goal_category} = 'Round Incomplete'"
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: count_aimline_not_tested
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only. Distinct
+          students whose progress_goal_category reads Not Tested.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+          - sql: "{CUBE}.is_progress_goal_expected"
+          - sql: "{progress_goal_category} = 'Not Tested'"
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: count_aimline_two_rounds_below
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method, measure-standard
+          rows only. Distinct students below their aimline on a measure standard
+          this round and the previous round they were expected to sit.
+        sql: "{students.student_key}"
+        type: count_distinct
+        filters:
+          - sql: "{student_assessments.assessment_type} = 'dibels'"
+          - sql: >-
+              {student_assessment_administrations.test_type} = 'Progress
+              Monitoring'
+          - sql: "{CUBE}.is_progress_goal_expected"
+          - sql: "{is_two_rounds_below_progress_goal}"
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: pct_pm_tested
+        description: >-
+          Grain: DIBELS Progress Monitoring only. Participation rate:
+          count_pm_tested / count_pm_expected.
+        sql: "1.0 * {count_pm_tested} / NULLIF({count_pm_expected}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: pct_aimline_meeting
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only.
+          count_aimline_meeting / count_aimline_students.
+        sql:
+          "1.0 * {count_aimline_meeting} / NULLIF({count_aimline_students}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: pct_aimline_meeting_not_yet_benchmark
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only.
+          count_aimline_meeting_not_yet_benchmark / count_aimline_students.
+        sql:
+          "1.0 * {count_aimline_meeting_not_yet_benchmark} /
+          NULLIF({count_aimline_students}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: pct_aimline_below
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only.
+          count_aimline_below / count_aimline_students.
+        sql: "1.0 * {count_aimline_below} / NULLIF({count_aimline_students}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: pct_aimline_round_incomplete
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only.
+          count_aimline_round_incomplete / count_aimline_students.
+        sql:
+          "1.0 * {count_aimline_round_incomplete} /
+          NULLIF({count_aimline_students}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Its numerator counts round rows only; filter response_type_code to
+            null so the denominator counts the same rows.
+
+      - name: pct_aimline_not_tested
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only.
+          count_aimline_not_tested / count_aimline_students.
+        sql:
+          "1.0 * {count_aimline_not_tested} / NULLIF({count_aimline_students},
+          0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
+
+      - name: pct_aimline_two_rounds_below
+        description: >-
+          Grain: DIBELS Progress Monitoring, aimline method only.
+          count_aimline_two_rounds_below / count_aimline_students.
+        sql:
+          "1.0 * {count_aimline_two_rounds_below} /
+          NULLIF({count_aimline_students}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Its numerator counts measure-standard rows only; filter
+            response_type_code to 1 measure standard so the denominator counts
+            the same rows.
