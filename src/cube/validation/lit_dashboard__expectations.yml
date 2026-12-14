@@ -96,6 +96,106 @@ comparisons:
       cube:
         Expected students with a Composite score, over expected students (those
         with an ELA section), per student and window.
+  # Build check for #6777: the Below Aimline BAN at the published default,
+  # Measure Standard granularity on the saved standard, current round.
+  - id: pct_aimline_below__ban2_region
+    measure: pct_aimline_below
+    confirmed: true
+    rebuild_check:
+      fingerprint: f8aaa45a73d51d50964f3c9c6ca4d27a4f3befce9140a14325444caf1d2b41b4
+      cells: 1
+      matched_at: "2026-12-14T14:36:09.529122+00:00"
+      workbook_updated_at: "2026-12-14T10:12:17+00:00"
+      sheet_query_fingerprint: ae12fcfcd27ad12f84a23cdff20932c7ab5fb72d043c1d5fea38f381f3a5a863
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - "504"
+        - Advisory
+        - Aimline Cohort Level
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - NJ Student Tier
+        - Region
+        - SIPPS
+        - "School  "
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Has IEP: iep_status
+        "504": is_504
+        Aimline Cohort Level: aimline_cohort_level
+        Advisory: advisory
+        Expected Round Selection: expected_round_selection
+        Model Type: model_type
+        NJ Student Tier: nj_student_tier
+        Enroll Status: enroll_status
+        MTSS Enrollment: mtss_enrollment
+        GT: gifted_and_talented
+        Region: region
+    workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
+    sheet: Region Overview PM Aim - BAN 2
+    sheet_field: BAN 2 - Rate
+    dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    dims: []
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      Expected Test (copy): { dashboard: expected_test, cube: pm_season }
+      # The standard picker: at Measure Standard granularity it filters the
+      # expected measure standard.
+      Granularity Options:
+        { dashboard: expected_measure_standard, cube: response_type_code }
+    # The sheet's saved filter values.
+    defaults:
+      Academic Year: 2026
+      "Grade Level ": [3, 4, 5, 6, 7, 8]
+      Granularity Options: Reading Accuracy (ORF-Accu)
+    cuts: []
+    # Cube's aimline measures count aimline students only, and its Current is
+    # is_current_administration; the dashboard codes both as columns.
+    dashboard_filters:
+      - { dashboard: model_type, values: [Aimline] }
+      - { dashboard: enroll_status, values: [0] }
+      - { dashboard: expected_round_selection, values: [Current] }
+    scope:
+      - { cube: enrollment_status, values: [Currently Enrolled] }
+      - { cube: is_current_administration, values: [true] }
+    sheet_query:
+      COUNT(DISTINCT IF(aimline_category = 'Below Aimline', student_number,
+      NULL)) / COUNT(DISTINCT student_number)
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: expected_round_label, cube: administration_period }
+        - { dashboard: expected_measure_standard, cube: response_type_code }
+      values:
+        - { dashboard: aimline_category, cube: aimline_category }
+      dashboard_scope:
+        - { dashboard: model_type, values: [Aimline] }
+        - { dashboard: enroll_status, values: [0] }
+        - { dashboard: expected_round_selection, values: [Current] }
+    definitions:
+      dashboard:
+        Aimline students whose measure standard reads Below Aimline, over
+        aimline students expected in the region's current round, per standard.
+      cube:
+        Distinct students the aimline method expects whose measure-standard
+        aimline_category reads Below Aimline, over count_aimline_students, in
+        each region's current round.
 decisions:
   - id: lit-1
     missing_filter: Is SIPPS
