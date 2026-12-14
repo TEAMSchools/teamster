@@ -24,3 +24,16 @@
           - permission: bigquery.vpcsc.importData
     resources:
       - projects/628550087766
+
+# Staff queries run in this project that read the Cloud Billing export, which
+# lives in its own project. Read-only: results stay in this project.
+- title: billing-export-read
+  egressFrom:
+    identityType: ANY_USER_ACCOUNT
+  egressTo:
+    operations:
+      - serviceName: bigquery.googleapis.com
+        methodSelectors:
+          - permission: bigquery.tables.getData
+    resources:
+      - projects/1084591168360

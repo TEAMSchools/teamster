@@ -6,12 +6,12 @@ with
             e.academic_year,
             e.grade_level,
             e.resident_district,
+            e.is_self_contained,
+            e.is_out_of_district,
 
-            s.is_self_contained,
             s.special_education_code,
             s.is_ell,
             s.meal_eligibility,
-            s.is_out_of_district,
 
             r.`name` as region_name,
 

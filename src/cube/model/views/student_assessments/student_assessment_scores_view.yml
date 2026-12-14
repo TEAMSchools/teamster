@@ -72,6 +72,16 @@ views:
           - is_low_25
           - state_test_proficiency
           - dibels_most_recent_composite
+          - is_progress_goal_met
+          - progress_goal_score
+          - season_progress_goal_score
+          - is_padded_benchmark_met
+          - is_next_benchmark_met
+          - is_two_rounds_below_progress_goal
+          - progress_goal_category
+          - progress_goal_gap_to_target
+          - season_progress_goal_gap
+          - benchmark_goal_gap
           - proficiency_level_change_since_first_period
           - proficiency_level_change_since_second_period
           - proficiency_level_growth_since_first_period
@@ -99,6 +109,9 @@ views:
           - administration_period
           - test_type
           - source_assessment_id
+          - pm_season
+          - pm_round_number
+          - is_current_administration
 
       - join_path: student_assessment_scores.dates
         includes:
@@ -175,23 +188,23 @@ views:
           - graduation_year
           - year_in_network
           - is_retained_year
+          - is_504
+          - is_sipps
+          - is_tutoring
+          - is_self_contained
+          - is_out_of_district
 
       - join_path: >-
           student_assessment_scores.student_section_enrollments.student_school_enrollments.student_enrollment_status
         includes:
           - is_ell
           - is_iep
-          - is_504
           - iep_classification
           - special_education_code
           - special_education_name
           - special_education_placement
           - is_meal_eligible
           - meal_eligibility
-          - is_sipps
-          - is_tutoring
-          - is_self_contained
-          - is_out_of_district
           - homeroom_name
           - homeroom_section_number
 
@@ -324,6 +337,21 @@ views:
             - response_type_description
             - response_type_root_description
             - is_replacement
+        - name: Progress Monitoring
+          members:
+            - pm_season
+            - pm_round_number
+            - is_current_administration
+            - is_progress_goal_met
+            - progress_goal_score
+            - season_progress_goal_score
+            - is_padded_benchmark_met
+            - is_next_benchmark_met
+            - is_two_rounds_below_progress_goal
+            - progress_goal_category
+            - progress_goal_gap_to_target
+            - season_progress_goal_gap
+            - benchmark_goal_gap
         - name: Goal
           members:
             - grade_goal

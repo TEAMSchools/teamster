@@ -101,6 +101,7 @@ views:
           - entry_date
           - last_enrolled_date
           - is_retained_year
+          - is_504
 
       - join_path: student_attendance_enrollment_periods.student_school_enrollments.students
         prefix: false
@@ -120,7 +121,6 @@ views:
         includes:
           - is_ell
           - is_iep
-          - is_504
           - iep_classification
           - special_education_code
           - special_education_name

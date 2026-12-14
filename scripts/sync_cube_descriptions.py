@@ -15,7 +15,7 @@ Also writes ``meta.contains_pii`` onto dimensions and measures; ``--check``
 reports drift from either pass without writing.
 
 Usage:
-    uv run --with ruamel.yaml scripts/sync_cube_descriptions.py [--check]
+    uv run scripts/sync_cube_descriptions.py [--check]
 """
 
 import argparse

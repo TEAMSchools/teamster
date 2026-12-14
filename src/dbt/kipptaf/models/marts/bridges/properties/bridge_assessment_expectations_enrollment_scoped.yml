@@ -95,12 +95,24 @@ models:
           meta:
             contains_pii: true
 
-      - name: is_aimline_expected
+      - name: is_progress_goal_expected
         data_type: boolean
         description: >-
-          True when the aimline progress monitoring method expects the measure
-          or round. DIBELS Progress Monitoring rows only; null on every other
-          row.
+          True when the progress goal method expects the measure or round: the
+          method that holds each student to their own goal line, from a starting
+          score to a season goal (DIBELS calls it the aimline). DIBELS Progress
+          Monitoring rows only; null on every other row.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: progress_goal_cohort_level
+        data_type: string
+        description: >-
+          The Benchmark composite level (Below or Well Below Benchmark) that put
+          the student under the progress goal method for the season. DIBELS
+          Progress Monitoring rows of a student the method covers that round;
+          null on every other row.
         config:
           meta:
             contains_pii: true
@@ -132,15 +144,17 @@ unit_tests:
             'kippnewark' as section_enrollment_source_project,
             cast(null as string) as assessment_goal_key,
             cast(null as bool) as is_internal_expected,
-            cast(null as bool) as is_aimline_expected
+            cast(null as bool) as is_aimline_expected,
+            cast(null as string) as aimline_cohort_level
           union all
           select
             'dibels', 'dibels', 'Composite', null, 2025, 'kippnewark', 'BOY',
-            null, 'Benchmark', null, null, null, null, null, null
+            null, 'Benchmark', null, null, null, null, null, null, null
           union all
           select
             'state', 'state_nj_njsla', 'ELA03', null, 2025, 'kippcamden',
-            'Spring', null, null, null, 7004, 'kippcamden', null, null, null
+            'Spring', null, null, null, 7004, 'kippcamden', null, null, null,
+            null
     expect:
       rows:
         # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret

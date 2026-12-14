@@ -924,14 +924,22 @@ Each region's PM round is a row in `dim_assessment_administrations` with
 round number, as `BOY->MOY: R2`. Its window runs from the earliest expected
 start to the latest expected end across the round's grades and measures. The
 DIBELS assessment has a matching `Progress Monitoring` row in `dim_assessments`.
+`is_current_administration` flags each region's current DIBELS window with the
+dashboard's Current rule: a PM round from its start until the next round starts,
+a Benchmark window only while it is open. It is set at build time, for the
+current academic year only, and is null for every other source.
 
 The enrollment-scoped bridge holds 1 row per expected measure
 (`response_type_code` is the measure) and 1 round row with a null
-`response_type_code`. `is_internal_expected` and `is_aimline_expected` say which
-method expects the row. A round row is flagged for a method when that method
-expects any measure of the round. A PM round with no resolved section is
-dropped. It does not go to the student-scoped bridge, so that bridge has no PM
-rows. The data model owner decided this on 2026-12-11.
+`response_type_code`. `is_internal_expected` and `is_progress_goal_expected` say
+which method expects the row; the marts call the aimline method the progress
+goal method, so their column names hold for any source with a per-student goal
+line. A round row is flagged for a method when that method expects any measure
+of the round. `progress_goal_cohort_level` names the Benchmark composite level
+that put the student in the aimline cohort for the season, on every row of a
+student the aimline method covers that round. A PM round with no resolved
+section is dropped. It does not go to the student-scoped bridge, so that bridge
+has no PM rows. The data model owner decided this on 2026-12-11.
 
 PM goals in `dim_assessment_goals` come from
 `stg_google_sheets__dibels_pm_goals`. The sheet sets them by region and grade,
@@ -948,9 +956,16 @@ not expected, on the dashboard or in the marts, as the participation roster and
 the aimline method already treated them. Today that leaves out AY2024's internal
 rounds.
 
-In Cube, the participation measures on `student_assessment_expectations_view`
-count Benchmark windows only, and `student_assessment_goals_view` shows
-Benchmark goals only.
+In Cube, `count_expected`, `count_tested` and `pct_tested` on
+`student_assessment_expectations_view` count Benchmark windows only, and
+`student_assessment_goals_view` shows Benchmark goals only. PM participation is
+`count_pm_expected`, `count_pm_tested` and `pct_pm_tested`. The aimline tiles
+are the `count_aimline_` and `pct_aimline_` measures, which count distinct
+students over `progress_goal_category`: the round's bucket on a round row, the
+measure standard's bucket on a measure row. Filter `response_type_code` to pick
+the level. `count_aimline_round_incomplete` counts round rows only, so at
+measure-standard level the dashboard's Round Incomplete tile, which counts
+tested measures in an unfinished round, has no Cube twin.
 
 ### PM scores in the marts
 
@@ -976,18 +991,36 @@ the internal method does not expect the student, so `pct_proficient` on PM rows
 is the internal method's rate. The aimline method's verdicts are their own
 columns:
 
-| Column                        | Row        | Meaning                                                         |
-| ----------------------------- | ---------- | --------------------------------------------------------------- |
-| `is_aimline_met`              | All 3      | The aimline method's verdict at that level                      |
-| `aimline_score_goal`          | `standard` | The student's aimline value on the test date                    |
-| `is_padded_benchmark_met`     | `standard` | The score meets the padded benchmark (internal method)          |
-| `is_next_benchmark_met`       | `standard` | The score meets the next benchmark (aimline method)             |
-| `is_two_rounds_below_aimline` | `standard` | Below the aimline this round and in the previous expected round |
-| `aimline_round_category`      | `overall`  | T&L's reporting bucket for the round                            |
-| `is_round_complete`           | `overall`  | The student sat every measure the round expected                |
+| Column                              | Row        | Meaning                                                         |
+| ----------------------------------- | ---------- | --------------------------------------------------------------- |
+| `is_progress_goal_met`              | All 3      | The aimline method's verdict at that level                      |
+| `progress_goal_score`               | `standard` | The student's aimline value on the test date                    |
+| `season_progress_goal_score`        | `standard` | The score the student's aimline reaches at season end           |
+| `is_padded_benchmark_met`           | All 3      | Meets the padded benchmark at that level (internal method)      |
+| `is_next_benchmark_met`             | All 3      | Meets the next benchmark at that level (aimline method)         |
+| `is_two_rounds_below_progress_goal` | `standard` | Below the aimline this round and in the previous expected round |
+| `progress_goal_category`            | All 3      | T&L's aimline and benchmark bucket at that level                |
+| `is_round_complete`                 | `overall`  | The student sat every measure the round expected                |
 
-`is_two_rounds_below_aimline` sits on `standard` rows because it is judged per
-measure standard. The data model owner decided this on 2026-12-11.
+The fact names the aimline method's columns `progress_goal_*`, because the fact
+holds every source and the name has to fit any per-student goal line. The data
+model owner renamed them on 2026-12-14; they were `is_aimline_met`,
+`aimline_score_goal`, `aimline_season_score_goal`,
+`is_two_rounds_below_aimline`, and `aimline_round_category` beside
+`aimline_benchmark_category`. The intermediates and the Tableau extract keep the
+`aimline_*` names.
+
+The benchmark verdicts on `group` and `overall` rows, and both category labels,
+are T&L's statuses from `int_assessments__dibels_pm_expected`, copied rather
+than re-derived: `measure_name_code_benchmark_status` and
+`round_benchmark_status` for the verdicts, `aimline_category`,
+`measure_name_code_aimline_benchmark_status` and `aimline_round_category` for
+the labels at the standard, group and round levels. A status with no verdict,
+such as a round the student has not finished under the aimline method, is a null
+verdict.
+
+`is_two_rounds_below_progress_goal` sits on `standard` rows because it is judged
+per measure standard. The data model owner decided this on 2026-12-11.
 
 The section comes from `int_assessments__resolved_section_enrollments`, as for
 the expectations, so a PM score lands only where the round was expected. A probe
