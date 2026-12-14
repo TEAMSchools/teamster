@@ -4,15 +4,9 @@ with
         select student_enrollment_key, is_ell, from {{ ref("dim_student_ell_status") }}
     ),
 
-    -- Stint-level flags with no source dates (504, SIPPS, tutoring,
-    -- self-contained) and homeroom: one row per stint.
+    -- Homeroom: one row per stint.
     stint_flags as (
         select
-            is_504,
-            is_sipps,
-            is_tutoring,
-            is_self_contained,
-            is_out_of_district,
             advisory_name,
             advisory_section_number,
 
@@ -143,15 +137,10 @@ select
     iep.special_education_placement,
     meal.meal_eligibility,
 
-    sf.is_sipps,
-    sf.is_tutoring,
-    sf.is_self_contained,
     sf.advisory_name as homeroom_name,
     sf.advisory_section_number as homeroom_section_number,
 
     coalesce(ell.is_ell, false) as is_ell,
-    coalesce(sf.is_504, false) as is_504,
-    coalesce(sf.is_out_of_district, false) as is_out_of_district,
     coalesce(iep.is_iep, false) as is_iep,
     coalesce(meal.is_meal_eligible, false) as is_meal_eligible,
 

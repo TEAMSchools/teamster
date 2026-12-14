@@ -21,8 +21,13 @@ select
     enr.is_retained_year,
     enr.year_in_network,
     enr.has_enrolled_day,
+    enr.is_sipps,
+    enr.is_tutoring,
+    enr.is_self_contained,
 
     coalesce(enr.districtcoderesident_stint, 'Unknown') as resident_district,
+    coalesce(enr.is_504, false) as is_504,
+    coalesce(enr.is_out_of_district, false) as is_out_of_district,
 
     coalesce(enr.rn_undergrad = 1, false) as is_latest_enrollment,
     coalesce(
