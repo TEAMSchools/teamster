@@ -210,8 +210,7 @@ cubes:
         description: >-
           TRUE if the student was classified as an English Language Learner
           during this enrollment stint. FALSE when no ELL span exists for the
-          stint. Newark, Camden, and Paterson draw from historical LEP
-          entry/exit dates; Miami uses a single current-state span.
+          stint. In Miami it reflects current status, not status history.
         sql: is_ell
         type: boolean
         public: true
@@ -221,8 +220,8 @@ cubes:
       - name: is_iep
         description: >-
           TRUE if the student had an active Individualized Education Program
-          during this enrollment stint. Derived from the latest IEP span by
-          effective date.
+          during this enrollment stint, from the latest IEP span by effective
+          date. FALSE when no IEP span exists for the stint.
         sql: is_iep
         type: boolean
         public: true
@@ -231,9 +230,9 @@ cubes:
 
       - name: iep_classification
         description: >-
-          IEP placement classification for this enrollment stint (latest span).
-          Examples: Resource Center, In-Class Resource, Self-Contained. NULL
-          when no IEP span exists.
+          IEP placement classification for this enrollment stint, from the
+          latest IEP span. Examples: Resource Center, In-Class Resource, Self-
+          Contained. NULL when no IEP span exists for the stint.
         sql: iep_classification
         type: string
         public: true
@@ -243,6 +242,7 @@ cubes:
       - name: special_education_code
         description: >-
           NJ state special education code (NJ regions only; NULL for Miami).
+          From the latest IEP span.
         sql: special_education_code
         type: string
         public: true
@@ -252,7 +252,7 @@ cubes:
       - name: special_education_name
         description: >-
           Human-readable label for the NJ special education code (NJ regions
-          only; NULL for Miami).
+          only; NULL for Miami). From the latest IEP span.
         sql: special_education_name
         type: string
         public: true
@@ -262,7 +262,7 @@ cubes:
       - name: special_education_placement
         description: >-
           NJ special education placement category (NJ regions only; NULL for
-          Miami).
+          Miami). From the latest IEP span.
         sql: special_education_placement
         type: string
         public: true
@@ -272,7 +272,10 @@ cubes:
       - name: is_meal_eligible
         description: >-
           TRUE if the student was eligible for free, reduced-price, or direct
-          certification meals during this enrollment stint.
+          certification meals during this enrollment stint. NJ reads the meal
+          span covering Oct 15 of the academic year, or the earliest span if
+          none covers Oct 15; Miami reads the latest span. FALSE when no meal
+          span exists for the stint.
         sql: is_meal_eligible
         type: boolean
         public: true
@@ -283,7 +286,7 @@ cubes:
         description: >-
           Meal eligibility category for this enrollment stint. Values: F (Free),
           R (Reduced), FDC (Free Direct Certification), P (Paid), Unknown. NULL
-          when no meal span exists.
+          when no meal span exists for the stint.
         sql: meal_eligibility
         type: string
         public: true

@@ -729,6 +729,14 @@ TWINS.update(
                 "is_out_of_district",
                 "ela_bucket",
                 "math_bucket",
+                "is_ell",
+                "is_iep",
+                "iep_classification",
+                "special_education_code",
+                "special_education_name",
+                "special_education_placement",
+                "is_meal_eligible",
+                "meal_eligibility",
             ]
         },
         ("homeroom_course_section", "homeroom_name"): (

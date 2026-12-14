@@ -243,8 +243,8 @@ models:
         data_type: string
         description: >-
           IEP placement classification for this enrollment stint, from the
-          latest IEP span. Examples: Resource Center, In-Class Resource,
-          Self-Contained. NULL when no IEP span exists for the stint.
+          latest IEP span. Examples: Resource Center, In-Class Resource, Self-
+          Contained. NULL when no IEP span exists for the stint.
         config:
           meta:
             contains_pii: true
@@ -291,7 +291,7 @@ models:
         description: >-
           TRUE if the student was classified as an English Language Learner
           during this enrollment stint. FALSE when no ELL span exists for the
-          stint (absence of a row = not ELL).
+          stint. In Miami it reflects current status, not status history.
         config:
           meta:
             contains_pii: true
@@ -300,8 +300,8 @@ models:
         data_type: boolean
         description: >-
           TRUE if the student had an active Individualized Education Program
-          during this enrollment stint. Derived from the latest IEP span by
-          effective_date_start_key; coalesced from NULL to false.
+          during this enrollment stint, from the latest IEP span by effective
+          date. FALSE when no IEP span exists for the stint.
         config:
           meta:
             contains_pii: true
@@ -310,10 +310,10 @@ models:
         data_type: boolean
         description: >-
           TRUE if the student was eligible for free, reduced-price, or direct
-          certification meals during this enrollment stint. NJ: derived from the
-          meal span covering Oct 15 of the academic year, or the earliest span
-          if none covers Oct 15. Miami: derived from the latest span. Coalesced
-          from NULL to false.
+          certification meals during this enrollment stint. NJ reads the meal
+          span covering Oct 15 of the academic year, or the earliest span if
+          none covers Oct 15; Miami reads the latest span. FALSE when no meal
+          span exists for the stint.
         config:
           meta:
             contains_pii: true
