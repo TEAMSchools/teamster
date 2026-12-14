@@ -67,10 +67,12 @@ performance_management) contain only Avro schemas — the asset is built in the
 code location using the generic SFTP factory.
 
 `cambium` is the exception: alongside its schemas it has an `assets.py` holding
-`build_partitions_def` and `build_remote_file_regex`. The filename regex is
-composed FROM the partitions definition, so a filename the regex matches always
-captures a declared partition key — put any new Cambium feed's regex through
-that function rather than hand-writing the alternations per code location.
+`build_partitions_def` and `build_remote_file_regex` (or
+`build_njgpa_remote_file_regex`, for NJGPA's Fall 2026 layout). The filename
+regex is composed FROM the partitions definition, so a filename the regex
+matches always captures a declared partition key — put any new Cambium feed's
+regex through that function rather than hand-writing the alternations per code
+location.
 
 ## Code Location Structure
 

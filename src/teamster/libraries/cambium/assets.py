@@ -67,21 +67,52 @@ def build_remote_file_regex(
             landing in one folder still raise "Found multiple files matching"
             inside `build_sftp_file_asset`, which is the loud failure we want.
     """
-    dimensions = {
-        d.name: d.partitions_def.get_partition_keys()
-        for d in partitions_def.partitions_defs
-    }
-
-    def alternation(dimension: str) -> str:
-        # Longest first, so a token that is a prefix of another does not shadow
-        # it. Moot while a region sends one season, but the Pearson-era tokens
-        # included both `Fall` and `FallBlock`, and `Fall|FallBlock` matches
-        # `Fall` and leaves `Block` to fail against the next literal.
-        return "|".join(sorted(dimensions[dimension], key=len, reverse=True))
+    alternation = _alternations(partitions_def)
 
     return (
-        rf"(?P<administration_year>{alternation('administration_year')})"
-        rf"_(?P<administration>{alternation('administration')})"
+        rf"(?P<administration_year>{alternation['administration_year']})"
+        rf"_(?P<administration>{alternation['administration']})"
         rf"_{district_code}_District_Summative_Record_File{filename_suffix_regex}"
         r"\.csv"
     )
+
+
+def build_njgpa_remote_file_regex(
+    partitions_def: MultiPartitionsDefinition, district_code: str
+) -> str:
+    r"""Compose the NJGPA record filename regex in Cambium's Fall 2026 layout.
+
+    The layout is
+    `NJGPA_District_<district code>_Summative_Record_File_<season><year>.csv`.
+    The season and year sit at the end with no separator, so this layout cannot
+    share a regex with `build_remote_file_regex`: Python `re` rejects a repeated
+    group name, and `regex_pattern_replace` substitutes groups by name. A file
+    in the older layout must be renamed to this one to load.
+
+    Args:
+        partitions_def: the asset's own partitions definition, from
+            `build_partitions_def`.
+        district_code: the region's 4-digit NJ district code, as in
+            `build_remote_file_regex`.
+    """
+    alternation = _alternations(partitions_def)
+
+    return (
+        rf"NJGPA_District_{district_code}_Summative_Record_File"
+        rf"_(?P<administration>{alternation['administration']})"
+        rf"(?P<administration_year>{alternation['administration_year']})"
+        r"\.csv"
+    )
+
+
+def _alternations(partitions_def: MultiPartitionsDefinition) -> dict[str, str]:
+    # Longest first, so a token that is a prefix of another does not shadow it:
+    # the Pearson-era tokens included both `Fall` and `FallBlock`, and
+    # `Fall|FallBlock` matches `Fall` and leaves `Block` to fail against the
+    # next literal.
+    return {
+        d.name: "|".join(
+            sorted(d.partitions_def.get_partition_keys(), key=len, reverse=True)
+        )
+        for d in partitions_def.partitions_defs
+    }
