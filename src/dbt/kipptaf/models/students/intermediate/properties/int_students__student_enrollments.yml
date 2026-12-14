@@ -38,6 +38,11 @@ models:
               - entrydate
           config:
             severity: error
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('int_students__enrollment_stints')
+          config:
+            severity: error
       - dbt_utils.expression_is_true:
           arguments:
             expression: grade_level != 99 or rn_undergrad is null
@@ -1068,45 +1073,19 @@ models:
 unit_tests:
   - name: test_student_enrollments_literal_end
     description: >-
-      last_enrolled_date is the last day the student is enrolled in the school.
-      A PowerSchool stint subtracts a day from its exit date, clipped to the
-      next stint's entry date when the two overlap; a Focus stint passes its
-      exit date through. The PowerSchool stints come from the Newark fixture;
-      the Camden and Paterson fixtures are required inputs and stay empty. The
-      enrolled window clamps each Focus stint to its school's first and last
-      in-session day, and a summer-only stint gets no enrolled day. A mocked
-      PowerSchool source carries no region, so those stints match no calendar
-      row and show the no-calendar case, with no window and no enrolled day.
+      last_enrolled_date is the last day the student is enrolled in the school;
+      a Focus stint passes its exit date through. The PowerSchool rule is tested
+      on int_students__enrollment_stints, because a mocked PowerSchool source
+      carries no district project to join on, so the 3 PowerSchool fixtures are
+      required inputs and stay empty. The enrolled window comes from
+      int_students__enrollment_stints, which owns the clamp; a summer-only stint
+      has an empty window and no enrolled day.
     model: int_students__student_enrollments
     given:
       - input:
           source('kippnewark_powerschool',
           'base_powerschool__student_enrollments')
-        rows:
-          - {
-              student_number: 1,
-              academic_year: 2025,
-              schoolid: 10,
-              entrydate: 2025-09-02,
-              exitdate: 2026-01-16,
-              exitdate_clipped: 2026-01-16,
-            }
-          - {
-              student_number: 2,
-              academic_year: 2025,
-              schoolid: 10,
-              entrydate: 2025-09-02,
-              exitdate: 2026-06-20,
-              exitdate_clipped: 2026-02-01,
-            }
-          - {
-              student_number: 2,
-              academic_year: 2025,
-              schoolid: 20,
-              entrydate: 2026-02-01,
-              exitdate: 2026-06-20,
-              exitdate_clipped: 2026-06-20,
-            }
+        rows: []
       - input:
           source('kippcamden_powerschool',
           'base_powerschool__student_enrollments')
@@ -1225,58 +1204,40 @@ unit_tests:
         rows: []
       - input: ref('int_students__students')
         rows: []
-      - input: ref('int_students__calendar_day')
+      - input: ref('int_students__enrollment_stints')
         rows:
           - {
-              schoolid: 30,
+              student_number: 3,
               _dbt_source_project: kippmiami,
               academic_year: 2025,
-              date_value: 2026-06-12,
-              insession: 0,
+              schoolid: 30,
+              entrydate: 2025-08-12,
+              enrolled_window_start_date: 2025-08-13,
+              enrolled_window_end_date: 2026-06-05,
+              school_last_in_session_date: 2026-06-05,
             }
           - {
-              schoolid: 30,
+              student_number: 4,
               _dbt_source_project: kippmiami,
               academic_year: 2025,
-              date_value: 2025-08-13,
-              insession: 1,
+              schoolid: 30,
+              entrydate: 2025-08-12,
+              enrolled_window_start_date: 2025-08-13,
+              enrolled_window_end_date: 2025-12-19,
+              school_last_in_session_date: 2026-06-05,
             }
           - {
-              schoolid: 30,
+              student_number: 5,
               _dbt_source_project: kippmiami,
               academic_year: 2025,
-              date_value: 2026-06-05,
-              insession: 1,
+              schoolid: 30,
+              entrydate: 2025-07-01,
+              enrolled_window_start_date: 2025-08-13,
+              enrolled_window_end_date: 2025-07-31,
+              school_last_in_session_date: 2026-06-05,
             }
     expect:
       rows:
-        - {
-            student_number: 1,
-            entrydate: 2025-09-02,
-            last_enrolled_date: 2026-01-15,
-            enrolled_window_start_date: null,
-            enrolled_window_end_date: null,
-            school_last_in_session_date: null,
-            has_enrolled_day: false,
-          }
-        - {
-            student_number: 2,
-            entrydate: 2025-09-02,
-            last_enrolled_date: 2026-01-31,
-            enrolled_window_start_date: null,
-            enrolled_window_end_date: null,
-            school_last_in_session_date: null,
-            has_enrolled_day: false,
-          }
-        - {
-            student_number: 2,
-            entrydate: 2026-02-01,
-            last_enrolled_date: 2026-06-19,
-            enrolled_window_start_date: null,
-            enrolled_window_end_date: null,
-            school_last_in_session_date: null,
-            has_enrolled_day: false,
-          }
         - {
             student_number: 3,
             entrydate: 2025-08-12,

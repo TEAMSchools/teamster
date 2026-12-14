@@ -524,40 +524,23 @@ with
         from with_region
     ),
 
-    school_year_bounds as (
-        select
-            schoolid,
-            _dbt_source_project,
-            academic_year,
-
-            min(date_value) as school_first_in_session_date,
-            max(date_value) as school_last_in_session_date,
-        from {{ ref("int_students__calendar_day") }}
-        where insession = 1
-        group by schoolid, _dbt_source_project, academic_year
-    ),
-
-    -- the stint's enrolled days, clamped to its school's in-session year
+    -- the stint spine owns which stints exist and their enrolled windows
     stint_windows as (
         select
             sf.*,
 
-            syb.school_last_in_session_date,
-
-            greatest(
-                sf.entrydate, syb.school_first_in_session_date
-            ) as enrolled_window_start_date,
-
-            least(
-                coalesce(sf.last_enrolled_date, syb.school_last_in_session_date),
-                syb.school_last_in_session_date
-            ) as enrolled_window_end_date,
+            es.school_last_in_session_date,
+            es.enrolled_window_start_date,
+            es.enrolled_window_end_date,
         from stint_flags as sf
-        left join
-            school_year_bounds as syb
-            on sf.schoolid = syb.schoolid
-            and sf._dbt_source_project = syb._dbt_source_project
-            and sf.academic_year = syb.academic_year
+        inner join
+            {{ ref("int_students__enrollment_stints") }} as es
+            on sf.student_number = es.student_number
+            and sf._dbt_source_project = es._dbt_source_project
+            and sf.academic_year = es.academic_year
+            -- graduate placeholders have no entrydate, and schoolid can be null
+            and sf.schoolid is not distinct from es.schoolid
+            and sf.entrydate is not distinct from es.entrydate
     )
 
 select
