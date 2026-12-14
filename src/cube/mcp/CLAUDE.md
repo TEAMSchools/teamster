@@ -110,10 +110,12 @@ Cloud Run service via `--set-secrets`).
   `readOnlyHint=false` and `destructiveHint=true` in the MCP spec, so clients
   treat it as one that writes.
 - **A token's `aud` reaches the SDK through `AccessToken.resource`.**
-  `JWKSTokenVerifier` copies it there, and `validate_token_resource=True` makes
-  the SDK refuse a token whose resource is not `PUBLIC_URL`. Every app in the
+  `JWKSTokenVerifier` copies it there. With `validate_token_resource=True` the
+  SDK refuses a token whose resource is not `PUBLIC_URL`; every app in the
   WorkOS environment shares the issuer and signing key, so that check is the
-  only thing that refuses a token issued for another app.
+  only thing that tells our tokens apart. The flag is `False` and the verifier
+  logs `is not PUBLIC_URL` for each mismatch until #6784 confirms real tokens
+  carry the right `aud`.
 - **`lifespan=` with `stateless_http=True` is safe in SDK 2.0**, because the
   lifespan is entered once per manager. `_lifespan()` creates and closes the
   httpx client. `lifespan=` is still a constructor kwarg.
@@ -170,6 +172,6 @@ Cloud Run service via `--set-secrets`).
 - Google OAuth provider is under Authentication → Providers (Authentication →
   Connections is enterprise SSO).
 - MCP resource indicators (RFC 8707) live at Connect → Configuration → MCP
-  resource indicators. This server's `PUBLIC_URL` must be listed there: the
-  server refuses any token whose `aud` is not that URL, so a missing or changed
-  entry locks every user out.
+  resource indicators. This server's `PUBLIC_URL` must be listed there. Once
+  audience enforcement is on (#6784), the server refuses any token whose `aud`
+  is not that URL, so a missing or changed entry locks every user out.

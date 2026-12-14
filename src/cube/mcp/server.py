@@ -31,6 +31,7 @@ Tools:
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import time
 from collections.abc import AsyncIterator
@@ -61,6 +62,8 @@ TOKEN_TTL_SECONDS = 5 * 60
 # results off by one day (#4298). Default queries to UTC unless the caller
 # explicitly asks for another timezone.
 DEFAULT_QUERY_TIMEZONE = "UTC"
+
+logger = logging.getLogger(__name__)
 
 TRANSPORT_STDIO = "stdio"
 TRANSPORT_HTTP = "http"
@@ -153,11 +156,10 @@ class JWKSTokenVerifier:
                 signing_key.key,
                 algorithms=["RS256"],
                 issuer=self._issuer,
-                # The SDK checks `aud` against PUBLIC_URL through
-                # `AccessToken.resource` (validate_token_resource below), so
-                # one comparison governs it. Every app in the WorkOS
-                # environment shares this issuer and key, so that check is
-                # what refuses a token issued for another app.
+                # `aud` reaches the SDK through `AccessToken.resource`, and
+                # validate_token_resource below decides whether it is
+                # enforced. Every app in the WorkOS environment shares this
+                # issuer and key, so `aud` is what tells our tokens apart.
                 options={"verify_aud": False},
             )
         except jwt.PyJWTError:
@@ -165,10 +167,16 @@ class JWKSTokenVerifier:
         email = claims.get("email")
         if not isinstance(email, str) or not email:
             return None
-        aud = claims.get("aud")
+        claimed_aud = claims.get("aud")
+        aud = claimed_aud
         if isinstance(aud, list):
             aud = next(
                 (a for a in aud if str(a).rstrip("/") == self._resource_url), None
+            )
+        if not isinstance(aud, str) or aud.rstrip("/") != self._resource_url:
+            # TODO(#6784): delete once validate_token_resource is True.
+            logger.warning(
+                "token aud %r is not PUBLIC_URL %s", claimed_aud, self._resource_url
             )
         return CubeAccessToken(
             token=token,
@@ -209,7 +217,9 @@ if AUTHKIT_DOMAIN and PUBLIC_URL:
     _mcpserver_kwargs["auth"] = AuthSettings(
         issuer_url=f"https://{AUTHKIT_DOMAIN}",  # type: ignore[arg-type]
         resource_server_url=PUBLIC_URL,  # type: ignore[arg-type]
-        validate_token_resource=True,
+        # TODO(#6784): set True once the logs show real tokens carry this
+        # server's `aud`; enforcing blind could lock every user out.
+        validate_token_resource=False,
     )
 
 mcp = MCPServer(
