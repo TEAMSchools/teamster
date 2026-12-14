@@ -470,7 +470,9 @@ def test_meta_scoped_call_with_multiple_views(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    result = asyncio.run(server.meta(MagicMock(), views=["student_attendance_view", "staff_pii"]))
+    result = asyncio.run(
+        server.meta(MagicMock(), views=["student_attendance_view", "staff_pii"])
+    )
     assert {c["name"] for c in result["cubes"]} == {
         "student_attendance_view",
         "staff_pii",
@@ -553,8 +555,12 @@ def test_meta_force_refresh_on_scoped_call_refetches_full_catalog(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    asyncio.run(server.meta(MagicMock(), views=["student_attendance_view"], force_refresh=True))
-    asyncio.run(server.meta(MagicMock(), views=["student_attendance_view"], force_refresh=True))
+    asyncio.run(
+        server.meta(MagicMock(), views=["student_attendance_view"], force_refresh=True)
+    )
+    asyncio.run(
+        server.meta(MagicMock(), views=["student_attendance_view"], force_refresh=True)
+    )
     assert call_count == 2
 
 
@@ -600,7 +606,11 @@ def test_load_and_sql_send_utc_timezone_by_default(
     assert json.loads(sent[1]["params"]["query"])["timezone"] == "UTC"
 
     # Caller-provided timezone passes through untouched on both tools.
-    asyncio.run(server.load(MagicMock(), {"measures": ["x.count"], "timezone": "America/New_York"}))
+    asyncio.run(
+        server.load(
+            MagicMock(), {"measures": ["x.count"], "timezone": "America/New_York"}
+        )
+    )
     assert sent[2]["json"]["query"]["timezone"] == "America/New_York"
 
 
@@ -865,7 +875,10 @@ def test_sql_posts_object_query_and_trims(monkeypatch: pytest.MonkeyPatch) -> No
     }
     assert result == server._trim_sql(fixture)
 
-    assert asyncio.run(server.sql(MagicMock(), {"measures": ["x.count"]}, full=True)) == fixture
+    assert (
+        asyncio.run(server.sql(MagicMock(), {"measures": ["x.count"]}, full=True))
+        == fixture
+    )
 
 
 def test_sql_posts_sql_string_with_format_sql(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -912,7 +925,9 @@ def test_dry_run_posts_query_and_summarizes(monkeypatch: pytest.MonkeyPatch) -> 
     assert len(json.dumps(result)) < 5_000
     assert result["queryType"] == "regularQuery"
 
-    full = asyncio.run(server.dry_run(MagicMock(), {"measures": ["x.count"]}, full=True))
+    full = asyncio.run(
+        server.dry_run(MagicMock(), {"measures": ["x.count"]}, full=True)
+    )
     assert {k: v for k, v in full.items() if k != "session_id"} == body
 
 
