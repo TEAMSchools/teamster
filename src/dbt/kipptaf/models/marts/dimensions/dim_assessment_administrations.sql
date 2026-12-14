@@ -392,8 +392,12 @@ select
         -- no round has started yet in the region's year
         then coalesce(window_start_date = latest_started_window_start_date, false)
         when test_type = 'Benchmark'
+        -- a window with no dates is not current
         then
-            window_start_date <= current_date('{{ var("local_timezone") }}')
-            and window_end_date >= current_date('{{ var("local_timezone") }}')
+            coalesce(
+                window_start_date <= current_date('{{ var("local_timezone") }}')
+                and window_end_date >= current_date('{{ var("local_timezone") }}'),
+                false
+            )
     end as is_current_administration,
 from administrations_started

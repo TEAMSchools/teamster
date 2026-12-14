@@ -187,6 +187,9 @@ unit_tests:
       not started has no current round. A window in an earlier academic year is
       never current, and a source with no windows has no flag.
     model: dim_assessment_administrations
+    overrides:
+      vars:
+        current_academic_year: 2026
     given:
       - input: ref("int_assessments__assessments_canonical")
         rows: []
