@@ -144,9 +144,74 @@ def test_jwks_verifier_rejects_invalid_token(
     monkeypatch.setenv("AUTHKIT_DOMAIN", "kipp.authkit.app")
     monkeypatch.setenv("PUBLIC_URL", "https://cube-mcp.example.run.app")
     server = _load_server(monkeypatch)
-    verifier = server.JWKSTokenVerifier("kipp.authkit.app")
+    verifier = server.JWKSTokenVerifier(
+        "kipp.authkit.app", "https://cube-mcp.example.run.app"
+    )
     result = asyncio.run(verifier.verify_token("not-a-jwt"))
     assert result is None
+
+
+def _authenticate(monkeypatch: pytest.MonkeyPatch, aud: str | list[str] | None) -> Any:
+    """Run a token signed by a test key through the server's verifier and the
+    SDK's bearer backend, configured as the server configures them in HTTP
+    mode. Only the JWKS fetch is faked."""
+    import time
+
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend
+    from starlette.requests import HTTPConnection
+
+    monkeypatch.setenv("AUTHKIT_DOMAIN", "kipp.authkit.app")
+    monkeypatch.setenv("PUBLIC_URL", "https://cube-mcp.example.run.app")
+    server = _load_server(monkeypatch)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    claims: dict[str, Any] = {
+        "iss": "https://kipp.authkit.app",
+        "sub": "user_01",
+        "email": "director@apps.teamschools.org",
+        "exp": int(time.time()) + 300,
+    }
+    if aud is not None:
+        claims["aud"] = aud
+    token = jwt.encode(claims, key, algorithm="RS256")
+    verifier = server._mcpserver_kwargs["token_verifier"]
+    monkeypatch.setattr(
+        verifier._jwks_client,
+        "get_signing_key_from_jwt",
+        lambda _t: MagicMock(key=key.public_key()),
+    )
+    settings = server.mcp.settings.auth
+    backend = BearerAuthBackend(
+        verifier,
+        resource_server_url=settings.resource_server_url
+        if settings.validate_token_resource
+        else None,
+    )
+    conn = HTTPConnection(
+        {"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())]}
+    )
+    return asyncio.run(backend.authenticate(conn))
+
+
+def test_token_issued_for_this_server_is_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert _authenticate(monkeypatch, "https://cube-mcp.example.run.app/") is not None
+
+
+def test_token_with_a_list_audience_naming_this_server_is_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    aud = ["https://other-app.example.com", "https://cube-mcp.example.run.app"]
+    assert _authenticate(monkeypatch, aud) is not None
+
+
+@pytest.mark.parametrize("aud", ["https://other-app.example.com", None])
+def test_token_issued_for_another_app_is_rejected(
+    monkeypatch: pytest.MonkeyPatch, aud: str | None
+) -> None:
+    assert _authenticate(monkeypatch, aud) is None
 
 
 def test_get_user_email_reads_oauth_token_in_http_mode(
@@ -164,8 +229,7 @@ def test_get_user_email_reads_oauth_token_in_http_mode(
     )
     monkeypatch.setattr(server, "get_access_token", lambda: access_token)
 
-    ctx = MagicMock()
-    email = asyncio.run(server._get_user_email(ctx))
+    email = server._get_user_email()
     assert email == "director@apps.teamschools.org"
 
 
@@ -177,10 +241,29 @@ def test_get_user_email_raises_in_http_mode_when_oauth_user_missing(
     server = _load_server(monkeypatch)
 
     monkeypatch.setattr(server, "get_access_token", lambda: None)
-    ctx = MagicMock()
 
     with pytest.raises(server.MissingUserEmailError):
-        asyncio.run(server._get_user_email(ctx))
+        server._get_user_email()
+
+
+def test_get_user_email_raises_in_stdio_mode_without_email(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("AUTHKIT_DOMAIN", raising=False)
+    monkeypatch.delenv("PUBLIC_URL", raising=False)
+    monkeypatch.delenv("CUBE_USER_EMAIL", raising=False)
+    server = _load_server(monkeypatch)
+    monkeypatch.setattr(server, "USER_EMAIL_CACHE", tmp_path / "missing")
+
+    with pytest.raises(server.MissingUserEmailError, match="CUBE_USER_EMAIL"):
+        server._get_user_email()
+
+
+def test_every_tool_is_marked_read_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _load_server(monkeypatch)
+    for tool in asyncio.run(server.mcp.list_tools()):
+        assert tool.annotations is not None, tool.name
+        assert tool.annotations.read_only_hint is True, tool.name
 
 
 def test_get_user_email_falls_through_to_env_var_in_stdio_mode(
@@ -191,8 +274,7 @@ def test_get_user_email_falls_through_to_env_var_in_stdio_mode(
     monkeypatch.setenv("CUBE_USER_EMAIL", "engineer@apps.teamschools.org")
     server = _load_server(monkeypatch)
 
-    ctx = MagicMock()
-    email = asyncio.run(server._get_user_email(ctx))
+    email = server._get_user_email()
     assert email == "engineer@apps.teamschools.org"
 
 
@@ -246,8 +328,7 @@ def test_meta_cache_corruption_deletes_cache_file_and_refetches(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    ctx = MagicMock()
-    result = asyncio.run(server.meta(ctx))
+    result = asyncio.run(server.meta())
 
     assert result == {"cubes": []}
     # Fresh cache was written (replacing the corrupt one).
@@ -276,15 +357,14 @@ def test_meta_in_memory_cache_skips_disk_read_on_repeat_calls(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    ctx = MagicMock()
-    first = asyncio.run(server.meta(ctx))
-    second = asyncio.run(server.meta(ctx))
+    first = asyncio.run(server.meta())
+    second = asyncio.run(server.meta())
     assert first == second == {"cubes": [{"name": "x"}]}
     # Cold call hit /meta once; second call served from memory.
     assert call_count == 1
     # Delete disk cache to prove the second hit didn't read from disk.
     server._meta_cache_path("engineer@apps.teamschools.org", "all").unlink()
-    third = asyncio.run(server.meta(ctx))
+    third = asyncio.run(server.meta())
     assert third == {"cubes": [{"name": "x"}]}
     assert call_count == 1
 
@@ -313,8 +393,7 @@ def test_meta_scoped_call_filters_full_catalog_client_side(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    ctx = MagicMock()
-    result = asyncio.run(server.meta(ctx, views=["student_attendance_view"]))
+    result = asyncio.run(server.meta(views=["student_attendance_view"]))
 
     # No /entities endpoint — Cube's REST API only exposes filtering via a
     # differently-scoped token this server doesn't mint (verified live: it
@@ -349,9 +428,8 @@ def test_meta_scoped_and_full_catalog_calls_cache_separately(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    ctx = MagicMock()
-    full = asyncio.run(server.meta(ctx))
-    scoped = asyncio.run(server.meta(ctx, views=["student_attendance_view"]))
+    full = asyncio.run(server.meta())
+    scoped = asyncio.run(server.meta(views=["student_attendance_view"]))
 
     # Distinct cache entries — the filtered result didn't overwrite (or read
     # from) the full-catalog cache entry, or vice versa.
@@ -363,8 +441,8 @@ def test_meta_scoped_and_full_catalog_calls_cache_separately(
     assert call_count == 1
 
     # Repeat calls hit cache, not the network, for each scope independently.
-    asyncio.run(server.meta(ctx))
-    asyncio.run(server.meta(ctx, views=["student_attendance_view"]))
+    asyncio.run(server.meta())
+    asyncio.run(server.meta(views=["student_attendance_view"]))
     assert call_count == 1
 
 
@@ -390,10 +468,7 @@ def test_meta_scoped_call_with_multiple_views(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    ctx = MagicMock()
-    result = asyncio.run(
-        server.meta(ctx, views=["student_attendance_view", "staff_pii"])
-    )
+    result = asyncio.run(server.meta(views=["student_attendance_view", "staff_pii"]))
     assert {c["name"] for c in result["cubes"]} == {
         "student_attendance_view",
         "staff_pii",
@@ -416,8 +491,7 @@ def test_meta_scoped_call_for_unknown_view_returns_empty_cubes(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    ctx = MagicMock()
-    result = asyncio.run(server.meta(ctx, views=["does_not_exist"]))
+    result = asyncio.run(server.meta(views=["does_not_exist"]))
     assert result["cubes"] == []
 
 
@@ -449,9 +523,8 @@ def test_meta_scoped_call_first_also_populates_full_catalog_cache(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    ctx = MagicMock()
-    scoped = asyncio.run(server.meta(ctx, views=["student_attendance_view"]))
-    full = asyncio.run(server.meta(ctx))
+    scoped = asyncio.run(server.meta(views=["student_attendance_view"]))
+    full = asyncio.run(server.meta())
 
     assert call_count == 1
     assert len(scoped["cubes"]) == 1
@@ -478,9 +551,8 @@ def test_meta_force_refresh_on_scoped_call_refetches_full_catalog(
 
     monkeypatch.setattr(server, "_request", fake_request)
 
-    ctx = MagicMock()
-    asyncio.run(server.meta(ctx, views=["student_attendance_view"], force_refresh=True))
-    asyncio.run(server.meta(ctx, views=["student_attendance_view"], force_refresh=True))
+    asyncio.run(server.meta(views=["student_attendance_view"], force_refresh=True))
+    asyncio.run(server.meta(views=["student_attendance_view"], force_refresh=True))
     assert call_count == 2
 
 
@@ -518,18 +590,15 @@ def test_load_and_sql_send_utc_timezone_by_default(
         return {"data": []}
 
     monkeypatch.setattr(server, "_request", fake_request)
-    ctx = MagicMock()
 
-    asyncio.run(server.load(ctx, {"measures": ["x.count"]}))
+    asyncio.run(server.load({"measures": ["x.count"]}))
     assert sent[0]["json"]["query"]["timezone"] == "UTC"
 
-    asyncio.run(server.sql(ctx, {"measures": ["x.count"]}))
+    asyncio.run(server.sql({"measures": ["x.count"]}))
     assert json.loads(sent[1]["params"]["query"])["timezone"] == "UTC"
 
     # Caller-provided timezone passes through untouched on both tools.
-    asyncio.run(
-        server.load(ctx, {"measures": ["x.count"], "timezone": "America/New_York"})
-    )
+    asyncio.run(server.load({"measures": ["x.count"], "timezone": "America/New_York"}))
     assert sent[2]["json"]["query"]["timezone"] == "America/New_York"
 
 
@@ -559,7 +628,7 @@ def test_empty_load_result_gets_a_note(monkeypatch: pytest.MonkeyPatch) -> None:
         return {"data": [], "annotation": {}}
 
     monkeypatch.setattr(server, "_request", fake_request)
-    out = asyncio.run(server.load(MagicMock(), {"measures": ["x.count"]}))
+    out = asyncio.run(server.load({"measures": ["x.count"]}))
     assert out["note"] == server.EMPTY_RESULT_NOTE
     assert out["data"] == []
     # The check it asks for must be runnable when nothing came back.
@@ -571,7 +640,7 @@ def test_empty_load_result_gets_a_note(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # load hands the query through, so the measure-only null row is caught.
     monkeypatch.setattr(server, "_request", null_row)
-    out = asyncio.run(server.load(MagicMock(), {"measures": ["x.count"]}))
+    out = asyncio.run(server.load({"measures": ["x.count"]}))
     assert out["note"] == server.EMPTY_RESULT_NOTE
 
 
@@ -672,17 +741,16 @@ def test_cubesql_zero_rows_get_the_note(monkeypatch: pytest.MonkeyPatch) -> None
         return body["text"]
 
     monkeypatch.setattr(server, "_request", fake_request)
-    out = asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+    out = asyncio.run(server.cubesql("SELECT 1"))
     assert out["note"] == server.EMPTY_RESULT_NOTE
     body["text"] = '{"schema":[]}\n{"data":[["1"]]}\n'
-    assert "note" not in asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+    assert "note" not in asyncio.run(server.cubesql("SELECT 1"))
 
 
 def test_no_docstring_names_cube_groups(monkeypatch: pytest.MonkeyPatch) -> None:
     server = _load_server(monkeypatch)
     texts = [
         server.__doc__,
-        server.UserEmailPrompt.model_fields["email"].description,
     ]
     texts += [t.description for t in server.mcp._tool_manager.list_tools()]
     for text in texts:
@@ -728,8 +796,8 @@ def test_load_docstring_lists_every_operator_and_field(
         "compareDateRange",
         "joinHints",
         "subqueryJoins",
-        "maskedMembers",
         "usedPreAggregations",
+        "lastUpdatedAt",
     ]:
         assert field in doc, field
 
@@ -784,9 +852,8 @@ def test_sql_posts_object_query_and_trims(monkeypatch: pytest.MonkeyPatch) -> No
     server = _load_server(monkeypatch)
     fixture = _sql_fixture()
     calls = _recording_request(monkeypatch, server, fixture)
-    ctx = MagicMock()
 
-    result = asyncio.run(server.sql(ctx, {"measures": ["x.count"]}))
+    result = asyncio.run(server.sql({"measures": ["x.count"]}))
     method, path, kwargs = calls[0]
     # GET, the method the deployed tool has always used against Cube Cloud.
     assert (method, path) == ("GET", "/sql")
@@ -796,7 +863,7 @@ def test_sql_posts_object_query_and_trims(monkeypatch: pytest.MonkeyPatch) -> No
     }
     assert result == server._trim_sql(fixture)
 
-    assert asyncio.run(server.sql(ctx, {"measures": ["x.count"]}, full=True)) == fixture
+    assert asyncio.run(server.sql({"measures": ["x.count"]}, full=True)) == fixture
 
 
 def test_sql_posts_sql_string_with_format_sql(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -805,7 +872,7 @@ def test_sql_posts_sql_string_with_format_sql(monkeypatch: pytest.MonkeyPatch) -
     reply = {"sql": {"sql": "SELECT 1"}}
     calls = _recording_request(monkeypatch, server, reply)
 
-    result = asyncio.run(server.sql(MagicMock(), "SELECT MEASURE(x.count) FROM x"))
+    result = asyncio.run(server.sql("SELECT MEASURE(x.count) FROM x"))
     method, path, kwargs = calls[0]
     assert (method, path) == ("GET", "/sql")
     assert kwargs["params"] == {
@@ -831,9 +898,8 @@ def test_dry_run_posts_query_and_summarizes(monkeypatch: pytest.MonkeyPatch) -> 
     real = _sql_fixture()["sql"]["canUseTransformedQuery"]
     body = _dry_run_body([real])
     calls = _recording_request(monkeypatch, server, body)
-    ctx = MagicMock()
 
-    result = asyncio.run(server.dry_run(ctx, {"measures": ["x.count"]}))
+    result = asyncio.run(server.dry_run({"measures": ["x.count"]}))
     method, path, kwargs = calls[0]
     assert (method, path) == ("POST", "/dry-run")
     assert kwargs["json"] == {"query": {"measures": ["x.count"], "timezone": "UTC"}}
@@ -844,9 +910,7 @@ def test_dry_run_posts_query_and_summarizes(monkeypatch: pytest.MonkeyPatch) -> 
     assert len(json.dumps(result)) < 5_000
     assert result["queryType"] == "regularQuery"
 
-    assert (
-        asyncio.run(server.dry_run(ctx, {"measures": ["x.count"]}, full=True)) == body
-    )
+    assert asyncio.run(server.dry_run({"measures": ["x.count"]}, full=True)) == body
 
 
 def test_dry_run_summarizes_every_query_in_multi_query(
@@ -857,7 +921,7 @@ def test_dry_run_summarizes_every_query_in_multi_query(
     big = {"leafMeasures": ["v.m"], "granularityHierarchies": {"x": ["y"] * 5000}}
     _recording_request(monkeypatch, server, _dry_run_body([big, big]))
 
-    result = asyncio.run(server.dry_run(MagicMock(), {"measures": ["x.count"]}))
+    result = asyncio.run(server.dry_run({"measures": ["x.count"]}))
     assert result["transformedQueries"] == [{"leafMeasures": ["v.m"]}] * 2
 
 
@@ -908,7 +972,7 @@ def test_cubesql_posts_sql_with_utc_and_continue_wait(
     server = _load_server(monkeypatch)
     calls = _recording_request(monkeypatch, server, CUBESQL_STREAM)
 
-    result = asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+    result = asyncio.run(server.cubesql("SELECT 1"))
     method, path, kwargs = calls[0]
     assert (method, path) == ("POST", "/cubesql")
     assert kwargs["raw"] is True
@@ -933,7 +997,7 @@ def test_cubesql_polls_on_continue_wait_then_returns(
         return None
 
     monkeypatch.setattr(server.asyncio, "sleep", no_sleep)
-    result = asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+    result = asyncio.run(server.cubesql("SELECT 1"))
     assert len(calls) == 2
     assert len(result["data"]) == 3
 
@@ -952,7 +1016,7 @@ def test_cubesql_raises_at_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     # time.monotonic instead would freeze asyncio's own clock and hang.
     monkeypatch.setattr(server, "TIMEOUT_SECONDS", 0)
     with pytest.raises(server.ToolError, match="did not complete"):
-        asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+        asyncio.run(server.cubesql("SELECT 1"))
 
 
 def test_cubesql_raises_cube_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -960,7 +1024,7 @@ def test_cubesql_raises_cube_error(monkeypatch: pytest.MonkeyPatch) -> None:
     server = _load_server(monkeypatch)
     _recording_request(monkeypatch, server, '{"error":"Table not found"}\n')
     with pytest.raises(server.ToolError, match="Table not found"):
-        asyncio.run(server.cubesql(MagicMock(), "SELECT 1"))
+        asyncio.run(server.cubesql("SELECT 1"))
 
 
 def test_convert_query_posts_sql_to_rest(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -969,7 +1033,7 @@ def test_convert_query_posts_sql_to_rest(monkeypatch: pytest.MonkeyPatch) -> Non
     reply = {"query": {"measures": ["v.m"]}}
     calls = _recording_request(monkeypatch, server, reply)
 
-    result = asyncio.run(server.convert_query(MagicMock(), "SELECT 1"))
+    result = asyncio.run(server.convert_query("SELECT 1"))
     method, path, kwargs = calls[0]
     assert (method, path) == ("POST", "/convert-query")
     assert kwargs["json"] == {"input": "sql", "output": "rest", "query": "SELECT 1"}
@@ -983,7 +1047,7 @@ def test_graphql_to_json_returns_json_query(monkeypatch: pytest.MonkeyPatch) -> 
         monkeypatch, server, {"jsonQuery": {"measures": ["v.m"]}}
     )
 
-    result = asyncio.run(server.graphql_to_json(MagicMock(), "{ cube { v { m } } }"))
+    result = asyncio.run(server.graphql_to_json("{ cube { v { m } } }"))
     method, path, kwargs = calls[0]
     assert (method, path) == ("POST", "/graphql-to-json")
     assert kwargs["json"] == {"query": "{ cube { v { m } } }", "variables": {}}
@@ -995,7 +1059,7 @@ def test_graphql_to_json_raises_on_null(monkeypatch: pytest.MonkeyPatch) -> None
     server = _load_server(monkeypatch)
     _recording_request(monkeypatch, server, {"jsonQuery": None})
     with pytest.raises(server.ToolError, match="could not parse"):
-        asyncio.run(server.graphql_to_json(MagicMock(), "{ nope"))
+        asyncio.run(server.graphql_to_json("{ nope"))
 
 
 def test_every_tool_sends_minted_token(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1030,14 +1094,13 @@ def test_every_tool_sends_minted_token(monkeypatch: pytest.MonkeyPatch) -> None:
             base_url=server.CUBE_REST_URL, transport=httpx.MockTransport(handler)
         ),
     )
-    ctx = MagicMock()
     query = {"measures": ["x.count"]}
-    asyncio.run(server.load(ctx, query))
-    asyncio.run(server.sql(ctx, query))
-    asyncio.run(server.dry_run(ctx, query))
-    asyncio.run(server.cubesql(ctx, "SELECT 1"))
-    asyncio.run(server.convert_query(ctx, "SELECT 1"))
-    asyncio.run(server.graphql_to_json(ctx, "{ x }"))
+    asyncio.run(server.load(query))
+    asyncio.run(server.sql(query))
+    asyncio.run(server.dry_run(query))
+    asyncio.run(server.cubesql("SELECT 1"))
+    asyncio.run(server.convert_query("SELECT 1"))
+    asyncio.run(server.graphql_to_json("{ x }"))
 
     token = server._mint_token("engineer@apps.teamschools.org")
     assert [p for p, _ in seen] == list(replies)
@@ -1054,7 +1117,7 @@ def test_sql_trims_each_query_of_a_multi_query(monkeypatch: pytest.MonkeyPatch) 
     body = [fixture, fixture]
     # Wrapped: a list reply is read as a queue of replies.
     _recording_request(monkeypatch, server, [body])
-    result = asyncio.run(server.sql(MagicMock(), {"measures": ["x.count"]}))
+    result = asyncio.run(server.sql({"measures": ["x.count"]}))
     assert result == [server._trim_sql(fixture)] * 2
 
 
@@ -1063,7 +1126,7 @@ def test_sql_string_raises_on_cube_error(monkeypatch: pytest.MonkeyPatch) -> Non
     server = _load_server(monkeypatch)
     _recording_request(monkeypatch, server, {"sql": {"error": "bad sql"}})
     with pytest.raises(server.ToolError, match="bad sql"):
-        asyncio.run(server.sql(MagicMock(), "SELECT nope"))
+        asyncio.run(server.sql("SELECT nope"))
 
 
 def test_convert_query_raises_on_cube_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1073,7 +1136,7 @@ def test_convert_query_raises_on_cube_error(monkeypatch: pytest.MonkeyPatch) -> 
         monkeypatch, server, {"status": "error", "query": None, "error": "bad sql"}
     )
     with pytest.raises(server.ToolError, match="bad sql"):
-        asyncio.run(server.convert_query(MagicMock(), "SELECT nope"))
+        asyncio.run(server.convert_query("SELECT nope"))
 
 
 def test_request_enforces_total_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1092,11 +1155,11 @@ def test_request_enforces_total_deadline(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(server, "client", SlowClient())
     monkeypatch.setattr(server, "TIMEOUT_SECONDS", 0.05)
     with pytest.raises(server.ToolError, match="did not complete"):
-        asyncio.run(server.load(MagicMock(), {"measures": ["x.count"]}))
+        asyncio.run(server.load({"measures": ["x.count"]}))
 
     # A tool that does not poll must not blame 'Continue wait' polling.
     with pytest.raises(server.ToolError, match="did not complete") as excinfo:
-        asyncio.run(server.sql(MagicMock(), {"measures": ["x.count"]}))
+        asyncio.run(server.sql({"measures": ["x.count"]}))
     assert "Continue wait" not in str(excinfo.value)
 
 
@@ -1147,4 +1210,4 @@ def test_request_raises_tool_error_on_http_error(
 
     monkeypatch.setattr(server, "client", RejectingClient())
     with pytest.raises(server.ToolError, match="400.*member not found"):
-        asyncio.run(server.load(MagicMock(), {"measures": ["x.count"]}))
+        asyncio.run(server.load({"measures": ["x.count"]}))

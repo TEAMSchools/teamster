@@ -18,8 +18,8 @@ data-team Codespaces via `npx mcp-remote`.
 
 - `TRANSPORT=stdio` (default) — for dev iteration via
   `scripts/cube-rest-mcp-launch.sh`. Email resolution: `CUBE_USER_EMAIL`
-  environment variable → cache file at `~/.config/teamster/cube-user-email` →
-  `ctx.elicit()` prompt.
+  environment variable → cache file at `~/.config/teamster/cube-user-email` → a
+  `MissingUserEmailError` that names both.
 - `TRANSPORT=http` — Cloud Run runtime. Requires `AUTHKIT_DOMAIN` and
   `PUBLIC_URL`. Email resolution: verified `email` claim on the
   `CubeAccessToken` returned by `JWKSTokenVerifier`.
@@ -106,11 +106,14 @@ Cloud Run service via `--set-secrets`).
   carries them at all — pass them to
   `mcp.run(transport="streamable-http", host=..., port=..., stateless_http=...)`
   and don't try to introspect them off the server object afterward.
-- **Elicit capability check**:
-  `ctx.session.check_client_capability(ClientCapabilities(elicitation=ElicitationCapability()))`.
-  Don't use the `CapabilityNotSupported` try/except from build-mcp-server's
-  `references/elicitation.md` — that's jlowin's `fastmcp`, not the official
-  SDK's bundled `MCPServer`.
+- **Mark every tool `annotations=READ_ONLY`.** An unmarked tool defaults to
+  `readOnlyHint=false` and `destructiveHint=true` in the MCP spec, so clients
+  treat it as one that writes.
+- **A token's `aud` reaches the SDK through `AccessToken.resource`.**
+  `JWKSTokenVerifier` copies it there, and `validate_token_resource=True` makes
+  the SDK refuse a token whose resource is not `PUBLIC_URL`. Every app in the
+  WorkOS environment shares the issuer and signing key, so that check is the
+  only thing that refuses a token issued for another app.
 - **`lifespan=` with `stateless_http=True` is safe in SDK 2.0**, because the
   lifespan is entered once per manager. `_lifespan()` creates and closes the
   httpx client. `lifespan=` is still a constructor kwarg.
@@ -121,8 +124,8 @@ Cloud Run service via `--set-secrets`).
 - **`stateless_http=True`** on `mcp.run(transport="streamable-http", ...)` for
   any multi-instance Cloud Run deploy. `StreamableHTTPSessionManager` holds
   session state per-instance, so rollovers return 404 "Session not found".
-  Stateless mode disables subscriptions, progress, sampling, and
-  elicit-over-HTTP — this server uses none.
+  Stateless mode disables subscriptions, progress, sampling, and elicitation —
+  this server uses none.
 
 ## Cube REST quirks
 
@@ -167,5 +170,6 @@ Cloud Run service via `--set-secrets`).
 - Google OAuth provider is under Authentication → Providers (Authentication →
   Connections is enterprise SSO).
 - MCP resource indicators (RFC 8707) live at Connect → Configuration → MCP
-  resource indicators. Add each MCP server's public URL there to bind issued
-  tokens to that resource.
+  resource indicators. This server's `PUBLIC_URL` must be listed there: the
+  server refuses any token whose `aud` is not that URL, so a missing or changed
+  entry locks every user out.
