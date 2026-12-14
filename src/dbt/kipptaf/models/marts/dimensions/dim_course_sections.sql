@@ -18,7 +18,7 @@ select
     sec.sections_room as room,
     sec.section_label,
 
-from {{ ref("base_powerschool__sections") }} as sec
+from {{ ref("int_students__course_sections") }} as sec
 left join
     {{ ref("int_students__schools") }} as sch
     on sec.sections_schoolid = sch.school_number
