@@ -1,13 +1,16 @@
 models:
   - name: rpt_tableau__fresh_dashboard_qc
     description: >
-      Data-quality worklist for SRE, one row per student per data problem. Takes
-      the current-timeframe roster from int_tableau__finalsite_student_scaffold,
-      reduces it to one row per student, then unpivots the mismatch flags and
-      keeps only the rows where a flag is true -- so a student appears once for
-      each thing needing a fix, up to four times, and not at all when clean.
-      Each row pairs the Finalsite values with the SIS values they were compared
-      against so the fix is actionable without a second lookup. A fifth flag,
+      Data-quality worklist for SRE, one row per student per data problem, for
+      the recruitment year only (the finalsite_recruitment_year variable). The
+      SIS has no next-year records to compare against, so next-year students are
+      left out rather than flagged. Takes the current-timeframe roster for that
+      year from int_tableau__finalsite_student_scaffold, reduces it to one row
+      per student, then unpivots the mismatch flags and keeps only the rows
+      where a flag is true -- so a student appears once for each thing needing a
+      fix, up to four times, and not at all when clean. Each row pairs the
+      Finalsite values with the SIS values they were compared against so the fix
+      is actionable without a second lookup. A fifth flag,
       is_missing_finalsite_record, is unioned on from the SIS side rather than
       unpivoted, because a student the SIS knows and Finalsite does not cannot
       appear in a Finalsite-sourced roster at all. See
@@ -52,8 +55,8 @@ models:
       - name: enrollment_academic_year
         data_type: int64
         description: >
-          The Finalsite recruitment cycle this record belongs to, in start-year
-          form (AY2026-2027 = 2026).
+          The recruitment year (the finalsite_recruitment_year variable), in
+          start-year form (AY2026-2027 = 2026). The same value on every row.
       - name: enrollment_academic_year_display
         data_type: string
         description: The same cycle in hyphenated short form, e.g. "2026-27".

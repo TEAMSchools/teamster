@@ -55,6 +55,7 @@ select
     e.expected_measure_name_code,
     e.expected_measure_name,
     e.expected_measure_standard,
+    e.assessment_include,
     e.pm_goal_include,
     e.pm_goal_criteria,
 

@@ -730,6 +730,26 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: is_graduation_iep_exempt_ela
+        data_type: boolean
+        description:
+          True when the ELA graduation pathway code is M, meaning the student's
+          IEP sets the Dynamic Learning Maps (DLM) alternate assessment as the
+          way to meet New Jersey's ELA graduation assessment requirement. False
+          for any other code or none.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_graduation_iep_exempt_math
+        data_type: boolean
+        description:
+          True when the math graduation pathway code is M, meaning the student's
+          IEP sets the Dynamic Learning Maps (DLM) alternate assessment as the
+          way to meet New Jersey's math graduation assessment requirement. False
+          for any other code or none.
+        config:
+          meta:
+            contains_pii: true
       - name: pid_accommodations_a_tf
         data_type: int64
       - name: pid_accommodations_b_tf

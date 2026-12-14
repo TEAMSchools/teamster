@@ -1,3 +1,4 @@
+import builtins
 import time
 
 from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
@@ -38,7 +39,7 @@ class OvergradResource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(5),
-        wait=wait_exponential_jitter(initial=2, max=60),
+        wait=wait_exponential_jitter(multiplier=2, max=60),
         retry=retry_if_exception_type((RequestsConnectionError, Timeout, HTTPError)),
     )
     def _request(self, method: str, url: str, **kwargs) -> Response:
@@ -62,7 +63,7 @@ class OvergradResource(ConfigurableResource):
         return self._request(method="GET", url=url, **kwargs)
 
     # defined before `list`, whose name shadows the builtin for later annotations
-    def list_by_cursor(self, path: str) -> list[dict]:
+    def list_by_cursor(self, path: str) -> builtins.list[dict]:
         """Pull every record of a list endpoint that supports `updated_after`.
 
         Overgrad sorts list results by `updated_at` ascending, so a record
@@ -118,7 +119,7 @@ class OvergradResource(ConfigurableResource):
 
         return data
 
-    def list(self, path: str, *args: str, **kwargs) -> list[dict]:
+    def list(self, path: str, *args: str, **kwargs) -> builtins.list[dict]:
         kwargs["params"] = {"limit": self.page_limit}
 
         url = self._get_url(path, *args)

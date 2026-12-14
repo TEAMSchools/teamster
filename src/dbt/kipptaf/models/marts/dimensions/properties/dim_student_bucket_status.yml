@@ -124,28 +124,28 @@ unit_tests:
       breaks a tie on the clipped start date by the later assignment.
     model: dim_student_bucket_status
     given:
-      - input: ref("int_students__student_enrollment_union")
+      - input: ref("int_students__student_enrollments")
         rows:
           - student_number: 5001
             _dbt_source_project: kippnewark
             academic_year: 2025
             entrydate: 2025-09-03
-            exitdate: 2026-06-30
+            last_enrolled_date: 2026-06-29
           - student_number: 5001
             _dbt_source_project: kippnewark
             academic_year: 2026
             entrydate: 2026-09-02
-            exitdate: 2026-12-01
+            last_enrolled_date: 2026-11-30
           - student_number: 5001
             _dbt_source_project: kippnewark
             academic_year: 2026
             entrydate: 2026-12-01
-            exitdate: null
+            last_enrolled_date: null
           - student_number: 5002
             _dbt_source_project: kippnewark
             academic_year: 2026
             entrydate: 2026-10-05
-            exitdate: 2026-10-05
+            last_enrolled_date: 2026-10-04
       - input: ref("int_students__bucket_assignments")
         format: sql
         rows: |

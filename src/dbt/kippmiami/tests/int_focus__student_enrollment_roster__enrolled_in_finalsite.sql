@@ -21,8 +21,6 @@ with
             academic_year = {{ var("current_academic_year") }}
             and rn_year = 1
             and not is_pre_year_withdrawal
-            -- no-shows share start and exit date
-            and startdate < exitdate
             and exitdate >= current_date('{{ var("local_timezone") }}')
     )
 

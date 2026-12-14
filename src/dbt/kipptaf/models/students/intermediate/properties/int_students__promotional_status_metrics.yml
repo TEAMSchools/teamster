@@ -11,12 +11,17 @@ models:
       materialized: table
       meta:
         standard_exempt:
-          A5: >-
-            Each pick is the business rule the promotion policy is written
-            against, not a dedup — the most recent DIBELS benchmark composite of
-            the year (rn_composite), the latest FAST window per subject
-            (rn_subject_year), and the latest PowerSchool log entry per student
-            and year for the exemption and forced-retention overrides (rn_log).
+          A5:
+            rn_composite: >-
+              The promotion policy reads the most recent DIBELS benchmark
+              composite of the year; a business rule, not a dedup.
+            rn_subject_year: >-
+              The promotion policy reads the latest FAST window per subject; a
+              business rule, not a dedup.
+            rn_log: >-
+              The latest PowerSchool log entry per student and year sets the
+              exemption and forced-retention overrides; a business rule, not a
+              dedup.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

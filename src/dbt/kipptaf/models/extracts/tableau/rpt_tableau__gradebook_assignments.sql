@@ -37,7 +37,7 @@ select
     s.islate,
     s.isexempt,
     s.ismissing,
-from {{ ref("base_powerschool__course_enrollments") }} as enr
+from {{ ref("int_students__course_enrollments") }} as enr
 inner join
     {{ ref("int_extracts__student_enrollments") }} as co
     on enr.cc_studentid = co.studentid
@@ -102,7 +102,7 @@ select
     s.islate,
     s.isexempt,
     s.ismissing,
-from {{ ref("base_powerschool__course_enrollments") }} as enr
+from {{ ref("int_students__course_enrollments") }} as enr
 inner join
     {{ ref("int_extracts__student_enrollments") }} as co
     on enr.cc_studentid = co.studentid

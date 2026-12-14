@@ -69,6 +69,10 @@ vars:
     - stg_cambium__njsla
 
 models:
+  # dbt v2 has no adapter for dagster-dbt to read columns with, so the macro
+  # logs each model's column schema and dagster-dbt attaches it to the event
+  +post-hook:
+    - "{{ dagster.log_column_level_metadata(false) }}"
   kipppaterson:
     extracts:
       +schema: extracts

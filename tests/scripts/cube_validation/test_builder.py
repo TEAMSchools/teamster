@@ -158,6 +158,18 @@ def test_same_sql_groups_different_names_on_views_over_one_fact():
     ]
 
 
+def test_members_writes_cube_source_only_when_given(monkeypatch, tmp_path):
+    cube = MetaCube([_cube("a", ["m"])], {"a.m": ("fct_a", "sum(`t`.x)")})
+    monkeypatch.setenv("CUBE_REST_URL", "http://cube.test/cubejs-api/v1")
+    path = tmp_path / "cache" / "members.json"
+
+    cli._members(cube, {"commit": "a" * 40, "tree": "b" * 40})
+    assert json.loads(path.read_text())["cube_source"]["tree"] == "b" * 40
+
+    cli._members(cube)
+    assert "cube_source" not in json.loads(path.read_text())
+
+
 def test_members_command_writes_json_and_prints_groups(monkeypatch, tmp_path, capsys):
     cube = MetaCube(
         [_cube("a", ["m", "bad"]), _cube("b", ["n"])],
@@ -177,6 +189,8 @@ def test_members_command_writes_json_and_prints_groups(monkeypatch, tmp_path, ca
     written = json.loads((tmp_path / "cache" / "members.json").read_text())
     assert sorted(m["name"] for m in written["members"]) == ["a.m", "b.n"]
     assert written["skipped"] == [{"name": "a.bad", "reason": "cannot compile a.bad"}]
+    # asana_sync.py --members reads only a file written against production.
+    assert written["cube_host"] == "cube.test"
     captured = capsys.readouterr()
     assert "a.m" in captured.out and "b.n" in captured.out
     assert "skipped a.bad: cannot compile a.bad" in captured.err

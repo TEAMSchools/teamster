@@ -1,5 +1,7 @@
+import dataclasses
+
 # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
-from cube_validation import cli, describe
+from cube_validation import answers, cli, describe
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import ColumnPair, Comparison, Decision, ViewConfig
@@ -60,6 +62,50 @@ def test_a_cause_decided_deliberate_drafts_one_line_per_measure():
         "Differs from DDI Suite on purpose: the dashboard drops WPP modules "
         "(dashboard side)."
     )
+
+
+def test_the_approval_link_never_reaches_the_draft():
+    d = Decision(
+        id="d1",
+        comparison="count",
+        call="deliberate",
+        reason="Both are right. Owner: ok (approved: https://app.asana.com/0/1/2)",
+        missing_cut="Team",
+    )
+    d2 = Decision(
+        id="d2",
+        comparison="count",
+        call="deliberate",
+        reason="Fine. Owner: x (approved: https://app.asana.com/0/1/2)",
+        group={"column": "abbreviation", "values": ["S"]},
+    )
+
+    text = describe.render([_cfg(d, d2)])
+
+    assert "Owner: x" in text and "app.asana.com" not in text
+
+
+def test_describe_strips_the_suffix_record_answers_writes():
+    d = Decision(
+        id="d1",
+        comparison="count",
+        call="domain_owner",
+        reason="Both are right.",
+        missing_cut="Team",
+    )
+    answer = answers.Answer(
+        question="q1",
+        decisions=("d1",),
+        call="deliberate",
+        note="ok",
+        approval="https://app.asana.com/1/2/task/3",
+    )
+    (change,) = answers.answer_changes([answer], [("v.yml", _cfg(d))])
+    recorded = dataclasses.replace(d, call="deliberate", reason=change.reason[1])
+
+    text = describe.render([_cfg(recorded)])
+
+    assert "Owner: ok" in text and "app.asana.com" not in text
 
 
 def test_a_comparison_decision_drafts_no_cube_text():

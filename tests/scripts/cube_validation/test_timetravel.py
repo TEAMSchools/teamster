@@ -17,6 +17,8 @@ from cube_validation.timetravel import (
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TS = datetime(2026, 10, 22, 19, 0, 0, tzinfo=timezone.utc)
+# Patched by name: conftest.py registers the package, which pyright cannot see.
+LIMIT = "cube_validation.timetravel.INLINE_MAX_CHARS"
 CLAUSE = "FOR SYSTEM_TIME AS OF TIMESTAMP '2026-10-22 19:00:00.000000+00:00'"
 
 
@@ -357,3 +359,92 @@ def test_a_table_before_unpivot_is_pinned_inside_a_subquery(alias):
     sqlglot.parse_one(result.sql, read="bigquery")
     later = TS + timedelta(minutes=1)
     assert utc_literal(later) in repin(result.sql, ["ds.t"], TS, later)
+
+
+def _repeated_views() -> FakeCatalog:
+    """`ds.outer` reads `ds.inner` twice; `ds.inner` reads table `ds.t`."""
+    inner = "select a from `teamster-332318`.`ds`.`t` as t"
+    outer = (
+        "select x.a from `teamster-332318`.`ds`.`inner` as x "
+        "join `teamster-332318`.`ds`.`inner` as y using (a)"
+    )
+    return FakeCatalog(
+        {
+            "ds.outer": _Entry("VIEW", outer),
+            "ds.inner": _Entry("VIEW", inner),
+            "ds.t": _Entry("TABLE", None),
+        }
+    )
+
+
+def test_views_stay_inlined_while_the_sql_is_under_the_limit():
+    sql = "select * from `teamster-332318`.`ds`.`outer` as o"
+
+    result = as_of(sql, TS, _repeated_views())
+
+    assert not result.sql.lstrip().lower().startswith("with")
+    assert result.sql.count(f"`teamster-332318.ds.t` as t {CLAUSE}") == 2
+
+
+def test_views_past_the_limit_are_read_once_each_from_a_with_clause(monkeypatch):
+    monkeypatch.setattr(LIMIT, 100)
+    sql = "select * from `teamster-332318`.`ds`.`outer` as o"
+
+    result = as_of(sql, TS, _repeated_views())
+
+    assert result.sql == (
+        "WITH `__as_of__ds__inner` AS (\n"
+        f"select a from `teamster-332318.ds.t` as t {CLAUSE}\n"
+        "),\n"
+        "`__as_of__ds__outer` AS (\n"
+        "select x.a from `__as_of__ds__inner` as x "
+        "join `__as_of__ds__inner` as y using (a)\n"
+        ")\n"
+        "select * from `__as_of__ds__outer` as o"
+    )
+    assert result.tables == frozenset({"ds.t"})
+
+
+def test_a_hoisted_view_with_no_alias_keeps_its_name_as_the_alias(monkeypatch):
+    monkeypatch.setattr(LIMIT, 10)
+    catalog = FakeCatalog(
+        {"ds.v": _Entry("VIEW", "select 1 as a"), "ds.t": _Entry("TABLE", None)}
+    )
+
+    result = as_of("select v.a from `teamster-332318`.`ds`.`v`", TS, catalog)
+
+    assert result.sql.endswith("select v.a from `__as_of__ds__v` AS v")
+
+
+@pytest.mark.parametrize(
+    ("head", "joined"),
+    [
+        ("WITH", "WITH `__as_of__ds__v` AS (\nselect 1 as a\n),\n"),
+        ("with recursive", "with recursive `__as_of__ds__v` AS (\nselect 1 as a\n),\n"),
+    ],
+)
+def test_hoisted_views_join_a_with_clause_the_sql_opens_with(monkeypatch, head, joined):
+    monkeypatch.setattr(LIMIT, 10)
+    catalog = FakeCatalog({"ds.v": _Entry("VIEW", "select 1 as a")})
+    sql = f"{head} c AS (select a from `teamster-332318`.`ds`.`v` as v) select * from c"
+
+    result = as_of(sql, TS, catalog)
+
+    assert result.sql == (
+        f"{joined}c AS (select a from `__as_of__ds__v` as v) select * from c"
+    )
+
+
+def test_hoisted_sql_parses_as_bigquery(monkeypatch):
+    import sqlglot
+
+    monkeypatch.setattr(LIMIT, 100)
+    sql = (
+        "(select * from `teamster-332318`.`ds`.`outer` as o) union all "
+        "(select * from `teamster-332318`.`ds`.`outer` as o)"
+    )
+
+    result = as_of(sql, TS, _repeated_views())
+
+    assert result.sql.count("`__as_of__ds__outer` AS (") == 1
+    sqlglot.parse_one(result.sql, read="bigquery")

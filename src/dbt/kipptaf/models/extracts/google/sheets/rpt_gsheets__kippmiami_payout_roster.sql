@@ -337,7 +337,7 @@ with
                 ),
                 2
             ) as criteria,
-        from {{ ref("int_amplify__all_assessments") }} as amp
+        from {{ ref("int_assessments__dibels_all_assessments") }} as amp
         inner join
             {{ ref("int_students__students") }} as s
             on amp.student_number = s.student_number

@@ -4,7 +4,6 @@ with
             student_number,
             academic_year,
             entrydate,
-            exitdate,
             _dbt_source_relation,
             _dbt_source_project,
 
@@ -12,7 +11,7 @@ with
                 partition by student_number, academic_year, _dbt_source_relation
                 order by entrydate desc
             ) as rn,
-        from {{ ref("int_students__student_enrollment_union") }}
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     -- trunk-ignore(sqlfluff/ST03): referenced by string in dbt_utils.deduplicate

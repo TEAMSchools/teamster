@@ -54,8 +54,8 @@ compute-bound (#4464 moved the assessment star to tables for this).
   panel — staging has no log UI. Debug `cube.js` code paths on Dev Mode.
 - **Branch staging configuration doesn't fully inherit from production.** Before
   diagnosing API errors on a branch staging env, verify the BigQuery connection
-  variables (`CUBEJS_DB_TYPE`, `CUBEJS_DB_BQ_PROJECT_ID`,
-  `CUBEJS_DB_BQ_CREDENTIALS`) are set on that environment. Also verify
+  variables (`CUBEJS_DB_TYPE`, `CUBEJS_DB_BQ_PROJECT_ID`, `GCP_POOL_AUDIENCE`,
+  `GCP_SERVICE_ACCOUNT_EMAIL`) are set on that environment. Also verify
   `dim_staff_cube_access` and `dim_staff_reporting_chain` exist in prod
   `kipptaf_marts` — branch staging reads prod, so identity resolution fails
   silently (default deny) if those models haven't been deployed yet.
@@ -163,23 +163,22 @@ exercise it; a plain dev server silently default-denies every gated view.
   `psycopg` v3 (not `psycopg2` — see `scripts/cube_rls_matrix.py`) as the
   viewer's email in the SQL `user`, switch viewers per connection with no
   restart. (`CUBE_SQL_DEV_EMAIL=<viewer>` optionally pins every connection to
-  one alias, overriding the connecting user — change + restart to switch.) It's
-  the prod BI/Superset surface. Tesseract (`CUBEJS_TESSERACT_SQL_PLANNER`,
-  default `true`) is the planner on both APIs and joining views is supported
-  (multi-fact views): `student_attendance_enrollment_daily_view` /
-  `staff_directory` / `student_assessment_scores_view` query cleanly.
-  `checkAuth` runs in dev mode (`.claude/rules/cube-authoring.md`), so Cube's
+  one alias, overriding the connecting user — change + restart to switch. It and
+  `CUBE_GROUP_MAP` take effect only with `CUBEJS_DEV_MODE=true`.) It's the prod
+  BI/Superset surface. Tesseract (`CUBEJS_TESSERACT_SQL_PLANNER`, default
+  `true`) is the planner on both APIs and joining views is supported (multi-fact
+  views): `student_attendance_enrollment_daily_view` / `staff_directory` /
+  `student_assessment_scores_view` query cleanly. `checkAuth` runs in dev mode
+  (`.claude/rules/cube-authoring.md`), so Cube's
   `🔓 Authentication checks are disabled in developer mode` boot banner is
   misleading. To emulate over the REST Playground, paste `{"email": "<viewer>"}`
   into its Security Context editor and `resolveAccess` enriches it. Two gotchas:
   (1) `TokenExpiredError: maxAge exceeded` is a stale cached Playground token —
   clear `localhost` local storage / re-save the context to re-mint a fresh
-  token; (2) `resolveAccess` fail-closes to deny-all locally unless
-  `CUBEJS_DB_BQ_CREDENTIALS` is set or the ADC fallback is present (a bare
-  `JSON.parse("")` throws on the unset var). See #4526.
+  token; (2) `resolveAccess` fail-closes to deny-all locally when your ADC login
+  is stale, since locally it runs on ADC. Refresh it and retry.
 - **Dev mode downgrades an out-of-tier DENIAL to a quiet 0 rows — run the
-  sign-off with auth ON**
-  (`NODE_ENV=production CUBEJS_DEV_MODE=false npm run dev`). With auth on, a
+  sign-off with auth ON** (`CUBEJS_DEV_MODE=false npm run dev`). With auth on, a
   viewer requesting a member their tier excludes gets
   `You requested hidden member` (500) on REST and
   `Table or CTE with name '<view>' not found` on the SQL API; in dev mode both

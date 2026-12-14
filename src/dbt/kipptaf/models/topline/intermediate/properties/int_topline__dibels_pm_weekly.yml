@@ -4,10 +4,10 @@ models:
       DIBELS progress-monitoring round verdicts carried onto the enrollment week
       spine, one row per student-week that falls inside one of the student's PM
       round windows, in the current and prior academic year.
-      int_amplify__pm_met_criteria is one row per student per round per measure,
-      so it is collapsed to one row per round before the join. The round
-      verdicts use min() across measures, the AND reading (a round counts as met
-      only when every measure met it), which is the network-wide rule for
+      int_assessments__dibels_pm_met_criteria is one row per student per round
+      per measure, so it is collapsed to one row per round before the join. The
+      round verdicts use min() across measures, the AND reading (a round counts
+      as met only when every measure met it), which is the network-wide rule for
       SY26-27 and settles rounds where measures disagree. Feeds
       int_topline__student_metrics.
     config:

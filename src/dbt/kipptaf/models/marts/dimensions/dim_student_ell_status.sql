@@ -8,13 +8,8 @@ with
             academic_year,
             entrydate,
 
-            -- PowerSchool exitdate is half-open (first day AFTER stint).
-            -- Subtract 1 day to get the inclusive last day so boundary-sharing
-            -- stints don't produce overlapping inclusive ends in the dim.
-            coalesce(
-                date_sub(exitdate, interval 1 day), cast('9999-12-31' as date)
-            ) as enrollment_end,
-        from {{ ref("int_students__student_enrollment_union") }}
+            coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
+        from {{ ref("int_students__student_enrollments") }}
         -- graduates carry NULL entry/exit as a placeholder row; drop them
         -- (no enrollment context to clip against).
         where entrydate is not null

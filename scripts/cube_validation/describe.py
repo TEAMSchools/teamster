@@ -10,6 +10,7 @@ nothing: where the sentence goes (the member, or the view) follows
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from .config import Decision, ViewConfig, mask_digits
@@ -17,6 +18,9 @@ from .config import Decision, ViewConfig, mask_digits
 # Cube truncates `ai_context` past this for its hosted agent; the schema test
 # in `tests/cube/test_cube_schema.py` enforces it.
 AI_CONTEXT_CAP = 2000
+
+# `record-answers` ends an owner's reason with this (`answers.py`).
+APPROVED_SUFFIX = re.compile(r" \(approved: \S+\)$")
 
 
 @dataclass
@@ -51,7 +55,8 @@ def _what(d: Decision) -> str:
 
 
 def _reason(d: Decision) -> str:
-    return " ".join(d.reason.split())
+    # The approval link goes to the owner's Asana subtask, not into Cube text.
+    return APPROVED_SUFFIX.sub("", " ".join(d.reason.split()))
 
 
 def notes(cfg: ViewConfig) -> list[MeasureNote]:

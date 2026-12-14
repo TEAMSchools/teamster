@@ -4,7 +4,8 @@ The trace only leads. A person explains causes with ONE classification query per
 comparison and bucket: a `CASE` in lineage order that names each unmatched
 row's first failing model predicate, with an `UNEXPLAINED` else-bucket. It is
 stored as SQL only, with no data, at
-`<validation dir>/explanations/<view>/<comparison>__<bucket>.sql`, under a leading
+`<validation dir>/explanations/<key>/<comparison>__<bucket>.sql` (`<key>` is the
+validation file's name), under a leading
 comment block that maps each bucket to its side and plain words:
 
     -- cause C1 = dashboard: WPP assessments are left off the dashboard
@@ -23,6 +24,27 @@ drops or repeats and a cause that is no string literal of the explanation. Every
 rows an explanation fully explains (no `UNEXPLAINED` row) goes to `cause`. A cell
 set goes to `cause` when every group with a row in each differing cell is in
 `cause` or closed by a decision (`coverage`).
+
+The query may open with its own `WITH`. It LEFT JOINs the table that holds each
+row's record at the row's grain; a row the join misses is `'UNEXPLAINED'`, so
+the join is tested first. Each cause is a `WHEN` branch whose `THEN` is a
+quoted cause name, and the `CASE` ends in `ELSE 'UNEXPLAINED'`:
+
+    SELECT u.__row,
+      CASE
+        WHEN r.record_id IS NULL THEN 'UNEXPLAINED'
+        WHEN r.status = 'archived' THEN 'C1'
+        WHEN r.status IS NULL AND r.source = 'import' THEN 'C2'
+        ELSE 'UNEXPLAINED'
+      END AS cause
+    FROM {unmatched} AS u
+    LEFT JOIN `teamster-332318`.`kipptaf_marts`.`dim_records` AS r
+      ON r.record_id = u.record_id
+
+A `-- reproduce <bucket>:` block after
+the `-- cause` lines holds the query that shows a cause's rows to someone
+without the warehouse; it is checked (`check_reproduce`) but no part of the
+fingerprint, so adding one later re-opens nothing.
 """
 
 from __future__ import annotations
@@ -102,16 +124,17 @@ _STRINGS = (
 )
 
 
-def explanations_dir(view_file: Path, view: str) -> Path:
-    """Where a view's explanations live: beside its validation file.
+def explanations_dir(view_file: Path, key: str) -> Path:
+    """Where a validation file's explanations live: beside it, in a folder
+    named for its key (the file's name without its extension).
 
     Raises:
-        pipeline.Refusal: The view's explanations are still in the old
-            `proofs/<view>` folder and `explanations/<view>` does not exist;
+        pipeline.Refusal: The explanations are still in the old
+            `proofs/<key>` folder and `explanations/<key>` does not exist;
             reading neither would silently skip them.
     """
-    found = view_file.parent / "explanations" / view
-    old = view_file.parent / "proofs" / view
+    found = view_file.parent / "explanations" / key
+    old = view_file.parent / "proofs" / key
     if old.exists() and not found.exists():
         raise pipeline.Refusal(
             f"rename {old} to {found} (git mv); stored explanations moved"
@@ -161,7 +184,11 @@ class Explanation:
 
 
 def fingerprint(causes: dict[str, tuple[str, str]], body: str) -> str:
-    """The explanation's bucket map and its SQL, blind to comments, case and spacing."""
+    """The explanation's bucket map and its SQL, blind to comments, case and spacing.
+
+    A `-- reproduce` block is a comment, so it is not part of this: adding one
+    later re-opens no decision.
+    """
     text = json.dumps(
         [
             sorted((b, list(v)) for b, v in causes.items()),
@@ -176,7 +203,7 @@ def file_fingerprint(path: Path) -> str | None:
     unreadable."""
     try:
         return read_explanation(path).fingerprint
-    except (OSError, pipeline.Refusal):
+    except OSError, pipeline.Refusal:
         return None
 
 
@@ -208,6 +235,10 @@ def split_explanation(
     text: str,
 ) -> tuple[dict[str, tuple[str, str]], dict[str, str], str]:
     """An explanation's `-- cause` block, its `-- reproduce <bucket>:` queries, its SQL.
+
+    A cause line is `-- cause C1 = dashboard: <plain words>`; a reproduce query
+    is `-- reproduce C1:` and then its lines as comments. The tool writes
+    the `-- unchanged` and `-- saved` lines, never a person.
 
     A reproduce query is the comment lines after its header, each without
     its `--` and up to 2 spaces, up to the next header or SQL line.
@@ -307,7 +338,7 @@ def _cause(line: str) -> tuple[str, str, str]:
     return _checked(m["bucket"], m["side"], m["words"])
 
 
-# Digit groups joined by single spaces. `answers.NOTE_REFUSALS` refuses any such
+# Digit groups joined by single spaces. `config.NOTE_REFUSALS` refuses any such
 # run of 5 digits, which would also refuse a grade list (`9 10 11 12`), so a cause
 # refuses only a run holding a group of 3+ digits, and lets a run of years
 # (`2024 2025 2026`) through.
@@ -1214,9 +1245,9 @@ def require_saved(
             within time travel.
     """
     moment = run.moment_of(comparison.id)
-    table = saved.table_id(cfg.view, moment, comparison.id)
+    table = saved.table_id(cfg.key, moment, comparison.id)
     want = saved.labels(
-        cfg.view,
+        cfg.key,
         moment,
         comparison.id,
         pipeline.checkpoint_fingerprint(
@@ -1354,14 +1385,14 @@ def same_rows_sql(
 def _no_rows_check(stored: Path, why: str) -> pipeline.Refusal:
     """The refusal when the rows check against the stored version cannot run.
 
-    Saving without it would ask every decision on the file again, an owner's
-    answer included, which is never re-approved. Deleting the stored file is
-    the explicit way to accept that.
+    Saving without it would re-open every decision on the file, an owner's
+    answer included. Deleting the stored file is the explicit way to accept
+    that.
     """
     return pipeline.Refusal(
         f"Rows check against the stored {stored.name} cannot run: {why}. Nothing "
         f"was saved. To save the draft without it, delete {stored} and run "
-        "`explain` again: every decision on it is then asked again"
+        "`explain` again: every decision on it then re-opens, to approve again"
     )
 
 
@@ -1771,6 +1802,47 @@ def _shared(
     ]
 
 
+def empty_bucket_causes(
+    cfg: ViewConfig, run: RunResult, directory: Path
+) -> set[tuple[str, str]]:
+    """The `(comparison, sort.cause_key)` pairs no row can carry: every cause an
+    explanation names for a bucket the comparison holds no group in, open or
+    closed. Runs no query.
+
+    `run_stored` builds no run over an empty bucket, so this is what lets
+    `sort.no_row_causes` list a cause whose fix removed the bucket's last rows.
+    It takes the files `run_stored` would run there (the comparison's own,
+    else its siblings' that read no column it lacks); a file it cannot read
+    gives nothing, since its causes are unknown. A comparison without `rows`
+    saves no groups, so its buckets say nothing.
+    """
+    by_id = {c.id: c for c in cfg.comparisons}
+    held = sort.with_closed(run)
+    out: set[tuple[str, str]] = set()
+    for path in sorted(directory.glob("*__*.sql")) if directory.is_dir() else []:
+        try:
+            explanation = read_explanation(path)
+        except OSError, pipeline.Refusal:
+            continue
+        if (own := by_id.get(explanation.comparison)) is None:
+            continue
+        for comparison in [own, *_shared(cfg, directory, explanation, own)]:
+            if (
+                comparison.rows is None
+                or _bucket_items(held, comparison.id, explanation.bucket)
+                or (
+                    comparison is not own
+                    and missing_columns(explanation.body, comparison)
+                )
+            ):
+                continue
+            out |= {
+                (comparison.id, sort.cause_key(side, label))
+                for side, label in explanation.causes.values()
+            }
+    return out
+
+
 def run_stored(
     cfg: ViewConfig,
     run: RunResult,
@@ -1800,7 +1872,8 @@ def run_stored(
     total over a cap refuses before any runs; then they run one at a time. An
     explanation that cannot run (a failed check, its saved rows gone, a BigQuery
     or Cube error, its SQL no longer the run's) keeps why and moves nothing; the
-    rest still run.
+    rest still run. A comparison's own explanation of a bucket wins over its
+    siblings' even when it fails: its refusal shows.
 
     Args:
         progress_dir: Where finished outcomes are kept; None keeps none.
@@ -2098,8 +2171,10 @@ def apply_runs(
 
     Several explanations can run on one item (a comparison with none of its
     own runs every sibling's): the item is explained when any of them
-    explains it, by the first in `runs` that does. Otherwise its evidence
-    names each one, with why it did not explain or did not run.
+    explains it, by the first in `runs` that does. A group whose rows two files
+    split between them is explained by neither, so it stays in `investigate`.
+    Otherwise its evidence names each one, with why it did not explain or did
+    not run.
     """
     by_id = {item["id"]: item for item in items}
     reached: dict[str, list[tuple[Ran, Outcome | None]]] = {}
@@ -2207,6 +2282,11 @@ def explain(
     The comparison's cell set is linked again (`link_cells`); each cell it
     leaves open prints with why, in the terminal only.
 
+    When the rows check against the stored version cannot run, it refuses and
+    saves nothing. Deleting the stored file is the way to save the draft
+    without that check: every decision on it then re-opens, and the analyst
+    approves them again through `decide`.
+
     Args:
         cfg: The view's config.
         view_file: Its validation file; explanations are saved beside it.
@@ -2244,7 +2324,7 @@ def explain(
 
     if bucket not in EXPLAINABLE:
         raise pipeline.Refusal(f"--bucket must be one of {', '.join(EXPLAINABLE)}")
-    stored = explanation_path(explanations_dir(view_file, cfg.view), comparison, bucket)
+    stored = explanation_path(explanations_dir(view_file, cfg.key), comparison, bucket)
     source = sql or stored
     if not source.is_file():
         raise pipeline.Refusal(f"{source}: no such explanation; pass --sql <file>")
@@ -2271,7 +2351,7 @@ def explain(
             f"Restore the saved version (`git checkout -- {stored}` if it is "
             "committed), put the edit in a draft file and pass `--sql <draft>`. "
             "Or delete its `-- saved` line to run it anyway: every decision on "
-            "it is then asked again"
+            "it then re-opens, to approve again"
         )
     for b, query in reproduce.items():
         if b not in block:

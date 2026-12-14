@@ -141,7 +141,7 @@ def _save(duck, wh, run, cfg=CFG):
     for c in cfg.comparisons:
         if c.rows is None:
             continue
-        table = saved.table_id(cfg.view, run.moment_of(c.id), c.id)
+        table = saved.table_id(cfg.key, run.moment_of(c.id), c.id)
         try:  # the rows the test's `row_sides` rebuilds, as `compare` reconciled them
             sides = pipeline.row_sides(
                 cfg, c, wh=wh, cube=None, build=run.moment_of(c.id), schools=set(),
@@ -155,7 +155,7 @@ def _save(duck, wh, run, cfg=CFG):
         ):
             duck.rows(statement)
         wh.labels[table] = saved.labels(
-            cfg.view,
+            cfg.key,
             run.moment_of(c.id),
             c.id,
             pipeline.checkpoint_fingerprint(c, run.fingerprints.get(c.id, {})),
@@ -725,7 +725,7 @@ def test_a_rows_check_that_cannot_run_refuses_and_leaves_the_stored_file(
     with pytest.raises(pipeline.Refusal, match="cannot run") as refused:
         _explain_edit(tmp_path, duck, run, cfg, causes, body, wh=wh)
 
-    # Saving would ask every decision on the file again, the owner's answer too.
+    # Saving would re-open every decision on the file, the owner's answer too.
     assert stored.read_bytes() == before
     assert sort_json.read_text() == sorted_before
     assert f"delete {stored}" in str(refused.value)
@@ -1153,6 +1153,41 @@ def test_explain_saves_the_explanation_and_re_runs_the_sort(
     # The terminal shows exact counts; only the posted copy masks them.
     assert f"{CAUSES['C1'][1]}: 2 rows" in out and "<10" not in out
     assert item["evidence_posted"][0].endswith(": <10 rows")
+
+
+def test_explain_without_sql_uses_the_stored_file_of_its_key_not_its_view(
+    duck, tmp_path, monkeypatch, offline
+):
+    cfg = replace(CFG, key="ddi_suite")
+    _tables(duck)
+    sort_json = _saved(tmp_path, monkeypatch, _run([_group(3)]))
+    validation = tmp_path / "validation"
+    stored = explain.explanation_path(
+        validation / "explanations" / "ddi_suite", "mastery", "cube_only"
+    )
+    stored.parent.mkdir(parents=True)
+    stored.write_text(explain.compose(CAUSES, EXPLANATION))
+    wh = Wh(duck)
+    _save(duck, wh, results.latest_run(cfg, tmp_path)[0], cfg)
+
+    explain.explain(
+        cfg,
+        validation / "ddi_suite.yml",
+        wh=wh,
+        cube=None,
+        max_usd=1.0,
+        cache_root=tmp_path,
+        comparison="mastery",
+        bucket="cube_only",
+        causes=[],
+    )
+
+    (item,) = json.loads(sort_json.read_text())["items"]
+    assert item["suggestion"] == "cause"
+    assert item["explanation"]["path"].endswith(
+        "explanations/ddi_suite/mastery__cube_only.sql"
+    )
+    assert not (validation / "explanations" / "v").exists()
 
 
 def test_explain_refuses_a_bucket_it_cannot_map(duck, tmp_path, monkeypatch, offline):
@@ -2680,3 +2715,9 @@ def test_unmatched_without_group_by_dims_has_no_moved_or_dashboard_cell(duck):
     _, select = explain.unmatched_sql(ungrouped, "cube_only", [], "saved_t")
 
     assert "__moved" not in select and "__d_" not in select
+
+
+def test_explanations_live_under_the_file_key(tmp_path):
+    assert explain.explanations_dir(
+        tmp_path / "lit_dashboard.yml", "lit_dashboard"
+    ) == (tmp_path / "explanations" / "lit_dashboard")

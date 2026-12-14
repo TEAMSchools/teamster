@@ -186,3 +186,24 @@ def test_render_page_has_one_h2_per_fact_and_banner() -> None:
     assert gen.BANNER in page
     assert page.count("\n## ") == 1
     assert "## fct_x" in page
+
+
+def test_disabled_models_are_skipped(tmp_path: Path) -> None:
+    props = tmp_path / "facts" / "properties"
+    props.mkdir(parents=True)
+    (props / "fct_retired.yml").write_text(
+        "models:\n"
+        "  - name: fct_retired\n"
+        "    config:\n"
+        "      enabled: false\n"
+        "    columns:\n"
+        "      - name: dim_key\n"
+        "        config:\n"
+        "          meta:\n"
+        "            foreign_key:\n"
+        "              to: ref('dim_x')\n"
+        "              to_columns: [dim_key]\n",
+        encoding="utf-8",
+    )
+    assert gen.collect_fact_names(tmp_path) == []
+    assert gen.parse_fk_edges(props / "fct_retired.yml") == []

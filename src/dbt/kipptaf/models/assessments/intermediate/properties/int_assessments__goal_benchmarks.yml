@@ -22,11 +22,11 @@ models:
       meta:
         contains_pii: true
         standard_exempt:
-          A5: >-
-            The rn_benchmark pick is a priority rule, not dup-masking — one
-            ranked union ordered by the grade-aware source priority before
-            score, matching the goal-setting generator's per-grade source
-            config.
+          A5:
+            rn_benchmark: >-
+              A priority rule, not dup-masking — one ranked union ordered by the
+              grade-aware source priority before score, matching the
+              goal-setting generator's per-grade source config.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

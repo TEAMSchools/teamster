@@ -1,0 +1,752 @@
+models:
+  - name: rpt_tableau__enrollment_ade_daily
+    description: >-
+      Enrollment and average daily enrollment (ADE) totals for the enrollment
+      dashboard. One row per academic year, school day, school, grade,
+      self-contained flag, special education code, English learner flag, meal
+      eligibility, out-of-district flag and district of residence code. Every
+      filter the dashboard offers is a grain column, so any mix of filters is a
+      plain sum of rows. Rows are group totals with no student identifiers, but
+      at full detail many rows cover a single student, and no small-cell
+      suppression is applied. Covers the current academic year and the 4 before
+      it, and adds the school and region names and the region's ADE rule notes.
+
+      A group is a combination of the grain columns other than the date that at
+      least 1 stint with an enrolled day falls in. Each group has a row on every
+      school day of its school's year through today, with zeros on days none of
+      its stints count, so its running total carries forward after its students
+      leave. Rows exist only on each school's own school days. An as-of date
+      that falls on a weekend, holiday or summer day resolves to the row whose
+      date_key is on or before it and whose next_school_date is after it, at
+      each school separately. Calendars end on different days, so never anchor a
+      point-in-time number on a network-wide latest date.
+
+      A stint's membership counts on school days whether or not attendance was
+      taken. A stint keeps the membership days it earned after it exits, so its
+      school's ADE so far and projected ADE carry them to the end of the year.
+      Where the region gave the student full-year credit, each school day after
+      the student's exit counts 1 membership day at the school of the stint they
+      exited, through that school's last school day or until a new stint in the
+      region begins. Credited days count in daily_membership and every ADE
+      measure, but not in n_students_enrolled.
+
+      Status columns carry each stint's status as the student enrollment status
+      dimension defines it, not a point-in-time history. Out-of-district
+      placements stay in the totals as their own rows. Every measure sums across
+      rows that share a date_key; none sums across dates.
+    columns:
+      - name: enrollment_ade_daily_key
+        data_type: string
+        description: >-
+          Surrogate key of the 10 grain columns. Primary key.
+        data_tests:
+          - unique
+
+      - name: location_key
+        data_type: string
+        description: >-
+          The school the stints on this row belong to. FK to dim_locations.
+
+      - name: academic_year
+        data_type: int64
+        description: >-
+          Academic year of the school day, as the calendar year in which the
+          academic year begins (2026 for 2026-27).
+
+      - name: date_key
+        data_type: date
+        description: >-
+          The school day the row's numbers are as of, a day in session at this
+          school.
+
+      - name: grade_level
+        data_type: int64
+        description: >-
+          Grade level of the stints on this row.
+
+      - name: is_self_contained
+        data_type: boolean
+        description: >-
+          Whether the stints are in a self-contained special education program
+          this school year. Null for Miami, which has no source for it.
+
+      - name: special_education_code
+        data_type: string
+        description: >-
+          New Jersey special education code of the stints. Null for Miami and
+          for stints with no IEP span.
+
+      - name: is_ell
+        data_type: boolean
+        description: >-
+          Whether the stints were classified as English learners during the
+          stint.
+
+      - name: meal_eligibility
+        data_type: string
+        description: >-
+          Meal eligibility category of the stints. Values F (Free), R (Reduced),
+          FDC (Free Direct Certification), P (Paid), Unknown. Null when a stint
+          has no meal span.
+
+      - name: is_out_of_district
+        data_type: boolean
+        description: >-
+          Whether the stints are special education out-of-district placements
+          for the year. Not the same as living outside the district.
+
+      - name: resident_district
+        data_type: string
+        description: >-
+          New Jersey district of residence code of the stints. Unknown when the
+          stint has no code, and for every Miami stint.
+
+      - name: is_target_self_contained
+        data_type: boolean
+        description: >-
+          Self-contained flag to match enrollment targets on. Equals
+          is_self_contained, with null read as false, where the region's rules
+          break self-contained students out with their own targets, and false
+          otherwise.
+
+      - name: next_school_date
+        data_type: date
+        description: >-
+          This school's next school day after date_key, crossing into the next
+          academic year when that calendar exists, or 9999-12-31 when none does.
+          The row answers for every date from date_key through the day before
+          next_school_date. Because the value runs into the next academic year,
+          a closed year's last row stops answering on the next year's first
+          school day, and from then on today never resolves to it. For a closed
+          year, Tableau's "Today" must use each school's latest date_key in that
+          year.
+
+      - name: n_students_enrolled
+        data_type: int64
+        description: >-
+          Stints enrolled on date_key. Days after a stint's exit do not count
+          here, credited or not.
+
+      - name: n_students_504_enrolled
+        data_type: int64
+        description: >-
+          Of n_students_enrolled, the stints with a Section 504 plan.
+
+      - name: daily_membership
+        data_type: float64
+        description: >-
+          Membership on date_key, summed over stints, plus 1 for each stint the
+          day counts as a full-year credit day after exit. Does not depend on
+          recorded attendance.
+
+      - name: membership_days_to_date
+        data_type: float64
+        description: >-
+          daily_membership summed over the year's school days through date_key.
+
+      - name: school_name
+        data_type: string
+        description: >-
+          Name of the school.
+
+      - name: school_abbreviation
+        data_type: string
+        description: >-
+          Short display name of the school.
+
+      - name: region_name
+        data_type: string
+        description: >-
+          Name of the region the school belongs to.
+
+      - name: ade_rule_notes
+        data_type: string
+        description: >-
+          Free text about the region's ADE rules for the year, from the finance
+          rules sheet, shown in the dashboard's definitions.
+
+      - name: ade_so_far
+        data_type: float64
+        description: >-
+          ADE so far. membership_days_to_date divided by the school's school
+          days through date_key. Never rounded.
+
+      - name: projected_ade
+        data_type: float64
+        description: >-
+          Projected ADE, unrounded, assuming no one enrolls or leaves after
+          date_key. membership_days_to_date, plus the school's remaining school
+          days for each stint enrolled or credited on date_key, divided by the
+          school's school days in the year. On the school's last school day it
+          is the full-year ADE.
+
+unit_tests:
+  - name: unit_rpt_tableau__enrollment_ade_daily_ade_math
+    description: >-
+      Five school days at one Newark school. Stint A is enrolled on days 1 and 2
+      and has post-exit rows after that. Stint B enrolls on day 2, and stints C
+      and D on day 3; none exits. A's 2 membership days stay in the running
+      total after it leaves, and only enrolled stints project to the end of the
+      year. The last day has no next school day. Stint Z, the only grade 6
+      stint, has no enrolled day, so grade 6 gets no rows.
+    model: rpt_tableau__enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            'loc-nwk' as location_key,
+            true as is_in_session
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14'
+          ]) as d
+
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            2026 as academic_year
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14'
+          ]) as d
+
+      - input: ref('dim_student_enrollments')
+        format: sql
+        rows: |
+          select
+            'stint-a' as student_enrollment_key,
+            'loc-nwk' as location_key,
+            true as has_enrolled_day,
+            2026 as academic_year,
+            5 as grade_level,
+            'D1' as resident_district
+          union all
+          select 'stint-b', 'loc-nwk', true, 2026, 5, 'D1'
+          union all
+          select 'stint-c', 'loc-nwk', true, 2026, 5, 'D1'
+          union all
+          select 'stint-d', 'loc-nwk', true, 2026, 5, 'D1'
+          union all
+          select 'stint-z', 'loc-nwk', false, 2026, 6, 'D1'
+
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select
+            'loc-nwk' as location_key,
+            'reg-nwk' as region_key,
+            'School N' as `name`,
+            'SN' as abbreviation
+
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select
+            'reg-nwk' as region_key,
+            'Newark' as `name`
+
+      - input: ref('dim_student_enrollment_status')
+        format: sql
+        rows: |
+          select
+            s as student_enrollment_key,
+            false as is_self_contained,
+            '00' as special_education_code,
+            false as is_ell,
+            false as is_504,
+            'P' as meal_eligibility,
+            false as is_out_of_district
+          from unnest(['stint-a', 'stint-b', 'stint-c', 'stint-d']) as s
+
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+            'Newark' as region,
+            2026 as academic_year,
+            'broken_out' as self_contained_handling,
+            'n' as notes
+
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+            'stint-a' as student_enrollment_key,
+            d as date_key,
+            d <= date '2026-09-09' as is_enrolled,
+            false as is_full_year_credited,
+            if(d <= date '2026-09-09', 1.0, 0.0) as membership_value,
+            true as is_in_session_day
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14'
+          ]) as d
+          union all
+          select 'stint-b', d, true, false, 1.0, true
+          from unnest([
+            date '2026-09-09', date '2026-09-10', date '2026-09-11',
+            date '2026-09-14'
+          ]) as d
+          union all
+          select s, d, true, false, 1.0, true
+          from unnest(['stint-c', 'stint-d']) as s
+          cross join unnest([
+            date '2026-09-10', date '2026-09-11', date '2026-09-14'
+          ]) as d
+    expect:
+      rows:
+        - date_key: 2026-09-08
+          n_students_enrolled: 1
+          daily_membership: 1.0
+          membership_days_to_date: 1.0
+          ade_so_far: 1.0
+          projected_ade: 1.0
+          next_school_date: 2026-09-09
+        - date_key: 2026-09-09
+          n_students_enrolled: 2
+          daily_membership: 2.0
+          membership_days_to_date: 3.0
+          ade_so_far: 1.5
+          projected_ade: 1.8
+          next_school_date: 2026-09-10
+        - date_key: 2026-09-10
+          n_students_enrolled: 3
+          daily_membership: 3.0
+          membership_days_to_date: 6.0
+          ade_so_far: 2.0
+          projected_ade: 2.4
+          next_school_date: 2026-09-11
+        - date_key: 2026-09-11
+          n_students_enrolled: 3
+          daily_membership: 3.0
+          membership_days_to_date: 9.0
+          ade_so_far: 2.25
+          projected_ade: 2.4
+          next_school_date: 2026-09-14
+        - date_key: 2026-09-14
+          n_students_enrolled: 3
+          daily_membership: 3.0
+          membership_days_to_date: 12.0
+          ade_so_far: 2.4
+          projected_ade: 2.4
+          next_school_date: 9999-12-31
+
+  - name: unit_rpt_tableau__enrollment_ade_daily_full_year_credit
+    description: >-
+      Five school days at one Camden school. Stint C is enrolled through day 3,
+      and its post-exit rows on days 4 and 5 carry full-year credit, so they
+      count 1 membership day each and project to the end of the year, but not in
+      n_students_enrolled. Stint D is enrolled on days 1 and 2 and its post-exit
+      rows carry no credit, so it adds nothing after it leaves. Stint E enrolls
+      on day 4.
+    model: rpt_tableau__enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            'loc-cmd' as location_key,
+            true as is_in_session
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14'
+          ]) as d
+
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            2026 as academic_year
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14'
+          ]) as d
+
+      - input: ref('dim_student_enrollments')
+        format: sql
+        rows: |
+          select
+            'stint-c' as student_enrollment_key,
+            'loc-cmd' as location_key,
+            true as has_enrolled_day,
+            2026 as academic_year,
+            5 as grade_level,
+            'D1' as resident_district
+          union all
+          select 'stint-d', 'loc-cmd', true, 2026, 5, 'D1'
+          union all
+          select 'stint-e', 'loc-cmd', true, 2026, 5, 'D1'
+
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select
+            'loc-cmd' as location_key,
+            'reg-cmd' as region_key,
+            'School C' as `name`,
+            'SC' as abbreviation
+
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select
+            'reg-cmd' as region_key,
+            'Camden' as `name`
+
+      - input: ref('dim_student_enrollment_status')
+        format: sql
+        rows: |
+          select
+            s as student_enrollment_key,
+            false as is_self_contained,
+            '00' as special_education_code,
+            false as is_ell,
+            false as is_504,
+            'P' as meal_eligibility,
+            false as is_out_of_district
+          from unnest(['stint-c', 'stint-d', 'stint-e']) as s
+
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+            'Camden' as region,
+            2026 as academic_year,
+            'broken_out' as self_contained_handling,
+            'c' as notes
+
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+            'stint-c' as student_enrollment_key,
+            d as date_key,
+            d <= date '2026-09-10' as is_enrolled,
+            d > date '2026-09-10' as is_full_year_credited,
+            if(d <= date '2026-09-10', 1.0, 0.0) as membership_value,
+            true as is_in_session_day
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14'
+          ]) as d
+          union all
+          select
+            'stint-d', d, d <= date '2026-09-09', false,
+            if(d <= date '2026-09-09', 1.0, 0.0), true
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14'
+          ]) as d
+          union all
+          select 'stint-e', d, true, false, 1.0, true
+          from unnest([date '2026-09-11', date '2026-09-14']) as d
+    expect:
+      rows:
+        - date_key: 2026-09-08
+          n_students_enrolled: 2
+          daily_membership: 2.0
+          projected_ade: 2.0
+        - date_key: 2026-09-09
+          n_students_enrolled: 2
+          daily_membership: 2.0
+          projected_ade: 2.0
+        - date_key: 2026-09-10
+          n_students_enrolled: 1
+          daily_membership: 1.0
+          projected_ade: 1.4
+        - date_key: 2026-09-11
+          n_students_enrolled: 1
+          daily_membership: 2.0
+          projected_ade: 1.8
+        - date_key: 2026-09-14
+          n_students_enrolled: 1
+          daily_membership: 2.0
+          projected_ade: 1.8
+
+  - name: unit_rpt_tableau__enrollment_ade_daily_school_change
+    description: >-
+      Five school days at 2 Newark schools on one calendar. Student S is
+      enrolled at school A on days 1 and 2, then at school B from day 3. The
+      daily rows of the school A stint end when the school B stint begins, yet
+      school A keeps S's 2 membership days through the end of the year, with no
+      one projected forward. School B's group has zero rows on days 1 and 2,
+      before S enters.
+    model: rpt_tableau__enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            l as location_key,
+            true as is_in_session
+          from unnest(['loc-a', 'loc-b']) as l
+          cross join unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14'
+          ]) as d
+
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select
+            d as date_key,
+            2026 as academic_year
+          from unnest([
+            date '2026-09-08', date '2026-09-09', date '2026-09-10',
+            date '2026-09-11', date '2026-09-14'
+          ]) as d
+
+      - input: ref('dim_student_enrollments')
+        format: sql
+        rows: |
+          select
+            'stint-s-a' as student_enrollment_key,
+            'loc-a' as location_key,
+            true as has_enrolled_day,
+            2026 as academic_year,
+            5 as grade_level,
+            'D1' as resident_district
+          union all
+          select 'stint-s-b', 'loc-b', true, 2026, 5, 'D1'
+
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select
+            'loc-a' as location_key,
+            'reg-nwk' as region_key,
+            'School A' as `name`,
+            'SA' as abbreviation
+          union all
+          select 'loc-b', 'reg-nwk', 'School B', 'SB'
+
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select
+            'reg-nwk' as region_key,
+            'Newark' as `name`
+
+      - input: ref('dim_student_enrollment_status')
+        format: sql
+        rows: |
+          select
+            s as student_enrollment_key,
+            false as is_self_contained,
+            '00' as special_education_code,
+            false as is_ell,
+            false as is_504,
+            'P' as meal_eligibility,
+            false as is_out_of_district
+          from unnest(['stint-s-a', 'stint-s-b']) as s
+
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+            'Newark' as region,
+            2026 as academic_year,
+            'broken_out' as self_contained_handling,
+            'n' as notes
+
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+            'stint-s-a' as student_enrollment_key,
+            d as date_key,
+            true as is_enrolled,
+            false as is_full_year_credited,
+            1.0 as membership_value,
+            true as is_in_session_day
+          from unnest([date '2026-09-08', date '2026-09-09']) as d
+          union all
+          select 'stint-s-b', d, true, false, 1.0, true
+          from unnest([
+            date '2026-09-10', date '2026-09-11', date '2026-09-14'
+          ]) as d
+    expect:
+      rows:
+        - location_key: loc-a
+          date_key: 2026-09-08
+          n_students_enrolled: 1
+          membership_days_to_date: 1.0
+          projected_ade: 1.0
+        - location_key: loc-a
+          date_key: 2026-09-09
+          n_students_enrolled: 1
+          membership_days_to_date: 2.0
+          projected_ade: 1.0
+        - location_key: loc-a
+          date_key: 2026-09-10
+          n_students_enrolled: 0
+          membership_days_to_date: 2.0
+          projected_ade: 0.4
+        - location_key: loc-a
+          date_key: 2026-09-11
+          n_students_enrolled: 0
+          membership_days_to_date: 2.0
+          projected_ade: 0.4
+        - location_key: loc-a
+          date_key: 2026-09-14
+          n_students_enrolled: 0
+          membership_days_to_date: 2.0
+          projected_ade: 0.4
+        - location_key: loc-b
+          date_key: 2026-09-08
+          n_students_enrolled: 0
+          membership_days_to_date: 0.0
+          projected_ade: 0.0
+        - location_key: loc-b
+          date_key: 2026-09-09
+          n_students_enrolled: 0
+          membership_days_to_date: 0.0
+          projected_ade: 0.0
+        - location_key: loc-b
+          date_key: 2026-09-10
+          n_students_enrolled: 1
+          membership_days_to_date: 1.0
+          projected_ade: 0.6
+        - location_key: loc-b
+          date_key: 2026-09-11
+          n_students_enrolled: 1
+          membership_days_to_date: 2.0
+          projected_ade: 0.6
+        - location_key: loc-b
+          date_key: 2026-09-14
+          n_students_enrolled: 1
+          membership_days_to_date: 3.0
+          projected_ade: 0.6
+
+  - name: unit_rpt_tableau__enrollment_ade_daily_target_self_contained
+    description: >-
+      One school day at 3 schools. A self-contained Newark stint, whose region
+      breaks self-contained students out, matches self-contained targets. A
+      self-contained Paterson stint, whose region rolls them into the school's
+      regular targets, does not. A Miami stint with a null self-contained flag
+      reads as not self-contained, even where the region breaks them out.
+    model: rpt_tableau__enrollment_ade_daily
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select
+            date '2026-09-08' as date_key,
+            l as location_key,
+            true as is_in_session
+          from unnest(['loc-nwk', 'loc-pat', 'loc-mia']) as l
+
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select
+            date '2026-09-08' as date_key,
+            2026 as academic_year
+
+      - input: ref('dim_student_enrollments')
+        format: sql
+        rows: |
+          select
+            'stint-nwk' as student_enrollment_key,
+            'loc-nwk' as location_key,
+            true as has_enrolled_day,
+            2026 as academic_year,
+            5 as grade_level,
+            'D1' as resident_district
+          union all
+          select 'stint-pat', 'loc-pat', true, 2026, 5, 'D1'
+          union all
+          select 'stint-mia', 'loc-mia', true, 2026, 5, 'Unknown'
+
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select
+            'loc-nwk' as location_key,
+            'reg-nwk' as region_key,
+            'School N' as `name`,
+            'SN' as abbreviation
+          union all
+          select 'loc-pat', 'reg-pat', 'School P', 'SP'
+          union all
+          select 'loc-mia', 'reg-mia', 'School M', 'SM'
+
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select
+            'reg-nwk' as region_key,
+            'Newark' as `name`
+          union all
+          select 'reg-pat', 'Paterson'
+          union all
+          select 'reg-mia', 'Miami'
+
+      - input: ref('dim_student_enrollment_status')
+        format: sql
+        rows: |
+          select
+            'stint-nwk' as student_enrollment_key,
+            true as is_self_contained,
+            '00' as special_education_code,
+            false as is_ell,
+            false as is_504,
+            'P' as meal_eligibility,
+            false as is_out_of_district
+          union all
+          select 'stint-pat', true, '00', false, false, 'P', false
+          union all
+          select 'stint-mia', cast(null as bool), cast(null as string), false,
+            false, 'P', false
+
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+            'Newark' as region,
+            2026 as academic_year,
+            'broken_out' as self_contained_handling,
+            'n' as notes
+          union all
+          select 'Paterson', 2026, 'rolled_in', 'p'
+          union all
+          select 'Miami', 2026, 'broken_out', 'm'
+
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+            s as student_enrollment_key,
+            date '2026-09-08' as date_key,
+            true as is_enrolled,
+            false as is_full_year_credited,
+            1.0 as membership_value,
+            true as is_in_session_day
+          from unnest(['stint-nwk', 'stint-pat', 'stint-mia']) as s
+    expect:
+      rows:
+        - location_key: loc-nwk
+          is_target_self_contained: true
+        - location_key: loc-pat
+          is_target_self_contained: false
+        - location_key: loc-mia
+          is_target_self_contained: false

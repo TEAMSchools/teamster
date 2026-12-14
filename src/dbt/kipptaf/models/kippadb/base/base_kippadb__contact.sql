@@ -93,3 +93,4 @@ left join {{ ref("stg_kippadb__user") }} as u on c.owner_id = u.id
 left join {{ ref("stg_kippadb__record_type") }} as rt on c.record_type_id = rt.id
 left join {{ ref("stg_kippadb__contact") }} as psc on c.postsec_advisor = psc.id
 left join {{ ref("stg_kippadb__contact") }} as ccc on c.college_counselor_id = ccc.id
+where c.is_ktaf_region

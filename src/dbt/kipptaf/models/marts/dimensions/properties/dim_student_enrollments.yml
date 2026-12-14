@@ -3,20 +3,23 @@ models:
     description: >-
       Student enrollment dimension. One row per student x school x academic year
       enrollment record. Each re-enrollment within a year is a distinct record
-      identified by entrydate. Entry and exit dates bound each enrollment
-      period. FK to dim_students, dim_locations, and dim_dates (role-playing via
-      entry_date_key and exit_date_key).
+      identified by entrydate. The entry date and the last enrolled day bound
+      each enrollment period. FK to dim_students, dim_locations, and dim_dates
+      (role-playing via entry_date_key and last_enrolled_date_key).
     columns:
       - name: student_enrollment_key
         data_type: string
         description: >-
           Surrogate key derived from student_number, _dbt_source_project,
           academic_year, and entrydate. Primary key for this dimension — matches
-          the uniqueness grain on int_students__student_enrollment_union.
+          the uniqueness grain on int_students__student_enrollments.
         constraints:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique
 
@@ -24,8 +27,22 @@ models:
         data_type: string
         description: >-
           Surrogate key derived from student_number. FK to dim_students.
+        data_tests:
+          # Cube joins each flag one-to-one from students, so a second flagged
+          # stint per student would fan out every student-level query.
+          - unique:
+              name: dim_student_enrollments_unique_latest_enrollment
+              config:
+                severity: error
+                where: is_latest_enrollment
+          - unique:
+              name: dim_student_enrollments_unique_latest_middle_school_enrollment
+              config:
+                severity: error
+                where: is_latest_middle_school_enrollment
         config:
           meta:
+            contains_pii: true
             foreign_key:
               to: ref('dim_students')
               to_columns: [student_key]
@@ -38,6 +55,7 @@ models:
 
         config:
           meta:
+            contains_pii: false
             foreign_key:
               to: ref('dim_locations')
               to_columns: [location_key]
@@ -49,25 +67,22 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: entrydate
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
-      - name: exit_date_key
+      - name: last_enrolled_date_key
         data_type: date
         description: >-
-          The date the student exited for the current/last enrollment. This is
-          the day after a student-attended class. For example, if the last day
-          the student is in school is a Wednesday, Thursdayis the exit day.
-          Indexed.
-
+          The student's last enrolled day in this enrollment.
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: exitdate
+            contains_pii: true
+            source_model: int_students__student_enrollments
+            source_column: last_enrolled_date
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
@@ -77,6 +92,9 @@ models:
           KIPP academic year (July start) in which this enrollment falls. The
           calendar year in which the academic year begins (e.g., 2025 for the
           2025-26 school year).
+        config:
+          meta:
+            contains_pii: true
 
       - name: grade_level
         data_type: int64
@@ -86,6 +104,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: grade_level
@@ -96,6 +115,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__studentcorefields
             source_column: graduation_year
@@ -104,6 +124,9 @@ models:
         description: >-
           TRUE if the student repeated this grade level in the same school
           compared to the prior academic year.
+        config:
+          meta:
+            contains_pii: true
 
       - name: year_in_network
         data_type: int64
@@ -111,3 +134,141 @@ models:
           Count of years the student has been enrolled in the network. Populated
           on the student's primary enrollment stint per academic year; null on
           additional same-year stints (multi-stint students).
+        config:
+          meta:
+            contains_pii: true
+
+      - name: resident_district
+        data_type: string
+        description: >-
+          The New Jersey district of residence for this stint. A graduate
+          placeholder row carries the student's current code instead. Unknown
+          when the SIS has no code, and always Unknown for Miami.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_latest_enrollment
+        data_type: boolean
+        description: >-
+          TRUE on the student's latest enrollment stint, skipping the graduate
+          placeholder grade (99), so a graduate's last attended stint is
+          flagged. A student moved back a grade has the lower grade on this
+          stint. FALSE on every other stint.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_latest_middle_school_enrollment
+        data_type: boolean
+        description: >-
+          TRUE on the student's latest middle school enrollment stint; FALSE on
+          every other stint. Out-of-district placements do not count as middle
+          school stints.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: has_enrolled_day
+        data_type: boolean
+        description: >-
+          TRUE when the stint has at least 1 enrolled day between its school's
+          first and last day of the academic year, through today. FALSE for a
+          stint that has not started yet, one that ends before its school year
+          begins (such as a summer-only stint), one that ends before it starts,
+          one at a school with no calendar for the year, and a graduate
+          placeholder. Daily enrollment and attendance cover only stints where
+          this is TRUE.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: test_student_enrollments_latest_flags
+    description:
+      The latest-enrollment flag skips a graduate placeholder stint and marks
+      the lower grade for a student moved back a grade. The middle school flag
+      marks the latest middle school stint only, and a stint with no rank gets
+      FALSE for both. The last enrolled date passes through, null on a graduate
+      placeholder and June 30 on a Focus stint still open. A stint with no
+      district of residence reads Unknown. has_enrolled_day passes through.
+    model: dim_student_enrollments
+    given:
+      - input: ref('int_students__student_enrollments')
+        format: sql
+        rows: |
+          select
+            1001 as student_number,
+            'kippnewark' as _dbt_source_project,
+            2022 as academic_year,
+            date '2022-09-01' as entrydate,
+            date '2023-06-29' as last_enrolled_date,
+            100 as schoolid,
+            8 as grade_level,
+            cast(null as int64) as cohort_primary,
+            cast(null as bool) as is_retained_year,
+            cast(null as int64) as year_in_network,
+            'MS' as school_level,
+            2 as rn_undergrad,
+            1 as rn_school_level,
+            'D1' as districtcoderesident_stint,
+            true as has_enrolled_day
+          union all select 1001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-14', 300, 12, null, null, null, 'HS', 1, 1, null, false
+          union all select 1001, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, 1, null, false
+          union all select 1002, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 100, 6, null, null, null, 'MS', 2, 1, null, true
+          union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-29', 400, 5, null, null, null, 'ES', 1, 1, null, false
+          union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 200, 7, null, null, null, cast(null as string), null, null, null, false
+          union all select 8400001, 'kippmiami', 2025, date '2025-08-11', date '2026-06-30', 500, 3, null, null, null, 'ES', 1, null, null, false
+      - input: ref('int_students__schools')
+        rows: []
+    expect:
+      rows:
+        - academic_year: 2022
+          grade_level: 8
+          last_enrolled_date_key: 2023-06-29
+          resident_district: D1
+          is_latest_enrollment: false
+          is_latest_middle_school_enrollment: true
+          has_enrolled_day: true
+        - academic_year: 2026
+          grade_level: 12
+          last_enrolled_date_key: 2027-06-14
+          resident_district: Unknown
+          is_latest_enrollment: true
+          is_latest_middle_school_enrollment: false
+          has_enrolled_day: false
+        - academic_year: 2027
+          grade_level: 99
+          last_enrolled_date_key: null
+          resident_district: Unknown
+          is_latest_enrollment: false
+          is_latest_middle_school_enrollment: false
+          has_enrolled_day: false
+        - academic_year: 2025
+          grade_level: 6
+          last_enrolled_date_key: 2026-06-29
+          resident_district: Unknown
+          is_latest_enrollment: false
+          is_latest_middle_school_enrollment: true
+          has_enrolled_day: true
+        - academic_year: 2026
+          grade_level: 5
+          last_enrolled_date_key: 2027-06-29
+          resident_district: Unknown
+          is_latest_enrollment: true
+          is_latest_middle_school_enrollment: false
+          has_enrolled_day: false
+        - academic_year: 2025
+          grade_level: 7
+          last_enrolled_date_key: 2026-06-29
+          resident_district: Unknown
+          is_latest_enrollment: false
+          is_latest_middle_school_enrollment: false
+          has_enrolled_day: false
+        - academic_year: 2025
+          grade_level: 3
+          last_enrolled_date_key: 2026-06-30
+          resident_district: Unknown
+          is_latest_enrollment: true
+          is_latest_middle_school_enrollment: false
+          has_enrolled_day: false

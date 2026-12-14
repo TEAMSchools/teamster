@@ -2,10 +2,12 @@
 name: collegeboard-id-crosswalk
 description:
   Use when College Board AP, SAT, or PSAT scores are dropped, new score files
-  land, College Board IDs are missing from or unresolved in an ID crosswalk,
-  scores for a student are not showing up, stg_collegeboard__ap / __sat / __psat
-  has not picked up a new file, or the AP codes/course-crosswalk sheets need
-  auditing.
+  land or are uploaded to Couchdrop, College Board IDs are missing from or
+  unresolved in an ID crosswalk, scores for a student are not showing up,
+  stg_collegeboard__ap / __sat / __psat has not picked up a new file, SAT scores
+  are being loaded into Salesforce with Dataloader or into Overgrad from the
+  KIPP Forward SAT sheets (rpt_gsheets__kippfwd_sfsat / _ogsat), or the AP
+  codes/course-crosswalk sheets need auditing.
 ---
 
 # College Board ID crosswalk

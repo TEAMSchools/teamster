@@ -69,7 +69,7 @@ own skill.
 
 | Feed                                      | Answers                                   | Upstreams                                                                                                                                                                                                      |
 | ----------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rpt_tableau__graduation_requirements`    | Has the student met a graduation pathway? | `int_extracts__student_enrollments_subjects`, `int_students__graduation_path_codes`, `base_powerschool__course_enrollments`                                                                                    |
+| `rpt_tableau__graduation_requirements`    | Has the student met a graduation pathway? | `int_extracts__student_enrollments_subjects`, `int_students__graduation_path_codes`, `int_students__course_enrollments`                                                                                        |
 | `rpt_tableau__community_service`          | Are service hours on track?               | `int_deanslist__students__custom_fields__pivot`, `stg_deanslist__behavior`, `int_extracts__student_enrollments`                                                                                                |
 | `rpt_tableau__hs_early_warning_dashboard` | Grades, GPA, and discipline flags         | `int_extracts__student_enrollments`, `stg_google_sheets__reporting__terms`, `base_powerschool__final_grades`, `base_powerschool__sections`, `int_powerschool__gpa_term`, `int_deanslist__incidents__penalties` |
 
@@ -569,7 +569,7 @@ Shared upstreams, one line each:
   Y1 grades, course and teacher, joined on `studentid`, `yearid`, term name and
   `_dbt_source_project`.
 - `int_powerschool__gpa_term` -- term and Y1 GPA, joined the same way.
-- `base_powerschool__course_enrollments` -- the College and Career section for
+- `int_students__course_enrollments` -- the College and Career section for
   Graduation Eligibility.
 - `int_deanslist__incidents__penalties` -- suspensions, summed per student and
   year.

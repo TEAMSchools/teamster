@@ -10,18 +10,22 @@ Edge rules (A1, A8, A12) run over the whole manifest against a per-project basel
 of known violations; a baseline line must name an open tracking issue
 (--check-issues looks each one up) and is removed once fixed. Changed-line rules
 (A3, A4, A5, A7, A9) need --diff. A model opts out of a rule with
-config.meta.standard_exempt: {<rule>: <reason>}.
+config.meta.standard_exempt: {<rule>: <reason>}; A5 names each pick it exempts
+and pins its code, {A5: {<pick>: {reason: <reason>, sha: <sha>}}}. An edit to the
+pick changes its sha, so the exemption lapses until someone re-reads the pick and
+pins the sha the error prints.
 """
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -76,6 +80,7 @@ class Violation:
     detail: str
     severity: Literal["error", "warning"]
     message: str
+    sha: str = ""
 
 
 def _prefix_layer(name: str) -> str:
@@ -335,19 +340,51 @@ _DEDUP = re.compile(r"dbt_utils\.deduplicate\(|\bqualify\s+row_number\(\)", re.I
 _ROW_NUMBER = re.compile(r"\brow_number\(\)\s*over\s*", re.I)
 
 
-def _row_picks(code: str) -> list[tuple[str, set[int]]]:
-    """(detail, lines) per row-pick in code."""
-    out = [
-        (m.group().rstrip("("), _span(code, m.start(), m.end()))
-        for m in _DEDUP.finditer(code)
-    ]
+def _call_end(code: str, open_paren: int) -> int:
+    """Offset just past the parenthesis that closes the one at open_paren."""
+    depth = 0
+    for i in range(open_paren, len(code)):
+        depth += {"(": 1, ")": -1}.get(code[i], 0)
+        if depth == 0:
+            return i + 1
+    return len(code)
+
+
+def pick_sha(text: str) -> str:
+    """Pins a pick's code; whitespace is ignored so a reflow keeps the pin."""
+    return hashlib.sha256(re.sub(r"\s+", "", text).lower().encode()).hexdigest()[:12]
+
+
+def _row_picks(code: str) -> list[tuple[str, set[int], str]]:
+    """(detail, lines, sha) per row-pick in code. The sha covers the dedup call or
+    the window through its alias, where partition and order live."""
+    out = []
+    for m in _DEDUP.finditer(code):
+        if m.group().endswith("("):
+            end = _call_end(code, m.end() - 1)
+        else:
+            line_end = code.find("\n", m.end())
+            end = len(code) if line_end == -1 else line_end
+        out.append(
+            (
+                m.group().rstrip("("),
+                _span(code, m.start(), end),
+                pick_sha(code[m.start() : end]),
+            )
+        )
     for start, end, alias in _aliases(_ROW_NUMBER, code):
         filters = re.finditer(
             rf"\b(?:where|and|on|qualify)\s+(?:\w+\.)?{alias}\s*=\s*1\b", code, re.I
         )
         spans = [_span(code, f.start(), f.end()) for f in filters]
         if spans:
-            out.append((alias, _span(code, start, end).union(*spans)))
+            out.append(
+                (
+                    alias,
+                    _span(code, start, end).union(*spans),
+                    pick_sha(code[start:end]),
+                )
+            )
     return out
 
 
@@ -493,9 +530,12 @@ def check_touched(
                     "A5",
                     detail,
                     "error",
-                    f"{key}: row-pick ({detail}) belongs in stg_ or a source int_",
+                    f"{key}: row-pick ({detail}) belongs in stg_ or a source int_. "
+                    "If it is a business rule, read it, then exempt it with "
+                    f"standard_exempt: {{A5: {{{detail}: {{reason: <why>, sha: {sha}}}}}}}",
+                    sha,
                 )
-                for detail, span in _row_picks(code)
+                for detail, span, sha in _row_picks(code)
                 if span & lines
             )
         if layer == "mart":
@@ -524,8 +564,19 @@ def check_touched(
                 )
             found.extend(_a4(graph, node, layer, domain_folders, project))
         exempt = node["config"].get("meta", {}).get("standard_exempt") or {}
-        out.extend(v for v in found if v.rule not in exempt)
+        out.extend(v for v in found if not _is_exempt(exempt, v))
     return sorted(out, key=lambda v: (v.model, v.rule, v.detail))
+
+
+def _is_exempt(exempt: dict, v: Violation) -> bool:
+    """An A5 exemption covers a pick it names only while the pinned sha matches the
+    pick's code, so an edited or renamed pick fails again; other rules exempt the
+    whole model."""
+    if v.rule == "A5":
+        picks = exempt.get("A5")
+        entry = picks.get(v.detail) if isinstance(picks, dict) else None
+        return isinstance(entry, dict) and entry.get("sha") == v.sha
+    return v.rule in exempt
 
 
 Key = tuple[str, str, str]
@@ -548,14 +599,32 @@ def load_baseline(path: Path) -> dict[Key, str]:
 _ISSUE = re.compile(r"#\d+")
 
 
+def model_edges(manifest: dict) -> set[tuple[str, str]]:
+    """(model, parent) for every read by an enabled model."""
+    return {
+        (_key(node), _key(parent))
+        for node in manifest.get("nodes", {}).values()
+        if node["resource_type"] == "model" and node["config"].get("enabled", True)
+        for parent in _parents(manifest, node)
+    }
+
+
+# The check cannot tell whether a mart covers an entity, so it never produces
+# A2. A person records a known A2 gap; it stays valid while the read exists.
+def _a2_current(k: Key, edges: Set[tuple[str, str]]) -> bool:
+    return k[1] == "A2" and (k[0], k[2]) in edges
+
+
 def compare(
-    violations: list[Violation], baseline: dict[Key, str]
+    violations: list[Violation],
+    baseline: dict[Key, str],
+    edges: Set[tuple[str, str]] = frozenset(),
 ) -> tuple[list[Violation], list[Key], list[Key]]:
     """(violations not in the baseline, baseline lines no longer found, lines whose
-    issue cell is not #N)."""
+    issue cell is not #N). An A2 line is found while its model reads its detail."""
     keys = {(v.model, v.rule, v.detail) for v in violations}
     new = [v for v in violations if (v.model, v.rule, v.detail) not in baseline]
-    stale = sorted(k for k in baseline if k not in keys)
+    stale = sorted(k for k in baseline if k not in keys and not _a2_current(k, edges))
     missing = sorted(k for k, issue in baseline.items() if not _ISSUE.fullmatch(issue))
     return new, stale, missing
 
@@ -632,13 +701,19 @@ def parse_diff(
 
 
 def _write_baseline(
-    path: Path, violations: list[Violation], old: dict[Key, str]
-) -> None:
+    path: Path,
+    violations: list[Violation],
+    old: dict[Key, str],
+    edges: Set[tuple[str, str]] = frozenset(),
+) -> int:
+    keys = {(v.model, v.rule, v.detail) for v in violations}
+    keys |= {k for k in old if _a2_current(k, edges)}
     with open(path, "w", newline="") as f:
         w = csv.writer(f, delimiter="\t", lineterminator="\n")
         w.writerow(["model", "rule", "detail", "issue"])
-        for k in sorted({(v.model, v.rule, v.detail) for v in violations}):
+        for k in sorted(keys):
             w.writerow([*k, old.get(k, "")])
+    return len(keys)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -675,12 +750,13 @@ def main(argv: list[str] | None = None) -> int:
         if v.rule not in exempt.get(v.model, {})
     ]
     baseline = load_baseline(baseline_path) if baseline_path.exists() else {}
+    reads = model_edges(manifest)
     if args.write_baseline:
-        _write_baseline(baseline_path, edges, baseline)
-        print(f"wrote {len(edges)} lines to {baseline_path}")
+        n = _write_baseline(baseline_path, edges, baseline, reads)
+        print(f"wrote {n} lines to {baseline_path}")
         return 0
 
-    new, stale, missing = compare(edges, baseline)
+    new, stale, missing = compare(edges, baseline, reads)
     touched = []
     if args.diff:
         changed, added = parse_diff(

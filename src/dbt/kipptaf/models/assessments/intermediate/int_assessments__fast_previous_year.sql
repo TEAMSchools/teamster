@@ -45,8 +45,8 @@ with
                 ),
                 4
             ) as fldoe_percentile_rank,
-        from {{ ref("int_extracts__student_enrollments") }} as co
-        inner join fte_survey_availability as fa on co.academic_year = fa.academic_year
+        from {{ ref("int_students__student_enrollments") }} as co
+        left join fte_survey_availability as fa on co.academic_year = fa.academic_year
         inner join
             {{ ref("int_assessments__state_scores") }} as pp
             on co.fleid = pp.state_student_id
@@ -106,6 +106,8 @@ select
     cw1.sublevel_number as sublevel_number_for_growth,
 
     cw2.scale_low as scale_for_proficiency,
+
+    cw3.scale_low as prev_pm3_sublevel_scale_low,
 
     if(
         cw2.scale_low - py.prev_pm3_scale <= 0, null, cw2.scale_low - py.prev_pm3_scale

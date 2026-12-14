@@ -408,7 +408,7 @@ with
             enr.cc_dateenrolled,
             enr.courses_course_name,
             enr.sections_section_number,
-        from {{ ref("base_powerschool__course_enrollments") }} as enr
+        from {{ ref("int_students__course_enrollments") }} as enr
         where
             enr.cc_academic_year = {{ var("current_academic_year") }}
             and not enr.is_dropped_course

@@ -1,4 +1,25 @@
 with
+    -- TODO(#6579): move this file pick into a Finalsite source model.
+    -- keep in sync with the copy in
+    -- test_int_finalsite__status_report_unpivot_window_year_left_in_earlier_file
+    window_year_files as (
+        select
+            enrollment_academic_year,
+
+            coalesce(
+                max(if(file_year = enrollment_academic_year, file_year, null)),
+                {{ var("finalsite_recruitment_year") }}
+            ) as source_file_year,
+
+        from {{ ref("int_finalsite__status_report_unpivot") }}
+        where
+            enrollment_academic_year
+            between {{ var("finalsite_recruitment_year") }}
+            and {{ var("finalsite_recruitment_year") }}
+            + 1
+        group by enrollment_academic_year
+    ),
+
     latest_status_calc as (
         select
             r.enrollment_academic_year,
@@ -33,19 +54,21 @@ with
             ) as school,
 
             first_value(r.detailed_status) over (
-                partition by r.finalsite_enrollment_id
+                partition by r.finalsite_enrollment_id, r.enrollment_academic_year
                 order by r.status_start_date desc, r.status_order desc
             ) as latest_status,
 
         from {{ ref("int_finalsite__status_report_unpivot") }} as r
         inner join
+            window_year_files as f
+            on r.enrollment_academic_year = f.enrollment_academic_year
+            and r.file_year = f.source_file_year
+        inner join
             {{ ref("int_google_sheets__finalsite__status_crosswalk_unpivot") }} as x
-            on r._dagster_partition_key = x._dagster_partition_key
-            and r.enrollment_type = x.enrollment_type
+            on r.enrollment_type = x.enrollment_type
             and r.detailed_status = x.detailed_status
             and x.valid_detailed_status
             and not x.qa_flag
-        where r.enrollment_academic_year = {{ var("finalsite_recruitment_year") }}
     ),
 
     -- trunk-ignore(sqlfluff/ST03)
@@ -73,7 +96,7 @@ with
             latest_status,
 
             max(status_start_date) over (
-                partition by finalsite_id, status_group_value
+                partition by finalsite_id, enrollment_academic_year, status_group_value
             ) as grouped_status_start_date,
 
         from latest_status_calc
@@ -83,7 +106,7 @@ with
         {{
             dbt_utils.deduplicate(
                 relation="start_dates",
-                partition_by="finalsite_id, grouped_status",
+                partition_by="finalsite_id, enrollment_academic_year, grouped_status",
                 order_by="grouped_status_start_date desc",
             )
         }}
@@ -179,8 +202,7 @@ with
         from deduplicate as r
         inner join
             {{ ref("int_google_sheets__finalsite__status_crosswalk_unpivot") }} as u
-            on r.enrollment_academic_year = u.file_year
-            and r.enrollment_type = u.enrollment_type
+            on r.enrollment_type = u.enrollment_type
             and r.grouped_status_timeframe = u.grouped_status_timeframe
             and r.latest_status = u.detailed_status
             and r.grouped_status = u.status_group_value
@@ -199,7 +221,7 @@ with
             grouped_status_start_date,
 
             lead(grouped_status_start_date, 1, current_date('America/New_York')) over (
-                partition by finalsite_id
+                partition by finalsite_id, enrollment_academic_year
                 order by grouped_status_start_date asc, grouped_status_order asc
             ) as grouped_status_end_date,
 
@@ -281,7 +303,11 @@ with
             on e.student_number = f.focus_student_id
             and e._dbt_source_project = f._dbt_source_project
         where
-            e.rn_year = 1 and e.academic_year = {{ var("finalsite_recruitment_year") }}
+            e.rn_year = 1
+            and e.academic_year
+            between {{ var("finalsite_recruitment_year") }}
+            and {{ var("finalsite_recruitment_year") }}
+            + 1
     ),
 
     -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
@@ -303,7 +329,10 @@ with
         where
             rn_year = 1
             and infosnap_id is not null
-            and academic_year = {{ var("finalsite_recruitment_year") }}
+            and academic_year
+            between {{ var("finalsite_recruitment_year") }}
+            and {{ var("finalsite_recruitment_year") }}
+            + 1
 
         union all
 
@@ -546,7 +575,7 @@ with
         where r.goal_name in ('<= 4 Days', '>= 5 & <= 10 Days', '> 10 Days')
     ),
 
-    -- Hardcoded FDOS per region; year from finalsite_recruitment_year. Own CTE
+    -- Hardcoded FDOS per region; year from the row's enrollment year. Own CTE
     -- because BigQuery rejects a lateral custom_fdos_date reference. Rationale
     -- in fresh-dashboard-data-model.md.
     custom_fdos_dates as (
@@ -556,13 +585,13 @@ with
             case
                 region
                 when 'Newark'
-                then date({{ var("finalsite_recruitment_year") }}, 8, 28)
+                then date(enrollment_academic_year, 8, 28)
                 when 'Paterson'
-                then date({{ var("finalsite_recruitment_year") }}, 8, 28)
+                then date(enrollment_academic_year, 8, 28)
                 when 'Camden'
-                then date({{ var("finalsite_recruitment_year") }}, 8, 24)
+                then date(enrollment_academic_year, 8, 24)
                 when 'Miami'
-                then date({{ var("finalsite_recruitment_year") }}, 8, 14)
+                then date(enrollment_academic_year, 8, 14)
             end as custom_fdos_date,
 
         from final_roster

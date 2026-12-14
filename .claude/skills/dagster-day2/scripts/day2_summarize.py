@@ -148,7 +148,7 @@ def main() -> int:
     print()
     if errored:
         print(
-            f"ERROR GATE: {len(errored)} step(s) errored — re-run collector before drawing conclusions:"
+            f"ERROR GATE: {len(errored)} step(s) errored — re-run collector with --retry-errored before drawing conclusions:"
         )
         for k in errored:
             print(f"  - {k}: {data[k].get('error')}")
@@ -186,7 +186,7 @@ def _print_details(data: dict) -> None:
         run_id = f.get("runId") or "?"
         print(
             f"  {run_id} job={f.get('jobName')} loc={f.get('codeLocation')} "
-            f"cat={f.get('category')} start={f.get('startTimeEt') or f.get('startTime')}"
+            f"cat={f.get('category')} by={f.get('launchedBy')} start={f.get('startTimeEt') or f.get('startTime')}"
             f" end={f.get('endTimeEt') or f.get('endTime')}"
         )
         msg = f.get("runFailureMessage")

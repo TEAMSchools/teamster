@@ -20,7 +20,7 @@ select
     || cc.sections_section_number
     || ' - '
     || p.family_name_1 as class_name,
-from {{ ref("base_powerschool__course_enrollments") }} as cc
+from {{ ref("int_students__course_enrollments") }} as cc
 inner join
     {{ ref("int_extracts__student_enrollments") }} as s
     on cc.students_student_number = s.student_number

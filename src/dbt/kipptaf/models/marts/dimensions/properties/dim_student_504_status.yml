@@ -117,7 +117,7 @@ unit_tests:
           union all select 2003, 'kippnewark', date '2026-10-01', date '2027-10-01', true
           union all select 2004, 'kippnewark', date '2025-01-10', date '2027-01-09', true
           union all select 2004, 'kippnewark', date '2025-06-01', date '2026-06-01', false
-      - input: ref('int_students__student_enrollment_union')
+      - input: ref('int_students__student_enrollments')
         format: sql
         rows: |
           select
@@ -125,12 +125,12 @@ unit_tests:
             'kippnewark' as _dbt_source_project,
             2025 as academic_year,
             date '2025-09-01' as entrydate,
-            date '2026-06-30' as exitdate
-          union all select 2001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-30'
+            date '2026-06-29' as last_enrolled_date
+          union all select 2001, 'kippnewark', 2026, date '2026-09-01', date '2027-06-29'
           union all select 2001, 'kippnewark', 2027, cast(null as date), cast(null as date)
-          union all select 2002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-30'
+          union all select 2002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-29'
           union all select 2003, 'kippnewark', 2026, date '2026-09-01', cast(null as date)
-          union all select 2004, 'kippnewark', 2025, date '2025-09-01', date '2026-06-30'
+          union all select 2004, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29'
     expect:
       format: sql
       rows: |

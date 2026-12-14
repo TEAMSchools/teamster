@@ -27,6 +27,11 @@ Read the relevant subdirectory CLAUDE.md before any work there (reading,
 explaining, reviewing, or modifying). Project-wide conventions live here; domain
 specifics live there.
 
+Judging a proposed mart or domain `int_` in an issue, spec, or PR body opens no
+model file, so the path-scoped dbt rules never load. Read
+`.claude/rules/dbt-architecture.md` and `.claude/rules/dbt-marts.md` with the
+Read tool before giving a verdict.
+
 ## Before you start
 
 - Before writing a spec or plan: stop and ask the user whether to open a GitHub
@@ -224,8 +229,9 @@ and before posting query rows to git, GitHub, or agent output. Short form:
 names, contact, `student_number` and other school-facing ids, birth data, free
 text about a person, and student-level grades, attendance, or status flags are
 PII; database surrogate keys (`studentid`, `dcid`) and aggregates without small
-cells are not. Surrogate keys go untagged but are still redacted on outbound
-surfaces.
+cells are not. Surrogate keys go untagged, except on a mart Cube reads, where a
+student or staff key is `true` and a reference key `false`; all are still
+redacted on outbound surfaces.
 
 ## Superpowers skill overrides
 

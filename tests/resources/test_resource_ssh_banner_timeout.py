@@ -35,6 +35,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from dagster import SkipReason, asset, build_sensor_context
+from dagster_ssh import SSHResource as DagsterSSHResource
 from paramiko import RSAKey, SSHClient, Transport
 from paramiko.ssh_exception import (
     AuthenticationException,
@@ -135,6 +136,16 @@ def _connect_without_backoff(resource: SSHResource) -> SSHClient:
     """
     retry_with = SSHResource.get_connection.retry_with  # type: ignore[attr-defined]
     return retry_with(wait=wait_none())(resource)
+
+
+def test_unknown_host_keys_accepted_by_default():
+    """dagster-ssh rejects unknown hosts by default, and no known_hosts ships in
+    the image, so dropping our override fails every SFTP connect.
+    """
+    # TODO(#6712): remove once known_hosts ships
+    assert SSHResource(remote_host="127.0.0.1").no_host_key_check is True
+    # a renamed upstream field would leave our override read by nothing
+    assert "no_host_key_check" in DagsterSSHResource.model_fields
 
 
 def test_default_timeout_outlasts_paramiko_negotiation():
@@ -465,7 +476,7 @@ def _evaluate_edplan_sensor(monkeypatch, exception: BaseException):
     def _edplan_probe() -> None: ...
 
     sensor_def = build_edplan_sftp_sensor(
-        asset=_edplan_probe,
+        assets=[_edplan_probe],
         code_location="test",
         execution_timezone=ZoneInfo("America/New_York"),
     )

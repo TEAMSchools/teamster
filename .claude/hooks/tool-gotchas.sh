@@ -53,6 +53,7 @@ case "${key}" in
 *) ;;
 esac
 
+cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 context_file=".claude/context/${key}.md"
 if [[ ! -r ${context_file} ]]; then
 	exit 0

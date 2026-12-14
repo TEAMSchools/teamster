@@ -142,6 +142,33 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: street
+        data_type: string
+        description:
+          Student street address. Comes from the Finalsite address of record
+          when that address is complete (street, city, state, and ZIP), with the
+          unit line appended after a comma. Otherwise it is PowerSchool's
+          current value sent back, because a blank AutoComm cell clears the
+          field.
+        config:
+          meta:
+            contains_pii: true
+      - name: city
+        data_type: string
+        description:
+          Student city, from the same source as street — Finalsite when its
+          address is complete, otherwise PowerSchool's current value.
+        config:
+          meta:
+            contains_pii: true
+      - name: zip
+        data_type: string
+        description:
+          Student ZIP code, from the same source as street — Finalsite when its
+          address is complete, otherwise PowerSchool's current value.
+        config:
+          meta:
+            contains_pii: true
       - name: track
         data_type: string
         description: Track letter A through E, derived from grade level.

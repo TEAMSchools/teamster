@@ -19,6 +19,7 @@ tests/**/test_zz_*.py
 target/
 dbt_modules/
 dbt_packages/
+dbt_internal_packages/
 logs/
 .user.yml
 package-lock.concurrent-update-lock

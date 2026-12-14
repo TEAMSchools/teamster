@@ -1,8 +1,11 @@
-"""Load and validate the per-view Cube validation files.
+"""Load and validate the Cube validation files.
 
-Each file at `src/cube/validation/<view>.yml` records the dashboard-to-Cube
-comparisons for one Cube view and the decisions made about differences. Cube
-loads only `src/cube/model/`, so these files never reach the semantic layer.
+Each file at `src/cube/validation/<key>.yml` records the dashboard-to-Cube
+comparisons for one Cube view and the decisions made about differences. The
+file's name is its key, and the key names everything kept for the file (its
+run cache, explanations and review files); the file's `view:` says only which
+Cube view to query. Cube loads only `src/cube/model/`, so these files never
+reach the semantic layer.
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ import os
 import re
 import tempfile
 import textwrap
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -20,8 +24,8 @@ from typing import Any, NoReturn
 import yaml
 
 CALLS = ("deliberate", "fix_dashboard", "fix_cube", "fix_source", "domain_owner")
-# A domain-owner decision's task is the review issue, which `ask-owner` drafts
-# from the decisions, so its task is filled in after the issue posts. A
+# A domain-owner decision's task is its approval subtask in Asana, which
+# `ask-owner` drafts per question, so it is filled in once the subtask exists. A
 # `fix_source` task is the issue opened for the source data's owner.
 CALLS_NEEDING_TASK = ("fix_dashboard", "fix_cube", "fix_source")
 # The `tasks:` block names a domain's Cube-fix issue and dashboard-fix task,
@@ -35,7 +39,7 @@ CAUSE_SIDES = ("dashboard", "cube")
 _ID_RUN = re.compile(r"\d+(?:[-.,/:]\d+)*")
 _YEAR_OR_DATE = re.compile(r"\d{4}-(?:\d{2}|\d{4})|\d{4}-\d{2}-\d{2}")
 # Digits split by spaces, dashes, commas or dots, for scrubbing free text
-# (`report.safe_reason`, `answers.NOTE_REFUSALS`).
+# (`report.safe_reason`, `config.NOTE_REFUSALS`).
 SEPARATED_DIGITS = re.compile(r"\d[\d\-\s,.]{3,}\d")
 
 
@@ -56,12 +60,58 @@ def mask_digits(text: str) -> str:
     return _ID_RUN.sub(masked, text)
 
 
+# Dates and school years (`2023-24`, `2023-2024`) are removed before the
+# checks, so an owner may cite them.
+_CITED_DATES = (
+    re.compile(r"\d{4}-\d{2}-\d{2}"),
+    re.compile(r"\b\d{4}-\d{4}\b"),
+    re.compile(r"\b\d{4}-\d{2}\b"),
+)
+# What a note cannot carry into a committed reason, as (what, pattern, the
+# fewest digits a match must hold). An ID or phone number refuses; a rate,
+# a grade list or a count of a few digits does not. A person's name cannot be
+# told from other words by code; both skills check for names before anything
+# is posted or written.
+NOTE_REFUSALS = (
+    ("an email address", re.compile(r"\S+@\S+\.\w+"), 0),
+    ("a run of 5 or more digits", re.compile(r"\d{5,}"), 0),
+    ("a number of 7 or more digits", SEPARATED_DIGITS, 7),
+    ("5 or more digits joined by spaces or dashes", re.compile(r"\d[\d\s-]*\d"), 5),
+)
+
+
+def note_refusal(note: str) -> str | None:
+    """Name what `note` carries that `NOTE_REFUSALS` keeps out, else None."""
+    text = note
+    for cited in _CITED_DATES:
+        text = cited.sub("", text)
+    for what, pattern, fewest in NOTE_REFUSALS:
+        for match in pattern.finditer(text):
+            if sum(ch.isdigit() for ch in match[0]) >= fewest:
+                return what
+    return None
+
+
 TASK_REF = re.compile(r"https://\S+|#\d+")
+# The approved Asana subtask that carries an owner's answer.
+APPROVAL_REF = re.compile(r"https://app\.asana\.com/\S+")
+# An approved subtask always proposes 1 of these calls, never free text.
+ANSWER_CALLS = ("deliberate", "fix_dashboard", "fix_cube", "fix_source")
+CALL_LABELS = {
+    "deliberate": "deliberate",
+    "fix_dashboard": "fix the dashboard",
+    "fix_cube": "fix Cube",
+    "fix_source": "fix the source",
+}
 # Filter operators for `scope` (Cube side) and `dashboard_filters` (dashboard
 # side). The comparisons take exactly 1 number; `set` means not null.
 SCOPE_OPERATORS = ("equals", "not_equals", "gt", "gte", "lt", "lte", "set")
 COMPARE_OPERATORS = ("gt", "gte", "lt", "lte")
-# A dashboard filter's days past the coming Sunday, in place of `values`.
+# A dashboard filter's days past the coming Sunday, in place of `values`:
+# the filter compares a date to Tableau's `TODAY() + 8 - weekday`, read at the
+# run's moment. The week shifts if Tableau Server's clock is not Eastern, so a
+# `compare` started from 8 pm to midnight ET on a Saturday can read the wrong
+# week.
 WEEK_END_KEY = "days_from_week_end"
 # How `rebuild-sheet` treats export rows that share every mapped dim: `refuse`
 # fails the rebuild check; `sum` adds them, which is right only for a field
@@ -98,10 +148,14 @@ class RowSpec:
     # Dashboard-side row filters (`dashboard_filters` entries) for the
     # reconcile's dashboard rows only, mirroring a `scope` Cube applies: the
     # sheet query and the cells keep every row, so a cell with no rows in scope
-    # still shows (blank) on both.
+    # still shows (blank) on both. Without it, every dashboard row of the status
+    # Cube's `scope` leaves out reads dashboard-only.
     dashboard_scope: list[dict[str, Any]] = field(default_factory=list)
     # `{rule, by}`: one dashboard row per grain key before the reconcile, for a
-    # dashboard that stores 1 row per key per day. Empty keeps every row.
+    # dashboard that stores 1 row per key per day. Empty keeps every row. Rows
+    # tied on the latest `by` all stay, and show as duplicates. With
+    # `dashboard_filters`, a row every filter keeps outranks one a filter
+    # drops, then the latest `by` wins.
     reduce: dict[str, str] = field(default_factory=dict)
 
 
@@ -138,10 +192,46 @@ class RebuildCheck:
 
 
 @dataclass(frozen=True)
+class Off:
+    """Why a comparison with `confirmed: false` stays off.
+
+    `task` empty: off on purpose, nothing owed. `task` set: the comparison waits
+    on that fix.
+    """
+
+    reason: str
+    task: str = ""
+
+
+# How an off comparison reads in the result, in `compare`'s skip line and in the
+# owner-review comment's Notes. One place, so the three cannot drift.
+OFF_PURPOSE_HEADING = "Off on purpose:"
+OFF_WAITING_HEADING = "Off, waiting on a fix:"
+OFF_UNRECORDED_HEADING = "Off, no reason recorded (add `why_off:` to the comparison):"
+SKIP_PURPOSE = "Skipping comparison {id!r}: off on purpose ({reason})."
+SKIP_WAITING = "Skipping comparison {id!r}: off, waiting on {task} ({reason})."
+SKIP_UNRECORDED = (
+    "Skipping comparison {id!r}: off, no reason recorded; add "
+    "why_off: {{reason: ...}} to it, with a task if it waits on a fix."
+)
+NOTE_PURPOSE = "`{id}` in `{view}`{file}: not compared: off on purpose: {reason}"
+NOTE_WAITING = "`{id}` in `{view}`{file}: not compared: waiting on {task}: {reason}"
+
+
+@dataclass(frozen=True)
 class Comparison:
+    """One dashboard sheet compared with one Cube measure.
+
+    A comparison that runs needs `workbook`, `sheet`, `dashboard_view`,
+    exactly one of `sheet_query` or `sheet_query_sql`, `decimals`, `dims`,
+    `filters`, `defaults`, `cuts` and `rows` (its grain and values).
+    """
+
     id: str
     measure: str
     confirmed: bool = False
+    # Words for the analyst and the notes; no result depends on them.
+    off: Off | None = None
     workbook: str | None = None
     sheet: str | None = None
     dashboard_view: str | None = None
@@ -156,14 +246,18 @@ class Comparison:
     rows: RowSpec | None = None
     rebuild_check: RebuildCheck | None = None
     # The sheet field to compare, by its exported caption: a column header, or
-    # a `Measure Names` value in a long export.
+    # a `Measure Names` value in a long export. Required when the export has
+    # more than one value column; `rebuild.long_to_wide` refuses without it and
+    # lists them.
     sheet_field: str | None = None
     split_rows: str = "refuse"
     # Row filters on the dashboard side only, for a sheet filter Cube has no
-    # member for; each is `{dashboard: <column>, operator, values}`.
+    # member for; each is `{dashboard: <column>, operator, values}`. The result
+    # names each one, because the rows it drops would otherwise read as
+    # Cube-only.
     dashboard_filters: list[dict[str, Any]] = field(default_factory=list)
     # What each side counts, in a sentence or code list, for a domain owner to
-    # compare in the review issue: `{dashboard: ..., cube: ...}`.
+    # compare in the owner-review comment: `{dashboard: ..., cube: ...}`.
     definitions: dict[str, str] = field(default_factory=dict)
     # Workbook parameters set on the rebuild copy, `{caption: member}`, for a
     # field the sheet shows only behind a parameter value.
@@ -183,15 +277,41 @@ class Comparison:
     unpublished: bool = False
 
 
+def off_comparisons(comparisons: Iterable[Comparison]) -> dict[str, dict[str, str]]:
+    """Each comparison with `confirmed: false` as `{reason, task}`.
+
+    Both are empty for one that records no `why_off:`.
+    """
+    return {
+        c.id: {"reason": c.off.reason, "task": c.off.task}
+        if c.off
+        else {"reason": "", "task": ""}
+        for c in comparisons
+        if not c.confirmed
+    }
+
+
+def skip_line(comparison: Comparison) -> str:
+    """What `compare` prints for a comparison it skips for being off."""
+    off = comparison.off
+    if off is None:
+        return SKIP_UNRECORDED.format(id=comparison.id)
+    if off.task:
+        return SKIP_WAITING.format(id=comparison.id, task=off.task, reason=off.reason)
+    return SKIP_PURPOSE.format(id=comparison.id, reason=off.reason)
+
+
 def fingerprint_data(comparison: Comparison) -> dict:
     """What a comparison's entry and checkpoint fingerprints hash.
 
-    Its `definitions` are left out: words for the owner change no result.
-    `unpublished` when False and `rebuild_check.published` when None are left
-    out too, so a file written before those keys keeps the fingerprints, and
-    every saved result, it already has.
+    Its `definitions` and `off` are left out: words for the owner and the
+    analyst change no result. `unpublished` when False and
+    `rebuild_check.published` when None are left out too, so a file written
+    before those keys keeps the fingerprints, and every saved result, it
+    already has.
     """
     data = asdict(replace(comparison, definitions={}))
+    del data["off"]
     if not comparison.unpublished:
         del data["unpublished"]
     if data["rebuild_check"] is not None and data["rebuild_check"]["published"] is None:
@@ -220,25 +340,42 @@ def explanation_key(comparison: Comparison) -> str | None:
     )
 
 
-# A formula decision's `fingerprints` key: how many cells the formula check
-# had filed in the diff when it was decided (`CellDiff.matched_only`), as
-# text; absent reads as 0. A decision without `FORMULA_CELLS` is sent to
-# re-confirm when more are filed since.
+# A formula decision's `fingerprints` key: the kinds of difference it covered,
+# `KIND_NAMES` sorted and joined by `,` (`decisions.kind_counts`). A decision
+# with it holds while both formulas and the comparison's `definitions:` are
+# unchanged and the run shows no kind outside the list; one without it is an
+# old-rule decision, which holds while the SQL fingerprints do.
+FORMULA_KINDS = "kinds"
+# The kinds of formula difference: every row of the cell matched, or the formula
+# check filed a cell that holds unmatched rows too.
+KIND_NAMES = ("all_rows_matched", "not_all_rows_matched")
+# An old-rule formula decision's `fingerprints` key: how many cells the formula
+# check had filed when it was decided, as text; absent reads as 0. It sets the
+# kinds the decision covers (both when above 0) and is never compared.
 MATCHED_ONLY = "matched_only"
-# A formula decision's `fingerprints` key: which cells the diff held when it
-# was decided, as `decisions.formula_cells_hash`, a digest of their refs
-# salted with the decision's SQL fingerprints; it carries no cell value. A
-# changed set of cells sends the decision to re-confirm.
+# An old-rule formula decision's `fingerprints` key: a digest of the cells it
+# held, as a sha256 hex digest. It is loaded and never compared.
 FORMULA_CELLS = "formula_cells"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
 class Decision:
+    """A recorded call on a difference.
+
+    Keys: `id` (unique), `comparison`, `group`, `call`, `reason`, `task`
+    (required for a `fix_` call, `CALLS_NEEDING_TASK`) and `fingerprints`
+    `{cube, dashboard}` taken from that comparison's run. The decision covers
+    its group only while both fingerprints hold, so they are never copied from
+    another run.
+    """
+
     id: str
     comparison: str
     call: str
     reason: str
+    # `{column, values}`: `column` is the Cube member name, and `values` are
+    # compared as text, so they are quoted exactly as the data holds them.
     group: dict[str, Any] = field(default_factory=dict)
     task: str = ""
     fingerprints: dict[str, str] = field(default_factory=dict)
@@ -252,19 +389,26 @@ class Decision:
     # is read from the latest sort, never stored here;
     # `fingerprints.explanation` is the explanation file's.
     cause: dict[str, Any] = field(default_factory=dict)
-    # Covers the comparison's formula difference, in place of `group`: its
-    # differing cells that hold no unmatched row and the cells the formula
-    # check filed, while they are the cells `fingerprints.formula_cells`
-    # recorded (without it, any cell of the first kind and the second up to
-    # `fingerprints.matched_only`).
+    # Covers the comparison's formula difference, in place of `group`, while
+    # the kinds of difference the run shows are among `fingerprints.kinds` and
+    # the measure's and the sheet's formulas and `definitions:` are as recorded.
     formula: bool = False
-    # The call the owner answered a cause decision with; set by
-    # `record-answers`, so `ask-owner` asks it no more.
+    # Who made the call the decision holds now: the owner, when set. Written by
+    # `record-answers` and a relaying `decide` entry; `ask-owner` asks it no
+    # more. No rule reads it to decide whether a decision holds.
     answer: str = ""
     # Covers every row group of its comparison no `group` decision closes,
     # explained or not, in place of `group`; never cells. Only `deliberate`,
     # and only `decide` writes it.
     all_groups: bool = False
+
+
+@dataclass(frozen=True)
+class NotCompared:
+    """A published sheet the file's owner chose not to compare, and why."""
+
+    sheet: str
+    why: str
 
 
 @dataclass(frozen=True)
@@ -278,6 +422,18 @@ class ViewConfig:
     # Facts other than `fact` that the view's members read. Cube reads them at
     # the build end like `fact`; `compare` refuses one that changed during the build.
     also_facts: list[str] = field(default_factory=list)
+    # Names this file's saved state. Several files can share one `view`, so the
+    # file name, not the view, tells them apart; defaults to `view`.
+    key: str = ""
+    # The gid of the dashboard's task in the Asana project "Data Marts +
+    # Semantic Layer", copied into the file's verdicts for `asana_sync.py`.
+    asana_dashboard: str | None = None
+    # Published sheets that no comparison covers, each with the reason.
+    not_compared: list[NotCompared] = field(default_factory=list)
+
+    def __post_init__(self):
+        if not self.key:
+            object.__setattr__(self, "key", self.view)
 
 
 class _Reader:
@@ -325,12 +481,22 @@ def _identifier(reader: _Reader, key: str, *, required=False) -> str | None:
     return value
 
 
-def with_fact_dataset(cfg: ViewConfig, dataset: str) -> ViewConfig:
+def with_fact_dataset(
+    cfg: ViewConfig, dataset: str, keep: Iterable[str] = ()
+) -> ViewConfig:
     """Point `cfg.fact` and each of `cfg.also_facts` at `dataset`, keeping its table.
+
+    Args:
+        cfg: The view's config.
+        dataset: `kipptaf_marts`, or a dev build's `zz_<user>_kipptaf_marts`.
+        keep: Table names of `also_facts` to leave in the file's dataset: a
+            dev build of 1 fact that Cube joins to another fact read in
+            production.
 
     Raises:
         ConfigError: `dataset` is neither `kipptaf_marts` nor a dev build's
             `zz_<user>_kipptaf_marts`. It reaches SQL, so nothing else passes.
+            Or a name in `keep` is not the table of an `also_facts` entry.
     """
     if not _FACT_DATASET.fullmatch(dataset):
         raise ConfigError(
@@ -339,10 +505,22 @@ def with_fact_dataset(cfg: ViewConfig, dataset: str) -> ViewConfig:
             f"got {dataset!r}"
         )
 
+    keep = set(keep)
+    tables = [f.split(".", 1)[1] for f in cfg.also_facts]
+    for name in sorted(keep):
+        if name not in tables:
+            raise ConfigError(
+                f"{name} is not one of also_facts ({', '.join(tables) or 'none'}); "
+                "--keep-also-fact takes the table name of one"
+            )
+
     return replace(
         cfg,
         fact=f"{dataset}.{cfg.fact.split('.', 1)[1]}",
-        also_facts=[f"{dataset}.{f.split('.', 1)[1]}" for f in cfg.also_facts],
+        also_facts=[
+            f if t in keep else f"{dataset}.{t}"
+            for f, t in zip(cfg.also_facts, tables, strict=True)
+        ],
     )
 
 
@@ -480,10 +658,16 @@ def _comparison(reader: _Reader) -> Comparison:
             "split_rows", f"must be one of {', '.join(SPLIT_ROWS)}; got {split_rows!r}"
         )
 
+    confirmed = reader.get("confirmed", bool, default=False)
+    off = _off(reader)
+    if off is not None and confirmed:
+        reader.fail("why_off", "is only for a comparison with confirmed: false")
+
     return Comparison(
         id=reader.get("id", str, required=True),
         measure=_identifier(reader, "measure", required=True),
-        confirmed=reader.get("confirmed", bool, default=False),
+        confirmed=confirmed,
+        off=off,
         workbook=reader.get("workbook", str),
         sheet=reader.get("sheet", str),
         dashboard_view=_table_ref(reader, "dashboard_view"),
@@ -511,6 +695,43 @@ def _comparison(reader: _Reader) -> Comparison:
         dashboard_columns=_dashboard_columns(reader),
         unpublished=reader.get("unpublished", bool, default=False),
     )
+
+
+def _task_ref(reader: _Reader) -> str:
+    """The `task` key: empty, or the link or issue the owner-review comment may post.
+
+    The owner-review comment posts it to GitHub as written, so it may only be a link,
+    never free text that could name a person.
+    """
+    task = reader.get("task", str, default="")
+    if task and not TASK_REF.fullmatch(task):
+        reader.fail("task", f"must be an https:// link or #<issue>; got {task!r}")
+    return task
+
+
+def _off(reader: _Reader) -> Off | None:
+    """The `why_off:` mapping of a comparison: `reason`, and `task` if it waits on a fix."""
+    # YAML 1.1 reads a bare `off` key (and `no`, `false`) as the boolean False,
+    # so that key is never the one a file writes.
+    if False in reader.data or "off" in reader.data:
+        reader.fail(
+            "off",
+            "write why_off:, not off: (YAML reads a bare off, no or false key as false)",
+        )
+    raw = reader.data.get("why_off")
+    if raw is None:
+        return None
+    off = reader.child("why_off", raw)
+    for key in off.data:
+        if key not in ("reason", "task"):
+            off.fail(str(key), "must be reason or task")
+    reason = off.get("reason", str, required=True)
+    if not reason.strip():
+        off.fail("reason", "is required")
+    # The reason reaches GitHub through the owner-review comment's Notes.
+    if what := note_refusal(reason):
+        off.fail("reason", f"has {what}; reword it")
+    return Off(reason=reason.strip(), task=_task_ref(off))
 
 
 def _dashboard_columns(reader: _Reader) -> dict[str, str]:
@@ -695,13 +916,9 @@ def _decision(
     call = reader.get("call", str, required=True)
     if call not in CALLS:
         reader.fail("call", f"must be one of {', '.join(CALLS)}; got {call!r}")
-    task = reader.get("task", str, default="")
+    task = _task_ref(reader)
     if call in CALLS_NEEDING_TASK and not task.strip():
         reader.fail("task", f"is required when call is {call}")
-    # The review issue posts `task` to GitHub as written, so it may only be a
-    # link, never free text that could name a person.
-    if task and not TASK_REF.fullmatch(task):
-        reader.fail("task", f"must be an https:// link or #<issue>; got {task!r}")
     if "cells" in reader.data:
         reader.fail(
             "cells",
@@ -756,6 +973,18 @@ def _decision(
             reader.child("fingerprints", fingerprints).fail(
                 MATCHED_ONLY, "must be a whole number; `decide` writes it"
             )
+    if FORMULA_KINDS in fingerprints:
+        child = reader.child("fingerprints", fingerprints)
+        if not formula:
+            child.fail(FORMULA_KINDS, "belongs to a formula decision")
+        kinds = str(fingerprints[FORMULA_KINDS])
+        parts = kinds.split(",")
+        if kinds != ",".join(sorted(set(parts))) or not set(parts) <= set(KIND_NAMES):
+            child.fail(
+                FORMULA_KINDS,
+                f"must be {' and/or '.join(KIND_NAMES)}, sorted and comma-joined; "
+                "`decide` writes it",
+            )
     if FORMULA_CELLS in fingerprints:
         if not formula:
             reader.child("fingerprints", fingerprints).fail(
@@ -766,8 +995,8 @@ def _decision(
                 FORMULA_CELLS, "must be a sha256 hex digest; `decide` writes it"
             )
     answer = reader.get("answer", str, default="")
-    if answer and not cause:
-        reader.fail("answer", "belongs to a cause decision")
+    if answer and not (cause or formula):
+        reader.fail("answer", "belongs to a cause or formula decision")
     if answer and answer not in CALLS:
         reader.fail("answer", f"must be one of {', '.join(CALLS)}; got {answer!r}")
     return Decision(
@@ -840,11 +1069,49 @@ def _tasks(root: _Reader) -> dict[str, str]:
     return tasks
 
 
+def _not_compared(root: _Reader) -> list[NotCompared]:
+    """The `not_compared:` list: each item a `sheet` and a `why`, both text."""
+    items = []
+    for item in _list_of(root, "not_compared"):
+        for key in item.data:
+            if key not in ("sheet", "why"):
+                item.fail(
+                    str(key), "unknown key; `not_compared` takes only sheet and why"
+                )
+        values = {}
+        for key in ("sheet", "why"):
+            value = item.get(key, str, required=True)
+            if not value.strip():
+                item.fail(key, "must not be empty")
+            values[key] = value
+        items.append(NotCompared(**values))
+    return items
+
+
+def _asana_gid(root: _Reader, key: str) -> str | None:
+    """An Asana task gid.
+
+    The check is that the value is all digits, not a length (Asana's gids are
+    long); YAML reads an unquoted one as an int.
+    """
+    value = root.data.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not (
+        isinstance(value, (str, int)) and str(value).isdigit()
+    ):
+        root.fail(key, f"must be an Asana task gid, all digits; got {value!r}")
+    return str(value)
+
+
 def load_view_config(path: Path) -> ViewConfig:
     """Read and validate one validation file.
 
+    A file named for its Cube view still loads: the file's name is its key and
+    `view:` names the view, so the two need not match.
+
     Args:
-        path: A `src/cube/validation/<view>.yml` file.
+        path: A `src/cube/validation/<key>.yml` file.
 
     Returns:
         The parsed config.
@@ -909,6 +1176,9 @@ def load_view_config(path: Path) -> ViewConfig:
         ],
         tasks=_tasks(root),
         also_facts=_table_refs(root, "also_facts"),
+        key=path.stem,
+        asana_dashboard=_asana_gid(root, "asana_dashboard"),
+        not_compared=_not_compared(root),
     )
 
 
@@ -1037,7 +1307,7 @@ def _editable_comparison(
         return found
     try:
         comparisons = (yaml.safe_load("\n".join(lines)) or {}).get("comparisons")
-    except (yaml.YAMLError, AttributeError):
+    except yaml.YAMLError, AttributeError:
         comparisons = None
     if isinstance(comparisons, list) and any(
         isinstance(c, dict) and c.get("id") == comparison_id for c in comparisons
@@ -1212,8 +1482,11 @@ def _holds(d: Decision, asked: dict[str, Any]) -> bool:
     )
 
 
-def write_decision(path: Path, decision: dict[str, Any]) -> None:
+def write_decision(path: Path, decision: dict[str, Any], *, replaces: str = "") -> None:
     """Replace the `decisions:` item with `decision`'s id, or append it.
+
+    With `replaces`, the item with that id is replaced instead, by `decision`
+    under its own, different id.
 
     The edit is line-based like `write_rebuild_check`, so comments and layout outside
     that item survive. The item is written in block style, so the next line
@@ -1224,13 +1497,14 @@ def write_decision(path: Path, decision: dict[str, Any]) -> None:
     Args:
         path: The validation file.
         decision: The whole decision, `id` first, as the file holds it.
+        replaces: The id of the item `decision` takes the place of.
 
     Raises:
         ConfigError: The file does not load afterwards, or does not hold the
             values asked for (the original text is restored either way);
-            `decisions:` is not a block list (see `_decisions_block`); or a
+            `decisions:` is not a block list (see `_decisions_block`); a
             decision with that id loads but no list item carries it, so a
-            line edit cannot find it.
+            line edit cannot find it; or no list item carries `replaces`.
     """
     path = Path(path)
     decision_id = decision.get("id")
@@ -1251,7 +1525,11 @@ def write_decision(path: Path, decision: dict[str, Any]) -> None:
     block = yaml.safe_dump([decision], default_flow_style=False, sort_keys=False)
     new = [" " * indent + line for line in block.splitlines()]
 
-    found = _list_item(lines, head, end, decision_id)
+    found = _list_item(lines, head, end, replaces or decision_id)
+    if found is None and replaces:
+        raise ConfigError(
+            f"{path}: decisions: no list item carries {replaces!r} to replace"
+        )
     if found is None:
         if any(d.id == decision_id for d in load_view_config(path).decisions):
             raise ConfigError(

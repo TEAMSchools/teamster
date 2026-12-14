@@ -17,20 +17,19 @@ models/
     base/        # base models (light renaming, no logic)
     staging/
       dlt/       # models sourced from dlt (Oracle over SSH tunnel → BigQuery); ENABLED by default — the live SIS path
-      odbc/      # models sourced from live Oracle ODBC connection (ARCHIVED - disabled by default)
-      sftp/      # models sourced from SFTP file extracts (disabled by default; unused)
     intermediate/
 ```
 
-All staging models have `contract: enforced: true`. The `dlt` variant is enabled
-by default (every consuming district ingests PowerSchool via dlt); `odbc` and
-`sftp` default off. A district only overrides these flags to disable specific
-`dlt` tables it does not populate (e.g. `kipppaterson`).
+All staging models have `contract: enforced: true` and come from dlt, which
+every consuming district uses. A district only disables specific `dlt` tables it
+does not populate (e.g. `kipppaterson`). The retired ODBC and SFTP staging
+models live in the `TEAMSchools/powerschool-odbc` and
+`TEAMSchools/powerschool-sftp` repos.
 
 ## dlt staging variant (#3807)
 
-A dlt model = its archived **odbc** sibling minus the struct-unwrap: dlt lands
-raw Oracle scalars, so drop the
+A dlt model = its archived **odbc** sibling (`TEAMSchools/powerschool-odbc`)
+minus the struct-unwrap: dlt lands raw Oracle scalars, so drop the
 `.int_value`/`.double_value`/`coalesce(... .bytes_decimal_value ...)` accessors,
 the `_file_name`-snapshot `dbt_utils.deduplicate` (native table, no file dupes)
 — but KEEP a business-grain dedup the odbc model already had (e.g.
@@ -56,20 +55,6 @@ prod). The migration PR's dbt Cloud CI stays **red until the dlt landing tables
 exist** — trigger a branch-deployment load of the `@dlt_assets` first (they
 write the non-branch-isolated prod dataset), then CI can build the staging
 models.
-
-## ODBC source schema drift (recurring on `s_nj_stu_x`)
-
-The odbc Avro schema is inferred from the Oracle cursor type
-(`libraries/powerschool/sis/odbc/schema.py` `ORACLE_AVRO_SCHEMA_TYPES`): NUMBER
-→ `STRUCT<int_value, double_value, bytes_decimal_value>`, VARCHAR/CHAR → STRING.
-Two drift modes both surface as failed `stg_powerschool__*` builds: (1)
-PowerSchool retypes a column NUMBER→VARCHAR → the `.int_value` unwrap fails
-"Cannot access field int_value on a value with type STRING" — fix by casting
-(`cast(col as int)`, matching the sftp/dlt variants); (2) PowerSchool adds a new
-column → `select *` passes it through and the enforced contract fails "missing
-in contract" — fix by declaring it in `properties.yml`. Diff the full source
-column set (`INFORMATION_SCHEMA.COLUMNS`) against the contract to catch ALL new
-columns at once — dbt reports only the first.
 
 ## GPA Gotchas
 

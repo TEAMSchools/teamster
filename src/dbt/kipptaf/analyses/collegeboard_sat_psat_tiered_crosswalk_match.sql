@@ -96,7 +96,7 @@ with
                 ),
                 ' '
             ) as last_name_tok,
-        from {{ ref("base_powerschool__student_enrollments") }}
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     gaps_norm as (

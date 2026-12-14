@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.14"
 # dependencies = [
-#   "mcp>=2.0",
+#   "mcp>=2.3",
 #   "httpx>=0.27",
 #   "pyjwt>=2.8",
 # ]
@@ -16,9 +16,7 @@ resolves it to the caller's access from `dim_staff_cube_access`.
 Email resolution (in order):
   1. CUBE_USER_EMAIL env var (override, bypasses cache).
   2. ~/.config/teamster/cube-user-email cache file.
-  3. ctx.elicit() prompt — answer is cached for future sessions.
-  4. If elicit isn't supported by the client, raise an error directing the
-     engineer to set CUBE_USER_EMAIL or write the cache file directly.
+  3. Otherwise raise an error directing the engineer to set one of them.
 
 Tools:
   meta            - return the Cube data model catalog (cached 1 hour per email)
@@ -35,6 +33,7 @@ import contextlib
 import functools
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -57,8 +56,7 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ClientCapabilities, ElicitationCapability
-from pydantic import BaseModel, Field
+from mcp.types import ToolAnnotations
 
 CUBE_REST_URL = os.environ["CUBE_REST_URL"].rstrip("/")
 CUBE_API_SECRET = os.environ["CUBE_API_SECRET"]
@@ -77,20 +75,14 @@ DEFAULT_QUERY_TIMEZONE = "UTC"
 
 # Deploy sets SERVER_SHA to the commit; stdio dev runs log "local".
 SERVER_SHA = os.environ.get("SERVER_SHA", "").strip() or "local"
+logger = logging.getLogger(__name__)
 
 TRANSPORT_STDIO = "stdio"
 TRANSPORT_HTTP = "http"
 VALID_TRANSPORTS = frozenset({TRANSPORT_STDIO, TRANSPORT_HTTP})
 
 
-class UserEmailPrompt(BaseModel):
-    email: str = Field(
-        description=(
-            "Your Google Workspace email "
-            "(e.g. firstlast@apps.teamschools.org). Used as the JWT security "
-            "context; Cube resolves your access from it."
-        )
-    )
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
 class CubeTimeoutError(ToolError):
@@ -99,12 +91,7 @@ class CubeTimeoutError(ToolError):
 
 
 class MissingUserEmailError(ToolError):
-    """Raised when no email is available and the client can't be prompted."""
-
-
-def _write_user_email(email: str) -> None:
-    USER_EMAIL_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    USER_EMAIL_CACHE.write_text(email + "\n", encoding="utf-8")
+    """Raised when no email is available."""
 
 
 def _get_oauth_email() -> str:
@@ -117,7 +104,7 @@ def _get_oauth_email() -> str:
     )
 
 
-async def _get_local_email(ctx: Context) -> str:
+def _get_local_email() -> str:
     env_override = os.environ.get("CUBE_USER_EMAIL", "").strip()
     if env_override:
         return env_override
@@ -125,38 +112,17 @@ async def _get_local_email(ctx: Context) -> str:
         cached = USER_EMAIL_CACHE.read_text(encoding="utf-8").strip()
         if cached:
             return cached
-    supports_elicit = ctx.session.check_client_capability(
-        ClientCapabilities(elicitation=ElicitationCapability())
+    raise MissingUserEmailError(
+        "cube MCP has no user email configured. Set the CUBE_USER_EMAIL "
+        "environment variable before launching the server, or write the email "
+        f"to {USER_EMAIL_CACHE} (one line)."
     )
-    if not supports_elicit:
-        raise MissingUserEmailError(
-            "cube MCP has no user email configured and this client does not "
-            "support elicitation. Set the CUBE_USER_EMAIL environment "
-            "variable before launching the server, or write the email to "
-            f"{USER_EMAIL_CACHE} (one line, no trailing newline)."
-        )
-    result = await ctx.elicit(
-        message=(
-            "cube MCP needs your Google Workspace email to set the JWT "
-            f"security context. Will be cached at {USER_EMAIL_CACHE} for "
-            "future sessions."
-        ),
-        schema=UserEmailPrompt,
-    )
-    if result.action != "accept" or not result.data:
-        raise MissingUserEmailError(
-            "cube MCP: email required for security context. Set the "
-            "CUBE_USER_EMAIL environment variable or write it to the cache file."
-        )
-    email = result.data.email.strip()
-    _write_user_email(email)
-    return email
 
 
-async def _get_user_email(ctx: Context) -> str:
+def _get_user_email() -> str:
     if AUTHKIT_DOMAIN:
         return _get_oauth_email()
-    return await _get_local_email(ctx)
+    return _get_local_email()
 
 
 _TOKEN_REFRESH_BUFFER_SECONDS = 30
@@ -189,8 +155,9 @@ class CubeAccessToken(AccessToken):
 class JWKSTokenVerifier:
     """Verifies AuthKit-issued JWTs against the WorkOS AuthKit JWKS."""
 
-    def __init__(self, authkit_domain: str) -> None:
+    def __init__(self, authkit_domain: str, resource_url: str) -> None:
         self._issuer = f"https://{authkit_domain}"
+        self._resource_url = resource_url.rstrip("/")
         self._jwks_client = jwt.PyJWKClient(
             f"{self._issuer}/oauth2/jwks",
             cache_keys=True,
@@ -206,9 +173,10 @@ class JWKSTokenVerifier:
                 signing_key.key,
                 algorithms=["RS256"],
                 issuer=self._issuer,
-                # aud not included in AuthKit access tokens by default;
-                # token-to-resource binding is enforced via RFC 8707 resource
-                # indicator configured in WorkOS Connect → Configuration.
+                # `aud` reaches the SDK through `AccessToken.resource`, and
+                # validate_token_resource below decides whether it is
+                # enforced. Every app in the WorkOS environment shares this
+                # issuer and key, so `aud` is what tells our tokens apart.
                 options={"verify_aud": False},
             )
         except jwt.PyJWTError:
@@ -216,11 +184,23 @@ class JWKSTokenVerifier:
         email = claims.get("email")
         if not isinstance(email, str) or not email:
             return None
+        claimed_aud = claims.get("aud")
+        aud = claimed_aud
+        if isinstance(aud, list):
+            aud = next(
+                (a for a in aud if str(a).rstrip("/") == self._resource_url), None
+            )
+        if not isinstance(aud, str) or aud.rstrip("/") != self._resource_url:
+            # TODO(#6784): delete once validate_token_resource is True.
+            logger.warning(
+                "token aud %r is not PUBLIC_URL %s", claimed_aud, self._resource_url
+            )
         return CubeAccessToken(
             token=token,
             client_id=claims.get("sub", email),
             scopes=[],
             expires_at=claims.get("exp"),
+            resource=aud if isinstance(aud, str) else None,
             email=email,
         )
 
@@ -250,10 +230,13 @@ async def _lifespan(_server: "MCPServer[None]") -> AsyncIterator[None]:
 
 _mcpserver_kwargs: dict[str, Any] = {}
 if AUTHKIT_DOMAIN and PUBLIC_URL:
-    _mcpserver_kwargs["token_verifier"] = JWKSTokenVerifier(AUTHKIT_DOMAIN)
+    _mcpserver_kwargs["token_verifier"] = JWKSTokenVerifier(AUTHKIT_DOMAIN, PUBLIC_URL)
     _mcpserver_kwargs["auth"] = AuthSettings(
         issuer_url=f"https://{AUTHKIT_DOMAIN}",  # type: ignore[arg-type]
         resource_server_url=PUBLIC_URL,  # type: ignore[arg-type]
+        # TODO(#6784): set True once the logs show real tokens carry this
+        # server's `aud`; enforcing blind could lock every user out.
+        validate_token_resource=False,
     )
 
 mcp = MCPServer(
@@ -1043,7 +1026,7 @@ def _is_null_or_zero(value: Any) -> bool:
         return True
     try:
         return float(value) == 0
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
 
 
@@ -1146,7 +1129,7 @@ def _read_meta_cache(
         try:
             cached = json.loads(cache_path.read_text(encoding="utf-8"))
             expires_at = int(cached.get("expires_at", 0))
-        except (json.JSONDecodeError, TypeError, ValueError):
+        except json.JSONDecodeError, TypeError, ValueError:
             # Corrupt cache file — drop it so subsequent runs don't keep failing.
             cache_path.unlink(missing_ok=True)
         else:
@@ -1207,7 +1190,7 @@ async def _meta_payload(
     return payload
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def meta(
     ctx: Context,
     views: list[str] | None = None,
@@ -1225,11 +1208,10 @@ async def meta(
     is split into `staff_directory` and `staff_pii` by access tier). Once you
     know the view(s) you need, pass
     `views` to get back just their measures and dimensions — a fraction of the
-    full catalog's size, filtered client-side from the same underlying `/meta`
-    fetch (Cube's REST API doesn't take a filter param, and its separate
-    `/entities` endpoints need a differently scoped token this server doesn't
-    mint) — so it avoids exceeding a response size budget on large models
-    without any extra round trip once the full catalog is cached.
+    full catalog's size, filtered by this server from the same `/meta` fetch
+    (Cube's `/meta` takes no view filter) — so it avoids exceeding a response
+    size budget on large models without any extra round trip once the full
+    catalog is cached.
 
     Two views can cover one domain at different grains. Attendance splits this
     way: `student_attendance_enrollment_daily_view` answers day-level questions (was a student
@@ -1245,7 +1227,10 @@ async def meta(
     point-in-time on a single date, depending only on how you filter
     `dates_date_day`. It needs no anchor: the fact carries a row for every
     calendar day a student was enrolled, break days included, so any date
-    resolves for every school. `student_attendance_enrollment_periods_view.count_students` counts
+    resolves for every school. A student list (a query with no measure) on
+    `student_attendance_enrollment_daily_view` should filter `is_enrolled`, or
+    it includes students on days after they left.
+    `student_attendance_enrollment_periods_view.count_students` counts
     students served during a period, which is a different question from
     enrolled on its last day — for the latter, pin the date on
     `student_attendance_enrollment_daily_view`.
@@ -1277,7 +1262,7 @@ async def meta(
     conversation.
     """
     async with _recorded(ctx, "meta", session_id=session_id, views=views) as record:
-        record.email = await _get_user_email(ctx)
+        record.email = _get_user_email()
         payload = await _meta_payload(record.email, views, force_refresh)
         # A copy: the cached payload is shared by every caller for an hour.
         out = {**payload, "session_id": record.session_id}
@@ -1285,7 +1270,7 @@ async def meta(
     return out
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def load(
     ctx: Context,
     query: dict[str, Any],
@@ -1310,8 +1295,9 @@ async def load(
       result set per range.
     - `order`: `{member: "asc"|"desc"}` or a list of `[member, direction]`.
     - `limit`, `offset`, `total`: Cube returns 10,000 rows when `limit` is
-      omitted and rejects a `limit` above 50,000. Page with `limit` + `offset`;
-      `total: true` adds the full row count to the response.
+      omitted and caps any `limit` at 50,000 without an error. Page with
+      `limit` + `offset`; `total: true` adds the full row count to the
+      response.
     - `timezone`: see the timezone note below.
     - `ungrouped: true`: one row per underlying record, no aggregation.
     - `responseFormat`: `default` (list of objects), `compact` (column names
@@ -1319,14 +1305,20 @@ async def load(
     - `cacheMode`: `stale-if-slow` (default), `stale-while-revalidate`,
       `must-revalidate`, or `no-cache`. `no-cache` always hits the warehouse,
       which costs money; use it only when freshness matters.
-    - `joinHints`, `subqueryJoins`, `maskedMembers`: advanced; rarely needed
-      on views.
+    - `joinHints`, `subqueryJoins`: advanced; rarely needed on views.
 
     The response carries `data`, the normalized `query`, `annotation`, and
-    `usedPreAggregations` (which rollups served the query; empty means the
-    warehouse ran it). A `compareDateRange` query instead returns
-    `{queryType, results: [...], pivotQuery}`, with one such object per range
-    in `results`.
+    `usedPreAggregations`: an object keyed by the rollups that served the
+    query, absent when the warehouse ran it. A `compareDateRange` query instead
+    returns `{queryType, results: [...], pivotQuery}`, with one such object per
+    range in `results`.
+
+    Data freshness: each `usedPreAggregations` entry's `lastUpdatedAt` (epoch
+    milliseconds, UTC) is when that rollup was built, so it is the as-of time
+    of a rollup-served result; state it in America/New_York time. The response
+    carries no as-of time for a result the warehouse ran, and
+    `lastRefreshTime` is Cube's cache time, not when the data changed. Never
+    state a refresh or as-of date the response did not return.
 
     Grain: the dimensions you pass set the aggregation grain, and every measure
     is recomputed fresh at that grain — it is NOT a finer result with columns
@@ -1423,7 +1415,7 @@ async def load(
         assumptions=assumptions,
         query=sent,
     ) as record:
-        record.email = await _get_user_email(ctx)
+        record.email = _get_user_email()
         result = await _request(
             "POST", "/load", json={"query": sent}, email=record.email, poll=True
         )
@@ -1450,7 +1442,7 @@ def _trim_sql(body: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def sql(
     ctx: Context,
     query: dict[str, Any] | str,
@@ -1495,7 +1487,7 @@ async def sql(
     async with _recorded(
         ctx, "sql", session_id=session_id, question=question, query=sent
     ) as record:
-        email = record.email = await _get_user_email(ctx)
+        email = record.email = _get_user_email()
         if isinstance(query, str):
             record.query_text = query
             # GET, not POST: the gateway serves both, and GET is the method
@@ -1551,7 +1543,7 @@ def _summarize_transformed_query(
     return summary
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def dry_run(
     ctx: Context,
     query: dict[str, Any],
@@ -1585,7 +1577,7 @@ async def dry_run(
     async with _recorded(
         ctx, "dry_run", session_id=session_id, question=question, query=sent
     ) as record:
-        email = record.email = await _get_user_email(ctx)
+        email = record.email = _get_user_email()
         body = await _request("POST", "/dry-run", json={"query": sent}, email=email)
         if full:
             out = {**body, "session_id": record.session_id}
@@ -1626,7 +1618,7 @@ def _parse_cubesql_stream(text: str) -> dict[str, Any]:
     return {**result, "data": rows}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def cubesql(
     ctx: Context,
     query: str,
@@ -1675,7 +1667,7 @@ async def cubesql(
         ctx, "cubesql", session_id=session_id, question=question
     ) as record:
         record.query_text = query
-        email = record.email = await _get_user_email(ctx)
+        email = record.email = _get_user_email()
         payload = {
             "query": query,
             "timezone": timezone or DEFAULT_QUERY_TIMEZONE,
@@ -1709,7 +1701,7 @@ async def cubesql(
     return out
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def convert_query(
     ctx: Context,
     sql: str,
@@ -1730,7 +1722,7 @@ async def convert_query(
         ctx, "convert_query", session_id=session_id, question=question
     ) as record:
         record.query_text = sql
-        email = record.email = await _get_user_email(ctx)
+        email = record.email = _get_user_email()
         body = await _request(
             "POST",
             "/convert-query",
@@ -1746,7 +1738,7 @@ async def convert_query(
     return body
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def graphql_to_json(
     ctx: Context,
     query: str,
@@ -1767,7 +1759,7 @@ async def graphql_to_json(
         ctx, "graphql_to_json", session_id=session_id, question=question
     ) as record:
         record.query_text = query
-        email = record.email = await _get_user_email(ctx)
+        email = record.email = _get_user_email()
         body = await _request(
             "POST",
             "/graphql-to-json",
@@ -1804,8 +1796,7 @@ def main() -> None:
             # stateless_http lets Cloud Run scale horizontally — no per-instance
             # session state, every request stands alone. We don't use MCP
             # features that require persistent sessions (subscriptions,
-            # server-initiated messages); elicit is only invoked in stdio dev
-            # mode.
+            # server-initiated messages).
             stateless_http=True,
         )
     else:

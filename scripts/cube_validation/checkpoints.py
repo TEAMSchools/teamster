@@ -154,14 +154,12 @@ def unfinished(folder: Path) -> Unfinished | None:
     )
 
 
-def find_unfinished(
-    root: Path, view: str, fact: str | None = None
-) -> Unfinished | None:
-    """The view's unfinished run with the latest checkpoint, or None; with
+def find_unfinished(root: Path, key: str, fact: str | None = None) -> Unfinished | None:
+    """The validation file's unfinished run with the latest checkpoint, or None; with
     `fact`, only a run of that fact table."""
     found = [
         u
-        for folder in ((root / view).iterdir() if (root / view).is_dir() else [])
+        for folder in ((root / key).iterdir() if (root / key).is_dir() else [])
         if (u := unfinished(folder)) is not None and fact in (None, u.fact)
     ]
     return max(found, key=lambda u: u.last_at, default=None)

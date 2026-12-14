@@ -8,7 +8,7 @@ paths:
 Loads on the first read under kipptaf `models/marts/`. The section between the
 snippet markers is published on `docs/reference/dbt-conventions.md`, right after
 the architecture rules. Mart operations (hash-change discipline,
-materialization, FK constraints, pre-merge checklist):
+materialization, FK declarations, pre-merge checklist):
 `src/dbt/kipptaf/models/marts/CLAUDE.md`. Nullable FK hashing:
 `.claude/rules/dbt-sql.md` → _Nullable surrogate keys_.
 
@@ -24,15 +24,74 @@ time carries effective dates, like a type 2 dimension.
 
 ### Grain
 
-- A dimension holds attributes of its own entity, 1 value per row at its own
-  grain. A value that varies by subject, assessment, or period goes in a fact at
-  that grain, not on the dimension.
-- Name a fact by its grain (`fct_student_subjects_annual`), never by a row pick
-  (`_latest`). A "latest" or "as of" value per period belongs in a periodic
-  snapshot fact: the period is the grain, and an upstream `is_latest_*` flag
-  picks the row (A5).
+The bullets run in the order a new mart is reviewed: what kind of model it is,
+whether its grain already exists, its name, its keys, then its columns.
+
+- Fact or dimension. Each FK on a fact row names at most 1 row of its dimension
+  or parent fact (_Parent-fact inheritance_), so a dimension is only something
+  each event row carries a key to at most 1 row of. Rows of measures about a
+  population (counts, rates, published benchmark figures that many scores are
+  compared against) are a fact. Classify by that test, not by an existing
+  model's `dim_` or `fct_` prefix.
+- 1 fact per grain. Before adding a fact, check whether an existing fact has its
+  grain and keys (`fct_assessment_scores_enrollment_scoped` holds 1 row per
+  score sat, for every source). If one does, add the values there under
+  source-agnostic names (R1). A value that applies to 1 source is null on the
+  others, and its description says which; a sparse column is not a reason for a
+  new fact.
+- Name a fact by its grain (`fct_student_subject_status_annual`), never by a row
+  pick (`_latest`). A period suffix (`_annual`, `_daily`, `_term`) tells apart
+  sibling facts at different periods; with no sibling, the name carries what is
+  distinctive about the grain instead.
+- "Latest" and "as of" values. When the value is an event's own value (the
+  latest test's score), keep it on the event fact and flag the event with an
+  upstream `is_latest_*` column (A5); Cube filters on the flag. A periodic
+  snapshot fact, with the period as its grain, is only for a value no single
+  event row holds (a balance, or a status as of a date).
+- A fact reaches many rows of a dimension only through a bridge. An FK target
+  finer than the fact (an enrollment stint key on a year-grain fact, when a
+  student can hold 2 stints in a year) makes the fact pick a row; change the FK
+  or the fact's grain instead.
 - A fact stores its values. It never carries a key to another fact's row to
   reach a value, because consumers would then join 2 facts.
+- Natural grain. Every attribute lives on the model whose grain gives it exactly
+  1 true value, and only there; consumers reach it by joining, never by copying.
+  The test: at what grain does this value have 1 answer without choosing a row?
+  If that is not the model's grain, the column belongs elsewhere.
+  - Down: a parent's attribute is not copied onto a child (R9).
+  - Up: a child's attribute (an enrollment's grade or school, a section
+    enrollment's homeroom) is not copied onto the parent dimension through a
+    "latest", "current", or "primary" row pick. Flag that row on the child (A5),
+    as `dim_student_section_enrollments.is_current_homeroom` does, and let Cube
+    join the parent to the flagged child rows.
+  - Across: a value that varies by subject, assessment, or period goes in a fact
+    at that grain, not on the dimension.
+- A goal set for a group (a share proficient, a count of students needed, a cut
+  score every student in a grade is held to) is a row in 1 goals dimension
+  (`dim_assessment_goals`) at the grain the goal is set at. An event row carries
+  a key to it only when the fact-or-dimension test holds: each event falls under
+  at most 1 goals row. A goal level above that grain (a region's goal) is a
+  column holding the same value on every row it covers; consumers aggregate it
+  with `max`, or with a nested aggregate where it must be summed.
+- A goals dimension is wide on structure and long on data. A fixed list (goal
+  levels, raw and adjusted variants, the student groups the goal sheet has
+  columns for) may be columns. A list someone extends by adding sheet rows
+  (subjects, module types) is part of the grain.
+- When each event row needs its own verdict against the goal (met or not), dbt
+  computes it upstream and the event row stores the result (`is_mastery`). A
+  target set for 1 student is a column on that student's event row.
+- Every column has a reader. A PR that adds a mart column names the consumer
+  that reads it (a Cube member, an `rpt_` model, an exposure). Leave the column
+  out when a consumer can derive it: through an FK (R9), or by a fixed mapping
+  from another column on the same row (`next_window` when it is always the
+  window after `window`). Matching a dashboard label is not a reason on its own.
+  A rollup of another fact's rows (KTAF's own rate beside its comparison
+  figures) is a Cube measure over that fact, not a stored mart column; store it
+  only when Cube cannot compute it, and say why in the PR.
+- A column and the key input it stands for hold the same value. When an exposed
+  column differs from the value the surrogate key hashes, change the key and
+  migrate its consumers (`src/dbt/kipptaf/models/marts/CLAUDE.md`, _Hash-change
+  discipline_); do not expose a column that disagrees with its key.
 
 ### Column-naming rubric
 
@@ -56,10 +115,10 @@ Applied to every mart column a PR adds, renames, or changes.
   acronyms (`gpa`, `ada`, `fte`, etc.) stay verbatim; niche source-system
   acronyms (`dcid`, `oid`, `lep`) get spelled out or removed.
 - R8. Plumbing removed from mart SELECTs — see definition below.
-- R9. Remove dimension attributes reachable via FK. Includes natural keys that
-  duplicate a surrogate FK, and date columns that duplicate a date-key FK. When
-  another dimension owns the attribute but no FK to it exists yet, add the FK;
-  do not copy the attribute.
+- R9. Remove dimension attributes reachable via FK (natural grain, downward
+  case). Includes natural keys that duplicate a surrogate FK, and date columns
+  that duplicate a date-key FK. When another dimension owns the attribute but no
+  FK to it exists yet, add the FK; do not copy the attribute.
 - R10. Entity qualification. Qualify a descriptive column with the model's
   entity prefix only when removing it creates a real downstream-join ambiguity
   (e.g. `full_name` on every person dim — not `student_name`). Otherwise default
@@ -69,10 +128,16 @@ Applied to every mart column a PR adds, renames, or changes.
 
 ### Degenerate-dim rule
 
-Text columns (e.g. `incident_type`, `consequence_type`) drop `_code` / `_name`
-suffixes. Exception: when a code AND a human name coexist in the same table
-(e.g. `term_code` + `term_name`, `status_code` + `status_name`), both suffixes
-stay. Under R10, both halves also keep their entity prefix so the pair stays
+A degenerate attribute is any column on a fact or dimension that has no
+dimension of its own, whatever its data type (`incident_type`, `academic_year`,
+`window_start_date`). It follows _Grain_ like every other attribute: it sits on
+the 1 model whose grain gives it 1 value, and R9 applies where an FK already
+reaches the same value.
+
+Text degenerate attributes drop `_code` / `_name` suffixes (`consequence_type`).
+Exception: when a code AND a human name coexist in the same table (e.g.
+`term_code` + `term_name`, `status_code` + `status_name`), both suffixes stay.
+Under R10, both halves also keep their entity prefix so the pair stays
 consistent.
 
 ### Plumbing definition
@@ -117,11 +182,10 @@ avoid a join, the chain is probably already there — use it instead.
   multiple FKs to the same target coexist (e.g. `submitter_staff_key` +
   `assignee_staff_key` on `fct_support_tickets`). Never expose the raw natural
   key alongside its surrogate (R9).
-- FK constraint form: declare foreign keys with the ref-aware `to: ref(...)` +
-  `to_columns:` form (dbt 1.9+) at the column level for single-column FKs — not
-  model-level `expression: ref(...)`, which is free text that doesn't capture
-  the ref dependency. View marts only: a table mart carries no outgoing FK
-  constraints and records the edge under `config.meta.foreign_key` instead.
+- FK declaration form: every mart, view or table, records each outgoing FK under
+  the column's `config.meta.foreign_key`, with the ref-aware `to: ref(...)` +
+  `to_columns:` shape. No mart declares a `foreign_key` constraint
+  (`src/dbt/kipptaf/models/marts/CLAUDE.md` says why).
 - Date FK (`_date_key`): raw DATE value matching `dim_dates.date_key`, not a
   hash. Never also expose the same date as a degenerate `_date` column next to
   its `_date_key` (R9).

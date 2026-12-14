@@ -13,25 +13,21 @@ models:
               - entry_staff
           config:
             severity: error
+      # grain columns this model's own SQL does not keep non-null; one test so
+      # CI scans the view once instead of once per column
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: |-
+              student_number is not null
+              and region is not null
+              and week_start_monday is not null
     columns:
       - name: student_number
         data_type: int64
-        data_tests:
-          - not_null:
-              config:
-                severity: error
       - name: region
         data_type: string
-        data_tests:
-          - not_null:
-              config:
-                severity: error
       - name: week_start_monday
         data_type: date
-        data_tests:
-          - not_null:
-              config:
-                severity: error
       - name: academic_year
         data_type: int64
       - name: student_name

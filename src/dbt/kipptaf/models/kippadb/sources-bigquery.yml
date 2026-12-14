@@ -22,46 +22,6 @@ sources:
                 - kipptaf
                 - kippadb
                 - Application__c
-      - name: application__history
-        identifier: Application__History
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Application__History
-      - name: application_history
-        identifier: Application_History__c
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Application_History__c
-      - name: application_status_history
-        identifier: Application_Status_History__c
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Application_Status_History__c
-      - name: attachment
-        identifier: Attachment
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - attachment
       - name: college_persistence
         identifier: College_Persistence__c
         config:
@@ -72,16 +32,6 @@ sources:
                 - kipptaf
                 - kippadb
                 - College_Persistence__c
-      - name: consent_form
-        identifier: Consent_Form__c
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Consent_Form__c
       - name: contact
         identifier: Contact
         config:
@@ -102,16 +52,6 @@ sources:
                 - kipptaf
                 - kippadb
                 - Contact_Note__c
-      - name: content_document
-        identifier: ContentDocument
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - ContentDocument
       - name: employment
         identifier: Employment__c
         config:
@@ -132,26 +72,6 @@ sources:
                 - kipptaf
                 - kippadb
                 - Enrollment__c
-      - name: enrollment__history
-        identifier: Enrollment__History
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Enrollment__History
-      - name: event
-        identifier: Event
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Event
       - name: gpa
         identifier: GPA__c
         config:
@@ -172,16 +92,6 @@ sources:
                 - kipptaf
                 - kippadb
                 - KIPP_Aid__c
-      - name: marking_period
-        identifier: Marking_Period__c
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Marking_Period__c
       - name: record_type
         identifier: RecordType
         config:
@@ -192,16 +102,6 @@ sources:
                 - kipptaf
                 - kippadb
                 - RecordType
-      - name: relationship
-        identifier: Relationship__c
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Relationship__c
       - name: standardized_test
         identifier: Standardized_Test__c
         config:
@@ -222,16 +122,6 @@ sources:
                 - kipptaf
                 - kippadb
                 - Subsequent_Financial_Aid_Award__c
-      - name: task
-        identifier: Task
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Task
       - name: term
         identifier: Term__c
         config:
@@ -242,16 +132,6 @@ sources:
                 - kipptaf
                 - kippadb
                 - Term__c
-      - name: term__history
-        identifier: Term__History
-        config:
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Term__History
       - name: user
         identifier: User
         config:
@@ -282,25 +162,3 @@ sources:
                 - kipptaf
                 - kippadb
                 - Counseling_Case__c
-      - name: contact_history
-        identifier: ContactHistory
-        config:
-          enabled: false
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - ContactHistory
-      - name: aid_line_item
-        identifier: Aid_Line_Item__c
-        config:
-          enabled: false
-          meta:
-            dagster:
-              group: kippadb
-              asset_key:
-                - kipptaf
-                - kippadb
-                - Aid_Line_Item__c

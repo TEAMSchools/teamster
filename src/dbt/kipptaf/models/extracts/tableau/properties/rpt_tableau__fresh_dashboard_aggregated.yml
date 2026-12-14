@@ -12,7 +12,11 @@ models:
       buckets) match on goal name and school. Inquiries and Applications (region
       x grade goals only) match on region and grade without a school. Conversion
       ("Ever") matches the conversion denominator and fills goal_name_value with
-      the numerator. Every other goal type on the goals sheet is dropped.
+      the numerator. Every other goal type on the goals sheet is dropped. Holds
+      both FRESH window years (the finalsite_recruitment_year variable and the
+      year after it). Every student match includes the year, so a next-year
+      student counts only toward a next-year goal, and next year has rows only
+      once the goals sheet holds next-year funnel goals.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -34,9 +38,9 @@ models:
       - name: academic_year
         data_type: int64
         description: >
-          The Finalsite recruitment cycle of the goal row, in start- year form
-          (AY2026-2027 = 2026). Renamed from enrollment_academic_year for
-          Tableau; always populated.
+          The enrollment year of the goal row, one of the two FRESH window
+          years, in start-year form (AY2026-2027 = 2026). Renamed from
+          enrollment_academic_year for Tableau; always populated.
       - name: org
         data_type: string
         description: >

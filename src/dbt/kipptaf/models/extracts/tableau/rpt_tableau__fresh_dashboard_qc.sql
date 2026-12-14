@@ -35,7 +35,9 @@ with
             ) as is_missing_sis_record,
 
         from {{ ref("int_tableau__finalsite_student_scaffold") }}
-        where grouped_status_timeframe = 'Current'
+        where
+            grouped_status_timeframe = 'Current'
+            and enrollment_academic_year = {{ var("finalsite_recruitment_year") }}
     ),
 
     -- grain projection onto finalsite_enrollment_id, which the source repeats

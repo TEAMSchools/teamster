@@ -228,8 +228,8 @@ A new score therefore reaches a consumer only after:
   - `int_extracts__student_enrollments` / `_weeks` / `_subjects`: enrollment,
     demographics, week scaffold, and the subject-level supplement (tiers, iReady
     proficiency, state proficiency) the dashboards and tier roster read.
-  - `base_powerschool__course_enrollments`: course/section/teacher context,
-    joined on `illuminate_subject_area`.
+  - `int_students__course_enrollments`: course/section/teacher context, joined
+    on `illuminate_subject_area`.
   - `stg_google_sheets__reporting__terms`: RT-type reporting terms, date-range
     joined for term labels and term keys.
   - `stg_google_sheets__people__locations`: school-to-region mapping in the
@@ -266,7 +266,7 @@ the owner's walkthrough or a workbook download.
   2026-10-02). No uniqueness test (known issue).
 - **Reads**: `int_assessments__response_rollup`,
   `int_extracts__student_enrollments` (+`_subjects`),
-  `base_powerschool__course_enrollments`.
+  `int_students__course_enrollments`.
 - **Worth knowing**:
   - Population: `rn_year = 1`, `grade_level != 99`, current and prior academic
     year only.
@@ -338,8 +338,8 @@ the owner's walkthrough or a workbook download.
   - `grade_goal`, `school_goal` and `region_goal` are the plain academic goals
     lookup values. `grade_goal_differentiated`, `school_goal_differentiated` and
     `region_goal_differentiated` apply, in order, a fixed goal from the Module
-    Goal Rules tab, the Academic Goals tab's QA goal on QA and CRQ modules, and
-    the raw goal plus a rule's offset.
+    Goal Rules tab, the Academic Goals tab's QA goal on QA, CRQ and MQQ modules
+    where one is set for the grade, and the raw goal plus a rule's offset.
   - Eligibility is enrollment as of the week end (`is_enrolled_week_end`,
     `enroll_status in (0, 2, 3)`), not current status — pinning to
     `enroll_status = 0` retroactively erased withdrawn students' history
@@ -487,7 +487,11 @@ What the Illuminate branch contributes:
   assigned-but-not-taken rows (`response_type = 'not_taken'`) and drops any
   score `int_assessments__resolved_section_enrollments` cannot tie to a section
   (the resolver — subject section first, then a discipline match for state
-  scores, then homeroom — is the scope of record).
+  scores, then, for a score with no subject section active on its date, the
+  first subject section to start after it in the same year, and homeroom only as
+  the last resort — is the scope of record). DIBELS anchors on the benchmark
+  expectation scaffold, so every expected student gets an anchor, tested or not;
+  a student with no section that year still drops.
 - **Neither fact exposes a source column.** The only reliable way to isolate
   Illuminate rows is the join path
   `assessment_administration_key -> dim_assessment_administrations.assessment_key -> dim_assessments.type = 'illuminate'`.
@@ -528,7 +532,7 @@ here moves those consumers too):
 | AppSheet assessment tagging        | ADs; QC: Marya Shukla | everything (`is_internal_assessment`)                                                      | frequent; turned over every year         |
 | Standard domains named range       | Marya Shukla          | report-card domains, DDI dashboard                                                         | largely static                           |
 | Academic goals named range         | data team             | goals on the DDI dashboard, `dim_assessment_goals`                                         | once a year in theory, several each fall |
-| Module goal rules named range      | data team, with T&L   | `*_goal_differentiated` on the DDI dashboard                                               | when T&L change an ET, CRQ or TP rule    |
+| Module goal rules named range      | data team, with T&L   | `*_goal_differentiated` on the DDI dashboard and `dim_assessment_goals`                    | when T&L change an ET, CRQ or TP rule    |
 | Course subject crosswalk           | data team             | `int_assessments__course_enrollments`, `dim_courses`, `int_assessments__module_goal_rules` | annual audit (below)                     |
 | Vendor subject crosswalk           | data team             | state/vendor branches of the star                                                          | rare                                     |
 | QBLs / Power Standards named range | nobody (retired)      | `rpt_tableau__ddi_dashboard.is_qbl` ([#5656])                                              | none                                     |

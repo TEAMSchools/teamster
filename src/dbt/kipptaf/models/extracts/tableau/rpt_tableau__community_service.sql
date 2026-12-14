@@ -32,7 +32,7 @@ left join
     on co.student_number = b.student_school_id
     and co._dbt_source_project = b._dbt_source_project
     and b.behavior_category in ('Community Service', 'Community Service Hours')
-    and b.behavior_date between co.entrydate and co.exitdate
+    and b.behavior_date between co.entrydate and co.last_enrolled_date
 left join
     {{ ref("int_deanslist__students__custom_fields__pivot") }} as c
     on co.student_number = c.student_school_id

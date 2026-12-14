@@ -43,7 +43,7 @@ with
             row_number() over (
                 partition by academic_year, student_number order by client_date desc
             ) as rn_benchmark,
-        from {{ ref("int_amplify__all_assessments") }}
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where measure_standard = 'Composite'
     ),
 

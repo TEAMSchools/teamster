@@ -96,16 +96,19 @@ edit. Tableau shows the change after its next daily refresh.
 
 College Board also sends SAT files, but CARAT never reads them. Official SAT on
 the dashboard comes from kippadb only. The files reach kippadb by a round trip
-the data team runs:
+run by hand:
 
-1. The SAT files land and are matched to students through the SAT/PSAT crosswalk
-   (`int_collegeboard__sat_unpivot`).
+1. The staff member with College Board score-reporting access downloads the SAT
+   files, and the data team uploads them to Couchdrop. They are matched to
+   students through the SAT/PSAT crosswalk (`int_collegeboard__sat_unpivot`).
 2. Two extracts, `rpt_gsheets__kippfwd_sfsat` and `rpt_gsheets__kippfwd_ogsat`,
    list every College Board SAT score that kippadb doesn't have yet, matching on
    student, score type, and exact test date. They feed the Unified KFWD
-   Processes Document, a Google Sheet.
-3. The data team loads those rows into Salesforce. Once a score is in kippadb it
-   drops off the sheet, and it reaches CARAT through the official model.
+   Processes Document, a Google Sheet. Both leave out Miami, so FL scores have
+   no path through this round trip yet.
+3. The `_ogsat` rows are uploaded to Overgrad and the `_sfsat` rows are loaded
+   into Salesforce with Dataloader, Overgrad first: once a score is in kippadb
+   it drops off both tabs. It then reaches CARAT through the official model.
 
 So for years with College Board files, which start in spring 2022 and are nearly
 complete from school year 2024-25, kippadb and the College Board tables should
@@ -416,8 +419,8 @@ guarded by a uniqueness test.
 - Miami has no rows on the Expected Assessments tab, so it drops out at that
   join. That is intentional: Miami has no college-testing cohort yet.
 - Attempt counts come from the participation roster, official only.
-- The course section comes from `int_students__ccr_schedule`, the student's
-  college-and-career-readiness class.
+- The course section comes from `int_students__course_enrollments`, the row with
+  `rn_ccr_schedule = 1`: the student's college-and-career-readiness class.
 - The buckets come from the buckets model (see _Supporting models_).
 
 ### `_de`: dual enrollment
@@ -805,8 +808,9 @@ Ideas that have been asked for, but not designed or built. None is a defect.
   the stored grades joined in.
 - **Percent met by CCR teacher.** `_roster` already carries the student's
   college-and-career-readiness course, section, and teacher from
-  `int_students__ccr_schedule`. `_current` and `_benchmark_calcs` don't, so the
-  met-benchmark tabs can't be cut by CCR teacher yet.
+  `int_students__course_enrollments` (`rn_ccr_schedule = 1`). `_current` and
+  `_benchmark_calcs` don't, so the met-benchmark tabs can't be cut by CCR
+  teacher yet.
 - **Results by student group.** The views carry IEP, 504, and English learner
   status, but not gender, race, or free and reduced-price lunch status. Adding
   them makes small groups likely, and the repo has no automatic small-cell

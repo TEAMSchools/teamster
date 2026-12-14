@@ -9,6 +9,16 @@ models:
       select-type custom values stored as encoded option codes — code-to-label
       decoding is a deferred follow-up. Unpopulated custom fields are out of
       scope for this batch.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: end_date >= start_date
+          config:
+            severity: warn
+            description: >-
+              Focus has an enrollment whose end date is before its start date.
+              The roster drops it, so the student has no stint for those dates.
+              Correct the enrollment's start and end dates in Focus.
     columns:
       - name: id
         description: Primary key — Focus student enrollment id.

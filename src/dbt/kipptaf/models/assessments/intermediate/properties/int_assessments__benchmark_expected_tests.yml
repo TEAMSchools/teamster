@@ -1,0 +1,331 @@
+models:
+  - name: int_assessments__benchmark_expected_tests
+    description: >-
+      Every Benchmark measure a student was expected to sit, whether or not they
+      sat it. One row per assessment, student, academic year, Benchmark
+      administration, round and expected measure standard. score_source names
+      the assessment; DIBELS is the only one today. Students in scope are
+      enrolled (enroll_status 0, 2 or 3), not self-contained and not out of
+      district, in a grade the expected assessments sheet lists, in a stint that
+      overlaps the administration's window.
+
+      The row belongs to one enrollment stint -- the latest stint holding the
+      test date, or the window's last day when the student did not test, else
+      the latest stint overlapping the window. The expected columns are filled
+      on every row. The score columns are null when the measure was not sat.
+
+      A student who sat a measure at a grade other than the enrolled grade keeps
+      that score, and measure_test_status reads Tested.
+
+      The Benchmark rows of rpt_tableau__dibels_dashboard read this model.
+    config:
+      materialized: table
+      meta:
+        dagster:
+          # A nightly build ahead of the Literacy Dashboard's refresh, whose
+          # schedule lives in models/exposures/tableau.yml. Not ahead of
+          # int_students__course_enrollments' own tick either, or is_scheduled
+          # lags the dashboard by a build.
+          automation_condition:
+            cron_schedule: 0 4 * * *
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - score_source
+              - academic_year
+              - student_number
+              - expected_test
+              - expected_round_number
+              - expected_measure_standard
+          config:
+            severity: error
+    columns:
+      - name: score_source
+        description: >-
+          The assessment the row belongs to, dibels for DIBELS 8th Edition
+          through Amplify mClass. Part of the grain.
+      - name: academic_year
+        description: >-
+          Starting calendar year of the school year. Part of the grain.
+      - name: student_number
+        description: The student's network student number. Part of the grain.
+        config:
+          meta:
+            contains_pii: true
+      - name: _dbt_source_project
+        description: District code location of the student's enrollment.
+      - name: entrydate
+        description: First day of the enrollment stint the row belongs to.
+        config:
+          meta:
+            contains_pii: true
+      - name: region
+        description: >-
+          The city form of the region, Newark, Camden, Miami or Paterson.
+        config:
+          meta:
+            contains_pii: true
+      - name: schoolid
+        description: School number of the enrollment stint.
+        config:
+          meta:
+            contains_pii: true
+      - name: school
+        description: Short name of the stint's school.
+        config:
+          meta:
+            contains_pii: true
+      - name: grade_level
+        description: Grade the student is enrolled in for the stint.
+        config:
+          meta:
+            contains_pii: true
+      - name: expected_test
+        description: >-
+          The Benchmark administration the measure was expected in, BOY, MOY or
+          EOY. Part of the grain.
+      - name: expected_round_number
+        description: >-
+          Round number of the administration on the expectations sheet. Part of
+          the grain.
+      - name: expected_measure_standard
+        description: >-
+          The measure standard the student was expected to sit. Part of the
+          grain.
+      - name: expected_measure_name_code
+        description: Code of the expected measure, such as NWF or ORF.
+      - name: expected_measure_name
+        description: Name of the expected measure.
+      - name: expected_grade_level
+        description:
+          Expected grade as text, as the expectations sheet labels it.
+      - name: expected_month_round
+        description: >-
+          Hand-written month and round label from the expectations sheet. It can
+          disagree with expected_start_date.
+      - name: expected_start_date
+        description: First day of the administration's window.
+      - name: expected_end_date
+        description: Last day of the administration's window.
+      - name: expected_round_selection
+        description: >-
+          Current while the administration's window is open for the region and
+          grade on the day the model builds, otherwise the administration name.
+      - name: is_scheduled
+        description: True when the student has a primary ELA section.
+        config:
+          meta:
+            contains_pii: true
+      - name: rn_student_window
+        description: >-
+          1 on one row per student and Benchmark window, the first measure in
+          alphabetical order. Filter to 1 for one row per student and window.
+      - name: assessment_grade
+        description: Grade the measure was sat at. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: client_date
+        description: Date the measure was sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: assessment_start_date
+        description: >-
+          First day of the administration window on the score record. Null when
+          not sat.
+      - name: assessment_end_date
+        description: >-
+          Last day of the administration window on the score record. Null when
+          not sat.
+      - name: measure_name
+        description: Name of the measure sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_name_code
+        description: Code of the measure sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard
+        description: Measure standard sat. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_score
+        description: Score on the measure standard. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level
+        description: Benchmark level of the score. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_standard_level_int
+        description: >-
+          Benchmark level of the score as a number, 1 lowest. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_percentile
+        description: National percentile of the score. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_semester_growth
+        description: >-
+          Growth label for the measure against the prior administration. Null
+          when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_year_growth
+        description: >-
+          Growth label for the measure across the school year. Null when not
+          sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: boy_composite
+        description: The student's BOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
+      - name: moy_composite
+        description: The student's MOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
+      - name: eoy_composite
+        description: The student's EOY composite level that year.
+        config:
+          meta:
+            contains_pii: true
+      - name: aggregated_measure_standard_level
+        description: >-
+          The score's level grouped as At/Above or Below/Well Below. Null when
+          not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: foundation_measure_standard_level
+        description: >-
+          The score's level as the foundation goals group it. Null when not sat.
+        config:
+          meta:
+            contains_pii: true
+      - name: expected_row_count
+        description: >-
+          Measures the student's region and grade were expected to sit in the
+          administration.
+      - name: actual_row_count
+        description: Expected measures the student sat in the administration.
+        config:
+          meta:
+            contains_pii: true
+      - name: completed_test_round
+        description: >-
+          True when the student sat every expected measure, or holds a composite
+          for the administration.
+        config:
+          meta:
+            contains_pii: true
+      - name: completed_test_round_int
+        description: completed_test_round as 1 or 0.
+        config:
+          meta:
+            contains_pii: true
+      - name: participation_group
+        description: >-
+          Combo on every Benchmark row, the group used for one network
+          participation rate.
+      - name: round_test_status
+        description: >-
+          Fully Tested, Round Incomplete or Not Tested for the administration.
+        config:
+          meta:
+            contains_pii: true
+      - name: measure_test_status
+        description: Tested when the measure was sat, otherwise Not Tested.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: unit_int_assessments__benchmark_expected_tests_one_stint_per_row
+    description: >-
+      A student who changes schools mid-window keeps one row, owned by the stint
+      holding the test date, else the latest overlapping stint. 1001 tested at
+      the new school. 1002 tested on the new stint's first day, the day after
+      the old stint's last enrolled day, so the new stint wins. 1003 left before
+      the window closed untested and keeps their only stint. 1004 tested on the
+      old stint's last enrolled day, so the old stint wins.
+    model: int_assessments__benchmark_expected_tests
+    given:
+      - input: ref("int_students__student_enrollments")
+        rows:
+          - &stint_old
+            academic_year: 2025
+            region: Newark
+            grade_level: 3
+            is_self_contained: false
+            is_out_of_district: false
+            enroll_status: 0
+            student_number: 1001
+            schoolid: 100
+            entrydate: 2025-07-01
+            last_enrolled_date: 2025-09-14
+          - &stint_new
+            <<: *stint_old
+            schoolid: 200
+            entrydate: 2025-09-15
+            last_enrolled_date: 2026-06-29
+          - { <<: *stint_old, student_number: 1002 }
+          - { <<: *stint_new, student_number: 1002 }
+          - {
+              <<: *stint_old,
+              student_number: 1003,
+              last_enrolled_date: 2025-09-09,
+            }
+          - {
+              <<: *stint_old,
+              student_number: 1004,
+              last_enrolled_date: 2025-09-12,
+            }
+          - { <<: *stint_new, student_number: 1004, entrydate: 2025-09-15 }
+      - input: ref("int_google_sheets__dibels_expected_assessments")
+        rows:
+          - academic_year: 2025
+            region: Newark
+            grade: 3
+            assessment_type: Benchmark
+            assessment_include: null
+            admin_season: BOY
+            round_number: 1
+            expected_measure_standard: Composite
+            start_date: 2025-09-01
+            end_date: 2025-09-30
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows:
+          - &test
+            academic_year: 2025
+            model_type: BM
+            period: BOY
+            measure_standard: Composite
+            student_number: 1001
+            client_date: 2025-09-20
+          - { <<: *test, student_number: 1002, client_date: 2025-09-15 }
+          - { <<: *test, student_number: 1004, client_date: 2025-09-12 }
+      - input: ref("int_students__course_enrollments")
+        rows: []
+      - input: ref("int_students__dibels_participation_roster")
+        rows: []
+    expect:
+      rows:
+        - { student_number: 1001, schoolid: 200 }
+        - { student_number: 1002, schoolid: 200 }
+        - { student_number: 1003, schoolid: 100 }
+        - { student_number: 1004, schoolid: 100 }

@@ -14,12 +14,16 @@ spend profiling: invoke the `cube-ops` skill.
 ```text
 src/cube/
   cube.js                   # Auth, group resolution, sql-user gating
-  package.json              # Cube server + bigquery driver + googleapis
+  package.json              # Cube server dependencies
   .env.example              # Hook-blocked for Claude — but its local values are
                             # documented verbatim in docs/guides/cube.md, so read
                             # them there instead of asking the user to paste
   access.js                 # Pure access + emulation logic (unit-tested)
   access.test.js            # node --test
+  identity.js               # Identity read; dataset is an argument
+  identity.test.js          # node --test — fake BigQuery client
+  identity.live.js          # Opt-in: resolve emails against a zz_ dev copy.
+                            # Not *.test.js, so `npm test` never runs it
   cube.test.js              # node --test — hook tests, CUBE_GROUP_MAP-stubbed
   model/
     cubes/

@@ -62,19 +62,19 @@ dependencies are resolved against.
 
 ### PowerSchool integration
 
-PowerSchool has two live integration paths, plus a retired one:
+PowerSchool has two live integration paths, plus two retired ones:
 
-| Integration    | Protocol               | Schools        | Notes                                              |
-| -------------- | ---------------------- | -------------- | -------------------------------------------------- |
-| SIS via dlt    | Oracle over SSH tunnel | Newark, Camden | Current pattern; replaces the ODBC path below      |
-| SIS via SFTP   | File ingestion         | Paterson only  | Schema-only use case                               |
-| Enrollment API | REST                   | All            | Separate from SIS; handles form submission records |
+| Integration    | Protocol               | Schools    | Notes                                              |
+| -------------- | ---------------------- | ---------- | -------------------------------------------------- |
+| SIS via dlt    | Oracle over SSH tunnel | NJ regions | Current pattern; replaces the ODBC path below      |
+| Enrollment API | REST                   | All        | Separate from SIS; handles form submission records |
 
 **Miami** no longer runs a live PowerSchool SIS integration — its pre-Focus
 PowerSchool data is archived in the frozen BigQuery dataset
 `kippmiami_powerschool` (do not drop). SIS via ODBC (Oracle over a live SSH
-tunnel) is archived — the code and dbt models remain in place but no district
-builds them.
+tunnel) and SIS via SFTP are retired. Their Dagster code remains in place, and
+their dbt models moved to the `TEAMSchools/powerschool-odbc` and
+`TEAMSchools/powerschool-sftp` repositories.
 
 ### PowerSchool regional extracts
 

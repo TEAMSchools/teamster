@@ -3,10 +3,11 @@
 The "TEAMster" project is the canonical tracker for engineering work. Tasks are
 named `#NNNN | title` (NNNN = GitHub issue or PR number) — parse to map Asana ↔
 GitHub. The Type custom field tags each task `Issue`, `Pull Request`, or
-`Ad Hoc`. PR tasks are subtasks of their issue task (parent resolved via
-`Closes/Fixes/Refs #N` in the PR body). The `#NNNN |` prefix is the key the
-Zapier GitHub sync matches on: keep it on `Issue` and `Pull Request` tasks, and
-drop it only on `Ad Hoc` tasks.
+`Ad Hoc`. The GitHub sync creates each `#NNNN |` task top-level in TEAMster and
+does not nest a PR task under the issue it refs; a task moved by hand keeps its
+parent. cube-builder's _Sweep_ places Cube build tasks. The `#NNNN |` prefix is
+the key the Zapier GitHub sync matches on: keep it on `Issue` and `Pull Request`
+tasks, and drop it only on `Ad Hoc` tasks.
 
 Issue task notes carry only the issue link and author. Before judging whether a
 task can proceed, read the GitHub issue's comments and the task's `Approval:` or
@@ -14,6 +15,9 @@ task can proceed, read the GitHub issue's comments and the task's `Approval:` or
 misses them; find them with `search_tasks(text: "Approval", is_subtask: true)`
 or the parent's subtasks.
 
+- Approval subtasks take plain `notes` (lines separated by newlines), not
+  `html_notes`; read `notes` and the subtask's `permalink_url` back with
+  `opt_fields` `approval_status,notes,permalink_url`.
 - `create_tasks` `html_notes` only accepts this tag allowlist: `body`, `strong`,
   `em`, `u`, `s`, `code`, `ol`, `ul`, `li`, `a`, `blockquote`, `pre`, `h1`,
   `h2`, `hr/`, `img`. `<p>` and `<br>` are rejected with "XML is invalid" —
@@ -25,6 +29,10 @@ or the parent's subtasks.
   client-side.
 - `get_tasks.completed_since` requires a full ISO 8601 datetime. Pass a
   far-future date (`"2030-01-01T00:00:00Z"`) to list only incomplete tasks.
+- Approval tasks are `create_tasks` with `resource_subtype: approval`.
+  `approval_status` is `pending | approved | rejected | changes_requested`, set
+  through `update_tasks`. Approve, reject and request changes all mark the task
+  completed: read `approval_status`, never `completed`.
 - `update_tasks` supports `parent` for re-parenting; `null` flattens.
 - Pagination cursors return as `next_page.offset` — pass to `get_tasks.offset`
   until null. Paginate in the main loop: `check-output.sh` redacts the offset in

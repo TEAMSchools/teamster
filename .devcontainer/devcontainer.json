@@ -1,5 +1,5 @@
 {
-  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "image": "mcr.microsoft.com/devcontainers/python:3.14",
   "features": {
     "ghcr.io/devcontainers/features/common-utils:latest": {},
     "ghcr.io/devcontainers/features/github-cli:latest": {},
@@ -19,6 +19,7 @@
   "postStartCommand": "bash .devcontainer/scripts/postStart.sh",
   "containerEnv": {
     "DAGSTER_HOME": "/workspaces/teamster/.dagster/home",
+    "DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS": "false",
     "DBT_PROFILES_DIR": "/workspaces/teamster/.dbt",
     "GOOGLE_CLOUD_PROJECT": "teamster-332318",
     "PYTHONDONTWRITEBYTECODE": "1",
@@ -31,10 +32,13 @@
     "vscode": {
       "extensions": [
         "Anthropic.claude-code",
+        "dbtLabsInc.dbt",
         "ms-python.python",
-        "TEAMSchools.dbt-core-tools",
         "trunk.io"
-      ]
+      ],
+      "settings": {
+        "dbt.dbtPath": "/workspaces/teamster/.venv/bin/dbt"
+      }
     }
   }
 }

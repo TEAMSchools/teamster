@@ -88,7 +88,7 @@ with
         select
             student_number,
             schoolid,
-            exitdate,
+            last_enrolled_date,
             exitcode,
             exit_code_kf,
             exit_code_ts,
@@ -114,7 +114,8 @@ select
     se.grade_level,
     se.enroll_status,
     se.entrydate,
-    se.exitdate,
+    -- the workbook field keeps its old name; the value is the last enrolled day
+    se.last_enrolled_date as exitdate,
     se.exitcode,
     se.exitcomment,
     se.spedlep as iep_status,
@@ -168,7 +169,7 @@ select
     t.sped_ratio,
 
     nxt.schoolid as next_schoolid,
-    nxt.exitdate as next_exitdate,
+    nxt.last_enrolled_date as next_exitdate,
     nxt.exitcode as next_exitcode,
     nxt.exit_code_kf as next_exit_code_kf,
     nxt.exit_code_ts as next_exit_code_ts,

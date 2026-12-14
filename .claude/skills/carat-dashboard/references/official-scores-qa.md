@@ -22,7 +22,9 @@ SAT crosswalk paste changes only the KIPP Forward SAT sheets in the Unified KFWD
 Processes Document. They list the SAT scores Salesforce doesn't have yet. For a
 SAT-only load, run step 1 on `int_collegeboard__sat_unpivot`, confirm the new
 scores now appear on those sheets, and skip steps 2 to 4. In the report, say the
-scores reach the dashboard only after they're loaded into Salesforce.
+scores reach the dashboard only after they're loaded into Salesforce, and carry
+over the upload order, the Miami exclusion and the post-load check from _Step 6_
+in the `collegeboard-id-crosswalk` skill's `references/sat-psat.md`.
 
 Views read live, so a score is in prod once the last table above it has rebuilt:
 step 1 for AP and SAT, step 3 for PSAT. Tableau shows it after the workbook's

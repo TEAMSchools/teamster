@@ -120,6 +120,19 @@ def test_a_formula_check_is_kept_beside_its_result(tmp_path):
     }
 
 
+def test_dropping_a_formula_check_keeps_its_result(tmp_path):
+    folder = latest.folder(tmp_path / "v", "kipptaf_marts.fct_f")
+    latest.write(folder, "c1", latest.Latest(BUILD, "f", "e", "t", {"cells": []}))
+    latest.add_formula_check(folder, "c1", _check())
+
+    assert latest.drop_formula_check(folder, "c1") is True
+
+    assert latest.read_all(folder, "")["c1"].data == {"cells": []}
+    # Nothing left to drop, and no result at all: said, not raised.
+    assert latest.drop_formula_check(folder, "c1") is False
+    assert latest.drop_formula_check(folder, "c2") is False
+
+
 def test_a_formula_check_with_no_result_is_dropped(tmp_path):
     # The next `compare` writes a fresh result, which no older check fits.
     folder = latest.folder(tmp_path / "v", "kipptaf_marts.fct_f")

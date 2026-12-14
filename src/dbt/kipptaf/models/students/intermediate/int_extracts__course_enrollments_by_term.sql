@@ -5,7 +5,7 @@ with
             e.cc_academic_year,
             e.cc_schoolid,
             e.cc_dateenrolled as dateenrolled,
-            e.exit_date as dateleft,
+            e.last_enrolled_date as section_last_enrolled_date,
             e.cc_sectionid as sectionid,
             e.cc_course_number as course_number,
             e.sections_dcid,
@@ -42,19 +42,19 @@ with
             ) as dateenrolled_alt,
 
             if(
-                e.exit_date > q.last_day_school_year,
+                e.last_enrolled_date > q.last_day_school_year,
                 q.last_day_school_year,
-                e.exit_date
-            ) as dateleft_alt,
+                e.last_enrolled_date
+            ) as section_last_enrolled_date_alt,
 
-        from {{ ref("base_powerschool__course_enrollments") }} as e
+        from {{ ref("int_students__course_enrollments") }} as e
         inner join
             {{ ref("int_students__terms") }} as q
             on e.cc_academic_year = q.academic_year
             and e.cc_schoolid = q.schoolid
             and e._dbt_source_project = q._dbt_source_project
             and e.cc_dateenrolled <= q.term_end_date_clamped
-            and e.exit_date >= q.term_start_date_clamped
+            and e.last_enrolled_date >= q.term_start_date_clamped
         where
             not e.is_dropped_section
             and q.days_in_term is not null
@@ -87,7 +87,7 @@ with
             and s._dbt_source_project = c._dbt_source_project
             and s.`quarter` = c.term
             and s.dateenrolled_alt <= c.school_week_end_date
-            and s.dateleft_alt >= c.school_week_start_date
+            and s.section_last_enrolled_date_alt >= c.school_week_start_date
         group by
             s._dbt_source_project,
             s.cc_academic_year,
@@ -121,9 +121,9 @@ with
             s.quarter_end_date_alt,
             s.is_current_quarter,
             s.dateenrolled,
-            s.dateleft,
+            s.section_last_enrolled_date,
             s.dateenrolled_alt,
-            s.dateleft_alt,
+            s.section_last_enrolled_date_alt,
             s.days_in_quarter,
 
             d.days_course_enrolled,
@@ -144,8 +144,8 @@ with
             ) as pct_enrolled_in_quarter,
 
             -- known limitation: when PS has 2 overlapping section records for
-            -- the same student/course/quarter (stale dateleft on the old
-            -- section after a reassignment -- see #3900), exitdate/dateleft
+            -- the same student/course/quarter (stale end date on the old
+            -- section after a reassignment -- see #3900), stint/section end
             -- are frequently identical on both candidates, leaving this pick
             -- arbitrary; see reference doc before assuming it's deterministic
             row_number() over (
@@ -155,7 +155,7 @@ with
                     s.student_number,
                     s.course_number,
                     s.`quarter`
-                order by e.exitdate desc, s.dateleft desc
+                order by e.last_enrolled_date desc, s.section_last_enrolled_date desc
             ) as rn,
 
         from {{ ref("int_extracts__student_enrollments") }} as e
@@ -165,8 +165,8 @@ with
             and e.schoolid = s.cc_schoolid
             and e.student_number = s.student_number
             and e._dbt_source_project = s._dbt_source_project
-            and e.entrydate <= s.dateleft_alt
-            and e.exitdate >= s.dateenrolled_alt
+            and e.entrydate <= s.section_last_enrolled_date_alt
+            and e.last_enrolled_date >= s.dateenrolled_alt
         left join
             days_course_enrolled as d
             on s.cc_academic_year = d.cc_academic_year

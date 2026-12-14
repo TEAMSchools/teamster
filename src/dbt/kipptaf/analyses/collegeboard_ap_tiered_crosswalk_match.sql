@@ -93,7 +93,7 @@ with
                 ),
                 ' '
             ) as last_name_tok,
-        from {{ ref("base_powerschool__student_enrollments") }}
+        from {{ ref("int_students__student_enrollments") }}
     ),
 
     gaps_norm as (
@@ -355,7 +355,7 @@ with
         from exam_to_course as etc
         inner join course_bridge as cb on etc.ap_number_ap_id = cb.ap_number_ap_id
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as ce
+            {{ ref("int_students__course_enrollments") }} as ce
             on cb.ps_internal_studentid = ce.cc_studentid
             and cb.enrollment_school_year = ce.cc_academic_year
             and cb._dbt_source_project = ce._dbt_source_project
