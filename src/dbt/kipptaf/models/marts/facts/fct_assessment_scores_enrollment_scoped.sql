@@ -361,6 +361,8 @@ with
             is_two_rounds_below_aimline,
             aimline_round_category,
             is_round_complete,
+            aimline_season_score_goal,
+            aimline_benchmark_category,
             illuminate_subject_area,
         from {{ ref("int_assessments__benchmark_scores") }}
         where score_source = 'dibels_pm'
@@ -458,6 +460,8 @@ select
     cast(null as bool) as is_two_rounds_below_aimline,
     cast(null as string) as aimline_round_category,
     cast(null as bool) as is_round_complete,
+    cast(null as numeric) as aimline_season_score_goal,
+    cast(null as string) as aimline_benchmark_category,
 
     sr.resolution_type as enrollment_resolution,
 from internal_assessments as ia
@@ -558,6 +562,8 @@ select
     cast(null as bool) as is_two_rounds_below_aimline,
     cast(null as string) as aimline_round_category,
     cast(null as bool) as is_round_complete,
+    cast(null as numeric) as aimline_season_score_goal,
+    cast(null as string) as aimline_benchmark_category,
 
     sr.resolution_type as enrollment_resolution,
 from state_union as su
@@ -662,6 +668,8 @@ select
     cast(null as bool) as is_two_rounds_below_aimline,
     cast(null as string) as aimline_round_category,
     cast(null as bool) as is_round_complete,
+    cast(null as numeric) as aimline_season_score_goal,
+    cast(null as string) as aimline_benchmark_category,
 
     sr.resolution_type as enrollment_resolution,
 from vendor_all as va
@@ -759,6 +767,8 @@ select
     pm.is_two_rounds_below_aimline,
     pm.aimline_round_category,
     pm.is_round_complete,
+    pm.aimline_season_score_goal,
+    pm.aimline_benchmark_category,
 
     sr.resolution_type as enrollment_resolution,
 from dibels_pm_scores as pm

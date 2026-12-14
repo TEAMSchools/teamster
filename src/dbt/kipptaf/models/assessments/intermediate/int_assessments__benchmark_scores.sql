@@ -38,6 +38,11 @@ with
             missed_aimline_consecutive,
             goal,
             aimline_round_category,
+            aimline_season_student_goal,
+            aimline_category,
+            measure_name_code_benchmark_status,
+            measure_name_code_aimline_benchmark_status,
+            round_benchmark_status,
             completed_test_round,
             rn_measure_name_code,
             rn_round,
@@ -122,6 +127,8 @@ with
             cast(null as bool) as is_two_rounds_below_aimline,
             cast(null as string) as aimline_round_category,
             cast(null as bool) as is_round_complete,
+            cast(null as numeric) as aimline_season_score_goal,
+            cast(null as string) as aimline_benchmark_category,
         from {{ ref("int_assessments__iready_diagnostic_results") }}
 
         union all
@@ -172,6 +179,8 @@ with
             cast(null as bool) as is_two_rounds_below_aimline,
             cast(null as string) as aimline_round_category,
             cast(null as bool) as is_round_complete,
+            cast(null as numeric) as aimline_season_score_goal,
+            cast(null as string) as aimline_benchmark_category,
         from {{ ref("stg_renlearn__star") }}
 
         union all
@@ -231,6 +240,8 @@ with
             cast(null as bool) as is_two_rounds_below_aimline,
             cast(null as string) as aimline_round_category,
             cast(null as bool) as is_round_complete,
+            cast(null as numeric) as aimline_season_score_goal,
+            cast(null as string) as aimline_benchmark_category,
         from {{ ref("int_assessments__dibels_all_assessments") }}
         where assessment_type = 'Benchmark'
 
@@ -282,6 +293,9 @@ with
 
             cast(null as string) as aimline_round_category,
             cast(null as bool) as is_round_complete,
+            cast(a.aimline_season_student_goal as numeric) as aimline_season_score_goal,
+
+            a.aimline_category as aimline_benchmark_category,
         from dibels_pm_probes as p
         left join
             dibels_pm_sat as i
@@ -343,11 +357,29 @@ with
             a.met_measure_name_code_goal = 1 as is_aimline_met,
 
             cast(null as numeric) as aimline_score_goal,
-            cast(null as bool) as is_padded_benchmark_met,
-            cast(null as bool) as is_next_benchmark_met,
+
+            case
+                i.measure_name_code_benchmark_status
+                when 'Met Benchmark'
+                then true
+                when 'Did Not Meet Benchmark'
+                then false
+            end as is_padded_benchmark_met,
+
+            case
+                a.measure_name_code_benchmark_status
+                when 'Met Benchmark'
+                then true
+                when 'Did Not Meet Benchmark'
+                then false
+            end as is_next_benchmark_met,
+
             cast(null as bool) as is_two_rounds_below_aimline,
             cast(null as string) as aimline_round_category,
             cast(null as bool) as is_round_complete,
+            cast(null as numeric) as aimline_season_score_goal,
+
+            a.measure_name_code_aimline_benchmark_status as aimline_benchmark_category,
         from dibels_pm_codes as p
         left join
             dibels_pm_sat as i
@@ -409,8 +441,23 @@ with
             a.met_pm_round_overall_criteria = 1 as is_aimline_met,
 
             cast(null as numeric) as aimline_score_goal,
-            cast(null as bool) as is_padded_benchmark_met,
-            cast(null as bool) as is_next_benchmark_met,
+
+            case
+                i.round_benchmark_status
+                when 'Met Benchmark'
+                then true
+                when 'Did Not Meet Benchmark'
+                then false
+            end as is_padded_benchmark_met,
+
+            case
+                a.round_benchmark_status
+                when 'Met Benchmark'
+                then true
+                when 'Did Not Meet Benchmark'
+                then false
+            end as is_next_benchmark_met,
+
             cast(null as bool) as is_two_rounds_below_aimline,
 
             a.aimline_round_category,
@@ -420,6 +467,9 @@ with
             coalesce(
                 i.completed_test_round, a.completed_test_round, false
             ) as is_round_complete,
+
+            cast(null as numeric) as aimline_season_score_goal,
+            cast(null as string) as aimline_benchmark_category,
         from dibels_pm_rounds as p
         left join
             dibels_pm_sat as i
@@ -473,6 +523,8 @@ select
     u.is_two_rounds_below_aimline,
     u.aimline_round_category,
     u.is_round_complete,
+    u.aimline_season_score_goal,
+    u.aimline_benchmark_category,
 
     coalesce(x.illuminate_subject_area, u.raw_subject) as illuminate_subject_area,
 from unioned as u

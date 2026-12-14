@@ -5,6 +5,7 @@ with
             response_type_code,
             is_internal_expected,
             is_aimline_expected,
+            aimline_cohort_level,
 
             {{
                 student_section_enrollment_key(
@@ -46,4 +47,5 @@ select
     assessment_goal_key,
     is_internal_expected,
     is_aimline_expected,
+    aimline_cohort_level,
 from expectations

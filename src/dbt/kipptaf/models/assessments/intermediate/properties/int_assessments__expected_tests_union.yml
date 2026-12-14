@@ -158,6 +158,11 @@ models:
         description: >-
           True when the aimline progress monitoring method expects the measure,
           or any measure of the round on the round row. dibels_pm rows only.
+      - name: aimline_cohort_level
+        description: >-
+          The Benchmark composite level (Below or Well Below Benchmark) that put
+          the student in the aimline cohort for the season. dibels_pm rows the
+          aimline method expects only.
 
 unit_tests:
   - name: test_internal_reads_anchors
@@ -551,8 +556,17 @@ unit_tests:
             expected_round_label: "BOY->MOY: R2"
             expected_measure_standard: ORF
             model_type: Internal
-          - { <<: *pm, model_type: Aimline }
-          - { <<: *pm, expected_measure_standard: NWF, model_type: Aimline }
+          - {
+              <<: *pm,
+              model_type: Aimline,
+              aimline_cohort_level: Below Benchmark,
+            }
+          - {
+              <<: *pm,
+              expected_measure_standard: NWF,
+              model_type: Aimline,
+              aimline_cohort_level: Below Benchmark,
+            }
           - { <<: *pm, student_number: 102 }
       - input: ref("int_assessments__goals")
         rows:
@@ -589,6 +603,7 @@ unit_tests:
           response_type_code: ORF
           is_internal_expected: true
           is_aimline_expected: true
+          aimline_cohort_level: Below Benchmark
           # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
           assessment_goal_key: cdf4706ee0469b2fbd728f6108f3a422
         - {

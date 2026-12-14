@@ -59,6 +59,9 @@ with
 
             logical_or(model_type = 'Internal') as is_internal_expected,
             logical_or(model_type = 'Aimline') as is_aimline_expected,
+
+            -- set once per student and season on Aimline rows, null on Internal
+            max(aimline_cohort_level) as aimline_cohort_level,
         from {{ ref("int_assessments__dibels_pm_expected") }}
         group by
             student_number,
@@ -81,6 +84,9 @@ with
 
             logical_or(model_type = 'Internal') as is_internal_expected,
             logical_or(model_type = 'Aimline') as is_aimline_expected,
+
+            -- set once per student and season on Aimline rows, null on Internal
+            max(aimline_cohort_level) as aimline_cohort_level,
         from {{ ref("int_assessments__dibels_pm_expected") }}
         group by
             student_number,
@@ -135,6 +141,7 @@ select
 
     cast(null as bool) as is_internal_expected,
     cast(null as bool) as is_aimline_expected,
+    cast(null as string) as aimline_cohort_level,
 from {{ ref("int_assessments__score_anchors") }} as s
 inner join
     {{ ref("int_assessments__assessments_members") }} as a
@@ -202,6 +209,7 @@ select
 
     cast(null as bool) as is_internal_expected,
     cast(null as bool) as is_aimline_expected,
+    cast(null as string) as aimline_cohort_level,
 from {{ ref("int_assessments__benchmark_expected_tests") }} as w
 left join
     {{ ref("int_assessments__resolved_section_enrollments") }} as rs
@@ -255,6 +263,7 @@ select
 
     cast(null as bool) as is_internal_expected,
     cast(null as bool) as is_aimline_expected,
+    cast(null as string) as aimline_cohort_level,
 from state_tests as e
 -- the resolver keys state scores on the Illuminate subject, not module code
 left join
@@ -314,6 +323,7 @@ select
 
     p.is_internal_expected,
     p.is_aimline_expected,
+    p.aimline_cohort_level,
 from dibels_pm as p
 -- a round with no resolved section is dropped, not sent to the student-scoped
 -- bridge
