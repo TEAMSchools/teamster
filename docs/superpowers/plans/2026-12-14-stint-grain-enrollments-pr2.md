@@ -59,11 +59,11 @@ Run every command from it; use `git -C <worktree>` and `uv run`.
 
 ## Plan-level decisions (Charlie reviews at plan approval)
 
-- No 504 span intermediate. The spec lists 1 span intermediate per status
-  including 504, for A1 and to stop status dims reading each other. Nothing
-  domain-level reads 504 spans, so `dim_student_504_status` keeps its logic and
-  only switches its input to the narrow model. A span intermediate would add a
-  model with no reader.
+- `dim_student_504_status` is out of scope. No Cube cube reads it and it is not
+  on the status path; its only reader is `rpt_powerschool__autocomm_students`.
+  It keeps reading the roster. Task 6 drops its stale line from
+  `models/exposures/cube.yml`. Retiring it (the extract reads
+  `int_students__section_504_plans` directly) is a separate change.
 - The roster does not select from the narrow model. It keeps its own source
   reads for enrichment and inner-joins the narrow model for the window columns,
   with an `equal_rowcount` test, so the 2 cannot disagree on which stints exist.
@@ -73,14 +73,13 @@ Run every command from it; use `git -C <worktree>` and `uv run`.
   disabled, reads `int_powerschool__student_enrollment_union` rather than the
   roster's sources, and deduplicates to a coarser key, so reusing it would
   change which stints exist.
-- Homeroom section number and name go on `dim_student_section_enrollments`
-  (`section_number`, `section_label`), and Cube reads them from
-  `student_homeroom_section`, which already joins on `is_current_homeroom`. The
-  natural home is `dim_course_sections`, but it reads only
-  `base_powerschool__sections`, so Miami has no rows there. Its input,
-  `int_students__course_enrollments`, carries `cc_section_number` and
-  `teacher_lastfirst` for both systems. Adding Focus sections to
-  `dim_course_sections` is a separate change.
+- Homeroom section number and name come from `dim_course_sections` (which holds
+  PowerSchool and Focus sections) through the stint's current homeroom section.
+  `homeroom_section_number` reads `identifier`; `homeroom_name` reads a new
+  section-grain column, `section_label`. The label drops today's teacher-name
+  fallback: a section has no single teacher in this model, and in 2026 the
+  fallback fires on 8 Miami stints and 0 in New Jersey. Pending the domain
+  owner's OK; the teacher stays available as `staff_homeroom_teacher_*`.
 
 ## Review Focus
 
@@ -94,9 +93,10 @@ Run every command from it; use `git -C <worktree>` and `uv run`.
    year's. Pinned by Task 3's rollup unit test.
 4. Miami meal eligibility: invalid lunch codes (`""`, `NoD`, `1`, `2`) read
    null. Pinned by Task 2's meal unit test.
-5. Homeroom: a Miami student with 2 homerooms may show a different one (the
-   domain owner's call), and a stint with no current homeroom section reads
-   null. Counted by region in Task 7's parity query.
+5. Homeroom: a student with 2 homerooms may show a different one (2026: 31 Miami
+   stints, 7 in New Jersey), a stint with no current homeroom section reads
+   null, and a section number with no letters reads null instead of the
+   teacher's name. Counted by region in Task 7's parity query.
 
 ---
 
@@ -182,8 +182,7 @@ Run every command from it; use `git -C <worktree>` and `uv run`.
 - Modify:
   `models/marts/dimensions/dim_student_{ell,iep,meal_eligibility,bucket}_status.sql`
   and their properties files
-- Modify: `models/marts/dimensions/dim_student_504_status.sql`,
-  `dim_student_section_enrollments.sql`, and the 504 unit test's given
+- Modify: `models/marts/dimensions/dim_student_section_enrollments.sql`
 - Modify: `standard-baseline.tsv` (lines the check reports stale)
 
 **Interfaces:**
@@ -220,10 +219,8 @@ Run every command from it; use `git -C <worktree>` and `uv run`.
 - [ ] **Step 5: Thin the 4 dims** to reads of their span intermediate. The
       singular `no_overlapping_spans` tests stay on the dims.
 
-- [ ] **Step 6: Switch inputs** of `dim_student_504_status` and the
-      `student_enrollments` CTE of `dim_student_section_enrollments` to
-      `int_students__enrollment_stints`; update
-      `test_504_status_stint_windows`'s given to the new ref.
+- [ ] **Step 6: Switch the input** of the `student_enrollments` CTE of
+      `dim_student_section_enrollments` to `int_students__enrollment_stints`.
 
 - [ ] **Step 7: Clear the baseline.** Run
       `uv run dbt parse --project-dir src/dbt/kipptaf --profiles-dir src/dbt/kipptaf && git -C <worktree> diff -U0 --no-renames origin/main...HEAD > <scratchpad>/pr.diff && uv run python scripts/check_dbt_standard.py --project-dir src/dbt/kipptaf --diff <scratchpad>/pr.diff`
@@ -234,10 +231,10 @@ Run every command from it; use `git -C <worktree>` and `uv run`.
 - [ ] **Step 8: Build**
 
   Run:
-  `uv run dbt build --select int_students__ell_status int_students__iep_status int_students__meal_eligibility_status int_students__bucket_status dim_student_ell_status dim_student_iep_status dim_student_meal_eligibility_status dim_student_bucket_status dim_student_504_status dim_student_section_enrollments <DEV>`.
+  `uv run dbt build --select int_students__ell_status int_students__iep_status int_students__meal_eligibility_status int_students__bucket_status dim_student_ell_status dim_student_iep_status dim_student_meal_eligibility_status dim_student_bucket_status dim_student_section_enrollments <DEV>`.
   Expected: PASS, both unit tests from Steps 1-2 included.
 
-- [ ] **Step 9: Parity.** For each of the 6 dims, `except distinct` both ways
+- [ ] **Step 9: Parity.** For each of the 5 dims, `except distinct` both ways
       between dev and prod. Expected: 0 rows each way.
 
 - [ ] **Step 10: Commit**
@@ -300,9 +297,9 @@ Run every command from it; use `git -C <worktree>` and `uv run`.
 
 **Files:**
 
-- Modify: `models/marts/dimensions/dim_student_section_enrollments.sql` and its
-  yml
-- Modify: `src/cube/model/cubes/students/student_homeroom_section.yml`
+- Modify: `models/marts/dimensions/dim_course_sections.sql` and its yml
+- Create: `src/cube/model/cubes/courses/homeroom_course_section.yml`
+- Modify: `src/cube/model/cubes/students/student_homeroom_section.yml` (join)
 - Modify: the scores and expectations views' include lists (`homeroom_name`,
   `homeroom_section_number`)
 - Modify: `dim_student_enrollment_status.{sql,yml}` (drop homeroom and its unit
@@ -311,40 +308,40 @@ Run every command from it; use `git -C <worktree>` and `uv run`.
 
 **Interfaces:**
 
-- Produces `dim_student_section_enrollments.section_number`
-  (`cc_section_number`) and `section_label`:
-  `coalesce(nullif(regexp_extract(cc_section_number, r'(\D+)'), ''), teacher_lastfirst)`
-  for PowerSchool rows and `coalesce(cc_section_number, teacher_lastfirst)` for
-  Focus rows, reproducing today's advisory labels. Tags copy the status dim's
-  `homeroom_section_number` and `homeroom_name` tags.
-- Produces Cube members `homeroom_section_number` (sql `section_number`) and
-  `homeroom_name` (sql `section_label`) on `student_homeroom_section`, with the
-  status cube's descriptions and `ai_context`.
+- Produces `dim_course_sections.section_label` (string):
+  `nullif(regexp_extract(identifier, r'(\D+)'), '')` for PowerSchool rows, and
+  `identifier` for Focus rows (the `focus_conformed` branch of
+  `int_students__course_sections`, told apart by `_dbt_source_relation`). No
+  teacher name. Proposed `contains_pii: false`, like `identifier`.
+- Produces `homeroom_course_section`, a fresh
+  `sql_table: kipptaf_marts.dim_course_sections` cube (`public: false`), joined
+  many_to_one from `student_homeroom_section` on `course_section_key`, with
+  members `homeroom_section_number` (sql `identifier`) and `homeroom_name` (sql
+  `section_label`), keeping the status cube's descriptions and `ai_context`,
+  with the description's teacher-fallback sentence removed.
 
-- [ ] **Step 1: Write the unit test**
-      `unit_dim_student_section_enrollments_section_label`: PS `5A`, teacher
-      `Teacher A` → `A`; PS `12`, `Teacher B` → `Teacher B`; Focus `HR-Smith` →
-      `HR-Smith`; Focus null, `Teacher C` → `Teacher C`.
+- [ ] **Step 1: Write the unit test** `unit_dim_course_sections_section_label`:
+      PS `5A` → `A`; PS `12` → null; Focus `HR-Smith` → `HR-Smith`; Focus `6B` →
+      `6B`.
 
 - [ ] **Step 2: Run it, confirm failure**
-      (`uv run dbt test --select "dim_student_section_enrollments,test_type:unit" <DEV>`).
+      (`uv run dbt test --select "dim_course_sections,test_type:unit" <DEV>`).
 
-- [ ] **Step 3: Add the 2 columns** through the model's CTEs to the final
-      select, and their yml entries. If the edit lands inside the model's
-      `dbt_utils.deduplicate` pick, re-pin its A5 exemption (Task 2 Step 7
-      check).
+- [ ] **Step 3: Add `section_label`** to `dim_course_sections.sql` and its yml.
 
-- [ ] **Step 4: Move the 2 Cube members** to `student_homeroom_section`; move
-      the view includes from the `student_enrollment_status` join path to the
-      `student_homeroom_section` path; set TWINS to
-      `("student_homeroom_section", c): ("dim_student_section_enrollments", <col>)`.
+- [ ] **Step 4: Add the Cube cube and join**; move the 2 view includes from the
+      `student_enrollment_status` join path to
+      `...student_homeroom_section.homeroom_course_section`; set TWINS to
+      `("homeroom_course_section", "homeroom_name"): ("dim_course_sections", "section_label")`
+      and the same for `homeroom_section_number` / `identifier`, aligning the
+      dbt descriptions if TWINS requires it.
 
 - [ ] **Step 5: Drop homeroom from the status dim**, its yml and its unit test.
 
 - [ ] **Step 6: Run dbt and Cube tests**
 
   Run:
-  `uv run dbt build --select dim_student_section_enrollments dim_student_enrollment_status <DEV>`
+  `uv run dbt build --select dim_course_sections dim_student_enrollment_status <DEV>`
   and
   `npm ci --prefix src/cube 2>&1 | tail -n 3 && uv run --with ruamel.yaml pytest tests/cube/test_cube_schema.py tests/cube/test_cube_pii_tags.py tests/test_sync_cube_descriptions.py -q -rs 2>&1 | tail -n 15 && uv run --with ruamel.yaml scripts/sync_cube_descriptions.py --check`
   Expected: all PASS, no drift.
@@ -376,12 +373,14 @@ Run every command from it; use `git -C <worktree>` and `uv run`.
 - [ ] **Step 3: Cost gate.** Take Cube's SQL (`mcp__claude_ai_Cube__sql`) for
       each query below, rewrite its tables to the dev relations with the merged
       shape (status members read from dev `dim_student_enrollments`, homeroom
-      from dev `dim_student_section_enrollments`), and dry-run each with
-      `execute_sql_readonly` (`dryRun: true`): - `pct_students_at_level` by
-      `mastery_level` - the same, sliced by `is_iep`, `meal_eligibility`,
-      `ela_bucket`, and `homeroom_name` - the multi-stage measure of
-      `student_attendance_enrollment_daily_view` and of
-      `student_attendance_enrollment_periods_view`
+      from dev `dim_course_sections`), and dry-run each with
+      `execute_sql_readonly` (`dryRun: true`):
+
+  - `pct_students_at_level` by `mastery_level`
+  - the same, sliced by `is_iep`, `meal_eligibility`, `ela_bucket`, and
+    `homeroom_name`
+  - the multi-stage measure of `student_attendance_enrollment_daily_view` and of
+    `student_attendance_enrollment_periods_view`
 
   Expected: all 7 plan. Save the SQL and results under the plan's workspace.
 
@@ -412,7 +411,8 @@ Only if Task 5's gate passed.
   scores)
 - Modify: `tests/cube/test_cube_schema.py` TWINS,
   `tests/cube/fixtures/cube_sql_response.json` where it names the status cube
-- Modify: `models/exposures/cube.yml` (drop the status dim's `ref`)
+- Modify: `models/exposures/cube.yml` (drop the `ref`s to the status dim and
+  `dim_student_504_status`, which no cube reads)
 - Delete: `models/marts/dimensions/dim_student_enrollment_status.sql` and its
   yml
 
@@ -471,6 +471,7 @@ Only if Task 5's gate passed.
 
 - Cube `load` of `pct_students_at_level` by `mastery_level` and by each sliced
   field returns rows.
-- Before merge: the domain owner confirms the Miami homeroom pick rule (Task 7
-  parity counts attached); Compliance confirms the tags on `section_number` and
-  `section_label`.
+- Before merge: the domain owner confirms the homeroom pick rule and dropping
+  the teacher-name fallback (Task 7 parity counts attached); Compliance confirms
+  `section_label` and the 2 homeroom Cube members as `contains_pii: false`
+  (today `true` on the status dim).
