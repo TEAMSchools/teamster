@@ -321,7 +321,7 @@ cubes:
         description: >-
           Grain: DIBELS Progress Monitoring only. Distinct students expected to
           test, under either method.
-        sql: "{student_section_enrollments.student_enrollment_key}"
+        sql: "{students.student_key}"
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
@@ -331,13 +331,17 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: count_pm_tested
         description: >-
           Grain: DIBELS Progress Monitoring only. Distinct expected students
           whose expected row reads Tested in round_status: every expected
           measure sat on a round row, the measure sat on a measure-standard row.
-        sql: "{student_section_enrollments.student_enrollment_key}"
+        sql: "{students.student_key}"
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
@@ -348,13 +352,17 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: count_aimline_students
         description: >-
           Grain: DIBELS Progress Monitoring, aimline method only. Distinct
           students the aimline method expects to test; the denominator of every
           pct_aimline_ measure.
-        sql: "{student_section_enrollments.student_enrollment_key}"
+        sql: "{students.student_key}"
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
@@ -365,13 +373,17 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: count_aimline_meeting
         description: >-
           Grain: DIBELS Progress Monitoring, aimline method only. Distinct
           students whose aimline_category reads Meeting Aimline, Meeting
           Benchmark or Meeting Aimline, Not Yet at Benchmark.
-        sql: "{student_section_enrollments.student_enrollment_key}"
+        sql: "{students.student_key}"
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
@@ -385,13 +397,17 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: count_aimline_meeting_not_yet_benchmark
         description: >-
           Grain: DIBELS Progress Monitoring, aimline method only. Distinct
           students whose aimline_category reads Meeting Aimline, Not Yet at
           Benchmark.
-        sql: "{student_section_enrollments.student_enrollment_key}"
+        sql: "{students.student_key}"
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
@@ -403,12 +419,16 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: count_aimline_below
         description: >-
           Grain: DIBELS Progress Monitoring, aimline method only. Distinct
           students whose aimline_category reads Below Aimline.
-        sql: "{student_section_enrollments.student_enrollment_key}"
+        sql: "{students.student_key}"
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
@@ -420,12 +440,17 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: count_aimline_round_incomplete
         description: >-
           Grain: DIBELS Progress Monitoring, aimline method, round rows only.
-          Distinct students who sat part of the round.
-        sql: "{student_section_enrollments.student_enrollment_key}"
+          Distinct students whose round aimline_category reads Round Incomplete:
+          they sat part of the round.
+        sql: "{students.student_key}"
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
@@ -434,7 +459,7 @@ cubes:
               Monitoring'
           - sql: "{CUBE}.is_aimline_expected"
           - sql: "{CUBE}.response_type_code IS NULL"
-          - sql: "{round_status} = 'Round Incomplete'"
+          - sql: "{aimline_category} = 'Round Incomplete'"
         public: true
         meta:
           contains_pii: false
@@ -443,7 +468,7 @@ cubes:
         description: >-
           Grain: DIBELS Progress Monitoring, aimline method only. Distinct
           students whose aimline_category reads Not Tested.
-        sql: "{student_section_enrollments.student_enrollment_key}"
+        sql: "{students.student_key}"
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
@@ -455,13 +480,17 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: count_aimline_two_rounds_below
         description: >-
-          Grain: DIBELS Progress Monitoring, aimline method, measure- standard
+          Grain: DIBELS Progress Monitoring, aimline method, measure-standard
           rows only. Distinct students below their aimline on a measure standard
           this round and the previous round they were expected to sit.
-        sql: "{student_section_enrollments.student_enrollment_key}"
+        sql: "{students.student_key}"
         type: count_distinct
         filters:
           - sql: "{student_assessments.assessment_type} = 'dibels'"
@@ -484,6 +513,10 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: pct_aimline_meeting
         description: >-
@@ -496,6 +529,10 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: pct_aimline_meeting_not_yet_benchmark
         description: >-
@@ -509,6 +546,10 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: pct_aimline_below
         description: >-
@@ -520,6 +561,10 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: pct_aimline_round_incomplete
         description: >-
@@ -533,6 +578,9 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Its numerator counts round rows only; filter response_type_code to
+            null so the denominator counts the same rows.
 
       - name: pct_aimline_not_tested
         description: >-
@@ -546,6 +594,10 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Filter response_type_code to null for round results or to 1 measure
+            standard; a query without that filter counts a student once per
+            level, so the shares can add past 100%.
 
       - name: pct_aimline_two_rounds_below
         description: >-
@@ -559,3 +611,7 @@ cubes:
         public: true
         meta:
           contains_pii: false
+          ai_context: >-
+            Its numerator counts measure-standard rows only; filter
+            response_type_code to 1 measure standard so the denominator counts
+            the same rows.

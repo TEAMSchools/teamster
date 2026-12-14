@@ -794,26 +794,24 @@ cubes:
         description: >-
           T&L's round bucket under the Aimline method, from the round's overall
           row.
-        sql: >-
-          MAX(IF({CUBE}.response_type = 'overall',
-          {CUBE}.aimline_round_category, NULL))
-        type: string
+        sql: "{CUBE}.aimline_round_category"
+        type: max
         public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'overall'"
         meta:
-          # a string measure: the description sync does not write its tag
           contains_pii: true
 
       - name: _aimline_benchmark_category
         description: >-
           T&L's bucket under the Aimline method for a measure standard, from its
           standard row.
-        sql: >-
-          MAX(IF({CUBE}.response_type = 'standard',
-          {CUBE}.aimline_benchmark_category, NULL))
-        type: string
+        sql: "{CUBE}.aimline_benchmark_category"
+        type: max
         public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'standard'"
         meta:
-          # a string measure: the description sync does not write its tag
           contains_pii: true
 
       - name: _count_two_rounds_below_aimline
