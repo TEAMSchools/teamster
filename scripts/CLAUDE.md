@@ -47,13 +47,16 @@
 Reference implementation: [`src/cube/mcp/server.py`](../src/cube/mcp/server.py).
 Pattern:
 
-- PEP 723 inline `dependencies` (mcp, httpx, pyjwt, pydantic) — `uv run`
-  installs them at launch; don't add to `pyproject.toml` for MCP-only deps.
-- FastMCP with `instructions=` for server-level guidance shown to the LLM
-  (member naming, filter operators, PII defaults, etc.).
-- Per-user config that can't be derived from env: `Context.elicit()` with a
-  `BaseModel` schema, cache the answer at `~/.config/teamster/<name>` so the
-  prompt fires once per user. Allow `<UPPER>_OVERRIDE` env var to bypass.
+- PEP 723 inline `dependencies` (mcp, httpx, pyjwt) — `uv run` installs them at
+  launch; don't add to `pyproject.toml` for MCP-only deps.
+- `MCPServer` with load-bearing guidance (member naming, filter operators, PII
+  defaults) in each tool's docstring. Keep `instructions=` to a short
+  orientation: some clients drop or truncate it.
+- Per-user config that can't be derived from env: read an environment variable,
+  then a cache file at `~/.config/teamster/<name>`, and raise a `ToolError`
+  naming both when neither is set. Do not prompt with `Context.elicit()`: the VS
+  Code extension swallows the prompt, and the SDK raises `NoBackChannelError` on
+  a connection with no channel for server-initiated requests.
 - Launcher (`<name>-mcp-launch.sh`) handles only the secret fetch via `op read`;
   non-secret config lives in `.mcp.json` `env:`.
 - A **hosted** (`"type": "http"`) server has no launcher, and `${VAR}` in its
