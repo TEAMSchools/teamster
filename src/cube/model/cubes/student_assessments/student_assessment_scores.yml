@@ -551,6 +551,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             BOY to MOY is this value on MOY rows; BOY to EOY is this value on
             EOY rows, so always filter administration_period to 1 window. For
@@ -569,6 +570,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             MOY to EOY growth. For the composite, filter response_type to
             overall. For growth groups, use
@@ -595,6 +597,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             The Literacy Dashboard's composite growth groups. Filter
             administration_period to MOY for BOY to MOY, or to EOY for BOY to
@@ -624,6 +627,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             The Literacy Dashboard's MOY to EOY growth groups. Filter
             response_type to overall for the composite, and count with
@@ -649,9 +653,64 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             The Literacy Dashboard's Composite Expectations: filter
             response_type to overall and administration_period to 1 window.
+
+      # The same mapping is placement_3_level in stg_iready__diagnostic_results;
+      # a label change goes in both.
+      - name: iready_placement_3_level
+        description: >-
+          The i-Ready relative placement in 3 levels: On or Above Grade Level
+          (Early On or Mid or Above Grade Level), 1 Grade Level Below, or Two or
+          More Grade Levels Below (2, or 3 or More, Grade Levels Below). Null
+          for every other source.
+        sql: >-
+          CASE
+            WHEN {student_assessments.assessment_type} != 'iready' THEN NULL
+            WHEN {CUBE}.proficiency_level
+              IN ('Early On Grade Level', 'Mid or Above Grade Level')
+              THEN 'On or Above Grade Level'
+            WHEN {CUBE}.proficiency_level = '1 Grade Level Below'
+              THEN '1 Grade Level Below'
+            WHEN {CUBE}.proficiency_level
+              IN ('2 Grade Levels Below', '3 or More Grade Levels Below')
+              THEN 'Two or More Grade Levels Below'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Filter response_type to overall for the diagnostic's overall
+            placement; domain rows carry a placement per domain.
+
+      # The same mapping is overall_relative_placement_int in
+      # stg_iready__diagnostic_results.
+      - name: iready_placement_number
+        description: >-
+          The i-Ready relative placement as a number from 1 (3 or More Grade
+          Levels Below) to 5 (Mid or Above Grade Level), for sorting and
+          thresholds: 4 and 5 are on grade level. Null for every other source.
+        sql: >-
+          CASE
+            WHEN {student_assessments.assessment_type} != 'iready' THEN NULL
+            WHEN {CUBE}.proficiency_level = '3 or More Grade Levels Below'
+              THEN 1
+            WHEN {CUBE}.proficiency_level = '2 Grade Levels Below' THEN 2
+            WHEN {CUBE}.proficiency_level = '1 Grade Level Below' THEN 3
+            WHEN {CUBE}.proficiency_level = 'Early On Grade Level' THEN 4
+            WHEN {CUBE}.proficiency_level = 'Mid or Above Grade Level' THEN 5
+          END
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Filter response_type to overall for the diagnostic's overall
+            placement. For the share on grade level, use pct_proficient rather
+            than averaging this number.
 
     measures:
       # Three nested counts, widest first: assigned contains taken contains
@@ -940,6 +999,8 @@ cubes:
         filters:
           - sql:
               "{CUBE}.proficiency_level_change_since_first_period IS NOT NULL"
+        meta:
+          contains_pii: false
 
       - name: _count_students_with_growth_since_first_period_all_groups
         description: >-
@@ -952,6 +1013,8 @@ cubes:
         reduce_by:
           - proficiency_level_growth_since_first_period
         public: false
+        meta:
+          contains_pii: false
 
       - name: pct_students_by_growth_since_first_period
         description: >-
@@ -968,6 +1031,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Group by proficiency_level_growth_since_first_period, filter
             response_type to overall for the composite, and filter
@@ -988,6 +1052,8 @@ cubes:
         filters:
           - sql:
               "{CUBE}.proficiency_level_change_since_second_period IS NOT NULL"
+        meta:
+          contains_pii: false
 
       - name: _count_students_with_growth_since_second_period_all_groups
         description: >-
@@ -1000,6 +1066,8 @@ cubes:
         reduce_by:
           - proficiency_level_growth_since_second_period
         public: false
+        meta:
+          contains_pii: false
 
       - name: pct_students_by_growth_since_second_period
         description: >-
@@ -1018,6 +1086,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             MOY to EOY growth. Group by
             proficiency_level_growth_since_second_period and filter

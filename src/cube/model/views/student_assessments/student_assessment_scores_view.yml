@@ -77,6 +77,8 @@ views:
           - proficiency_level_growth_since_first_period
           - proficiency_level_growth_since_second_period
           - dibels_benchmark_expectation
+          - iready_placement_3_level
+          - iready_placement_number
 
       - join_path: student_assessment_scores.student_assessment_administrations.student_assessments
         includes:
@@ -169,6 +171,7 @@ views:
       - join_path: student_assessment_scores.student_section_enrollments.student_school_enrollments
         includes:
           - grade_level
+          - grade_level_band
           - graduation_year
           - year_in_network
           - is_retained_year
@@ -308,6 +311,8 @@ views:
             - date_taken
             - enrollment_resolution
             - proficiency_level
+            - iready_placement_3_level
+            - iready_placement_number
             - performance_band_label_number
             - mastery_level
             - is_far_below
@@ -426,6 +431,7 @@ views:
             - entry_date
             - last_enrolled_date
             - grade_level
+            - grade_level_band
             - graduation_year
             - year_in_network
             - is_retained_year

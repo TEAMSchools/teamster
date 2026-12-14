@@ -99,6 +99,22 @@ cubes:
         meta:
           contains_pii: true
 
+      - name: grade_level_band
+        description: >-
+          The student's grade in 3 bands: K-2, 3-4 or 5-8. Null for preschool
+          and grades 9 to 12. A band of the student's own grade, not the grade
+          band the school serves.
+        sql: >-
+          CASE
+            WHEN {CUBE}.grade_level BETWEEN 0 AND 2 THEN 'K-2'
+            WHEN {CUBE}.grade_level BETWEEN 3 AND 4 THEN '3-4'
+            WHEN {CUBE}.grade_level BETWEEN 5 AND 8 THEN '5-8'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
       - name: graduation_year
         description: Student graduation year.
         sql: graduation_year
