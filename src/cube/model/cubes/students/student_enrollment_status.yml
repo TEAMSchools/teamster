@@ -99,31 +99,6 @@ cubes:
         meta:
           contains_pii: true
 
-      - name: homeroom_name
-        description: >-
-          The display name of the student's homeroom for this school year and
-          school. In NJ, the letters in the homeroom section number, or the
-          homeroom teacher's name when the section number has no letters; in
-          Miami, the homeroom course period's short name, or the teacher's name.
-          Null where no homeroom course exists, including Miami grades above
-          elementary.
-        sql: homeroom_name
-        type: string
-        public: true
-        meta:
-          contains_pii: true
-
-      - name: homeroom_section_number
-        description: >-
-          The section number of the student's homeroom for this school year and
-          school. Null where no homeroom course exists, including Miami grades
-          above elementary.
-        sql: homeroom_section_number
-        type: string
-        public: true
-        meta:
-          contains_pii: true
-
       - name: ela_bucket
         description: >-
           The student's ELA bucket for this enrollment stint — the bucket of the

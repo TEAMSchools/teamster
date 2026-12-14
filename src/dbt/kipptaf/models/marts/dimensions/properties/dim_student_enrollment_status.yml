@@ -8,9 +8,8 @@ models:
       stint); IEP via latest span; meal via NJ Oct-15 span or earliest fallback,
       Miami via latest span; each bucket via latest span, Bucket 4 when the
       stint has none. Absence of a status row is normalized to false/null — not
-      missing data. Homeroom comes from the enrollment stint, as the assessment
-      dashboards show it. Consumed by the Cube semantic layer as a snowflake
-      sub-dim joined one-to-one to dim_student_enrollments.
+      missing data. Consumed by the Cube semantic layer as a snowflake sub-dim
+      joined one-to-one to dim_student_enrollments.
     columns:
       - name: student_enrollment_key
         data_type: string
@@ -130,101 +129,3 @@ models:
         config:
           meta:
             contains_pii: true
-
-      - name: homeroom_name
-        data_type: string
-        description: >-
-          The display name of the student's homeroom for this school year and
-          school. In NJ, the letters in the homeroom section number, or the
-          homeroom teacher's name when the section number has no letters; in
-          Miami, the homeroom course period's short name, or the teacher's name.
-          Null where no homeroom course exists, including Miami grades above
-          elementary.
-        config:
-          meta:
-            contains_pii: true
-            source_column: int_students__student_enrollments.advisory_name
-
-      - name: homeroom_section_number
-        data_type: string
-        description: >-
-          The section number of the student's homeroom for this school year and
-          school. Null where no homeroom course exists, including Miami grades
-          above elementary.
-        config:
-          meta:
-            contains_pii: true
-            source_column: int_students__student_enrollments.advisory_section_number
-
-unit_tests:
-  - name: unit_dim_student_enrollment_status_homeroom
-    description: >-
-      Copies each stint's homeroom name and section number from its own
-      enrollment row, matched by region, student, year and entry date. A student
-      number reused in another region keeps that region's homeroom, 2 stints in
-      1 year keep their own, and a stint with no enrollment row gets nulls.
-    model: dim_student_enrollment_status
-    given:
-      - input: ref("int_students__enrollment_status_rollup")
-        rows:
-          - student_number: 1001
-            _dbt_source_project: kippnewark
-            academic_year: 2026
-            entrydate: 2026-09-02
-          - student_number: 1001
-            _dbt_source_project: kippmiami
-            academic_year: 2026
-            entrydate: 2026-09-02
-          - student_number: 1002
-            _dbt_source_project: kippnewark
-            academic_year: 2026
-            entrydate: 2026-09-02
-          - student_number: 1002
-            _dbt_source_project: kippnewark
-            academic_year: 2026
-            entrydate: 2027-01-10
-          - student_number: 1003
-            _dbt_source_project: kippcamden
-            academic_year: 2026
-            entrydate: 2026-09-02
-      - input: ref("int_students__student_enrollments")
-        format: sql
-        rows: |
-          select
-              'kippnewark' as _dbt_source_project,
-              1001 as student_number,
-              2026 as academic_year,
-              cast('2026-09-02' as date) as entrydate,
-              'Harvard' as advisory_name,
-              '5HAR' as advisory_section_number,
-          union all
-          select
-              'kippmiami', 1001, 2026, cast('2026-09-02' as date), 'Rm 12', 'HR12'
-          union all
-          select
-              'kippnewark', 1002, 2026, cast('2026-09-02' as date), 'Yale', '6YAL'
-          union all
-          select
-              'kippnewark', 1002, 2026, cast('2027-01-10' as date), 'Penn', '6PEN'
-    expect:
-      rows:
-        # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
-        - student_enrollment_key: d6b8dcf4392bb7c62ec321c120f8c853
-          homeroom_name: Harvard
-          homeroom_section_number: 5HAR
-        # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
-        - student_enrollment_key: c9b0cfb2aef5d75d43b5d1b8c4f7ffe1
-          homeroom_name: Rm 12
-          homeroom_section_number: HR12
-        # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
-        - student_enrollment_key: cc1b5049c911f3eb4b757d8f9dc4ddd9
-          homeroom_name: Yale
-          homeroom_section_number: 6YAL
-        # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
-        - student_enrollment_key: 0fb3ae54198089e62f7e308bd1b5522e
-          homeroom_name: Penn
-          homeroom_section_number: 6PEN
-        # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret
-        - student_enrollment_key: 5d9c9cd87a0185072c5a6e20532c333b
-          homeroom_name: null
-          homeroom_section_number: null

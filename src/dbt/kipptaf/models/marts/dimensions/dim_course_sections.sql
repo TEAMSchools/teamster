@@ -16,6 +16,7 @@ select
     sec.sections_section_number as identifier,
     sec.sections_expression as period,
     sec.sections_room as room,
+    sec.section_label,
 
 from {{ ref("base_powerschool__sections") }} as sec
 left join

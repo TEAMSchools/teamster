@@ -16,6 +16,11 @@ with
             if(cx.ap_course_subject is not null, true, false) as is_ap_course,
 
             coalesce(sec.sections_course_number like 'HR%', false) as is_homeroom,
+
+            -- the letters in the section number name the homeroom (5A -> A)
+            nullif(
+                regexp_extract(sec.sections_section_number, r'(\D+)'), ''
+            ) as section_label,
         from {{ ref("int_powerschool__sections_union") }} as sec
         cross join focus_academic_year_boundary as fay
         left join
@@ -37,6 +42,7 @@ with
             cp.course_id as courses_dcid,
             cp.syear as terms_academic_year,
             cp.short_name as sections_section_number,
+            cp.short_name as section_label,
             loc.powerschool_school_id as sections_schoolid,
             c.short_name as sections_course_number,
 
@@ -276,6 +282,7 @@ select
     _dbt_source_project,
     is_ap_course,
     is_homeroom,
+    section_label,
 from powerschool_conformed
 
 union all
@@ -474,4 +481,5 @@ select
     _dbt_source_project,
     is_ap_course,
     is_homeroom,
+    section_label,
 from focus_conformed

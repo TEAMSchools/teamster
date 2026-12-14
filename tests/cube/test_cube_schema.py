@@ -733,10 +733,14 @@ TWINS.update(
                 "is_out_of_district",
             ]
         },
-        **{
-            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
-            for c in ["homeroom_name", "homeroom_section_number"]
-        },
+        ("homeroom_course_section", "homeroom_name"): (
+            "dim_course_sections",
+            "section_label",
+        ),
+        ("homeroom_course_section", "homeroom_section_number"): (
+            "dim_course_sections",
+            "identifier",
+        ),
         **{
             (f"student_subjects_annual_{role}", c): (
                 "fct_student_subject_status_annual",
