@@ -151,16 +151,15 @@ def test_jwks_verifier_rejects_invalid_token(
     assert result is None
 
 
-def _authenticate(monkeypatch: pytest.MonkeyPatch, aud: str | list[str] | None) -> Any:
-    """Run a token signed by a test key through the server's verifier and the
-    SDK's bearer backend, configured as the server configures them in HTTP
-    mode. Only the JWKS fetch is faked."""
+def _auth_status(monkeypatch: pytest.MonkeyPatch, aud: str | list[str] | None) -> int:
+    """POST a token signed by a test key to the HTTP app the SDK builds for
+    this server, and return the status code. Only the JWKS fetch is faked, so
+    the SDK's own auth wiring decides whether the token is accepted."""
     import time
 
     import jwt
     from cryptography.hazmat.primitives.asymmetric import rsa
-    from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend
-    from starlette.requests import HTTPConnection
+    from starlette.testclient import TestClient
 
     monkeypatch.setenv("AUTHKIT_DOMAIN", "kipp.authkit.app")
     monkeypatch.setenv("PUBLIC_URL", "https://cube-mcp.example.run.app")
@@ -181,37 +180,31 @@ def _authenticate(monkeypatch: pytest.MonkeyPatch, aud: str | list[str] | None) 
         "get_signing_key_from_jwt",
         lambda _t: MagicMock(key=key.public_key()),
     )
-    settings = server.mcp.settings.auth
-    backend = BearerAuthBackend(
-        verifier,
-        resource_server_url=settings.resource_server_url
-        if settings.validate_token_resource
-        else None,
+    app = server.mcp.streamable_http_app(stateless_http=True)
+    response = TestClient(app, raise_server_exceptions=False).post(
+        "/mcp", headers={"Authorization": f"Bearer {token}"}, json={}
     )
-    conn = HTTPConnection(
-        {"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())]}
-    )
-    return asyncio.run(backend.authenticate(conn))
+    return response.status_code
 
 
 def test_token_issued_for_this_server_is_accepted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert _authenticate(monkeypatch, "https://cube-mcp.example.run.app/") is not None
+    assert _auth_status(monkeypatch, "https://cube-mcp.example.run.app/") != 401
 
 
 def test_token_with_a_list_audience_naming_this_server_is_accepted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     aud = ["https://other-app.example.com", "https://cube-mcp.example.run.app"]
-    assert _authenticate(monkeypatch, aud) is not None
+    assert _auth_status(monkeypatch, aud) != 401
 
 
 @pytest.mark.parametrize("aud", ["https://other-app.example.com", None])
 def test_token_issued_for_another_app_is_rejected(
     monkeypatch: pytest.MonkeyPatch, aud: str | None
 ) -> None:
-    assert _authenticate(monkeypatch, aud) is None
+    assert _auth_status(monkeypatch, aud) == 401
 
 
 def test_get_user_email_reads_oauth_token_in_http_mode(
@@ -395,10 +388,9 @@ def test_meta_scoped_call_filters_full_catalog_client_side(
 
     result = asyncio.run(server.meta(views=["student_attendance_view"]))
 
-    # No /entities endpoint — Cube's REST API only exposes filtering via a
-    # differently-scoped token this server doesn't mint (verified live: it
-    # 403s "Required scope is missing" against our JWT). Filter the one
-    # working /meta fetch client-side instead.
+    # Cube's /meta takes no view filter, and Cube Cloud's /entities endpoints
+    # 403 "Required scope is missing" against our JWT (verified live). Filter
+    # the one working /meta fetch here instead.
     assert calls == [("GET", "/meta")]
     assert result["cubes"] == [{"name": "student_attendance_view", "measures": []}]
 

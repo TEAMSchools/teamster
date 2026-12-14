@@ -55,8 +55,8 @@ Pattern:
 - Per-user config that can't be derived from env: read an environment variable,
   then a cache file at `~/.config/teamster/<name>`, and raise a `ToolError`
   naming both when neither is set. Do not prompt with `Context.elicit()`: the VS
-  Code extension swallows the prompt, and MCP revision 2026-07-28 drops
-  server-to-client requests.
+  Code extension swallows the prompt, and the SDK raises `NoBackChannelError` on
+  a connection with no channel for server-initiated requests.
 - Launcher (`<name>-mcp-launch.sh`) handles only the secret fetch via `op read`;
   non-secret config lives in `.mcp.json` `env:`.
 - A **hosted** (`"type": "http"`) server has no launcher, and `${VAR}` in its
