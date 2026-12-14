@@ -9,7 +9,7 @@ def build_partitions_def(
     r"""Build a Cambium summative feed's partitions definition.
 
     Both dimensions are closed lists rather than an open `\d{4}` or `\w+`, and
-    `build_remote_file_regex` builds the filename alternations from them. A
+    the regex builders below read the filename alternations from them. A
     token that MATCHES the regex but is not a declared partition raises inside
     Dagster's resolve_run_requests, which processes every run request for a tick
     in one pass -- so the whole tick fails, the cursor is not persisted, the file
