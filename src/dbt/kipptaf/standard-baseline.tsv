@@ -76,7 +76,6 @@ kipptaf.dim_staff_work_assignments	A1	kipptaf.stg_people__employee_numbers	#5809
 kipptaf.dim_staffing_positions	A1	kipptaf.snapshot_seat_tracker__seats	#5809
 kipptaf.dim_staffing_positions	A1	kipptaf.stg_google_appsheet__seat_tracker__seats	#5806
 kipptaf.dim_student_bucket_status	A12	kipptaf.int_extracts__student_enrollments	#6398
-kipptaf.dim_student_enrollment_status	A12	kipptaf.int_extracts__student_enrollments	#6398
 kipptaf.dim_student_enrollments	A12	kipptaf.int_extracts__student_enrollments	#6398
 kipptaf.dim_students	A1	kipptaf.stg_kippadb__contact	#5809
 kipptaf.dim_students	A1	kipptaf.stg_powerschool__s_nj_stu_x	#5809

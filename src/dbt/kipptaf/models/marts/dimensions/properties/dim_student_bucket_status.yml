@@ -10,11 +10,11 @@ models:
       span per assignment, and a student with 2 stints in a year has a span per
       stint. A stint that exits on its entry date covers no date and gets no
       span. The 4-bucket model starts in 2025-26; Bucket 4 is never stored, so a
-      stint with no span here reads Bucket 4 in dim_student_enrollment_status,
-      which reads the is_latest_in_enrollment span for 1 bucket per stint and
-      subject. Spans for 1 stint and subject never overlap, because the source
-      models end each assignment when the next one starts, so a point-in-time
-      query returns at most 1 bucket per student and subject.
+      stint with no span here reads Bucket 4 in dim_student_enrollments, which
+      reads the is_latest_in_enrollment span for 1 bucket per stint and subject.
+      Spans for 1 stint and subject never overlap, because the source models end
+      each assignment when the next one starts, so a point-in-time query returns
+      at most 1 bucket per student and subject.
     config:
       meta:
         dagster:
@@ -91,7 +91,7 @@ models:
           True on the stint's latest span for the subject: the latest
           effective_date_start_key, then the later assignment_date when 2 spans
           are clipped to the same start. Exactly 1 span per stint and subject is
-          true; it gives the stint's bucket in dim_student_enrollment_status.
+          true; it gives the stint's bucket in dim_student_enrollments.
 
       - name: student_key
         data_type: string
@@ -107,7 +107,7 @@ models:
         description: >-
           Foreign key to `dim_student_enrollments.student_enrollment_key`: the
           stint this span is clipped to. Not unique here; read
-          dim_student_enrollment_status for 1 bucket per stint.
+          dim_student_enrollments for 1 bucket per stint.
         config:
           meta:
             foreign_key:

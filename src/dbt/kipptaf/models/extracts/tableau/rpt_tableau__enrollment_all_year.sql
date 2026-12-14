@@ -8,10 +8,9 @@ with
             e.resident_district,
             e.is_self_contained,
             e.is_out_of_district,
-
-            s.special_education_code,
-            s.is_ell,
-            s.meal_eligibility,
+            e.special_education_code,
+            e.is_ell,
+            e.meal_eligibility,
 
             r.`name` as region_name,
 
@@ -36,9 +35,6 @@ with
                 order by e.entry_date_key desc, e.student_enrollment_key desc
             ) as rn_network,
         from {{ ref("dim_student_enrollments") }} as e
-        inner join
-            {{ ref("dim_student_enrollment_status") }} as s
-            on e.student_enrollment_key = s.student_enrollment_key
         inner join {{ ref("dim_locations") }} as l on e.location_key = l.location_key
         inner join {{ ref("dim_regions") }} as r on l.region_key = r.region_key
         where

@@ -31,7 +31,7 @@ with
             -- Miami takes the latest span, NJ the earliest
             if(
                 _dbt_source_project = 'kippmiami',
-                - unix_date(effective_date_start),
+                -1 * unix_date(effective_date_start),
                 unix_date(effective_date_start)
             ) as span_sort,
 
