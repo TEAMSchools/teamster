@@ -157,76 +157,6 @@ models:
             source_column: int_students__student_enrollments.advisory_section_number
 
 unit_tests:
-  - name: unit_dim_student_enrollment_status_buckets
-    description: >-
-      Gives each stint from 2025-26 on the bucket of its is_latest_in_enrollment
-      span per subject, and Bucket 4 when the stint has no span; leaves both
-      buckets null before 2025-26 and on grade 99 rows.
-    model: dim_student_enrollment_status
-    given:
-      - input: ref("dim_student_enrollments")
-        rows:
-          - student_enrollment_key: k1
-            academic_year: 2025
-            grade_level: 5
-          - student_enrollment_key: k2
-            academic_year: 2024
-            grade_level: 5
-          - student_enrollment_key: k3
-            academic_year: 2026
-            grade_level: 99
-          - student_enrollment_key: k4
-            academic_year: 2026
-            grade_level: 6
-      - input: ref("dim_student_ell_status")
-        rows: []
-      - input: ref("int_students__student_enrollments")
-        format: sql
-        rows: |
-          select
-              cast(null as string) as _dbt_source_project,
-              cast(null as int64) as student_number,
-              cast(null as int64) as academic_year,
-              cast(null as date) as entrydate,
-              cast(null as string) as advisory_name,
-              cast(null as string) as advisory_section_number,
-          from unnest([1])
-          where false
-      - input: ref("dim_student_iep_status")
-        rows: []
-      - input: ref("dim_student_meal_eligibility_status")
-        rows: []
-      - input: ref("dim_student_bucket_status")
-        format: sql
-        rows: |
-          select
-              'k1' as student_enrollment_key,
-              'Reading' as `subject`,
-              'Bucket 2' as bucket,
-              true as is_latest_in_enrollment
-          union all
-          select 'k2', 'Reading', 'Bucket 1', true
-          union all
-          select 'k3', 'Math', 'Bucket 1', true
-          union all
-          select 'k4', 'Math', 'Bucket 1', false
-          union all
-          select 'k4', 'Math', 'Bucket 3', true
-    expect:
-      rows:
-        - student_enrollment_key: k1
-          ela_bucket: Bucket 2
-          math_bucket: Bucket 4
-        - student_enrollment_key: k2
-          ela_bucket: null
-          math_bucket: null
-        - student_enrollment_key: k3
-          ela_bucket: null
-          math_bucket: null
-        - student_enrollment_key: k4
-          ela_bucket: Bucket 4
-          math_bucket: Bucket 3
-
   - name: unit_dim_student_enrollment_status_homeroom
     description: >-
       Copies each stint's homeroom name and section number from its own
@@ -235,23 +165,28 @@ unit_tests:
       1 year keep their own, and a stint with no enrollment row gets nulls.
     model: dim_student_enrollment_status
     given:
-      - input: ref("dim_student_enrollments")
-        format: sql
-        rows: |
-          select
-              to_hex(md5('1001-kippnewark-2026-2026-09-02')) as student_enrollment_key,
-              2026 as academic_year,
-              5 as grade_level
-          union all
-          select to_hex(md5('1001-kippmiami-2026-2026-09-02')), 2026, 5
-          union all
-          select to_hex(md5('1002-kippnewark-2026-2026-09-02')), 2026, 6
-          union all
-          select to_hex(md5('1002-kippnewark-2026-2027-01-10')), 2026, 6
-          union all
-          select to_hex(md5('1003-kippcamden-2026-2026-09-02')), 2026, 7
-      - input: ref("dim_student_ell_status")
-        rows: []
+      - input: ref("int_students__enrollment_status_rollup")
+        rows:
+          - student_number: 1001
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            entrydate: 2026-09-02
+          - student_number: 1001
+            _dbt_source_project: kippmiami
+            academic_year: 2026
+            entrydate: 2026-09-02
+          - student_number: 1002
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            entrydate: 2026-09-02
+          - student_number: 1002
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            entrydate: 2027-01-10
+          - student_number: 1003
+            _dbt_source_project: kippcamden
+            academic_year: 2026
+            entrydate: 2026-09-02
       - input: ref("int_students__student_enrollments")
         format: sql
         rows: |
@@ -271,20 +206,6 @@ unit_tests:
           union all
           select
               'kippnewark', 1002, 2026, cast('2027-01-10' as date), 'Penn', '6PEN'
-      - input: ref("dim_student_iep_status")
-        rows: []
-      - input: ref("dim_student_meal_eligibility_status")
-        rows: []
-      - input: ref("dim_student_bucket_status")
-        format: sql
-        rows: |
-          select
-              cast(null as string) as student_enrollment_key,
-              cast(null as string) as `subject`,
-              cast(null as string) as bucket,
-              cast(null as bool) as is_latest_in_enrollment
-          from unnest([1])
-          where false
     expect:
       rows:
         # trunk-ignore(gitleaks/generic-api-key): md5 fixture key, not a secret

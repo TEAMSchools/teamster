@@ -1,0 +1,259 @@
+models:
+  - name: int_students__enrollment_status_rollup
+    description: >-
+      One row per enrollment stint with a single ELL, IEP, meal eligibility, ELA
+      bucket and math bucket value, collapsed from the status spans. ELL is true
+      when the stint has an ELL span. IEP fields come from the latest IEP span.
+      Meal fields come, in New Jersey, from the span covering October 15 of the
+      academic year, or the earliest span when none covers it; in Miami, from
+      the latest span. Each bucket is the bucket of the latest span for its
+      subject, or Bucket 4 when the stint has none; both buckets are null before
+      2025-26 and on grade 99 rows. A stint with no span reads false or null.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - _dbt_source_project
+              - academic_year
+              - entrydate
+          config:
+            severity: error
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn_iep:
+              reason: >-
+                Business rule — a stint's IEP fields come from its latest IEP
+                span.
+              sha: 113e8604587c
+            rn_meal:
+              reason: >-
+                Business rule — a stint's meal fields come from its October 15
+                span in New Jersey, or its latest span in Miami.
+              sha: 94992c3d079c
+    columns:
+      - name: student_number
+        description: The student's school-facing student number.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: _dbt_source_project
+        description: District code location derived from _dbt_source_relation.
+
+      - name: academic_year
+        description: >-
+          Academic year of the stint, as its start year (2025 for 2025-26).
+
+      - name: entrydate
+        description: >-
+          The stint's entry date. Null on graduate placeholder rows.
+
+      - name: iep_classification
+        description: >-
+          IEP placement classification for this enrollment stint, from the
+          latest IEP span. Null when the stint has no IEP span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_code
+        description: >-
+          NJ state special education code from the latest IEP span. Null for
+          Miami.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_name
+        description: >-
+          Label for the NJ special education code from the latest IEP span. Null
+          for Miami.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_placement
+        description: >-
+          NJ special education placement category from the latest IEP span. Null
+          for Miami.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: meal_eligibility
+        description: >-
+          Meal eligibility category for this enrollment stint (F, R, FDC, P,
+          Unknown). Null when the stint has no meal span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_ell
+        description: >-
+          True when the stint has an ELL span; false when it has none.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_iep
+        description: >-
+          True when the stint's latest IEP span is an active IEP; false when the
+          stint has no IEP span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_meal_eligible
+        description: >-
+          True when the stint's chosen meal span is free, reduced or direct
+          certification; false when the stint has no meal span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: ela_bucket
+        description: >-
+          The bucket of the stint's latest reading span, or Bucket 4 when it has
+          none. Null before 2025-26 and on grade 99 rows.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: math_bucket
+        description: >-
+          The bucket of the stint's latest math span, or Bucket 4 when it has
+          none. Null before 2025-26 and on grade 99 rows.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: unit_int_students__enrollment_status_rollup_buckets
+    description: >-
+      Gives each stint from 2025-26 on the bucket of its is_latest_in_enrollment
+      span per subject, and Bucket 4 when the stint has no span; leaves both
+      buckets null before 2025-26 and on grade 99 rows.
+    model: int_students__enrollment_status_rollup
+    given:
+      - input: ref("int_students__enrollment_stints")
+        rows:
+          - student_number: 1
+            _dbt_source_project: kippnewark
+            academic_year: 2025
+            entrydate: 2025-09-02
+            grade_level: 5
+          - student_number: 2
+            _dbt_source_project: kippnewark
+            academic_year: 2024
+            entrydate: 2024-09-03
+            grade_level: 5
+          - student_number: 3
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            entrydate: null
+            grade_level: 99
+          - student_number: 4
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            entrydate: 2026-09-02
+            grade_level: 6
+      - input: ref("int_students__ell_status")
+        rows: []
+      - input: ref("int_students__iep_status")
+        rows: []
+      - input: ref("int_students__meal_eligibility_status")
+        rows: []
+      - input: ref("int_students__bucket_status")
+        rows:
+          - student_number: 1
+            _dbt_source_project: kippnewark
+            academic_year: 2025
+            entrydate: 2025-09-02
+            subject: Reading
+            bucket: Bucket 2
+            is_latest_in_enrollment: true
+          - student_number: 2
+            _dbt_source_project: kippnewark
+            academic_year: 2024
+            entrydate: 2024-09-03
+            subject: Reading
+            bucket: Bucket 1
+            is_latest_in_enrollment: true
+          - student_number: 3
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            entrydate: null
+            subject: Math
+            bucket: Bucket 1
+            is_latest_in_enrollment: true
+          - student_number: 4
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            entrydate: 2026-09-02
+            subject: Math
+            bucket: Bucket 1
+            is_latest_in_enrollment: false
+          - student_number: 4
+            _dbt_source_project: kippnewark
+            academic_year: 2026
+            entrydate: 2026-09-02
+            subject: Math
+            bucket: Bucket 3
+            is_latest_in_enrollment: true
+    expect:
+      rows:
+        - student_number: 1
+          ela_bucket: Bucket 2
+          math_bucket: Bucket 4
+        - student_number: 2
+          ela_bucket: null
+          math_bucket: null
+        - student_number: 3
+          ela_bucket: null
+          math_bucket: null
+        - student_number: 4
+          ela_bucket: Bucket 4
+          math_bucket: Bucket 3
+
+  - name: unit_int_students__enrollment_status_rollup_two_stints
+    description: >-
+      A student with 2 stints in 1 year gets each stint's own status. The IEP
+      span covers only the second stint, so the first reads false.
+    model: int_students__enrollment_status_rollup
+    given:
+      - input: ref("int_students__enrollment_stints")
+        rows:
+          - student_number: 5
+            _dbt_source_project: kippcamden
+            academic_year: 2025
+            entrydate: 2025-09-02
+            grade_level: 7
+          - student_number: 5
+            _dbt_source_project: kippcamden
+            academic_year: 2025
+            entrydate: 2026-01-05
+            grade_level: 7
+      - input: ref("int_students__ell_status")
+        rows: []
+      - input: ref("int_students__iep_status")
+        rows:
+          - student_number: 5
+            _dbt_source_project: kippcamden
+            academic_year: 2025
+            entrydate: 2026-01-05
+            effective_date_start: 2026-01-05
+            iep_classification: In-Class Resource
+            is_iep: true
+      - input: ref("int_students__meal_eligibility_status")
+        rows: []
+      - input: ref("int_students__bucket_status")
+        rows: []
+    expect:
+      rows:
+        - entrydate: 2025-09-02
+          is_iep: false
+        - entrydate: 2026-01-05
+          is_iep: true
