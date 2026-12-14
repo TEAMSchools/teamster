@@ -235,9 +235,9 @@ data_tests:
           ref:
             name: dim_work_assignment_primary
 
-  - name: dim_student_ell_status__no_overlapping_spans
+  - name: int_students__ell_status__no_overlapping_spans
     description: >-
-      Within a `student_key` partition, consecutive ELL status spans must not
+      Within a student and region, consecutive ELL status spans must not
       overlap. Every emitted row implies `is_ell = true`; overlapping spans
       indicate a single source emitted two simultaneous LEP windows for the same
       student — typically the primary `lepbegindate` and a secondary
@@ -247,20 +247,20 @@ data_tests:
       meta:
         dagster:
           ref:
-            name: dim_student_ell_status
+            name: int_students__ell_status
 
-  - name: dim_student_meal_eligibility_status__no_overlapping_spans
+  - name: int_students__meal_eligibility_status__no_overlapping_spans
     description: >-
-      Within a `student_key` partition, consecutive meal-eligibility spans must
-      not overlap. The NJ leg trims each Titan annual window's end to
+      Within a student and region, consecutive meal-eligibility spans must not
+      overlap. The NJ leg trims each Titan annual window's end to
       day-before-next-row's-start so academic-year boundary overlaps don't
-      surface in the dim.
+      surface in the spans.
     config:
       severity: error
       meta:
         dagster:
           ref:
-            name: dim_student_meal_eligibility_status
+            name: int_students__meal_eligibility_status
 
   - name: test_assessment_completion
     config:

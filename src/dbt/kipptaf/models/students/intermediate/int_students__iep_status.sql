@@ -8,7 +8,7 @@ with
             entrydate,
 
             coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }}
         -- graduates carry NULL entry/exit as a placeholder row; drop them
         -- (no enrollment context to clip against).
         where entrydate is not null
@@ -25,7 +25,7 @@ with
 
             cast(nj_se_placement as string) as special_education_placement,
 
-            -- edplan ships ~24% NULL spedlep; coalesce so NULL and 'No IEP'
+            -- edplan ships NULL spedlep; coalesce so NULL and 'No IEP'
             -- rows group into one island instead of splitting on the lag().
             coalesce(spedlep, 'No IEP') as iep_classification,
 
@@ -44,10 +44,8 @@ with
                 nj_se_placement
             ) as island_fingerprint,
         from {{ ref("int_edplan__njsmart_powerschool_union") }}
-        -- edplan emits ~147 rows with NULL student_number that would otherwise
-        -- collapse into one phantom partition (NULL=NULL in window functions)
-        -- and hash to the dbt_utils null-sentinel student_key, producing
-        -- spurious PK collisions across unrelated upstream rows.
+        -- edplan emits rows with NULL student_number that would otherwise
+        -- collapse into one phantom partition (NULL=NULL in window functions).
         where student_number is not null
     ),
 
@@ -180,28 +178,17 @@ with
     )
 
 select
+    student_number,
     _dbt_source_project,
+    _dbt_source_relation,
+    academic_year,
+    entrydate,
     iep_classification,
     special_education_code,
     special_education_name,
     special_education_placement,
-
-    effective_date_start as effective_date_start_key,
-    effective_date_end as effective_date_end_key,
-
-    {{
-        dbt_utils.generate_surrogate_key(
-            ["student_number", "_dbt_source_project", "effective_date_start"]
-        )
-    }} as student_iep_status_key,
-
-    {{ dbt_utils.generate_surrogate_key(["student_number"]) }} as student_key,
-
-    {{
-        dbt_utils.generate_surrogate_key(
-            ["student_number", "_dbt_source_project", "academic_year", "entrydate"]
-        )
-    }} as student_enrollment_key,
+    effective_date_start,
+    effective_date_end,
 
     iep_classification != 'No IEP' as is_iep,
     effective_date_end = '9999-12-31' as is_current,
