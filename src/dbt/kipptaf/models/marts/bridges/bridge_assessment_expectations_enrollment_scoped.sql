@@ -46,6 +46,6 @@ select
     response_type_code,
     assessment_goal_key,
     is_internal_expected,
-    is_aimline_expected,
-    aimline_cohort_level,
+    is_aimline_expected as is_progress_goal_expected,
+    aimline_cohort_level as progress_goal_cohort_level,
 from expectations

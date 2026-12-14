@@ -309,7 +309,9 @@ models:
         description:
           The student's composite level at the benchmark that opens the season,
           Below Benchmark or Well Below Benchmark, which decides the measures
-          they are expected to sit. Null on Internal rows.
+          they are expected to sit under the Aimline method. Internal rows carry
+          the level of the student's Aimline rows in the same round; null for a
+          student the Aimline method does not cover that round.
         config:
           meta:
             contains_pii: true

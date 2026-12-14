@@ -23,10 +23,10 @@ views:
           - round_status
           - response_type_code
           - is_internal_expected
-          - is_aimline_expected
-          - aimline_cohort_level
-          - aimline_category
-          - is_two_rounds_below_aimline
+          - is_progress_goal_expected
+          - progress_goal_cohort_level
+          - progress_goal_category
+          - is_two_rounds_below_progress_goal
           - count_pm_expected
           - count_pm_tested
           - pct_pm_tested
@@ -165,16 +165,16 @@ views:
             - round_status
             - response_type_code
             - is_internal_expected
-            - is_aimline_expected
+            - is_progress_goal_expected
             - assessment_expectation_key
         - name: Progress Monitoring
           members:
             - pm_season
             - pm_round_number
             - is_current_administration
-            - aimline_cohort_level
-            - aimline_category
-            - is_two_rounds_below_aimline
+            - progress_goal_cohort_level
+            - progress_goal_category
+            - is_two_rounds_below_progress_goal
         - name: Location
           members:
             - location_name

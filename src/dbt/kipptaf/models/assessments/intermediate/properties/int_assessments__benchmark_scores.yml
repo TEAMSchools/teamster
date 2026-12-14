@@ -219,11 +219,6 @@ models:
           Whether the student sat the measure standard below their aimline in
           this round and in the previous round they were expected to sit. DIBELS
           progress monitoring standard rows under the Aimline method only.
-      - name: aimline_round_category
-        data_type: string
-        description: >-
-          T&L's reporting bucket for the round under the Aimline method. DIBELS
-          progress monitoring overall rows only.
       - name: is_round_complete
         data_type: boolean
         description: >-
@@ -235,14 +230,14 @@ models:
           The score the student's aimline reaches at the end of the season, the
           target the aimline climbs to. DIBELS progress monitoring standard rows
           under the Aimline method only.
-      - name: aimline_benchmark_category
+      - name: aimline_category
         data_type: string
         description: >-
           T&L's reporting bucket under the Aimline method, read against both the
-          aimline and the next benchmark, for the measure standard on a standard
-          row and for the measure code on a group row. DIBELS progress
-          monitoring standard and group rows only; the round's bucket is
-          aimline_round_category.
+          aimline and the next benchmark: for the measure standard on a standard
+          row, for the measure code on a group row, and for the round on an
+          overall row. Each level has its own label set; only the round adds
+          Round Incomplete. DIBELS progress monitoring rows only.
       - name: illuminate_subject_area
         data_type: string
         description: >-
@@ -597,11 +592,11 @@ unit_tests:
               0 as met_admin_benchmark_goal,
               1 as missed_aimline_consecutive,
               50.0 as goal,
-              'Below Aimline' as aimline_round_category,
+              'Meeting Aimline, Not Yet at Benchmark' as aimline_round_category,
               70.0 as aimline_season_student_goal,
               'Below Aimline' as aimline_category,
               'Did Not Meet Benchmark' as measure_name_code_benchmark_status,
-              'Below Aimline' as measure_name_code_aimline_benchmark_status,
+              'No Aimline Data' as measure_name_code_aimline_benchmark_status,
               'Did Not Meet Benchmark' as round_benchmark_status,
               cast(null as bool) as completed_test_round,
               1 as rn_measure_name_code,
@@ -624,9 +619,8 @@ unit_tests:
           is_padded_benchmark_met: true
           is_next_benchmark_met: false
           is_two_rounds_below_aimline: true
-          aimline_round_category: null
           aimline_season_score_goal: 70
-          aimline_benchmark_category: Below Aimline
+          aimline_category: Below Aimline
         - score_source: dibels_pm
           test_type: Progress Monitoring
           module_code: Composite
@@ -641,9 +635,8 @@ unit_tests:
           is_padded_benchmark_met: null
           is_next_benchmark_met: false
           is_two_rounds_below_aimline: null
-          aimline_round_category: null
           aimline_season_score_goal: null
-          aimline_benchmark_category: Below Aimline
+          aimline_category: No Aimline Data
         - score_source: dibels_pm
           test_type: Progress Monitoring
           module_code: Composite
@@ -658,9 +651,8 @@ unit_tests:
           is_padded_benchmark_met: true
           is_next_benchmark_met: false
           is_two_rounds_below_aimline: null
-          aimline_round_category: Below Aimline
           aimline_season_score_goal: null
-          aimline_benchmark_category: null
+          aimline_category: Meeting Aimline, Not Yet at Benchmark
 
   - name: int_assessments__benchmark_scores__dibels_pm_internal_only_nulls_aimline
     description: >-
@@ -741,7 +733,7 @@ unit_tests:
           is_padded_benchmark_met: true
           is_next_benchmark_met: null
           is_two_rounds_below_aimline: null
-          aimline_round_category: null
+          aimline_category: null
         - score_source: dibels_pm
           test_type: Progress Monitoring
           module_code: Composite
@@ -756,7 +748,7 @@ unit_tests:
           is_padded_benchmark_met: null
           is_next_benchmark_met: null
           is_two_rounds_below_aimline: null
-          aimline_round_category: null
+          aimline_category: null
         - score_source: dibels_pm
           test_type: Progress Monitoring
           module_code: Composite
@@ -771,7 +763,7 @@ unit_tests:
           is_padded_benchmark_met: null
           is_next_benchmark_met: null
           is_two_rounds_below_aimline: null
-          aimline_round_category: null
+          aimline_category: null
 
   - name: int_assessments__benchmark_scores__dibels_pm_group_and_overall_from_sat_row
     description: >-
@@ -878,7 +870,7 @@ unit_tests:
           is_padded_benchmark_met: true
           is_next_benchmark_met: null
           is_two_rounds_below_aimline: null
-          aimline_round_category: null
+          aimline_category: null
           is_round_complete: null
         - score_source: dibels_pm
           test_type: Progress Monitoring
@@ -894,7 +886,7 @@ unit_tests:
           is_padded_benchmark_met: null
           is_next_benchmark_met: null
           is_two_rounds_below_aimline: null
-          aimline_round_category: null
+          aimline_category: null
           is_round_complete: null
         - score_source: dibels_pm
           test_type: Progress Monitoring
@@ -910,5 +902,5 @@ unit_tests:
           is_padded_benchmark_met: null
           is_next_benchmark_met: null
           is_two_rounds_below_aimline: null
-          aimline_round_category: null
+          aimline_category: null
           is_round_complete: false

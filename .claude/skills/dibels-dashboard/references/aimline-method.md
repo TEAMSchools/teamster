@@ -409,8 +409,11 @@ sheet's `model_type = 'Aimline'` filter; both ⏳ sheets carry one, and a copy
 onto an unfiltered sheet would count Internal rows too.
 
 In Cube the tiles are the `count_aimline_` and `pct_aimline_` measures on
-`student_assessment_expectations_view`, over its `aimline_category`. Its
-`count_aimline_round_incomplete` reads round rows only, so the ⏳ tile's
+`student_assessment_expectations_view`, over its `progress_goal_category`. The
+marts and Cube call the aimline method the progress goal method
+(`is_progress_goal_met`, `progress_goal_score` and so on, renamed from
+`aimline_*` on 2026-12-14); the intermediates and the extract keep `aimline_*`.
+Its `count_aimline_round_incomplete` reads round rows only, so the ⏳ tile's
 measure-standard overlap has no Cube twin; expect that difference in validation.
 Name the level on every Cube query (`response_type_code` null for the round, a
 measure standard otherwise); a query mixing the two counts a student once per

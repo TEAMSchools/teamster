@@ -161,8 +161,9 @@ models:
       - name: aimline_cohort_level
         description: >-
           The Benchmark composite level (Below or Well Below Benchmark) that put
-          the student in the aimline cohort for the season. dibels_pm rows the
-          aimline method expects only.
+          the student in the aimline cohort for the season. dibels_pm rows of a
+          student the aimline method covers that round; a student whose rows
+          carry 2 levels in 1 round gets 2 rows per measure.
 
 unit_tests:
   - name: test_internal_reads_anchors
@@ -532,8 +533,9 @@ unit_tests:
     description: >-
       A PM round gives 1 row per expected measure and 1 round row with a null
       level. Each row flags which methods expect it. Only a measure the internal
-      method expects carries its goal key. A student with no resolved section
-      for the round gives no row.
+      method expects carries its goal key, and every row carries the student's
+      aimline cohort level. A student with no resolved section for the round
+      gives no row.
     model: int_assessments__expected_tests_union
     given:
       - input: ref("int_assessments__score_anchors")
@@ -556,19 +558,9 @@ unit_tests:
             expected_round_label: "BOY->MOY: R2"
             expected_measure_standard: ORF
             model_type: Internal
-          - {
-              <<: *pm,
-              model_type: Aimline,
-              aimline_cohort_level: Below Benchmark,
-              rn_round: 1,
-            }
-          - {
-              <<: *pm,
-              expected_measure_standard: NWF,
-              model_type: Aimline,
-              aimline_cohort_level: Below Benchmark,
-              rn_round: 2,
-            }
+            aimline_cohort_level: Below Benchmark
+          - { <<: *pm, model_type: Aimline }
+          - { <<: *pm, expected_measure_standard: NWF, model_type: Aimline }
           - { <<: *pm, student_number: 102 }
       - input: ref("int_assessments__goals")
         rows:

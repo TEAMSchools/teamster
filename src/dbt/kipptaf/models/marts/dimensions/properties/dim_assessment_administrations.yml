@@ -171,9 +171,9 @@ models:
           Whether this is the region's current DIBELS window as of the last
           build. A Progress Monitoring round is current from its first day until
           the next round starts; a Benchmark window is current only while it is
-          open, so between windows no Benchmark window is current. False for
-          every earlier academic year. Null for every other source, which has no
-          window dates.
+          open, so between windows no Benchmark window is current. False before
+          a region's first round of the year starts and for every earlier
+          academic year. Null for every other source, which has no window dates.
         config:
           meta:
             contains_pii: false
@@ -183,8 +183,9 @@ unit_tests:
     description: >-
       A PM round is current from its start until a later round starts, so the
       latest started round is current even after its window ends. A Benchmark
-      window is current only while it is open. A window in an earlier academic
-      year is never current, and a source with no windows has no flag.
+      window is current only while it is open. A region whose first round has
+      not started has no current round. A window in an earlier academic year is
+      never current, and a source with no windows has no flag.
     model: dim_assessment_administrations
     given:
       - input: ref("int_assessments__assessments_canonical")
@@ -246,6 +247,13 @@ unit_tests:
               expected_start_date: 2099-01-01,
               expected_end_date: 2099-01-31,
             }
+          - {
+              <<: *pm,
+              _dbt_source_project: kippcamden,
+              expected_round_label: "MOY->EOY: R1",
+              expected_start_date: 2099-02-01,
+              expected_end_date: 2099-02-28,
+            }
     expect:
       rows:
         - administration_period: BOY
@@ -269,6 +277,10 @@ unit_tests:
           academic_year: 2026
           is_current_administration: true
         - administration_period: "BOY->MOY: R3"
+          test_type: Progress Monitoring
+          academic_year: 2026
+          is_current_administration: false
+        - administration_period: "MOY->EOY: R1"
           test_type: Progress Monitoring
           academic_year: 2026
           is_current_administration: false

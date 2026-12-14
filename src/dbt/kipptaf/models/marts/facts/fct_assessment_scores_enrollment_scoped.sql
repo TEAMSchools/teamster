@@ -359,10 +359,9 @@ with
             is_padded_benchmark_met,
             is_next_benchmark_met,
             is_two_rounds_below_aimline,
-            aimline_round_category,
             is_round_complete,
             aimline_season_score_goal,
-            aimline_benchmark_category,
+            aimline_category,
             illuminate_subject_area,
         from {{ ref("int_assessments__benchmark_scores") }}
         where score_source = 'dibels_pm'
@@ -453,15 +452,14 @@ select
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
 
-    cast(null as bool) as is_aimline_met,
-    cast(null as numeric) as aimline_score_goal,
+    cast(null as bool) as is_progress_goal_met,
+    cast(null as numeric) as progress_goal_score,
     cast(null as bool) as is_padded_benchmark_met,
     cast(null as bool) as is_next_benchmark_met,
-    cast(null as bool) as is_two_rounds_below_aimline,
-    cast(null as string) as aimline_round_category,
+    cast(null as bool) as is_two_rounds_below_progress_goal,
     cast(null as bool) as is_round_complete,
-    cast(null as numeric) as aimline_season_score_goal,
-    cast(null as string) as aimline_benchmark_category,
+    cast(null as numeric) as season_progress_goal_score,
+    cast(null as string) as progress_goal_category,
 
     sr.resolution_type as enrollment_resolution,
 from internal_assessments as ia
@@ -555,15 +553,14 @@ select
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
 
-    cast(null as bool) as is_aimline_met,
-    cast(null as numeric) as aimline_score_goal,
+    cast(null as bool) as is_progress_goal_met,
+    cast(null as numeric) as progress_goal_score,
     cast(null as bool) as is_padded_benchmark_met,
     cast(null as bool) as is_next_benchmark_met,
-    cast(null as bool) as is_two_rounds_below_aimline,
-    cast(null as string) as aimline_round_category,
+    cast(null as bool) as is_two_rounds_below_progress_goal,
     cast(null as bool) as is_round_complete,
-    cast(null as numeric) as aimline_season_score_goal,
-    cast(null as string) as aimline_benchmark_category,
+    cast(null as numeric) as season_progress_goal_score,
+    cast(null as string) as progress_goal_category,
 
     sr.resolution_type as enrollment_resolution,
 from state_union as su
@@ -661,15 +658,14 @@ select
     va.proficiency_level_change_since_first_period,
     va.proficiency_level_change_since_second_period,
 
-    cast(null as bool) as is_aimline_met,
-    cast(null as numeric) as aimline_score_goal,
+    cast(null as bool) as is_progress_goal_met,
+    cast(null as numeric) as progress_goal_score,
     cast(null as bool) as is_padded_benchmark_met,
     cast(null as bool) as is_next_benchmark_met,
-    cast(null as bool) as is_two_rounds_below_aimline,
-    cast(null as string) as aimline_round_category,
+    cast(null as bool) as is_two_rounds_below_progress_goal,
     cast(null as bool) as is_round_complete,
-    cast(null as numeric) as aimline_season_score_goal,
-    cast(null as string) as aimline_benchmark_category,
+    cast(null as numeric) as season_progress_goal_score,
+    cast(null as string) as progress_goal_category,
 
     sr.resolution_type as enrollment_resolution,
 from vendor_all as va
@@ -760,15 +756,14 @@ select
     cast(null as int64) as proficiency_level_change_since_first_period,
     cast(null as int64) as proficiency_level_change_since_second_period,
 
-    pm.is_aimline_met,
-    pm.aimline_score_goal,
+    pm.is_aimline_met as is_progress_goal_met,
+    pm.aimline_score_goal as progress_goal_score,
     pm.is_padded_benchmark_met,
     pm.is_next_benchmark_met,
-    pm.is_two_rounds_below_aimline,
-    pm.aimline_round_category,
+    pm.is_two_rounds_below_aimline as is_two_rounds_below_progress_goal,
     pm.is_round_complete,
-    pm.aimline_season_score_goal,
-    pm.aimline_benchmark_category,
+    pm.aimline_season_score_goal as season_progress_goal_score,
+    pm.aimline_category as progress_goal_category,
 
     sr.resolution_type as enrollment_resolution,
 from dibels_pm_scores as pm

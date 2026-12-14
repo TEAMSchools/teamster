@@ -389,7 +389,8 @@ select
         when academic_year != {{ var("current_academic_year") }}
         then false
         when test_type = 'Progress Monitoring'
-        then window_start_date = latest_started_window_start_date
+        -- no round has started yet in the region's year
+        then coalesce(window_start_date = latest_started_window_start_date, false)
         when test_type = 'Benchmark'
         then
             window_start_date <= current_date('{{ var("local_timezone") }}')

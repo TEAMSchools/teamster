@@ -70,16 +70,15 @@ views:
           - is_low_25
           - state_test_proficiency
           - dibels_most_recent_composite
-          - is_aimline_met
-          - aimline_score_goal
-          - aimline_season_score_goal
+          - is_progress_goal_met
+          - progress_goal_score
+          - season_progress_goal_score
           - is_padded_benchmark_met
           - is_next_benchmark_met
-          - is_two_rounds_below_aimline
-          - aimline_benchmark_category
-          - aimline_round_category
-          - aimline_gap_to_target
-          - aimline_season_goal_gap
+          - is_two_rounds_below_progress_goal
+          - progress_goal_category
+          - progress_goal_gap_to_target
+          - season_progress_goal_gap
           - benchmark_goal_gap
 
       - join_path: student_assessment_scores.student_assessment_administrations.student_assessments
@@ -331,16 +330,15 @@ views:
             - pm_season
             - pm_round_number
             - is_current_administration
-            - is_aimline_met
-            - aimline_score_goal
-            - aimline_season_score_goal
+            - is_progress_goal_met
+            - progress_goal_score
+            - season_progress_goal_score
             - is_padded_benchmark_met
             - is_next_benchmark_met
-            - is_two_rounds_below_aimline
-            - aimline_benchmark_category
-            - aimline_round_category
-            - aimline_gap_to_target
-            - aimline_season_goal_gap
+            - is_two_rounds_below_progress_goal
+            - progress_goal_category
+            - progress_goal_gap_to_target
+            - season_progress_goal_gap
             - benchmark_goal_gap
         - name: Goal
           members:
