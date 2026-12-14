@@ -25,7 +25,7 @@ with
 
             cast(nj_se_placement as string) as special_education_placement,
 
-            -- edplan ships ~24% NULL spedlep; coalesce so NULL and 'No IEP'
+            -- edplan ships NULL spedlep; coalesce so NULL and 'No IEP'
             -- rows group into one island instead of splitting on the lag().
             coalesce(spedlep, 'No IEP') as iep_classification,
 
@@ -44,10 +44,8 @@ with
                 nj_se_placement
             ) as island_fingerprint,
         from {{ ref("int_edplan__njsmart_powerschool_union") }}
-        -- edplan emits ~147 rows with NULL student_number that would otherwise
-        -- collapse into one phantom partition (NULL=NULL in window functions)
-        -- and hash to the dbt_utils null-sentinel student_key, producing
-        -- spurious PK collisions across unrelated upstream rows.
+        -- edplan emits rows with NULL student_number that would otherwise
+        -- collapse into one phantom partition (NULL=NULL in window functions).
         where student_number is not null
     ),
 

@@ -1215,6 +1215,7 @@ unit_tests:
               enrolled_window_start_date: 2025-08-13,
               enrolled_window_end_date: 2026-06-05,
               school_last_in_session_date: 2026-06-05,
+              last_enrolled_date: 2026-06-30,
             }
           - {
               student_number: 4,
@@ -1225,6 +1226,7 @@ unit_tests:
               enrolled_window_start_date: 2025-08-13,
               enrolled_window_end_date: 2025-12-19,
               school_last_in_session_date: 2026-06-05,
+              last_enrolled_date: 2025-12-19,
             }
           - {
               student_number: 5,
@@ -1235,6 +1237,7 @@ unit_tests:
               enrolled_window_start_date: 2025-08-13,
               enrolled_window_end_date: 2025-07-31,
               school_last_in_session_date: 2026-06-05,
+              last_enrolled_date: 2025-07-31,
             }
     expect:
       rows:

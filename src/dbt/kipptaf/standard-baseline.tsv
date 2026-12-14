@@ -49,7 +49,6 @@ kipptaf.dim_college_enrollments	A12	kipptaf.int_extracts__student_enrollments_su
 kipptaf.dim_colleges	A1	kipptaf.stg_google_sheets__kippadb__nsc_crosswalk	#5806
 kipptaf.dim_colleges	A1	kipptaf.stg_kippadb__account	#5809
 kipptaf.dim_colleges	A1	kipptaf.stg_nsc__student_tracker	#5809
-kipptaf.dim_course_sections	A1	kipptaf.base_powerschool__sections	#5809
 kipptaf.dim_courses	A1	kipptaf.stg_google_sheets__assessments__course_subject_crosswalk	#5806
 kipptaf.dim_job_candidates	A1	kipptaf.stg_smartrecruiters__applications	#5809
 kipptaf.dim_job_postings	A1	kipptaf.stg_smartrecruiters__applications	#5809

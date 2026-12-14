@@ -257,3 +257,41 @@ unit_tests:
           is_iep: false
         - entrydate: 2026-01-05
           is_iep: true
+
+  - name: unit_int_students__enrollment_status_rollup_two_ell_spans
+    description: >-
+      A stint with 2 ELL spans (an exit and a later re-identification) still
+      gets 1 row, with ELL true.
+    model: int_students__enrollment_status_rollup
+    given:
+      - input: ref("int_students__enrollment_stints")
+        rows:
+          - student_number: 6
+            _dbt_source_project: kippnewark
+            academic_year: 2025
+            entrydate: 2025-09-02
+            grade_level: 4
+      - input: ref("int_students__ell_status")
+        rows:
+          - student_number: 6
+            _dbt_source_project: kippnewark
+            academic_year: 2025
+            entrydate: 2025-09-02
+            effective_date_start: 2025-09-02
+            is_ell: true
+          - student_number: 6
+            _dbt_source_project: kippnewark
+            academic_year: 2025
+            entrydate: 2025-09-02
+            effective_date_start: 2026-01-12
+            is_ell: true
+      - input: ref("int_students__iep_status")
+        rows: []
+      - input: ref("int_students__meal_eligibility_status")
+        rows: []
+      - input: ref("int_students__bucket_status")
+        rows: []
+    expect:
+      rows:
+        - student_number: 6
+          is_ell: true

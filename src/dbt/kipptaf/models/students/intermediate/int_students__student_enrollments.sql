@@ -541,6 +541,9 @@ with
             -- graduate placeholders have no entrydate, and schoolid can be null
             and sf.schoolid is not distinct from es.schoolid
             and sf.entrydate is not distinct from es.entrydate
+            -- both derive it; a disagreement drops the row and fails
+            -- equal_rowcount
+            and sf.last_enrolled_date is not distinct from es.last_enrolled_date
     )
 
 select

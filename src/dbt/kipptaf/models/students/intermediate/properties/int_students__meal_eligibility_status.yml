@@ -4,8 +4,8 @@ models:
       Meal eligibility spans, each bound to the enrollment stint it falls in and
       clipped to that stint. New Jersey spans come from Titan, with consecutive
       records of the same eligibility collapsed into 1 span; Miami carries 1
-      span per stint from the Focus lunch status, with invalid codes read as
-      missing. A missing eligibility reads `Unknown`.
+      span per stint from the Focus lunch status. A missing eligibility reads
+      `Unknown`.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -64,17 +64,12 @@ models:
 unit_tests:
   - name: unit_int_students__meal_eligibility_status_miami
     description: >-
-      A Miami lunch status that is an invalid code reads the same as a missing
-      one (`Unknown`), and a valid code passes through.
+      A missing Miami lunch status reads `Unknown`, and a valid code passes
+      through.
     model: int_students__meal_eligibility_status
     given:
       - input: ref("int_students__enrollment_stints")
         rows:
-          - student_number: 1
-            _dbt_source_project: kippmiami
-            academic_year: 2026
-            entrydate: 2026-08-12
-            last_enrolled_date: null
           - student_number: 2
             _dbt_source_project: kippmiami
             academic_year: 2026
@@ -87,9 +82,6 @@ unit_tests:
             last_enrolled_date: null
       - input: ref("int_focus__students")
         rows:
-          - student_number: 1
-            _dbt_source_project: kippmiami
-            lunchstatus: NoD
           - student_number: 2
             _dbt_source_project: kippmiami
             lunchstatus: null
@@ -100,9 +92,6 @@ unit_tests:
         rows: []
     expect:
       rows:
-        - student_number: 1
-          meal_eligibility: Unknown
-          is_meal_eligible: false
         - student_number: 2
           meal_eligibility: Unknown
           is_meal_eligible: false

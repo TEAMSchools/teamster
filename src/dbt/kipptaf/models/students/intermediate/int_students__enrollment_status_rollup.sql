@@ -1,4 +1,17 @@
 with
+    -- a stint can hold 2 ELL spans (exit, then re-identification)
+    ell_stint as (
+        select
+            student_number,
+            _dbt_source_project,
+            academic_year,
+            entrydate,
+
+            logical_or(is_ell) as is_ell,
+        from {{ ref("int_students__ell_status") }}
+        group by student_number, _dbt_source_project, academic_year, entrydate
+    ),
+
     iep_ranked as (
         select
             student_number,
@@ -91,7 +104,7 @@ select
     ) as math_bucket,
 from {{ ref("int_students__enrollment_stints") }} as es
 left join
-    {{ ref("int_students__ell_status") }} as ell
+    ell_stint as ell
     on es.student_number = ell.student_number
     and es._dbt_source_project = ell._dbt_source_project
     and es.academic_year = ell.academic_year

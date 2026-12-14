@@ -18,9 +18,7 @@ with
             coalesce(sec.sections_course_number like 'HR%', false) as is_homeroom,
 
             -- the letters in the section number name the homeroom (5A -> A)
-            nullif(
-                regexp_extract(sec.sections_section_number, r'(\D+)'), ''
-            ) as section_label,
+            regexp_extract(sec.sections_section_number, r'(\D+)') as section_label,
         from {{ ref("int_powerschool__sections_union") }} as sec
         cross join focus_academic_year_boundary as fay
         left join
