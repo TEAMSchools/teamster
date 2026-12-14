@@ -165,23 +165,23 @@ views:
           - graduation_year
           - year_in_network
           - is_retained_year
+          - is_504
+          - is_sipps
+          - is_tutoring
+          - is_self_contained
+          - is_out_of_district
 
       - join_path: >-
           student_assessment_scores.student_section_enrollments.student_school_enrollments.student_enrollment_status
         includes:
           - is_ell
           - is_iep
-          - is_504
           - iep_classification
           - special_education_code
           - special_education_name
           - special_education_placement
           - is_meal_eligible
           - meal_eligibility
-          - is_sipps
-          - is_tutoring
-          - is_self_contained
-          - is_out_of_district
           - homeroom_name
           - homeroom_section_number
 

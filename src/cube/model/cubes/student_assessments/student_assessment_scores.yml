@@ -400,7 +400,7 @@ cubes:
             {student_assessments.is_internal_assessment}
             AND (
               {student_assessments.module_type} IS NULL
-              OR {student_enrollment_status.is_out_of_district}
+              OR {student_school_enrollments.is_out_of_district}
             ),
             FALSE
           )
