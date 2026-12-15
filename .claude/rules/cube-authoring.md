@@ -196,6 +196,13 @@ and diagnostics are in the `cube-ops` skill.
   `academic_year` dimension: July bucketing already lives in `dim_dates`, and an
   `offset` granularity costs more slot time for the same answer. `origin` is
   silently ignored and buckets on the calendar year.
+- **Before pushing a change to `src/cube/model/`, run
+  `uv run pytest tests/cube/test_cube_dry_run.py`.** It compiles every public
+  multi-stage measure (alone, beside `count_students`, and split by `is_iep`)
+  and dry-runs it in BigQuery with your own Google Cloud login, so a "query is
+  too complex" failure shows before merge. No workflow runs it. After a dbt
+  change to a mart Cube reads, see the marts pre-merge checklist in
+  `src/dbt/kipptaf/models/marts/CLAUDE.md`.
 
 ## View access policies
 

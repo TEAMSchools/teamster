@@ -5,6 +5,11 @@ def pytest_addoption(parser):
     parser.addoption(
         "--cube-marts-dataset",
         default="kipptaf_marts",
-        help="Dry-run against this dataset's copy of each mart it holds,"
-        " such as a dbt dev schema; marts it lacks stay on kipptaf_marts.",
+        help="Dataset holding your rebuilt marts, such as a dbt dev schema.",
+    )
+    parser.addoption(
+        "--cube-marts-tables",
+        default="",
+        help="Comma-separated marts to read from --cube-marts-dataset;"
+        " every other mart stays on kipptaf_marts.",
     )

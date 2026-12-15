@@ -2,7 +2,8 @@
 runs this file, because it needs the developer's own Google Cloud login.
 
 Run before pushing a Cube model change, and with --cube-marts-dataset after a
-dev build of a dbt change that a Cube mart depends on.
+dev build of a dbt change that a Cube mart depends on (name the rebuilt marts
+with --cube-marts-tables).
 """
 
 import functools
@@ -188,15 +189,22 @@ def dry_run_env(bq_client, request) -> dict:
     abbreviations = _rows(
         bq_client, "select distinct abbreviation from kipptaf_marts.dim_locations"
     )
+    named = {t for t in request.config.getoption("--cube-marts-tables").split(",") if t}
     existing = set()
     if dataset != "kipptaf_marts":
-        existing = {
+        # Only the marts you rebuilt: older dev copies of other marts (often
+        # views where prod has tables) would fail planning on their own.
+        if not named:
+            pytest.fail("--cube-marts-dataset needs --cube-marts-tables <mart,...>")
+        held = {
             r.table_name
             for r in _rows(
                 bq_client,
                 f"select table_name from `{PROJECT}.{dataset}`.INFORMATION_SCHEMA.TABLES",
             )
         }
+        assert named <= held, f"not built in {dataset}: {sorted(named - held)}"
+        existing = named
     return {
         "year": year[0].academic_year,
         "context": {
