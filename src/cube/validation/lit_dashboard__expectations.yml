@@ -13,6 +13,7 @@ time_dimension: assessment_expectation_key
 asana_dashboard: "1213823922716082"
 
 tasks:
+  cube_fix: "#6817"
   dashboard_fix: https://app.asana.com/0/0/1221179394581546
 
 # The PM Aim BANs share BAN 2's filters, defaults and scope.

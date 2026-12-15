@@ -250,7 +250,7 @@ decisions:
     reason:
       Cube leaves the growth category blank for a student with no BOY composite;
       the dashboard labels the same student Missing Assessment and counts them.
-      Same question as litg-11. 426 rows.
+      Same question as the growth denominator. 426 rows.
     fingerprints:
       explanation: e4fd24bb9d8e338669938eaa89e73934001ba86b3b194955259ee6ea9f63e726
   - id: litg-13
