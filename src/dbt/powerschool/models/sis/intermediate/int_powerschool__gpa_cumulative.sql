@@ -170,35 +170,43 @@ with
     ),
 
     with_weighted_points as (
+        /* numeric sums exactly, so points_rollup gives the same total in any
+           row order and the 2-decimal GPA rounding never flips between runs */
         select
             studentid,
             academic_year,
             schoolid,
-            potentialcrhrs,
-            earnedcrhrs,
-            potentialcrhrs_projected,
-            potentialcrhrs_projected_s1,
-            potentialcrhrs_core,
-            earnedcrhrs_projected,
-            earnedcrhrs_projected_s1,
 
-            (potentialcrhrs * gpa_points) as weighted_points,
-            (potentialcrhrs * unweighted_grade_points) as unweighted_points,
-            (potentialcrhrs_core * gpa_points_core) as weighted_points_core,
-            (
-                potentialcrhrs_projected * gpa_points_projected
+            cast(potentialcrhrs as numeric) as potentialcrhrs,
+            cast(earnedcrhrs as numeric) as earnedcrhrs,
+            cast(potentialcrhrs_projected as numeric) as potentialcrhrs_projected,
+            cast(potentialcrhrs_projected_s1 as numeric) as potentialcrhrs_projected_s1,
+            cast(potentialcrhrs_core as numeric) as potentialcrhrs_core,
+            cast(earnedcrhrs_projected as numeric) as earnedcrhrs_projected,
+            cast(earnedcrhrs_projected_s1 as numeric) as earnedcrhrs_projected_s1,
+            cast(potentialcrhrs * gpa_points as numeric) as weighted_points,
+            cast(
+                potentialcrhrs * unweighted_grade_points as numeric
+            ) as unweighted_points,
+            cast(
+                potentialcrhrs_core * gpa_points_core as numeric
+            ) as weighted_points_core,
+            cast(
+                potentialcrhrs_projected * gpa_points_projected as numeric
             ) as weighted_points_projected,
-            (
-                potentialcrhrs_projected_s1 * gpa_points_projected_s1
+            cast(
+                potentialcrhrs_projected_s1 * gpa_points_projected_s1 as numeric
             ) as weighted_points_projected_s1,
-            (
-                potentialcrhrs_projected_s1 * gpa_points_projected_s1_unweighted
+            cast(
+                potentialcrhrs_projected_s1
+                * gpa_points_projected_s1_unweighted as numeric
             ) as weighted_points_projected_s1_unweighted,
-            (
-                potentialcrhrs_projected * unweighted_grade_points_projected
+            cast(
+                potentialcrhrs_projected * unweighted_grade_points_projected as numeric
             ) as weighted_points_projected_unweighted,
-            (
-                potentialcrhrs_projected * gpa_points_projected_max_unweighted
+            cast(
+                potentialcrhrs_projected
+                * gpa_points_projected_max_unweighted as numeric
             ) as unweighted_points_projected_max,
         from grades_union
     ),
@@ -208,67 +216,87 @@ with
             studentid,
             schoolid,
 
-            sum(weighted_points) as weighted_points,
-            sum(weighted_points_core) as weighted_points_core,
-            sum(weighted_points_projected) as weighted_points_projected,
-            sum(weighted_points_projected_s1) as weighted_points_projected_s1,
-            sum(
-                weighted_points_projected_s1_unweighted
+            cast(sum(weighted_points) as float64) as weighted_points,
+            cast(sum(weighted_points_core) as float64) as weighted_points_core,
+            cast(
+                sum(weighted_points_projected) as float64
+            ) as weighted_points_projected,
+            cast(
+                sum(weighted_points_projected_s1) as float64
+            ) as weighted_points_projected_s1,
+            cast(
+                sum(weighted_points_projected_s1_unweighted) as float64
             ) as weighted_points_projected_s1_unweighted,
-            sum(
-                weighted_points_projected_unweighted
+            cast(
+                sum(weighted_points_projected_unweighted) as float64
             ) as weighted_points_projected_unweighted,
-            sum(unweighted_points) as unweighted_points,
-            sum(earnedcrhrs) as earned_credits_cum,
-            sum(earnedcrhrs_projected) as earned_credits_cum_projected,
-            sum(earnedcrhrs_projected_s1) as earned_credits_cum_projected_s1,
-            sum(potentialcrhrs) as potentialcrhrs,
-            sum(potentialcrhrs_core) as potentialcrhrs_core,
-            sum(potentialcrhrs_projected) as potentialcrhrs_projected,
-            sum(potentialcrhrs_projected_s1) as potentialcrhrs_projected_s1,
+            cast(sum(unweighted_points) as float64) as unweighted_points,
+            cast(sum(earnedcrhrs) as float64) as earned_credits_cum,
+            cast(sum(earnedcrhrs_projected) as float64) as earned_credits_cum_projected,
+            cast(
+                sum(earnedcrhrs_projected_s1) as float64
+            ) as earned_credits_cum_projected_s1,
+            cast(sum(potentialcrhrs) as float64) as potentialcrhrs,
+            cast(sum(potentialcrhrs_core) as float64) as potentialcrhrs_core,
+            cast(sum(potentialcrhrs_projected) as float64) as potentialcrhrs_projected,
+            cast(
+                sum(potentialcrhrs_projected_s1) as float64
+            ) as potentialcrhrs_projected_s1,
 
-            sum(
-                if(
-                    academic_year < {{ var("current_academic_year") }},
-                    earnedcrhrs,
-                    potentialcrhrs
-                )
+            cast(
+                sum(
+                    if(
+                        academic_year < {{ var("current_academic_year") }},
+                        earnedcrhrs,
+                        potentialcrhrs
+                    )
+                ) as float64
             ) as potential_credits_cum,
-            sum(
-                if(
-                    academic_year < {{ var("current_academic_year") }},
-                    unweighted_points,
-                    null
-                )
+            cast(
+                sum(
+                    if(
+                        academic_year < {{ var("current_academic_year") }},
+                        unweighted_points,
+                        null
+                    )
+                ) as float64
             ) as unweighted_points_prior,
-            sum(
-                if(
-                    academic_year < {{ var("current_academic_year") }},
-                    potentialcrhrs,
-                    null
-                )
+            cast(
+                sum(
+                    if(
+                        academic_year < {{ var("current_academic_year") }},
+                        potentialcrhrs,
+                        null
+                    )
+                ) as float64
             ) as potentialcrhrs_prior,
-            sum(
-                if(
-                    academic_year = {{ var("current_academic_year") }},
-                    potentialcrhrs_projected,
-                    null
-                )
+            cast(
+                sum(
+                    if(
+                        academic_year = {{ var("current_academic_year") }},
+                        potentialcrhrs_projected,
+                        null
+                    )
+                ) as float64
             ) as potentialcrhrs_current,
-            sum(
-                if(
-                    academic_year = {{ var("current_academic_year") }},
-                    unweighted_points_projected_max,
-                    null
-                )
+            cast(
+                sum(
+                    if(
+                        academic_year = {{ var("current_academic_year") }},
+                        unweighted_points_projected_max,
+                        null
+                    )
+                ) as float64
             ) as unweighted_points_projected_max_current,
-            sum(
-                if(
-                    academic_year = {{ var("current_academic_year") }}
-                    and unweighted_points_projected_max is not null,
-                    potentialcrhrs_projected,
-                    null
-                )
+            cast(
+                sum(
+                    if(
+                        academic_year = {{ var("current_academic_year") }}
+                        and unweighted_points_projected_max is not null,
+                        potentialcrhrs_projected,
+                        null
+                    )
+                ) as float64
             ) as potentialcrhrs_current_max_known_unweighted,
         from with_weighted_points
         group by studentid, schoolid
