@@ -1,0 +1,116 @@
+view: student_assessment_scores_view
+fact: kipptaf_marts.fct_assessment_scores_enrollment_scoped
+# No compared sheet or row grain holds a date; the key is required with rows.
+time_dimension: school_week_start_date
+# The APM dashboard's task in "Data Marts + Semantic Layer" is not set yet:
+# asana_dashboard waits until the validation runs.
+
+# Each comparison opens with `- id:`: write_rebuild_check finds a comparison by
+# that line, so a comparison that opens with its `<<:` merge cannot be written.
+shared:
+  apm: &apm
+    confirmed: true
+    rebuild_check: null
+    workbook: eb91563d-760b-4f2d-b9f8-65437fe22242
+    dashboard_view: kipptaf_tableau.rpt_tableau__iready_apm
+    # The APM sheets read i-Ready only; Cube's Math and Reading also hold STAR.
+    scope:
+      - { cube: assessment_type, values: [iready] }
+    filters: {}
+    defaults: {}
+    cuts: []
+    dashboard_columns:
+      # Grade Bands. The report keeps grades 8 and below, so the workbook's
+      # 5-and-up branch matches Cube's 5-8.
+      Calculation_414049756380008448: >-
+        CASE WHEN grade_level >= 5 THEN '5-8' WHEN grade_level > 2 THEN '3-4'
+        ELSE 'K-2' END
+      # Is Proficient Int: on grade level is relative placement 4 or 5.
+      Calculation_414049756414189570: >-
+        CASE WHEN overall_relative_placement_int >= 4 THEN 1 WHEN
+        overall_relative_placement_int < 4 THEN 0 END
+    # The report holds 1 row per student, subject and week; each week of a
+    # round carries that round's diagnostic.
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: academic_year, cube: academic_year }
+        - { dashboard: subject, cube: academic_subject }
+        - { dashboard: test_round, cube: administration_period }
+      values:
+        - { dashboard: overall_relative_placement, cube: proficiency_level }
+      reduce: { rule: latest, by: week_start_monday }
+
+comparisons:
+  - id: pct_proficient__board_growth
+    <<: *apm
+    measure: pct_proficient
+    sheet: Board - Growth
+    sheet_field: AVG(Is Proficient Int)
+    decimals: 2
+    parameters:
+      Board Chart Swap: Growth
+    dims:
+      - { dashboard: region, cube: region_name }
+      - { dashboard: Calculation_414049756380008448, cube: grade_level_band }
+      - { dashboard: subject, cube: academic_subject }
+      - { dashboard: test_round, cube: administration_period }
+      - { dashboard: academic_year, cube: academic_year }
+    sheet_query: AVG(Calculation_414049756414189570)
+    definitions:
+      dashboard: >-
+        AVG of 1 (relative placement 4 or 5) or 0 over the report's student-week
+        rows in each round; students with no diagnostic in the round are left
+        out.
+      cube: >-
+        Proficient i-Ready scores over i-Ready scores carrying a placement.
+
+  - id: pct_students_by_iready_placement__board_distro
+    <<: *apm
+    measure: pct_students_by_iready_placement
+    sheet: Board - Distro by Round
+    sheet_field: "% of Total Student Count Unique"
+    decimals: 2
+    parameters:
+      Board Chart Swap: Proficiency Distribution
+      Academic Year or Test Round Parameter: Academic Year
+    dims:
+      - { dashboard: subject, cube: academic_subject }
+      - { dashboard: academic_year, cube: academic_year }
+      - { dashboard: Calculation_414049756380008448, cube: grade_level_band }
+      - { dashboard: placement_3_level, cube: iready_placement_3_level }
+      - { dashboard: overall_relative_placement, cube: proficiency_level }
+      - {
+          dashboard: overall_relative_placement_int,
+          cube: iready_placement_number,
+        }
+    filters:
+      Test Round: { dashboard: test_round, cube: administration_period }
+    defaults:
+      Test Round: BOY
+    # The parameter above makes the rows' year-or-round calc the year, so the
+    # rebuild puts academic_year there: the same bars, so the percent of total
+    # holds. The Overall Relative Placement Int [Discrete] text label stays
+    # unmapped: it prints the placement number, 1 to 1 with
+    # overall_relative_placement. The analyst accepted both before rebuild.
+    shelves:
+      drop: [Academic Year or Test Round]
+      add: { rows: [Academic Year] }
+    # Tableau's percent of total on a distinct count divides by the distinct
+    # students in the bar, not the sum of the marks.
+    sheet_query_sql: >-
+      WITH base AS (SELECT *, COUNT(DISTINCT student_number) OVER (PARTITION BY
+        subject, academic_year, Calculation_414049756380008448) AS n_cell
+        FROM ({rows}) WHERE {where})
+      SELECT {dims}, COUNT(DISTINCT student_number) / ANY_VALUE(n_cell) AS value
+      FROM base GROUP BY {dims}
+    definitions:
+      dashboard: >-
+        Distinct students at each placement over every distinct student in the
+        bar, students with no diagnostic in the round included.
+      cube: >-
+        Distinct students at each i-Ready placement over the distinct students
+        with a placement in the slice.
+
+not_compared:
+  - { sheet: Title - Roll-Up, why: "text only: no number to compare" }
