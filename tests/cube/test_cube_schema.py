@@ -619,6 +619,31 @@ def test_assessment_view_exposes_ddi_suite_members() -> None:
     assert not missing, f"missing from student_assessment_scores_view: {missing}"
 
 
+_COMPARISONS_FACT = "fct_assessment_comparisons"
+
+TWINS.update(
+    {
+        ("student_assessment_comparisons", c): (_COMPARISONS_FACT, c)
+        for c in [
+            "assessment_comparison_key",
+            "academic_year",
+            "school_level",
+            "comparison_entity",
+            "comparison_demographic_group",
+            "comparison_demographic_subgroup",
+            "percent_proficient",
+        ]
+    }
+)
+TWINS[("student_assessment_comparisons", "sum_students_tested")] = (
+    _COMPARISONS_FACT,
+    "total_students",
+)
+TWINS[("student_assessment_comparisons", "sum_students_proficient")] = (
+    _COMPARISONS_FACT,
+    "total_proficient_students",
+)
+
 _SCORES_FACT = "fct_assessment_scores_enrollment_scoped"
 
 TWINS.update(
