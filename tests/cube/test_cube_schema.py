@@ -695,10 +695,6 @@ TWINS.update(
             ]
             for c in cols
         },
-        **{
-            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
-            for c in ["ela_bucket", "math_bucket", "student_enrollment_key"]
-        },
         ("student_assessment_administrations", "administration_period"): (
             "dim_assessment_administrations",
             "administration_period",
@@ -748,12 +744,26 @@ TWINS.update(
                 "is_tutoring",
                 "is_self_contained",
                 "is_out_of_district",
+                "ela_bucket",
+                "math_bucket",
+                "is_ell",
+                "is_iep",
+                "iep_classification",
+                "special_education_code",
+                "special_education_name",
+                "special_education_placement",
+                "is_meal_eligible",
+                "meal_eligibility",
             ]
         },
-        **{
-            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
-            for c in ["homeroom_name", "homeroom_section_number"]
-        },
+        ("homeroom_course_section", "homeroom_name"): (
+            "dim_course_sections",
+            "section_label",
+        ),
+        ("homeroom_course_section", "homeroom_section_number"): (
+            "dim_course_sections",
+            "identifier",
+        ),
         **{
             (f"student_subjects_annual_{role}", c): (
                 "fct_student_subject_status_annual",

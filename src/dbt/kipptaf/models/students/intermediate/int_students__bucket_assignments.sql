@@ -13,7 +13,7 @@ with
             'powerschool' as bucket_store,
         from {{ ref("int_powerschool__bucket_programs") }} as p
         inner join
-            {{ ref("int_extracts__student_enrollments") }} as co
+            {{ ref("int_students__student_enrollments") }} as co
             on p.student_number = co.student_number
             and p.academic_year = co.academic_year
             and p._dbt_source_project = co._dbt_source_project

@@ -48,14 +48,21 @@ models:
       - name: identifier
         data_type: string
         description: >-
-          The section number associated with this class. This is implied by the
-          Section ID but stored here forconvenience.
+          The section number.
 
         config:
           meta:
             source_system: PowerSchool
             source_model: stg_powerschool__cc
             source_column: section_number
+            contains_pii: false
+      - name: section_label
+        data_type: string
+        description: >-
+          The section's display label. In NJ, the letters in the section number,
+          or null when it has none; in Miami, the course period's short name.
+        config:
+          meta:
             contains_pii: false
       - name: period
         data_type: string

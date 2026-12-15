@@ -229,15 +229,22 @@ unit_tests:
             'D1' as resident_district,
             false as is_self_contained,
             false as is_504,
-            false as is_out_of_district
+            false as is_out_of_district,
+            '00' as special_education_code,
+            false as is_ell,
+            'P' as meal_eligibility
           union all
-          select 'stint-b', 'loc-nwk', true, 2026, 5, 'D1', false, false, false
+          select 'stint-b', 'loc-nwk', true, 2026, 5, 'D1', false, false, false,
+            '00', false, 'P'
           union all
-          select 'stint-c', 'loc-nwk', true, 2026, 5, 'D1', false, false, false
+          select 'stint-c', 'loc-nwk', true, 2026, 5, 'D1', false, false, false,
+            '00', false, 'P'
           union all
-          select 'stint-d', 'loc-nwk', true, 2026, 5, 'D1', false, false, false
+          select 'stint-d', 'loc-nwk', true, 2026, 5, 'D1', false, false, false,
+            '00', false, 'P'
           union all
-          select 'stint-z', 'loc-nwk', false, 2026, 6, 'D1', false, false, false
+          select 'stint-z', 'loc-nwk', false, 2026, 6, 'D1', false, false,
+            false, '00', false, 'P'
 
       - input: ref('dim_locations')
         format: sql
@@ -254,16 +261,6 @@ unit_tests:
           select
             'reg-nwk' as region_key,
             'Newark' as `name`
-
-      - input: ref('dim_student_enrollment_status')
-        format: sql
-        rows: |
-          select
-            s as student_enrollment_key,
-            '00' as special_education_code,
-            false as is_ell,
-            'P' as meal_eligibility
-          from unnest(['stint-a', 'stint-b', 'stint-c', 'stint-d']) as s
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -386,11 +383,16 @@ unit_tests:
             'D1' as resident_district,
             false as is_self_contained,
             false as is_504,
-            false as is_out_of_district
+            false as is_out_of_district,
+            '00' as special_education_code,
+            false as is_ell,
+            'P' as meal_eligibility
           union all
-          select 'stint-d', 'loc-cmd', true, 2026, 5, 'D1', false, false, false
+          select 'stint-d', 'loc-cmd', true, 2026, 5, 'D1', false, false, false,
+            '00', false, 'P'
           union all
-          select 'stint-e', 'loc-cmd', true, 2026, 5, 'D1', false, false, false
+          select 'stint-e', 'loc-cmd', true, 2026, 5, 'D1', false, false, false,
+            '00', false, 'P'
 
       - input: ref('dim_locations')
         format: sql
@@ -407,16 +409,6 @@ unit_tests:
           select
             'reg-cmd' as region_key,
             'Camden' as `name`
-
-      - input: ref('dim_student_enrollment_status')
-        format: sql
-        rows: |
-          select
-            s as student_enrollment_key,
-            '00' as special_education_code,
-            false as is_ell,
-            'P' as meal_eligibility
-          from unnest(['stint-c', 'stint-d', 'stint-e']) as s
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -524,9 +516,13 @@ unit_tests:
             'D1' as resident_district,
             false as is_self_contained,
             false as is_504,
-            false as is_out_of_district
+            false as is_out_of_district,
+            '00' as special_education_code,
+            false as is_ell,
+            'P' as meal_eligibility
           union all
-          select 'stint-s-b', 'loc-b', true, 2026, 5, 'D1', false, false, false
+          select 'stint-s-b', 'loc-b', true, 2026, 5, 'D1', false, false, false,
+            '00', false, 'P'
 
       - input: ref('dim_locations')
         format: sql
@@ -545,16 +541,6 @@ unit_tests:
           select
             'reg-nwk' as region_key,
             'Newark' as `name`
-
-      - input: ref('dim_student_enrollment_status')
-        format: sql
-        rows: |
-          select
-            s as student_enrollment_key,
-            '00' as special_education_code,
-            false as is_ell,
-            'P' as meal_eligibility
-          from unnest(['stint-s-a', 'stint-s-b']) as s
 
       - input: ref('int_finance__ade_rules')
         format: sql
@@ -674,12 +660,16 @@ unit_tests:
             'D1' as resident_district,
             true as is_self_contained,
             false as is_504,
-            false as is_out_of_district
+            false as is_out_of_district,
+            '00' as special_education_code,
+            false as is_ell,
+            'P' as meal_eligibility
           union all
-          select 'stint-pat', 'loc-pat', true, 2026, 5, 'D1', true, false, false
+          select 'stint-pat', 'loc-pat', true, 2026, 5, 'D1', true, false,
+            false, '00', false, 'P'
           union all
           select 'stint-mia', 'loc-mia', true, 2026, 5, 'Unknown', null, false,
-            false
+            false, cast(null as string), false, 'P'
 
       - input: ref('dim_locations')
         format: sql
@@ -704,19 +694,6 @@ unit_tests:
           select 'reg-pat', 'Paterson'
           union all
           select 'reg-mia', 'Miami'
-
-      - input: ref('dim_student_enrollment_status')
-        format: sql
-        rows: |
-          select
-            'stint-nwk' as student_enrollment_key,
-            '00' as special_education_code,
-            false as is_ell,
-            'P' as meal_eligibility
-          union all
-          select 'stint-pat', '00', false, 'P'
-          union all
-          select 'stint-mia', cast(null as string), false, 'P'
 
       - input: ref('int_finance__ade_rules')
         format: sql
