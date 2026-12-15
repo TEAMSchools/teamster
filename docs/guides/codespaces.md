@@ -169,7 +169,7 @@ task for the user store, so re-run `gcloud auth login` yourself when you need
 **Prefer ADC when writing tooling.** A script that shells out to `gcloud`
 inherits the daily expiry; one that calls `google.auth.default()` does not.
 `.claude/skills/dagster-day2/scripts/day2_collect.py` is the worked example — it
-authenticates every GCP call with ADC for exactly this reason. Note that ADC
+authenticates every GCP call with ADC for exactly this reason. By default, ADC
 resolves to the `codespaces@` service account, whose IAM is narrower than your
 own, so a call that worked under your user credential can still 403 under ADC.
 
@@ -182,21 +182,29 @@ as an asset test that materializes through the GCS IO manager or
 staff rule allows. BigQuery reads of GCS-backed external tables do not need
 this.
 
-To switch ADC to your own account, create a personal OAuth client (Google Cloud
-console → APIs & Services → Credentials → OAuth client ID → Desktop app) in
-`teamster-332318`, keep its JSON outside the repo, and run:
+To switch ADC to your own account, you need a personal OAuth client (Google
+Cloud console → APIs & Services → Credentials → OAuth client ID → Desktop app)
+in `teamster-332318`. Creating one takes project admin rights; if you lack them,
+ask a project admin. Download its JSON and drag it into the VS Code Explorer
+under your home folder (`~/adc-client.json`), outside the repo so it cannot be
+staged by accident. Then run:
 
 ```bash
 DISPLAY=:0 gcloud auth application-default login \
   --client-id-file="${HOME}/adc-client.json" \
   --billing-project=teamster-332318 \
-  --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/bigquery,https://www.googleapis.com/auth/drive.readonly
+  --scopes=https://www.googleapis.com/auth/bigquery,https://www.googleapis.com/auth/drive.readonly,https://www.googleapis.com/auth/drive.metadata.readonly,https://www.googleapis.com/auth/iam.test,https://www.googleapis.com/auth/cloud-platform
 ```
 
 `DISPLAY=:0` makes gcloud open the sign-in page on your laptop through VS Code
 instead of asking for a second machine. Your own client is needed because the
-default gcloud client cannot request Drive scopes. Re-run the **GCloud:
-Application Default Login** task to switch back to `codespaces@`.
+default gcloud client cannot request Drive scopes. The scopes match the
+**GCloud: Application Default Login** task.
+
+While your own ADC is active, everything in the codespace that uses ADC runs
+with your full access: local dbt, the GCP MCP servers, and Claude sessions.
+Re-run the **GCloud: Application Default Login** task when you finish the Cloud
+Storage work to switch back to `codespaces@`.
 
 ??? note "GCloud quirks"
 
