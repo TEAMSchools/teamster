@@ -1118,6 +1118,8 @@ cubes:
 
       # Denominator of pct_students_at_level: count_students_banded with
       # mastery_level dropped from the query's grain.
+      # pct_students_at_level's ai_context says to query count_students
+      # separately until #6795 is fixed; remove that line then.
       - name: _count_students_banded_all_levels
         description: >-
           count_students_banded over every mastery level of the query's other
@@ -1154,12 +1156,15 @@ cubes:
             assessments counts a student at every level they reached. Group by
             mastery_level rather than filtering on it: a filter can reach the
             denominator and read 100%. For the Below share alone, use
-            pct_students_below.
+            pct_students_below. Query count_students separately: with another
+            measure beside it, BigQuery cannot plan the query.
 
       # Composite growth shares (#6691), built like pct_students_at_level. The
       # total holds only students with a level change, so a student who missed
       # either window is in neither side; the Literacy Dashboard's total also
       # counts them (Missing Assessment), so these shares read higher.
+      # Their ai_context says to query count_students separately until #6795
+      # is fixed; remove that line then.
       - name: _count_students_with_growth_since_first_period
         description: >-
           Distinct students (per student-year) with a level change since the
@@ -1212,7 +1217,9 @@ cubes:
             by the growth group rather than filtering on it: a filter can reach
             the denominator and read 100%. The Literacy Dashboard's growth
             shares also count students who missed a window (Missing Assessment),
-            so this reads higher than the dashboard.
+            so this reads higher than the dashboard. Query count_students
+            separately: with another measure beside it, BigQuery cannot plan the
+            query.
 
       - name: _count_students_with_growth_since_second_period
         description: >-
@@ -1269,12 +1276,16 @@ cubes:
             group rather than filtering on it: a filter can reach the
             denominator and read 100%. The Literacy Dashboard's growth shares
             also count students who missed a window (Missing Assessment), so
-            this reads higher than the dashboard.
+            this reads higher than the dashboard. Query count_students
+            separately: with another measure beside it, BigQuery cannot plan the
+            query.
 
       # i-Ready placement shares, built like pct_students_at_level. The APM
       # dashboard's Board - Distro by Round sheet also counts enrolled students
       # with no diagnostic in its total; Cube has no i-Ready roster to count
       # them, so these shares read higher.
+      # Their ai_context says to query count_students separately until #6795
+      # is fixed; remove that line then.
       - name: _count_students_iready_placed
         description: >-
           Distinct students (per student-year) with an i-Ready placement.
@@ -1332,7 +1343,9 @@ cubes:
             reached. Group by the placement rather than filtering on it: a
             filter can reach the denominator and read 100%. The APM dashboard's
             placement shares also count enrolled students with no diagnostic, so
-            this reads higher than the dashboard.
+            this reads higher than the dashboard. Query count_students
+            separately: with another measure beside it, BigQuery cannot plan the
+            query.
 
       - name: _count_students_below
         description: >-
