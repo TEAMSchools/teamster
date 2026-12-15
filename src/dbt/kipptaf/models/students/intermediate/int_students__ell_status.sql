@@ -9,7 +9,7 @@ with
             entrydate,
 
             coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }}
         -- graduates carry NULL entry/exit as a placeholder row; drop them
         -- (no enrollment context to clip against).
         where entrydate is not null
@@ -126,24 +126,13 @@ with
     )
 
 select
+    student_number,
     _dbt_source_project,
-
-    effective_date_start as effective_date_start_key,
-    effective_date_end as effective_date_end_key,
-
-    {{
-        dbt_utils.generate_surrogate_key(
-            ["student_number", "_dbt_source_project", "effective_date_start"]
-        )
-    }} as student_ell_status_key,
-
-    {{ dbt_utils.generate_surrogate_key(["student_number"]) }} as student_key,
-
-    {{
-        dbt_utils.generate_surrogate_key(
-            ["student_number", "_dbt_source_project", "academic_year", "entrydate"]
-        )
-    }} as student_enrollment_key,
+    _dbt_source_relation,
+    academic_year,
+    entrydate,
+    effective_date_start,
+    effective_date_end,
 
     true as is_ell,
     effective_date_end = '9999-12-31' as is_current,

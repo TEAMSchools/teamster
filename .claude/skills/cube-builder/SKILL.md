@@ -236,7 +236,7 @@ _Build_ step 4.
    existing measure by it.
 
    The catalog's `mart-missing` `nj_student_tier`, for one, is in the marts as
-   `ela_bucket` and `math_bucket` on `dim_student_enrollment_status`.
+   `ela_bucket` and `math_bucket` on `dim_student_enrollments`.
 
 2. Split the plan into planned PRs, 1 per PR type and table or view. A dbt PR is
    `feat(dbt): <what> · <table or view>`; a YAML or Cube PR is

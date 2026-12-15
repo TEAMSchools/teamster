@@ -6,10 +6,9 @@ with
             _dbt_source_project,
             academic_year,
             entrydate,
-            lunch_status,
 
             coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }}
         -- graduates carry NULL entry/exit as a placeholder row; drop them
         -- (no enrollment context to clip against).
         where entrydate is not null
@@ -23,25 +22,14 @@ with
 
             person_identifier as student_number,
 
-            -- Titan ships roughly 14-month annual windows that overlap at
-            -- academic-year boundaries: the current year extends past Sept 30,
-            -- and the next year begins before Aug 1. Trim each row's end to the
-            -- day before the next row's start, so cross-value transitions do
-            -- not produce overlapping spans after island collapse. Coalesce the
-            -- open-ended sentinel so `nj_leg` can use a plain `max()`.
-            least(
-                coalesce(eligibility_end_date, cast('9999-12-31' as date)),
-                coalesce(
-                    date_sub(
-                        lead(eligibility_start_date) over (
-                            partition by person_identifier, _dbt_source_project
-                            order by eligibility_start_date
-                        ),
-                        interval 1 day
-                    ),
-                    cast('9999-12-31' as date)
-                )
-            ) as eligibility_end_date,
+            coalesce(
+                eligibility_end_date, cast('9999-12-31' as date)
+            ) as eligibility_end_date_open,
+
+            lead(eligibility_start_date) over (
+                partition by person_identifier, _dbt_source_project
+                order by eligibility_start_date
+            ) as next_eligibility_start_date,
 
             lag(eligibility_name) over (
                 partition by person_identifier, _dbt_source_project
@@ -52,7 +40,27 @@ with
     ),
 
     nj_flagged as (
-        select *, if(eligibility_name = prev_eligibility_name, 0, 1) as is_island_start,
+        select
+            _dbt_source_project,
+            eligibility_name,
+            eligibility_start_date,
+            student_number,
+
+            -- Titan ships roughly 14-month annual windows that overlap at
+            -- academic-year boundaries: the current year extends past Sept 30,
+            -- and the next year begins before Aug 1. Trim each row's end to the
+            -- day before the next row's start, so cross-value transitions do
+            -- not produce overlapping spans after island collapse. Coalesce the
+            -- open-ended sentinel so `nj_leg` can use a plain `max()`.
+            least(
+                eligibility_end_date_open,
+                coalesce(
+                    date_sub(next_eligibility_start_date, interval 1 day),
+                    cast('9999-12-31' as date)
+                )
+            ) as eligibility_end_date,
+
+            if(eligibility_name = prev_eligibility_name, 0, 1) as is_island_start,
         from nj_unioned
     ),
 
@@ -108,11 +116,15 @@ with
             e.academic_year,
             e.entrydate,
 
-            e.lunch_status as meal_eligibility,
-
             e.entrydate as effective_date_start,
             e.enrollment_end as effective_date_end,
+
+            fs.lunchstatus as meal_eligibility,
         from enrollments as e
+        left join
+            {{ ref("int_focus__students") }} as fs
+            on e.student_number = fs.student_number
+            and e._dbt_source_project = fs._dbt_source_project
         where e._dbt_source_project = 'kippmiami'
     ),
 
@@ -143,34 +155,22 @@ with
     ),
 
     classified as (
-        -- coalesce both NJ (titan, ~2 NULLs) and Miami (lunchstatus NULL when
-        -- invalid or no current eligibility) to a single 'Unknown' so the
-        -- is_meal_eligible derivation never returns NULL.
+        -- coalesce a missing NJ (titan) or Miami eligibility to 'Unknown' so
+        -- the is_meal_eligible derivation never returns NULL.
         select *, coalesce(meal_eligibility, 'Unknown') as meal_eligibility_clean,
         from unioned
     )
 
 select
+    student_number,
     _dbt_source_project,
+    _dbt_source_relation,
+    academic_year,
+    entrydate,
+    effective_date_start,
+    effective_date_end,
 
     meal_eligibility_clean as meal_eligibility,
-
-    effective_date_start as effective_date_start_key,
-    effective_date_end as effective_date_end_key,
-
-    {{
-        dbt_utils.generate_surrogate_key(
-            ["student_number", "_dbt_source_project", "effective_date_start"]
-        )
-    }} as student_meal_eligibility_status_key,
-
-    {{ dbt_utils.generate_surrogate_key(["student_number"]) }} as student_key,
-
-    {{
-        dbt_utils.generate_surrogate_key(
-            ["student_number", "_dbt_source_project", "academic_year", "entrydate"]
-        )
-    }} as student_enrollment_key,
 
     meal_eligibility_clean in ('F', 'R', 'FDC') as is_meal_eligible,
     effective_date_end = '9999-12-31' as is_current,

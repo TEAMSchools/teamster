@@ -183,10 +183,6 @@ views:
           - is_tutoring
           - is_self_contained
           - is_out_of_district
-
-      - join_path: >-
-          student_assessment_scores.student_section_enrollments.student_school_enrollments.student_enrollment_status
-        includes:
           - is_ell
           - is_iep
           - iep_classification
@@ -195,6 +191,10 @@ views:
           - special_education_placement
           - is_meal_eligible
           - meal_eligibility
+
+      - join_path: >-
+          student_assessment_scores.student_section_enrollments.student_school_enrollments.student_homeroom_section.homeroom_course_section
+        includes:
           - homeroom_name
           - homeroom_section_number
 

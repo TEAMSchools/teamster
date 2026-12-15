@@ -25,6 +25,17 @@ select
     enr.is_tutoring,
     enr.is_self_contained,
 
+    sr.iep_classification,
+    sr.special_education_code,
+    sr.special_education_name,
+    sr.special_education_placement,
+    sr.meal_eligibility,
+    sr.is_ell,
+    sr.is_iep,
+    sr.is_meal_eligible,
+    sr.ela_bucket,
+    sr.math_bucket,
+
     coalesce(enr.districtcoderesident_stint, 'Unknown') as resident_district,
     coalesce(enr.is_504, false) as is_504,
     coalesce(enr.is_out_of_district, false) as is_out_of_district,
@@ -39,3 +50,10 @@ left join
     {{ ref("int_students__schools") }} as sch
     on enr.schoolid = sch.school_number
     and enr._dbt_source_project = sch._dbt_source_project
+left join
+    {{ ref("int_students__enrollment_status_rollup") }} as sr
+    on enr.student_number = sr.student_number
+    and enr._dbt_source_project = sr._dbt_source_project
+    and enr.academic_year = sr.academic_year
+    -- graduate placeholders have no entrydate
+    and enr.entrydate is not distinct from sr.entrydate
