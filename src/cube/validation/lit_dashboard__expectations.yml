@@ -798,12 +798,12 @@ decisions:
         Cube keeps an expectation only when it resolves to a section enrollment
         (inner join to int_assessments__resolved_section_enrollments); the
         dashboard keeps every expected student
-    call: deliberate
+    call: domain_owner
     reason:
-      Cube's expectations need an ELA section enrollment, so a student with none
-      is not expected in Cube. Those students are the no-ELA-section data
-      quality flag on the student-scoped bridge, which stays out of Cube by
-      design. <10 rows.
+      Cube expects a student to test only when an ELA section enrollment
+      resolves for the window; the dashboard expects every rostered student and
+      counts one with no section as not tested. T&L to decide whether students
+      with no ELA section count in the participation denominator. <10 rows.
     fingerprints:
       cube: f59ccd0e3df67cdb53bba849e39118deee0672e6f201c3411742376a54c12868
       dashboard: 1bdc8f8fe520df50392b3fe94a89c7eb6907d53e783cfa955981f9196d2048ea
@@ -894,13 +894,13 @@ decisions:
         enrollment is not Currently Enrolled (enrollment_status), so the
         comparison's Cube scope drops it; the dashboard reads the student's
         current enroll_status
-    call: deliberate
+    call: domain_owner
     reason:
-      Cube scopes these sheets to students whose record reads Currently
-      Enrolled, and reaches that record through the section enrollment behind
-      the expectation; the dashboard uses the student's current status. Students
-      whose earlier school record no longer reads Currently Enrolled drop out of
-      Cube. <10 students.
+      Cube keeps a student only when the student record its section enrollment
+      reaches reads Currently Enrolled; the dashboard reads the student's
+      current status. T&L to decide whether a student enrolled now drops out
+      because an earlier school record no longer reads Currently Enrolled. <10
+      students.
     fingerprints:
       explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
   - id: lit-20
@@ -912,13 +912,13 @@ decisions:
         enrollment is not Currently Enrolled (enrollment_status), so the
         comparison's Cube scope drops it; the dashboard reads the student's
         current enroll_status
-    call: deliberate
+    call: domain_owner
     reason:
-      Cube scopes these sheets to students whose record reads Currently
-      Enrolled, and reaches that record through the section enrollment behind
-      the expectation; the dashboard uses the student's current status. Students
-      whose earlier school record no longer reads Currently Enrolled drop out of
-      Cube. <10 students.
+      Cube keeps a student only when the student record its section enrollment
+      reaches reads Currently Enrolled; the dashboard reads the student's
+      current status. T&L to decide whether a student enrolled now drops out
+      because an earlier school record no longer reads Currently Enrolled. <10
+      students.
     fingerprints:
       explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
   - id: lit-21
@@ -981,12 +981,12 @@ decisions:
         Cube keeps an expectation only when it resolves to a section enrollment
         (inner join to int_assessments__resolved_section_enrollments); the
         dashboard keeps every expected student
-    call: deliberate
+    call: domain_owner
     reason:
-      Cube's expectations need an ELA section enrollment, so a student with none
-      is not expected in Cube. Those students are the no-ELA-section data
-      quality flag on the student-scoped bridge, which stays out of Cube by
-      design. 98 rows.
+      Cube expects a student to test only when an ELA section enrollment
+      resolves for the window; the dashboard expects every rostered student and
+      counts one with no section as not tested. T&L to decide whether students
+      with no ELA section count in the participation denominator. 98 rows.
     fingerprints:
       explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
   - id: lit-25
@@ -1006,3 +1006,35 @@ decisions:
     task: https://app.asana.com/0/0/1221179394581546
     fingerprints:
       explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+  - id: lit-26
+    comparison: pct_tested__lp_school
+    cause:
+      side: cube
+      label:
+        the student changed schools this year; Cube files the expectation under
+        the school of the enrollment its ELA section belongs to, and the
+        dashboard under the school of the student's other enrollment
+    call: domain_owner
+    reason:
+      Cube files a student who changed schools this year under the school of the
+      enrollment their ELA section belongs to for the window; the dashboard
+      files them under their other enrollment. T&L to decide which school such a
+      student counts at. <10 students.
+    fingerprints:
+      explanation: ea1f51ab0166c9d73faea758bebd7336cece034973e17394cfa9a32179ff4774
+  - id: lit-27
+    comparison: pct_tested__school_overview
+    cause:
+      side: cube
+      label:
+        the student changed schools this year; Cube files the expectation under
+        the school of the enrollment its ELA section belongs to, and the
+        dashboard under the school of the student's other enrollment
+    call: domain_owner
+    reason:
+      Cube files a student who changed schools this year under the school of the
+      enrollment their ELA section belongs to for the window; the dashboard
+      files them under their other enrollment. T&L to decide which school such a
+      student counts at. <10 students.
+    fingerprints:
+      explanation: ea1f51ab0166c9d73faea758bebd7336cece034973e17394cfa9a32179ff4774
