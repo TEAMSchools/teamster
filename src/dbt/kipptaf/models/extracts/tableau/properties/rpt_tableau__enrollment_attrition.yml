@@ -1,0 +1,938 @@
+models:
+  - name: rpt_tableau__enrollment_attrition
+    description: >-
+      Expected enrollment attrition for the enrollment dashboard, one row per
+      region, as-of date and school month of that date's academic year. As-of
+      dates are every school day through today in the 5-year trend window. A
+      past calendar day is a school day only from the school's first to its last
+      day that year with a student enrolled, because some calendars hold days
+      before students enroll or after they exit; days still to come all count.
+      Each school month's actual net change is the region's month-end headcount
+      minus the month before's, over schools with school days in both months;
+      July is never a school month, so each year's first school month has no
+      change. For the months still to come, the rate used is the region's 3-year
+      average rate for that calendar month before January 1, and the average of
+      the year's last 3 complete months from January 1. Paterson uses the pooled
+      New Jersey series. Expected change is the rate used times the headcount on
+      the as-of date, prorated by the month's school days left; for New Jersey,
+      expected ADE change also weights it by the share of the year left after
+      the month's middle day and drops days after Camden's full-year credit
+      date. Miami gets projected enrollment at the Survey 3 week and at year end
+      instead. Each as-of date uses only rates known that day, but past as-of
+      dates are rebuilt from today's records. Tableau relates this view to
+      rpt_tableau__enrollment_ade_daily on region_name and as_of_date =
+      date_key. The method is section 1 of
+      docs/superpowers/specs/2026-12-14-enrollment-ade-draft-dashboard-design.md.
+    columns:
+      - name: enrollment_attrition_key
+        data_type: string
+        description: >-
+          Surrogate key over region name, as-of date and month start date.
+        data_tests:
+          - unique
+
+      - name: academic_year
+        data_type: int64
+        description: >-
+          Academic year of the as-of date, as the calendar year in which the
+          academic year begins (2026 for 2026-27).
+
+      - name: as_of_date
+        data_type: date
+        description: >-
+          The school day the projection is made as of. Relates to date_key on
+          rpt_tableau__enrollment_ade_daily.
+
+      - name: region_name
+        data_type: string
+        description: Name of the region.
+
+      - name: month_start_date
+        data_type: date
+        description: First calendar day of the school month.
+
+      - name: month_end_school_date
+        data_type: date
+        description: >-
+          The latest last school day of the month across the region's schools.
+
+      - name: is_month_complete
+        data_type: boolean
+        description: >-
+          Whether the month's last school day is on or before the as-of date.
+          Actual headcounts and rates show only for complete months.
+
+      - name: month_end_headcount
+        data_type: int64
+        description: >-
+          Students enrolled on each school's last school day of the month,
+          summed over schools with school days in both this month and the month
+          before. Null for months not complete as of the as-of date, and for
+          each year's first school month.
+
+      - name: prior_month_end_headcount
+        data_type: int64
+        description: >-
+          The same schools' month-end headcount for the month before.
+
+      - name: net_change
+        data_type: int64
+        description: >-
+          Month-end headcount minus the prior month-end headcount.
+
+      - name: net_change_rate
+        data_type: float64
+        description: >-
+          Net change divided by the prior month-end headcount.
+
+      - name: three_year_average_rate
+        data_type: float64
+        description: >-
+          Average net change rate for the same calendar month over the 3 prior
+          academic years, skipping years without a rate. Paterson's comes from
+          the pooled New Jersey series.
+
+      - name: rate_used
+        data_type: float64
+        description: >-
+          The rate projected for a month not yet complete: the 3-year average
+          rate before January 1 of the school year, and the average of the
+          year's last 3 complete months' rates from January 1. Null for complete
+          months, and when no rate is available.
+
+      - name: headcount_on_as_of_date
+        data_type: int64
+        description: >-
+          Students enrolled in the region on the as-of date, using each school's
+          latest school day on or before it. Repeats on each month row.
+
+      - name: expected_change
+        data_type: float64
+        description: >-
+          Expected change in students for the month: the rate used times the
+          headcount on the as-of date, prorated to the month's school days after
+          the as-of date. New Jersey drops days after the full-year credit date.
+          Negative is a loss.
+
+      - name: ade_weight
+        data_type: float64
+        description: >-
+          Share of the school year left after the middle of the month's counted
+          school days, averaged over the region's schools by headcount. New
+          Jersey only.
+
+      - name: expected_ade_change
+        data_type: float64
+        description: >-
+          Expected change in ADE for the month: expected change weighted by the
+          share of the year left. New Jersey only; add it to projected ADE
+          before attrition for projected ADE after attrition.
+
+      - name: expected_change_to_survey_3
+        data_type: float64
+        description: >-
+          Expected change in students for the month counting only school days
+          through the end of the Survey 3 week. Miami only.
+
+      - name: projected_enrollment_survey_3
+        data_type: float64
+        description: >-
+          Miami's projected enrollment at the end of the Survey 3 week: the
+          headcount on the as-of date plus the expected changes through that
+          week. Null after the week, or when the year has no Survey 3 week on
+          the reporting terms sheet. Repeats on each month row, so take MIN in
+          Tableau.
+
+      - name: projected_enrollment_year_end
+        data_type: float64
+        description: >-
+          Miami's projected enrollment at year end: the headcount on the as-of
+          date plus every remaining month's expected change. Repeats on each
+          month row, so take MIN in Tableau.
+
+unit_tests:
+  - name: unit_rpt_tableau__enrollment_attrition_january_switch
+    description: >-
+      Before January 1 the rate used is the 3-year average for the calendar
+      month; from January 1 it is the average of the year's complete months. A
+      July school day is ignored, so December is the first school month and has
+      no rate. A region with no ADE rules row still gets rows.
+    model: rpt_tableau__enrollment_attrition
+    overrides:
+      vars:
+        current_academic_year: 2025
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select distinct location_key, date_key, true as is_in_session,
+          from unnest([
+              struct('loc-n' as location_key, date '2018-12-14' as date_key, 64 as headcount),
+              ('loc-n', date '2019-01-15', 32), ('loc-n', date '2019-02-15', 32),
+              ('loc-n', date '2019-12-16', 64), ('loc-n', date '2020-01-15', 64),
+              ('loc-n', date '2020-02-14', 64), ('loc-n', date '2020-12-15', 64),
+              ('loc-n', date '2021-01-15', 48), ('loc-n', date '2021-02-15', 48),
+              ('loc-n', date '2021-07-15', 16), ('loc-n', date '2021-12-15', 64),
+              ('loc-n', date '2022-01-15', 56), ('loc-n', date '2022-02-15', 56)
+          ])
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select distinct
+              date_key,
+              extract(month from date_key) as month_number,
+              if(
+                  extract(month from date_key) >= 7,
+                  extract(year from date_key),
+                  extract(year from date_key) - 1
+              ) as academic_year,
+          from unnest([
+              struct('loc-n' as location_key, date '2018-12-14' as date_key, 64 as headcount),
+              ('loc-n', date '2019-01-15', 32), ('loc-n', date '2019-02-15', 32),
+              ('loc-n', date '2019-12-16', 64), ('loc-n', date '2020-01-15', 64),
+              ('loc-n', date '2020-02-14', 64), ('loc-n', date '2020-12-15', 64),
+              ('loc-n', date '2021-01-15', 48), ('loc-n', date '2021-02-15', 48),
+              ('loc-n', date '2021-07-15', 16), ('loc-n', date '2021-12-15', 64),
+              ('loc-n', date '2022-01-15', 56), ('loc-n', date '2022-02-15', 56)
+          ])
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+              s.location_key,
+              s.date_key,
+              true as is_enrolled,
+              true as is_in_session_day,
+          from unnest([
+              struct('loc-n' as location_key, date '2018-12-14' as date_key, 64 as headcount),
+              ('loc-n', date '2019-01-15', 32), ('loc-n', date '2019-02-15', 32),
+              ('loc-n', date '2019-12-16', 64), ('loc-n', date '2020-01-15', 64),
+              ('loc-n', date '2020-02-14', 64), ('loc-n', date '2020-12-15', 64),
+              ('loc-n', date '2021-01-15', 48), ('loc-n', date '2021-02-15', 48),
+              ('loc-n', date '2021-07-15', 16), ('loc-n', date '2021-12-15', 64),
+              ('loc-n', date '2022-01-15', 56), ('loc-n', date '2022-02-15', 56)
+          ]) as s
+          cross join unnest(generate_array(1, s.headcount)) as n
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select 'loc-n' as location_key, 'reg-n' as region_key
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select 'reg-n' as region_key, 'Newark' as `name`
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+              'x' as region,
+              0 as academic_year,
+              cast(null as date) as full_year_credit_date
+          limit 0
+      - input: ref('dim_terms')
+        format: sql
+        rows: |
+          select
+              'FTE' as `type`,
+              'FTE3' as term_name,
+              0 as academic_year,
+              cast(null as date) as end_date
+          limit 0
+    expect:
+      rows:
+        - as_of_date: 2021-12-15
+          month_start_date: 2021-12-01
+          net_change_rate: null
+          rate_used: null
+          expected_change: null
+        - as_of_date: 2021-12-15
+          month_start_date: 2022-01-01
+          net_change_rate: null
+          rate_used: -0.25
+          expected_change: -16.0
+        - as_of_date: 2021-12-15
+          month_start_date: 2022-02-01
+          net_change_rate: null
+          rate_used: 0.0
+          expected_change: 0.0
+        - as_of_date: 2022-01-15
+          month_start_date: 2021-12-01
+          net_change_rate: null
+          rate_used: null
+          expected_change: null
+        - as_of_date: 2022-01-15
+          month_start_date: 2022-01-01
+          net_change_rate: -0.125
+          rate_used: null
+          expected_change: null
+        - as_of_date: 2022-01-15
+          month_start_date: 2022-02-01
+          net_change_rate: null
+          rate_used: -0.125
+          expected_change: -7.0
+        - as_of_date: 2022-02-15
+          month_start_date: 2021-12-01
+          net_change_rate: null
+          rate_used: null
+          expected_change: null
+        - as_of_date: 2022-02-15
+          month_start_date: 2022-01-01
+          net_change_rate: -0.125
+          rate_used: null
+          expected_change: null
+        - as_of_date: 2022-02-15
+          month_start_date: 2022-02-01
+          net_change_rate: 0.0
+          rate_used: null
+          expected_change: null
+
+  - name: unit_rpt_tableau__enrollment_attrition_pooled_paterson
+    description: >-
+      Paterson's 3-year average rate comes from the pooled New Jersey series:
+      the 3 regions' net changes summed and divided by their summed prior
+      month-end headcounts.
+    model: rpt_tableau__enrollment_attrition
+    overrides:
+      vars:
+        current_academic_year: 2025
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select distinct location_key, date_key, true as is_in_session,
+          from unnest([
+              struct('loc-n' as location_key, date '2018-12-15' as date_key, 128 as headcount),
+              ('loc-n', date '2019-01-15', 64), ('loc-n', date '2019-12-15', 128),
+              ('loc-n', date '2020-01-15', 64), ('loc-n', date '2020-12-15', 128),
+              ('loc-n', date '2021-01-15', 64),
+              ('loc-c', date '2018-12-15', 64), ('loc-c', date '2019-01-15', 64),
+              ('loc-c', date '2019-12-15', 64), ('loc-c', date '2020-01-15', 64),
+              ('loc-c', date '2020-12-15', 64), ('loc-c', date '2021-01-15', 64),
+              ('loc-p', date '2018-12-15', 64), ('loc-p', date '2019-01-15', 64),
+              ('loc-p', date '2019-12-15', 64), ('loc-p', date '2020-01-15', 64),
+              ('loc-p', date '2020-12-15', 64), ('loc-p', date '2021-01-15', 64),
+              ('loc-p', date '2021-12-15', 64), ('loc-p', date '2022-01-14', 64)
+          ])
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select distinct
+              date_key,
+              extract(month from date_key) as month_number,
+              if(
+                  extract(month from date_key) >= 7,
+                  extract(year from date_key),
+                  extract(year from date_key) - 1
+              ) as academic_year,
+          from unnest([
+              struct('loc-n' as location_key, date '2018-12-15' as date_key, 128 as headcount),
+              ('loc-n', date '2019-01-15', 64), ('loc-n', date '2019-12-15', 128),
+              ('loc-n', date '2020-01-15', 64), ('loc-n', date '2020-12-15', 128),
+              ('loc-n', date '2021-01-15', 64),
+              ('loc-p', date '2021-12-15', 64), ('loc-p', date '2022-01-14', 64)
+          ])
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+              s.location_key,
+              s.date_key,
+              true as is_enrolled,
+              true as is_in_session_day,
+          from unnest([
+              struct('loc-n' as location_key, date '2018-12-15' as date_key, 128 as headcount),
+              ('loc-n', date '2019-01-15', 64), ('loc-n', date '2019-12-15', 128),
+              ('loc-n', date '2020-01-15', 64), ('loc-n', date '2020-12-15', 128),
+              ('loc-n', date '2021-01-15', 64),
+              ('loc-c', date '2018-12-15', 64), ('loc-c', date '2019-01-15', 64),
+              ('loc-c', date '2019-12-15', 64), ('loc-c', date '2020-01-15', 64),
+              ('loc-c', date '2020-12-15', 64), ('loc-c', date '2021-01-15', 64),
+              ('loc-p', date '2018-12-15', 64), ('loc-p', date '2019-01-15', 64),
+              ('loc-p', date '2019-12-15', 64), ('loc-p', date '2020-01-15', 64),
+              ('loc-p', date '2020-12-15', 64), ('loc-p', date '2021-01-15', 64),
+              ('loc-p', date '2021-12-15', 64), ('loc-p', date '2022-01-14', 64)
+          ]) as s
+          cross join unnest(generate_array(1, s.headcount)) as n
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select 'loc-n' as location_key, 'reg-n' as region_key
+          union all
+          select 'loc-c' as location_key, 'reg-c' as region_key
+          union all
+          select 'loc-p' as location_key, 'reg-p' as region_key
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select 'reg-n' as region_key, 'Newark' as `name`
+          union all
+          select 'reg-c' as region_key, 'Camden' as `name`
+          union all
+          select 'reg-p' as region_key, 'Paterson' as `name`
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+              'x' as region,
+              0 as academic_year,
+              cast(null as date) as full_year_credit_date
+          limit 0
+      - input: ref('dim_terms')
+        format: sql
+        rows: |
+          select
+              'FTE' as `type`,
+              'FTE3' as term_name,
+              0 as academic_year,
+              cast(null as date) as end_date
+          limit 0
+    expect:
+      rows:
+        - as_of_date: 2021-12-15
+          month_start_date: 2021-12-01
+          net_change_rate: null
+          three_year_average_rate: null
+          rate_used: null
+          expected_change: null
+        - as_of_date: 2021-12-15
+          month_start_date: 2022-01-01
+          net_change_rate: null
+          three_year_average_rate: -0.25
+          rate_used: -0.25
+          expected_change: -16.0
+        - as_of_date: 2022-01-14
+          month_start_date: 2021-12-01
+          net_change_rate: null
+          three_year_average_rate: null
+          rate_used: null
+          expected_change: null
+        - as_of_date: 2022-01-14
+          month_start_date: 2022-01-01
+          net_change_rate: 0.0
+          three_year_average_rate: -0.25
+          rate_used: null
+          expected_change: null
+
+  - name: unit_rpt_tableau__enrollment_attrition_camden_credit_cutoff
+    description: >-
+      School days after Camden's full-year credit date count zero in expected
+      change and expected ADE change; the month containing the date counts only
+      its days on or before it.
+    model: rpt_tableau__enrollment_attrition
+    overrides:
+      vars:
+        current_academic_year: 2025
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select distinct location_key, date_key, true as is_in_session,
+          from unnest([
+              struct('loc-c' as location_key, date '2022-03-15' as date_key, 64 as headcount),
+              ('loc-c', date '2022-04-15', 48), ('loc-c', date '2022-05-15', 48),
+              ('loc-c', date '2022-05-20', 48)
+          ])
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select distinct
+              date_key,
+              extract(month from date_key) as month_number,
+              if(
+                  extract(month from date_key) >= 7,
+                  extract(year from date_key),
+                  extract(year from date_key) - 1
+              ) as academic_year,
+          from unnest([
+              struct('loc-c' as location_key, date '2022-03-15' as date_key, 64 as headcount),
+              ('loc-c', date '2022-04-15', 48), ('loc-c', date '2022-05-15', 48),
+              ('loc-c', date '2022-05-20', 48)
+          ])
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+              s.location_key,
+              s.date_key,
+              true as is_enrolled,
+              true as is_in_session_day,
+          from unnest([
+              struct('loc-c' as location_key, date '2022-03-15' as date_key, 64 as headcount),
+              ('loc-c', date '2022-04-15', 48), ('loc-c', date '2022-05-15', 48),
+              ('loc-c', date '2022-05-20', 48)
+          ]) as s
+          cross join unnest(generate_array(1, s.headcount)) as n
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select 'loc-c' as location_key, 'reg-c' as region_key
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select 'reg-c' as region_key, 'Camden' as `name`
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+              'Camden' as region,
+              2021 as academic_year,
+              date '2022-05-17' as full_year_credit_date
+      - input: ref('dim_terms')
+        format: sql
+        rows: |
+          select
+              'FTE' as `type`,
+              'FTE3' as term_name,
+              0 as academic_year,
+              cast(null as date) as end_date
+          limit 0
+    expect:
+      rows:
+        - as_of_date: 2022-03-15
+          month_start_date: 2022-03-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+        - as_of_date: 2022-03-15
+          month_start_date: 2022-04-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+        - as_of_date: 2022-03-15
+          month_start_date: 2022-05-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+        - as_of_date: 2022-04-15
+          month_start_date: 2022-03-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+        - as_of_date: 2022-04-15
+          month_start_date: 2022-04-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+        - as_of_date: 2022-04-15
+          month_start_date: 2022-05-01
+          rate_used: -0.25
+          expected_change: -6.0
+          expected_ade_change: -1.5
+        - as_of_date: 2022-05-15
+          month_start_date: 2022-03-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+        - as_of_date: 2022-05-15
+          month_start_date: 2022-04-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+        - as_of_date: 2022-05-15
+          month_start_date: 2022-05-01
+          rate_used: -0.25
+          expected_change: 0.0
+          expected_ade_change: 0.0
+        - as_of_date: 2022-05-20
+          month_start_date: 2022-03-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+        - as_of_date: 2022-05-20
+          month_start_date: 2022-04-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+        - as_of_date: 2022-05-20
+          month_start_date: 2022-05-01
+          rate_used: null
+          expected_change: null
+          expected_ade_change: null
+
+  - name: unit_rpt_tableau__enrollment_attrition_proration_and_survey_3
+    description: >-
+      The month containing the as-of date counts in proportion to its school
+      days left, and its weight uses the middle of those days. Miami projects
+      enrollment through the Survey 3 week and to year end; the Survey 3
+      projection goes blank after the week.
+    model: rpt_tableau__enrollment_attrition
+    overrides:
+      vars:
+        current_academic_year: 2025
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select distinct l as location_key, s.date_key, true as is_in_session,
+          from unnest([
+              struct(date '2018-11-15' as date_key, 64 as headcount),
+              (date '2018-12-14', 48), (date '2019-11-15', 64), (date '2019-12-16', 48),
+              (date '2020-11-16', 64), (date '2020-12-15', 48), (date '2021-12-01', 64),
+              (date '2021-12-02', 64), (date '2021-12-03', 64), (date '2021-12-06', 64)
+          ]) as s
+          cross join unnest(['loc-n', 'loc-m']) as l
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select distinct
+              date_key,
+              extract(month from date_key) as month_number,
+              if(
+                  extract(month from date_key) >= 7,
+                  extract(year from date_key),
+                  extract(year from date_key) - 1
+              ) as academic_year,
+          from unnest([
+              struct(date '2018-11-15' as date_key, 64 as headcount),
+              (date '2018-12-14', 48), (date '2019-11-15', 64), (date '2019-12-16', 48),
+              (date '2020-11-16', 64), (date '2020-12-15', 48), (date '2021-12-01', 64),
+              (date '2021-12-02', 64), (date '2021-12-03', 64), (date '2021-12-06', 64)
+          ])
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+              l as location_key,
+              s.date_key,
+              true as is_enrolled,
+              true as is_in_session_day,
+          from unnest([
+              struct(date '2018-11-15' as date_key, 64 as headcount),
+              (date '2018-12-14', 48), (date '2019-11-15', 64), (date '2019-12-16', 48),
+              (date '2020-11-16', 64), (date '2020-12-15', 48), (date '2021-12-01', 64),
+              (date '2021-12-02', 64), (date '2021-12-03', 64), (date '2021-12-06', 64)
+          ]) as s
+          cross join unnest(['loc-n', 'loc-m']) as l
+          cross join unnest(generate_array(1, s.headcount)) as n
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select 'loc-n' as location_key, 'reg-n' as region_key
+          union all
+          select 'loc-m' as location_key, 'reg-m' as region_key
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select 'reg-n' as region_key, 'Newark' as `name`
+          union all
+          select 'reg-m' as region_key, 'Miami' as `name`
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+              'x' as region,
+              0 as academic_year,
+              cast(null as date) as full_year_credit_date
+          limit 0
+      - input: ref('dim_terms')
+        format: sql
+        rows: |
+          select
+              'FTE' as `type`,
+              'FTE3' as term_name,
+              2021 as academic_year,
+              date '2021-12-03' as end_date
+    expect:
+      rows:
+        - region_name: Newark
+          as_of_date: 2021-12-01
+          expected_change: -12.0
+          expected_ade_change: -3.0
+          expected_change_to_survey_3: null
+          projected_enrollment_survey_3: null
+          projected_enrollment_year_end: null
+        - region_name: Newark
+          as_of_date: 2021-12-02
+          expected_change: -8.0
+          expected_ade_change: -2.0
+          expected_change_to_survey_3: null
+          projected_enrollment_survey_3: null
+          projected_enrollment_year_end: null
+        - region_name: Newark
+          as_of_date: 2021-12-03
+          expected_change: -4.0
+          expected_ade_change: 0.0
+          expected_change_to_survey_3: null
+          projected_enrollment_survey_3: null
+          projected_enrollment_year_end: null
+        - region_name: Newark
+          as_of_date: 2021-12-06
+          expected_change: null
+          expected_ade_change: null
+          expected_change_to_survey_3: null
+          projected_enrollment_survey_3: null
+          projected_enrollment_year_end: null
+        - region_name: Miami
+          as_of_date: 2021-12-01
+          expected_change: -12.0
+          expected_ade_change: null
+          expected_change_to_survey_3: -8.0
+          projected_enrollment_survey_3: 56.0
+          projected_enrollment_year_end: 52.0
+        - region_name: Miami
+          as_of_date: 2021-12-02
+          expected_change: -8.0
+          expected_ade_change: null
+          expected_change_to_survey_3: -4.0
+          projected_enrollment_survey_3: 60.0
+          projected_enrollment_year_end: 56.0
+        - region_name: Miami
+          as_of_date: 2021-12-03
+          expected_change: -4.0
+          expected_ade_change: null
+          expected_change_to_survey_3: 0.0
+          projected_enrollment_survey_3: 64.0
+          projected_enrollment_year_end: 60.0
+        - region_name: Miami
+          as_of_date: 2021-12-06
+          expected_change: null
+          expected_ade_change: null
+          expected_change_to_survey_3: null
+          projected_enrollment_survey_3: null
+          projected_enrollment_year_end: 64.0
+
+  - name: unit_rpt_tableau__enrollment_attrition_staggered_schools
+    description: >-
+      A month is complete only after the latest of its schools' last school
+      days, each school's month-end headcount is taken on its own last school
+      day, and a school that opens mid-year joins the rate from its second
+      school month.
+    model: rpt_tableau__enrollment_attrition
+    overrides:
+      vars:
+        current_academic_year: 2025
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select distinct location_key, date_key, true as is_in_session,
+          from unnest([
+              struct('loc-a' as location_key, date '2021-11-15' as date_key, 40 as headcount),
+              ('loc-a', date '2021-12-15', 40), ('loc-a', date '2021-12-17', 40),
+              ('loc-b', date '2021-12-15', 24), ('loc-b', date '2021-12-16', 24)
+          ])
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select distinct
+              date_key,
+              extract(month from date_key) as month_number,
+              if(
+                  extract(month from date_key) >= 7,
+                  extract(year from date_key),
+                  extract(year from date_key) - 1
+              ) as academic_year,
+          from unnest([
+              struct('loc-a' as location_key, date '2021-11-15' as date_key, 40 as headcount),
+              ('loc-a', date '2021-12-15', 40), ('loc-a', date '2021-12-17', 40),
+              ('loc-b', date '2021-12-15', 24), ('loc-b', date '2021-12-16', 24)
+          ])
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+              s.location_key,
+              s.date_key,
+              true as is_enrolled,
+              true as is_in_session_day,
+          from unnest([
+              struct('loc-a' as location_key, date '2021-11-15' as date_key, 40 as headcount),
+              ('loc-a', date '2021-12-15', 40), ('loc-a', date '2021-12-17', 40),
+              ('loc-b', date '2021-12-15', 24), ('loc-b', date '2021-12-16', 24)
+          ]) as s
+          cross join unnest(generate_array(1, s.headcount)) as n
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select 'loc-a' as location_key, 'reg-n' as region_key
+          union all
+          select 'loc-b' as location_key, 'reg-n' as region_key
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select 'reg-n' as region_key, 'Newark' as `name`
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+              'x' as region,
+              0 as academic_year,
+              cast(null as date) as full_year_credit_date
+          limit 0
+      - input: ref('dim_terms')
+        format: sql
+        rows: |
+          select
+              'FTE' as `type`,
+              'FTE3' as term_name,
+              0 as academic_year,
+              cast(null as date) as end_date
+          limit 0
+    expect:
+      rows:
+        - as_of_date: 2021-11-15
+          month_start_date: 2021-11-01
+          is_month_complete: true
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 40
+        - as_of_date: 2021-11-15
+          month_start_date: 2021-12-01
+          is_month_complete: false
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 40
+        - as_of_date: 2021-12-15
+          month_start_date: 2021-11-01
+          is_month_complete: true
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 64
+        - as_of_date: 2021-12-15
+          month_start_date: 2021-12-01
+          is_month_complete: false
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 64
+        - as_of_date: 2021-12-16
+          month_start_date: 2021-11-01
+          is_month_complete: true
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 64
+        - as_of_date: 2021-12-16
+          month_start_date: 2021-12-01
+          is_month_complete: false
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 64
+        - as_of_date: 2021-12-17
+          month_start_date: 2021-11-01
+          is_month_complete: true
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 64
+        - as_of_date: 2021-12-17
+          month_start_date: 2021-12-01
+          is_month_complete: true
+          month_end_headcount: 40
+          prior_month_end_headcount: 40
+          net_change_rate: 0.0
+          headcount_on_as_of_date: 64
+
+  - name: unit_rpt_tableau__enrollment_attrition_empty_days
+    description: >-
+      A school's calendar days before its first or after its last day with any
+      student enrolled, once past, are not school days. May is the first school
+      month, June ends on the last day anyone was enrolled so its headcount does
+      not drop to 0, and neither empty day is an as-of date.
+    model: rpt_tableau__enrollment_attrition
+    overrides:
+      vars:
+        current_academic_year: 2025
+    given:
+      - input: ref('dim_school_calendars')
+        format: sql
+        rows: |
+          select distinct location_key, date_key, true as is_in_session,
+          from unnest([
+              struct('loc-n' as location_key, date '2025-04-30' as date_key, 64 as headcount, false as is_enrolled),
+              ('loc-n', date '2025-05-30', 64, true),
+              ('loc-n', date '2025-06-13', 60, true), ('loc-n', date '2025-06-30', 60, false)
+          ])
+      - input: ref('dim_dates')
+        format: sql
+        rows: |
+          select distinct
+              date_key,
+              extract(month from date_key) as month_number,
+              if(
+                  extract(month from date_key) >= 7,
+                  extract(year from date_key),
+                  extract(year from date_key) - 1
+              ) as academic_year,
+          from unnest([
+              struct('loc-n' as location_key, date '2025-04-30' as date_key, 64 as headcount, false as is_enrolled),
+              ('loc-n', date '2025-05-30', 64, true),
+              ('loc-n', date '2025-06-13', 60, true), ('loc-n', date '2025-06-30', 60, false)
+          ])
+      - input: ref('fct_student_attendance_enrollment_daily')
+        format: sql
+        rows: |
+          select
+              s.location_key,
+              s.date_key,
+              s.is_enrolled,
+              true as is_in_session_day,
+          from unnest([
+              struct('loc-n' as location_key, date '2025-04-30' as date_key, 64 as headcount, false as is_enrolled),
+              ('loc-n', date '2025-05-30', 64, true),
+              ('loc-n', date '2025-06-13', 60, true), ('loc-n', date '2025-06-30', 60, false)
+          ]) as s
+          cross join unnest(generate_array(1, s.headcount)) as n
+      - input: ref('dim_locations')
+        format: sql
+        rows: |
+          select 'loc-n' as location_key, 'reg-n' as region_key
+      - input: ref('dim_regions')
+        format: sql
+        rows: |
+          select 'reg-n' as region_key, 'Newark' as `name`
+      - input: ref('int_finance__ade_rules')
+        format: sql
+        rows: |
+          select
+              'x' as region,
+              0 as academic_year,
+              cast(null as date) as full_year_credit_date
+          limit 0
+      - input: ref('dim_terms')
+        format: sql
+        rows: |
+          select
+              'FTE' as `type`,
+              'FTE3' as term_name,
+              0 as academic_year,
+              cast(null as date) as end_date
+          limit 0
+    expect:
+      rows:
+        - as_of_date: 2025-05-30
+          month_start_date: 2025-05-01
+          month_end_school_date: 2025-05-30
+          is_month_complete: true
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 64
+        - as_of_date: 2025-05-30
+          month_start_date: 2025-06-01
+          month_end_school_date: 2025-06-13
+          is_month_complete: false
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 64
+        - as_of_date: 2025-06-13
+          month_start_date: 2025-05-01
+          month_end_school_date: 2025-05-30
+          is_month_complete: true
+          month_end_headcount: null
+          prior_month_end_headcount: null
+          net_change_rate: null
+          headcount_on_as_of_date: 60
+        - as_of_date: 2025-06-13
+          month_start_date: 2025-06-01
+          month_end_school_date: 2025-06-13
+          is_month_complete: true
+          month_end_headcount: 60
+          prior_month_end_headcount: 64
+          net_change_rate: -0.0625
+          headcount_on_as_of_date: 60

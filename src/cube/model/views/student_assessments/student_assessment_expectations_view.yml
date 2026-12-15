@@ -81,16 +81,20 @@ views:
           - is_tutoring
           - is_ell
           - is_iep
-          - name: ela_bucket
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments.student_subjects_annual_ela
+        includes:
+          - name: bucket
             meta:
               contains_pii: true
               ai_context: >-
-                DIBELS is a reading assessment, so ela_bucket is the bucket for
+                DIBELS is a reading assessment, so this is the ELA bucket for
                 every row of this view, and it keeps the students who never
-                tested. For assessment scores, slice by bucket on
-                student_assessment_scores_view instead; it picks this member or
-                math_bucket by each assessment's subject. A null before 2025-26
-                is not an unbucketed student: the bucket model starts that year.
+                tested. For assessment scores, use
+                student_assessment_scores_view.bucket instead. A null before
+                2025-26 is not an unbucketed student: the bucket model starts
+                that year.
 
       - join_path: >-
           student_assessment_expectations.student_section_enrollments.student_school_enrollments.student_homeroom_section.homeroom_course_section
@@ -198,7 +202,7 @@ views:
             - is_ell
             - is_iep
             - is_504
-            - ela_bucket
+            - bucket
             - is_sipps
             - is_tutoring
             - homeroom_name

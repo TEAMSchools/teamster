@@ -13,6 +13,7 @@ models:
               - academic_year
               - location_key
               - grade_level
+              - is_self_contained
     columns:
       - name: location_key
         data_type: string
@@ -53,7 +54,10 @@ models:
       - name: is_self_contained
         data_type: boolean
         description: >-
-          Always false: the targets sheet has no self-contained targets.
+          Whether the target is for self-contained seats. Read from the
+          enrollment targets lookup sheet for the years it covers; false for
+          years read from the finance targets sheet, which has no self-contained
+          split.
 
       - name: target_ade
         data_type: float64
