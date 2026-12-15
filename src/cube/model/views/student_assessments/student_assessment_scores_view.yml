@@ -40,6 +40,7 @@ views:
           - pct_students_at_level
           - pct_students_by_growth_since_first_period
           - pct_students_by_growth_since_second_period
+          - pct_students_by_iready_placement
           - pct_students_below
           - pct_students_far_below
           - avg_percent_correct

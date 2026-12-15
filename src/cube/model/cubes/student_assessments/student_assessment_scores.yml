@@ -1178,8 +1178,9 @@ cubes:
         multi_stage: true
         sql: "{_count_students_with_growth_since_first_period}"
         type: sum
-        reduce_by:
-          - proficiency_level_growth_since_first_period
+        grain:
+          exclude:
+            - proficiency_level_growth_since_first_period
         public: false
         meta:
           contains_pii: false
@@ -1231,8 +1232,9 @@ cubes:
         multi_stage: true
         sql: "{_count_students_with_growth_since_second_period}"
         type: sum
-        reduce_by:
-          - proficiency_level_growth_since_second_period
+        grain:
+          exclude:
+            - proficiency_level_growth_since_second_period
         public: false
         meta:
           contains_pii: false
@@ -1263,6 +1265,66 @@ cubes:
             denominator and read 100%. The Literacy Dashboard's growth shares
             also count students who missed a window (Missing Assessment), so
             this reads higher than the dashboard.
+
+      # i-Ready placement shares, built like pct_students_at_level. The APM
+      # dashboard's Board - Distro by Round sheet also counts enrolled students
+      # with no diagnostic in its total; Cube has no i-Ready roster to count
+      # them, so these shares read higher.
+      - name: _count_students_iready_placed
+        description: >-
+          Distinct students (per student-year) with an i-Ready placement.
+          Numerator of pct_students_by_iready_placement.
+        sql: "{student_section_enrollments.student_enrollment_key}"
+        type: count_distinct
+        public: false
+        filters:
+          - sql: >-
+              {student_assessments.assessment_type} = 'iready' AND
+              {CUBE}.proficiency_level IS NOT NULL
+        meta:
+          contains_pii: false
+
+      - name: _count_students_iready_placed_all_placements
+        description: >-
+          _count_students_iready_placed over every i-Ready placement of the
+          query's other dimensions. Denominator of
+          pct_students_by_iready_placement.
+        multi_stage: true
+        sql: "{_count_students_iready_placed}"
+        type: sum
+        grain:
+          exclude:
+            - proficiency_level
+            - iready_placement_3_level
+            - iready_placement_number
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: pct_students_by_iready_placement
+        description: >-
+          Of the students with an i-Ready placement in a slice, the percent at
+          each placement. Leaves out students with no diagnostic, so it reads
+          higher than a share whose total counts them. Read it grouped by
+          iready_placement_3_level, or by proficiency_level for the 5
+          placements.
+        multi_stage: true
+        sql:
+          "1.0 * {_count_students_iready_placed} /
+          NULLIF({_count_students_iready_placed_all_placements}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type to overall for the diagnostic's overall
+            placement, and group by administration_period: a student with 2
+            diagnostics in a slice counts at each placement they reached. Group
+            by the placement rather than filtering on it: a filter can reach the
+            denominator and read 100%. The APM dashboard's placement shares also
+            count enrolled students with no diagnostic, so this reads higher
+            than the dashboard.
 
       - name: _count_students_below
         description: >-
