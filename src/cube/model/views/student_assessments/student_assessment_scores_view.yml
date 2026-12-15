@@ -38,6 +38,9 @@ views:
           - pct_proficient_crq
           - count_students_banded
           - pct_students_at_level
+          - pct_students_by_growth_since_first_period
+          - pct_students_by_growth_since_second_period
+          - pct_students_by_iready_placement
           - pct_students_below
           - pct_students_far_below
           - avg_percent_correct
@@ -80,6 +83,13 @@ views:
           - progress_goal_gap_to_target
           - season_progress_goal_gap
           - benchmark_goal_gap
+          - proficiency_level_change_since_first_period
+          - proficiency_level_change_since_second_period
+          - proficiency_level_growth_since_first_period
+          - proficiency_level_growth_since_second_period
+          - dibels_benchmark_expectation
+          - iready_placement_3_level
+          - iready_placement_number
 
       - join_path: student_assessment_scores.student_assessment_administrations.student_assessments
         includes:
@@ -175,6 +185,7 @@ views:
       - join_path: student_assessment_scores.student_section_enrollments.student_school_enrollments
         includes:
           - grade_level
+          - grade_level_band
           - graduation_year
           - year_in_network
           - is_retained_year
@@ -314,6 +325,8 @@ views:
             - date_taken
             - enrollment_resolution
             - proficiency_level
+            - iready_placement_3_level
+            - iready_placement_number
             - performance_band_label_number
             - mastery_level
             - is_far_below
@@ -435,6 +448,11 @@ views:
             - is_low_25
             - state_test_proficiency
             - dibels_most_recent_composite
+            - proficiency_level_change_since_first_period
+            - proficiency_level_change_since_second_period
+            - proficiency_level_growth_since_first_period
+            - proficiency_level_growth_since_second_period
+            - dibels_benchmark_expectation
         - name: Enrollment
           members:
             - student_section_enrollment_key
@@ -442,6 +460,7 @@ views:
             - entry_date
             - last_enrolled_date
             - grade_level
+            - grade_level_band
             - graduation_year
             - year_in_network
             - is_retained_year
