@@ -54,6 +54,7 @@ with
             additional_future_plans as dps_additional_future_plans,
             kfwd_support as dps_kfwd_support,
             dream_career as dps_dream_career,
+            dream_college as dps_dream_college,
 
             row_number() over (
                 partition by respondent_email order by last_submitted_date_local desc
@@ -66,7 +67,8 @@ with
                     'interested_career_industry',
                     'additional_future_plans',
                     'kfwd_support',
-                    'dream_career'
+                    'dream_career',
+                    'dream_college'
                 )
             )
         where most_recent_submission
@@ -162,6 +164,7 @@ select
     dps.dps_additional_future_plans,
     dps.dps_kfwd_support,
     dps.dps_dream_career,
+    dps.dps_dream_college,
 
     if(dps.dps_submit_date_most_recent is not null, 1, 0) as is_submitted_dps_int,
 
@@ -194,6 +197,7 @@ left join
     {{ ref("int_kippadb__contact_note_rollup") }} as cn
     on kt.contact_id = cn.contact_id
     and cn.academic_year = {{ var("current_academic_year") }}
-left join dps_pivot as dps on co.student_email = dps.respondent_email
+left join
+    dps_pivot as dps on co.student_email = dps.respondent_email and dps.rn_response = 1
 -- Miami is excluded by design; see the model description.
 where co.rn_undergrad = 1 and co.grade_level != 99 and co.region != 'Miami'

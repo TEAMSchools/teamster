@@ -4,9 +4,23 @@ models:
       **Excludes Miami by design.** KIPP Forward tracks alumni through college,
       and Miami has no graduating class yet, so it has no alumni to track.
       Ratified on #4996.
+    config:
+      meta:
+        standard_exempt:
+          A5:
+            rn_response:
+              reason: >-
+                Keeps each student's most recent desired pathways survey
+                submission, the business rule behind the dps_ columns.
+              sha: 0ecc9cb33e30
     columns:
       - name: student_number
         data_type: int64
+        data_tests:
+          - unique:
+              config:
+                # TODO(#6800): flip to error once one CCR section is picked.
+                severity: warn
       - name: student_name
         data_type: string
       - name: school
@@ -87,6 +101,13 @@ models:
         data_type: string
       - name: dps_dream_career
         data_type: string
+      - name: dps_dream_college
+        data_type: string
+        description:
+          Student's answer on their most recent desired pathways survey
+          submission to "If you selected college, what is your dream college?"
+          Students not interested in college are asked to write NA. Null when
+          the student has not submitted the survey or skipped the question.
       - name: dps_interested_career_industry
         data_type: string
       - name: dps_kfwd_support
