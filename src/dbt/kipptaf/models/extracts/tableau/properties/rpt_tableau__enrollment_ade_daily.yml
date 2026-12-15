@@ -787,7 +787,10 @@ unit_tests:
             'D1' as resident_district,
             false as is_self_contained,
             false as is_504,
-            false as is_out_of_district
+            false as is_out_of_district,
+            '00' as special_education_code,
+            false as is_ell,
+            'P' as meal_eligibility
 
       - input: ref('dim_locations')
         format: sql
@@ -804,15 +807,6 @@ unit_tests:
           select
             'reg-nwk' as region_key,
             'Newark' as `name`
-
-      - input: ref('dim_student_enrollment_status')
-        format: sql
-        rows: |
-          select
-            'stint-a' as student_enrollment_key,
-            '00' as special_education_code,
-            false as is_ell,
-            'P' as meal_eligibility
 
       - input: ref('int_finance__ade_rules')
         format: sql
