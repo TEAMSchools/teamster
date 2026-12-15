@@ -16,7 +16,55 @@ comparisons:
   - id: pct_students_by_growth_since_first_period__growth_by_school
     measure: pct_students_by_growth_since_first_period
     confirmed: true
-    rebuild_check: null
+    rebuild_check:
+      fingerprint: 8bc05b9970c586c75a829c747d29cb016f7256a84dfc667e59d6c0a5f22dc142
+      cells: 90
+      matched_at: "2026-12-15T15:30:01.200013+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: 0ce4d493799bf54429018dfd4793050a9943937f01fd1ac2b36baaf4566d0f8e
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - '{"Academic Year": 2025}'
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - "504"
+        - Enroll Status
+        - GT
+        - Grade Level
+        - "Grade Level "
+        - HOS
+        - Has IEP
+        - Is SIPPS
+        - LEP
+        - MTSS Enrollment
+        - Measure Standard
+        - Model Type
+        - NJ Student Tier
+        - PM Student
+        - SIPPS
+        - School Level
+        - Tutoring NJ
+      restricting_filters:
+        - Measure Standard
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Is SIPPS: is_sipps
+        Grade Level: grade_level
+        Model Type: model_type
+        School Level: school_level
+        LEP: lep_status
+        NJ Student Tier: nj_student_tier
+        HOS: hos
+        GT: gifted_and_talented
+        "504": is_504
+        MTSS Enrollment: mtss_enrollment
+        Enroll Status: enroll_status
+        Measure Standard: measure_standard
+        Has IEP: iep_status
+        Tutoring NJ: tutoring_nj
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: Region Overview BM - Composite Performance Growth by School
     sheet_field: "% of Total Distinct count of Schedule Student Number"
@@ -36,7 +84,10 @@ comparisons:
       Academic Year: { dashboard: academic_year, cube: academic_year }
     defaults:
       Academic Year: 2026
-    cuts: []
+    # 2025-26, as a cut: the export applies only cuts, and the saved year has
+    # no MOY Composite yet, so every school reads Missing Assessment 100%.
+    cuts:
+      - { Academic Year: 2025 }
     dashboard_filters:
       - { dashboard: model_type, values: [BM] }
       - { dashboard: measure_standard, values: [Composite] }

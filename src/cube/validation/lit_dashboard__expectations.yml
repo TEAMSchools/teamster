@@ -682,16 +682,17 @@ comparisons:
       cube:
         Expected students with a Composite score, over expected students (those
         with an ELA section), per school, grade and window.
-  # The School Overview's participation row, at its saved school.
+  # The School Overview's participation row, for every school: the saved
+  # 1-school filter needs a network-scope viewer to compare.
   - id: pct_tested__school_overview
     measure: pct_tested
     confirmed: true
     rebuild_check:
       fingerprint: baf58ab277f242093756f878fed5fbecb8a1dc8debd0864017dae56e9ed3c351
-      cells: 3
-      matched_at: "2026-12-15T14:37:32.541844+00:00"
+      cells: 60
+      matched_at: "2026-12-15T15:09:56.087872+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
-      sheet_query_fingerprint: 4b2f612165b74fa4e344b67f56fc7216aee8c514e6367e4f96bf3468295d9470
+      sheet_query_fingerprint: 3f477b38f49f9e720694bb9547c6a297c34bbcef8befa8cf850fe80db0d4829a
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
       published: true
       cuts:
@@ -700,7 +701,11 @@ comparisons:
       shelves:
         drop:
           - Admin Window
+        clear_filters:
+          - School Name
         add:
+          rows:
+            - School Name
           cols:
             - Expected Test
       missing_cuts:
@@ -723,16 +728,16 @@ comparisons:
       filter_notes:
         Admin Window: copy of Expected Test (copy)
       missing_columns:
-        Enroll Status: enroll_status
-        LEP: lep_status
-        GT: gifted_and_talented
-        HOS: hos
+        "504": is_504
         Model Type: model_type
+        LEP: lep_status
+        Grade Level: grade_level
+        GT: gifted_and_talented
+        NJ Student Tier: nj_student_tier
+        HOS: hos
         MTSS Enrollment: mtss_enrollment
         Has IEP: iep_status
-        Grade Level: grade_level
-        NJ Student Tier: nj_student_tier
-        "504": is_504
+        Enroll Status: enroll_status
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: School Overview BM - Participation for School
     sheet_field: "% Participation"
@@ -740,6 +745,7 @@ comparisons:
     decimals: 2
     dims:
       - { dashboard: expected_test, cube: administration_period }
+      - { dashboard: school, cube: abbreviation }
     filters:
       Academic Year: { dashboard: academic_year, cube: academic_year }
       Expected Test (copy):
@@ -748,14 +754,14 @@ comparisons:
     defaults:
       Academic Year: 2026
       Expected Test (copy): [BOY, MOY, EOY]
-      School Name: BOLD
     cuts: []
     # Admin Window is the window, under a name that is not a plain identifier;
     # its text label stays unmapped at the same grain. The analyst accepted
-    # that before rebuild.
+    # that before rebuild, and chose every school over the saved one.
     shelves:
       drop: [Admin Window]
-      add: { cols: [Expected Test] }
+      add: { cols: [Expected Test], rows: [School Name] }
+      clear_filters: [School Name]
     dashboard_filters:
       - { dashboard: model_type, values: [BM] }
     sheet_query:
