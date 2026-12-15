@@ -20,5 +20,8 @@ select
     u_studentsuserfields__studentemail,
     s_stu_x__fafsa,
     s_nj_stu_x__pid_504_tf,
+    street,
+    city,
+    zip,
 from {{ source("kipptaf_extracts", "rpt_powerschool__autocomm_students") }}
 where code_location = '{{ project_name }}'
