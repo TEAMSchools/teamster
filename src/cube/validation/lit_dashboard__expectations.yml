@@ -29,7 +29,7 @@ shared:
     dims: []
     filters:
       "504": { dashboard: is_504, cube: is_504 }
-      NJ Student Tier: { dashboard: nj_student_tier, cube: ela_bucket }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
       Aimline Cohort Level:
         { dashboard: aimline_cohort_level, cube: progress_goal_cohort_level }
       Region: { dashboard: region, cube: region_name }
@@ -192,7 +192,7 @@ comparisons:
     dims: []
     filters:
       "504": { dashboard: is_504, cube: is_504 }
-      NJ Student Tier: { dashboard: nj_student_tier, cube: ela_bucket }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
       Aimline Cohort Level:
         { dashboard: aimline_cohort_level, cube: progress_goal_cohort_level }
       Region: { dashboard: region, cube: region_name }
@@ -431,7 +431,7 @@ comparisons:
       "Grade Level ": [3, 4, 5, 6, 7, 8]
     filters:
       "504": { dashboard: is_504, cube: is_504 }
-      NJ Student Tier: { dashboard: nj_student_tier, cube: ela_bucket }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
       Aimline Cohort Level:
         { dashboard: aimline_cohort_level, cube: progress_goal_cohort_level }
       Region: { dashboard: region, cube: region_name }
@@ -700,7 +700,7 @@ comparisons:
       - { dashboard: school, cube: abbreviation }
     filters:
       "504": { dashboard: is_504, cube: is_504 }
-      NJ Student Tier: { dashboard: nj_student_tier, cube: ela_bucket }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
       LEP: { dashboard: lep_status, cube: is_ell }
       "Grade Level ": { dashboard: grade_level, cube: grade_level }
       Academic Year: { dashboard: academic_year, cube: academic_year }

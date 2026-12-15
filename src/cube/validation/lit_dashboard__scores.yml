@@ -77,6 +77,7 @@ comparisons:
       LEP: { dashboard: lep_status, cube: is_ell }
       Tutoring NJ: { dashboard: tutoring_nj, cube: is_tutoring }
       HOS: { dashboard: hos, cube: staff_head_of_school_full_name }
+      NJ Student Tier: { dashboard: nj_student_tier, cube: bucket }
     defaults:
       Academic Year: 2026
     # 2025-26, as a cut: the export applies only cuts, and the saved year has
@@ -190,12 +191,6 @@ decisions:
     reason:
       Keeps every member on this sheet. It is a workbook calculation with no
       dashboard column to map.
-  - id: litg-6
-    missing_filter: NJ Student Tier
-    call: deliberate
-    reason:
-      Keeps every member on this sheet. The scores view has no tier member to
-      map it to.
   - id: litg-7
     missing_filter: School Level
     call: deliberate
@@ -249,8 +244,8 @@ decisions:
     call: domain_owner
     reason:
       Cube leaves the growth category blank for a student with no BOY composite;
-      the dashboard labels the same student Missing Assessment and counts them.
-      Same question as the growth denominator. 426 rows.
+      the dashboard labels the same student as missing an assessment and counts
+      them. Same question as the growth denominator. 426 rows.
     fingerprints:
       explanation: e4fd24bb9d8e338669938eaa89e73934001ba86b3b194955259ee6ea9f63e726
   - id: litg-13
