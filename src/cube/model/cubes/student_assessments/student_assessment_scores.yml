@@ -356,26 +356,23 @@ cubes:
         meta:
           contains_pii: true
 
-      # Reads 2 joined role cubes of dim_student_enrollment_buckets: the
-      # assessment's bucket_subject picks the student's ELA or math bucket for
-      # the enrollment stint. Both sit on this cube's only join path to them,
-      # so there is no diamond, but a query using bucket joins the section,
-      # school enrollment and bucket role cubes. The pick stays here, not on
-      # the fact: the marts' strict-chain rule keeps dim attributes off fact
-      # rows.
+      # Reads the ELA and math role cubes of fct_student_subject_status_annual,
+      # picked by the assessment's bucket_subject, as is_low_25 does. The pick
+      # stays here, not on the fact: the marts' strict-chain rule keeps another
+      # model's attributes off fact rows.
       - name: bucket
         description: >-
-          The student's bucket for the subject of this assessment, in the
-          enrollment stint the score belongs to — the ELA bucket on reading and
-          ELA assessments, the math bucket on math assessments, and null where
-          no bucket applies (science, social studies, AP exam scores, combined
-          and composite college scores, and internal subjects with no course
-          subject crosswalk row). Bucket 4 when the stint has no bucket for that
-          subject; null before 2025-26 and on grade 99 rows.
+          The student's bucket for the subject of this assessment, in the school
+          year of the enrollment stint the score belongs to — the ELA bucket on
+          reading and ELA assessments, the math bucket on math assessments, and
+          null where no bucket applies (science, social studies, AP exam scores,
+          combined and composite college scores, and internal subjects with no
+          course subject crosswalk row). Bucket 4 when the student has no bucket
+          for that subject that year; null before 2025-26 and on grade 99 rows.
         sql: >-
           CASE {student_assessments.bucket_subject}
-            WHEN 'Reading' THEN {student_enrollment_ela_buckets.bucket}
-            WHEN 'Math' THEN {student_enrollment_math_buckets.bucket}
+            WHEN 'Reading' THEN {student_subjects_annual_ela.bucket}
+            WHEN 'Math' THEN {student_subjects_annual_math.bucket}
           END
         type: string
         public: true

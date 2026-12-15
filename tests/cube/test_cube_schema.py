@@ -561,6 +561,7 @@ DDI_SUITE_VIEW_MEMBERS = [
 DDI_SUITE_SUBJECT_FLAGS = {
     "is_low_25": "is_prior_year_low_25",
     "state_test_proficiency": "prior_year_state_test_proficiency",
+    "bucket": "bucket",
 }
 
 
@@ -642,24 +643,6 @@ TWINS[("student_assessment_comparisons", "sum_students_tested")] = (
 TWINS[("student_assessment_comparisons", "sum_students_proficient")] = (
     _COMPARISONS_FACT,
     "total_proficient_students",
-)
-
-_BUCKETS_MART = "dim_student_enrollment_buckets"
-
-TWINS.update(
-    {
-        (cube, c): (_BUCKETS_MART, c)
-        for cube in [
-            "student_enrollment_ela_buckets",
-            "student_enrollment_math_buckets",
-        ]
-        for c in [
-            "student_enrollment_bucket_key",
-            "student_enrollment_key",
-            "subject",
-            "bucket",
-        ]
-    }
 )
 
 _SCORES_FACT = "fct_assessment_scores_enrollment_scoped"
@@ -818,6 +801,7 @@ TWINS.update(
                 "discipline",
                 "prior_year_state_test_proficiency",
                 "is_prior_year_low_25",
+                "bucket",
             ]
         },
         ("student_subjects_annual_ela", "latest_dibels_composite_level"): (

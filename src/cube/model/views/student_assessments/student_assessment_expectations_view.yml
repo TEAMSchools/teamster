@@ -83,7 +83,7 @@ views:
           - is_iep
 
       - join_path: >-
-          student_assessment_expectations.student_section_enrollments.student_school_enrollments.student_enrollment_ela_buckets
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments.student_subjects_annual_ela
         includes:
           - name: bucket
             meta:

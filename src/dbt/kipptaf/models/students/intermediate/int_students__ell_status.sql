@@ -56,7 +56,7 @@ with
 
             cast('1900-01-01' as date) as effective_date_start,
             cast('9999-12-31' as date) as effective_date_end,
-        from {{ ref("int_students__student_core_fields") }}
+        from {{ ref("int_focus__students") }}
         -- Miami only: Paterson is already covered by stg_powerschool__s_nj_stu_x
         -- (NJ leg). Including Paterson here double-counts ELL spans.
         where _dbt_source_project = 'kippmiami' and lep_status is true

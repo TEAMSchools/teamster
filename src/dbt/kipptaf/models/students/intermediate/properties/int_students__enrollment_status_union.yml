@@ -1,14 +1,11 @@
 models:
   - name: int_students__enrollment_status_union
     description: >-
-      ELL, IEP, meal eligibility and bucket spans bound to the enrollment stints
-      they overlap, 1 row per stint, status type, subject and span start. A span
-      binds to a stint of the same student and region when it starts on or
-      before the stint's last enrolled day (open stints run to `9999-12-31`) and
-      ends on or after its entry date; each row is clipped to the stint. A
-      bucket span ends the day before the assignment's exit date, is dropped
-      when that leaves it no date, reaches only stints of its own academic year,
-      and never binds a stint that exits on its entry date. A stint no span
+      ELL, IEP and meal eligibility spans bound to the enrollment stints they
+      overlap, 1 row per stint, status type and span start. A span binds to a
+      stint of the same student and region when it starts on or before the
+      stint's last enrolled day (open stints run to `9999-12-31`) and ends on or
+      after its entry date; each row is clipped to the stint. A stint no span
       binds, including the graduate placeholder with no entry date, keeps 1 row
       with a null status type.
     data_tests:
@@ -20,7 +17,6 @@ models:
               - academic_year
               - entrydate
               - status_type
-              - subject
               - span_start
           config:
             severity: error
@@ -47,18 +43,11 @@ models:
       - name: status_type
         data_type: string
         description: >-
-          The kind of span on the row (ell, iep, meal or bucket). Null on the 1
-          row of a stint no span binds.
-      - name: subject
-        data_type: string
-        quote: true
-        description:
-          Subject a bucket applies to (Reading or Math). Null on other rows.
+          The kind of span on the row (ell, iep or meal). Null on the 1 row of a
+          stint no span binds.
       - name: span_start
         data_type: date
-        description: >-
-          Start of the span before clipping to the stint. On bucket rows, the
-          assignment date.
+        description: Start of the span before clipping to the stint.
       - name: effective_date_start
         data_type: date
         description: >-
@@ -126,197 +115,16 @@ models:
         config:
           meta:
             contains_pii: true
-      - name: bucket
-        data_type: string
-        description: The stored bucket label on bucket rows. Null on other rows.
-        config:
-          meta:
-            contains_pii: true
       - name: rn_status
         data_type: int64
         description: >-
-          Rank of the span within its stint, status type and subject; 1 is the
-          span that sets the stint's status. Non-Miami meal rows rank the span
-          covering October 15 of the academic year first, then the earliest
-          clipped start. Every other row ranks the latest clipped start first.
-          Ties go to the later span start.
+          Rank of the span within its stint and status type; 1 is the span that
+          sets the stint's status. Non-Miami meal rows rank the span covering
+          October 15 of the academic year first, then the earliest clipped
+          start. Every other row ranks the latest clipped start first. Ties go
+          to the later span start.
 
 unit_tests:
-  - name: unit_int_students__enrollment_status_union_buckets
-    description: >-
-      Clips a bucket span that crosses 2 stints into 1 row per stint, keeps an
-      assignment with no exit date out of the next year's stints, drops an
-      assignment entered and exited on the same day, gives a stint that exits on
-      its entry date no bucket (1 null-status row instead), ranks the latest
-      span per stint and subject first, and breaks a tie on the clipped start
-      date by the later assignment.
-    model: int_students__enrollment_status_union
-    given:
-      - input: ref("int_students__enrollment_stints")
-        rows:
-          - student_number: 5001
-            _dbt_source_project: kippnewark
-            academic_year: 2025
-            entrydate: 2025-09-03
-            last_enrolled_date: 2026-06-29
-          - student_number: 5001
-            _dbt_source_project: kippnewark
-            academic_year: 2026
-            entrydate: 2026-09-02
-            last_enrolled_date: 2026-11-30
-          - student_number: 5001
-            _dbt_source_project: kippnewark
-            academic_year: 2026
-            entrydate: 2026-12-01
-            last_enrolled_date: null
-          - student_number: 5002
-            _dbt_source_project: kippnewark
-            academic_year: 2026
-            entrydate: 2026-10-05
-            last_enrolled_date: 2026-10-04
-      - input: ref("int_students__ell_status")
-        rows: []
-      - input: ref("int_students__iep_status")
-        rows: []
-      - input: ref("int_students__meal_eligibility_status")
-        rows: []
-      - input: ref("int_students__bucket_assignments")
-        format: sql
-        rows: |
-          select
-              2026 as academic_year,
-              'kippnewark' as _dbt_source_project,
-              5001 as student_number,
-              'Math' as `subject`,
-              'Bucket 2' as bucket,
-              'powerschool' as bucket_store,
-              date '2026-09-10' as assignment_date,
-              cast(null as date) as exit_date,
-              1 as n_active_assignments,
-              1 as rn_assignment_year_desc
-          union all
-          select
-              2025,
-              'kippnewark',
-              5001,
-              'Reading',
-              'Bucket 1',
-              'powerschool',
-              date '2025-09-15',
-              cast(null as date),
-              1,
-              1
-          union all
-          select
-              2026,
-              'kippnewark',
-              5001,
-              'Reading',
-              'Bucket 3',
-              'powerschool',
-              date '2026-10-01',
-              date '2026-10-01',
-              0,
-              1
-          union all
-          select
-              2025,
-              'kippnewark',
-              5001,
-              'Math',
-              'Bucket 1',
-              'powerschool',
-              date '2025-08-20',
-              date '2025-09-20',
-              1,
-              2
-          union all
-          select
-              2025,
-              'kippnewark',
-              5001,
-              'Math',
-              'Bucket 2',
-              'powerschool',
-              date '2025-08-25',
-              cast(null as date),
-              1,
-              1
-          union all
-          select
-              2026,
-              'kippnewark',
-              5002,
-              'Reading',
-              'Bucket 1',
-              'powerschool',
-              date '2026-09-01',
-              cast(null as date),
-              1,
-              1
-    expect:
-      rows:
-        - student_number: 5001
-          academic_year: 2026
-          entrydate: 2026-09-02
-          status_type: bucket
-          subject: Math
-          bucket: Bucket 2
-          span_start: 2026-09-10
-          effective_date_start: 2026-09-10
-          effective_date_end: 2026-11-30
-          rn_status: 1
-        - student_number: 5001
-          academic_year: 2026
-          entrydate: 2026-12-01
-          status_type: bucket
-          subject: Math
-          bucket: Bucket 2
-          span_start: 2026-09-10
-          effective_date_start: 2026-12-01
-          effective_date_end: 9999-12-31
-          rn_status: 1
-        - student_number: 5001
-          academic_year: 2025
-          entrydate: 2025-09-03
-          status_type: bucket
-          subject: Reading
-          bucket: Bucket 1
-          span_start: 2025-09-15
-          effective_date_start: 2025-09-15
-          effective_date_end: 2026-06-29
-          rn_status: 1
-        - student_number: 5001
-          academic_year: 2025
-          entrydate: 2025-09-03
-          status_type: bucket
-          subject: Math
-          bucket: Bucket 1
-          span_start: 2025-08-20
-          effective_date_start: 2025-09-03
-          effective_date_end: 2025-09-19
-          rn_status: 2
-        - student_number: 5001
-          academic_year: 2025
-          entrydate: 2025-09-03
-          status_type: bucket
-          subject: Math
-          bucket: Bucket 2
-          span_start: 2025-08-25
-          effective_date_start: 2025-09-03
-          effective_date_end: 2026-06-29
-          rn_status: 1
-        - student_number: 5002
-          academic_year: 2026
-          entrydate: 2026-10-05
-          status_type: null
-          subject: null
-          bucket: null
-          span_start: null
-          effective_date_start: null
-          effective_date_end: null
-          rn_status: 1
-
   - name: unit_int_students__enrollment_status_union_statuses
     description: >-
       Binds ELL, IEP and meal spans to stints. An ELL span covering 2 stints
@@ -482,21 +290,6 @@ unit_tests:
             effective_date_end: 9999-12-31
             meal_eligibility: R
             is_meal_eligible: true
-      - input: ref("int_students__bucket_assignments")
-        format: sql
-        rows: |
-          select
-              2025 as academic_year,
-              'kippnewark' as _dbt_source_project,
-              0 as student_number,
-              'Math' as `subject`,
-              'Bucket 1' as bucket,
-              'powerschool' as bucket_store,
-              cast('2025-09-01' as date) as assignment_date,
-              cast(null as date) as exit_date,
-              1 as n_active_assignments,
-              1 as rn_assignment_year_desc
-          limit 0
     expect:
       rows:
         - student_number: 10

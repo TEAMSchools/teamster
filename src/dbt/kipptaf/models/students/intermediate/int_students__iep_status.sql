@@ -90,7 +90,7 @@ with
             cast('9999-12-31' as date) as effective_date_end,
 
             coalesce(spedlep, 'No IEP') as iep_classification,
-        from {{ ref("int_students__student_core_fields") }}
+        from {{ ref("int_focus__students") }}
         -- Miami only. Every NJ region, Paterson included, gets its IEP
         -- legs from the edplan union in nj_leg_raw above; listing a region
         -- here as well would emit two rows per student and collide on the

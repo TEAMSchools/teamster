@@ -264,3 +264,23 @@ Proposed name `dim_student_enrollment_buckets` (Charlie confirms).
   clipped or unclipped dates. It must match today's result, and the parity gate
   checks it.
 - The open-start date for Miami spans.
+
+## Revision 2026-12-15: buckets move to the subject status fact
+
+Charlie changed the design after PR review. It replaces Design sections 3
+(bucket branch), 6 and 7.
+
+- `bucket` is a column on `fct_student_subject_status_annual` at student x year
+  x discipline grain. It is the year's latest assignment
+  (`int_students__bucket_assignments.rn_assignment_year_desc = 1`), Bucket 4
+  when there is none, and null before 2025-26. That fact is already the DDI
+  Suite's per-subject status, and Cube already joins it through its ELA and math
+  role cubes, so `dim_student_enrollment_buckets` and its 2 bucket role cubes
+  are not built.
+- `int_students__enrollment_status_union` binds ELL, IEP and meal only. It has
+  no `subject` or `bucket` column.
+- Against prod's stint buckets, 13 of 46,124 stint-subjects since 2025-26
+  change. Each goes from Bucket 4 to the student's assignment that year, where
+  the assignment does not overlap that stint's dates.
+- `int_students__student_core_fields` is deleted. Its only readers, the Miami
+  legs of the ELL and IEP status models, read `int_focus__students` directly.

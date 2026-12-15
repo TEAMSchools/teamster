@@ -116,7 +116,6 @@ unit_tests:
             date '2025-09-02' as entrydate,
             7 as grade_level,
             cast(null as string) as status_type,
-            cast(null as string) as `subject`,
             cast(null as date) as span_start,
             cast(null as date) as effective_date_start,
             cast(null as date) as effective_date_end,
@@ -128,15 +127,14 @@ unit_tests:
             cast(null as boolean) as is_iep,
             cast(null as string) as meal_eligibility,
             cast(null as boolean) as is_meal_eligible,
-            cast(null as string) as bucket,
             1 as rn_status
           union all
           select
-            5, 'kippcamden', 2025, date '2026-01-05', 7, 'iep', cast(null as string),
+            5, 'kippcamden', 2025, date '2026-01-05', 7, 'iep',
             date '2026-01-05', date '2026-01-05', date '2026-06-30',
             cast(null as boolean), 'In-Class Resource', cast(null as string),
             cast(null as string), cast(null as string), true,
-            cast(null as string), cast(null as boolean), cast(null as string), 1
+            cast(null as string), cast(null as boolean), 1
     expect:
       rows:
         - entrydate: 2025-09-02
@@ -160,7 +158,6 @@ unit_tests:
             date '2025-09-02' as entrydate,
             4 as grade_level,
             'ell' as status_type,
-            cast(null as string) as `subject`,
             date '2026-01-12' as span_start,
             date '2026-01-12' as effective_date_start,
             date '2026-06-30' as effective_date_end,
@@ -172,15 +169,14 @@ unit_tests:
             cast(null as boolean) as is_iep,
             cast(null as string) as meal_eligibility,
             cast(null as boolean) as is_meal_eligible,
-            cast(null as string) as bucket,
             1 as rn_status
           union all
           select
-            6, 'kippnewark', 2025, date '2025-09-02', 4, 'ell', cast(null as string),
+            6, 'kippnewark', 2025, date '2025-09-02', 4, 'ell',
             date '2025-09-02', date '2025-09-02', date '2025-12-18',
             true, cast(null as string), cast(null as string),
             cast(null as string), cast(null as string), cast(null as boolean),
-            cast(null as string), cast(null as boolean), cast(null as string), 2
+            cast(null as string), cast(null as boolean), 2
     expect:
       rows:
         - student_number: 6
@@ -203,7 +199,6 @@ unit_tests:
             cast(null as date) as entrydate,
             99 as grade_level,
             cast(null as string) as status_type,
-            cast(null as string) as `subject`,
             cast(null as date) as span_start,
             cast(null as date) as effective_date_start,
             cast(null as date) as effective_date_end,
@@ -215,7 +210,6 @@ unit_tests:
             cast(null as boolean) as is_iep,
             cast(null as string) as meal_eligibility,
             cast(null as boolean) as is_meal_eligible,
-            cast(null as string) as bucket,
             1 as rn_status
     expect:
       rows:

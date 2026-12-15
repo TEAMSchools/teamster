@@ -42,23 +42,6 @@ cubes:
           AND {student_subjects_annual_math.discipline} = 'Math'
         relationship: many_to_one
 
-      # One row per stint and subject in dim_student_enrollment_buckets, so each
-      # subject gets its own role cube filtered on subject. A stint with no row
-      # reads null, as the old dimension columns did.
-      - name: student_enrollment_ela_buckets
-        sql: >
-          {student_enrollment_ela_buckets.student_enrollment_key} =
-          {CUBE}.student_enrollment_key AND
-          {student_enrollment_ela_buckets.subject} = 'Reading'
-        relationship: one_to_one
-
-      - name: student_enrollment_math_buckets
-        sql: >
-          {student_enrollment_math_buckets.student_enrollment_key} =
-          {CUBE}.student_enrollment_key AND
-          {student_enrollment_math_buckets.subject} = 'Math'
-        relationship: one_to_one
-
     dimensions:
       - name: student_enrollment_key
         description: >-

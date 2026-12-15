@@ -4,8 +4,9 @@ models:
       A student's school-year status in ELA and math, as the DDI Suite filters
       read it. One row per student, academic year and discipline (ELA, Math),
       for every student enrolled that year. Holds the latest DIBELS composite
-      level (ELA only), last school year's state test proficiency, the Florida
-      FAST Low 25 flag and the New Jersey graduation IEP exemption.
+      level (ELA only), the student's bucket, last school year's state test
+      proficiency, the Florida FAST Low 25 flag and the New Jersey graduation
+      IEP exemption.
     config:
       materialized: table
       meta:
@@ -62,6 +63,22 @@ models:
           meta:
             contains_pii: true
             source_column: int_assessments__benchmark_scores.proficiency_level
+      - name: bucket
+        data_type: string
+        description: >-
+          The student's bucket in this discipline for the school year, Bucket 1
+          to Bucket 4: the latest assignment of the year, and Bucket 4 when the
+          student has none. Null before 2025-26, the first year of the 4-bucket
+          model.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Bucket 1, Bucket 2, Bucket 3, Bucket 4]
+              config:
+                severity: error
       - name: prior_year_state_test_proficiency
         data_type: string
         description: >-
@@ -105,8 +122,9 @@ unit_tests:
       NJ student's on the state student number. DIBELS reaches only the ELA row
       and only from the stint's region, a missing state score reads No Test, the
       Low 25 flag turns on below the 25.5th percentile, the graduation IEP
-      exemption reaches each discipline's row from its own subject, and a second
-      stint or a graduate placeholder adds no rows.
+      exemption reaches each discipline's row from its own subject, the bucket
+      is the year's latest assignment in the subject or Bucket 4 when there is
+      none, and a second stint or a graduate placeholder adds no rows.
     model: fct_student_subject_status_annual
     given:
       - input: ref("int_students__student_enrollments")
@@ -166,25 +184,44 @@ unit_tests:
           select 7, 2025, 'kippmiami', 'Composite', 'overall', false, 'Below Benchmark'
           union all
           select 7, 2025, 'kippnewark', 'Composite', 'overall', true, 'Well Below Benchmark'
+      - input: ref("int_students__bucket_assignments")
+        format: sql
+        rows: |
+          select
+              7 as student_number,
+              2025 as academic_year,
+              'kippmiami' as _dbt_source_project,
+              'Reading' as `subject`,
+              'Bucket 2' as bucket,
+              1 as rn_assignment_year_desc
+          union all
+          select 7, 2025, 'kippmiami', 'Reading', 'Bucket 1', 2
+          union all
+          -- a prior-year assignment does not reach this year
+          select 8, 2024, 'kippnewark', 'Math', 'Bucket 1', 1
     expect:
       rows:
         - discipline: ELA
           latest_dibels_composite_level: At Benchmark
+          bucket: Bucket 2
           prior_year_state_test_proficiency: Level 3
           is_prior_year_low_25: false
           is_graduation_iep_exempt: null
         - discipline: Math
           latest_dibels_composite_level: null
+          bucket: Bucket 4
           prior_year_state_test_proficiency: No Test
           is_prior_year_low_25: true
           is_graduation_iep_exempt: null
         - discipline: ELA
           latest_dibels_composite_level: null
+          bucket: Bucket 4
           prior_year_state_test_proficiency: Level 4
           is_prior_year_low_25: false
           is_graduation_iep_exempt: true
         - discipline: Math
           latest_dibels_composite_level: null
+          bucket: Bucket 4
           prior_year_state_test_proficiency: No Test
           is_prior_year_low_25: false
           is_graduation_iep_exempt: false
