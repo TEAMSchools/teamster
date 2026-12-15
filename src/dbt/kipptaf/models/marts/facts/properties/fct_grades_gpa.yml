@@ -155,9 +155,9 @@ unit_tests:
           select
             'kippnewark' as _dbt_source_project, 200 as schoolid,
             8400001 as student_number, date '2024-09-01' as entrydate,
-            2025 as academic_year, 2 as rn_year
+            2025 as academic_year, 9 as grade_level, 2 as rn_year
           union all
-          select 'kippnewark', 200, 8400001, date '2025-01-15', 2025, 1
+          select 'kippnewark', 200, 8400001, date '2025-01-15', 2025, 9, 1
       - input: ref('stg_google_sheets__reporting__terms')
         format: sql
         rows: |

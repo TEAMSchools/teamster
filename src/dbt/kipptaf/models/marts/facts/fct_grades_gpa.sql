@@ -2,7 +2,7 @@ with
     student_enrollments as (
         select _dbt_source_project, schoolid, student_number, entrydate, academic_year,
         from {{ ref("int_students__student_enrollments") }}
-        where rn_year = 1
+        where rn_year = 1 and grade_level != 99
     ),
 
     reporting_terms as (

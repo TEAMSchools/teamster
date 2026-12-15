@@ -286,6 +286,7 @@ with
         select
             *,
 
+            -- the 3.0 cumulative target; an integer keeps the math numeric
             safe_divide(
                 (3 * (coalesce(potentialcrhrs_prior, 0) + potentialcrhrs_current))
                 - coalesce(unweighted_points_prior, 0),
