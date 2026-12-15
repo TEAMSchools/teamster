@@ -61,9 +61,11 @@ views:
             - region_name
 
     access_policy:
-      # Published aggregates for non-KTAF populations, with no KTAF student in
-      # any row, so every viewer with student access sees every region and
-      # subgroup. Showing every subgroup is the analyst's call.
+      # Published aggregates, not KTAF records, so every viewer with student
+      # access sees every region and subgroup; the fact has no school column to
+      # scope by. The no-demographic-aggregate-view rule (#4237) guards small
+      # cells in KTAF's own data and does not cover published figures. Showing
+      # every subgroup is the analyst's call.
       - group: student
         member_level:
           includes: "*"

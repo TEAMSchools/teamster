@@ -3,9 +3,9 @@ cubes:
     public: false
     sql_table: kipptaf_marts.fct_assessment_comparisons
 
-    # Published results for the populations STAT compares KTAF against. The
-    # fact holds no KTAF student rows, so its small subgroup cells are public
-    # aggregates, not FERPA records. It reaches the assessment and the region
+    # Published results for the populations STAT compares KTAF against. Its
+    # small subgroup cells are public aggregates, not KTAF records, so FERPA's
+    # small-cell concern does not apply. It reaches the assessment and the region
     # directly by key; neither of those cubes joins further.
     joins:
       - name: student_assessments
@@ -118,7 +118,7 @@ cubes:
         description: >-
           Proficient students over students tested, summed over the rows that
           publish both counts. Rows with only a published percent are left out;
-          for one row, percent_proficient is the published figure.
+          within a single row, read percent_proficient for the published figure.
         sql: >-
           1.0 * {sum_students_proficient} / NULLIF({sum_students_tested}, 0)
         type: number
