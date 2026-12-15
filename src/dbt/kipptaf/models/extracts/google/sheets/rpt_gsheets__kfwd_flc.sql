@@ -31,17 +31,11 @@ with
 
     dps_responses as (
         select
-            respondent_email,
-            item_abbreviation,
-            text_value,
-            last_submitted_date_local,
-
-            max(last_submitted_date_local) over (
-                partition by respondent_email, item_abbreviation, text_value
-            )
-            = last_submitted_date_local as most_recent_submission,
+            respondent_email, item_abbreviation, text_value, last_submitted_date_local,
         from {{ ref("int_google_forms__form_responses") }}
-        where form_id = '1KD8HAfJNdaGNg2VJbxnJ5Wedf8wrPp1QnBYBEG2Elu4'
+        where
+            form_id = '1KD8HAfJNdaGNg2VJbxnJ5Wedf8wrPp1QnBYBEG2Elu4'
+            and rn_form_respondent_submitted_desc = 1
     ),
 
     dps_pivot as (
@@ -55,10 +49,6 @@ with
             kfwd_support as dps_kfwd_support,
             dream_career as dps_dream_career,
             dream_college as dps_dream_college,
-
-            row_number() over (
-                partition by respondent_email order by last_submitted_date_local desc
-            ) as rn_response,
         from
             dps_responses pivot (
                 max(text_value) for item_abbreviation in (
@@ -71,7 +61,6 @@ with
                     'dream_college'
                 )
             )
-        where most_recent_submission
     )
 
 -- trunk-ignore(sqlfluff/ST06)
@@ -197,7 +186,6 @@ left join
     {{ ref("int_kippadb__contact_note_rollup") }} as cn
     on kt.contact_id = cn.contact_id
     and cn.academic_year = {{ var("current_academic_year") }}
-left join
-    dps_pivot as dps on co.student_email = dps.respondent_email and dps.rn_response = 1
+left join dps_pivot as dps on co.student_email = dps.respondent_email
 -- Miami is excluded by design; see the model description.
 where co.rn_undergrad = 1 and co.grade_level != 99 and co.region != 'Miami'
