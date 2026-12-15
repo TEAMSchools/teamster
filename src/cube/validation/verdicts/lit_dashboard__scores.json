@@ -11,7 +11,7 @@
       "comparisons": [
         "pct_students_by_growth_since_first_period__growth_by_school"
       ],
-      "why": "pct_students_by_growth_since_first_period__growth_by_school: decided fix_cube, row group not decided, cells the formula check left to coverage, formula difference not decided"
+      "why": "pct_students_by_growth_since_first_period__growth_by_school: decided domain_owner, decided fix_cube, cells the formula check left to coverage"
     },
     "student_assessment_scores_view.proficiency_level_growth_since_first_period": {
       "verdict": "fail",
@@ -19,7 +19,7 @@
       "comparisons": [
         "pct_students_by_growth_since_first_period__growth_by_school"
       ],
-      "why": "pct_students_by_growth_since_first_period__growth_by_school: decided fix_cube, row group not decided, cells the formula check left to coverage, formula difference not decided"
+      "why": "pct_students_by_growth_since_first_period__growth_by_school: decided domain_owner, decided fix_cube, cells the formula check left to coverage"
     }
   },
   "sheets": {
@@ -35,13 +35,11 @@
       "Region Overview BM - Demographics",
       "Region Overview PM - Goals SL Report",
       "Region Overview PM - Met Goal",
-      "Region Overview PM - Met Growth",
       "Region Overview PM - Student Count",
       "Region Overview PM - Student Roster",
       "Region Overview PM Aim - Bars",
       "Region Overview PM Aim - Repeat Misses",
       "Region Overview PM Aim - Trend",
-      "Region Overview PM Growth - Student Roster",
       "School Overview BM - Composite Performance Growth by Teacher",
       "School Overview BM - Measure Level by GL Overall",
       "School Overview BM - Performance",
@@ -53,7 +51,6 @@
       "School Overview PM Aim - BAN 5",
       "School Overview PM Aim - BAN 7",
       "School Overview PM Aim - Bars",
-      "School Overview PM Aim - Roster",
       "Student Mastery Quiz",
       "Student Mastery by Term"
     ]

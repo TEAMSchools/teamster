@@ -224,3 +224,83 @@ decisions:
     reason:
       "Composite: the dashboard side filters it, and the comparison's Cube scope
       keeps overall rows, the composite."
+  - id: litg-11
+    comparison: pct_students_by_growth_since_first_period__growth_by_school
+    formula: true
+    call: domain_owner
+    reason:
+      "Dashboard: students per growth group over every student in the school,
+      Missing Assessment (no BOY or no MOY composite) included. Cube: over the
+      students with both a BOY and a MOY composite. T&L to decide whether a
+      student missing BOY or MOY counts in growth, as Missing Assessment."
+    fingerprints:
+      kinds: all_rows_matched
+      measure: ba7494dbb087c728ecde4ed964550782a85e28a20a5edff106d6d186297bfc4b
+      sheet: 8bc05b9970c586c75a829c747d29cb016f7256a84dfc667e59d6c0a5f22dc142
+      definitions: 59db2ae0f6c90d49085889b0d9abedc594c3d7dbd6c7fc40301488638506cdb7
+  - id: litg-12
+    comparison: pct_students_by_growth_since_first_period__growth_by_school
+    cause:
+      side: cube
+      label:
+        Cube leaves the growth category blank when the student has no BOY
+        composite level (proficiency_level_change_since_first_period is null),
+        where the dashboard labels the same student Missing Assessment
+    call: domain_owner
+    reason:
+      Cube leaves the growth category blank for a student with no BOY composite;
+      the dashboard labels the same student Missing Assessment and counts them.
+      Same question as litg-11. 426 rows.
+    fingerprints:
+      explanation: e4fd24bb9d8e338669938eaa89e73934001ba86b3b194955259ee6ea9f63e726
+  - id: litg-13
+    comparison: pct_students_by_growth_since_first_period__growth_by_school
+    cause:
+      side: dashboard
+      label:
+        the student has no BOY expected-test row
+        (int_assessments__benchmark_expected_tests), so the dashboard has no BOY
+        composite for them and labels them Missing Assessment; Cube's change
+        reads the student's BOY score whether or not they were expected
+    call: domain_owner
+    reason:
+      The dashboard's growth covers students on its expected-test roster; Cube's
+      covers every student with a scored, section-matched composite. T&L to
+      decide whether growth covers expected students only. Here the student had
+      no BOY expected-test row. <10 rows.
+    fingerprints:
+      explanation: e4fd24bb9d8e338669938eaa89e73934001ba86b3b194955259ee6ea9f63e726
+  - id: litg-14
+    comparison: pct_students_by_growth_since_first_period__growth_by_school
+    cause:
+      side: dashboard
+      label:
+        the student has no MOY expected-test row
+        (int_assessments__benchmark_expected_tests), so the dashboard lists no
+        MOY composite for them; Cube counts every MOY composite score with a
+        resolved section, whether or not the student was expected
+    call: domain_owner
+    reason:
+      The dashboard's growth covers students on its expected-test roster; Cube's
+      covers every student with a scored, section-matched composite. T&L to
+      decide whether growth covers expected students only. Here the student had
+      no MOY expected-test row. 14 rows.
+    fingerprints:
+      explanation: 10351460631f21748f7b2778d018f73ad7a3feb0afd13bc3cd10423e6ccef3ce
+  - id: litg-15
+    comparison: pct_students_by_growth_since_first_period__growth_by_school
+    cause:
+      side: cube
+      label:
+        the student's MOY composite score resolves to no DIBELS section
+        enrollment (int_assessments__resolved_section_enrollments), so the
+        enrollment-scoped scores fact drops it; the dashboard keeps every
+        expected student's score
+    call: domain_owner
+    reason:
+      Cube keeps a composite score only when it resolves to a DIBELS section
+      enrollment; the dashboard keeps every expected student's score. T&L to
+      decide whether students with no ELA section count, the same question as
+      lit-5 and lit-24. 10 rows.
+    fingerprints:
+      explanation: b0dc867ae7ed5d2e88e6b1710a9a2e3302112c620329157e1bea9f366ba981e5
