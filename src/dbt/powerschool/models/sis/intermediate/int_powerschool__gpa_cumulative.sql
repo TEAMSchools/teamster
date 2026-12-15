@@ -95,7 +95,7 @@ with
             ) as gpa_points_projected_max_unweighted,
         from {{ ref("base_powerschool__final_grades") }} as fg
         inner join
-            {{ ref("base_powerschool__student_enrollments") }} as co
+            {{ ref("int_powerschool__student_enrollment_union") }} as co
             on fg.studentid = co.studentid
             and fg.yearid = co.yearid
             and co.rn_year = 1
@@ -151,7 +151,7 @@ with
             null as gpa_points_projected_max_unweighted,
         from {{ ref("base_powerschool__final_grades") }} as fg
         inner join
-            {{ ref("base_powerschool__student_enrollments") }} as co
+            {{ ref("int_powerschool__student_enrollment_union") }} as co
             on fg.studentid = co.studentid
             and fg.yearid = co.yearid
             and co.rn_year = 1

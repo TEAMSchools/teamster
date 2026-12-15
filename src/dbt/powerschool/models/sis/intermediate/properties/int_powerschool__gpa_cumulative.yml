@@ -432,7 +432,7 @@ unit_tests:
               courses_gradescaleid: 10,
               courses_gradescaleid_unweighted: 99,
             }
-      - input: ref('base_powerschool__student_enrollments')
+      - input: ref('int_powerschool__student_enrollment_union')
         rows:
           - {
               studentid: 1,
@@ -610,7 +610,7 @@ unit_tests:
               y1_grade_points_unweighted: null,
               courses_gradescaleid_unweighted: 20,
             }
-      - input: ref('base_powerschool__student_enrollments')
+      - input: ref('int_powerschool__student_enrollment_union')
         rows:
           - {
               studentid: 1,
