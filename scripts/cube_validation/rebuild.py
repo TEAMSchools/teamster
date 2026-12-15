@@ -141,18 +141,23 @@ def _format_targets(twb_xml: str, sheet: str) -> list[str]:
 
     Its measures, then each dimension the sheet aggregates (a distinct count of
     a student number): that format rule sits on the aggregate's column
-    instance, so a % of Total over the count would export rounded.
+    instance, so a % of Total over the count would export rounded. A
+    continuous date is quantitative too, but its derivation is a date part,
+    not an aggregation, so it keeps its format.
     """
-    columns = _sheet_columns(twb_xml, sheet)
-    measures = [c.get("name") or "" for c in columns if c.get("role") == "measure"]
     # trunk-ignore(bandit/B314): workbook XML comes from the org's own Tableau server over authenticated REST; ElementTree resolves no external entities
     ws = tableau.worksheet(ET.fromstring(twb_xml), sheet)
+    if ws is None:
+        raise Refusal(f"the workbook has no worksheet {sheet!r}")
+    deps = list(ws.iter("datasource-dependencies"))
+    columns = [col for d in deps for col in d.findall("column")]
     counted = {
         inst.get("column") or ""
-        for inst in (ws.iter("column-instance") if ws is not None else [])
-        if inst.get("type") == "quantitative"
-        and inst.get("derivation") not in (None, "None")
+        for d in deps
+        for inst in d.findall("column-instance")
+        if inst.get("derivation") in finder.AGG_NAMES
     }
+    measures = [c.get("name") or "" for c in columns if c.get("role") == "measure"]
     dims = [
         c.get("name") or ""
         for c in columns
@@ -552,9 +557,10 @@ def _capture(
     ):
         raise Refusal(f"comparison {comparison.id!r}: {why}")
     columns = _sheet_columns(shaped, sheet)
-    measures = _format_targets(shaped, sheet)
-    if not measures:
-        raise Refusal(f"sheet {sheet!r} lists no measure")
+    # A sheet whose only number is a counted dimension passes this check too.
+    targets = _format_targets(shaped, sheet)
+    if not targets:
+        raise Refusal(f"sheet {sheet!r} lists no measure or counted field")
     exportable, browser = tableau.split_cuts(comparison_cuts(comparison), twb)
     if not exportable:
         raise Refusal(f"comparison {comparison.id!r} has no cut a REST export can take")
@@ -562,7 +568,7 @@ def _capture(
     def edit(x: str) -> str:
         # The reshape goes first, so the format drop sees any column it copied.
         x = tableau.set_shelves(x, sheet, shelves).xml if shelves else x
-        x = tableau.expose_sheet(tableau.drop_number_formats(x, measures), sheet)
+        x = tableau.expose_sheet(tableau.drop_number_formats(x, targets), sheet)
         # A field shown only behind a parameter value exports once the copy
         # carries that value.
         return tableau.set_parameters(x, parameters) if parameters else x

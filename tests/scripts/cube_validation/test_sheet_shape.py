@@ -567,3 +567,26 @@ def test_format_targets_include_a_counted_dimension():
 
 def test_format_targets_keep_measures_first():
     assert rebuild._format_targets(TWB, "Roster") == ["[Calculation_1]"]
+
+
+def test_format_targets_skip_a_continuous_date():
+    twb = COUNTD_TWB.replace(
+        "<column-instance column='[school]'",
+        "<column caption='Week' name='[week_start]' role='dimension' />\n"
+        "            <column-instance column='[week_start]' derivation='Week-Trunc' "
+        "name='[twk:week_start:qk]' pivot='key' type='quantitative' />\n"
+        "            <column-instance column='[school]'",
+    )
+    assert rebuild._format_targets(twb, "Growth") == ["[student_number]"]
+
+
+def test_format_targets_list_measures_before_a_counted_dimension():
+    twb = COUNTD_TWB.replace(
+        "<column-instance column='[student_number]'",
+        "<column caption='Rate' name='[Calculation_7]' role='measure' />\n"
+        "            <column-instance column='[student_number]'",
+    )
+    assert rebuild._format_targets(twb, "Growth") == [
+        "[Calculation_7]",
+        "[student_number]",
+    ]

@@ -80,7 +80,7 @@ USER_FUNCTION = re.compile(
     re.IGNORECASE,
 )
 # Aggregations as a column-instance names them, and as its ref abbreviates them.
-_AGG_NAMES = {
+AGG_NAMES = {
     "Sum": "SUM", "Avg": "AVG", "Count": "COUNT", "CountD": "COUNTD",
     "Min": "MIN", "Max": "MAX", "Median": "MEDIAN",
 }  # fmt: skip
@@ -280,7 +280,7 @@ def aggregated_fields(twb_xml: str) -> list[Calc]:
     found: dict[tuple[str, str], set[str]] = {}
     for sheet in root.iter("worksheet"):
         for inst in sheet.iter("column-instance"):
-            agg = _AGG_NAMES.get(inst.get("derivation") or "")
+            agg = AGG_NAMES.get(inst.get("derivation") or "")
             column = inst.get("column") or ""
             if agg and column not in calculated:
                 found.setdefault((agg, column), set()).add(sheet.get("name") or "")
