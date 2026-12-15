@@ -9,10 +9,9 @@ for the OAuth flow; subsequent sessions use the refresh token silently.
 
 Stdio dev mode (`scripts/cube-rest-mcp-launch.sh`) is retained for iterating on
 `src/cube/mcp/server.py` itself. Dev-mode email resolution: `CUBE_USER_EMAIL`
-environment variable → `~/.config/teamster/cube-user-email` cache file →
-`ctx.elicit()` prompt. The VS Code extension swallows elicit prompts; in dev
-mode, set `CUBE_USER_EMAIL` before launching or write the cache file with the
-`# userEmail` system-context value.
+environment variable → `~/.config/teamster/cube-user-email` cache file; with
+neither, every tool raises. Set `CUBE_USER_EMAIL` before launching or write the
+cache file with the `# userEmail` system-context value.
 
 **After a `CUBEJS_API_SECRET` rotation every tool call fails** (403, bad
 signature), because the server signs each request's JWT with its own copy of

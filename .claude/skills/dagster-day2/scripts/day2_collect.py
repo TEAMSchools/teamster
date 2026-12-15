@@ -107,6 +107,32 @@ def classify(message: str) -> str:
     return "Unclassified"
 
 
+def launch_source(tags: dict[str, str]) -> str:
+    """How a run was started, from its Dagster tags.
+
+    Automation, manual, and other ad hoc runs all share the job name `__ASSET_JOB`,
+    so only the tags tell them apart. Retries and re-executions copy the parent
+    run's tags, so they are prefixed `retry of` or `re-execution of`.
+    """
+    if tags.get("dagster/from_automation_condition"):
+        source = "automation"
+    elif name := tags.get("dagster/schedule_name"):
+        source = f"schedule:{name}"
+    elif name := tags.get("dagster/sensor_name"):
+        source = f"sensor:{name}"
+    elif tags.get("dagster/backfill"):
+        source = "backfill"
+    elif tags.get("dagster/from_ui"):
+        source = "manual"
+    else:
+        source = "unknown"
+    if tags.get("dagster/retry_number"):
+        return f"retry of {source}"
+    if tags.get("dagster/parent_run_id"):
+        return f"re-execution of {source}"
+    return source
+
+
 ET = ZoneInfo("America/New_York")
 
 
@@ -315,6 +341,7 @@ async def fetch_failure_detail(gql: GraphQL, run: dict) -> dict:
         "runId": run["runId"],
         "jobName": run.get("jobName"),
         "codeLocation": tags.get("dagster/code_location"),
+        "launchedBy": launch_source(tags),
         "startTime": run.get("startTime"),
         "endTime": run.get("endTime"),
         "startTimeEt": to_et(run.get("startTime")),
@@ -1435,7 +1462,7 @@ def _resolve_exception_line(pod_name: str, last_seen: str) -> str | None:
             end,
             limit=100,
         )
-    except (RuntimeError, httpx.HTTPError):
+    except RuntimeError, httpx.HTTPError:
         return None
     candidates: list[str] = []
     # Entries arrive newest-first; walk oldest-first so the last match is newest.
@@ -1467,7 +1494,7 @@ def _correlate_pod_event(
             continue
         try:
             ev_ts = datetime.fromisoformat(ev["timestamp"].replace("Z", "+00:00"))
-        except (KeyError, ValueError):
+        except KeyError, ValueError:
             continue
         if abs((ev_ts - ts).total_seconds()) <= 10:
             return {

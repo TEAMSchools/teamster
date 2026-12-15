@@ -1473,7 +1473,6 @@ select
     t.boy_composite,
     t.moy_composite,
     t.eoy_composite,
-    t.aimline_cohort_level,
     t.met_measure_standard_goal,
     t.met_admin_benchmark_goal,
     t.met_admin_benchmark_goal_unpadded,
@@ -1515,6 +1514,19 @@ select
         then 'Round Incomplete'
         else coalesce(t.scored_aimline_round_category, 'Not Tested')
     end as aimline_round_category,
+
+    -- Internal rows take the cohort of the student's Aimline rows in the round;
+    -- Aimline rows keep their own, so 2 cohorts in a round still disagree
+    coalesce(
+        t.aimline_cohort_level,
+        max(t.aimline_cohort_level) over (
+            partition by
+                t.academic_year,
+                t.student_number,
+                t._dbt_source_project,
+                t.expected_round_label
+        )
+    ) as aimline_cohort_level,
 
     row_number() over (
         partition by

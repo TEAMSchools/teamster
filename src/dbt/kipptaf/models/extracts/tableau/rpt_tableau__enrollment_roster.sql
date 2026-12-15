@@ -6,14 +6,13 @@ select
     e.entry_date_key as entry_date,
     e.last_enrolled_date_key as exit_date,
     e.resident_district,
-
-    s.is_self_contained,
-    s.special_education_code,
-    s.is_iep,
-    s.is_ell,
-    s.is_504,
-    s.meal_eligibility,
-    s.is_out_of_district,
+    e.is_self_contained,
+    e.is_504,
+    e.is_out_of_district,
+    e.special_education_code,
+    e.is_iep,
+    e.is_ell,
+    e.meal_eligibility,
 
     l.`name` as school_name,
 
@@ -24,9 +23,6 @@ select
 
     ds.active_directory_username as school_leader_tableau_username,
 from {{ ref("dim_student_enrollments") }} as e
-inner join
-    {{ ref("dim_student_enrollment_status") }} as s
-    on e.student_enrollment_key = s.student_enrollment_key
 inner join {{ ref("dim_locations") }} as l on e.location_key = l.location_key
 inner join {{ ref("dim_regions") }} as r on l.region_key = r.region_key
 left join {{ ref("dim_students") }} as d on e.student_key = d.student_key

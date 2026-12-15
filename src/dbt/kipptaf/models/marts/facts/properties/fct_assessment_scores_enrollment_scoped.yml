@@ -385,23 +385,25 @@ models:
           meta:
             contains_pii: true
 
-      - name: is_aimline_met
+      - name: is_progress_goal_met
         data_type: boolean
         description: >-
-          The Aimline method's verdict on a DIBELS progress monitoring row. On a
-          standard row, the score is at or above the student's aimline; on a
-          group row, the measure code met its criteria; on an overall row, the
-          round met its criteria. Null where the Aimline method does not cover
-          the student or published no aimline, and for every other source.
+          The progress goal method's verdict: the method that holds each student
+          to their own goal line, from a starting score to a season goal (DIBELS
+          calls it the aimline). On a standard row, the score is at or above the
+          student's goal line; on a group row, the measure code met its
+          criteria; on an overall row, the round met its criteria. DIBELS
+          progress monitoring rows only. Null where the method does not cover
+          the student or published no goal line, and for every other source.
         config:
           meta:
             contains_pii: true
 
-      - name: aimline_score_goal
+      - name: progress_goal_score
         data_type: numeric
         description: >-
-          The student's aimline value on the test date. DIBELS progress
-          monitoring standard rows under the Aimline method only; null
+          The student's goal line value on the test date. DIBELS progress
+          monitoring standard rows under the progress goal method only; null
           elsewhere.
         config:
           meta:
@@ -410,9 +412,11 @@ models:
       - name: is_padded_benchmark_met
         data_type: boolean
         description: >-
-          Whether the score meets the padded benchmark standard, under the
-          Internal method. DIBELS progress monitoring standard rows only; null
-          elsewhere.
+          Whether the student meets the padded benchmark standard, under the
+          Internal method. On a standard row, the score meets it; on a group
+          row, every measure standard of the code meets it; on an overall row,
+          every measure standard of the round meets it. Null where T&L's status
+          gives no verdict and for every other source.
         config:
           meta:
             contains_pii: true
@@ -420,29 +424,23 @@ models:
       - name: is_next_benchmark_met
         data_type: boolean
         description: >-
-          Whether the score meets the next benchmark's standard, under the
-          Aimline method. DIBELS progress monitoring standard rows only; null
-          elsewhere.
+          Whether the student meets the next benchmark's standard, under the
+          progress goal method. On a standard row, the score meets it; on a
+          group row, every measure standard of the code meets it; on an overall
+          row, every measure standard of the round meets it. Null where T&L's
+          status gives no verdict (a round the student has not finished, a
+          standard not published) and for every other source.
         config:
           meta:
             contains_pii: true
 
-      - name: is_two_rounds_below_aimline
+      - name: is_two_rounds_below_progress_goal
         data_type: boolean
         description: >-
-          Whether the student sat the measure standard below their aimline in
+          Whether the student sat the measure standard below their goal line in
           this round and in the previous round they were expected to sit. DIBELS
-          progress monitoring standard rows under the Aimline method only; null
-          elsewhere.
-        config:
-          meta:
-            contains_pii: true
-
-      - name: aimline_round_category
-        data_type: string
-        description: >-
-          T&L's reporting bucket for the round under the Aimline method. DIBELS
-          progress monitoring overall rows only; null elsewhere.
+          progress monitoring standard rows under the progress goal method only;
+          null elsewhere.
         config:
           meta:
             contains_pii: true
@@ -452,6 +450,29 @@ models:
         description: >-
           Whether the student sat every measure the round expected. DIBELS
           progress monitoring overall rows only; null elsewhere.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: season_progress_goal_score
+        data_type: numeric
+        description: >-
+          The score the student's goal line reaches at the end of the season.
+          DIBELS progress monitoring standard rows under the progress goal
+          method only; null elsewhere.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: progress_goal_category
+        data_type: string
+        description: >-
+          T&L's reporting bucket under the progress goal method, read against
+          both the goal line and the next benchmark: for the measure standard on
+          a standard row, for the measure code on a group row, and for the round
+          on an overall row. Each level has its own label set; only the round
+          adds Round Incomplete. DIBELS progress monitoring rows only; null
+          elsewhere.
         config:
           meta:
             contains_pii: true
@@ -516,8 +537,9 @@ unit_tests:
               true as is_padded_benchmark_met,
               false as is_next_benchmark_met,
               true as is_two_rounds_below_aimline,
-              cast(null as string) as aimline_round_category,
               false as is_round_complete,
+              cast(70 as numeric) as aimline_season_score_goal,
+              'Below Aimline' as aimline_category,
               'DIBELS' as illuminate_subject_area,
       - input: ref("int_assessments__resolved_section_enrollments")
         rows:
@@ -535,10 +557,11 @@ unit_tests:
           student_section_enrollment_key: section-a
           response_type: standard
           is_mastery: true
-          is_aimline_met: false
-          aimline_score_goal: 50
+          is_progress_goal_met: false
+          progress_goal_score: 50
           is_padded_benchmark_met: true
           is_next_benchmark_met: false
-          is_two_rounds_below_aimline: true
-          aimline_round_category: null
+          is_two_rounds_below_progress_goal: true
           is_round_complete: false
+          season_progress_goal_score: 70
+          progress_goal_category: Below Aimline

@@ -252,3 +252,51 @@ def test_server_error_exhausts_retries_as_grow_api_error(
         grow.delete("users", "abc")
 
     assert calls["n"] == 3
+
+
+def _patch_fetch_token(monkeypatch: pytest.MonkeyPatch, outcomes: list) -> dict:
+    """Make ``OAuth2Session.fetch_token`` raise or return each outcome in turn."""
+    from requests_oauthlib import OAuth2Session
+
+    monkeypatch.setattr(GrowResource._get_access_token.retry, "wait", wait_none())  # pyright: ignore[reportFunctionMemberAccess]
+    calls = {"n": 0}
+
+    def fake_fetch_token(self, **kwargs):
+        outcome = outcomes[calls["n"]]
+        calls["n"] += 1
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(OAuth2Session, "fetch_token", fake_fetch_token)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "error_name",
+    ["MissingTokenError", "ServerError", "TemporarilyUnavailableError", None],
+)
+def test_token_fetch_retries_transient_errors(
+    monkeypatch: pytest.MonkeyPatch, error_name: str | None
+):
+    """A transient token-endpoint failure is retried, then the token returns."""
+    from oauthlib.oauth2.rfc6749 import errors
+
+    error = getattr(errors, error_name)() if error_name else RequestsConnectionError()
+    calls = _patch_fetch_token(monkeypatch, [error, {"access_token": "t"}])
+    grow = GrowResource(client_id="x", client_secret="x", district_id="x")
+
+    assert grow._get_access_token() == {"access_token": "t"}
+    assert calls["n"] == 2
+
+
+def test_token_fetch_does_not_retry_bad_credentials(monkeypatch: pytest.MonkeyPatch):
+    """Rejected credentials will not recover, so they fail on the first try."""
+    from oauthlib.oauth2.rfc6749.errors import InvalidClientError
+
+    calls = _patch_fetch_token(monkeypatch, [InvalidClientError()])
+    grow = GrowResource(client_id="x", client_secret="x", district_id="x")
+
+    with pytest.raises(InvalidClientError):
+        grow._get_access_token()
+    assert calls["n"] == 1

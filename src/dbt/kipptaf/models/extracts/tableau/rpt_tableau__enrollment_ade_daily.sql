@@ -36,13 +36,12 @@ with
             se.academic_year,
             se.grade_level,
             se.resident_district,
-
-            ses.is_self_contained,
-            ses.special_education_code,
-            ses.is_ell,
-            ses.is_504,
-            ses.meal_eligibility,
-            ses.is_out_of_district,
+            se.is_self_contained,
+            se.is_504,
+            se.is_out_of_district,
+            se.special_education_code,
+            se.is_ell,
+            se.meal_eligibility,
 
             {{
                 dbt_utils.generate_surrogate_key(
@@ -50,19 +49,16 @@ with
                         "se.academic_year",
                         "se.location_key",
                         "se.grade_level",
-                        "ses.is_self_contained",
-                        "ses.special_education_code",
-                        "ses.is_ell",
-                        "ses.meal_eligibility",
-                        "ses.is_out_of_district",
+                        "se.is_self_contained",
+                        "se.special_education_code",
+                        "se.is_ell",
+                        "se.meal_eligibility",
+                        "se.is_out_of_district",
                         "se.resident_district",
                     ]
                 )
             }} as ade_group_key,
         from {{ ref("dim_student_enrollments") }} as se
-        left join
-            {{ ref("dim_student_enrollment_status") }} as ses
-            on se.student_enrollment_key = ses.student_enrollment_key
         where
             se.has_enrolled_day
             -- 5-year trend window: the current academic year and the 4 before it

@@ -711,13 +711,13 @@ PM branch or the resolver.
   All 13 region-rounds match exactly.
 - Internal: `is_mastery` not null equals the dashboard's Internal rows;
   `is_mastery` true equals `met_measure_standard_goal = 1`.
-- Aimline: `is_aimline_met` not null equals the dashboard's Aimline rows with a
-  non-null `met_measure_standard_goal` (22,135), and true equals
+- Aimline: `is_progress_goal_met` not null equals the dashboard's Aimline rows
+  with a non-null `met_measure_standard_goal` (22,135), and true equals
   `met_measure_standard_goal = 1` (11,726).
 - Wrong check: the aimline status columns
   (`measure_name_code_aimline_benchmark_status`) are at the measure code level,
-  not the measure standard. Comparing `is_aimline_met` against them gives a
-  false gap in every cell.
+  not the measure standard. Comparing `is_progress_goal_met` against them gives
+  a false gap in every cell.
 - Non-PM rows: no value changed on any shared key against prod. Dev-only keys
   were all in administrations prod already holds, from upstream data newer than
   prod's last fact build.
