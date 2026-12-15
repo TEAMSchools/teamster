@@ -31,6 +31,15 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: schoolid
+      - name: cumulative_gpa_schoolid
+        data_type: int64
+        description:
+          The school whose cumulative GPA record applies to the row, and the key
+          to join cumulative GPA on. For a past year, the school the student's
+          stored GPA grades sit under, which can differ from schoolid. When they
+          sit under more than one school, the enrollment school if it is one of
+          them, otherwise the one with the most credit hours. For the current
+          year, schoolid.
       - name: yearid
         data_type: int64
         description:

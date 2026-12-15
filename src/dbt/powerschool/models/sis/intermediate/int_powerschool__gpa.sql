@@ -1,6 +1,7 @@
 select
     gt.studentid,
     gt.schoolid,
+    gt.cumulative_gpa_schoolid,
     gt.yearid,
     gt.academic_year,
     gt.term_name,
@@ -25,4 +26,4 @@ from {{ ref("int_powerschool__gpa_term") }} as gt
 left join
     {{ ref("int_powerschool__gpa_cumulative") }} as gc
     on gt.studentid = gc.studentid
-    and gt.schoolid = gc.schoolid
+    and gt.cumulative_gpa_schoolid = gc.schoolid
