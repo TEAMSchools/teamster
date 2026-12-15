@@ -187,9 +187,6 @@ def _auth_status(monkeypatch: pytest.MonkeyPatch, aud: str | list[str] | None) -
     return response.status_code
 
 
-AUD_MISMATCH = "is not PUBLIC_URL"
-
-
 @pytest.mark.parametrize(
     "aud",
     [
@@ -197,22 +194,19 @@ AUD_MISMATCH = "is not PUBLIC_URL"
         ["https://other-app.example.com", "https://cube-mcp.example.run.app"],
     ],
 )
-def test_token_issued_for_this_server_is_accepted_quietly(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, aud: Any
+def test_token_issued_for_this_server_is_accepted(
+    monkeypatch: pytest.MonkeyPatch, aud: Any
 ) -> None:
     assert _auth_status(monkeypatch, aud) != 401
-    assert AUD_MISMATCH not in caplog.text
 
 
-# Log-only until enforcement is turned on: a token for another app is still
-# accepted, and the warning is the evidence that enforcing is safe.
-@pytest.mark.parametrize("aud", ["https://other-app.example.com", None])
-def test_token_issued_for_another_app_is_logged(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, aud: str | None
+@pytest.mark.parametrize(
+    "aud", ["https://other-app.example.com", ["https://other-app.example.com"], None]
+)
+def test_token_issued_for_another_app_is_rejected(
+    monkeypatch: pytest.MonkeyPatch, aud: str | list[str] | None
 ) -> None:
-    assert _auth_status(monkeypatch, aud) != 401
-    assert AUD_MISMATCH in caplog.text
-    assert repr(aud) in caplog.text
+    assert _auth_status(monkeypatch, aud) == 401
 
 
 def test_get_user_email_reads_oauth_token_in_http_mode(

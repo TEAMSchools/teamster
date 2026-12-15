@@ -11,6 +11,7 @@ from dagster import (
     sensor,
 )
 from dagster_shared import check
+from googleapiclient.errors import HttpError
 
 from teamster.code_locations.kipptaf.google.forms.assets import (
     GOOGLE_FORMS_PARTITIONS_DEF,
@@ -62,9 +63,18 @@ def google_forms_responses_sensor(
     ):
         timestamp = cursor.get(form_id, "1970-01-01T00:00:00Z")
 
-        reponses = google_forms.list_responses(
-            form_id=form_id, pageSize=1, filter=f"timestamp > {timestamp}"
-        )
+        try:
+            reponses = google_forms.list_responses(
+                form_id=form_id, pageSize=1, filter=f"timestamp > {timestamp}"
+            )
+        except HttpError as e:
+            # a deleted form (404) must not fail the tick for every other
+            # form; its cursor is kept, so it resumes if the form comes back
+            if e.resp.status != 404:
+                raise
+
+            context.log.warning(msg=f"Form {form_id} not found; skipping")
+            continue
 
         if reponses:
             context.log.info(msg=form_id)

@@ -432,7 +432,7 @@ unit_tests:
               courses_gradescaleid: 10,
               courses_gradescaleid_unweighted: 99,
             }
-      - input: ref('base_powerschool__student_enrollments')
+      - input: ref('int_powerschool__student_enrollment_union')
         rows:
           - {
               studentid: 1,
@@ -610,7 +610,7 @@ unit_tests:
               y1_grade_points_unweighted: null,
               courses_gradescaleid_unweighted: 20,
             }
-      - input: ref('base_powerschool__student_enrollments')
+      - input: ref('int_powerschool__student_enrollment_union')
         rows:
           - {
               studentid: 1,
@@ -639,3 +639,44 @@ unit_tests:
             cumulative_y1_gpa_projected_s1_unweighted: 4.0,
             cumulative_y1_gpa_projected_unweighted: 4.0,
           }
+  - name: unit_gpa_cumulative_rounds_half_up
+    description: >-
+      A GPA exactly on x.xx5 rounds up. One stored grade of 2.675 points over 1
+      credit gives 2.675, which rounds to 2.68. Float math lands just below
+      2.675 and rounds to 2.67, so this fails if the GPA is computed in float
+      again.
+    model: int_powerschool__gpa_cumulative
+    overrides:
+      vars:
+        current_academic_year: 2025
+    given:
+      - input: ref('stg_powerschool__storedgrades')
+        rows:
+          - {
+              studentid: 1,
+              schoolid: 101,
+              course_number: C1,
+              academic_year: 2024,
+              storecode: Y1,
+              excludefromgpa: 0,
+              excludefromgraduation: 0,
+              potentialcrhrs: 1.0,
+              earnedcrhrs: 1.0,
+              gpa_points: 2.675,
+              percent: 85,
+              gradescale_name_unweighted: UT Unweighted,
+            }
+      - input: ref('int_powerschool__gradescaleitem_lookup')
+        rows: []
+      - input: ref('base_powerschool__final_grades')
+        rows: []
+      - input: ref('int_powerschool__student_enrollment_union')
+        rows: []
+      - input: ref('stg_powerschool__students')
+        rows:
+          - { id: 1 }
+      - input: ref('stg_powerschool__schools')
+        rows: []
+    expect:
+      rows:
+        - { studentid: 1, cumulative_y1_gpa: 2.68 }

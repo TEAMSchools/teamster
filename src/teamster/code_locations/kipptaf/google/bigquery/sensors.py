@@ -10,6 +10,7 @@ from dagster import (
     sensor,
 )
 from dagster_gcp import BigQueryResource
+from google.api_core.exceptions import NotFound
 from google.cloud.bigquery import DatasetReference, TableReference
 from google.cloud.bigquery.retry import DEFAULT_RETRY
 
@@ -90,11 +91,17 @@ def bigquery_table_modified_sensor(
                 table_id=assets_def.metadata["table_id"],
             )
 
-            table = bq.get_table(
-                table=table_ref,
-                retry=DEFAULT_RETRY.with_deadline(30),
-                timeout=10,
-            )
+            try:
+                table = bq.get_table(
+                    table=table_ref,
+                    retry=DEFAULT_RETRY.with_deadline(30),
+                    timeout=10,
+                )
+            except NotFound:
+                # a loader that drops and recreates its table (Airbyte) leaves a
+                # gap; skip it and pick it up next sweep, cursor unchanged
+                context.log.warning(msg=f"{assets_def.key}: table not found; skipping")
+                continue
 
             if table.modified is None:
                 continue

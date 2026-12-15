@@ -62,8 +62,15 @@
 - **Cross-file conftest imports fail** (`tests/` has no `__init__.py`). For
   fixture-injected param types, skip the annotation or use `TYPE_CHECKING` with
   a string forward-ref.
-- **ADC (BigQuery/GCS) auth is independent of 1Password** and always works (dbt
-  CLI, BQ client), inside or outside pytest.
+- **ADC (BigQuery/GCS) auth is independent of 1Password** and works the same
+  inside or outside pytest. The codespace default ADC (`codespaces@`) reaches
+  BigQuery only through the VPC-SC perimeter. A test or script that calls GCS
+  directly (asset `materialize()` through the IO manager, Avro re-encode) needs
+  the person's own ADC: prefix that one command with
+  `CLOUDSDK_CONFIG="${HOME}/.config/gcloud-me"` (setup in _Direct Cloud Storage
+  access_, `docs/guides/codespaces.md`). A
+  `Request is prohibited by organization's policy` error there is the perimeter,
+  not missing IAM.
 - **Mixed live + mocked test files**:
   `tests/resources/test_resource_google_directory.py` interleaves mocked unit
   tests with **live-API** integration tests (bare names —
