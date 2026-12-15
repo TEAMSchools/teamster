@@ -82,11 +82,18 @@ def _group_dim(measure: dict, by_name: dict, view: str, dims: set[str]) -> list[
     """The first dimension the measure's helpers drop from the grain that the
     view exposes; a share is read grouped by one of them."""
     helpers = [by_name[h] for h in HELPER_REF.findall(measure["sql"]) if h in by_name]
-    for m in [measure, *helpers]:
-        for d in m.get("grain", {}).get("exclude", []):
-            name = f"{view}.{d.split('.')[-1]}"
+    excluded = [
+        d for m in [measure, *helpers] for d in m.get("grain", {}).get("exclude", [])
+    ]
+    for d in excluded:
+        parts = d.split(".")
+        # A `prefix: true` join surfaces `<join>_<member>`; try that first.
+        candidates = [f"{view}.{parts[-2]}_{parts[-1]}"] if len(parts) > 1 else []
+        for name in [*candidates, f"{view}.{parts[-1]}"]:
             if name in dims:
                 return [name]
+    if excluded:
+        pytest.fail(f"{view} exposes none of {excluded}; the share has no grouping")
     return []
 
 
@@ -171,6 +178,17 @@ def _rows(client: bigquery.Client, sql: str) -> list:
         pytest.fail(f"Google Cloud login expired ({e}): {LOGIN_FIX}")
 
 
+def named_marts(dataset: str, tables: str) -> set[str]:
+    """Marts to read from dataset. Only the marts you rebuilt: older dev copies
+    of other marts (often views where prod has tables) fail planning alone."""
+    named = {t for t in tables.split(",") if t}
+    if dataset == "kipptaf_marts" and named:
+        pytest.fail("--cube-marts-tables needs --cube-marts-dataset <dev dataset>")
+    if dataset != "kipptaf_marts" and not named:
+        pytest.fail("--cube-marts-dataset needs --cube-marts-tables <mart,...>")
+    return named
+
+
 @pytest.fixture(scope="session")
 def bq_client() -> bigquery.Client:
     return make_bq_client()
@@ -189,13 +207,9 @@ def dry_run_env(bq_client, request) -> dict:
     abbreviations = _rows(
         bq_client, "select distinct abbreviation from kipptaf_marts.dim_locations"
     )
-    named = {t for t in request.config.getoption("--cube-marts-tables").split(",") if t}
+    named = named_marts(dataset, request.config.getoption("--cube-marts-tables"))
     existing = set()
-    if dataset != "kipptaf_marts":
-        # Only the marts you rebuilt: older dev copies of other marts (often
-        # views where prod has tables) would fail planning on their own.
-        if not named:
-            pytest.fail("--cube-marts-dataset needs --cube-marts-tables <mart,...>")
+    if named:
         held = {
             r.table_name
             for r in _rows(
@@ -323,3 +337,25 @@ def test_bigquery_client_fails_clearly(monkeypatch):
         pytest.fail.Exception, match="gcloud auth application-default login"
     ):
         make_bq_client()
+
+
+def test_group_dim_resolves_prefixed_join_member():
+    measure = {"sql": "x", "grain": {"exclude": ["locations.abbreviation"]}}
+    dims = {"v.locations_abbreviation"}
+    assert _group_dim(measure, {}, "v", dims) == ["v.locations_abbreviation"]
+
+
+def test_group_dim_fails_when_view_exposes_no_excluded_dim():
+    measure = {"sql": "x", "grain": {"exclude": ["mastery_level"]}}
+    with pytest.raises(pytest.fail.Exception, match="mastery_level"):
+        _group_dim(measure, {}, "v", set())
+
+
+def test_tables_without_dataset_fail():
+    with pytest.raises(pytest.fail.Exception, match="--cube-marts-dataset"):
+        named_marts("kipptaf_marts", "dim_a")
+
+
+def test_dataset_without_tables_fails():
+    with pytest.raises(pytest.fail.Exception, match="--cube-marts-tables"):
+        named_marts("zz_x_kipptaf_marts", "")
