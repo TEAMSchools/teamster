@@ -63,7 +63,8 @@ Amplify's scores reach them through `int_assessments__dibels_all_assessments`, a
 view, so the cron condition's in-progress guard never sees the Amplify models.
 When the file loads after the tick, the table keeps the previous day's scores
 and the refresh copies them. A class that tested yesterday then reads Not Tested
-for a day, every student at once, and appears on the next morning's refresh.
+for a day, every student at once; the scores appear on the next morning's
+refresh.
 
 Before tracing any join, compare the latest materialization time of
 `int_amplify__mclass__pm_student_summary` (or
