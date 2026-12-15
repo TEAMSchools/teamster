@@ -29,6 +29,27 @@ with
         where matriculation_decision = 'Matriculated (Intent to Enroll)'
     ),
 
+    ccr_sections as (
+        select
+            students_student_number,
+            cc_academic_year,
+            teacher_lastfirst,
+            sections_external_expression,
+
+            row_number() over (
+                partition by students_student_number, cc_academic_year
+                -- KIPP Forward's pick when a student is in both CC III and CC IV
+                order by
+                    courses_course_name = 'College and Career III' desc,
+                    cc_course_number asc
+            ) as rn_ccr_section,
+        from {{ ref("int_students__course_enrollments") }}
+        where
+            courses_course_name like 'College and Career%'
+            and rn_course_number_year = 1
+            and not is_dropped_section
+    ),
+
     dps_responses as (
         select
             respondent_email, item_abbreviation, text_value, last_submitted_date_local,
@@ -172,12 +193,10 @@ from {{ ref("int_extracts__student_enrollments") }} as co
 left join
     {{ ref("int_kippadb__roster") }} as kt on co.student_number = kt.student_number
 left join
-    {{ ref("int_students__course_enrollments") }} as ce
+    ccr_sections as ce
     on co.student_number = ce.students_student_number
     and co.academic_year = ce.cc_academic_year
-    and ce.courses_course_name like 'College and Career%'
-    and ce.rn_course_number_year = 1
-    and not ce.is_dropped_section
+    and ce.rn_ccr_section = 1
 left join act_valid as act on kt.contact_id = act.contact_id
 left join early as e on kt.contact_id = e.applicant
 left join
