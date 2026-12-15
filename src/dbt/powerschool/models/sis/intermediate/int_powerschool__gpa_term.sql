@@ -91,7 +91,7 @@ with
 
     current_school as (
         select studentid, yearid, schoolid,
-        from {{ ref("base_powerschool__student_enrollments") }}
+        from {{ ref("int_powerschool__student_enrollment_union") }}
         -- a graduate placeholder is not a school; those rows fall back to credits
         where rn_year = 1 and schoolid != 999999
     ),

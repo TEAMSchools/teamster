@@ -184,7 +184,7 @@ unit_tests:
             cast(100.0 as float64) as max_cutoffpercentage,
             'X' as gradescale_name,
             cast(4.0 as float64) as grade_points
-      - input: ref('base_powerschool__student_enrollments')
+      - input: ref('int_powerschool__student_enrollment_union')
         format: sql
         rows: |
           select 1 as studentid, 35 as yearid, 200 as schoolid, 1 as rn_year
