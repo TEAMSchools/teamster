@@ -3,8 +3,8 @@ models:
     description: >-
       Cross-region union of the PowerSchool student core-fields extension table.
       One row per student per region. Carries the per-student `lep_status` and
-      `spedlep` flags consumed by `dim_student_ell_status` (Miami leg) and
-      `dim_student_iep_status` (Miami leg). Functionally an intermediate —
+      `spedlep` flags consumed by `int_students__ell_status` (Miami leg) and
+      `int_students__iep_status` (Miami leg). Functionally an intermediate —
       uniqueness and contract enforcement live on the per-region staging models.
     columns:
       - name: studentsdcid

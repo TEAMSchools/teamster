@@ -13,3 +13,12 @@ sources:
                 - kippcamden
                 - edplan
                 - int_edplan__njsmart_powerschool_union
+      - name: stg_edplan__section_504_student_report
+        config:
+          meta:
+            dagster:
+              group: edplan
+              asset_key:
+                - kippcamden
+                - edplan
+                - stg_edplan__section_504_student_report

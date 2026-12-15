@@ -186,16 +186,16 @@ models:
       - name: s_nj_stu_x__pid_504_tf
         data_type: int64
         description:
-          The NJ state 504 field, PID_504_TF, for Newark only, null elsewhere. A
-          currently enrolled student gets 1 when today falls inside a current
-          EdPlan 504 plan's span on their stint, and 0 otherwise. A withdrawn
-          student gets their PowerSchool value back, or 0 when PowerSchool has
-          none, and the value can be the one PowerSchool copied at withdrawal
-          rather than the live one. So does every Newark student on a night with
-          no current plan in force, because a blank AutoComm cell clears the
-          field. A partial EdPlan file that still holds some active plans is not
-          caught; enrolled students missing from it get 0 until the next full
-          file.
+          The NJ state 504 field, PID_504_TF, for the 3 NJ regions, null for
+          Miami. A currently enrolled student gets 1 when today falls inside a
+          current EdPlan 504 plan's span on their stint, and 0 otherwise. A
+          withdrawn student gets their PowerSchool value back, or 0 when
+          PowerSchool has none, and the value can be the one PowerSchool copied
+          at withdrawal rather than the live one. So does every student in a
+          region with no current plan in force that night, because a blank
+          AutoComm cell clears the field. A partial EdPlan file that still holds
+          some active plans is not caught; enrolled students missing from it get
+          0 until the next full file.
         config:
           meta:
             contains_pii: true
@@ -208,7 +208,8 @@ unit_tests:
       span covering today is a previous plan or the current plan starts after
       today. A student with 2 current spans covering today gets 1 row. Withdrawn
       Newark students get their current PowerSchool value back, and 0 when
-      PowerSchool has none. Other regions get null. A span for a student who is
+      PowerSchool has none. Camden, with no current plan in this fixture, gets
+      its PowerSchool value back. Miami gets null. A span for a student who is
       not in the file adds no row.
     model: rpt_powerschool__autocomm_students
     overrides:
@@ -313,6 +314,18 @@ unit_tests:
               entrydate: 2026-09-01,
               is_504: true,
             }
+          - {
+              student_number: 4001,
+              studentid: 104001,
+              students_dcid: 104001,
+              _dbt_source_project: kippmiami,
+              academic_year: 2026,
+              rn_year: 1,
+              grade_level: 5,
+              enroll_status: 0,
+              entrydate: 2026-09-01,
+              is_504: true,
+            }
       - input: ref('dim_student_504_status')
         format: sql
         rows: |
@@ -385,6 +398,11 @@ unit_tests:
         - {
             student_number: 3001,
             code_location: kippcamden,
+            s_nj_stu_x__pid_504_tf: 1,
+          }
+        - {
+            student_number: 4001,
+            code_location: kippmiami,
             s_nj_stu_x__pid_504_tf: null,
           }
 
@@ -393,8 +411,8 @@ unit_tests:
       When no current 504 plan span covers today in Newark, every Newark row
       gets its current PowerSchool value back instead of 0, and 0 when
       PowerSchool has none. A current plan that ended yesterday does not count,
-      and neither does an active plan in another region. Other regions stay
-      null.
+      and neither does an active plan in another region. A Camden student with a
+      current plan covering today gets 1. Miami stays null.
     model: rpt_powerschool__autocomm_students
     overrides:
       vars:
@@ -450,6 +468,18 @@ unit_tests:
               entrydate: 2026-09-01,
               is_504: true,
             }
+          - {
+              student_number: 4001,
+              studentid: 104001,
+              students_dcid: 104001,
+              _dbt_source_project: kippmiami,
+              academic_year: 2026,
+              rn_year: 1,
+              grade_level: 5,
+              enroll_status: 0,
+              entrydate: 2026-09-01,
+              is_504: true,
+            }
       - input: ref('dim_student_504_status')
         format: sql
         rows: |
@@ -490,5 +520,10 @@ unit_tests:
         - {
             student_number: 3001,
             code_location: kippcamden,
+            s_nj_stu_x__pid_504_tf: 1,
+          }
+        - {
+            student_number: 4001,
+            code_location: kippmiami,
             s_nj_stu_x__pid_504_tf: null,
           }

@@ -1,0 +1,53 @@
+models:
+  - name: int_students__ell_status
+    description: >-
+      ELL (English Language Learner) status spans, each bound to the enrollment
+      stint it falls in and clipped to that stint. New Jersey spans come from
+      the PowerSchool LEP begin and end dates (primary and secondary record);
+      Miami carries 1 span per stint for a student flagged ELL. A student is ELL
+      on a date when a span covers it.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - _dbt_source_project
+              - effective_date_start
+          config:
+            severity: error
+    columns:
+      - name: student_number
+        data_type: int64
+        description: Canonical network student number.
+        config:
+          meta:
+            contains_pii: true
+      - name: _dbt_source_project
+        data_type: string
+        description: District code location derived from _dbt_source_relation.
+      - name: _dbt_source_relation
+        data_type: string
+        description: The source relation of the stint the span is bound to.
+      - name: academic_year
+        data_type: int64
+        description: Academic year of the stint the span is bound to.
+      - name: entrydate
+        data_type: date
+        description: Entry date of the stint the span is bound to.
+      - name: effective_date_start
+        data_type: date
+        description: >-
+          First date the span is valid: the later of the source record's start
+          and the stint's entry date.
+      - name: effective_date_end
+        data_type: date
+        description: >-
+          Last date the span is valid (inclusive): the earlier of the source
+          record's end and the stint's last enrolled day. `9999-12-31` when both
+          are open-ended.
+      - name: is_ell
+        data_type: boolean
+        description: True on every row; the model holds ELL spans only.
+      - name: is_current
+        data_type: boolean
+        description: True when effective_date_end is `9999-12-31`.

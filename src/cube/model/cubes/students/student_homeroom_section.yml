@@ -17,6 +17,12 @@ cubes:
           "{staff_homeroom_teacher.staff_key} = {CUBE}.lead_teacher_staff_key"
         relationship: many_to_one
 
+      - name: homeroom_course_section
+        sql:
+          "{homeroom_course_section.course_section_key} =
+          {CUBE}.course_section_key"
+        relationship: many_to_one
+
     dimensions:
       - name: student_enrollment_key
         description:
@@ -25,6 +31,13 @@ cubes:
         type: string
         meta:
           contains_pii: true
+
+      - name: course_section_key
+        description: FK to course_sections.
+        sql: course_section_key
+        type: string
+        meta:
+          contains_pii: false
 
       - name: lead_teacher_staff_key
         description: FK to staff — the homeroom section's teacher.

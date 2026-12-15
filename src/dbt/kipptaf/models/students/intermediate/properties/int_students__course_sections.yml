@@ -58,6 +58,12 @@ models:
           course title, because Focus's own homeroom boolean is null on every
           row. Focus coverage is elementary-only, tracked on #4868.
         data_type: bool
+      - name: section_label
+        description: >-
+          The section's display label. PowerSchool sections use the letters in
+          the section number, and null when it has none. Focus course periods
+          use their short name.
+        data_type: string
       - name: is_ap_course
         description: >-
           Whether this section is an AP course, from the New Jersey state course
@@ -71,3 +77,67 @@ models:
           Source-project discriminator (`kippnewark`, `kippcamden`, `kippmiami`,
           `kipppaterson`).
         data_type: string
+
+unit_tests:
+  - name: unit_int_students__course_sections_section_label
+    description: >-
+      Labels a PowerSchool section by the letters in its section number, and
+      null when it has none. Labels a Focus course period by its short name.
+    model: int_students__course_sections
+    given:
+      - input: ref("int_focus__schedule")
+        rows:
+          - academic_year: 2026
+      - input: ref("int_powerschool__sections_union")
+        rows:
+          - sections_dcid: 1
+            _dbt_source_project: kippnewark
+            terms_academic_year: 2025
+            sections_section_number: 5A
+            sections_course_number: HR5
+          - sections_dcid: 2
+            _dbt_source_project: kippnewark
+            terms_academic_year: 2025
+            sections_section_number: "12"
+            sections_course_number: HR12
+      - input: ref("stg_powerschool__s_nj_crs_x")
+        rows: []
+      - input: ref("int_focus__course_periods")
+        rows:
+          - course_period_id: 3
+            course_id: 10
+            school_id: 1
+            syear: 2026
+            short_name: HR-Smith
+            _dbt_source_project: kippmiami
+          - course_period_id: 4
+            course_id: 10
+            school_id: 1
+            syear: 2026
+            short_name: 6B
+            _dbt_source_project: kippmiami
+      - input: ref("int_focus__courses")
+        rows:
+          - course_id: 10
+            short_name: HR
+            title: Homeroom
+      - input: ref("int_focus__schools")
+        rows:
+          - id: 1
+            school_number: 99
+      - input: ref("stg_google_sheets__people__locations")
+        rows: []
+      - input: ref("int_focus__users")
+        rows: []
+      - input: ref("int_people__staff_roster")
+        rows: []
+    expect:
+      rows:
+        - sections_dcid: 1
+          section_label: A
+        - sections_dcid: 2
+          section_label: null
+        - sections_dcid: 3
+          section_label: HR-Smith
+        - sections_dcid: 4
+          section_label: 6B

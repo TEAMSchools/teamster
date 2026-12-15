@@ -70,3 +70,19 @@ def test_edplan_kippnewark_section_504():
     )
 
     _test_asset(asset=section_504_student_report, code_location="kippnewark")
+
+
+def test_edplan_kippcamden_section_504():
+    from teamster.code_locations.kippcamden.edplan.assets import (
+        section_504_student_report,
+    )
+
+    _test_asset(asset=section_504_student_report, code_location="kippcamden")
+
+
+def test_edplan_kipppaterson_section_504():
+    from teamster.code_locations.kipppaterson.edplan.assets import (
+        section_504_student_report,
+    )
+
+    _test_asset(asset=section_504_student_report, code_location="kipppaterson")

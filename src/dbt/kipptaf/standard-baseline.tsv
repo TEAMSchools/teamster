@@ -49,7 +49,6 @@ kipptaf.dim_college_enrollments	A12	kipptaf.int_extracts__student_enrollments_su
 kipptaf.dim_colleges	A1	kipptaf.stg_google_sheets__kippadb__nsc_crosswalk	#5806
 kipptaf.dim_colleges	A1	kipptaf.stg_kippadb__account	#5809
 kipptaf.dim_colleges	A1	kipptaf.stg_nsc__student_tracker	#5809
-kipptaf.dim_course_sections	A1	kipptaf.base_powerschool__sections	#5809
 kipptaf.dim_courses	A1	kipptaf.stg_google_sheets__assessments__course_subject_crosswalk	#5806
 kipptaf.dim_job_candidates	A1	kipptaf.stg_smartrecruiters__applications	#5809
 kipptaf.dim_job_postings	A1	kipptaf.stg_smartrecruiters__applications	#5809
@@ -75,10 +74,6 @@ kipptaf.dim_staff_work_assignments	A1	kipptaf.stg_adp_workforce_now__workers	#58
 kipptaf.dim_staff_work_assignments	A1	kipptaf.stg_people__employee_numbers	#5809
 kipptaf.dim_staffing_positions	A1	kipptaf.snapshot_seat_tracker__seats	#5809
 kipptaf.dim_staffing_positions	A1	kipptaf.stg_google_appsheet__seat_tracker__seats	#5806
-kipptaf.dim_student_bucket_status	A12	kipptaf.int_extracts__student_enrollments	#6398
-kipptaf.dim_student_ell_status	A1	kipptaf.stg_powerschool__s_nj_stu_x	#5809
-kipptaf.dim_student_iep_status	A1	kipptaf.int_edplan__njsmart_powerschool_union	#5809
-kipptaf.dim_student_meal_eligibility_status	A1	kipptaf.stg_titan__person_data	#5809
 kipptaf.dim_students	A1	kipptaf.stg_kippadb__contact	#5809
 kipptaf.dim_students	A1	kipptaf.stg_powerschool__s_nj_stu_x	#5809
 kipptaf.dim_survey_administrations	A1	kipptaf.stg_google_sheets__reporting__terms	#5806

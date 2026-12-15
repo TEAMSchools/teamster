@@ -619,6 +619,31 @@ def test_assessment_view_exposes_ddi_suite_members() -> None:
     assert not missing, f"missing from student_assessment_scores_view: {missing}"
 
 
+_COMPARISONS_FACT = "fct_assessment_comparisons"
+
+TWINS.update(
+    {
+        ("student_assessment_comparisons", c): (_COMPARISONS_FACT, c)
+        for c in [
+            "assessment_comparison_key",
+            "academic_year",
+            "school_level",
+            "comparison_entity",
+            "comparison_demographic_group",
+            "comparison_demographic_subgroup",
+            "percent_proficient",
+        ]
+    }
+)
+TWINS[("student_assessment_comparisons", "sum_students_tested")] = (
+    _COMPARISONS_FACT,
+    "total_students",
+)
+TWINS[("student_assessment_comparisons", "sum_students_proficient")] = (
+    _COMPARISONS_FACT,
+    "total_proficient_students",
+)
+
 _SCORES_FACT = "fct_assessment_scores_enrollment_scoped"
 
 TWINS.update(
@@ -646,6 +671,8 @@ TWINS.update(
                 "is_next_benchmark_met",
                 "is_two_rounds_below_progress_goal",
                 "progress_goal_category",
+                "proficiency_level_change_since_first_period",
+                "proficiency_level_change_since_second_period",
             ]
         },
         ("student_assessment_administrations", "is_current_administration"): (
@@ -692,10 +719,6 @@ TWINS.update(
                 ),
             ]
             for c in cols
-        },
-        **{
-            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
-            for c in ["ela_bucket", "math_bucket", "student_enrollment_key"]
         },
         ("student_assessment_administrations", "administration_period"): (
             "dim_assessment_administrations",
@@ -746,12 +769,26 @@ TWINS.update(
                 "is_tutoring",
                 "is_self_contained",
                 "is_out_of_district",
+                "ela_bucket",
+                "math_bucket",
+                "is_ell",
+                "is_iep",
+                "iep_classification",
+                "special_education_code",
+                "special_education_name",
+                "special_education_placement",
+                "is_meal_eligible",
+                "meal_eligibility",
             ]
         },
-        **{
-            ("student_enrollment_status", c): ("dim_student_enrollment_status", c)
-            for c in ["homeroom_name", "homeroom_section_number"]
-        },
+        ("homeroom_course_section", "homeroom_name"): (
+            "dim_course_sections",
+            "section_label",
+        ),
+        ("homeroom_course_section", "homeroom_section_number"): (
+            "dim_course_sections",
+            "identifier",
+        ),
         **{
             (f"student_subjects_annual_{role}", c): (
                 "fct_student_subject_status_annual",

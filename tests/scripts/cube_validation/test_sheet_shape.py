@@ -527,3 +527,66 @@ def test_sheet_shape_lists_an_all_members_group_filter_as_all():
         "<groupfilter function='level-members' level='[Discipline]'",
     )
     assert "Discipline: All" in sheet_shape(twb, "Mastery Grid").filters
+
+
+# A percent-of-total over a distinct count of a dimension: the format rule sits
+# on the count's column instance, and the counted column is not a measure.
+COUNTD_TWB = f"""<?xml version='1.0' encoding='utf-8' ?>
+<workbook>
+  <worksheets>
+    <worksheet name='Growth'>
+      <table>
+        <view>
+          <datasource-dependencies datasource='federated.x'>
+            <column caption='School' name='[school]' role='dimension' />
+            <column caption='Student Number' name='[student_number]' role='dimension' />
+            <column-instance column='[student_number]' derivation='CountD' name='[ctd:student_number:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[school]' derivation='None' name='[none:school:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+        </view>
+        <style>
+          <style-rule element='cell'>
+            <format attr='text-format' field='{DS}.[pcto:ctd:student_number:qk:1]' value='p0%' />
+          </style-rule>
+        </style>
+      </table>
+    </worksheet>
+  </worksheets>
+</workbook>
+"""
+
+
+def test_format_targets_include_a_counted_dimension():
+    targets = rebuild._format_targets(COUNTD_TWB, "Growth")
+    assert targets == ["[student_number]"]
+    # trunk-ignore(pyright/reportAttributeAccessIssue): conftest.py registers cube_validation
+    from cube_validation import tableau
+
+    assert "p0%" not in tableau.drop_number_formats(COUNTD_TWB, targets)
+
+
+def test_format_targets_keep_measures_first():
+    assert rebuild._format_targets(TWB, "Roster") == ["[Calculation_1]"]
+
+
+def test_format_targets_skip_a_continuous_date():
+    twb = COUNTD_TWB.replace(
+        "<column-instance column='[school]'",
+        "<column caption='Week' name='[week_start]' role='dimension' />\n"
+        "            <column-instance column='[week_start]' derivation='Week-Trunc' "
+        "name='[twk:week_start:qk]' pivot='key' type='quantitative' />\n"
+        "            <column-instance column='[school]'",
+    )
+    assert rebuild._format_targets(twb, "Growth") == ["[student_number]"]
+
+
+def test_format_targets_list_measures_before_a_counted_dimension():
+    twb = COUNTD_TWB.replace(
+        "<column-instance column='[student_number]'",
+        "<column caption='Rate' name='[Calculation_7]' role='measure' />\n"
+        "            <column-instance column='[student_number]'",
+    )
+    assert rebuild._format_targets(twb, "Growth") == [
+        "[Calculation_7]",
+        "[student_number]",
+    ]

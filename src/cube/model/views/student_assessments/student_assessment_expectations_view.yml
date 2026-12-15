@@ -79,13 +79,8 @@ views:
           - is_504
           - is_sipps
           - is_tutoring
-
-      - join_path: >-
-          student_assessment_expectations.student_section_enrollments.student_school_enrollments.student_enrollment_status
-        includes:
           - is_ell
           - is_iep
-          - homeroom_name
           - name: ela_bucket
             meta:
               contains_pii: true
@@ -96,6 +91,11 @@ views:
                 student_assessment_scores_view instead; it picks this member or
                 math_bucket by each assessment's subject. A null before 2025-26
                 is not an unbucketed student: the bucket model starts that year.
+
+      - join_path: >-
+          student_assessment_expectations.student_section_enrollments.student_school_enrollments.student_homeroom_section.homeroom_course_section
+        includes:
+          - homeroom_name
 
       - join_path: >-
           student_assessment_expectations.student_section_enrollments.student_school_enrollments.students
