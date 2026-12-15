@@ -891,8 +891,16 @@ def priced_load(cube: Cube, wh: Warehouse, query: dict) -> list[dict]:
 
     Cube runs that SQL in BigQuery, so call this inside `wh.budget`: the price
     counts toward the cap before the load runs, and toward `wh.spent`.
+
+    Raises:
+        CubeRefusal: A pre-aggregation answers the query. Its stored table is
+            not in BigQuery under the name Cube compiles, so the dry run cannot
+            price it.
     """
-    wh.price(bind(cube.compiled(query)))
+    compiled = cube.compiled(query)
+    if compiled.pre_aggregations:
+        raise CubeRefusal("Cube serves this query from a pre-aggregation")
+    wh.price(bind(compiled))
     return cube.load(query)
 
 
