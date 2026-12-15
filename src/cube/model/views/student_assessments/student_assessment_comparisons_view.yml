@@ -1,0 +1,69 @@
+views:
+  - name: student_assessment_comparisons_view
+    description: >-
+      Published state test results for the populations KTAF compares itself
+      against: the host city, the state, and Miami's neighborhood schools. One
+      row per academic year, test, region, school level, comparison entity,
+      demographic group and subgroup.
+
+    cubes:
+      - join_path: student_assessment_comparisons
+        includes:
+          - academic_year
+          - school_level
+          - comparison_entity
+          - comparison_demographic_group
+          - comparison_demographic_subgroup
+          - percent_proficient
+          - sum_students_tested
+          - sum_students_proficient
+          - pct_proficient_weighted
+
+      - join_path: student_assessment_comparisons.student_assessments
+        includes:
+          - title
+          - assessment_type
+          - academic_subject
+          - module_code
+
+      - join_path: student_assessment_comparisons.regions
+        includes:
+          - region_name
+
+    # #5636 proposes matching on the test's level instead of the school's; the
+    # guidance follows the STAT dashboard as it matches today.
+    meta:
+      ai_context: >-
+        Holds only the comparison populations, never KTAF's own results: those
+        come from student_assessment_scores_view, matched on academic_year,
+        module_code, region_name, and school_level to the school's grade_band,
+        as the STAT dashboard matches. A State row repeats once per region in
+        the state, so filter to 1 region_name, or group by it, before reading a
+        State figure. Demographic groups overlap, so never add counts across
+        subgroups.
+      folders:
+        - name: Comparison
+          members:
+            - comparison_entity
+            - comparison_demographic_group
+            - comparison_demographic_subgroup
+            - school_level
+            - percent_proficient
+        - name: Assessment
+          members:
+            - title
+            - assessment_type
+            - academic_subject
+            - module_code
+            - academic_year
+        - name: Location
+          members:
+            - region_name
+
+    access_policy:
+      # Published aggregates for non-KTAF populations, with no KTAF student in
+      # any row, so every viewer with student access sees every region and
+      # subgroup. Showing every subgroup is the analyst's call.
+      - group: student
+        member_level:
+          includes: "*"
