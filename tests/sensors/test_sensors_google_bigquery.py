@@ -86,7 +86,10 @@ def test_bigquery_table_sensor_skips_missing_table():
     )
 
     assert client.get_table_calls == len(sensors.asset_selection)
-    assert sensor_result.cursor is not None
+    # offset back to 0 means the sweep finished, not stopped partway
+    assert (
+        json.loads(check.not_none(sensor_result.cursor))[sensors.OFFSET_CURSOR_KEY] == 0
+    )
 
 
 def test_bigquery_table_sensor():

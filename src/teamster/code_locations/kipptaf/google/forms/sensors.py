@@ -68,7 +68,7 @@ def google_forms_responses_sensor(
                 form_id=form_id, pageSize=1, filter=f"timestamp > {timestamp}"
             )
         except HttpError as e:
-            # a deleted or unshared form must not fail the tick for every other
+            # a deleted form (404) must not fail the tick for every other
             # form; its cursor is kept, so it resumes if the form comes back
             if e.resp.status != 404:
                 raise
