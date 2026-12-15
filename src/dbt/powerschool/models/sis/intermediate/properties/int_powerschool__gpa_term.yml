@@ -28,8 +28,8 @@ models:
           description: >-
             No GPA row is labeled with the graduated-students school (999999).
             When a student's latest enrollment that year is a graduate
-            placeholder, the label falls back to the school with the most GPA
-            credit hours; this test proves that fallback held.
+            placeholder, the label falls back to the school where the student
+            has a grade in the latest term; this test proves that fallback held.
           config:
             severity: error
     columns:
@@ -40,9 +40,8 @@ models:
         description:
           The student's current school that year, the school of their latest
           enrollment that year. When the student has GPA grades but no
-          enrollment that year, the school with the most potential GPA credit
-          hours, ties broken by the higher school number. A label for the row,
-          not a join key.
+          enrollment that year, the school where they have a grade in the latest
+          term (by term end date). A label for the row, not a join key.
       - name: cumulative_gpa_schoolid
         data_type: int64
         description:
@@ -50,8 +49,8 @@ models:
           to join cumulative GPA on. For a past year, the school the student's
           stored GPA grades sit under, which can differ from schoolid. When they
           sit under more than one school, the enrollment school if it is one of
-          them, otherwise the one with the most credit hours. For the current
-          year, schoolid.
+          them, otherwise the one with a grade in the latest term. For the
+          current year, schoolid.
       - name: students_dcid
         data_type: int64
       - name: students_student_number
@@ -121,9 +120,10 @@ unit_tests:
       A student whose most credit hours sit at one school but whose latest
       enrollment that year is at another is filed under the enrollment school. A
       student with grades and no enrollment that year falls back to the school
-      with the most credit hours. A past-year row keys cumulative GPA to the
-      school its stored grades sit under, not to the enrollment school; when
-      they sit under 2 schools, to the enrollment school if it is one of them.
+      where they have a grade in the latest term, even when another school holds
+      more credit hours. A past-year row keys cumulative GPA to the school its
+      stored grades sit under, not to the enrollment school; when they sit under
+      2 schools, to the enrollment school if it is one of them.
     model: int_powerschool__gpa_term
     overrides:
       vars:
@@ -142,16 +142,29 @@ unit_tests:
             cast(4.0 as float64) as y1_grade_points_unweighted,
             cast(1.0 as float64) as potential_credit_hours,
             true as termbin_is_current,
-            0 as exclude_from_gpa
+            0 as exclude_from_gpa,
+            date '2025-06-20' as termbin_end_date
           union all
           select
-            1, 100, 35, 'Q1', 80.0, 3.0, 'B', 80.0, 3.0, 3.0, 1.0, true, 0
+            1, 100, 35, 'Q1', 80.0, 3.0, 'B', 80.0, 3.0, 3.0, 1.0, true, 0,
+            date '2025-06-20'
           union all
           select
-            1, 200, 35, 'Q1', 70.0, 2.0, 'C', 70.0, 2.0, 2.0, 1.0, true, 0
+            1, 200, 35, 'Q1', 70.0, 2.0, 'C', 70.0, 2.0, 2.0, 1.0, true, 0,
+            date '2025-06-20'
           union all
           select
-            2, 100, 35, 'Q1', 90.0, 4.0, 'A', 90.0, 4.0, 4.0, 1.0, true, 0
+            2, 100, 35, 'Q1', 90.0, 4.0, 'A', 90.0, 4.0, 4.0, 1.0, true, 0,
+            date '2025-06-20'
+          union all
+          -- student 5 leaves 100 (2 credits) in January for 200 (1 credit)
+          select
+            5, 100, 35, 'Q1', 90.0, 4.0, 'A', 90.0, 4.0, 4.0, 2.0, true, 0,
+            date '2025-01-15'
+          union all
+          select
+            5, 200, 35, 'Q1', 90.0, 4.0, 'A', 90.0, 4.0, 4.0, 1.0, true, 0,
+            date '2025-06-20'
       - input: ref('stg_powerschool__storedgrades')
         format: sql
         rows: |
@@ -161,15 +174,22 @@ unit_tests:
             'X' as course_number, cast(null as float64) as percent,
             cast(null as float64) as gpa_points, 'A' as grade, 0 as excludefromgpa,
             'X' as gradescale_name_unweighted,
-            cast(1.0 as float64) as potentialcrhrs
+            cast(1.0 as float64) as potentialcrhrs,
+            3400 as termid
           union all
-          select 3, 100, 34, 'Y1', 'X', 90.0, 4.0, 'A', 0, 'X', 1.0
+          select 3, 100, 34, 'Y1', 'X', 90.0, 4.0, 'A', 0, 'X', 1.0, 3400
           union all
-          select 4, 100, 34, 'Y1', 'X', 90.0, 4.0, 'A', 0, 'X', 1.0
+          select 4, 100, 34, 'Y1', 'X', 90.0, 4.0, 'A', 0, 'X', 1.0, 3400
           union all
-          select 4, 100, 34, 'Y1', 'Z', 90.0, 4.0, 'A', 0, 'X', 1.0
+          select 4, 100, 34, 'Y1', 'Z', 90.0, 4.0, 'A', 0, 'X', 1.0, 3400
           union all
-          select 4, 200, 34, 'Y1', 'X', 90.0, 4.0, 'A', 0, 'X', 1.0
+          select 4, 200, 34, 'Y1', 'X', 90.0, 4.0, 'A', 0, 'X', 1.0, 3400
+      - input: ref('stg_powerschool__termbins')
+        format: sql
+        rows: |
+          select
+            100 as schoolid, 3400 as termid, 'Q1' as storecode,
+            date '2024-11-01' as date2
       - input: ref('stg_powerschool__courses')
         format: sql
         rows: |
@@ -204,6 +224,8 @@ unit_tests:
           select 3, 13, 8400003
           union all
           select 4, 14, 8400004
+          union all
+          select 5, 15, 8400005
       - input: ref('stg_powerschool__schools')
         format: sql
         rows: |
@@ -225,6 +247,14 @@ unit_tests:
         - studentid: 2
           schoolid: 100
           cumulative_gpa_schoolid: 100
+          yearid: 35
+          term_name: Q1
+          gpa_y1: 4.0
+          is_current: true
+        # student 5 has no enrollment; the latest graded term is at 200
+        - studentid: 5
+          schoolid: 200
+          cumulative_gpa_schoolid: 200
           yearid: 35
           term_name: Q1
           gpa_y1: 4.0

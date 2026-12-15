@@ -1,10 +1,18 @@
 with
+    term_ends as (
+        -- a few term bins repeat at the district level (school 0)
+        select schoolid, termid, storecode, max(date2) as term_end_date,
+        from {{ ref("stg_powerschool__termbins") }}
+        group by schoolid, termid, storecode
+    ),
+
     grade_detail as (
         /* current year */
         select
             studentid,
             schoolid,
             yearid,
+            termbin_end_date as term_end_date,
             storecode,
             term_percent_grade,
             term_grade_points,
@@ -32,6 +40,7 @@ with
             y1.studentid,
             y1.schoolid,
             y1.yearid,
+            te.term_end_date,
 
             storecode,
 
@@ -66,6 +75,11 @@ with
             and y1.course_number = sg.course_number
             and storecode = sg.storecode
         left join
+            term_ends as te
+            on sg.schoolid = te.schoolid
+            and sg.termid = te.termid
+            and sg.storecode = te.storecode
+        left join
             {{ ref("int_powerschool__gradescaleitem_lookup") }} as su
             on y1.percent between su.min_cutoffpercentage and su.max_cutoffpercentage
             and y1.gradescale_name_unweighted = su.gradescale_name
@@ -75,7 +89,8 @@ with
             and y1.yearid < {{ var("current_academic_year") - 1990 }}
     ),
 
-    school_credits as (
+    grade_schools as (
+        -- latest graded term first: the school the student was at most recently
         select
             studentid,
             yearid,
@@ -83,8 +98,11 @@ with
 
             row_number() over (
                 partition by studentid, yearid
-                order by sum(potential_credit_hours_default) desc, schoolid desc
-            ) as rn_credits,
+                order by
+                    max(term_end_date) desc,
+                    sum(potential_credit_hours_default) desc,
+                    schoolid desc
+            ) as rn_latest,
         from grade_detail
         group by studentid, yearid, schoolid
     ),
@@ -92,7 +110,7 @@ with
     current_school as (
         select studentid, yearid, schoolid,
         from {{ ref("int_powerschool__student_enrollment_union") }}
-        -- a graduate placeholder is not a school; those rows fall back to credits
+        -- a graduate placeholder is not a school; fall back to grade_schools
         where rn_year = 1 and schoolid != 999999
     ),
 
@@ -185,16 +203,16 @@ with
             ) as gpa_y1_unweighted,
         from grade_rollup as gr
         inner join
-            school_credits as sc
+            grade_schools as sc
             on gr.studentid = sc.studentid
             and gr.yearid = sc.yearid
-            and sc.rn_credits = 1
+            and sc.rn_latest = 1
         left join
             current_school as cs
             on gr.studentid = cs.studentid
             and gr.yearid = cs.yearid
         left join
-            school_credits as scc
+            grade_schools as scc
             on gr.studentid = scc.studentid
             and gr.yearid = scc.yearid
             and cs.schoolid = scc.schoolid
