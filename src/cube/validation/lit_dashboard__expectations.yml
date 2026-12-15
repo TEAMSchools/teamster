@@ -183,7 +183,7 @@ comparisons:
         - { dashboard: expected_round_label, cube: administration_period }
         - { dashboard: expected_measure_standard, cube: response_type_code }
       values:
-        - { dashboard: aimline_category, cube: aimline_category }
+        - { dashboard: aimline_category, cube: progress_goal_category }
       dashboard_scope:
         - { dashboard: model_type, values: [Aimline] }
         - { dashboard: enroll_status, values: [0] }
@@ -194,8 +194,8 @@ comparisons:
         aimline students expected in the region's current round, per standard.
       cube:
         Distinct students the aimline method expects whose measure-standard
-        aimline_category reads Below Aimline, over count_aimline_students, in
-        each region's current round.
+        progress_goal_category reads Below Aimline, over count_aimline_students,
+        in each region's current round.
 decisions:
   - id: lit-1
     missing_filter: Is SIPPS
