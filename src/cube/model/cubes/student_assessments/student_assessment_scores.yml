@@ -356,12 +356,13 @@ cubes:
         meta:
           contains_pii: true
 
-      # Reads 2 joined cubes: the assessment's bucket_subject picks the
-      # student's ELA or math bucket for the enrollment stint. Both sit on this
-      # cube's only join path to them, so there is no diamond, but a query
-      # using bucket joins the section, school and status enrollment cubes. The
-      # pick stays here, not on the fact: the marts' strict-chain rule keeps
-      # dim attributes off fact rows.
+      # Reads 2 joined role cubes of dim_student_enrollment_buckets: the
+      # assessment's bucket_subject picks the student's ELA or math bucket for
+      # the enrollment stint. Both sit on this cube's only join path to them,
+      # so there is no diamond, but a query using bucket joins the section,
+      # school enrollment and bucket role cubes. The pick stays here, not on
+      # the fact: the marts' strict-chain rule keeps dim attributes off fact
+      # rows.
       - name: bucket
         description: >-
           The student's bucket for the subject of this assessment, in the
@@ -373,8 +374,8 @@ cubes:
           subject; null before 2025-26 and on grade 99 rows.
         sql: >-
           CASE {student_assessments.bucket_subject}
-            WHEN 'Reading' THEN {student_school_enrollments.ela_bucket}
-            WHEN 'Math' THEN {student_school_enrollments.math_bucket}
+            WHEN 'Reading' THEN {student_enrollment_ela_buckets.bucket}
+            WHEN 'Math' THEN {student_enrollment_math_buckets.bucket}
           END
         type: string
         public: true

@@ -769,8 +769,6 @@ TWINS.update(
                 "is_tutoring",
                 "is_self_contained",
                 "is_out_of_district",
-                "ela_bucket",
-                "math_bucket",
                 "is_ell",
                 "is_iep",
                 "iep_classification",
