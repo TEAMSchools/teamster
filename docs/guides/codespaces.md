@@ -182,24 +182,17 @@ as an asset test that materializes through the GCS IO manager or
 staff rule allows. BigQuery reads of GCS-backed external tables do not need
 this.
 
-To switch ADC to your own account, you need a personal OAuth client (Google
-Cloud console → APIs & Services → Credentials → OAuth client ID → Desktop app)
-in `teamster-332318`. Creating one takes project admin rights; if you lack them,
-ask a project admin. Download its JSON and drag it into the VS Code Explorer
-under your home folder (`~/adc-client.json`), outside the repo so it cannot be
-staged by accident. Then run:
+To switch ADC to your own account, run:
 
 ```bash
 DISPLAY=:0 gcloud auth application-default login \
-  --client-id-file="${HOME}/adc-client.json" \
-  --billing-project=teamster-332318 \
-  --scopes=https://www.googleapis.com/auth/bigquery,https://www.googleapis.com/auth/drive.readonly,https://www.googleapis.com/auth/drive.metadata.readonly,https://www.googleapis.com/auth/iam.test,https://www.googleapis.com/auth/cloud-platform
+  --billing-project=teamster-332318
 ```
 
 `DISPLAY=:0` makes gcloud open the sign-in page on your laptop through VS Code
-instead of asking for a second machine. Your own client is needed because the
-default gcloud client cannot request Drive scopes. The scopes match the
-**GCloud: Application Default Login** task.
+instead of asking for a second machine. The login takes the default
+`cloud-platform` scope, which covers Cloud Storage and BigQuery but not Drive,
+so queries on Google Sheets-backed tables fail until you switch back.
 
 While your own ADC is active, everything in the codespace that uses ADC runs
 with your full access: local dbt, the GCP MCP servers, and Claude sessions.
@@ -217,11 +210,11 @@ Storage work to switch back to `codespaces@`.
       app is blocked" errors — keep them separate
     - `bq ls` paginates at ~50 rows by default — use `--max_results=N` for
       large result sets
-    - `gcloud auth application-default login` doesn't work in Codespaces — the
-      localhost OAuth callback can't reach the container.
-      `gcloud-application-default-login.sh` uses
-      `--impersonate-service-account=codespaces@teamster-332318.iam.gserviceaccount.com`
-      to work around this; the user must have
+    - Without `DISPLAY` set, `gcloud auth application-default login` in a
+      Codespace falls back to a flow that needs gcloud on a second machine.
+      Prefix it with `DISPLAY=:0` (see _Direct Cloud Storage access_).
+      `gcloud-application-default-login.sh` impersonates `codespaces@` so the
+      default login can carry Drive scopes; the user must have
       `roles/iam.serviceAccountTokenCreator` on that SA
     - The default gcloud OAuth client blocks `drive.*` scopes — never add them
       to `gcloud auth application-default login` without
