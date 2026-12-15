@@ -322,9 +322,10 @@ unit_tests:
       Binds ELL, IEP and meal spans to stints. An ELL span covering 2 stints
       gives 1 clipped row per stint; the latest IEP span ranks first; NJ meal
       ranks the span covering October 15 first, else the earliest; a Miami
-      all-history meal span gives each stint its own clipped row; a stint that
-      exits on its entry date still binds; the graduate placeholder and a stint
-      with no span each keep 1 null-status row.
+      all-history meal span gives each stint its own clipped row; Miami meal
+      ranks the latest span first even when an earlier one covers October 15; a
+      stint that exits on its entry date still binds; the graduate placeholder
+      and a stint with no span each keep 1 null-status row.
     model: int_students__enrollment_status_union
     given:
       - input: ref("int_students__enrollment_stints")
@@ -375,6 +376,13 @@ unit_tests:
             academic_year: 2026
             grade_level: 5
             entrydate: 2026-08-12
+            last_enrolled_date: null
+          # miami_latest
+          - student_number: 18
+            _dbt_source_project: kippmiami
+            academic_year: 2025
+            grade_level: 5
+            entrydate: 2025-08-12
             last_enrolled_date: null
           # exit_on_entry
           - student_number: 15
@@ -460,6 +468,19 @@ unit_tests:
             effective_date_start: 1900-01-01
             effective_date_end: 9999-12-31
             meal_eligibility: F
+            is_meal_eligible: true
+          # the earlier span covers Oct 15, but Miami ranks the latest first
+          - student_number: 18
+            _dbt_source_project: kippmiami
+            effective_date_start: 2025-08-12
+            effective_date_end: 2025-10-31
+            meal_eligibility: F
+            is_meal_eligible: true
+          - student_number: 18
+            _dbt_source_project: kippmiami
+            effective_date_start: 2025-11-01
+            effective_date_end: 9999-12-31
+            meal_eligibility: R
             is_meal_eligible: true
       - input: ref("int_students__bucket_assignments")
         format: sql
@@ -626,6 +647,36 @@ unit_tests:
           iep_classification: null
           is_iep: null
           meal_eligibility: F
+          is_meal_eligible: true
+          rn_status: 1
+        - student_number: 18
+          _dbt_source_project: kippmiami
+          academic_year: 2025
+          entrydate: 2025-08-12
+          grade_level: 5
+          status_type: meal
+          span_start: 2025-08-12
+          effective_date_start: 2025-08-12
+          effective_date_end: 2025-10-31
+          is_ell: null
+          iep_classification: null
+          is_iep: null
+          meal_eligibility: F
+          is_meal_eligible: true
+          rn_status: 2
+        - student_number: 18
+          _dbt_source_project: kippmiami
+          academic_year: 2025
+          entrydate: 2025-08-12
+          grade_level: 5
+          status_type: meal
+          span_start: 2025-11-01
+          effective_date_start: 2025-11-01
+          effective_date_end: 9999-12-31
+          is_ell: null
+          iep_classification: null
+          is_iep: null
+          meal_eligibility: R
           is_meal_eligible: true
           rn_status: 1
         - student_number: 15

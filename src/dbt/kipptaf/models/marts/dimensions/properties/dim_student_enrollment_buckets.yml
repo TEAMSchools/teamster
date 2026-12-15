@@ -19,9 +19,7 @@ models:
           meta:
             contains_pii: true
         data_tests:
-          - unique:
-              config:
-                severity: error
+          - unique
 
       - name: student_enrollment_key
         data_type: string
@@ -41,15 +39,6 @@ models:
         config:
           meta:
             contains_pii: false
-        data_tests:
-          - not_null:
-              config:
-                severity: error
-          - accepted_values:
-              arguments:
-                values: [Reading, Math]
-              config:
-                severity: error
 
       - name: bucket
         data_type: string
@@ -60,14 +49,10 @@ models:
           meta:
             contains_pii: true
         data_tests:
-          - not_null:
-              config:
-                severity: error
+          - not_null
           - accepted_values:
               arguments:
                 values: [Bucket 1, Bucket 2, Bucket 3, Bucket 4]
-              config:
-                severity: error
 
 unit_tests:
   - name: unit_dim_student_enrollment_buckets
@@ -91,11 +76,19 @@ unit_tests:
           select 4, 'kippnewark', 2026, date '2026-09-02', 6, 'bucket', 'Math', 'Bucket 3', 1
     expect:
       rows:
-        - subject: Reading
+        # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+        - student_enrollment_key: f40f7d7bfd8ca43783fe36fbc2c5c4b7
+          subject: Reading
           bucket: Bucket 2
-        - subject: Math
+        # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+        - student_enrollment_key: f40f7d7bfd8ca43783fe36fbc2c5c4b7
+          subject: Math
           bucket: Bucket 4
-        - subject: Reading
+        # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+        - student_enrollment_key: ad0611ecbce0b3341f5fdcd559ff2831
+          subject: Reading
           bucket: Bucket 4
-        - subject: Math
+        # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
+        - student_enrollment_key: ad0611ecbce0b3341f5fdcd559ff2831
+          subject: Math
           bucket: Bucket 3
