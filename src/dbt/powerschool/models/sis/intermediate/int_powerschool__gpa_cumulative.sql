@@ -95,7 +95,7 @@ with
             ) as gpa_points_projected_max_unweighted,
         from {{ ref("base_powerschool__final_grades") }} as fg
         inner join
-            {{ ref("base_powerschool__student_enrollments") }} as co
+            {{ ref("int_powerschool__student_enrollment_union") }} as co
             on fg.studentid = co.studentid
             and fg.yearid = co.yearid
             and co.rn_year = 1
@@ -151,7 +151,7 @@ with
             null as gpa_points_projected_max_unweighted,
         from {{ ref("base_powerschool__final_grades") }} as fg
         inner join
-            {{ ref("base_powerschool__student_enrollments") }} as co
+            {{ ref("int_powerschool__student_enrollment_union") }} as co
             on fg.studentid = co.studentid
             and fg.yearid = co.yearid
             and co.rn_year = 1
@@ -170,35 +170,43 @@ with
     ),
 
     with_weighted_points as (
+        /* numeric sums exactly, so points_rollup gives the same total in any
+           row order and the 2-decimal GPA rounding never flips between runs */
         select
             studentid,
             academic_year,
             schoolid,
-            potentialcrhrs,
-            earnedcrhrs,
-            potentialcrhrs_projected,
-            potentialcrhrs_projected_s1,
-            potentialcrhrs_core,
-            earnedcrhrs_projected,
-            earnedcrhrs_projected_s1,
 
-            (potentialcrhrs * gpa_points) as weighted_points,
-            (potentialcrhrs * unweighted_grade_points) as unweighted_points,
-            (potentialcrhrs_core * gpa_points_core) as weighted_points_core,
-            (
-                potentialcrhrs_projected * gpa_points_projected
+            cast(potentialcrhrs as numeric) as potentialcrhrs,
+            cast(earnedcrhrs as numeric) as earnedcrhrs,
+            cast(potentialcrhrs_projected as numeric) as potentialcrhrs_projected,
+            cast(potentialcrhrs_projected_s1 as numeric) as potentialcrhrs_projected_s1,
+            cast(potentialcrhrs_core as numeric) as potentialcrhrs_core,
+            cast(earnedcrhrs_projected as numeric) as earnedcrhrs_projected,
+            cast(earnedcrhrs_projected_s1 as numeric) as earnedcrhrs_projected_s1,
+            cast(potentialcrhrs * gpa_points as numeric) as weighted_points,
+            cast(
+                potentialcrhrs * unweighted_grade_points as numeric
+            ) as unweighted_points,
+            cast(
+                potentialcrhrs_core * gpa_points_core as numeric
+            ) as weighted_points_core,
+            cast(
+                potentialcrhrs_projected * gpa_points_projected as numeric
             ) as weighted_points_projected,
-            (
-                potentialcrhrs_projected_s1 * gpa_points_projected_s1
+            cast(
+                potentialcrhrs_projected_s1 * gpa_points_projected_s1 as numeric
             ) as weighted_points_projected_s1,
-            (
-                potentialcrhrs_projected_s1 * gpa_points_projected_s1_unweighted
+            cast(
+                potentialcrhrs_projected_s1
+                * gpa_points_projected_s1_unweighted as numeric
             ) as weighted_points_projected_s1_unweighted,
-            (
-                potentialcrhrs_projected * unweighted_grade_points_projected
+            cast(
+                potentialcrhrs_projected * unweighted_grade_points_projected as numeric
             ) as weighted_points_projected_unweighted,
-            (
-                potentialcrhrs_projected * gpa_points_projected_max_unweighted
+            cast(
+                potentialcrhrs_projected
+                * gpa_points_projected_max_unweighted as numeric
             ) as unweighted_points_projected_max,
         from grades_union
     ),
@@ -278,8 +286,9 @@ with
         select
             *,
 
+            -- the 3.0 cumulative target; an integer keeps the math numeric
             safe_divide(
-                (3.0 * (coalesce(potentialcrhrs_prior, 0) + potentialcrhrs_current))
+                (3 * (coalesce(potentialcrhrs_prior, 0) + potentialcrhrs_current))
                 - coalesce(unweighted_points_prior, 0),
                 potentialcrhrs_current
             ) as gpa_needed_raw,
@@ -297,17 +306,48 @@ with
                 null
             ) as gpa_max_current_raw,
         from points_rollup
+    ),
+
+    /* divide and round in numeric so a GPA exactly on x.xx5 always rounds
+       half away from zero; float division can land just below it */
+    gpa_rounded as (
+        select
+            *,
+
+            round(safe_divide(weighted_points, potentialcrhrs), 2) as cumulative_y1_gpa,
+            round(
+                safe_divide(unweighted_points, potentialcrhrs), 2
+            ) as cumulative_y1_gpa_unweighted,
+            round(
+                safe_divide(weighted_points_projected, potentialcrhrs_projected), 2
+            ) as cumulative_y1_gpa_projected,
+            round(
+                safe_divide(weighted_points_projected_s1, potentialcrhrs_projected_s1),
+                2
+            ) as cumulative_y1_gpa_projected_s1,
+            round(
+                safe_divide(
+                    weighted_points_projected_s1_unweighted, potentialcrhrs_projected_s1
+                ),
+                2
+            ) as cumulative_y1_gpa_projected_s1_unweighted,
+            round(
+                safe_divide(
+                    weighted_points_projected_unweighted, potentialcrhrs_projected
+                ),
+                2
+            ) as cumulative_y1_gpa_projected_unweighted,
+            round(
+                safe_divide(weighted_points_core, potentialcrhrs_core), 2
+            ) as core_cumulative_y1_gpa,
+            round(gpa_needed_raw, 2) as gpa_needed_for_cumulative_3_0,
+            round(gpa_max_current_raw, 2) as gpa_max_current,
+        from needed_gpa
     )
 
 select
     ng.studentid,
     ng.schoolid,
-    ng.earned_credits_cum,
-    ng.potential_credits_cum,
-    ng.earned_credits_cum_projected,
-    ng.earned_credits_cum_projected_s1,
-    ng.potentialcrhrs_projected as potential_gpa_credits_cum_projected,
-    ng.potentialcrhrs_current as potential_gpa_credits_current_year,
 
     s.dcid as students_dcid,
     s.student_number as students_student_number,
@@ -316,37 +356,32 @@ select
     sch.abbreviation as school_abbreviation,
     sch.school_level,
 
-    round(safe_divide(ng.weighted_points, ng.potentialcrhrs), 2) as cumulative_y1_gpa,
-    round(
-        safe_divide(ng.unweighted_points, ng.potentialcrhrs), 2
-    ) as cumulative_y1_gpa_unweighted,
-    round(
-        safe_divide(ng.weighted_points_projected, ng.potentialcrhrs_projected), 2
-    ) as cumulative_y1_gpa_projected,
-    round(
-        safe_divide(ng.weighted_points_projected_s1, ng.potentialcrhrs_projected_s1), 2
+    cast(ng.earned_credits_cum as float64) as earned_credits_cum,
+    cast(ng.potential_credits_cum as float64) as potential_credits_cum,
+    cast(ng.earned_credits_cum_projected as float64) as earned_credits_cum_projected,
+    cast(
+        ng.earned_credits_cum_projected_s1 as float64
+    ) as earned_credits_cum_projected_s1,
+    cast(ng.potentialcrhrs_projected as float64) as potential_gpa_credits_cum_projected,
+    cast(ng.potentialcrhrs_current as float64) as potential_gpa_credits_current_year,
+    cast(ng.cumulative_y1_gpa as float64) as cumulative_y1_gpa,
+    cast(ng.cumulative_y1_gpa_unweighted as float64) as cumulative_y1_gpa_unweighted,
+    cast(ng.cumulative_y1_gpa_projected as float64) as cumulative_y1_gpa_projected,
+    cast(
+        ng.cumulative_y1_gpa_projected_s1 as float64
     ) as cumulative_y1_gpa_projected_s1,
-    round(
-        safe_divide(
-            ng.weighted_points_projected_s1_unweighted, ng.potentialcrhrs_projected_s1
-        ),
-        2
+    cast(
+        ng.cumulative_y1_gpa_projected_s1_unweighted as float64
     ) as cumulative_y1_gpa_projected_s1_unweighted,
-    round(
-        safe_divide(
-            ng.weighted_points_projected_unweighted, ng.potentialcrhrs_projected
-        ),
-        2
+    cast(
+        ng.cumulative_y1_gpa_projected_unweighted as float64
     ) as cumulative_y1_gpa_projected_unweighted,
-    round(
-        safe_divide(ng.weighted_points_core, ng.potentialcrhrs_core), 2
-    ) as core_cumulative_y1_gpa,
+    cast(ng.core_cumulative_y1_gpa as float64) as core_cumulative_y1_gpa,
+    cast(ng.gpa_needed_for_cumulative_3_0 as float64) as gpa_needed_for_cumulative_3_0,
 
-    round(ng.gpa_needed_raw, 2) as gpa_needed_for_cumulative_3_0,
-
-    round(ng.gpa_needed_raw, 2)
-    <= round(ng.gpa_max_current_raw, 2) as is_cumulative_3_0_attainable,
-from needed_gpa as ng
+    ng.gpa_needed_for_cumulative_3_0
+    <= ng.gpa_max_current as is_cumulative_3_0_attainable,
+from gpa_rounded as ng
 inner join {{ ref("stg_powerschool__students") }} as s on ng.studentid = s.id
 left join
     {{ ref("stg_powerschool__schools") }} as sch on ng.schoolid = sch.school_number
