@@ -318,30 +318,6 @@ models:
           meta:
             contains_pii: true
 
-      - name: ela_bucket
-        data_type: string
-        description: >-
-          The student's ELA bucket for this enrollment stint — the bucket of the
-          latest span in the stint, or Bucket 4 when the stint has none. Null
-          before 2025-26 and on grade 99 rows. Use it when the subject being
-          analyzed is ELA or reading; for assessments, pick ela_bucket or
-          math_bucket by the assessment's bucket_subject.
-        config:
-          meta:
-            contains_pii: true
-
-      - name: math_bucket
-        data_type: string
-        description: >-
-          The student's math bucket for this enrollment stint — the bucket of
-          the latest span in the stint, or Bucket 4 when the stint has none.
-          Null before 2025-26 and on grade 99 rows. Use it when the subject
-          being analyzed is math; for assessments, pick ela_bucket or
-          math_bucket by the assessment's bucket_subject.
-        config:
-          meta:
-            contains_pii: true
-
 unit_tests:
   - name: test_student_enrollments_latest_flags
     description:
@@ -563,7 +539,6 @@ unit_tests:
             is_ell: false
             is_iep: true
             is_meal_eligible: false
-            ela_bucket: Bucket 1
           - student_number: 1003
             _dbt_source_project: kippnewark
             academic_year: 2027
@@ -571,21 +546,17 @@ unit_tests:
             is_ell: false
             is_iep: false
             is_meal_eligible: false
-            ela_bucket: null
     expect:
       rows:
         - grade_level: 5
           resident_district: Unknown
           is_iep: true
           is_ell: false
-          ela_bucket: Bucket 1
         - grade_level: 5
           resident_district: Unknown
           is_iep: null
           is_ell: null
-          ela_bucket: null
         - grade_level: 99
           resident_district: Unknown
           is_iep: false
           is_ell: false
-          ela_bucket: null
