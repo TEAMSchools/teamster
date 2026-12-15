@@ -144,6 +144,18 @@ comparisons:
       cube: >-
         Students per growth group over the students with both a BOY and a MOY
         composite in the school.
+not_compared:
+  - sheet: Region Overview PM - Met Growth
+    why: >-
+      Growth between 2 rounds the user picks: each student's score in 1 round
+      minus the other, labeled Positive, No Change or Negative, then counted.
+      Cube has no single measure for it. Cube serves each student's score per
+      round, and the tool reading Cube computes the change (decided Dec 15).
+  - sheet: Region Overview PM Growth - Student Roster
+    why: >-
+      A student roster of the same growth between 2 chosen rounds. Cube serves
+      each student's score per round; the tool reading Cube computes the change
+      and its label (decided Dec 15).
 decisions:
   - id: litg-1
     missing_filter: Enroll Status

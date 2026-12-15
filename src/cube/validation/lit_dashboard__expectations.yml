@@ -748,8 +748,13 @@ not_compared:
   - sheet: LP - Participation Unscheduled Students
     why: >-
       A roster of students with no section schedule. Cube expects only students
-      with an ELA section (decision lit-5), so it holds none of them; the
-      dashboard's no-section flag stays out of Cube by design.
+      with an ELA section, so it holds none of them; whether they belong in
+      participation is the owner question in decisions lit-5 and lit-24.
+  - sheet: School Overview PM Aim - Roster
+    why: >-
+      A student roster. Its Aimline History column joins a student's aimline
+      verdict in each round into 1 text field; Cube carries the same verdicts as
+      1 row per round, so a query by student and round answers it.
 decisions:
   - id: lit-1
     missing_filter: Is SIPPS
