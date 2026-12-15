@@ -6,12 +6,6 @@ with
         group by academic_year, schoolid, grade_level, is_self_contained
     ),
 
-    lookup_years as (
-        select academic_year, count(*) as n_rows,
-        from {{ ref("stg_google_sheets__finance__enrollment_targets_lookup") }}
-        group by academic_year
-    ),
-
     lookup_targets as (
         select
             lu.academic_year,
@@ -22,7 +16,8 @@ with
 
             sch.location_key,
         from {{ ref("stg_google_sheets__finance__enrollment_targets_lookup") }} as lu
-        -- a key the hand-kept sheet repeats drops out; the staging test warns
+        -- a key the hand-kept sheet repeats drops out, and so does a blank Self
+        -- Contained cell, which matches nothing; the staging tests warn
         inner join
             lookup_key_counts as kc
             on lu.academic_year = kc.academic_year
@@ -33,8 +28,6 @@ with
         -- drops rows with an unknown school id; the staging test warns
         inner join
             {{ ref("int_students__schools") }} as sch on lu.schoolid = sch.school_number
-        -- a blank Self Contained cell drops out; the staging test warns
-        where lu.is_self_contained is not null
     ),
 
     finance_targets as (
@@ -48,7 +41,9 @@ with
             false as is_self_contained,
         from {{ ref("int_finance__enrollment_targets") }} as et
         -- years the lookup sheet covers come from the lookup instead
-        left join lookup_years as ly on et.academic_year = ly.academic_year
+        left join
+            {{ ref("stg_google_sheets__finance__enrollment_targets_lookup") }} as ly
+            on et.academic_year = ly.academic_year
         where ly.academic_year is null
     )
 

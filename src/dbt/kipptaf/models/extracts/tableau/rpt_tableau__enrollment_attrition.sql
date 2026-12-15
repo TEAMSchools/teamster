@@ -290,16 +290,16 @@ with
         group by rm.region_name, rm.academic_year, rm.month_start_date
     ),
 
+    -- grain projection, not dup-masking: 1 row per region and school date; the
+    -- other columns are fixed by region and date
     as_of_dates as (
-        select
+        select distinct
             region_name,
             academic_year,
             rate_series,
             is_funded_by_ade,
             survey_3_end_date,
             date_key as as_of_date,
-
-            count(*) as n_schools_in_session,
 
             date_trunc(date_key, month) as as_of_month_start,
 
@@ -311,13 +311,6 @@ with
             -- 5-year trend window: the current academic year and the 4 before it
             academic_year >= {{ var("current_academic_year") }} - 4
             and date_key <= current_date('{{ var("local_timezone") }}')
-        group by
-            region_name,
-            academic_year,
-            rate_series,
-            is_funded_by_ade,
-            survey_3_end_date,
-            date_key
     ),
 
     as_of_complete_rates as (
