@@ -809,6 +809,24 @@ def test_a_missing_filter_in_cause_is_decided_across_the_view():
                         "call": "deliberate", "reason": "a display filter"}  # fmt: skip
 
 
+def test_an_item_id_keeps_the_caption_s_edge_spaces():
+    # Workbook captions can end in a space ("Grade Level "), and the sort's
+    # item id carries the caption as it is.
+    item = {
+        "id": "filter:Grade Level ", "kind": "gap", "suggestion": "cause",
+        "comparison": "ada", "stub": {"missing_filter": "Grade Level "},
+        "cause": [{"side": "dashboard", "step": "sheet filter Grade Level ",
+                   "label": "sheet filter Grade Level ", "n_rows": None}],
+        "explanation": {"kind": "workbook"},
+    }  # fmt: skip
+    approved = [{"id": "grade", "call": "deliberate", "reason": "a display filter",
+                 "item": "filter:Grade Level "}]  # fmt: skip
+
+    (decision,) = approved_decisions(approved, {"items": [item]}, FPS)
+
+    assert decision["missing_filter"] == "Grade Level "
+
+
 @pytest.mark.parametrize(
     "entry, match",
     [
