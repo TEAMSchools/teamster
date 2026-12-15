@@ -1819,8 +1819,8 @@ cubes:
           - student_assessment_scores.is_in_reporting_scope
           # bucket serves the DDI bucket-count and bucket-mastery cuts. It adds
           # rows only from 2025-26, where buckets start. Like is_iep, its values
-          # follow the fact's rebuilds (refresh_key below), not the status
-          # dim's, so a bucket change waits for the next fact rebuild.
+          # follow the scores fact's rebuilds (refresh_key below), so a bucket
+          # change waits for the next fact rebuild.
           - student_assessment_scores.bucket
           - locations.region_key
           - locations.abbreviation
