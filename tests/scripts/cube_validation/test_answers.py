@@ -1142,6 +1142,16 @@ def test_a_named_cause_keeps_the_caption_s_edge_spaces():
     assert decision["cause"]["label"] == label
 
 
+def test_a_cause_of_only_spaces_names_no_cause():
+    one = _cause_item("k1", _cause_entry(NO_SECTION))
+
+    (decision,) = approved_decisions(
+        [_ok("a", "k1", cause="  ")], {"items": [one]}, CAUSE_FPS
+    )
+
+    assert decision["cause"]["label"] == NO_SECTION
+
+
 LEAD = "lead: read docs/models/x-data-model.md (mentions rpt_x)"
 
 

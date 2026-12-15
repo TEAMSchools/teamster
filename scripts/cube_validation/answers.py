@@ -1300,6 +1300,7 @@ def approved_decisions(
             )
         # Kept as written, like `item`: a cause label can end in a caption's space.
         named = _text(entry, "cause", where, required=False, strip=False)
+        named = named if named.strip() else ""
         stub = item.get("stub") or {}
         call = _text(entry, "call", where)
         reason = _text(entry, "reason", where)
