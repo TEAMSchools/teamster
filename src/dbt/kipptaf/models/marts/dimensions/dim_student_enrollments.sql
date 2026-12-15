@@ -33,8 +33,6 @@ select
     sr.is_ell,
     sr.is_iep,
     sr.is_meal_eligible,
-    sr.ela_bucket,
-    sr.math_bucket,
 
     coalesce(enr.districtcoderesident_stint, 'Unknown') as resident_district,
     coalesce(enr.is_504, false) as is_504,
