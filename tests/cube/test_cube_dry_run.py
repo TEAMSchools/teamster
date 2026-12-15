@@ -12,11 +12,20 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+import google.auth
+import google.auth.exceptions
+import pytest
 import yaml
+from google.api_core.exceptions import GoogleAPIError
+from google.cloud import bigquery
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CUBE_DIR = REPO_ROOT / "src" / "cube"
 HELPER_REF = re.compile(r"\{(_\w+)\}")
+MARTS_REF = re.compile(r"\bkipptaf_marts\.(\w+)")
+PROJECT = "teamster-332318"
+LOGIN_FIX = "run `gcloud auth application-default login`, then rerun"
+NODE_FIX = "Cube packages missing: run `npm ci --prefix src/cube`"
 
 
 @dataclass(frozen=True)
@@ -30,6 +39,7 @@ class Case:
 @functools.cache
 def _compiled_views() -> dict[str, dict[str, set[str]]]:
     """View name -> {"measures": names, "dimensions": names}, from /meta."""
+    assert (CUBE_DIR / "node_modules" / "@cubejs-backend").is_dir(), NODE_FIX
     proc = subprocess.run(
         ["node", "compile-meta.js", "model"],
         cwd=CUBE_DIR,
@@ -124,9 +134,7 @@ def build_cases(current_year: int) -> list[Case]:
 
 def compile_sql(query: dict, security_context: dict) -> str:
     """BigQuery SQL Cube's /sql would produce for query, params inlined."""
-    assert (CUBE_DIR / "node_modules" / "@cubejs-backend").is_dir(), (
-        "Cube packages missing: run `npm ci --prefix src/cube`"
-    )
+    assert (CUBE_DIR / "node_modules" / "@cubejs-backend").is_dir(), NODE_FIX
     proc = subprocess.run(
         ["node", "compile-sql.js", "model"],
         cwd=CUBE_DIR,
@@ -138,6 +146,97 @@ def compile_sql(query: dict, security_context: dict) -> str:
     assert proc.returncode == 0, proc.stderr.strip()
     # Cube prints a Cube Store warning on stdout first; the JSON is the last line.
     return json.loads(proc.stdout.strip().splitlines()[-1])["sql"]
+
+
+def rewrite_marts(sql: str, dataset: str, existing: set[str]) -> str:
+    """Point kipptaf_marts.<table> at dataset, only for tables it holds."""
+    return MARTS_REF.sub(
+        lambda m: f"{dataset}.{m[1]}" if m[1] in existing else m[0], sql
+    )
+
+
+def make_bq_client() -> bigquery.Client:
+    try:
+        credentials, _ = google.auth.default()
+    except google.auth.exceptions.DefaultCredentialsError as e:
+        pytest.fail(f"No Google Cloud login ({e}): {LOGIN_FIX}")
+    return bigquery.Client(project=PROJECT, credentials=credentials)
+
+
+def _rows(client: bigquery.Client, sql: str) -> list:
+    try:
+        return list(client.query(sql).result())
+    except google.auth.exceptions.RefreshError as e:
+        pytest.fail(f"Google Cloud login expired ({e}): {LOGIN_FIX}")
+
+
+@pytest.fixture(scope="session")
+def bq_client() -> bigquery.Client:
+    return make_bq_client()
+
+
+@pytest.fixture(scope="session")
+def dry_run_env(bq_client, request) -> dict:
+    """Current year, a security context that reaches every row, and the
+    marts dataset to read with the tables it holds."""
+    dataset = request.config.getoption("--cube-marts-dataset")
+    year = _rows(
+        bq_client,
+        "select distinct academic_year from kipptaf_marts.dim_dates"
+        " where is_current_academic_year",
+    )
+    abbreviations = _rows(
+        bq_client, "select distinct abbreviation from kipptaf_marts.dim_locations"
+    )
+    existing = set()
+    if dataset != "kipptaf_marts":
+        existing = {
+            r.table_name
+            for r in _rows(
+                bq_client,
+                f"select table_name from `{PROJECT}.{dataset}`.INFORMATION_SCHEMA.TABLES",
+            )
+        }
+    return {
+        "year": year[0].academic_year,
+        "context": {
+            "groups": ["student"],
+            "allowed_student_abbreviations": [r.abbreviation for r in abbreviations],
+        },
+        "dataset": dataset,
+        "existing": existing,
+    }
+
+
+def _with_year(query: dict, year: int) -> dict:
+    filters = [
+        {**f, "values": [str(year)]} if f["member"].endswith(".academic_year") else f
+        for f in query["filters"]
+    ]
+    return {**query, "filters": filters}
+
+
+# Cases are enumerated offline with a placeholder year; the test swaps in the
+# warehouse's current year, so collection needs no Google Cloud login.
+CASES = build_cases(current_year=0)
+
+
+@pytest.mark.parametrize(
+    "case", CASES, ids=[f"{c.view}:{c.measure}:{c.variant}" for c in CASES]
+)
+def test_multi_stage_plans(case, bq_client, dry_run_env):
+    sql = compile_sql(
+        _with_year(case.query, dry_run_env["year"]), dry_run_env["context"]
+    )
+    assert "1 = 0" not in sql, f"{case.view}: access policy denied the test context"
+    sql = rewrite_marts(sql, dry_run_env["dataset"], dry_run_env["existing"])
+    config = bigquery.QueryJobConfig(dry_run=True, use_query_cache=False)
+    try:
+        bq_client.query(sql, job_config=config)
+    except google.auth.exceptions.RefreshError as e:
+        pytest.fail(f"Google Cloud login expired ({e}): {LOGIN_FIX}")
+    except GoogleAPIError as err:
+        pytest.fail(f"{case.view}:{case.measure}:{case.variant} failed to plan: {err}")
 
 
 def test_compile_sql_reaches_rows():
@@ -194,3 +293,25 @@ def test_group_dims_resolve_to_view_members():
     for c in build_cases(2025):
         for d in c.query["dimensions"]:
             assert d in names, d
+
+
+def test_rewrite_only_existing_tables():
+    sql = "FROM kipptaf_marts.dim_a AS a JOIN kipptaf_marts.dim_b AS b"
+    out = rewrite_marts(sql, "zz_x_kipptaf_marts", {"dim_a"})
+    assert out == "FROM zz_x_kipptaf_marts.dim_a AS a JOIN kipptaf_marts.dim_b AS b"
+
+
+def test_rewrite_default_is_noop():
+    sql = "FROM kipptaf_marts.dim_a"
+    assert rewrite_marts(sql, "kipptaf_marts", set()) == sql
+
+
+def test_bigquery_client_fails_clearly(monkeypatch):
+    def boom(*a, **k):
+        raise google.auth.exceptions.DefaultCredentialsError("no adc")
+
+    monkeypatch.setattr(google.auth, "default", boom)
+    with pytest.raises(
+        pytest.fail.Exception, match="gcloud auth application-default login"
+    ):
+        make_bq_client()
