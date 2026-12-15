@@ -11,7 +11,7 @@ models:
       changes and rollout-PD amendments (exit and re-enter) all stay; the source
       models settle 2 assignments stored on the same day. Bucket 4 is never
       stored. rn_assignment_year_desc = 1 is the student's latest assignment for
-      the year, and dim_student_bucket_status turns these rows into enrollment
+      the year, and int_students__bucket_status turns these rows into enrollment
       spans. _dbt_source_project is part of the grain because student numbers
       repeat across regions.
     config:
@@ -146,7 +146,7 @@ unit_tests:
               date '2024-09-10',
               date '2025-06-04',
               0
-      - input: ref("int_extracts__student_enrollments")
+      - input: ref("int_students__student_enrollments")
         rows:
           - student_number: 5001
             academic_year: 2026

@@ -1,0 +1,132 @@
+cubes:
+  - name: student_assessment_comparisons
+    public: false
+    sql_table: kipptaf_marts.fct_assessment_comparisons
+
+    # Published results for the populations STAT compares KTAF against. Its
+    # small subgroup cells are public aggregates, not KTAF records, so FERPA's
+    # small-cell concern does not apply. It reaches the assessment and the region
+    # directly by key; neither of those cubes joins further.
+    joins:
+      - name: student_assessments
+        sql: "{student_assessments.assessment_key} = {CUBE}.assessment_key"
+        relationship: many_to_one
+
+      - name: regions
+        sql: "{regions.region_key} = {CUBE}.region_key"
+        relationship: many_to_one
+
+    dimensions:
+      - name: assessment_comparison_key
+        description: >-
+          Surrogate key of the academic year, assessment type, test code, school
+          level, business unit code, comparison entity, demographic group, and
+          subgroup. Primary key.
+        sql: assessment_comparison_key
+        type: string
+        primary_key: true
+        meta:
+          contains_pii: false
+
+      - name: academic_year
+        description: Academic year the published result applies to.
+        sql: academic_year
+        type: number
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: school_level
+        description: >-
+          School level the result applies to (ES, MS, HS). ALG01 has separate MS
+          and HS rows for the Total group; its other groups combine both.
+        sql: school_level
+        type: string
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: comparison_entity
+        description: >-
+          Population the result describes (City, State, Neighborhood Schools).
+        sql: comparison_entity
+        type: string
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: comparison_demographic_group
+        description: >-
+          Demographic group of the subgroup (for example Total, Aggregate
+          Ethnicity, Gender).
+        sql: comparison_demographic_group
+        type: string
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: comparison_demographic_subgroup
+        description: Demographic subgroup the result describes.
+        sql: comparison_demographic_subgroup
+        type: string
+        public: true
+        meta:
+          contains_pii: false
+
+      - name: percent_proficient
+        description: >-
+          Published share of tested students scoring proficient or above. The
+          only figure on rows with no counts, so a rate weighted from the counts
+          leaves those rows out.
+        sql: percent_proficient
+        type: number
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            1 published value per row: read it with every other dimension of the
+            row in the query (comparison_entity, the group and subgroup,
+            school_level, module_code, academic_year and region_name), never
+            summed or averaged across rows.
+
+    measures:
+      - name: sum_students_tested
+        description: Students tested. Null when the source published no count.
+        sql: total_students
+        type: sum
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            State rows repeat once per region, so never add them across regions;
+            groups overlap, so never add across subgroups.
+
+      - name: sum_students_proficient
+        description: >-
+          Proficient students, derived as percent proficient times students
+          tested, rounded. Null when the source published no count.
+        sql: total_proficient_students
+        type: sum
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            State rows repeat once per region, so never add them across regions;
+            groups overlap, so never add across subgroups.
+
+      - name: pct_proficient_weighted
+        description: >-
+          Proficient students over students tested, summed over the rows that
+          publish both counts. Rows with only a published percent are left out;
+          within a single row, read percent_proficient for the published figure.
+        sql: >-
+          1.0 * {sum_students_proficient} / NULLIF({sum_students_tested}, 0)
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Group by comparison_entity, the group and subgroup, school_level and
+            region_name: a State row repeats once per region, and subgroups
+            overlap, so a share across either is not a real population.
