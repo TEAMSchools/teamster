@@ -6,7 +6,10 @@ models:
       enrollment targets lookup sheet covers comes from that sheet, with its
       self-contained split. Every other year comes from the finance targets
       sheet, which has no self-contained split, so those rows are not
-      self-contained.
+      self-contained. Coverage is by whole year: once the lookup sheet has any
+      row for a year, including a row this model drops, the finance sheet adds
+      nothing for that year, so a school or grade the lookup leaves out has no
+      target.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
