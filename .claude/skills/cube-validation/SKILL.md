@@ -287,6 +287,12 @@ Explain causes with the analyst, in short turns, not alone:
 1. Then propose one hypothesis per cluster: its lead, the model predicate it
    names, and the one aggregate query that tests it. Run it once the analyst
    agrees. Test each predicate of a `where` alone: one label can hide 2 causes.
+1. Read the warehouse as of the run's moment in every split and hypothesis
+   query, not as it is today: a build since the moment adds and changes rows,
+   and those read as causes. Run the test as a draft explanation through
+   `explain`, which pins every table and view it reads. BigQuery cannot pin a
+   view itself, and a table rebuilt since can refuse the moment. A query you run
+   directly against today's tables is a lead only, and reported as one.
 1. After 2 failed hypotheses on one cluster, or about $0.50 spent, stop and ask
    the analyst for context.
 1. Write the explanation. Read `explain.py`'s module docstring (the contract an
