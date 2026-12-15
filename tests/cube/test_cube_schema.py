@@ -644,6 +644,24 @@ TWINS[("student_assessment_comparisons", "sum_students_proficient")] = (
     "total_proficient_students",
 )
 
+_BUCKETS_MART = "dim_student_enrollment_buckets"
+
+TWINS.update(
+    {
+        (cube, c): (_BUCKETS_MART, c)
+        for cube in [
+            "student_enrollment_ela_buckets",
+            "student_enrollment_math_buckets",
+        ]
+        for c in [
+            "student_enrollment_bucket_key",
+            "student_enrollment_key",
+            "subject",
+            "bucket",
+        ]
+    }
+)
+
 _SCORES_FACT = "fct_assessment_scores_enrollment_scoped"
 
 TWINS.update(

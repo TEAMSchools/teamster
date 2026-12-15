@@ -165,17 +165,16 @@ cubes:
       # vocabulary, so a CASE list here would drift.
       - name: bucket_subject
         description: >-
-          Which of a student's buckets applies to scores on this assessment —
-          the student's bucket for this subject comes from
-          `dim_student_enrollment_buckets`, matched on `bucket_subject`, and
-          null means no bucket applies (science, social studies, AP exam scores,
-          combined and composite college scores, and internal subjects with no
-          course subject crosswalk row). Internal assessments take it from the
-          course subject crosswalk's discipline for their subject; state tests
-          from their ELA or Math discipline; i-Ready from its subject; STAR is
-          Math or else Reading; DIBELS is Reading; Official college scores from
-          their credit category (ENG or MATH); Practice college scores from
-          their subject (EBRW, English and Reading, or Math).
+          Which of a student's buckets applies to scores on this assessment,
+          Reading or Math. Null means no bucket applies (science, social
+          studies, AP exam scores, combined and composite college scores, and
+          internal subjects with no course subject crosswalk row). Internal
+          assessments take it from the course subject crosswalk's discipline for
+          their subject; state tests from their ELA or Math discipline; i-Ready
+          from its subject; STAR is Math or else Reading; DIBELS is Reading;
+          Official college scores from their credit category (ENG or MATH);
+          Practice college scores from their subject (EBRW, English and Reading,
+          or Math).
         sql: bucket_subject
         type: string
         public: true
@@ -183,7 +182,8 @@ cubes:
           contains_pii: false
           ai_context: >-
             Filter bucket_subject to split bucket counts or mastery by ELA and
-            math.
+            math. To read a student's bucket, use
+            student_assessment_scores_view.bucket.
 
       - name: is_internal_assessment
         description: >-
