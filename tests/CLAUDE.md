@@ -66,8 +66,9 @@
   inside or outside pytest. The codespace default ADC (`codespaces@`) reaches
   BigQuery only through the VPC-SC perimeter. A test or script that calls GCS
   directly (asset `materialize()` through the IO manager, Avro re-encode) needs
-  the person's own ADC login: _Direct Cloud Storage access_ in
-  `docs/guides/codespaces.md`. A
+  the person's own ADC: prefix that one command with
+  `CLOUDSDK_CONFIG="${HOME}/.config/gcloud-me"` (setup in _Direct Cloud Storage
+  access_, `docs/guides/codespaces.md`). A
   `Request is prohibited by organization's policy` error there is the perimeter,
   not missing IAM.
 - **Mixed live + mocked test files**:

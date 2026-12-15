@@ -182,22 +182,28 @@ as an asset test that materializes through the GCS IO manager or
 staff rule allows. BigQuery reads of GCS-backed external tables do not need
 this.
 
-To switch ADC to your own account, run:
+Keep your own ADC in a second gcloud config folder, so the default folder stays
+on `codespaces@`. gcloud and the Google client libraries both read the folder
+from `CLOUDSDK_CONFIG`. Sign in once:
 
 ```bash
-DISPLAY=:0 gcloud auth application-default login \
-  --billing-project=teamster-332318
+CLOUDSDK_CONFIG="${HOME}/.config/gcloud-me" DISPLAY=:0 \
+  gcloud auth application-default login --billing-project=teamster-332318
 ```
 
 `DISPLAY=:0` makes gcloud open the sign-in page on your laptop through VS Code
 instead of asking for a second machine. The login takes the default
-`cloud-platform` scope, which covers Cloud Storage and BigQuery but not Drive,
-so queries on Google Sheets-backed tables fail until you switch back.
+`cloud-platform` scope, which covers Cloud Storage and BigQuery but not Drive.
 
-While your own ADC is active, everything in the codespace that uses ADC runs
-with your full access: local dbt, the GCP MCP servers, and Claude sessions.
-Re-run the **GCloud: Application Default Login** task when you finish the Cloud
-Storage work to switch back to `codespaces@`.
+Then set the same variable on each command that needs your identity:
+
+```bash
+CLOUDSDK_CONFIG="${HOME}/.config/gcloud-me" \
+  uv run scripts/reencode_avro_partitions.py --asset-key <key> --schema <spec>
+```
+
+Commands without it, including local dbt, the GCP MCP servers, and Claude
+sessions, keep using `codespaces@`.
 
 ??? note "GCloud quirks"
 
