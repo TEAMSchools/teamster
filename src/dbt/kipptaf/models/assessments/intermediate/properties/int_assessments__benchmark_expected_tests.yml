@@ -22,12 +22,15 @@ models:
       materialized: table
       meta:
         dagster:
-          # A nightly build ahead of the Literacy Dashboard's refresh, whose
-          # schedule lives in models/exposures/tableau.yml. Not ahead of
-          # int_students__course_enrollments' own tick either, or is_scheduled
-          # lags the dashboard by a build.
+          # A nightly build after Amplify's daily Benchmark file loads and before
+          # the Literacy Dashboard's refresh, whose schedule lives in
+          # models/exposures/tableau.yml. Nothing holds the build for the load,
+          # so a tick that beats it leaves the dashboard a day behind. Keep the
+          # tick on int_assessments__dibels_pm_expected's, which explains how to
+          # move it. Not ahead of int_students__course_enrollments' own tick
+          # either, or is_scheduled lags the dashboard by a build.
           automation_condition:
-            cron_schedule: 0 4 * * *
+            cron_schedule: 45 4 * * *
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

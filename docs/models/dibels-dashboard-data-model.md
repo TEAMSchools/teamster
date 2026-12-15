@@ -750,8 +750,9 @@ Because the pick needs the SIS grade,
 The dashboard's PM rows, both methods, read
 `int_assessments__dibels_pm_expected`. It holds one row per student, academic
 year, PM season, round, expected measure standard and method (`model_type`),
-whether or not the measure was sat. It is a table, built nightly ahead of the
-dashboard's refresh.
+whether or not the measure was sat. It is a table, built nightly after Amplify's
+daily file loads and ahead of the dashboard's refresh. A file that loads after
+the build reaches the dashboard a day late.
 
 It holds the enrollment filter, each method's expectations and gate, the stint
 pick, the score, the verdicts, the round columns and the roster join. The
