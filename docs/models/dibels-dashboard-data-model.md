@@ -720,7 +720,9 @@ It holds the enrollment filter, the gate join, the stint pick, the score and the
 roster join. The dashboard adds student attributes from the enrollment spine,
 the BM Goals sheet's columns, and the resolved section's teacher. The
 expectation bridges and `fct_assessment_scores_enrollment_scoped` read the same
-model, not an `rpt_`.
+model, not an `rpt_`. It is a table, built nightly after Amplify's daily file
+loads and ahead of the dashboard's refresh, on the same tick as the PM
+intermediate below.
 
 A student holds one Benchmark sitting per window. When mCLASS holds sittings at
 two grades in one window, `int_assessments__dibels_benchmark_student_summary`
