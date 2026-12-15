@@ -652,7 +652,7 @@ comparisons:
     rebuild_check:
       fingerprint: baf58ab277f242093756f878fed5fbecb8a1dc8debd0864017dae56e9ed3c351
       cells: 60
-      matched_at: "2026-12-15T18:04:47.391733+00:00"
+      matched_at: "2026-12-15T19:58:17.854580+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
       sheet_query_fingerprint: 3f477b38f49f9e720694bb9547c6a297c34bbcef8befa8cf850fe80db0d4829a
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
@@ -675,7 +675,6 @@ comparisons:
       missing_filters:
         - Enroll Status
         - GT
-        - HOS
         - Has IEP
         - MTSS Enrollment
         - Model Type
@@ -685,12 +684,11 @@ comparisons:
       filter_notes:
         Admin Window: copy of Expected Test (copy)
       missing_columns:
-        GT: gifted_and_talented
-        HOS: hos
-        Enroll Status: enroll_status
         Model Type: model_type
-        MTSS Enrollment: mtss_enrollment
         Has IEP: iep_status
+        Enroll Status: enroll_status
+        GT: gifted_and_talented
+        MTSS Enrollment: mtss_enrollment
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: School Overview BM - Participation for School
     sheet_field: "% Participation"
@@ -708,6 +706,7 @@ comparisons:
       Expected Test (copy):
         { dashboard: expected_test, cube: administration_period }
       School Name: { dashboard: school, cube: abbreviation }
+      HOS: { dashboard: hos, cube: staff_head_of_school_full_name }
     defaults:
       Academic Year: 2026
       Expected Test (copy): [BOY, MOY, EOY]
@@ -819,20 +818,15 @@ decisions:
     call: deliberate
     reason:
       Keeps every member on these sheets. Cube's is_gifted codes it true or
-      false where the dashboard uses Y or N, so it is not mapped.
-  - id: lit-8
-    missing_filter: HOS
-    call: deliberate
-    reason:
-      Keeps every member on School Overview - Participation for School. It
-      filters by head of school, which this comparison does not need, so it is
-      not mapped.
+      false where the dashboard uses Y or N, so it is not mapped until the
+      validator translates values (#6818).
   - id: lit-9
     missing_filter: Has IEP
     call: deliberate
     reason:
       Keeps every member on these sheets. Cube's is_iep codes it true or false
-      where the dashboard uses Has IEP or No IEP, so it is not mapped.
+      where the dashboard uses Has IEP or No IEP, so it is not mapped until the
+      validator translates values (#6818).
   - id: lit-10
     missing_filter: "LP - Column #1"
     call: deliberate

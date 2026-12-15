@@ -1,0 +1,61 @@
+{
+  "key": "lit_dashboard__scores",
+  "view": "student_assessment_scores_view",
+  "asana_dashboard": "1213823922716082",
+  "moment": "2026-12-15T053448Z",
+  "stale": false,
+  "members": {
+    "student_assessment_scores_view.pct_students_by_growth_since_first_period": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": [
+        "pct_students_by_growth_since_first_period__growth_by_school"
+      ],
+      "why": "pct_students_by_growth_since_first_period__growth_by_school: decided fix_cube, row group not decided, cells the formula check left to coverage, formula difference not decided"
+    },
+    "student_assessment_scores_view.proficiency_level_growth_since_first_period": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": [
+        "pct_students_by_growth_since_first_period__growth_by_school"
+      ],
+      "why": "pct_students_by_growth_since_first_period__growth_by_school: decided fix_cube, row group not decided, cells the formula check left to coverage, formula difference not decided"
+    }
+  },
+  "sheets": {
+    "checked": "2026-12-15T15:37:24Z",
+    "not_covered": [
+      "LP - Average Scores",
+      "LP - Board Report",
+      "LP - Board Report (Totals)",
+      "LP - Composite Cohort Over Time",
+      "LP - Composite Over Time",
+      "Percent Mastery Aggregate",
+      "Region Overview BM - Composite Performance by School",
+      "Region Overview BM - Demographics",
+      "Region Overview PM - Goals SL Report",
+      "Region Overview PM - Met Goal",
+      "Region Overview PM - Met Growth",
+      "Region Overview PM - Student Count",
+      "Region Overview PM - Student Roster",
+      "Region Overview PM Aim - Bars",
+      "Region Overview PM Aim - Repeat Misses",
+      "Region Overview PM Aim - Trend",
+      "Region Overview PM Growth - Student Roster",
+      "School Overview BM - Composite Performance Growth by Teacher",
+      "School Overview BM - Measure Level by GL Overall",
+      "School Overview BM - Performance",
+      "School Overview BM - School-Grade Measure Level Roster",
+      "School Overview PM Aim - BAN 1",
+      "School Overview PM Aim - BAN 2",
+      "School Overview PM Aim - BAN 3",
+      "School Overview PM Aim - BAN 4",
+      "School Overview PM Aim - BAN 5",
+      "School Overview PM Aim - BAN 7",
+      "School Overview PM Aim - Bars",
+      "School Overview PM Aim - Roster",
+      "Student Mastery Quiz",
+      "Student Mastery by Term"
+    ]
+  }
+}
