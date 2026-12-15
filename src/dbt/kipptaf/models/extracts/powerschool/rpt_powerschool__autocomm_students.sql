@@ -110,8 +110,8 @@ select
     end as s_stu_x__fafsa,
 
     case
-        -- Newark is the only region with an EdPlan 504 report
-        when se._dbt_source_project != 'kippnewark'
+        -- PID_504_TF is an NJ state field; Miami has no EdPlan 504 report
+        when se._dbt_source_project = 'kippmiami'
         then null
         when er._dbt_source_project is null
         then if(se.is_504, 1, 0)
