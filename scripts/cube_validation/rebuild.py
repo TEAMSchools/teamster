@@ -136,6 +136,31 @@ def _sheet_columns(twb_xml: str, sheet: str) -> list[ET.Element]:
     ]
 
 
+def _format_targets(twb_xml: str, sheet: str) -> list[str]:
+    """The sheet's columns whose number formats the rebuild copy drops.
+
+    Its measures, then each dimension the sheet aggregates (a distinct count of
+    a student number): that format rule sits on the aggregate's column
+    instance, so a % of Total over the count would export rounded.
+    """
+    columns = _sheet_columns(twb_xml, sheet)
+    measures = [c.get("name") or "" for c in columns if c.get("role") == "measure"]
+    # trunk-ignore(bandit/B314): workbook XML comes from the org's own Tableau server over authenticated REST; ElementTree resolves no external entities
+    ws = tableau.worksheet(ET.fromstring(twb_xml), sheet)
+    counted = {
+        inst.get("column") or ""
+        for inst in (ws.iter("column-instance") if ws is not None else [])
+        if inst.get("type") == "quantitative"
+        and inst.get("derivation") not in (None, "None")
+    }
+    dims = [
+        c.get("name") or ""
+        for c in columns
+        if c.get("role") != "measure" and c.get("name") in counted
+    ]
+    return measures + dims
+
+
 def _dim_names(comparison: Comparison, dim: str, columns: list[ET.Element]) -> set[str]:
     """The names a dim may go by on the sheet: its dashboard name, a `filters`
     caption mapped to it, and the caption of its sheet column."""
@@ -527,7 +552,7 @@ def _capture(
     ):
         raise Refusal(f"comparison {comparison.id!r}: {why}")
     columns = _sheet_columns(shaped, sheet)
-    measures = [c.get("name") or "" for c in columns if c.get("role") == "measure"]
+    measures = _format_targets(shaped, sheet)
     if not measures:
         raise Refusal(f"sheet {sheet!r} lists no measure")
     exportable, browser = tableau.split_cuts(comparison_cuts(comparison), twb)
