@@ -2,7 +2,6 @@ from dagster import ConfigurableResource, InitResourceContext
 from google import auth
 from googleapiclient import discovery
 from pydantic import PrivateAttr
-from tenacity import retry, stop_after_attempt, wait_exponential_jitter
 
 
 class GoogleFormsResource(ConfigurableResource):
@@ -32,10 +31,11 @@ class GoogleFormsResource(ConfigurableResource):
         # trunk-ignore(pyright/reportAttributeAccessIssue)
         return self._resource.get(formId=form_id).execute()
 
-    @retry(stop=stop_after_attempt(3), wait=wait_exponential_jitter())
     def _execute_list_responses(self, **kwargs) -> dict:
+        # googleapiclient retries only 5xx, 429, rate-limit 403s, and connection
+        # errors, so a 404 for a deleted form raises at once
         # trunk-ignore(pyright/reportAttributeAccessIssue)
-        return self._resource.responses().list(**kwargs).execute()
+        return self._resource.responses().list(**kwargs).execute(num_retries=2)
 
     def list_responses(self, form_id: str, **kwargs):
         page_token = None
