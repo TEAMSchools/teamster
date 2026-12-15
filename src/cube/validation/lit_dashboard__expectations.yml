@@ -34,6 +34,7 @@ shared:
       Region: { dashboard: region, cube: region_name }
       Academic Year: { dashboard: academic_year, cube: academic_year }
       "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "School  ": { dashboard: school, cube: abbreviation }
       Expected Test (copy): { dashboard: expected_test, cube: pm_season }
       Granularity Options:
         { dashboard: expected_measure_standard, cube: response_type_code }
@@ -150,7 +151,7 @@ comparisons:
     rebuild_check:
       fingerprint: f8aaa45a73d51d50964f3c9c6ca4d27a4f3befce9140a14325444caf1d2b41b4
       cells: 1
-      matched_at: "2026-12-15T15:46:44.675276+00:00"
+      matched_at: "2026-12-15T18:01:37.581177+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
       sheet_query_fingerprint: ae12fcfcd27ad12f84a23cdff20932c7ab5fb72d043c1d5fea38f381f3a5a863
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
@@ -169,20 +170,19 @@ comparisons:
         - MTSS Enrollment
         - Model Type
         - SIPPS
-        - "School  "
       restricting_filters:
         - Enroll Status
         - Expected Round Selection
         - Model Type
       filter_notes: {}
       missing_columns:
-        Advisory: advisory
-        Model Type: model_type
         GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
         Has IEP: iep_status
         Expected Round Selection: expected_round_selection
-        MTSS Enrollment: mtss_enrollment
-        Enroll Status: enroll_status
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: Region Overview PM Aim - BAN 2
     sheet_field: BAN 2 - Rate
@@ -197,6 +197,7 @@ comparisons:
       Region: { dashboard: region, cube: region_name }
       Academic Year: { dashboard: academic_year, cube: academic_year }
       "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "School  ": { dashboard: school, cube: abbreviation }
       Expected Test (copy): { dashboard: expected_test, cube: pm_season }
       # The standard picker: at Measure Standard granularity it filters the
       # expected measure standard.
@@ -260,7 +261,7 @@ comparisons:
     rebuild_check:
       fingerprint: 5b19f2a9accb73e2d80d5c025f9c7b76883f0efca69028ea75203788d6b669b3
       cells: 1
-      matched_at: "2026-12-15T15:47:14.431928+00:00"
+      matched_at: "2026-12-15T18:02:10.294414+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
       sheet_query_fingerprint: 26c910375c3eaf2a045b472e5ded2a44669a3b6db79153a352c1f24a919c79fb
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
@@ -279,20 +280,19 @@ comparisons:
         - MTSS Enrollment
         - Model Type
         - SIPPS
-        - "School  "
       restricting_filters:
         - Enroll Status
         - Expected Round Selection
         - Model Type
       filter_notes: {}
       missing_columns:
-        Advisory: advisory
-        Model Type: model_type
         GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
         Has IEP: iep_status
         Expected Round Selection: expected_round_selection
-        MTSS Enrollment: mtss_enrollment
-        Enroll Status: enroll_status
   - id: pct_aimline_two_rounds_below__ban3_region
     <<: *pm_ban
     measure: pct_aimline_two_rounds_below
@@ -329,7 +329,7 @@ comparisons:
     rebuild_check:
       fingerprint: 331264fa16006c3938a310d3b1f27a998d2c7211d01459547647242d18bd1ee8
       cells: 1
-      matched_at: "2026-12-15T15:47:44.234212+00:00"
+      matched_at: "2026-12-15T18:02:41.013030+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
       sheet_query_fingerprint: 19eb926f7f425122372c04cf3405231719927b825a10a990db397aa56c555170
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
@@ -348,20 +348,19 @@ comparisons:
         - MTSS Enrollment
         - Model Type
         - SIPPS
-        - "School  "
       restricting_filters:
         - Enroll Status
         - Expected Round Selection
         - Model Type
       filter_notes: {}
       missing_columns:
-        Advisory: advisory
-        Model Type: model_type
         GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
         Has IEP: iep_status
         Expected Round Selection: expected_round_selection
-        MTSS Enrollment: mtss_enrollment
-        Enroll Status: enroll_status
   - id: pct_aimline_meeting_not_yet_benchmark__ban4_region
     <<: *pm_ban
     measure: pct_aimline_meeting_not_yet_benchmark
@@ -382,7 +381,7 @@ comparisons:
     rebuild_check:
       fingerprint: 981986847266297bdcd2c45db5d7fe0fbf6772976a840de9f46650e151990973
       cells: 1
-      matched_at: "2026-12-15T15:48:13.515713+00:00"
+      matched_at: "2026-12-15T18:03:13.334882+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
       sheet_query_fingerprint: 093a758b2ecb2957e355900af9708dc74f95d5eed594621b16b52acc759305e8
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
@@ -401,20 +400,19 @@ comparisons:
         - MTSS Enrollment
         - Model Type
         - SIPPS
-        - "School  "
       restricting_filters:
         - Enroll Status
         - Expected Round Selection
         - Model Type
       filter_notes: {}
       missing_columns:
-        Advisory: advisory
-        Model Type: model_type
         GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
         Has IEP: iep_status
         Expected Round Selection: expected_round_selection
-        MTSS Enrollment: mtss_enrollment
-        Enroll Status: enroll_status
   - id: pct_aimline_round_incomplete__ban5_region
     <<: *pm_ban
     measure: pct_aimline_round_incomplete
@@ -438,6 +436,7 @@ comparisons:
       Region: { dashboard: region, cube: region_name }
       Academic Year: { dashboard: academic_year, cube: academic_year }
       "Grade Level ": { dashboard: grade_level, cube: grade_level }
+      "School  ": { dashboard: school, cube: abbreviation }
       Expected Test (copy): { dashboard: expected_test, cube: pm_season }
     dashboard_filters:
       - { dashboard: model_type, values: [Aimline] }
@@ -476,7 +475,7 @@ comparisons:
     rebuild_check:
       fingerprint: 38f4a6fa41f9cf4537a1204ff8fcd8d730685941f7a8b5bed7663b3e0bd65694
       cells: 1
-      matched_at: "2026-12-15T15:48:43.347292+00:00"
+      matched_at: "2026-12-15T18:03:45.113530+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
       sheet_query_fingerprint: ccc7d15b8722d9b67c13bd490730079ee01c623bee6e731d94882024914bfd9c
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
@@ -496,7 +495,6 @@ comparisons:
         - MTSS Enrollment
         - Model Type
         - SIPPS
-        - "School  "
       restricting_filters:
         - Enroll Status
         - Expected Round Selection
@@ -504,13 +502,13 @@ comparisons:
         - Model Type
       filter_notes: {}
       missing_columns:
-        Advisory: advisory
-        Model Type: model_type
         GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
         Has IEP: iep_status
         Expected Round Selection: expected_round_selection
-        MTSS Enrollment: mtss_enrollment
-        Enroll Status: enroll_status
   - id: pct_aimline_not_tested__ban7_region
     <<: *pm_ban
     measure: pct_aimline_not_tested
@@ -529,7 +527,7 @@ comparisons:
     rebuild_check:
       fingerprint: e31ad9b290dba078c5b0a5e6724d92c1fe839cafea02eda6d1f54ca98425498a
       cells: 1
-      matched_at: "2026-12-15T15:49:12.297297+00:00"
+      matched_at: "2026-12-15T18:04:16.317054+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
       sheet_query_fingerprint: e76e2845cda715356b71bc65a56811d61562d6a294bac53b9f0f4baae5e55e4e
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
@@ -548,20 +546,19 @@ comparisons:
         - MTSS Enrollment
         - Model Type
         - SIPPS
-        - "School  "
       restricting_filters:
         - Enroll Status
         - Expected Round Selection
         - Model Type
       filter_notes: {}
       missing_columns:
-        Advisory: advisory
-        Model Type: model_type
         GT: gifted_and_talented
+        Advisory: advisory
+        Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
         Has IEP: iep_status
         Expected Round Selection: expected_round_selection
-        MTSS Enrollment: mtss_enrollment
-        Enroll Status: enroll_status
   # Participation by school, at the published default (School / Grade Level).
   - id: pct_tested__lp_school
     measure: pct_tested
@@ -655,7 +652,7 @@ comparisons:
     rebuild_check:
       fingerprint: baf58ab277f242093756f878fed5fbecb8a1dc8debd0864017dae56e9ed3c351
       cells: 60
-      matched_at: "2026-12-15T15:50:08.335629+00:00"
+      matched_at: "2026-12-15T18:04:47.391733+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
       sheet_query_fingerprint: 3f477b38f49f9e720694bb9547c6a297c34bbcef8befa8cf850fe80db0d4829a
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
@@ -678,7 +675,6 @@ comparisons:
       missing_filters:
         - Enroll Status
         - GT
-        - "Grade Level "
         - HOS
         - Has IEP
         - MTSS Enrollment
@@ -689,12 +685,12 @@ comparisons:
       filter_notes:
         Admin Window: copy of Expected Test (copy)
       missing_columns:
-        Model Type: model_type
         GT: gifted_and_talented
         HOS: hos
-        Has IEP: iep_status
-        MTSS Enrollment: mtss_enrollment
         Enroll Status: enroll_status
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Has IEP: iep_status
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: School Overview BM - Participation for School
     sheet_field: "% Participation"
@@ -707,7 +703,7 @@ comparisons:
       "504": { dashboard: is_504, cube: is_504 }
       NJ Student Tier: { dashboard: nj_student_tier, cube: ela_bucket }
       LEP: { dashboard: lep_status, cube: is_ell }
-      Grade Level: { dashboard: grade_level, cube: grade_level }
+      "Grade Level ": { dashboard: grade_level, cube: grade_level }
       Academic Year: { dashboard: academic_year, cube: academic_year }
       Expected Test (copy):
         { dashboard: expected_test, cube: administration_period }
