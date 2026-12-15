@@ -885,3 +885,124 @@ decisions:
     reason:
       "Aimline or BM: the dashboard side filters it, and Cube's aimline and
       tested measures count that method only."
+  - id: lit-19
+    comparison: pct_tested__lp_region
+    cause:
+      side: cube
+      label:
+        the student record Cube reaches through the expectation's section
+        enrollment is not Currently Enrolled (enrollment_status), so the
+        comparison's Cube scope drops it; the dashboard reads the student's
+        current enroll_status
+    call: deliberate
+    reason:
+      Cube scopes these sheets to students whose record reads Currently
+      Enrolled, and reaches that record through the section enrollment behind
+      the expectation; the dashboard uses the student's current status. Students
+      whose earlier school record no longer reads Currently Enrolled drop out of
+      Cube. <10 students.
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+  - id: lit-20
+    comparison: pct_tested__lp_school
+    cause:
+      side: cube
+      label:
+        the student record Cube reaches through the expectation's section
+        enrollment is not Currently Enrolled (enrollment_status), so the
+        comparison's Cube scope drops it; the dashboard reads the student's
+        current enroll_status
+    call: deliberate
+    reason:
+      Cube scopes these sheets to students whose record reads Currently
+      Enrolled, and reaches that record through the section enrollment behind
+      the expectation; the dashboard uses the student's current status. Students
+      whose earlier school record no longer reads Currently Enrolled drop out of
+      Cube. <10 students.
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+  - id: lit-21
+    comparison: pct_aimline_two_rounds_below__ban3_region
+    cause:
+      side: dashboard
+      label:
+        a student with no score for the measure standard this round (not yet
+        tested) has a blank two-rounds-below flag on the dashboard
+        (missed_aimline_consecutive comes from a left join to the student's
+        scores), while Cube reads false (is_two_rounds_below_progress_goal
+        counts no score rows below the goal line)
+    call: deliberate
+    reason:
+      A student not yet tested this round has a blank flag on the dashboard and
+      false in Cube; neither side counts them as 2 rounds below, so the rate
+      matches.
+    fingerprints:
+      explanation: 89675588f445b9c42666ea95f56b3cd022f3de66bc14031ef6640c0a9bd05769
+  - id: lit-22
+    comparison: pct_aimline_round_incomplete__ban5_region
+    cause:
+      side: dashboard
+      label:
+        Cube's expectations hold several rows per student and round
+        (bridge_assessment_expectations_enrollment_scoped is 1 row per section
+        enrollment, administration and measure standard, the round row carrying
+        no standard), and Cube's rows list them all; the dashboard sheet keeps 1
+        row, the Reading Accuracy (ORF-Accu) standard
+    call: deliberate
+    reason:
+      Cube's expectations hold a row per section enrollment and measure
+      standard, plus a round row; the sheet keeps the Reading Accuracy row.
+      Cube's measure counts distinct students, so the extra rows do not change
+      the rate.
+    fingerprints:
+      explanation: 4d3e88489cfb41897d313e32d0316aaa5b16ed3aad4f91a1e40da601b2050296
+  - id: lit-23
+    comparison: pct_tested__lp_school
+    cause:
+      side: cube
+      label:
+        the student's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the row
+    call: fix_dashboard
+    reason:
+      "Same rule the DDI Suite validation took (ddi-117): drop a row whose
+      section enrollment is linked to no school enrollment. Cube already drops
+      it; the Literacy Dashboard should too. <10 rows."
+    task: https://app.asana.com/0/0/1221179394581546
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+  - id: lit-24
+    comparison: pct_tested__school_overview
+    cause:
+      side: cube
+      label:
+        Cube keeps an expectation only when it resolves to a section enrollment
+        (inner join to int_assessments__resolved_section_enrollments); the
+        dashboard keeps every expected student
+    call: deliberate
+    reason:
+      Cube's expectations need an ELA section enrollment, so a student with none
+      is not expected in Cube. Those students are the no-ELA-section data
+      quality flag on the student-scoped bridge, which stays out of Cube by
+      design. 98 rows.
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+  - id: lit-25
+    comparison: pct_tested__school_overview
+    cause:
+      side: cube
+      label:
+        the student's section enrollment attaches to no school enrollment stint
+        (its student_enrollment_key is null or matches no
+        dim_student_enrollments row), so Cube reaches no student or school and
+        its school access filter drops the row
+    call: fix_dashboard
+    reason:
+      "Same rule the DDI Suite validation took (ddi-117): drop a row whose
+      section enrollment is linked to no school enrollment. Cube already drops
+      it; the Literacy Dashboard should too. <10 rows."
+    task: https://app.asana.com/0/0/1221179394581546
+    fingerprints:
+      explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
