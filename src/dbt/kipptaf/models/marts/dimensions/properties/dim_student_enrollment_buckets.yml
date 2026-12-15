@@ -1,0 +1,101 @@
+models:
+  - name: dim_student_enrollment_buckets
+    description: >-
+      Reading and math bucket of each enrollment stint from 2025-26 on. One row
+      per stint and subject. The bucket is the stint's latest assignment in the
+      subject, and Bucket 4 when the stint has none. Graduate placeholder stints
+      have no rows. FK to dim_student_enrollments via student_enrollment_key.
+    columns:
+      - name: student_enrollment_bucket_key
+        data_type: string
+        description: >-
+          Surrogate key derived from student_number, _dbt_source_project,
+          academic_year, entrydate, and subject. Primary key for this dimension.
+        constraints:
+          - type: primary_key
+            warn_unsupported: false
+            warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - unique:
+              config:
+                severity: error
+
+      - name: student_enrollment_key
+        data_type: string
+        description: >-
+          Surrogate key derived from student_number, _dbt_source_project,
+          academic_year, and entrydate. FK to dim_student_enrollments.
+        config:
+          meta:
+            contains_pii: true
+            foreign_key:
+              to: ref('dim_student_enrollments')
+              to_columns: [student_enrollment_key]
+
+      - name: subject
+        data_type: string
+        description: Subject the bucket applies to, Reading or Math.
+        config:
+          meta:
+            contains_pii: false
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [Reading, Math]
+              config:
+                severity: error
+
+      - name: bucket
+        data_type: string
+        description: >-
+          The stint's bucket in the subject, Bucket 1 to Bucket 4. Bucket 4 when
+          the stint has no assignment in the subject.
+        config:
+          meta:
+            contains_pii: true
+        data_tests:
+          - not_null:
+              config:
+                severity: error
+          - accepted_values:
+              arguments:
+                values: [Bucket 1, Bucket 2, Bucket 3, Bucket 4]
+              config:
+                severity: error
+
+unit_tests:
+  - name: unit_dim_student_enrollment_buckets
+    description: >-
+      Gives each stint from 2025-26 on the bucket of its latest span per
+      subject, and Bucket 4 when it has none; drops stints before 2025-26 and
+      graduate placeholders.
+    model: dim_student_enrollment_buckets
+    given:
+      - input: ref("int_students__enrollment_status_union")
+        format: sql
+        rows: |
+          select 1 as student_number, 'kippnewark' as _dbt_source_project, 2025 as academic_year, date '2025-09-02' as entrydate, 5 as grade_level, 'bucket' as status_type, 'Reading' as `subject`, 'Bucket 2' as bucket, 1 as rn_status
+          union all
+          select 2, 'kippnewark', 2024, date '2024-09-03', 5, 'bucket', 'Reading', 'Bucket 1', 1
+          union all
+          select 3, 'kippnewark', 2026, cast(null as date), 99, 'bucket', 'Math', 'Bucket 1', 1
+          union all
+          select 4, 'kippnewark', 2026, date '2026-09-02', 6, 'bucket', 'Math', 'Bucket 1', 2
+          union all
+          select 4, 'kippnewark', 2026, date '2026-09-02', 6, 'bucket', 'Math', 'Bucket 3', 1
+    expect:
+      rows:
+        - subject: Reading
+          bucket: Bucket 2
+        - subject: Math
+          bucket: Bucket 4
+        - subject: Reading
+          bucket: Bucket 4
+        - subject: Math
+          bucket: Bucket 3
