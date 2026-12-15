@@ -1,5 +1,7 @@
 view: student_assessment_scores_view
 fact: kipptaf_marts.fct_assessment_scores_enrollment_scoped
+# No compared sheet or row grain holds a date; the key is required with rows.
+time_dimension: school_week_start_date
 
 # The Literacy Dashboard's task in "Data Marts + Semantic Layer"; asana_sync.py
 # tags its rows validated from this file's verdicts.
@@ -10,19 +12,89 @@ tasks:
   dashboard_fix: https://app.asana.com/0/0/1221179394581546
 
 comparisons:
-  # A placeholder until the composite growth members ship: the sheet counts
-  # students by growth category, and Cube's category is
-  # proficiency_level_growth_since_first_period. Its Missing Assessment
-  # category has no scores-side row, so expect it dashboard-only.
-  - id: count_students__growth_by_school
-    measure: count_students
-    confirmed: false
-    why_off:
-      reason: >-
-        Waits on the composite growth members; map the sheet once they are on
-        the view.
-      task: "#6691"
+  # BOY to MOY, the published default of the 2 window parameters.
+  - id: pct_students_by_growth_since_first_period__growth_by_school
+    measure: pct_students_by_growth_since_first_period
+    confirmed: true
+    rebuild_check: null
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: Region Overview BM - Composite Performance Growth by School
-    sheet_field: COUNTD(Schedule Student Number)
+    sheet_field: "% of Total CountD. Schedule Student Number"
     dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
+    decimals: 2
+    parameters:
+      Select Start Window Parameter: BOY
+      Select End Window Parameter: MOY
+    dims:
+      - { dashboard: region, cube: region_name }
+      - { dashboard: school, cube: abbreviation }
+      - {
+          dashboard: Calculation_1415537719276290071,
+          cube: proficiency_level_growth_since_first_period,
+        }
+    filters:
+      Academic Year: { dashboard: academic_year, cube: academic_year }
+    defaults:
+      Academic Year: 2026
+    cuts: []
+    dashboard_filters:
+      - { dashboard: model_type, values: [BM] }
+      - { dashboard: measure_standard, values: [Composite] }
+    # Cube's BOY to MOY change sits on the MOY composite row.
+    scope:
+      - { cube: assessment_type, values: [dibels] }
+      - { cube: response_type, values: [overall] }
+      - { cube: administration_period, values: [MOY] }
+    # Composite Measure Level Growth at End vs Start Category: the MOY minus
+    # BOY composite level, each a FIXED average per year and student.
+    dashboard_columns:
+      Calculation_1415537719276290071: >-
+        CASE WHEN (AVG(IF(period = 'MOY' AND measure_standard = 'Composite',
+        measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year,
+        schedule_student_number) - AVG(IF(period = 'BOY' AND measure_standard =
+        'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY
+        academic_year, schedule_student_number)) IS NULL THEN 'Missing
+        Assessment' WHEN (AVG(IF(period = 'MOY' AND measure_standard =
+        'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY
+        academic_year, schedule_student_number) - AVG(IF(period = 'BOY' AND
+        measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER
+        (PARTITION BY academic_year, schedule_student_number)) >= 2 THEN '2+
+        Level Growth' WHEN (AVG(IF(period = 'MOY' AND measure_standard =
+        'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY
+        academic_year, schedule_student_number) - AVG(IF(period = 'BOY' AND
+        measure_standard = 'Composite', measure_standard_level_int, NULL)) OVER
+        (PARTITION BY academic_year, schedule_student_number)) = 1 THEN '1 Level
+        Growth' WHEN (AVG(IF(period = 'MOY' AND measure_standard = 'Composite',
+        measure_standard_level_int, NULL)) OVER (PARTITION BY academic_year,
+        schedule_student_number) - AVG(IF(period = 'BOY' AND measure_standard =
+        'Composite', measure_standard_level_int, NULL)) OVER (PARTITION BY
+        academic_year, schedule_student_number)) = 0 THEN 'No Change' ELSE '1+
+        Negative Growth' END
+    # Tableau's percent of total on a distinct count divides by the distinct
+    # students in the school's row, not the sum of the marks.
+    sheet_query_sql: >-
+      WITH base AS (SELECT *, COUNT(DISTINCT schedule_student_number) OVER
+        (PARTITION BY region, school) AS n_cell FROM ({rows}) WHERE {where})
+      SELECT {dims}, COUNT(DISTINCT schedule_student_number) /
+        ANY_VALUE(n_cell) AS value
+      FROM base GROUP BY {dims}
+    rows:
+      grain:
+        - { dashboard: student_number, cube: lea_student_identifier }
+        - { dashboard: academic_year, cube: academic_year }
+      values:
+        - {
+            dashboard: Calculation_1415537719276290071,
+            cube: proficiency_level_growth_since_first_period,
+          }
+      dashboard_scope:
+        - { dashboard: model_type, values: [BM] }
+        - { dashboard: measure_standard, values: [Composite] }
+        - { dashboard: period, values: [MOY] }
+    definitions:
+      dashboard: >-
+        Students per growth group over every student in the school, Missing
+        Assessment (no BOY or no MOY composite) included.
+      cube: >-
+        Students per growth group over the students with both a BOY and a MOY
+        composite in the school.
