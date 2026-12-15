@@ -671,6 +671,8 @@ TWINS.update(
                 "is_next_benchmark_met",
                 "is_two_rounds_below_progress_goal",
                 "progress_goal_category",
+                "proficiency_level_change_since_first_period",
+                "proficiency_level_change_since_second_period",
             ]
         },
         ("student_assessment_administrations", "is_current_administration"): (
