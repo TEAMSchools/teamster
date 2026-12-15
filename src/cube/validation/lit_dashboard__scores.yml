@@ -19,7 +19,7 @@ comparisons:
     rebuild_check: null
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: Region Overview BM - Composite Performance Growth by School
-    sheet_field: "% of Total CountD. Schedule Student Number"
+    sheet_field: "% of Total Distinct count of Schedule Student Number"
     dashboard_view: kipptaf_tableau.rpt_tableau__dibels_dashboard
     decimals: 2
     parameters:

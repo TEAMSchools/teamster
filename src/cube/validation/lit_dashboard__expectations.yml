@@ -255,6 +255,50 @@ comparisons:
         Distinct students the aimline method expects whose
         progress_goal_category reads either Meeting Aimline category, over
         count_aimline_students.
+    rebuild_check:
+      fingerprint: 5b19f2a9accb73e2d80d5c025f9c7b76883f0efca69028ea75203788d6b669b3
+      cells: 1
+      matched_at: "2026-12-15T14:34:44.423299+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: 26c910375c3eaf2a045b472e5ded2a44669a3b6db79153a352c1f24a919c79fb
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - "504"
+        - Advisory
+        - Aimline Cohort Level
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - NJ Student Tier
+        - Region
+        - SIPPS
+        - "School  "
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        "504": is_504
+        Enroll Status: enroll_status
+        Region: region
+        GT: gifted_and_talented
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Aimline Cohort Level: aimline_cohort_level
+        Expected Round Selection: expected_round_selection
+        NJ Student Tier: nj_student_tier
+        Has IEP: iep_status
+        Advisory: advisory
   - id: pct_aimline_two_rounds_below__ban3_region
     <<: *pm_ban
     measure: pct_aimline_two_rounds_below
@@ -288,6 +332,50 @@ comparisons:
         Distinct students the aimline method expects who are below their goal
         line this round and the previous expected round, over
         count_aimline_students.
+    rebuild_check:
+      fingerprint: 331264fa16006c3938a310d3b1f27a998d2c7211d01459547647242d18bd1ee8
+      cells: 1
+      matched_at: "2026-12-15T14:35:13.273744+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: 19eb926f7f425122372c04cf3405231719927b825a10a990db397aa56c555170
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - "504"
+        - Advisory
+        - Aimline Cohort Level
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - NJ Student Tier
+        - Region
+        - SIPPS
+        - "School  "
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        "504": is_504
+        Enroll Status: enroll_status
+        Region: region
+        GT: gifted_and_talented
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Aimline Cohort Level: aimline_cohort_level
+        Expected Round Selection: expected_round_selection
+        NJ Student Tier: nj_student_tier
+        Has IEP: iep_status
+        Advisory: advisory
   - id: pct_aimline_meeting_not_yet_benchmark__ban4_region
     <<: *pm_ban
     measure: pct_aimline_meeting_not_yet_benchmark
@@ -305,6 +393,50 @@ comparisons:
         Distinct students the aimline method expects whose
         progress_goal_category reads Meeting Aimline, Not Yet at Benchmark, over
         count_aimline_students.
+    rebuild_check:
+      fingerprint: 981986847266297bdcd2c45db5d7fe0fbf6772976a840de9f46650e151990973
+      cells: 1
+      matched_at: "2026-12-15T14:35:42.024898+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: 093a758b2ecb2957e355900af9708dc74f95d5eed594621b16b52acc759305e8
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - "504"
+        - Advisory
+        - Aimline Cohort Level
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - NJ Student Tier
+        - Region
+        - SIPPS
+        - "School  "
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        "504": is_504
+        Enroll Status: enroll_status
+        Region: region
+        GT: gifted_and_talented
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Aimline Cohort Level: aimline_cohort_level
+        Expected Round Selection: expected_round_selection
+        NJ Student Tier: nj_student_tier
+        Has IEP: iep_status
+        Advisory: advisory
   - id: pct_aimline_round_incomplete__ban5_region
     <<: *pm_ban
     measure: pct_aimline_round_incomplete
@@ -315,6 +447,11 @@ comparisons:
     # parameter pins the picker to Measure Standard, the published default.
     parameters:
       Aimline Granularity Parameter: Measure Standard
+    # The anchor's Granularity Options default needs a filters entry; the
+    # standard is held by dashboard_filters here instead.
+    defaults:
+      Academic Year: 2026
+      "Grade Level ": [3, 4, 5, 6, 7, 8]
     filters:
       Academic Year: { dashboard: academic_year, cube: academic_year }
       "Grade Level ": { dashboard: grade_level, cube: grade_level }
@@ -353,6 +490,52 @@ comparisons:
         Distinct students the aimline method expects whose round reads Round
         Incomplete (they sat part of the round), on round rows, over
         count_aimline_students.
+    rebuild_check:
+      fingerprint: 38f4a6fa41f9cf4537a1204ff8fcd8d730685941f7a8b5bed7663b3e0bd65694
+      cells: 1
+      matched_at: "2026-12-15T14:39:04.976956+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: ccc7d15b8722d9b67c13bd490730079ee01c623bee6e731d94882024914bfd9c
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - "504"
+        - Advisory
+        - Aimline Cohort Level
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Granularity Options
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - NJ Student Tier
+        - Region
+        - SIPPS
+        - "School  "
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Granularity Options
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        Enroll Status: enroll_status
+        "504": is_504
+        GT: gifted_and_talented
+        Has IEP: iep_status
+        Model Type: model_type
+        NJ Student Tier: nj_student_tier
+        Region: region
+        Expected Round Selection: expected_round_selection
+        MTSS Enrollment: mtss_enrollment
+        Aimline Cohort Level: aimline_cohort_level
+        Advisory: advisory
   - id: pct_aimline_not_tested__ban7_region
     <<: *pm_ban
     measure: pct_aimline_not_tested
@@ -368,11 +551,91 @@ comparisons:
       cube: >-
         Distinct students the aimline method expects whose
         progress_goal_category reads Not Tested, over count_aimline_students.
+    rebuild_check:
+      fingerprint: e31ad9b290dba078c5b0a5e6724d92c1fe839cafea02eda6d1f54ca98425498a
+      cells: 1
+      matched_at: "2026-12-15T14:36:35.543044+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: e76e2845cda715356b71bc65a56811d61562d6a294bac53b9f0f4baae5e55e4e
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      missing_cuts: []
+      missing_filters:
+        - "504"
+        - Advisory
+        - Aimline Cohort Level
+        - Enroll Status
+        - Expected Round Selection
+        - GT
+        - Has IEP
+        - ML
+        - MTSS Enrollment
+        - Model Type
+        - NJ Student Tier
+        - Region
+        - SIPPS
+        - "School  "
+      restricting_filters:
+        - Enroll Status
+        - Expected Round Selection
+        - Model Type
+      filter_notes: {}
+      missing_columns:
+        "504": is_504
+        Enroll Status: enroll_status
+        Region: region
+        GT: gifted_and_talented
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Aimline Cohort Level: aimline_cohort_level
+        Expected Round Selection: expected_round_selection
+        NJ Student Tier: nj_student_tier
+        Has IEP: iep_status
+        Advisory: advisory
   # Participation by school, at the published default (School / Grade Level).
   - id: pct_tested__lp_school
     measure: pct_tested
     confirmed: true
-    rebuild_check: null
+    rebuild_check:
+      fingerprint: 994c598b5621538d954a96a25f39a45362173285e01c7c36682bea5e41c51a6f
+      cells: 90
+      matched_at: "2026-12-15T14:37:03.351633+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: a079a9c78b53d19688e5a8f48ce3c01acc612f4309652b1bdfadee428500093e
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - '{"Expected Round Selection": "BOY"}'
+      totals_skipped: 0
+      shelves:
+        drop:
+          - "LP - Column #1"
+          - "LP - Column #2"
+        clear_filters:
+          - Participation Group
+        add:
+          rows:
+            - School Name
+            - Grade Level
+      missing_cuts: []
+      missing_filters:
+        - Enroll Status
+        - Is SIPPS
+        - "LP - Column #1"
+        - "LP - Column #2"
+        - Participation Group
+        - Region
+      restricting_filters:
+        - Enroll Status
+      filter_notes: {}
+      missing_columns:
+        Enroll Status: enroll_status
+        Is SIPPS: is_sipps
+        Region: region
+        Participation Group: participation_group
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: LP - Participation Rates by School
     sheet_field: "% Participation"
@@ -423,7 +686,53 @@ comparisons:
   - id: pct_tested__school_overview
     measure: pct_tested
     confirmed: true
-    rebuild_check: null
+    rebuild_check:
+      fingerprint: baf58ab277f242093756f878fed5fbecb8a1dc8debd0864017dae56e9ed3c351
+      cells: 3
+      matched_at: "2026-12-15T14:37:32.541844+00:00"
+      workbook_updated_at: "2026-12-15T10:09:57+00:00"
+      sheet_query_fingerprint: 4b2f612165b74fa4e344b67f56fc7216aee8c514e6367e4f96bf3468295d9470
+      source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
+      published: true
+      cuts:
+        - "{}"
+      totals_skipped: 0
+      shelves:
+        drop:
+          - Admin Window
+        add:
+          cols:
+            - Expected Test
+      missing_cuts:
+        - Admin Window
+      missing_filters:
+        - "504"
+        - Enroll Status
+        - GT
+        - Grade Level
+        - "Grade Level "
+        - HOS
+        - Has IEP
+        - LEP
+        - MTSS Enrollment
+        - Model Type
+        - NJ Student Tier
+        - SIPPS
+      restricting_filters:
+        - Model Type
+      filter_notes:
+        Admin Window: copy of Expected Test (copy)
+      missing_columns:
+        Enroll Status: enroll_status
+        LEP: lep_status
+        GT: gifted_and_talented
+        HOS: hos
+        Model Type: model_type
+        MTSS Enrollment: mtss_enrollment
+        Has IEP: iep_status
+        Grade Level: grade_level
+        NJ Student Tier: nj_student_tier
+        "504": is_504
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: School Overview BM - Participation for School
     sheet_field: "% Participation"
