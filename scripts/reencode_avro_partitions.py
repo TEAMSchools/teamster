@@ -17,7 +17,9 @@ Dry run (default) — lists what would change, writes nothing:
         --schema teamster.code_locations.kipptaf.adp.workforce_now.api.schema:WORKER_SCHEMA
 
 Add --execute to archive each original and overwrite it in place. Requires GCS
-read/write on the target bucket (run where ADC has those permissions).
+read/write on the target bucket (run where ADC has those permissions). In a
+codespace that means your own ADC login, not `codespaces@`: see "Direct Cloud
+Storage access" in docs/guides/codespaces.md.
 """
 
 import importlib

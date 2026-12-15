@@ -173,6 +173,31 @@ authenticates every GCP call with ADC for exactly this reason. Note that ADC
 resolves to the `codespaces@` service account, whose IAM is narrower than your
 own, so a call that worked under your user credential can still 403 under ADC.
 
+#### Direct Cloud Storage access
+
+The VPC Service Controls perimeter (`.gcloud/vpc-sc/ingress.yaml`) lets
+`codespaces@` reach BigQuery only. Code that calls Cloud Storage directly, such
+as an asset test that materializes through the GCS IO manager or
+`scripts/reencode_avro_partitions.py`, must run under your own ADC, which the
+staff rule allows. BigQuery reads of GCS-backed external tables do not need
+this.
+
+To switch ADC to your own account, create a personal OAuth client (Google Cloud
+console → APIs & Services → Credentials → OAuth client ID → Desktop app) in
+`teamster-332318`, keep its JSON outside the repo, and run:
+
+```bash
+DISPLAY=:0 gcloud auth application-default login \
+  --client-id-file="${HOME}/adc-client.json" \
+  --billing-project=teamster-332318 \
+  --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/bigquery,https://www.googleapis.com/auth/drive.readonly
+```
+
+`DISPLAY=:0` makes gcloud open the sign-in page on your laptop through VS Code
+instead of asking for a second machine. Your own client is needed because the
+default gcloud client cannot request Drive scopes. Re-run the **GCloud:
+Application Default Login** task to switch back to `codespaces@`.
+
 ??? note "GCloud quirks"
 
     - To check if ADC is valid, use
