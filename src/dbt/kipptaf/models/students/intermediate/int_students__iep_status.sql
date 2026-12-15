@@ -1,19 +1,4 @@
 with
-    enrollments as (
-        select
-            student_number,
-            _dbt_source_relation,
-            _dbt_source_project,
-            academic_year,
-            entrydate,
-
-            coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
-        from {{ ref("int_students__enrollment_stints") }}
-        -- graduates carry NULL entry/exit as a placeholder row; drop them
-        -- (no enrollment context to clip against).
-        where entrydate is not null
-    ),
-
     nj_unioned as (
         select
             student_number,
@@ -96,77 +81,40 @@ with
             island_id
     ),
 
-    nj_leg as (
-        select
-            l.student_number,
-            l._dbt_source_project,
-            l.iep_classification,
-            l.special_education_code,
-            l.special_education_name,
-            l.special_education_placement,
-
-            e._dbt_source_relation,
-            e.academic_year,
-            e.entrydate,
-
-            greatest(l.effective_date_start, e.entrydate) as effective_date_start,
-            least(l.effective_date_end, e.enrollment_end) as effective_date_end,
-        from nj_leg_raw as l
-        inner join
-            enrollments as e
-            on l.student_number = e.student_number
-            and l._dbt_source_project = e._dbt_source_project
-            and l.effective_date_start <= e.enrollment_end
-            and l.effective_date_end >= e.entrydate
-    ),
-
     pm_leg as (
         select
-            e.student_number,
-            e._dbt_source_project,
-            e._dbt_source_relation,
-            e.academic_year,
-            e.entrydate,
+            student_number,
+            _dbt_source_project,
 
-            e.entrydate as effective_date_start,
-            e.enrollment_end as effective_date_end,
+            cast('1900-01-01' as date) as effective_date_start,
+            cast('9999-12-31' as date) as effective_date_end,
 
-            coalesce(scf.spedlep, 'No IEP') as iep_classification,
-        from enrollments as e
-        left join
-            {{ ref("int_students__student_core_fields") }} as scf
-            on e.student_number = scf.student_number
-            and e._dbt_source_project = scf._dbt_source_project
+            coalesce(spedlep, 'No IEP') as iep_classification,
+        from {{ ref("int_students__student_core_fields") }}
         -- Miami only. Every NJ region, Paterson included, gets its IEP
-        -- legs from the edplan union in nj_leg above; listing a region
-        -- here as well would emit two rows per stint and collide on
-        -- student_iep_status_key.
-        where e._dbt_source_project = 'kippmiami'
+        -- legs from the edplan union in nj_leg_raw above; listing a region
+        -- here as well would emit two rows per student and collide on the
+        -- grain key.
+        where _dbt_source_project = 'kippmiami'
     ),
 
     unioned as (
         select
             student_number,
             _dbt_source_project,
-            _dbt_source_relation,
-            academic_year,
-            entrydate,
             iep_classification,
             effective_date_start,
             effective_date_end,
             special_education_code,
             special_education_name,
             special_education_placement,
-        from nj_leg
+        from nj_leg_raw
 
         union all
 
         select
             student_number,
             _dbt_source_project,
-            _dbt_source_relation,
-            academic_year,
-            entrydate,
             iep_classification,
             effective_date_start,
             effective_date_end,
@@ -180,9 +128,6 @@ with
 select
     student_number,
     _dbt_source_project,
-    _dbt_source_relation,
-    academic_year,
-    entrydate,
     iep_classification,
     special_education_code,
     special_education_name,

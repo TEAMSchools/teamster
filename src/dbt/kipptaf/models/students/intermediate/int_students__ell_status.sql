@@ -1,63 +1,35 @@
 with
-    enrollments as (
-        select
-            students_dcid,
-            student_number,
-            _dbt_source_relation,
-            _dbt_source_project,
-            academic_year,
-            entrydate,
-
-            coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
-        from {{ ref("int_students__enrollment_stints") }}
-        -- graduates carry NULL entry/exit as a placeholder row; drop them
-        -- (no enrollment context to clip against).
-        where entrydate is not null
-    ),
-
     nj_primary as (
         select
-            e.student_number,
+            s.student_number,
             njs._dbt_source_project,
-            e._dbt_source_relation,
-            e.academic_year,
-            e.entrydate,
 
-            greatest(njs.lepbegindate, e.entrydate) as effective_date_start,
+            njs.lepbegindate as effective_date_start,
 
-            least(
-                coalesce(njs.lependdate, cast('9999-12-31' as date)), e.enrollment_end
-            ) as effective_date_end,
+            coalesce(njs.lependdate, cast('9999-12-31' as date)) as effective_date_end,
         from {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
         inner join
-            enrollments as e
-            on njs.studentsdcid = e.students_dcid
-            and njs._dbt_source_project = e._dbt_source_project
-            and njs.lepbegindate <= e.enrollment_end
-            and coalesce(njs.lependdate, cast('9999-12-31' as date)) >= e.entrydate
+            {{ ref("stg_powerschool__students") }} as s
+            on njs.studentsdcid = s.dcid
+            and njs._dbt_source_project = s._dbt_source_project
         where njs.lepbegindate is not null
     ),
 
     nj_secondary as (
         select
-            e.student_number,
+            s.student_number,
             njs._dbt_source_project,
-            e._dbt_source_relation,
-            e.academic_year,
-            e.entrydate,
 
-            greatest(njs.lepbegindate2, e.entrydate) as effective_date_start,
+            njs.lepbegindate2 as effective_date_start,
 
-            least(
-                coalesce(njs.liependdate2, cast('9999-12-31' as date)), e.enrollment_end
+            coalesce(
+                njs.liependdate2, cast('9999-12-31' as date)
             ) as effective_date_end,
         from {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
         inner join
-            enrollments as e
-            on njs.studentsdcid = e.students_dcid
-            and njs._dbt_source_project = e._dbt_source_project
-            and njs.lepbegindate2 <= e.enrollment_end
-            and coalesce(njs.liependdate2, cast('9999-12-31' as date)) >= e.entrydate
+            {{ ref("stg_powerschool__students") }} as s
+            on njs.studentsdcid = s.dcid
+            and njs._dbt_source_project = s._dbt_source_project
         where njs.lepbegindate2 is not null
     ),
 
@@ -65,9 +37,6 @@ with
         select
             student_number,
             _dbt_source_project,
-            _dbt_source_relation,
-            academic_year,
-            entrydate,
             effective_date_start,
             effective_date_end,
         from nj_primary
@@ -75,9 +44,6 @@ with
         select
             student_number,
             _dbt_source_project,
-            _dbt_source_relation,
-            academic_year,
-            entrydate,
             effective_date_start,
             effective_date_end,
         from nj_secondary
@@ -85,31 +51,21 @@ with
 
     pm_leg as (
         select
-            e.student_number,
-            e._dbt_source_project,
-            e._dbt_source_relation,
-            e.academic_year,
-            e.entrydate,
+            student_number,
+            _dbt_source_project,
 
-            e.entrydate as effective_date_start,
-            e.enrollment_end as effective_date_end,
-        from enrollments as e
-        inner join
-            {{ ref("int_students__student_core_fields") }} as scf
-            on e.student_number = scf.student_number
-            and e._dbt_source_project = scf._dbt_source_project
+            cast('1900-01-01' as date) as effective_date_start,
+            cast('9999-12-31' as date) as effective_date_end,
+        from {{ ref("int_students__student_core_fields") }}
         -- Miami only: Paterson is already covered by stg_powerschool__s_nj_stu_x
         -- (NJ leg). Including Paterson here double-counts ELL spans.
-        where e._dbt_source_project = 'kippmiami' and scf.lep_status is true
+        where _dbt_source_project = 'kippmiami' and lep_status is true
     ),
 
     unioned as (
         select
             student_number,
             _dbt_source_project,
-            _dbt_source_relation,
-            academic_year,
-            entrydate,
             effective_date_start,
             effective_date_end,
         from nj_leg
@@ -117,9 +73,6 @@ with
         select
             student_number,
             _dbt_source_project,
-            _dbt_source_relation,
-            academic_year,
-            entrydate,
             effective_date_start,
             effective_date_end,
         from pm_leg
@@ -128,9 +81,6 @@ with
 select
     student_number,
     _dbt_source_project,
-    _dbt_source_relation,
-    academic_year,
-    entrydate,
     effective_date_start,
     effective_date_end,
 

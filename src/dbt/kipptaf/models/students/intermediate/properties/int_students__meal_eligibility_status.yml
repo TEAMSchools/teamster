@@ -1,11 +1,11 @@
 models:
   - name: int_students__meal_eligibility_status
     description: >-
-      Meal eligibility spans, each bound to the enrollment stint it falls in and
-      clipped to that stint. New Jersey spans come from Titan, with consecutive
-      records of the same eligibility collapsed into 1 span; Miami carries 1
-      span per stint from the Focus lunch status. A missing eligibility reads
-      `Unknown`.
+      Meal eligibility spans per student and region, unclipped;
+      int_students__enrollment_status_union binds them to stints. New Jersey
+      spans come from Titan, with consecutive records of the same eligibility
+      collapsed into 1 span. Miami carries 1 span per student covering every
+      date, from the Focus lunch status. A missing eligibility reads `Unknown`.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -24,27 +24,15 @@ models:
             contains_pii: true
       - name: _dbt_source_project
         data_type: string
-        description: District code location derived from _dbt_source_relation.
-      - name: _dbt_source_relation
-        data_type: string
-        description: The source relation of the stint the span is bound to.
-      - name: academic_year
-        data_type: int64
-        description: Academic year of the stint the span is bound to.
-      - name: entrydate
-        data_type: date
-        description: Entry date of the stint the span is bound to.
+        description: District code location of the source record.
       - name: effective_date_start
         data_type: date
-        description: >-
-          First date the span is valid: the later of the source record's start
-          and the stint's entry date.
+        description: First date of the source span. `1900-01-01` for Miami.
       - name: effective_date_end
         data_type: date
         description: >-
-          Last date the span is valid (inclusive): the earlier of the source
-          record's end and the stint's last enrolled day. `9999-12-31` when both
-          are open-ended.
+          Last date of the source span (inclusive). `9999-12-31` when
+          open-ended.
       - name: meal_eligibility
         data_type: string
         description: Meal eligibility code, `Unknown` when missing.
@@ -68,18 +56,6 @@ unit_tests:
       through.
     model: int_students__meal_eligibility_status
     given:
-      - input: ref("int_students__enrollment_stints")
-        rows:
-          - student_number: 2
-            _dbt_source_project: kippmiami
-            academic_year: 2026
-            entrydate: 2026-08-12
-            last_enrolled_date: null
-          - student_number: 3
-            _dbt_source_project: kippmiami
-            academic_year: 2026
-            entrydate: 2026-08-12
-            last_enrolled_date: null
       - input: ref("int_focus__students")
         rows:
           - student_number: 2
@@ -93,8 +69,12 @@ unit_tests:
     expect:
       rows:
         - student_number: 2
+          effective_date_start: 1900-01-01
+          effective_date_end: 9999-12-31
           meal_eligibility: Unknown
           is_meal_eligible: false
         - student_number: 3
+          effective_date_start: 1900-01-01
+          effective_date_end: 9999-12-31
           meal_eligibility: F
           is_meal_eligible: true
