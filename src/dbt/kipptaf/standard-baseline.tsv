@@ -33,7 +33,6 @@ kipptaf.bridge_course_section_teachers	A1	kipptaf.int_focus__schedule	#5809
 kipptaf.bridge_course_section_teachers	A1	kipptaf.int_powerschool__section_teachers	#5809
 kipptaf.bridge_course_section_terms	A1	kipptaf.base_powerschool__sections	#5809
 kipptaf.bridge_course_section_terms	A1	kipptaf.stg_google_sheets__reporting__terms	#5806
-kipptaf.bridge_survey_expectations	A12	kipptaf.int_extracts__student_enrollments	#6398
 kipptaf.bridge_survey_questions	A1	kipptaf.int_google_forms__form__items	#5806
 kipptaf.bridge_survey_questions	A1	kipptaf.stg_google_sheets__surveys__scd_question_crosswalk	#5806
 kipptaf.bridge_survey_questions	A1	source.alchemer.stg_alchemer__survey_question	#5809
@@ -109,8 +108,6 @@ kipptaf.fct_staff_membership_enrollments	A1	kipptaf.stg_adp_workforce_now__emplo
 kipptaf.fct_staff_membership_enrollments	A1	kipptaf.stg_people__employee_numbers	#5809
 kipptaf.fct_staff_observation_scores	A1	kipptaf.stg_schoolmint_grow__observations	#5809
 kipptaf.fct_staff_observations	A1	kipptaf.int_schoolmint_grow__observations	#5809
-kipptaf.fct_student_attendance_enrollment_daily	A12	kipptaf.int_extracts__student_enrollments	#6398
-kipptaf.fct_student_attendance_enrollment_periods	A12	kipptaf.int_extracts__student_enrollments	#6398
 kipptaf.fct_student_attendance_interventions	A1	kipptaf.int_deanslist__comm_log	#5809
 kipptaf.fct_support_tickets	A1	kipptaf.int_zendesk__tickets__custom_fields_pivot	#5809
 kipptaf.fct_support_tickets	A1	kipptaf.stg_zendesk__ticket_audits__events	#5809
@@ -118,7 +115,6 @@ kipptaf.fct_support_tickets	A1	kipptaf.stg_zendesk__ticket_metrics	#5809
 kipptaf.fct_support_tickets	A1	kipptaf.stg_zendesk__users	#5809
 kipptaf.fct_support_tickets	A1	source.zendesk.tickets	#5809
 kipptaf.fct_survey_submissions	A1	kipptaf.stg_google_sheets__reporting__terms	#5806
-kipptaf.fct_survey_submissions	A12	kipptaf.int_extracts__student_enrollments	#6398
 kipptaf.fct_work_assignment_additional_earnings	A1	kipptaf.int_adp_workforce_now__workers__work_assignments	#5809
 kipptaf.fct_work_assignment_compensation	A1	kipptaf.int_adp_workforce_now__workers__work_assignments	#5809
 kipptaf.int_amplify__mclass__benchmark_student_summary	A1	kipptaf.int_people__location_crosswalk	#5807

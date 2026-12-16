@@ -30,10 +30,10 @@ with
 
             case
                 when fa.has_fte3_data
-                then co.is_fldoe_fte_all
+                then fte.survey_2 is not null and fte.survey_3 is not null
                 when fa.has_fte2_data
-                then co.is_fldoe_fte_2
-                else co.enroll_status = 0
+                then fte.survey_2 is not null
+                else ss.enroll_status = 0
             end as is_valid_dynamic,
 
             round(
@@ -45,11 +45,20 @@ with
                 ),
                 4
             ) as fldoe_percentile_rank,
-        from {{ ref("int_students__student_enrollments") }} as co
+        from {{ ref("int_students__enrollment_stints") }} as co
         left join fte_survey_availability as fa on co.academic_year = fa.academic_year
+        left join
+            {{ ref("int_students__students") }} as ss
+            on co.student_number = ss.student_number
+            and co._dbt_source_project = ss._dbt_source_project
+        left join
+            {{ ref("int_fldoe__fte_pivot") }} as fte
+            on ss.state_studentnumber = fte.student_id
+            and co.academic_year = fte.academic_year
+            and co._dbt_source_project = fte._dbt_source_project
         inner join
             {{ ref("int_assessments__state_scores") }} as pp
-            on co.fleid = pp.state_student_id
+            on ss.florida_education_identifier = pp.state_student_id
             and co.academic_year = pp.benchmark_academic_year
             and co._dbt_source_project = pp._dbt_source_project
             and pp.score_source = 'state_fl'

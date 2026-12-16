@@ -20,14 +20,18 @@ with
 
     student_enrollments as (
         select
-            student_number,
-            academic_year,
-            entrydate,
-            enroll_status,
-            grade_level,
+            es.student_number,
+            es.academic_year,
+            es.entrydate,
+            es.grade_level,
+            es._dbt_source_project,
 
-            regexp_extract(_dbt_source_relation, r'(kipp\w+)_') as _dbt_source_project,
-        from {{ ref("int_extracts__student_enrollments") }}
+            ss.enroll_status,
+        from {{ ref("int_students__enrollment_stints") }} as es
+        left join
+            {{ ref("int_students__students") }} as ss
+            on es.student_number = ss.student_number
+            and es._dbt_source_project = ss._dbt_source_project
     ),
 
     staff as (

@@ -16,19 +16,33 @@ with
     -- the primary stint: one row per student and year
     enrollments as (
         select
-            student_number,
-            academic_year,
-            _dbt_source_project,
-            is_graduation_iep_exempt_ela,
-            is_graduation_iep_exempt_math,
+            es.student_number,
+            es.academic_year,
+            es._dbt_source_project,
+
+            pf.is_graduation_iep_exempt_ela,
+            pf.is_graduation_iep_exempt_math,
 
             -- Florida state scores are keyed on the Florida Education Identifier
             if(
-                _dbt_source_project = 'kippmiami', fleid, state_studentnumber
+                es._dbt_source_project = 'kippmiami',
+                ss.florida_education_identifier,
+                ss.state_studentnumber
             ) as state_test_student_id,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }} as es
+        left join
+            {{ ref("int_students__enrollment_program_flags") }} as pf
+            on es.student_number = pf.student_number
+            and es._dbt_source_project = pf._dbt_source_project
+            and es.academic_year = pf.academic_year
+            and es.entrydate is not distinct from pf.entrydate
+            and es.schoolid is not distinct from pf.schoolid
+        left join
+            {{ ref("int_students__students") }} as ss
+            on es.student_number = ss.student_number
+            and es._dbt_source_project = ss._dbt_source_project
         -- grade 99 marks a graduate placeholder row, not an enrollment
-        where rn_year = 1 and grade_level != 99
+        where es.rn_year = 1 and es.grade_level != 99
     ),
 
     dibels_composite as (

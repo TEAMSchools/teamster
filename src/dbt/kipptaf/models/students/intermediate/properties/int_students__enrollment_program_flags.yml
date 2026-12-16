@@ -1,9 +1,9 @@
 models:
   - name: int_students__enrollment_program_flags
     description: >-
-      One row per enrollment stint, carrying the stint's 504 and tutoring
-      program flags. Both flags repeat on every stint the student holds in the
-      year.
+      One row per enrollment stint, carrying the stint's 504, tutoring and
+      graduation IEP exemption flags. The 504 and tutoring flags repeat on every
+      stint the student holds in the year.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -59,6 +59,24 @@ models:
           Whether today falls inside the student's latest Tutoring program
           enrollment for the academic year. False for Miami, which has no
           PowerSchool program enrollments.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_graduation_iep_exempt_ela
+        data_type: boolean
+        description: >-
+          Whether the student's IEP exempts them from New Jersey's graduation
+          assessment requirement in ELA. Filled for the current academic year
+          only, since the student record keeps no history. Null for Miami.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_graduation_iep_exempt_math
+        data_type: boolean
+        description: >-
+          Whether the student's IEP exempts them from New Jersey's graduation
+          assessment requirement in Math. Filled for the current academic year
+          only, since the student record keeps no history. Null for Miami.
         config:
           meta:
             contains_pii: true
