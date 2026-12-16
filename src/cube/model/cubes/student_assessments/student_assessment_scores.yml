@@ -1803,9 +1803,11 @@ cubes:
           - students.race
           - students.gender_identity
           - student_school_enrollments.grade_level
-          # is_iep is the one independent addition (binary, so at most 2x rows);
-          # it serves the IEP-vs-gen-ed disparity cut.
+          # is_iep and is_ell are the independent additions (each binary, so at
+          # most 2x rows each); they serve the IEP and English learner
+          # disparity cuts.
           - student_school_enrollments.is_iep
+          - student_school_enrollments.is_ell
           # is_in_reporting_scope is the view's row-level filter, so every query
           # carries it and the rollup must too. It follows from the module and
           # assessment type already here, plus a rare out-of-district flag, so
@@ -1816,8 +1818,13 @@ cubes:
           # follow the scores fact's rebuilds (refresh_key below), so a bucket
           # change waits for the next fact rebuild.
           - student_assessment_scores.bucket
+          # grade_goal_differentiated is nearly determined by the assessment,
+          # grade and school already here.
+          - student_assessment_scores.grade_goal_differentiated
           - locations.region_key
           - locations.abbreviation
+          # location_name is determined by abbreviation above.
+          - locations.location_name
           # region_name is determined by region_key above; it supports
           # region-name filters ("Newark").
           - regions.region_name
@@ -1826,6 +1833,9 @@ cubes:
           # name-grouped query falls back to the fact.
           - student_section_enrollments.lead_teacher_staff_key
           - staff_lead_teacher.full_name
+          # The course's discipline is nearly determined by the lead teacher and
+          # subject already here.
+          - courses.discipline
         # Partitioned build: Cube builds each quarterly partition as its own
         # job, in parallel. Quarters, not years, because Cube's Q3 starts July 1,
         # so a school year is exactly four partitions and the refresh window
