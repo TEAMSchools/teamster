@@ -6,6 +6,7 @@ anyone trusts it.
 ## What's in here
 
 - Explain a gap before reporting it
+- Tested yesterday, Not Tested this morning: compare build times first
 - A whole region missing: read Amplify's file before tracing any join
 - Not Tested here, but Amplify shows a score: check the collision warn tests
 - Two Benchmark sittings in one window: the SIS-grade one wins
@@ -51,6 +52,31 @@ The checks worth reaching for first, in order: is the window open yet
 thing -- it filters `academic_year = current_academic_year`, so it is empty
 whenever the new year's PM calendar has not been entered. Empty is the expected
 state mid-rollover, not a defect.
+
+## Tested yesterday, Not Tested this morning: compare build times first
+
+`int_assessments__dibels_pm_expected` and
+`int_assessments__benchmark_expected_tests` build once a night on a cron, set in
+their properties yml, meant to fall between Amplify's daily file and the
+Literacy Dashboard's morning refresh. Nothing holds either build for the file:
+Amplify's scores reach them through `int_assessments__dibels_all_assessments`, a
+view, so the cron condition's in-progress guard never sees the Amplify models.
+When the file loads after the tick, the table keeps the previous day's scores
+and the refresh copies them. A class that tested yesterday then reads Not Tested
+for a day, every student at once; the scores appear on the next morning's
+refresh.
+
+Before tracing any join, compare the latest materialization time of
+`int_amplify__mclass__pm_student_summary` (or
+`int_amplify__mclass__benchmark_student_summary`) with the intermediate's last
+build in Dagster. If the Amplify model finished second, that is the cause. To
+fix today's dashboard, rematerialize the intermediate and then refresh the
+Literacy Dashboard extract. If it recurs, the file is landing later than the
+tick: move the tick as the comment on the cron says.
+
+Dead end: the BigQuery MCP cannot read `INFORMATION_SCHEMA.JOBS_BY_PROJECT`
+(access denied), so take build times from Dagster materializations, not job
+history.
 
 ## Not Tested here, but Amplify shows a score: check the collision warn tests
 

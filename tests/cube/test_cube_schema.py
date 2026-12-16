@@ -561,6 +561,7 @@ DDI_SUITE_VIEW_MEMBERS = [
 DDI_SUITE_SUBJECT_FLAGS = {
     "is_low_25": "is_prior_year_low_25",
     "state_test_proficiency": "prior_year_state_test_proficiency",
+    "bucket": "bucket",
 }
 
 
@@ -769,8 +770,6 @@ TWINS.update(
                 "is_tutoring",
                 "is_self_contained",
                 "is_out_of_district",
-                "ela_bucket",
-                "math_bucket",
                 "is_ell",
                 "is_iep",
                 "iep_classification",
@@ -802,6 +801,7 @@ TWINS.update(
                 "discipline",
                 "prior_year_state_test_proficiency",
                 "is_prior_year_low_25",
+                "bucket",
             ]
         },
         ("student_subjects_annual_ela", "latest_dibels_composite_level"): (

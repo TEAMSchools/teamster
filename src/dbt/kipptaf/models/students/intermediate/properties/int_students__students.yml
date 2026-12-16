@@ -11,8 +11,7 @@ models:
       rows -- including the 493 departed students the Focus seed never received.
       The archive survives only as a lookup: values with no usable Focus source
       carry forward from it for returning students, and are null for students
-      new since the freeze. spedlep and lep_status get the same treatment in
-      int_students__student_core_fields, matching where the archive stores them.
+      new since the freeze.
     config:
       meta:
         contains_pii: true
