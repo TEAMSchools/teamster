@@ -39,7 +39,7 @@ from .config import (
     ViewConfig,
     mask_digits,
 )
-from .cube_client import Cube, MemberDoc, member_docs, network_schools
+from .cube_client import Cube, CubeRefusal, MemberDoc, member_docs, network_schools
 from .find_field import name_tokens
 from .moment import Build, utcnow
 from .reconcile import FORMULA_CHECK, CellDiff, Gap, Group
@@ -1432,6 +1432,7 @@ ID_SUFFIXES = ("_number", "_id", "_name", "_email")
 _SAME = "same values: map it under filters:"
 _CODING = "same field, different coding"
 _NOT_COMPARED = "not compared: identifier column"
+_ROLLUP = "not compared: Cube serves it from a pre-aggregation"
 _SQL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _TABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*")
 
@@ -1501,7 +1502,9 @@ def value_check(
         One of `same values: map it under filters:`,
         `same field, different coding` (the candidate already matches by name
         or description, so differing values mean differing codes) or
-        `not compared: identifier column`.
+        `not compared: identifier column`, or
+        `not compared: Cube serves it from a pre-aggregation` (a rollup's
+        stored table cannot be priced, so the member stays a lead).
     """
     table = _dashboard_view(cfg, column)
     if (
@@ -1528,9 +1531,12 @@ def value_check(
         return _NOT_COMPARED
 
     key = f"{cfg.view}.{member}"
-    rows = pipeline.priced_load(
-        cube, wh, {"dimensions": [key], "limit": REFERENCE_MAX_VALUES + 1}
-    )
+    try:
+        rows = pipeline.priced_load(
+            cube, wh, {"dimensions": [key], "limit": REFERENCE_MAX_VALUES + 1}
+        )
+    except CubeRefusal:
+        return _ROLLUP
     # Count before dropping nulls: a null can fill the limit and cut the set short.
     if len(rows) > REFERENCE_MAX_VALUES:
         return _NOT_COMPARED
@@ -2326,7 +2332,7 @@ def _formula_jobs(
         # One job at a time, so an error outside BigQuery (expired
         # credentials, say) stops only its own check.
         try:
-            mine = trace.dry_runs(wh, list(job.sql.values()))
+            mine = trace.dry_runs(wh, job.dry_runs())
         except Exception as exc:  # noqa: BLE001 - the check never stops `sort`
             print(f"Formula check of {job.comparison} not priced: {exc!r}")
             checks[job.comparison] = _fallen_back(

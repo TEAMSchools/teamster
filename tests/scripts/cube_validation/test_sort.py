@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from cube_validation import explain, pipeline, trace
 from cube_validation.config import ColumnPair, Comparison, RebuildCheck, ViewConfig
-from cube_validation.cube_client import MemberDoc
+from cube_validation.cube_client import CubeRefusal, MemberDoc
 from cube_validation.decisions import Applied
 from cube_validation.moment import Build
 
@@ -707,6 +707,37 @@ def test_value_check_reads_the_dashboard_as_of_the_run_start(monkeypatch):
     object.__setattr__(cfg.comparisons[0], "dashboard_view", "ds.rpt_d")
     value_check(_Wh(["a"]), object(), cfg, "col", "m", Build(START, END, "j"), set())
     assert seen == [START]
+
+
+def test_value_check_leaves_a_member_cube_serves_from_a_rollup(monkeypatch):
+    # A rollup's stored table cannot be priced, so the member stays a lead.
+    def rollup(cube, wh_, query):
+        raise CubeRefusal("Cube served this from a pre-aggregation")
+
+    monkeypatch.setattr(
+        pipeline, "checked_as_of", lambda sql, ts, wh_: SimpleNamespace(sql=sql)
+    )
+    monkeypatch.setattr(pipeline, "priced_load", rollup)
+    cfg = _cfg()
+    object.__setattr__(cfg.comparisons[0], "dashboard_view", "ds.rpt_d")
+    verdict = value_check(
+        _Wh(["a"]), object(), cfg, "col", "m", Build(START, END, "j"), set()
+    )
+    assert verdict == "not compared: Cube serves it from a pre-aggregation"
+
+
+def test_priced_load_refuses_a_query_a_pre_aggregation_answers():
+    priced, loaded = [], []
+    cube = SimpleNamespace(
+        compiled=lambda q: SimpleNamespace(
+            sql="SELECT 1", params=[], pre_aggregations=["rollup"]
+        ),
+        load=lambda q: loaded.append(q) or [],
+    )
+    wh = SimpleNamespace(price=lambda sql: priced.append(sql))
+    with pytest.raises(CubeRefusal, match="pre-aggregation"):
+        pipeline.priced_load(cube, wh, {"dimensions": ["v.m"]})
+    assert priced == [] and loaded == []
 
 
 def _suggestion(n, call, kind="group", comparison="enrollment"):

@@ -837,11 +837,13 @@ _JSON_BLOCK = re.compile(
 )
 
 
-def _text(entry: dict, key: str, where: str, *, required: bool = True) -> str:
+def _text(
+    entry: dict, key: str, where: str, *, required: bool = True, strip: bool = True
+) -> str:
     value = entry.get(key, "")
     if not isinstance(value, str) or (required and not value.strip()):
         raise AnswerError(f"{where}: `{key}` must be non-empty text")
-    return value.strip()
+    return value.strip() if strip else value
 
 
 def parse_answers(body: str) -> list[Answer]:
@@ -1278,7 +1280,9 @@ def approved_decisions(
                 )
             )
             continue
-        item_id = _text(entry, "item", where)
+        # Kept as written: an item id carries a workbook caption, and a caption
+        # can end in a space ("Grade Level ").
+        item_id = _text(entry, "item", where, strip=False)
         if item_id in items:
             item = items[item_id]
         elif (c := item_id.removesuffix(":formula")) != item_id and c in held_by:
@@ -1294,7 +1298,9 @@ def approved_decisions(
                 "on it (see `explain` in the cube-validation skill), then re-run "
                 "`sort`"
             )
-        named = _text(entry, "cause", where, required=False)
+        # Kept as written, like `item`: a cause label can end in a caption's space.
+        named = _text(entry, "cause", where, required=False, strip=False)
+        named = named if named.strip() else ""
         stub = item.get("stub") or {}
         call = _text(entry, "call", where)
         reason = _text(entry, "reason", where)

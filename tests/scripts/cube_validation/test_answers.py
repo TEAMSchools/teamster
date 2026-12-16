@@ -809,6 +809,19 @@ def test_a_missing_filter_in_cause_is_decided_across_the_view():
                         "call": "deliberate", "reason": "a display filter"}  # fmt: skip
 
 
+def test_an_item_id_keeps_the_caption_s_edge_spaces():
+    # Workbook captions can end in a space ("Grade Level "), and the sort's
+    # item id carries the caption as it is.
+    item = {"id": "filter:Grade Level ", "kind": "gap", "comparison": "ada",
+            "stub": {"missing_filter": "Grade Level "}}  # fmt: skip
+    approved = [{"id": "grade", "call": "deliberate", "reason": "a display filter",
+                 "item": "filter:Grade Level "}]  # fmt: skip
+
+    (decision,) = approved_decisions(approved, {"items": [item]}, FPS)
+
+    assert decision["missing_filter"] == "Grade Level "
+
+
 @pytest.mark.parametrize(
     "entry, match",
     [
@@ -1114,6 +1127,29 @@ def test_cause_approvals_refuse_bad_batches():
     ]:  # fmt: skip
         with pytest.raises(AnswerError, match=match):
             approved_decisions(approved, {"items": items}, CAUSE_FPS)
+
+
+def test_a_named_cause_keeps_the_caption_s_edge_spaces():
+    # A sheet-filter cause is labeled "sheet filter <caption>", and a caption
+    # can end in a space.
+    label = "sheet filter Grade Level "
+    split = _cause_item("k5", _cause_entry(label), _cause_entry(LATE))
+
+    (decision,) = approved_decisions(
+        [_ok("a", "k5", cause=label)], {"items": [split]}, CAUSE_FPS
+    )
+
+    assert decision["cause"]["label"] == label
+
+
+def test_a_cause_of_only_spaces_names_no_cause():
+    one = _cause_item("k1", _cause_entry(NO_SECTION))
+
+    (decision,) = approved_decisions(
+        [_ok("a", "k1", cause="  ")], {"items": [one]}, CAUSE_FPS
+    )
+
+    assert decision["cause"]["label"] == NO_SECTION
 
 
 LEAD = "lead: read docs/models/x-data-model.md (mentions rpt_x)"

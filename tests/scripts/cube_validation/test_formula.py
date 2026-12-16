@@ -2054,13 +2054,47 @@ def test_plan_builds_four_priced_queries(duck, offline):
     assert (job.comparison, job.fingerprint) == ("mastery", "fp")
     assert job.cells == run.diff_cells
     assert set(job.sql) == {"dashboard", "cube", "dashboard_self", "cube_self"}
-    assert all("__matched" in job.sql[k] for k in ("dashboard", "cube"))
+    assert all("__matched" in "".join(job.sql[k]) for k in ("dashboard", "cube"))
     assert all("__matched" not in job.sql[k] for k in ("dashboard_self", "cube_self"))
     check = formula.run_job(job, PLANNED, wh)
     assert [sql for sql, _ in wh.ran] == list(job.sql.values())
     assert all(timeout == TIMEOUT_S for _, timeout in wh.ran)
     # Both sides read 0.75 on matched rows: the rows explain the cell.
     assert check.coverage == [REF] and check.not_compared == {}
+
+
+def test_the_matched_keys_are_built_once_per_query_not_copied_into_each_read(
+    duck, offline
+):
+    # BigQuery copies a CTE into every reference, so a multi-stage measure
+    # that reads its fact twice planned the whole reconcile twice over and
+    # was refused as too complex. The keys are built once, in a temp table.
+    job, _ = _plan(duck, _plan_run())
+
+    for name in ("dashboard", "cube"):
+        build, body = job.sql[name]
+        assert build.startswith("CREATE TEMP TABLE __matched AS\n")
+        assert "__joined_keys" in build
+        assert "__joined_keys" not in body and "FROM __matched" in body
+
+
+def test_a_dry_run_prices_the_keys_once_per_script_and_each_body_on_a_stand_in(
+    duck, offline
+):
+    # BigQuery does not dry-run CREATE TEMP TABLE, so the keys' build is
+    # priced as its SELECT, once for each of the 2 scripts that run it, and
+    # each body as read from an empty stand-in.
+    job, _ = _plan(duck, _plan_run())
+
+    priced = job.dry_runs()
+
+    assert len(priced) == 6
+    assert not any("CREATE TEMP TABLE" in sql for sql in priced)
+    assert priced.count(job.sql["dashboard"][0].removeprefix(
+        "CREATE TEMP TABLE __matched AS\n"
+    )) == 2  # fmt: skip
+    for sql in priced:
+        duck.rows(sql)
 
 
 def test_plan_has_nothing_to_check_without_a_cell_holding_a_group(duck, offline):
@@ -2125,7 +2159,9 @@ def test_plan_follows_cube_s_joins_and_leaves_row_causes_to_coverage(duck, monke
     # 0.52); on matched rows, keyed through Cube's joins, both read 0.75.
     job, check = _joined_plan(duck, monkeypatch, 0.52)
 
-    assert "LEFT JOIN `teamster-332318.m.dim_students` AS `students`" in job.sql["cube"]
+    assert (
+        "LEFT JOIN `teamster-332318.m.dim_students` AS `students`" in job.sql["cube"][1]
+    )
     # The fan-out guard is priced and run with the rest.
     assert set(job.sql) == {
         "dashboard", "cube", "dashboard_self", "cube_self", "cube_fanout",

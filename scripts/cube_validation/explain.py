@@ -791,6 +791,11 @@ def _unpinned(tree: exp.Expression) -> list[str]:
 
 # --- the rows it reads ------------------------------------------------------------
 
+# Past this many characters of group values and ids, `unmatched_sql` writes them
+# compactly; written out, a bucket of many groups passes BigQuery's query length.
+LONG_LABELS = 200_000
+_MOVED_TEST = f"COALESCE({reconcile.MOVED}, FALSE)"
+
 
 def unmatched_sql(
     comparison: Comparison,
@@ -818,24 +823,44 @@ def unmatched_sql(
     """
     grain = pipeline.rows_of(comparison, "explain").grain
     dims = pipeline.group_dims(comparison)
-    whens = []
-    for item_id, g in items:
-        nulls = set(g.nulls)
+    tests = [_group_tests(g, bool(dims)) for _, g in items]
+    labels = [pipeline.lit(item_id) for item_id, _ in items]
+    codes: dict[str, dict[str, int]] = {}
+    written = sum(len(_test_sql(c, v)) for t in tests for c, v in t)
+    if written + sum(map(len, labels)) > LONG_LABELS:
+        # Each group's values and id, written out, would pass BigQuery's query
+        # length: test each column's value by its number in a list written
+        # once, and label a row by its group's position (`item_labels`).
+        labels = [pipeline.lit(label) for label in item_labels(items)]
+        for column, value in (t for g in tests for t in g):
+            if value is not None and column != _MOVED_TEST:
+                codes.setdefault(column, {}).setdefault(value, len(codes[column]))
         tests = [
-            f"{_joined_column(column)} IS NULL"
-            if column in nulls
-            else f"{_joined_column(column)} = {pipeline.lit(value)}"
-            for column, value in g.dims
+            [
+                (f"__c{list(codes).index(c)}", str(codes[c][v]))
+                if v is not None and c in codes
+                else (c, v)
+                for c, v in g
+            ]
+            for g in tests
         ]
-        if dims:
-            # A row each side files in another cell belongs only to a group
-            # with the dashboard's cell (`d:` dims), whatever its own dims.
-            moved = any(c.startswith(reconcile.DASH_PREFIX) for c, _ in g.dims)
-            tests.append(f"COALESCE({reconcile.MOVED}, FALSE) = {str(moved).upper()}")
-        test = " AND ".join(tests)
-        whens.append(f"WHEN {test or 'TRUE'} THEN {pipeline.lit(item_id)}")
+    whens = [
+        f"WHEN {' AND '.join(_test_sql(c, v) for c, v in t) or 'TRUE'} THEN {label}"
+        for t, label in zip(tests, labels, strict=True)
+    ]
     key = f"CASE {' '.join(whens)} END" if whens else "CAST(NULL AS STRING)"
     ctes = f"WITH __f AS (\n{bucket_rows_sql(comparison, bucket, source)}\n)"
+    source_rows = "__f"
+    if codes:
+        numbered = ", ".join(
+            "CASE "
+            + " ".join(f"WHEN {c} = {v} THEN {n}" for v, n in values.items())
+            + f" END AS __c{i}"
+            for i, (c, values) in enumerate(codes.items())
+        )
+        # trunk-ignore(bandit/B608): identifiers are validated in config.py; values are bound literals
+        ctes += f",\n__fc AS (\nSELECT *, {numbered}\nFROM __f\n)"
+        source_rows = "__fc"
     columns = [
         "__row",
         f"{key} AS item_key",
@@ -847,7 +872,33 @@ def unmatched_sql(
         "__rn",
     ]
     # trunk-ignore(bandit/B608): identifiers are validated in config.py; values are bound literals
-    return ctes, f"SELECT {', '.join(columns)}\nFROM __f"
+    return ctes, f"SELECT {', '.join(columns)}\nFROM {source_rows}"
+
+
+def _group_tests(g: Group, grouped: bool) -> list[tuple[str, str | None]]:
+    """What a row must hold to be in group `g`: per column, the value as a
+    literal, or None for NULL."""
+    nulls = set(g.nulls)
+    tests: list[tuple[str, str | None]] = [
+        (_joined_column(column), None if column in nulls else pipeline.lit(value))
+        for column, value in g.dims
+    ]
+    if grouped:
+        # A row each side files in another cell belongs only to a group with
+        # the dashboard's cell (`d:` dims), whatever its own dims.
+        moved = any(c.startswith(reconcile.DASH_PREFIX) for c, _ in g.dims)
+        tests.append((_MOVED_TEST, str(moved).upper()))
+    return tests
+
+
+def _test_sql(column: str, value: str | None) -> str:
+    return f"{column} IS NULL" if value is None else f"{column} = {value}"
+
+
+def item_labels(items: list[tuple[str, Group]]) -> list[str]:
+    """The `item_key` `unmatched_sql` gives each item's rows when it writes
+    groups by position; `outcomes` reads them back as item ids."""
+    return [f"#{i}" for i in range(len(items))]
 
 
 def bucket_rows_sql(comparison: Comparison, bucket: str, source: str) -> str:
@@ -1163,6 +1214,7 @@ def outcomes(
             lacks. Each refusal names counts and literals, never a value.
     """
     out = {item_id: Outcome(g.n_rows, Counter()) for item_id, g in items}
+    by_label = dict(zip(item_labels(items), (i for i, _ in items), strict=True))
     totals: Counter = Counter()
     unmapped: set[str] = set()
     for r in rows:
@@ -1172,6 +1224,7 @@ def outcomes(
             totals[what] += int(r[what] or 0)
         totals["stray"] = max(totals["stray"], int(r["stray"] or 0))
         key, cause, n = r["item_key"], r["cause"], int(r["n"])
+        key = by_label.get(key, key)
         if key is None or key not in out or cause is None:
             continue
         if cause == UNEXPLAINED:

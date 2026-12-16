@@ -1264,7 +1264,8 @@ def test_a_changed_second_fact_skips_only_the_comparisons_that_read_it(
     assert cli.main(["compare", str(path)]) == 0
     results = latest.folder(tmp_path / "cache" / "v", "kipptaf_marts.fct_f")
     before = latest._file(results, "c2").read_text()
-    fakes.bq.changed = ("fct_g",)
+    # The dashboard's input moved too, so its start is not its end.
+    fakes.bq.changed = ("fct_g", "rpt_d")
     fakes.bq.build = LATER
     fakes.bq.ran.clear()
     capsys.readouterr()
@@ -1281,6 +1282,116 @@ def test_a_changed_second_fact_skips_only_the_comparisons_that_read_it(
     assert _scripts_for(fakes.bq) == ["c1"]
     assert len(_compared(fakes.bq)) == 6
     assert latest._file(results, "c2").read_text() == before
+
+
+def test_a_changed_second_fact_is_read_at_the_end_when_the_dashboard_held_still(
+    fakes, tmp_path, capsys
+):
+    path = _two(tmp_path, _reads_membership, text=ALSO_FACTS_YML)
+    _second_fact_for_membership(fakes)
+    assert cli.main(["compare", str(path)]) == 0
+    fakes.bq.changed = ("fct_g",)
+    fakes.bq.build = LATER
+    fakes.bq.ran.clear()
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Skipping c2" not in out
+    assert "dashboard's inputs held still during the build" in out
+    assert _scripts_for(fakes.bq) == ["c1", "c2"]
+
+
+@pytest.mark.parametrize("dry", [True, False])
+def test_a_held_still_check_that_cannot_run_says_so_and_keeps_the_skip(
+    fakes, tmp_path, capsys, dry
+):
+    path = _two(tmp_path, _reads_membership, text=ALSO_FACTS_YML)
+    _second_fact_for_membership(fakes)
+    assert cli.main(["compare", str(path)]) == 0
+    fakes.bq.changed = ("fct_g",)
+    fakes.bq.build = LATER
+    fakes.bq.ran.clear()
+    capsys.readouterr()
+    # The dashboard view's own scan fails: nobody saw whether it moved.
+    _bigquery_refuses(fakes, "`rpt_d` AS t", dry=dry)
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Could not check that the dashboard's inputs held still" in out
+    assert "12345" not in out
+    assert "were not shown to hold still" in out
+    assert "did not all hold still" not in out
+    assert _scripts_for(fakes.bq) == ["c1"]
+
+
+def test_the_held_still_check_scans_no_table_the_compare_already_scanned():
+    ran = []
+
+    class Wh:
+        def estimate(self, sql):
+            return 0.0
+
+        def refuse_past_caps(self, usd):
+            pass
+
+        def rows(self, sql, timeout_s=None):
+            ran.append(sql)
+            return [{"f": 1}]
+
+    cfg = SimpleNamespace(also_facts=["m.fct_g"])
+    plan = SimpleNamespace(
+        comparison=SimpleNamespace(id="c2"),
+        cube_tables={"m.fct_f", "m.fct_g"},
+        # The dashboard reads a dim the compare already scanned and found still.
+        dash_tables={"t.rpt_d", "m.dim_locations"},
+        dash_live=False,
+    )
+    start = datetime(2026, 10, 22, 22, 44, tzinfo=timezone.utc)
+
+    held = compare._held_still(
+        cfg, [plan], {"m.fct_g"}, Wh(), report.Build(start, start, "x"),
+        scanned={"m.fct_g", "m.dim_locations"},
+    )  # fmt: skip
+
+    assert held == {"c2": True}
+    assert ran and not any("dim_locations" in sql for sql in ran)
+
+
+def test_a_resumed_comparison_that_held_still_at_its_build_is_not_skipped(
+    fakes, tmp_path, capsys
+):
+    head, rest = ALSO_FACTS_YML.split("  - id: ada-region\n", 1)
+    # c2, which reads the second fact, runs first, so it is checkpointed
+    # before c1 stops the run.
+    path = _file(
+        tmp_path,
+        head + _reads_membership(f"  - id: c2\n{rest}") + f"  - id: c1\n{rest}",
+    )
+    _second_fact_for_membership(fakes)
+    assert cli.main(["compare", str(path)]) == 0
+    fakes.bq.changed = ("fct_g",)
+    fakes.bq.build = LATER
+    fakes.bq.fail_once = "__c1_"
+    assert cli.main(["compare", str(path), "--all"]) == 1
+    # The run of the later build, beside the finished baseline's.
+    folder = max(
+        f for f in (tmp_path / "cache" / "v").iterdir() if f.name != latest.DIR
+    )
+    assert sorted(checkpoints.read_all(folder)) == ["c2"]
+    fakes.bq.ran.clear()
+    capsys.readouterr()
+
+    assert cli.main(["compare", str(path), "--all"]) == 0
+
+    out = capsys.readouterr().out
+    assert "Resuming the unfinished run of" in out
+    assert "Skipping c2" not in out
+    assert _scripts_for(fakes.bq) == ["c1"]
+    saved = json.loads((folder / "run.json").read_text())
+    assert saved["skipped"] == []
 
 
 def test_a_failed_table_scan_skips_only_the_comparisons_that_read_it(
@@ -3168,7 +3279,9 @@ def test_compare_skips_a_listed_second_fact_that_changed_during_the_build(
     fakes, tmp_path, capsys
 ):
     fakes.cube.joins = SECOND_FACT_JOIN
-    fakes.bq.changed = ("fct_g",)
+    # The dashboard's input moved too, so reading the second fact at the build
+    # end would not match it.
+    fakes.bq.changed = ("fct_g", "rpt_d")
 
     assert cli.main(["compare", str(_file(tmp_path, ALSO_FACTS_YML))]) == 1
 

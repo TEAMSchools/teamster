@@ -78,6 +78,9 @@ A validation does not check everything:
   run's moment. The result names it.
 - An identifier column reads `not compared: identifier column`. The validator
   does not compare its values, for privacy. Never compare them by hand.
+- A candidate member reads `not compared: Cube serves it from a pre-aggregation`
+  when a rollup answers its query: the rollup cannot be priced, so the member
+  stays a lead.
 
 ### Which moment each side reads
 
@@ -536,16 +539,16 @@ and keeps its previous result. The rest are compared. Then `sort` names it as
 `not compared: <why>`, and the owner review comment lists it under "Still with
 the analyst".
 
-| The reason says                                                   | What to do                                                                            |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| No rebuild check, or the sheet query or workbook changed since it | Run `rebuild-sheet` again                                                             |
-| A member that Cube's model lacks                                  | Fix the member name in the validation file, or the Cube model                         |
-| The sheet is not on a published dashboard                         | Set `unpublished: true` only if you mean to compare that sheet                        |
-| Cube answered from a pre-aggregation                              | Add a Cube-only `scope` on a never-null member the rollup lacks, with `operator: set` |
-| A table changed during the build                                  | Pick another build with `--moment`                                                    |
-| The dims put 2 rows in the same cell                              | Fix the dims so each cell is 1 row                                                    |
-| A BigQuery error, with a job id                                   | Look the job up in BigQuery for the message                                           |
-| A BigQuery error that comparing again will not help               | Make the comparison's query smaller (below)                                           |
+| The reason says                                                   | What to do                                                                                       |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| No rebuild check, or the sheet query or workbook changed since it | Run `rebuild-sheet` again                                                                        |
+| A member that Cube's model lacks                                  | Fix the member name in the validation file, or the Cube model                                    |
+| The sheet is not on a published dashboard                         | Set `unpublished: true` only if you mean to compare that sheet                                   |
+| Cube answered from a pre-aggregation                              | Add a Cube-only `scope` on a never-null member the rollup lacks, with `operator: set`            |
+| A table changed during the build                                  | Pick another build with `--moment` (a second fact passes when the dashboard's inputs held still) |
+| The dims put 2 rows in the same cell                              | Fix the dims so each cell is 1 row                                                               |
+| A BigQuery error, with a job id                                   | Look the job up in BigQuery for the message                                                      |
+| A BigQuery error that comparing again will not help               | Make the comparison's query smaller (below)                                                      |
 
 2 BigQuery errors end in "comparing it again will not help", and each says why:
 
