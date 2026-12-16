@@ -76,12 +76,12 @@ with
 
             cast(null as string) as student_contact_person_key,
         from survey_admin as sa
-        -- one row per student enrolled at the end of the survey's year
+        -- the survey window spans the whole year, so every student enrolled
+        -- that year is expected once, on the primary stint
         inner join
             {{ ref("int_students__enrollment_stints") }} as enr
             on sa.academic_year = enr.academic_year
             and enr.rn_year = 1
-            and enr.is_enrolled_recent
             and enr.grade_level between 3 and 12
         where sa.name = 'School Community Diagnostic Student Survey'
     ),
