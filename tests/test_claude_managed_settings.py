@@ -100,10 +100,9 @@ def test_no_single_slash_path_rules() -> None:
 
 def test_managed_sources_are_edit_denied() -> None:
     deny = _load(MANAGED)["permissions"]["deny"]
-    assert "Edit(//workspaces/teamster/.claude/managed/**)" in deny
-    assert (
-        "Edit(//workspaces/teamster/scripts/install-claude-managed-settings.sh)" in deny
-    )
+    # `**/` also covers worktree copies, which are what branches commit
+    assert "Edit(**/.claude/managed/**)" in deny
+    assert "Edit(**/scripts/install-claude-managed-settings.sh)" in deny
 
 
 def test_no_lockdown_keys() -> None:

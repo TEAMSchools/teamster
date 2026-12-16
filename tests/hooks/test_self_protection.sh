@@ -49,6 +49,18 @@ expect_deny "bash cat trunk config" Bash command "cat .trunk/config/.sqlfluff"
 expect_allow "read trunk.yaml" Read file_path ".trunk/trunk.yaml"
 expect_allow "grep in trunk config" Grep path ".trunk/config/"
 
+# ─── Managed settings source self-protection ─────────────────────────────────
+# The repo copies are what the next codespace rebuild installs as root, so a
+# session must not rewrite them through Bash either (worktree paths included).
+echo ""
+echo -e "${YELLOW}Managed settings source self-protection${NC}"
+
+expect_deny "bash sed managed settings" Bash command "sed -i s/x/y/ .claude/managed/managed-settings.json"
+expect_deny "bash write managed settings in a worktree" Bash command "cp /tmp/x /workspaces/teamster/.claude/worktrees/b/.claude/managed/managed-settings.json"
+expect_deny "bash edit install script" Bash command "sed -i s/x/y/ scripts/install-claude-managed-settings.sh"
+expect_allow "read managed settings" Read file_path ".claude/managed/managed-settings.json"
+expect_allow "bash other script" Bash command "cat scripts/bq-cleanup.sh"
+
 # ─── Content mentioning protected paths (should be allowed) ──────────────────
 echo ""
 echo -e "${YELLOW}Content mentioning protected paths (not accessing them)${NC}"
@@ -75,6 +87,8 @@ expect_deny "fs-mcp write_file .trunk/trunk.yaml" mcp__filesystem__write_file pa
 expect_deny "fs-mcp create_directory .trunk/config" mcp__filesystem__create_directory path "/workspaces/teamster/.trunk/config/x"
 expect_deny "fs-mcp write_file shell-snapshots" mcp__filesystem__write_file path "/home/vscode/.claude/shell-snapshots/x.sh"
 expect_deny "fs-mcp move_file destination .git/hooks/" mcp__filesystem__move_file destination "/workspaces/teamster/.git/hooks/pre-commit"
+expect_deny "fs-mcp write_file managed settings" mcp__filesystem__write_file path "/workspaces/teamster/.claude/managed/managed-settings.json"
+expect_deny "fs-mcp write_file install script" mcp__filesystem__write_file path "/workspaces/teamster/scripts/install-claude-managed-settings.sh"
 expect_deny "fs-mcp move_file source out of hooks/" mcp__filesystem__move_file source "/workspaces/teamster/.claude/hooks/check-sensitive.sh"
 
 # Read-only filesystem-MCP tools may still READ these paths (guard is write-only).
