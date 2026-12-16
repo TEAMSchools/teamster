@@ -70,6 +70,13 @@ relying on a flag:
   `runtimeClassName: gvisor`, `terminationGracePeriodSeconds` of at least 110.
 - RBAC: one Role in `claude-runner` granting the orchestrator's service account
   `create` on `jobs` and `secrets` and `get` on `jobs`. Nothing else, anywhere.
+- Admission: a `ValidatingAdmissionPolicy` denies any Job in `claude-runner`
+  that differs from the template in image (`REPLACE_ME_RUNNER_IMAGE`, by
+  digest), service account, `runtimeClassName`, token automount, security
+  context, or volume types (Secret volumes only; no host namespaces, hostPath,
+  or privileged containers). RBAC cannot limit what a Job contains; this does.
+- Image builds run as a dedicated build service account, never Cloud Build's
+  default one.
 - Account check: the hook compares `CLAUDE_RUNNER_ACCOUNT_ID` with
   `REPLACE_ME_ACCOUNT_ID` (an account ID, never an email). The hook never prints
   the work order, the email, or the account ID.
@@ -92,8 +99,8 @@ relying on a flag:
 2. Any hook failure path leaks the work order, email, or account ID into stdout
    or stderr, which go to the orchestrator log. Test in Task 3.
 3. A loosened policy or RBAC (extra egress host, a vendor host, `0.0.0.0/0`, a
-   wider Role verb or resource, a ClusterRole) must fail an invariant test.
-   Tests in Tasks 2 and 4.
+   wider Role verb or resource, a ClusterRole, a dropped admission check) must
+   fail an invariant test. Tests in Tasks 2 and 4.
 4. A branch whose `packages.yml` differs from the image: `dbt deps` fails loudly
    (read-only packages), and the wrapper still starts the session; the wrapper
    passes stdin, args, and exit code through untouched. Test in Task 1.
@@ -139,6 +146,14 @@ relying on a flag:
 - Dev datasets: `GITHUB_USER=claude_runner`, so dbt dev schemas are
   `zz_claude_runner_<project>` (`.dbt/profiles.yml`).
 - Project ID: `REPLACE_ME_PILOT_PROJECT` in every script, set once at the top.
+- Wider than least privilege, by Charlie's choice, and listed for Compliance:
+  - Copies of prod's logins for Illuminate, PowerSchool, and Renaissance. A
+    session can change the Postgres or Oracle password (locking out Dagster
+    prod) and can write over SFTP. Least privilege would be read-only pilot
+    logins from each vendor.
+  - Read access to every prod BigQuery dataset, student PII included, which
+    `--defer` builds need. With git push and the dev datasets, a session can
+    copy that data out of prod.
 
 ---
 
@@ -405,7 +420,8 @@ git commit -m "feat(claude): add the spawn-runner hook and orchestrator image"
 - Create, under `.k8s/claude-runner/orchestrator/`: `namespace.yaml` (namespace
   plus default-deny), `serviceaccount.yaml`, `rbac.yaml` (Role and RoleBinding,
   both in `claude-runner`), `onepassword-items.yaml`, `deployment.yaml`,
-  `egress.yaml`
+  `egress.yaml`, `admission-policy.yaml` (`ValidatingAdmissionPolicy` and its
+  binding to namespace `claude-runner`)
 - Modify: `.k8s/claude-runner/CLAUDE.md`
 - Test: `tests/claude_runner/test_orchestrator_manifests.py`
 
@@ -430,6 +446,11 @@ def test_orchestrator_egress(): ... # FQDN api.anthropic.com:443 only; ipBlock R
 def test_no_ingress_to_orchestrator(): ...
 def test_orchestrator_pod_lockdown(): ... # non-root, caps dropped, no escalation, no Workload Identity annotation, 1 replica
 def test_loosened_orchestrator_rejected(mutation): ...  # extra verb, extra resource, ClusterRole, extra egress
+def test_admission_policy_denies_and_binds_runner_ns(): ... # validationActions [Deny]; matches batch/v1 jobs CREATE+UPDATE in claude-runner
+def test_admission_policy_checks_every_field(): ...  # one validation each: image, serviceAccountName, runtimeClassName,
+                                                     # automount false, runAsNonRoot, no privilege escalation,
+                                                     # Secret-only volumes, no hostNetwork/hostPID/hostIPC
+def test_admission_policy_agrees_with_template(): ... # image and service account in the policy equal job-template.yaml's
 ```
 
 - [ ] **Step 2: Run them to verify they fail.** Run:
@@ -438,7 +459,11 @@ def test_loosened_orchestrator_rejected(mutation): ...  # extra verb, extra reso
 
 - [ ] **Step 3: Write the manifests.** The orchestrator's token must mount (the
       hook calls the API), so `automountServiceAccountToken` stays true on this
-      pod only. Health port 8080 named `health`, probes on `/healthz`.
+      pod only. Health port 8080 named `health`, probes on `/healthz`. The
+      admission policy uses CEL `validations` against
+      `object.spec.template.spec`; read the Kubernetes
+      `ValidatingAdmissionPolicy` docs for the GKE version first, and note in
+      the report which fields CEL cannot express.
 
 - [ ] **Step 4: Update `.k8s/claude-runner/CLAUDE.md`.**
 
@@ -497,6 +522,7 @@ def test_cluster_uses_the_shared_vpc_subnet(): ...    # --network/--subnetwork n
 def test_gsa_roles_match_the_spec(): ...              # jobUser on teamster-332318 only project-level role; no storage.*
 def test_workload_identity_binds_only_the_runner_ksa(): ...  # never claude-orchestrator
 def test_builds_all_five_images(): ...                # runner, orchestrator, http-proxy, ldap-proxy, ps-tunnel
+def test_builds_use_the_dedicated_account(): ...     # every builds submit names claude-runner-build; no project-level editor/owner grant
 def test_vpc_sc_rule_is_bigquery_only(): ...          # serviceName bigquery.googleapis.com, identity is the GSA
 ```
 
@@ -525,8 +551,13 @@ def test_vpc_sc_rule_is_bigquery_only(): ...          # serviceName bigquery.goo
     `.dbt/profiles.yml`) and grant `dataEditor` on each; grant `dataViewer` on
     each prod dataset, skipping `zz_*`; Workload Identity binding for
     `claude-runner/claude-runner` only.
-  - `05-images.sh` and `cloudbuild.yaml`: build and push the 5 images, pass
-    `CLAUDE_CODE_VERSION`, print the digests.
+  - `05-images.sh` and `cloudbuild.yaml`: create service account
+    `claude-runner-build` with only what a user-specified Cloud Build account
+    needs (Artifact Registry writer on the `claude-runner` repo, log writer,
+    read on the source bucket; confirm the list in the Cloud Build docs), run
+    every build with `--service-account` as that account and logging set to
+    Cloud Logging only, push the 5 images, pass `CLAUDE_CODE_VERSION`, print the
+    digests.
   - `vpc-sc-ingress-rule.yaml`: one BigQuery-only rule in the shape of
     `codespace-bigquery` in `.gcloud/vpc-sc/ingress.yaml`. Kept separate:
     `apply.sh` replaces the whole list, so it joins `ingress.yaml` only after
@@ -557,7 +588,8 @@ noted.
 
 - [ ] **Step 1: Reviews.** IT reviews `02-shared-vpc.sh`, the subnet ranges, and
       both egress allowlists. Compliance signs off on the pilot, the secret
-      list, and the accepted risks (password changes, Renaissance SFTP writes).
+      list, and the wider-than-least-privilege items in _Rulings_ (prod logins,
+      prod read access including PII).
 - [ ] **Step 2: Run `01` through `03`.** Wait until the FQDN policy is enforcing
       (nodes restarted).
 - [ ] **Step 3: Run `04-identity.sh`.** Then Claude appends
@@ -569,7 +601,10 @@ noted.
       Job template is baked into the orchestrator image. Then image digests.
 - [ ] **Step 5: Proxies plan Part B, Task 7** (1Password, Connect, operator,
       Directory account, apply proxies). The operator watches
-      `claude-orchestrator`, `claude-runner`, and `claude-proxies`.
+      `claude-orchestrator`, `claude-runner`, and `claude-proxies`. Check the
+      operator's RBAC after install: its Secret rights must cover those 3
+      namespaces only. If the Helm chart grants them cluster-wide, switch to its
+      namespaced settings (confirm the values in the chart) before continuing.
 - [ ] **Step 6: Apply runner, then orchestrator.** Put the `teamster`
       environment key and the Oracle login in 1Password, fill their item paths,
       apply `.k8s/claude-runner/runner/` then
@@ -605,7 +640,11 @@ Each step maps to the spec's _Acceptance_ list and its revision.
       Expected: the hook logs a refusal (exit 2), no pod starts, the session
       never runs.
 - [ ] **Step 7: Blocked 7.** Proxies plan Part B, Task 8, Steps 2-3.
-- [ ] **Step 8: Close out.** End the session; the Job's pod and its work-order
+- [ ] **Step 8: Admission policy.** As the orchestrator
+      (`kubectl --as=system:serviceaccount:claude-orchestrator:claude-orchestrator`),
+      create a Job in `claude-runner` with another image, then one with a
+      hostPath volume. Expected: both denied by the policy.
+- [ ] **Step 9: Close out.** End the session; the Job's pod and its work-order
       Secret are gone within 5 minutes. Switch to
       `--confine-repo-settings enforce` once the warn logs are clean. Tune
       `--expected-spawn-seconds` from Step 1's timing. Record results in the PR
