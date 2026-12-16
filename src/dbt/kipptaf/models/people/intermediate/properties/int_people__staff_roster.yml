@@ -2,6 +2,12 @@ models:
   - name: int_people__staff_roster
     config:
       materialized: table
+      # A Tableau workbook queries this table directly. Gated to prod so dev and
+      # CI builds leave IAM alone.
+      grants: >-
+        {{ {'roles/bigquery.dataViewer':
+        ['serviceAccount:tableau@teamster-332318.iam.gserviceaccount.com']} if
+        target.name == 'prod' else {} }}
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

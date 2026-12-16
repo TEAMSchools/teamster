@@ -1,0 +1,46 @@
+models:
+  - name: int_people__signature_requests
+    description: >-
+      One row per DocuSign envelope from the docusign_status_feed tab, with the
+      envelope-level status and send time. Signer rows are in
+      int_people__signature_request_signers.
+    columns:
+      - name: envelope_id
+        data_type: string
+        description: DocuSign envelope id. One row per value.
+        data_tests:
+          - unique:
+              config:
+                severity: error
+      - name: form_title
+        data_type: string
+        description: >-
+          Envelope subject line, which names the form and period. Some subjects
+          include the staff member's name.
+        config:
+          meta:
+            contains_pii: true
+      - name: sender_email
+        data_type: string
+        description:
+          Lowercased email of the DocuSign account that sent the form.
+        config:
+          meta:
+            contains_pii: true
+      - name: envelope_status
+        data_type: string
+        description: Lowercased DocuSign envelope status.
+      - name: sent_timestamp
+        data_type: timestamp
+        description: Earliest time the feed recorded for the envelope, in UTC.
+      - name: sent_date
+        data_type: date
+        description: Local calendar date the envelope was sent.
+      - name: is_completed
+        data_type: boolean
+        description: >-
+          True when the envelope status is completed, or, when no envelope
+          status was recorded, every signer has completed.
+      - name: is_voided_or_declined
+        data_type: boolean
+        description: True when the envelope was voided or any signer declined.

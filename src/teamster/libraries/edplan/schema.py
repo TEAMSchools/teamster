@@ -11,6 +11,7 @@ class NJSmartPowerschool(BaseModel):
     mddisabling_condition3: str | None = None
     mddisabling_condition4: str | None = None
     mddisabling_condition5: str | None = None
+    nj_ptc_code: str | None = None
     nj_se_consenttoimplementdate: str | None = None
     nj_se_delayreason: str | None = None
     nj_se_earlyintervention: str | None = None
@@ -24,6 +25,8 @@ class NJSmartPowerschool(BaseModel):
     nj_se_referraldate: str | None = None
     nj_timeinregularprogram: str | None = None
     preschooledenvironment: str | None = None
+    programservicebegindate: str | None = None
+    programserviceenddate: str | None = None
     schoolageedenvironment: str | None = None
     sldbasicreadingskills: str | None = None
     sldlisteningcomprehension: str | None = None

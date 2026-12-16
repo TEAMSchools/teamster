@@ -310,15 +310,19 @@ class Warehouse:
         """USD priced or billed since the latest `budget` opened."""
         return self._spent
 
-    def script(self, statements: list[str]) -> list[dict]:
+    def script(
+        self, statements: list[str], timeout_s: float | None = None
+    ) -> list[dict]:
         """Run `statements` as one multi-statement job and return the last one's
         rows.
 
-        The job is capped and billed as a whole, as `rows` caps and bills one
-        query. Used to save a comparison's unmatched rows and count them in the
-        same job (`reconcile.reconcile_script`).
+        The job is capped, billed and bounded by `timeout_s` as a whole, as
+        `rows` caps, bills and bounds one query. Used to save a comparison's
+        unmatched rows and count them in the same job
+        (`reconcile.reconcile_script`), and to build the formula check's
+        matched keys once (`formula.matched_script`).
         """
-        return self.rows(";\n".join(statements))
+        return self.rows(";\n".join(statements), timeout_s=timeout_s)
 
     def saved_labels(self, table_id: str) -> dict[str, str] | None:
         """A saved table's labels, or None when the table is gone (expired or

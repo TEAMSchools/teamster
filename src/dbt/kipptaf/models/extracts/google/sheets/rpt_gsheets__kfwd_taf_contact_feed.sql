@@ -5,7 +5,7 @@ select
     r.ktc_cohort as sf_cohort,
     r.contact_birthdate as dob,
     r.exit_school_name,
-    r.exit_date,
+    r.last_enrolled_date as exit_date,
     r.exit_grade_level,
     r.current_grade_level_projection,
     r.contact_expected_hs_graduation as expected_hs_grad_date,

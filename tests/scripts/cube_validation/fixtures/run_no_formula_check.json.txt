@@ -42,6 +42,7 @@
   ],
   "quiet": [],
   "reconfirm": [],
+  "reconfirm_why": {},
   "no_longer_needed": [],
   "partly_stale": [],
   "open_gaps": [],
@@ -94,6 +95,7 @@
    "dashboard": "d"
   }
  },
+ "measure_fingerprints": {},
  "decisions_fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
  "gaps_unknown": [
   "mastery: missing cuts and filters unknown (the rebuild check predates them); re-run `rebuild-sheet`"
@@ -101,6 +103,7 @@
  "dashboard_filters": [],
  "cube_host": "h",
  "fact": "m.fct",
+ "also_facts": [],
  "diff_cells": [
   {
    "comparison": "mastery",

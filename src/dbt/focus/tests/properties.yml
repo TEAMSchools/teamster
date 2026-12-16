@@ -26,7 +26,7 @@ data_tests:
   - name: test_focus__idea_educational_environment_classified
     description: >-
       Guards the custom_863 decode that drives is_out_of_district and its three
-      companion columns on the Focus branch of int_students__student_enrollments
+      companion columns on the Focus branch of int_students__enrollment_stints
       (#5041). The derivation classifies seven of the field's options -- C
       correctional facility, D center school, F public residential facility, H
       hospital/homebound and P private school with public school services are

@@ -9,12 +9,12 @@ models:
       sheet. Every Miami student with a prior-year score gets a row, whatever
       FTE survey data has loaded. fldoe_dynamic_percentile_rank ranks only the
       students who count for the year, which depends on how much FTE survey data
-      has loaded for that year. Survey 3 data loaded means students with
-      is_fldoe_fte_all. Only survey 2 loaded means students with is_fldoe_fte_2.
-      No survey data means currently enrolled students (enroll_status 0), so
-      that year's dynamic rank moves as students enroll or withdraw, and shifts
-      again once survey data loads. fldoe_percentile_rank does not depend on FTE
-      data.
+      has loaded for that year. Survey 3 data loaded means students counted in
+      both FTE surveys 2 and 3. Only survey 2 loaded means students counted in
+      survey 2. No survey data means currently enrolled students (enroll_status
+      0), so that year's dynamic rank moves as students enroll or withdraw, and
+      shifts again once survey data loads. fldoe_percentile_rank does not depend
+      on FTE data.
     config:
       meta:
         contains_pii: true
@@ -109,6 +109,12 @@ models:
         description:
           Lowest scale score of sublevel 6, the first proficient sublevel, at
           the student's current grade.
+      - name: prev_pm3_sublevel_scale_low
+        data_type: int64
+        description:
+          Lowest scale score of prev_pm3_sublevel_number at the student's
+          current grade, from the i-Ready crosswalk sheet. Null when the sheet
+          has no scale for that grade, as for grade 9 math.
       - name: scale_points_to_growth_pm3
         data_type: int64
         description:
@@ -135,15 +141,13 @@ unit_tests:
       - input: ref('int_fldoe__fte_pivot')
         rows:
           - { academic_year: 2025, survey_2: 1, survey_3: 1 }
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         rows:
           - {
               academic_year: 2026,
               student_number: 101,
               grade_level: 4,
               _dbt_source_project: kippmiami,
-              fleid: FL0000000101,
-              enroll_status: 0,
               rn_year: 1,
               region: Miami,
             }
@@ -152,10 +156,22 @@ unit_tests:
               student_number: 102,
               grade_level: 4,
               _dbt_source_project: kippmiami,
-              fleid: FL0000000102,
-              enroll_status: 2,
               rn_year: 1,
               region: Miami,
+            }
+      - input: ref('int_students__students')
+        rows:
+          - {
+              student_number: 101,
+              _dbt_source_project: kippmiami,
+              florida_education_identifier: FL0000000101,
+              enroll_status: 0,
+            }
+          - {
+              student_number: 102,
+              _dbt_source_project: kippmiami,
+              florida_education_identifier: FL0000000102,
+              enroll_status: 2,
             }
       - input: ref('int_assessments__state_scores')
         rows:

@@ -39,7 +39,7 @@ with
 
         from {{ ref("int_extracts__student_enrollments") }} as e
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as s
+            {{ ref("int_students__course_enrollments") }} as s
             on e.student_number = s.students_student_number
             and e.academic_year = s.cc_academic_year
             and s.rn_course_number_year = 1
@@ -83,7 +83,7 @@ with
 
         from {{ ref("int_extracts__student_enrollments_subjects") }} as e
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as s
+            {{ ref("int_students__course_enrollments") }} as s
             on e.student_number = s.students_student_number
             and e.academic_year = s.cc_academic_year
             and e.powerschool_credittype = s.courses_credittype

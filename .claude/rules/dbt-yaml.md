@@ -305,9 +305,13 @@ steps:
 
 1. Warn: a `warn` test on the earliest model that sees the defect. Its
    description names the source system, what is wrong, and what to change there.
-2. Defend: a downstream model handles the bad rows on purpose, by a dedup (A5),
-   a filter, or a business rule, and its SQL or a comment says so. An inner join
-   or a roster-driven left join that happens to drop the rows is not a defense.
+2. Defend: a model downstream of the warned one handles the bad rows on purpose,
+   by a dedup (A5), a filter, or a business rule, and its SQL or a comment says
+   so. A dedup or a collapse to 1 agreed value picks a row, so it sits in `stg_`
+   or a source `int_` (A5), not in the domain model that consumes it. A filter
+   that drops every row of a bad key picks no row, so it may sit in a domain
+   `int_`. An inner join or a roster-driven left join that happens to drop the
+   rows is not a defense.
 3. Error: an `error` test on the defended model proves the defense held. When
    the defense makes that data test unfailable (_Choosing a test_), a unit test
    on the defended model is the proof instead.
@@ -317,9 +321,10 @@ defense and its proof. Data with no correct fallback, such as a misspelled row
 on a hand-kept config sheet, is still defended: drop the row on purpose. Make
 the test an `error` gate with no defense only when the data's owner asks for a
 paused refresh instead of missing rows. A failing gate skips only downstream
-tables; a view between the gate and its consumers still reads the bad rows. A
-dedup hides the defect from every test after it, so the warn test reads the
-source (_Choosing a singular test_).
+tables; a view between the gate and its consumers still reads the bad rows. When
+the defense must sit in the earliest model, as a `stg_` dedup does, it hides the
+defect from every test on that model, so the warn test reads the source instead
+(_Choosing a singular test_).
 
 2 cases need no defense. The first is a missing value every consumer already
 shows as missing (blank, untested, not yet entered), so no count or label comes

@@ -11,19 +11,18 @@ models:
       drops out of the extract silently -- no error, just a missing column.
       Before each cycle's submission, confirm the current AY's actual AP courses
       (query stg_google_sheets__collegeboard__ap_course_crosswalk joined through
-      base_powerschool__course_enrollments) still match this model's pivot list.
-      The ap_courses CTE's case statement also remaps a few College Board
-      crosswalk names to CSGF's own official naming for that cycle (e.g. AP US
-      History -> AP United States History) -- CSGF's exact expected names can
-      change cycle to cycle and don't always match the crosswalk's canonical
-      naming; update that case statement, per the csgf-data-collection skill,
-      whenever CSGF's list changes. Column order matches CSGF's own AP Offerings
-      task column order exactly (confirmed against the live task, 2026-2027
-      cycle) so a straight copy/paste from this model's output needs no
-      reordering. 11 columns (ap_chinese_language_and_culture,
-      ap_european_history, ap_german_language_and_culture,
-      ap_italian_language_and_culture, ap_japanese_language_and_culture,
-      ap_latin, ap_music_theory, ap_physics_2,
+      int_students__course_enrollments) still match this model's pivot list. The
+      ap_courses CTE's case statement also remaps a few College Board crosswalk
+      names to CSGF's own official naming for that cycle (e.g. AP US History ->
+      AP United States History) -- CSGF's exact expected names can change cycle
+      to cycle and don't always match the crosswalk's canonical naming; update
+      that case statement, per the csgf-data-collection skill, whenever CSGF's
+      list changes. Column order matches CSGF's own AP Offerings task column
+      order exactly (confirmed against the live task, 2026-2027 cycle) so a
+      straight copy/paste from this model's output needs no reordering. 11
+      columns (ap_chinese_language_and_culture, ap_european_history,
+      ap_german_language_and_culture, ap_italian_language_and_culture,
+      ap_japanese_language_and_culture, ap_latin, ap_music_theory, ap_physics_2,
       ap_physics_c_electricity_and_magnetism, ap_physics_c_mechanics,
       ap_research) plus 3 scoring-subscore columns (ap_calculus_bc_ab_subscore,
       ap_music_aural_subscore, ap_music_non_aural_subscore) exist on CSGF's task

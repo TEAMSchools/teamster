@@ -16,7 +16,7 @@ from google.api_core.exceptions import GoogleAPIError
 
 from . import checkpoints, coverage, latest, reconcile, report, saved, tableau
 from .bq import CostCapError, Warehouse, job_failure, permanent_failure
-from .config import Comparison, ViewConfig
+from .config import Comparison, ViewConfig, skip_line
 from .cube_client import Cube, network_schools
 from .moment import (
     WINDOW,
@@ -48,6 +48,7 @@ from .pipeline import (
     expanded_fingerprints,
     grouped_dims,
     inline_unmatched,
+    measure_fingerprint,
     reconcile_args,
     row_pairs,
     row_query,
@@ -92,6 +93,15 @@ def _skip_keys(skips: Iterable[Skip]) -> list[tuple[str, str]]:
         (s.comparison, _UTC_TIME.sub("<time>", _JOB_ID.sub("job ?", s.why)))
         for s in skips
     ]
+
+
+def _served(cube_host: str, cube_source: dict | None) -> tuple[str, str]:
+    """What a run was checked against, as verdicts read it: the tree of a
+    local server of main's src/cube, else the host. A local server's port and
+    main's commit change on every run without changing the model served."""
+    if cube_source:
+        return ("tree", cube_source["tree"])
+    return ("host", cube_host)
 
 
 def _say_skips(skips: list[Skip]) -> None:
@@ -272,6 +282,7 @@ class _Plan:
 
     comparison: Comparison
     fingerprints: dict[str, str]
+    measure: str
     cuts: list[_CutPlan]
     rows: RowSides | None
     # The save script's rows as 1 query (`inline_unmatched`), to price it.
@@ -281,6 +292,10 @@ class _Plan:
     cube_tables: set[str]
     live: set[str]
     moved: dict[str, bool] = dataclasses.field(default_factory=dict)
+    # The tables the dashboard side reads, and whether it reads a live
+    # (external) one, which no scan can pin: `_held_still` reads both.
+    dash_tables: set[str] = dataclasses.field(default_factory=set)
+    dash_live: bool = False
 
     def queries(self) -> list[str]:
         """Every query that bills, in the order `_execute` reads their prices:
@@ -324,14 +339,19 @@ def _plan_one(
     ex = Expand(cfg, cube, schools, wh)
     cube_sql, at = ex.cube_sql, ex.at
     fingerprints = expanded_fingerprints(cfg, comparison, ex, build)
+    measure = measure_fingerprint(cfg, comparison, ex)
     cube_tables: set[str] = set()
     live: set[str] = set()
+    dash_tables: set[str] = set()
+    dash_live = False
     cuts: list[_CutPlan] = []
     for cut in comparison_cuts(comparison):
         cube_at = at(cube_sql(cell_query(cfg.view, comparison, cut)), build.end)
         dash_at = at(sheet_query(cfg, comparison, cut), build.start)
         cube_tables |= cube_at.tables
         live |= cube_at.live | dash_at.live
+        dash_tables |= dash_at.tables
+        dash_live = dash_live or bool(dash_at.live)
         unfiltered = None
         if comparison.dashboard_filters:
             # The sheet query again without them, to name the cells they drop.
@@ -350,10 +370,12 @@ def _plan_one(
     rows, unmatched_sql, students_sql = None, None, None
     shared: list[str] = []
     if comparison.rows is not None:
-        cube_at = at(cube_sql(row_query(cfg.view, comparison), rows=True), build.end)
+        cube_at = at(cube_sql(row_query(cfg.view, comparison)), build.end)
         dash_at = at(dashboard_rows_sql(cfg, comparison), build.start)
         cube_tables |= cube_at.tables
         live |= cube_at.live | dash_at.live
+        dash_tables |= dash_at.tables
+        dash_live = dash_live or bool(dash_at.live)
         shared = sorted(cube_at.tables & dash_at.tables)
         # Unchanged between start and end (`_settle_moved` skips otherwise),
         # so the Cube side reads its shared tables at the start: BigQuery
@@ -380,6 +402,7 @@ def _plan_one(
     return _Plan(
         comparison=comparison,
         fingerprints=fingerprints,
+        measure=measure,
         cuts=cuts,
         rows=rows,
         unmatched_sql=unmatched_sql,
@@ -387,6 +410,8 @@ def _plan_one(
         students_sql=students_sql,
         cube_tables=cube_tables,
         live=live,
+        dash_tables=dash_tables,
+        dash_live=dash_live,
     )
 
 
@@ -422,8 +447,8 @@ def _execute(
     """Run a plan's queries; return its comparison's slice of the run.
 
     The rows are reconciled in one job that also saves the unmatched ones to
-    the scratch dataset (`save_script`), labelled with the view, the moment,
-    the comparison and its `checkpoint_fingerprint`.
+    the scratch dataset (`save_script`), labelled with the validation file, the
+    moment, the comparison and its `checkpoint_fingerprint`.
 
     Args:
         prices: Each of `plan.queries()`'s dry-run prices, in its order; a
@@ -435,6 +460,7 @@ def _execute(
         cube_tables=set(plan.cube_tables), live=set(plan.live), moved=dict(plan.moved)
     )
     sides.fingerprints[comparison.id] = plan.fingerprints
+    sides.measures[comparison.id] = plan.measure
     price = iter(prices)
     for cut, step in zip(comparison_cuts(comparison), plan.cuts, strict=True):
         sides.cell_sql.setdefault(comparison.id, {})[step.label] = [
@@ -463,9 +489,9 @@ def _execute(
                 cfg,
                 comparison,
                 plan.rows,
-                saved.table_sql(saved.table_id(cfg.view, build, comparison.id)),
+                saved.table_sql(saved.table_id(cfg.key, build, comparison.id)),
                 saved.labels(
-                    cfg.view,
+                    cfg.key,
                     build,
                     comparison.id,
                     checkpoint_fingerprint(comparison, plan.fingerprints),
@@ -538,33 +564,112 @@ def _say_caveats(comparisons: list[Comparison], skips: list[Skip]) -> list[str]:
 
 
 def _moved_fact_skips(
-    cfg: ViewConfig, build: Build, changed: set[str], reads: dict[str, set[str]]
+    cfg: ViewConfig,
+    build: Build,
+    changed: set[str],
+    reads: dict[str, set[str]],
+    held: dict[str, bool] | None = None,
 ) -> list[Skip]:
     """Skip each comparison whose Cube SQL reads a fact in `cfg.also_facts`
-    that is among the `changed` tables.
+    that is among the `changed` tables, unless its dashboard side held still.
 
     The moment is a build of `cfg.fact`: the dashboard is read at its start and
-    Cube at its end, so a second fact must hold still in between, or Cube's
-    answer mixes 2 moments of it. A second fact has no build of its own to
-    pick, so only this check applies to it.
+    Cube at its end. A second fact that changed in between is read at the end,
+    so the 2 sides agree only when every table the dashboard reads held still
+    across the build: then its start is its end too (`_held_still`). A second
+    fact has no build of its own to pick, so only this check applies to it.
 
     Args:
         reads: Per comparison id, the tables its Cube SQL reads.
+        held: Per comparison id, whether every table its dashboard side reads
+            was shown to hold still across the build; a comparison not in it
+            is skipped.
     """
+    held = held or {}
     moved = [f for f in cfg.also_facts if f in changed]
     out = []
     for cid, tables in reads.items():
-        if facts := [f for f in moved if f in tables]:
+        if (facts := [f for f in moved if f in tables]) and not held.get(cid):
             out.append(
                 Skip(
                     cid,
                     f"{', '.join(facts)} changed during the build of {cfg.fact} "
                     f"({utc_literal(build.start)} to {utc_literal(build.end)}); "
-                    "Cube reads it at the build end and the dashboard's inputs "
-                    "are read at the start, so pick another build with `--moment`",
+                    "Cube reads it at the build end and the dashboard's inputs, "
+                    "read at the start, were not shown to hold still, so pick "
+                    "another build with `--moment`",
                 )
             )
     return out
+
+
+def _held_still(
+    cfg: ViewConfig,
+    plans: list[_Plan],
+    changed: set[str],
+    wh: Warehouse,
+    build: Build,
+    *,
+    scanned: set[str],
+) -> dict[str, bool]:
+    """Per comparison that reads a second fact which changed during the build,
+    whether every table its dashboard side reads held still across it.
+
+    Only those comparisons are checked, and only their dashboard tables not in
+    `scanned`, the tables the compare already fingerprinted (`changed` holds
+    those that moved): they are priced, checked against the caps, then
+    fingerprinted at both ends of the build. A dashboard side that reads a
+    live (external) table cannot be pinned, so it never holds still. When
+    BigQuery refuses the check, it says so and no comparison holds still.
+    """
+    moved = {f for f in cfg.also_facts if f in changed}
+    movers = [p for p in plans if p.cube_tables & moved]
+    if not movers:
+        return {}
+    known = set(scanned)
+    scanned_now = sorted(
+        {t for p in movers if not p.dash_live for t in p.dash_tables} - known
+    )
+    try:
+        usd = sum(
+            wh.estimate(fingerprint_sql(t, ts))
+            for t in scanned_now
+            for ts in (build.start, build.end)
+        )
+    except GoogleAPIError as exc:
+        return _unchecked(exc, "pricing")
+    wh.refuse_past_caps(usd)
+    print(
+        f"{', '.join(sorted(moved))} changed during the build: checking that the "
+        f"dashboard's {len(scanned_now)} input tables held still, ${usd:.2f} "
+        "(dry run)."
+    )
+    try:
+        dash_changed = set(changed_between(wh, scanned_now, build.start, build.end))
+    except GoogleAPIError as exc:
+        return _unchecked(exc, "scanning")
+    held = {
+        p.comparison.id: not p.dash_live
+        and not (p.dash_tables & (dash_changed | set(changed)))
+        for p in movers
+    }
+    for cid, ok in held.items():
+        if ok:
+            print(
+                f"Comparison {cid}: the dashboard's inputs held still during the "
+                "build, so Cube reads the second fact at the build end."
+            )
+    return held
+
+
+def _unchecked(exc: GoogleAPIError, step: str) -> dict[str, bool]:
+    """No comparison holds still: say BigQuery refused the check's `step`,
+    by job and reason only, since its message can quote a value."""
+    print(
+        "Could not check that the dashboard's inputs held still: BigQuery "
+        f"refused {step} their tables ({job_failure(exc)})."
+    )
+    return {}
 
 
 # The keys a comparison needs before `compare` can build its queries.
@@ -714,7 +819,7 @@ def _run_folder(
         build = pick_moment(
             fact_builds(wh, cfg.fact, since=now - WINDOW), now, requested, cfg.fact
         )
-        folder = report.run_dir(cache_root, cfg.view, build)
+        folder = report.run_dir(cache_root, cfg.key, build)
         there = checkpoints.unfinished(folder)
         if restart or there is None or there.fact != cfg.fact:
             checkpoints.clear(folder, keep_spend_of=None if restart else cfg.fact)
@@ -722,7 +827,7 @@ def _run_folder(
             resuming(there, build)
         return folder, build
 
-    unfinished = checkpoints.find_unfinished(cache_root, cfg.view, cfg.fact)
+    unfinished = checkpoints.find_unfinished(cache_root, cfg.key, cfg.fact)
     if unfinished is not None and restart:
         checkpoints.clear(unfinished.folder)
         unfinished = None
@@ -755,7 +860,7 @@ def _run_folder(
     build = pick_moment(
         fact_builds(wh, cfg.fact, since=now - WINDOW), now, None, cfg.fact
     )
-    folder = report.run_dir(cache_root, cfg.view, build)
+    folder = report.run_dir(cache_root, cfg.key, build)
     checkpoints.clear(folder, keep_spend_of=None if restart else cfg.fact)
     return folder, build
 
@@ -781,6 +886,7 @@ def compare(
     cache_root: Path,
     tbl: tableau.Tableau,
     cube_host: str = "",
+    cube_source: dict | None = None,
     resume: bool = False,
     restart: bool = False,
     clock: Callable[[], datetime] = utcnow,
@@ -812,7 +918,8 @@ def compare(
     (`_sql_skips`) or at the run's moment, or a dry run it needs fails; after
     the price, when its Cube SQL reads a fact in `also_facts` that changed
     during the build, both sides' rows read a table that did, or one of its
-    queries fails in BigQuery, whose spend stays counted (`_compare_all`). A
+    queries fails in BigQuery, whose spend stays counted, or a change scan of a
+    table it reads fails, which leaves its stability unknown (`_compare_all`). A
     BigQuery error is skipped as its job and reason code, never its message,
     which can quote values; only a cap (`CostCapError`) stops the run. The
     skips are kept in `run.json` as `skipped`. Every query a comparison bills
@@ -837,7 +944,7 @@ def compare(
         raise Refusal("`--comparison` and `--all` pick the comparisons; pass one")
     comparisons = [c for c in cfg.comparisons if c.confirmed]
     for skipped in (c for c in cfg.comparisons if not c.confirmed):
-        print(f"Skipping comparison {skipped.id!r}: not confirmed.")
+        print(skip_line(skipped))
     if not comparisons:
         raise Refusal(f"{cfg.view}: no confirmed comparison to run")
     if only and (unknown := sorted(set(only) - {c.id for c in comparisons})):
@@ -858,7 +965,7 @@ def compare(
                 f"{comparison.rebuild_check.matched_at}."
             )
 
-    results_dir = latest.folder(cache_root / cfg.view, cfg.fact)
+    results_dir = latest.folder(cache_root / cfg.key, cfg.fact)
 
     def compose(**kwargs) -> RunResult:
         return compose_run(
@@ -867,6 +974,7 @@ def compare(
             results_dir,
             cube=cube,
             cube_host=cube_host,
+            cube_source=cube_source,
             totals=_say_caveats(comparisons, skips),
             cache_root=cache_root,
             **kwargs,
@@ -936,12 +1044,22 @@ def compare(
                     "Composing run.json again to record the comparisons skipped. "
                     "Nothing is compared."
                 )
+            elif _served(
+                (last or {}).get("cube_host", ""), (last or {}).get("cube_source")
+            ) != _served(cube_host, cube_source):
+                # `stale_comparisons` just checked every result against this
+                # Cube; without this, a run of an older tree of main's
+                # src/cube keeps refusing its verdicts.
+                print(
+                    "Composing run.json again to record the Cube it was checked "
+                    "against. Nothing is compared."
+                )
             else:
                 _say_caveats(comparisons, skips)
                 print(OTHERS_CURRENT if skips else ALL_CURRENT)
                 return None
             newest = max((r.moment for r in results.values()), key=lambda m: m.end)
-            folder = report.run_dir(cache_root, cfg.view, newest)
+            folder = report.run_dir(cache_root, cfg.key, newest)
             return compose(
                 build=newest,
                 folder=folder,
@@ -1129,16 +1247,28 @@ def _compare_all(
         except GoogleAPIError as exc:
             skips += unscanned(t, "a scan of", exc)
     gone = {s.comparison for s in skips}
+    held = _held_still(
+        cfg,
+        [p for p in plans if p.comparison.id not in gone],
+        changed,
+        wh,
+        build,
+        scanned=set(scanned),
+    )
+    # A comparison taken from this run's checkpoint was compared at this build,
+    # so it passed this check then; it is not planned again to check it now.
+    held |= {cid: True for cid in slices if cid not in gone}
     skips += _moved_fact_skips(
         cfg,
         build,
         changed,
         {p.comparison.id: p.cube_tables for p in plans if p.comparison.id not in gone}
         | {
-            cid: held.cube_tables
-            for cid, (_, held) in slices.items()
+            cid: held_slice.cube_tables
+            for cid, (_, held_slice) in slices.items()
             if cid not in gone
         },
+        held,
     )
     gone = {s.comparison for s in skips}
     slices = {cid: v for cid, v in slices.items() if cid not in gone}

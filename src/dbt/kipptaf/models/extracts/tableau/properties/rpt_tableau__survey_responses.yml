@@ -5,9 +5,11 @@ models:
       the respondent's staff roster attributes as of the submission date.
       Limited to the surveys the dashboard reports on, and to rounds that have
       closed: a round's answers appear the first time the view is read after its
-      end date in the reporting terms sheet. Surveys with no matching round are
-      kept. Completion tracking reads int_surveys__survey_submissions instead,
-      so it stays live during a round.
+      end date in the reporting terms sheet. Intent to Return (ITR) and Leader
+      Intent to Return (LITR) answers are the exception and show while their
+      round is open, because managers follow up on them during the round.
+      Surveys with no matching round are kept. Completion tracking reads
+      int_surveys__survey_submissions instead, so it stays live during a round.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

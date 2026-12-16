@@ -19,6 +19,13 @@ Three identities reach BigQuery here, and they differ in what they can read:
   mean expiry, not a missing grant. Switch to the MCP or ADC rather than
   retrying. For one-off CSV dumps only.
 
+A `403` whose message says `Request is prohibited by organization's policy` and
+carries a `vpcServiceControlsUniqueIdentifier` is the VPC Service Controls
+perimeter, not IAM: do not suggest a role grant. Look the id up in the
+`cloudaudit.googleapis.com/policy` log; the fix is a rule in
+`.gcloud/vpc-sc/ingress.yaml`. Procedure:
+`docs/troubleshooting/vpc-service-controls.md`.
+
 ## MCP tools
 
 - `execute_sql_readonly` for every query. `execute_sql` (read-write) is in

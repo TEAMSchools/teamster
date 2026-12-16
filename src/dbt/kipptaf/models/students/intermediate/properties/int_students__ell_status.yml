@@ -1,0 +1,41 @@
+models:
+  - name: int_students__ell_status
+    description: >-
+      ELL (English Language Learner) status spans per student and region,
+      unclipped; int_students__enrollment_status_union binds them to stints. New
+      Jersey spans come from the PowerSchool LEP begin and end dates (primary
+      and secondary record). Miami carries 1 span per student covering every
+      date, for a student flagged ELL.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - _dbt_source_project
+              - effective_date_start
+          config:
+            severity: error
+    columns:
+      - name: student_number
+        data_type: int64
+        description: Canonical network student number.
+        config:
+          meta:
+            contains_pii: true
+      - name: _dbt_source_project
+        data_type: string
+        description: District code location of the source record.
+      - name: effective_date_start
+        data_type: date
+        description: First date of the source span. `1900-01-01` for Miami.
+      - name: effective_date_end
+        data_type: date
+        description: >-
+          Last date of the source span (inclusive). `9999-12-31` when
+          open-ended.
+      - name: is_ell
+        data_type: boolean
+        description: True on every row; the model holds ELL spans only.
+      - name: is_current
+        data_type: boolean
+        description: True when effective_date_end is `9999-12-31`.

@@ -56,24 +56,18 @@ def test_regex_pattern_replace():
         assert "?P<" not in result_pattern
 
 
-def test_ghseet_asset_key_rename():
+def test_gsheet_asset_key_prefix():
     from teamster.code_locations.kipptaf.dbt.assets import manifest
 
-    asset_keys_old = set()
-    asset_keys_new = set()
+    asset_keys = [
+        source["config"]["meta"]["dagster"]["asset_key"]
+        for source in manifest["sources"].values()
+        if source.get("external")
+        and source["external"]["options"]["format"] == "GOOGLE_SHEETS"
+    ]
 
-    for source in manifest["sources"].values():
-        if (
-            source.get("external")
-            and source["external"]["options"]["format"] == "GOOGLE_SHEETS"
-        ):
-            asset_keys_old.add(
-                str(["kipptaf", source["source_name"], source["name"].split("__")[-1]])
-            )
-
-            asset_keys_new.add(str(source["config"]["meta"]["dagster"]["asset_key"]))
-
-    assert asset_keys_new == asset_keys_old
+    assert asset_keys
+    assert all(key[:3] == ["kipptaf", "google", "sheets"] for key in asset_keys)
 
 
 def test_foo():

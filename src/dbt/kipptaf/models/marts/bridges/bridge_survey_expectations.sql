@@ -18,18 +18,6 @@ with
         inner join {{ ref("dim_surveys") }} as s on sa.survey_key = s.survey_key
     ),
 
-    student_enrollments as (
-        select
-            student_number,
-            academic_year,
-            entrydate,
-            enroll_status,
-            grade_level,
-
-            regexp_extract(_dbt_source_relation, r'(kipp\w+)_') as _dbt_source_project,
-        from {{ ref("int_extracts__student_enrollments") }}
-    ),
-
     staff as (
         select
             sa.survey_administration_key,
@@ -88,10 +76,12 @@ with
 
             cast(null as string) as student_contact_person_key,
         from survey_admin as sa
+        -- the survey window spans the whole year, so every student enrolled
+        -- that year is expected once, on the primary stint
         inner join
-            student_enrollments as enr
+            {{ ref("int_students__enrollment_stints") }} as enr
             on sa.academic_year = enr.academic_year
-            and enr.enroll_status = 0
+            and enr.rn_year = 1
             and enr.grade_level between 3 and 12
         where sa.name = 'School Community Diagnostic Student Survey'
     ),

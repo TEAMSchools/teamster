@@ -54,6 +54,7 @@ nav:
       - SFTP Integration: guides/sftp-integration.md
       - Claude Code & Superpowers: guides/superpowers.md
       - Cube: guides/cube.md
+      - Moving a Dashboard to Cube: guides/cube-dashboard-build.md
       - Cube Validation: guides/cube-validation.md
       - Claude + Cube Connector: guides/claude-cube-connector.md
       - Cube Access - Individual Exceptions:
@@ -63,6 +64,7 @@ nav:
       - Dagster: troubleshooting/dagster.md
       - dbt: troubleshooting/dbt.md
       - VS Code: troubleshooting/vscode.md
+      - VPC Service Controls: troubleshooting/vpc-service-controls.md
   - Reference:
       - Architecture: reference/architecture.md
       - Adding an Integration: reference/adding-an-integration.md
@@ -89,6 +91,8 @@ nav:
       - Academic Health Data Model: models/academic-health-data-model.md
       - Grad Plan Tracking Data Model: models/grad-plan-tracking-data-model.md
       - IGNITE R2I Extract: models/ignite-r2i-extract.md
+      - KIPP Miami FAST Dashboard Data Model:
+          models/miami-fast-dashboard-data-model.md
   - Automations: reference/automations.md
 
 markdown_extensions:

@@ -38,6 +38,9 @@ models:
             warn_unenforced: false
         data_tests:
           - unique
+        config:
+          meta:
+            contains_pii: false
 
       - name: assessment_key
         data_type: string
@@ -53,6 +56,7 @@ models:
             foreign_key:
               to: ref('dim_assessments')
               to_columns: [assessment_key]
+            contains_pii: false
 
       - name: administered_date_key
         data_type: date
@@ -74,6 +78,16 @@ models:
             foreign_key:
               to: ref('dim_dates')
               to_columns: [date_key]
+            contains_pii: false
+
+      - name: academic_year
+        data_type: int64
+        description: >-
+          Academic year of the administration, as the calendar year it starts
+          (2025 for 2025-26), for every source.
+        config:
+          meta:
+            contains_pii: false
 
       - name: _dbt_source_project
         data_type: string
@@ -84,6 +98,9 @@ models:
           Illuminate, derived by unnesting the regions_assessed list — a
           multi-region assessment produces one row per district. For Focus
           Assessments, the district whose Focus instance holds the assessment.
+        config:
+          meta:
+            contains_pii: false
 
       # The upstream NJ value FallBlock is normalized to Fall.
       - name: administration_period
@@ -98,6 +115,9 @@ models:
           and PSAT. Null for Illuminate, Focus Assessments and AP. i-Ready EOY
           falls after spring state testing and DIBELS EOY overlaps it; MOY is
           the last named round before it.
+        config:
+          meta:
+            contains_pii: false
 
       # A discriminator within the administration hash, so region-specific
       # copies of the same Illuminate module checkpoint stay distinct
@@ -109,11 +129,161 @@ models:
           canonical id). Illuminate and Focus Assessments only; null for every
           other source. Each source numbers its assessments separately, so an id
           names an assessment only together with assessment_type.
+        config:
+          meta:
+            contains_pii: false
 
       - name: test_type
         data_type: string
         description: >-
-          Distinguishes Official from Practice administrations for
-          college-entrance assessments. Values are Official or Practice. Null
-          for all non-college branches (Illuminate, Focus Assessments, state,
-          AP).
+          Kind of administration. Official or Practice for college-entrance
+          assessments; Benchmark or Progress Monitoring for DIBELS. Null for
+          every other source.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: window_start_date
+        data_type: date
+        description: >-
+          First day of the administration's testing window in its region. DIBELS
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: window_end_date
+        data_type: date
+        description: >-
+          Last day of the administration's testing window in its region. DIBELS
+          only, for Benchmark windows and Progress Monitoring rounds; null for
+          every other source, and for a DIBELS window that has scores but no
+          expectations.
+        config:
+          meta:
+            contains_pii: false
+
+      - name: is_current_administration
+        data_type: boolean
+        description: >-
+          Whether this is the region's current DIBELS window as of the last
+          build. A Progress Monitoring round is current from its first day until
+          the next round starts; a Benchmark window is current only while it is
+          open, so between windows no Benchmark window is current. False before
+          a region's first round of the year starts and for every earlier
+          academic year. Null for every other source, which has no window dates.
+        config:
+          meta:
+            contains_pii: false
+
+unit_tests:
+  - name: dim_assessment_administrations__is_current_administration
+    description: >-
+      A PM round is current from its start until a later round starts, so the
+      latest started round is current even after its window ends. A Benchmark
+      window is current only while it is open. A region whose first round has
+      not started has no current round. A window in an earlier academic year is
+      never current, and a source with no windows has no flag.
+    model: dim_assessment_administrations
+    overrides:
+      vars:
+        current_academic_year: 2026
+    given:
+      - input: ref("int_assessments__assessments_canonical")
+        rows: []
+      - input: ref("int_assessments__state_nj_scores")
+        rows: []
+      - input: ref("int_fldoe__all_assessments")
+        rows: []
+      - input: ref("int_assessments__iready_diagnostic_results")
+        rows: []
+      - input: ref("stg_renlearn__star")
+        rows: []
+      - input: ref("int_assessments__college_assessment")
+        rows: []
+      - input: ref("int_assessments__college_assessment_practice")
+        rows: []
+      - input: ref("int_assessments__ap_assessments")
+        rows: []
+      - input: ref("int_assessments__dibels_all_assessments")
+        rows: []
+      - input: ref("int_assessments__benchmark_expected_tests")
+        rows:
+          - &bm
+            academic_year: 2026
+            _dbt_source_project: kippnewark
+            expected_test: BOY
+            expected_start_date: 2000-09-01
+            expected_end_date: 2000-09-30
+          - {
+              <<: *bm,
+              expected_test: MOY,
+              expected_start_date: 2000-01-01,
+              expected_end_date: 2099-12-31,
+            }
+          - {
+              <<: *bm,
+              academic_year: 2025,
+              expected_test: MOY,
+              expected_start_date: 2000-01-01,
+              expected_end_date: 2099-12-31,
+            }
+      - input: ref("int_assessments__dibels_pm_expected")
+        rows:
+          - &pm
+            academic_year: 2026
+            _dbt_source_project: kippnewark
+            expected_round_label: "BOY->MOY: R1"
+            expected_start_date: 2000-09-01
+            expected_end_date: 2000-09-30
+          - {
+              <<: *pm,
+              expected_round_label: "BOY->MOY: R2",
+              expected_start_date: 2000-10-01,
+              expected_end_date: 2000-10-31,
+            }
+          - {
+              <<: *pm,
+              expected_round_label: "BOY->MOY: R3",
+              expected_start_date: 2099-01-01,
+              expected_end_date: 2099-01-31,
+            }
+          - {
+              <<: *pm,
+              _dbt_source_project: kippcamden,
+              expected_round_label: "MOY->EOY: R1",
+              expected_start_date: 2099-02-01,
+              expected_end_date: 2099-02-28,
+            }
+    expect:
+      rows:
+        - administration_period: BOY
+          test_type: Benchmark
+          academic_year: 2026
+          is_current_administration: false
+        - administration_period: MOY
+          test_type: Benchmark
+          academic_year: 2026
+          is_current_administration: true
+        - administration_period: MOY
+          test_type: Benchmark
+          academic_year: 2025
+          is_current_administration: false
+        - administration_period: "BOY->MOY: R1"
+          test_type: Progress Monitoring
+          academic_year: 2026
+          is_current_administration: false
+        - administration_period: "BOY->MOY: R2"
+          test_type: Progress Monitoring
+          academic_year: 2026
+          is_current_administration: true
+        - administration_period: "BOY->MOY: R3"
+          test_type: Progress Monitoring
+          academic_year: 2026
+          is_current_administration: false
+        - administration_period: "MOY->EOY: R1"
+          test_type: Progress Monitoring
+          academic_year: 2026
+          is_current_administration: false

@@ -36,18 +36,27 @@ cubes:
         sql: "{terms.term_key} = {CUBE}.term_key"
         relationship: many_to_one
 
-      # The goal row matched in dbt (school, year, grade and subject for
-      # internal assessments; school, year and state test code for state tests).
-      - name: student_assessment_goals
+      # The expected test this score sits: the bridge is 1 row per section
+      # enrollment, administration and response_type_code, so each score
+      # reaches at most 1. A score reaches the expectation set at its own
+      # level: a coded expectation reaches rows with the same code, and a
+      # whole-test (null-coded) expectation reaches only overall and not_taken
+      # rows. The response_type test keeps Illuminate group rows, which also
+      # carry a null code, off the whole-test goal, as i-Ready group rows are.
+      # Goals are reached only through it (student_assessment_expectations
+      # joins student_assessment_goals). Expectations also joins back to
+      # scores, one-to-many, for its sub_query dimensions; each view routes 1
+      # way, so neither direction forms a diamond.
+      - name: student_assessment_expectations
         sql: >
-          {student_assessment_goals.assessment_goal_key} =
-          {CUBE}.assessment_goal_key
-        relationship: many_to_one
-
-      - name: student_assessment_module_goal_rules
-        sql: >
-          {student_assessment_module_goal_rules.assessment_module_goal_rule_key}
-          = {CUBE}.assessment_module_goal_rule_key
+          {student_assessment_expectations}.student_section_enrollment_key =
+          {CUBE}.student_section_enrollment_key AND
+          {student_assessment_expectations}.assessment_administration_key =
+          {CUBE}.assessment_administration_key AND
+          ({student_assessment_expectations}.response_type_code =
+          {CUBE}.response_type_code OR
+          ({student_assessment_expectations}.response_type_code IS NULL AND
+          {CUBE}.response_type IN ('overall', 'not_taken')))
         relationship: many_to_one
 
     dimensions:
@@ -56,6 +65,8 @@ cubes:
         sql: assessment_score_key
         type: string
         primary_key: true
+        meta:
+          contains_pii: true
 
       - name: date_taken
         description: >-
@@ -66,6 +77,7 @@ cubes:
         type: time
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             A standalone date, not joined to the calendar. Do not use it to find
             the most recent diagnostic; administration_period covers that. To
@@ -92,11 +104,15 @@ cubes:
         sql: CAST({CUBE}.assessment_date_key AS TIMESTAMP)
         type: time
         public: true
+        meta:
+          contains_pii: true
 
       - name: term_key
         description: FK to terms — the reporting quarter containing the score.
         sql: term_key
         type: string
+        meta:
+          contains_pii: false
 
       - name: enrollment_resolution
         description: >-
@@ -107,6 +123,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Filter to subject_section for course- and section-level rollups.
 
@@ -130,6 +147,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             On Illuminate and Focus Assessments rows, a band can carry more than
             one label spelling; group by performance_band_label_number there.
@@ -137,7 +155,9 @@ cubes:
             equals "null" matches the literal string and returns zero rows.
             DIBELS rows with no verdict nearly all carry Tested Out here, not
             null. To find every row with no verdict, filter is_mastery with
-            notSet.
+            notSet. A DIBELS composite level in a window (BOY, MOY or EOY) is
+            this value on the overall row: filter response_type to overall and
+            group by administration_period.
 
       - name: performance_band_label_number
         description: >-
@@ -153,6 +173,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Compare band numbers within one assessment and one response_type.
             There, prefer this number to proficiency_level text for grouping and
@@ -175,6 +196,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Compares across assessments, where band numbers do not. To see
             whether a student moved between bands on 2 assessments, compare
@@ -191,6 +213,8 @@ cubes:
         sql: "{CUBE}.is_far_below"
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
       - name: is_mastery
         description: >-
@@ -200,15 +224,19 @@ cubes:
           and Above Benchmark; STAR and FL, Level 3 and up; NJSLA, Met and
           Exceeded Expectations; NJGPA, Graduation Ready; Illuminate, set by
           each assessment's band set, so an Illuminate rate mixes different
-          bars; Focus Assessments, Level 3 and up in the assessment's band set.
-          Null where the source gives no verdict: Illuminate not_taken rows,
-          DIBELS Tested Out subtests, STAR rows with no level, Focus Assessments
-          tests with no band set, and a few Illuminate, Focus Assessments and
-          DIBELS rows with no band or level.
+          bars; Focus Assessments, Level 3 and up in the assessment's band set;
+          DIBELS progress monitoring, the Internal method's verdict for the
+          measure standard, measure code or round. Null where the source gives
+          no verdict: Illuminate not_taken rows, DIBELS Tested Out subtests,
+          STAR rows with no level, Focus Assessments tests with no band set, a
+          few Illuminate, Focus Assessments and DIBELS rows with no band or
+          level, and DIBELS progress monitoring rows the Internal method does
+          not cover.
         sql: is_mastery
         type: boolean
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             For i-Ready at or above grade level, filter proficiency_level to Mid
             or Above Grade Level instead. When reporting an Illuminate or Focus
@@ -218,14 +246,15 @@ cubes:
         description: >-
           Scale score achieved. Every source except Illuminate and Focus
           Assessments, which report percent_correct instead; also null on some
-          i-Ready and DIBELS group rows. Scales differ by source and are not
-          comparable across sources or subjects; within i-Ready the scale also
-          compresses at higher grades, so a change in score is not comparable
-          between elementary and middle grades.
+          i-Ready group and DIBELS standard rows. Scales differ by source and
+          are not comparable across sources or subjects; within i-Ready the
+          scale also compresses at higher grades, so a change in score is not
+          comparable between elementary and middle grades.
         sql: scale_score
         type: number
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Report a scale-score change separately for elementary and middle
             grades, and as a point difference, not a percent of the BOY score.
@@ -239,20 +268,24 @@ cubes:
         sql: percent_correct
         type: number
         public: true
+        meta:
+          contains_pii: true
 
       - name: response_type
         description: >-
           Response-type breakdown. Never null; 4 values: overall (a subject,
-          course-level or composite score; every source), group (a strand or
-          domain rollup within a subject; Illuminate, i-Ready and DIBELS),
-          standard (one standard; Illuminate and Focus Assessments only) and
-          not_taken (an Illuminate assessment a student was assigned and never
-          sat, with no recorded response; Illuminate only). Not additive across
-          values.
+          course-level or composite score, or a DIBELS progress monitoring
+          round; every source), group (a strand or domain rollup within a
+          subject, or a DIBELS progress monitoring measure code; Illuminate,
+          i-Ready and DIBELS), standard (one standard or measure; Illuminate,
+          Focus Assessments and DIBELS) and not_taken (an Illuminate assessment
+          a student was assigned and never sat, with no recorded response;
+          Illuminate only). Not additive across values.
         sql: response_type
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Filter it on every query; default to overall unless a standard or
             group breakdown is asked for.
@@ -262,15 +295,17 @@ cubes:
           Breakdown identifier — the standard code on Illuminate and Focus
           Assessments standard rows (a Florida B.E.S.T. code on Focus
           Assessments, for example ELA.3.V.1.3), the domain on i-Ready group
-          rows, the subtest on DIBELS group rows. Null on Illuminate group rows
-          and on every overall and not_taken row. Some CCSS Math standards carry
-          2 spellings (CCSS.Math.Content.8.EE.C.8.b and
+          rows, the measure on DIBELS standard rows, the measure code on DIBELS
+          progress monitoring group rows. Null on Illuminate group rows and on
+          every overall and not_taken row. Some CCSS Math standards carry 2
+          spellings (CCSS.Math.Content.8.EE.C.8.b and
           CCSS.Math.Content.8.EE.C.8b), and a small share of older rows have an
           empty code (an empty string, not null).
         sql: response_type_code
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             For a standards rollup, merge the 2 spellings first: remove a dot
             only when it sits right before a trailing lowercase letter. Then
@@ -278,7 +313,7 @@ cubes:
             over summed count_scored); never average the 2 reported rates. For
             an Illuminate group-level cut, group on response_type_description —
             this code is null there, so keying on it drops every Illuminate
-            group row and keeps i-Ready and DIBELS.
+            group row and keeps i-Ready.
 
       - name: response_type_description
         description: >-
@@ -290,6 +325,8 @@ cubes:
         sql: response_type_description
         type: string
         public: true
+        meta:
+          contains_pii: false
 
       - name: response_type_root_description
         description: >-
@@ -303,6 +340,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Use it for a domain rollup on Illuminate rows only; on Focus
             Assessments rows it returns 1 row per subject.
@@ -320,30 +358,31 @@ cubes:
         sql: is_replacement
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
-      # Reads 2 joined cubes: the assessment's bucket_subject picks the
-      # student's ELA or math bucket for the enrollment stint. Both sit on this
-      # cube's only join path to them, so there is no diamond, but a query
-      # using bucket joins the section, school and status enrollment cubes. The
-      # pick stays here, not on the fact: the marts' strict-chain rule keeps
-      # dim attributes off fact rows.
+      # Reads the ELA and math role cubes of fct_student_subject_status_annual,
+      # picked by the assessment's bucket_subject, as is_low_25 does. The pick
+      # stays here, not on the fact: the marts' strict-chain rule keeps another
+      # model's attributes off fact rows.
       - name: bucket
         description: >-
-          The student's bucket for the subject of this assessment, in the
-          enrollment stint the score belongs to — the ELA bucket on reading and
-          ELA assessments, the math bucket on math assessments, and null where
-          no bucket applies (science, social studies, AP exam scores, combined
-          and composite college scores, and internal subjects with no course
-          subject crosswalk row). Bucket 4 when the stint has no bucket for that
-          subject; null before 2025-26 and on grade 99 rows.
+          The student's bucket for the subject of this assessment, in the school
+          year of the enrollment stint the score belongs to — the ELA bucket on
+          reading and ELA assessments, the math bucket on math assessments, and
+          null where no bucket applies (science, social studies, AP exam scores,
+          combined and composite college scores, and internal subjects with no
+          course subject crosswalk row). Bucket 4 when the student has no bucket
+          for that subject that year; null before 2025-26 and on grade 99 rows.
         sql: >-
           CASE {student_assessments.bucket_subject}
-            WHEN 'Reading' THEN {student_enrollment_status.ela_bucket}
-            WHEN 'Math' THEN {student_enrollment_status.math_bucket}
+            WHEN 'Reading' THEN {student_subjects_annual_ela.bucket}
+            WHEN 'Math' THEN {student_subjects_annual_math.bucket}
           END
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Values are Bucket 1 to Bucket 4. For a bucket's mastery rate, filter
             bucket and read pct_proficient. To leave out scores with no bucket,
@@ -366,35 +405,29 @@ cubes:
             {student_assessments.is_internal_assessment}
             AND (
               {student_assessments.module_type} IS NULL
-              OR {student_enrollment_status.is_out_of_district}
+              OR {student_school_enrollments.is_out_of_district}
             ),
             FALSE
           )
         type: boolean
         public: true
+        meta:
+          contains_pii: true
 
-      # The DDI Suite's differentiated goals, computed as rpt_tableau__ddi_dashboard
-      # does from the Module Goal Rules sheet (student_assessment_module_goal_rules,
-      # matched to each score in dbt). The 3 members differ only in the base
-      # goal column.
+      # The DDI Suite's differentiated goals. dbt applies the Module Goal Rules
+      # sheet on the goals dim; the 3 members differ only in the base goal.
       - name: grade_goal_differentiated
         description: >-
           Grade-level goal adjusted by the DDI goal rule for the score's module
-          type: the rule's fixed goal; otherwise, on QA and CRQ modules, the
-          quarterly assessment goal; otherwise the grade goal plus the rule's
-          offset. A score no rule covers uses the grade goal.
-        sql: >
-          COALESCE(
-            {student_assessment_module_goal_rules.goal},
-            IF({student_assessments.module_type} IN ('QA', 'CRQ'),
-              {student_assessment_goals.quarterly_assessment_goal}, NULL),
-            {student_assessment_goals.grade_goal}
-              + COALESCE({student_assessment_module_goal_rules.goal_offset}, 0)
-          )
+          type: the rule's fixed goal; otherwise, on QA, CRQ and MQQ modules,
+          the quarterly assessment goal; otherwise the grade goal plus the
+          rule's offset. A score no rule covers uses the grade goal.
+        sql: "{student_assessment_goals.grade_goal_differentiated}"
         type: number
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             The goal the DDI Suite compares internal assessment mastery against.
             Compare it with pct_proficient at one grade, subject and module, or
@@ -405,21 +438,15 @@ cubes:
       - name: school_goal_differentiated
         description: >-
           School-level goal adjusted by the DDI goal rule for the score's module
-          type: the rule's fixed goal; otherwise, on QA and CRQ modules, the
-          quarterly assessment goal; otherwise the school goal plus the rule's
-          offset. A score no rule covers uses the school goal.
-        sql: >
-          COALESCE(
-            {student_assessment_module_goal_rules.goal},
-            IF({student_assessments.module_type} IN ('QA', 'CRQ'),
-              {student_assessment_goals.quarterly_assessment_goal}, NULL),
-            {student_assessment_goals.school_goal}
-              + COALESCE({student_assessment_module_goal_rules.goal_offset}, 0)
-          )
+          type: the rule's fixed goal; otherwise, on QA, CRQ and MQQ modules,
+          the quarterly assessment goal; otherwise the school goal plus the
+          rule's offset. A score no rule covers uses the school goal.
+        sql: "{student_assessment_goals.school_goal_differentiated}"
         type: number
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             The school goal the DDI Suite compares internal assessment mastery
             against. Compare it with pct_proficient for one school, subject and
@@ -428,21 +455,15 @@ cubes:
       - name: region_goal_differentiated
         description: >-
           Region-level goal adjusted by the DDI goal rule for the score's module
-          type: the rule's fixed goal; otherwise, on QA and CRQ modules, the
-          quarterly assessment goal; otherwise the region goal plus the rule's
-          offset. A score no rule covers uses the region goal.
-        sql: >
-          COALESCE(
-            {student_assessment_module_goal_rules.goal},
-            IF({student_assessments.module_type} IN ('QA', 'CRQ'),
-              {student_assessment_goals.quarterly_assessment_goal}, NULL),
-            {student_assessment_goals.region_goal}
-              + COALESCE({student_assessment_module_goal_rules.goal_offset}, 0)
-          )
+          type: the rule's fixed goal; otherwise, on QA, CRQ and MQQ modules,
+          the quarterly assessment goal; otherwise the region goal plus the
+          rule's offset. A score no rule covers uses the region goal.
+        sql: "{student_assessment_goals.region_goal_differentiated}"
         type: number
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             The region goal the DDI Suite compares internal assessment mastery
             against. Compare it with pct_proficient for one region, subject and
@@ -467,6 +488,7 @@ cubes:
         type: boolean
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             The DDI Suite's Low 25 (FL) filter. Miami only, so an NJ filter on
             it returns no TRUE rows.
@@ -487,6 +509,7 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             Prior-year proficiency, fixed for the school year, not the result of
             this assessment. For this assessment's own level, use
@@ -511,9 +534,319 @@ cubes:
         type: string
         public: true
         meta:
+          contains_pii: true
           ai_context: >-
             The latest composite in the school year, not the one in force on the
             assessment date, so it can postdate the score it sits beside.
+
+      # DIBELS progress monitoring (PM) members. The verdicts, targets and
+      # T&L's category labels come from dbt unchanged; Cube derives only the
+      # gaps, which are a score minus a target on the same row.
+      - name: is_progress_goal_met
+        description: >-
+          The progress goal method's verdict: the method that holds each student
+          to their own goal line, from a starting score to a season goal (DIBELS
+          calls it the aimline). On a standard row, the score is at or above the
+          student's goal line; on a group row, the measure code met its
+          criteria; on an overall row, the round met its criteria. DIBELS
+          progress monitoring rows only. Null where the method does not cover
+          the student or published no goal line, and for every other source.
+        sql: is_progress_goal_met
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: progress_goal_score
+        description: >-
+          The student's goal line value on the test date. DIBELS progress
+          monitoring standard rows under the progress goal method only; null
+          elsewhere.
+        sql: progress_goal_score
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: season_progress_goal_score
+        description: >-
+          The score the student's goal line reaches at the end of the season.
+          DIBELS progress monitoring standard rows under the progress goal
+          method only; null elsewhere.
+        sql: season_progress_goal_score
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_padded_benchmark_met
+        description: >-
+          Whether the student meets the padded benchmark standard, under the
+          Internal method. On a standard row, the score meets it; on a group
+          row, every measure standard of the code meets it; on an overall row,
+          every measure standard of the round meets it. Null where T&L's status
+          gives no verdict and for every other source.
+        sql: is_padded_benchmark_met
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_next_benchmark_met
+        description: >-
+          Whether the student meets the next benchmark's standard, under the
+          progress goal method. On a standard row, the score meets it; on a
+          group row, every measure standard of the code meets it; on an overall
+          row, every measure standard of the round meets it. Null where T&L's
+          status gives no verdict (a round the student has not finished, a
+          standard not published) and for every other source.
+        sql: is_next_benchmark_met
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: is_two_rounds_below_progress_goal
+        description: >-
+          Whether the student sat the measure standard below their goal line in
+          this round and in the previous round they were expected to sit. DIBELS
+          progress monitoring standard rows under the progress goal method only;
+          null elsewhere.
+        sql: is_two_rounds_below_progress_goal
+        type: boolean
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: progress_goal_category
+        description: >-
+          T&L's reporting bucket under the progress goal method, read against
+          both the goal line and the next benchmark: for the measure standard on
+          a standard row, for the measure code on a group row, and for the round
+          on an overall row. Each level has its own label set; only the round
+          adds Round Incomplete. DIBELS progress monitoring rows only; null
+          elsewhere.
+        sql: progress_goal_category
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: progress_goal_gap_to_target
+        description: >-
+          The score minus the student's goal line value on the test date:
+          negative below the goal line, 0 or more at or above it. DIBELS
+          progress monitoring standard rows under the progress goal method only;
+          null elsewhere.
+        sql: "{CUBE}.scale_score - {CUBE}.progress_goal_score"
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: season_progress_goal_gap
+        description: >-
+          The score minus the score the student's goal line reaches at the end
+          of the season. DIBELS progress monitoring standard rows under the
+          progress goal method only; null elsewhere.
+        sql: "{CUBE}.scale_score - {CUBE}.season_progress_goal_score"
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+
+      - name: benchmark_goal_gap
+        description: >-
+          The score minus the benchmark goal set for the student's school,
+          grade, round and measure standard. DIBELS progress monitoring standard
+          rows the Internal method expects only; null elsewhere.
+        sql: "{CUBE}.scale_score - {student_assessment_goals.benchmark_goal}"
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Reads the goal through the expectation the score answers, as every
+            goal member on this view does.
+
+      # Literacy Dashboard composite growth (#6691). The change columns come
+      # from dbt; the growth labels and the expectation labels are fixed
+      # mappings of one column each, so they live here, not in a mart.
+      - name: proficiency_level_change_since_first_period
+        description: >-
+          Levels the student moved on this measure since the year's first
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS rows in the MOY and EOY windows, against the
+          student's BOY sitting. Null on BOY rows, when the student has no BOY
+          sitting, and for every other source. The 2 sittings can be at
+          different grades; each level is against its own grade's cut points.
+        sql: proficiency_level_change_since_first_period
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            BOY to MOY is this value on MOY rows; BOY to EOY is this value on
+            EOY rows, so always filter administration_period to 1 window. For
+            the composite, filter response_type to overall. For growth groups,
+            use proficiency_level_growth_since_first_period.
+
+      - name: proficiency_level_change_since_second_period
+        description: >-
+          Levels the student moved on this measure since the year's second
+          administration period, counted in proficiency_level steps; positive is
+          growth. Set on DIBELS EOY rows, against the student's MOY sitting.
+          Null on BOY and MOY rows, when the student has no MOY sitting, and for
+          every other source. The 2 sittings can be at different grades; each
+          level is against its own grade's cut points.
+        sql: proficiency_level_change_since_second_period
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            MOY to EOY growth. For the composite, filter response_type to
+            overall. For growth groups, use
+            proficiency_level_growth_since_second_period.
+
+      - name: proficiency_level_growth_since_first_period
+        description: >-
+          proficiency_level_change_since_first_period as a growth group: 2+
+          Level Growth (up 2 or more levels), 1 Level Growth, No Change, or 1+
+          Negative Growth (down 1 or more). Null wherever that change is null:
+          BOY rows, a student with no sitting in the first window, and every
+          source but DIBELS.
+        sql: >-
+          CASE
+            WHEN {CUBE}.proficiency_level_change_since_first_period >= 2
+              THEN '2+ Level Growth'
+            WHEN {CUBE}.proficiency_level_change_since_first_period = 1
+              THEN '1 Level Growth'
+            WHEN {CUBE}.proficiency_level_change_since_first_period = 0
+              THEN 'No Change'
+            WHEN {CUBE}.proficiency_level_change_since_first_period < 0
+              THEN '1+ Negative Growth'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            The Literacy Dashboard's composite growth groups. Filter
+            administration_period to MOY for BOY to MOY, or to EOY for BOY to
+            EOY, filter response_type to overall for the composite, and count
+            with count_students. A student who missed either window has no group
+            here (a null group, or no row); the dashboard's Missing Assessment
+            group comes from student_assessment_expectations_view.
+
+      - name: proficiency_level_growth_since_second_period
+        description: >-
+          proficiency_level_change_since_second_period as a growth group: 2+
+          Level Growth (up 2 or more levels), 1 Level Growth, No Change, or 1+
+          Negative Growth (down 1 or more). Null wherever that change is null:
+          BOY and MOY rows, a student with no sitting in the second window, and
+          every source but DIBELS.
+        sql: >-
+          CASE
+            WHEN {CUBE}.proficiency_level_change_since_second_period >= 2
+              THEN '2+ Level Growth'
+            WHEN {CUBE}.proficiency_level_change_since_second_period = 1
+              THEN '1 Level Growth'
+            WHEN {CUBE}.proficiency_level_change_since_second_period = 0
+              THEN 'No Change'
+            WHEN {CUBE}.proficiency_level_change_since_second_period < 0
+              THEN '1+ Negative Growth'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            The Literacy Dashboard's MOY to EOY growth groups. Filter
+            response_type to overall for the composite, and count with
+            count_students. A student who missed either window has no group here
+            (a null group, or no row); the dashboard's Missing Assessment group
+            comes from student_assessment_expectations_view.
+
+      # The same mapping is composite_expectations in
+      # rpt_deanslist__reading_levels; a label change goes in both.
+      - name: dibels_benchmark_expectation
+        description: >-
+          The DIBELS benchmark level read as an expectation: Exceeded (Above
+          Benchmark), Met (At Benchmark) or Not Met (Below or Well Below
+          Benchmark). Null on Tested Out rows and for every other source.
+        sql: >-
+          CASE
+            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'dibels'
+              THEN NULL
+            WHEN {CUBE}.proficiency_level = 'Above Benchmark' THEN 'Exceeded'
+            WHEN {CUBE}.proficiency_level = 'At Benchmark' THEN 'Met'
+            WHEN {CUBE}.proficiency_level
+              IN ('Below Benchmark', 'Well Below Benchmark') THEN 'Not Met'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            The Literacy Dashboard's Composite Expectations: filter
+            response_type to overall and administration_period to 1 window.
+
+      # The same mapping is placement_3_level in stg_iready__diagnostic_results;
+      # a label change goes in both.
+      - name: iready_placement_3_level
+        description: >-
+          The i-Ready relative placement in 3 levels: On or Above Grade Level
+          (Early On or Mid or Above Grade Level), 1 Grade Level Below, or Two or
+          More Grade Levels Below (2, or 3 or More, Grade Levels Below). Null
+          for every other source.
+        sql: >-
+          CASE
+            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'iready'
+              THEN NULL
+            WHEN {CUBE}.proficiency_level
+              IN ('Early On Grade Level', 'Mid or Above Grade Level')
+              THEN 'On or Above Grade Level'
+            WHEN {CUBE}.proficiency_level = '1 Grade Level Below'
+              THEN '1 Grade Level Below'
+            WHEN {CUBE}.proficiency_level
+              IN ('2 Grade Levels Below', '3 or More Grade Levels Below')
+              THEN 'Two or More Grade Levels Below'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Filter response_type to overall for the diagnostic's overall
+            placement; domain rows carry a placement per domain.
+
+      # The same mapping is overall_relative_placement_int in
+      # stg_iready__diagnostic_results.
+      - name: iready_placement_number
+        description: >-
+          The i-Ready relative placement as a number from 1 (3 or More Grade
+          Levels Below) to 5 (Mid or Above Grade Level), for sorting and
+          thresholds: 4 and 5 are on grade level. Null for every other source.
+        sql: >-
+          CASE
+            WHEN {student_assessments.assessment_type} IS DISTINCT FROM 'iready'
+              THEN NULL
+            WHEN {CUBE}.proficiency_level = '3 or More Grade Levels Below'
+              THEN 1
+            WHEN {CUBE}.proficiency_level = '2 Grade Levels Below' THEN 2
+            WHEN {CUBE}.proficiency_level = '1 Grade Level Below' THEN 3
+            WHEN {CUBE}.proficiency_level = 'Early On Grade Level' THEN 4
+            WHEN {CUBE}.proficiency_level = 'Mid or Above Grade Level' THEN 5
+          END
+        type: number
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            Filter response_type to overall for the diagnostic's overall
+            placement. For the share on grade level, use pct_proficient rather
+            than averaging this number.
 
     measures:
       # Three nested counts, widest first: assigned contains taken contains
@@ -536,6 +869,7 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             For assessments actually sat use count_taken; for the population
             pct_proficient is computed over use count_scored.
@@ -556,6 +890,7 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             Use this for "how many assessments were taken".
 
@@ -571,6 +906,7 @@ cubes:
         type: count_distinct
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Heavier than the plain counts, and has timed out at standard grain;
             use count_taken there, and report it as assessments taken, not
@@ -589,6 +925,82 @@ cubes:
         filters:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
+        meta:
+          contains_pii: false
+
+      # Read by student_assessment_expectations' sub_query dimensions, which
+      # classify each expected student and window as tested, round incomplete
+      # or not tested.
+      - name: _count_rows
+        description: >-
+          Score rows of every response type, leaving out not_taken placeholders
+          for assessments a student never sat.
+        type: count
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type != 'not_taken'"
+        meta:
+          contains_pii: false
+
+      - name: _count_overall_rows
+        description: Overall score rows (the Composite on DIBELS).
+        type: count
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'overall'"
+        meta:
+          contains_pii: false
+
+      - name: _count_complete_overall_rows
+        description: >-
+          Overall score rows for a complete sitting: every overall row except a
+          DIBELS progress monitoring round the student did not finish.
+        type: count
+        public: false
+        filters:
+          - sql: >-
+              {CUBE}.response_type = 'overall' AND {CUBE}.is_round_complete IS
+              NOT FALSE
+        meta:
+          contains_pii: false
+
+      # Read by student_assessment_expectations' PM sub_query dimensions. An
+      # expectation row reaches 1 round's scores for 1 student, and each label
+      # is the same on every row it is read from, so MAX picks that label.
+      - name: _round_progress_goal_category
+        description: >-
+          T&L's round bucket under the progress goal method, from the round's
+          overall row.
+        sql: "{CUBE}.progress_goal_category"
+        type: max
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'overall'"
+        meta:
+          contains_pii: true
+
+      - name: _standard_progress_goal_category
+        description: >-
+          T&L's bucket under the progress goal method for a measure standard,
+          from its standard row.
+        sql: "{CUBE}.progress_goal_category"
+        type: max
+        public: false
+        filters:
+          - sql: "{CUBE}.response_type = 'standard'"
+        meta:
+          contains_pii: true
+
+      - name: _count_two_rounds_below_progress_goal
+        description: >-
+          Standard rows below the goal line this round and the previous round
+          the student was expected to sit.
+        type: count
+        public: false
+        filters:
+          - sql: "{CUBE}.is_two_rounds_below_progress_goal"
+        meta:
+          contains_pii: false
 
       # Exact count_distinct: non-additive, so proficiency_rollup cannot serve
       # it and every query using it reads the fact. Fast enough at standard
@@ -607,6 +1019,7 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             Use this for "how many times was this assessed", with
             assessment_type filtered to 1 source: each source numbers its own
@@ -627,6 +1040,7 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             Report it alongside pct_proficient whenever the rate carries weight;
             it is the n the rate rests on.
@@ -639,6 +1053,7 @@ cubes:
         type: number
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Use this for "how many were proficient" rather than multiplying
             pct_proficient by a count.
@@ -657,6 +1072,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Filter assessment_type to illuminate before reporting it. There is
             no participation rate for Focus Assessments; say so rather than
@@ -675,6 +1091,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Pair it with count_scored; never multiply it by count_assigned to
             get a proficient count.
@@ -695,6 +1112,7 @@ cubes:
         filters:
           - sql: "{CUBE}.mastery_level IS NOT NULL"
         meta:
+          contains_pii: false
           ai_context: >-
             Group by mastery_level for the number of students at each level. A
             student with scores at 2 levels in the slice counts at both, so the
@@ -713,9 +1131,12 @@ cubes:
         multi_stage: true
         sql: "{count_students_banded}"
         type: sum
-        reduce_by:
-          - mastery_level
+        grain:
+          exclude:
+            - mastery_level
         public: false
+        meta:
+          contains_pii: false
 
       - name: pct_students_at_level
         description: >-
@@ -730,6 +1151,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Group by mastery_level and filter response_type to overall. The
             levels of a slice add to 100% only when each student has 1 score in
@@ -742,6 +1164,184 @@ cubes:
             with both in the slice, a student counts if either an internal or a
             state score is at the level.
 
+      # Composite growth shares (#6691), built like pct_students_at_level. The
+      # total holds only students with a level change, so a student who missed
+      # either window is in neither side; the Literacy Dashboard's total also
+      # counts them (Missing Assessment), so these shares read higher.
+      - name: _count_students_with_growth_since_first_period
+        description: >-
+          Distinct students (per student-year) with a level change since the
+          first period. Numerator of pct_students_by_growth_since_first_period.
+        sql: "{student_section_enrollments.student_enrollment_key}"
+        type: count_distinct
+        public: false
+        filters:
+          - sql:
+              "{CUBE}.proficiency_level_change_since_first_period IS NOT NULL"
+        meta:
+          contains_pii: false
+
+      - name: _count_students_with_growth_since_first_period_all_groups
+        description: >-
+          _count_students_with_growth_since_first_period over every growth group
+          of the query's other dimensions. Denominator of
+          pct_students_by_growth_since_first_period.
+        multi_stage: true
+        sql: "{_count_students_with_growth_since_first_period}"
+        type: sum
+        grain:
+          exclude:
+            - proficiency_level_growth_since_first_period
+            - proficiency_level_change_since_first_period
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: pct_students_by_growth_since_first_period
+        description: >-
+          Of the students with a level change since the first period in a slice,
+          the percent in each proficiency_level_growth_since_first_period group.
+          Leaves out students who missed either window, so it reads higher than
+          a share whose total counts them. Read it grouped by
+          proficiency_level_growth_since_first_period.
+        multi_stage: true
+        sql:
+          "1.0 * {_count_students_with_growth_since_first_period} /
+          NULLIF({_count_students_with_growth_since_first_period_all_groups}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Group by proficiency_level_growth_since_first_period, filter
+            response_type to overall for the composite, and filter
+            administration_period to MOY (BOY to MOY) or EOY (BOY to EOY). Group
+            by the growth group rather than filtering on it: a filter can reach
+            the denominator and read 100%. The Literacy Dashboard's growth
+            shares also count students who missed a window (Missing Assessment),
+            so this reads higher than the dashboard.
+
+      - name: _count_students_with_growth_since_second_period
+        description: >-
+          Distinct students (per student-year) with a level change since the
+          second period. Numerator of
+          pct_students_by_growth_since_second_period.
+        sql: "{student_section_enrollments.student_enrollment_key}"
+        type: count_distinct
+        public: false
+        filters:
+          - sql:
+              "{CUBE}.proficiency_level_change_since_second_period IS NOT NULL"
+        meta:
+          contains_pii: false
+
+      - name: _count_students_with_growth_since_second_period_all_groups
+        description: >-
+          _count_students_with_growth_since_second_period over every growth
+          group of the query's other dimensions. Denominator of
+          pct_students_by_growth_since_second_period.
+        multi_stage: true
+        sql: "{_count_students_with_growth_since_second_period}"
+        type: sum
+        grain:
+          exclude:
+            - proficiency_level_growth_since_second_period
+            - proficiency_level_change_since_second_period
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: pct_students_by_growth_since_second_period
+        description: >-
+          Of the students with a level change since the second period in a
+          slice, the percent in each
+          proficiency_level_growth_since_second_period group. Leaves out
+          students who missed either window, so it reads higher than a share
+          whose total counts them. Read it grouped by
+          proficiency_level_growth_since_second_period.
+        multi_stage: true
+        sql:
+          "1.0 * {_count_students_with_growth_since_second_period} /
+          NULLIF({_count_students_with_growth_since_second_period_all_groups},
+          0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            MOY to EOY growth. Group by
+            proficiency_level_growth_since_second_period and filter
+            response_type to overall for the composite. Group by the growth
+            group rather than filtering on it: a filter can reach the
+            denominator and read 100%. The Literacy Dashboard's growth shares
+            also count students who missed a window (Missing Assessment), so
+            this reads higher than the dashboard.
+
+      # i-Ready placement shares, built like pct_students_at_level. The APM
+      # dashboard's Board - Distro by Round sheet also counts enrolled students
+      # with no diagnostic in its total; Cube has no i-Ready roster to count
+      # them, so these shares read higher.
+      - name: _count_students_iready_placed
+        description: >-
+          Distinct students (per student-year) with an i-Ready placement.
+          Numerator of pct_students_by_iready_placement.
+        sql: "{student_section_enrollments.student_enrollment_key}"
+        type: count_distinct
+        public: false
+        filters:
+          - sql: >-
+              {student_assessments.assessment_type} = 'iready' AND
+              {CUBE}.proficiency_level IN ('Early On Grade Level', 'Mid or Above
+              Grade Level', '1 Grade Level Below', '2 Grade Levels Below', '3 or
+              More Grade Levels Below')
+        meta:
+          contains_pii: false
+
+      - name: _count_students_iready_placed_all_placements
+        description: >-
+          _count_students_iready_placed over every i-Ready placement of the
+          query's other dimensions. Denominator of
+          pct_students_by_iready_placement.
+        multi_stage: true
+        sql: "{_count_students_iready_placed}"
+        type: sum
+        grain:
+          exclude:
+            - proficiency_level
+            - iready_placement_3_level
+            - iready_placement_number
+        public: false
+        meta:
+          contains_pii: false
+
+      - name: pct_students_by_iready_placement
+        description: >-
+          Of the students with an i-Ready placement in a slice, the percent at
+          each placement. Leaves out students with no diagnostic, so it reads
+          higher than a share whose total counts them. Read it grouped by
+          iready_placement_3_level, or by proficiency_level for the 5
+          placements.
+        multi_stage: true
+        sql:
+          "1.0 * {_count_students_iready_placed} /
+          NULLIF({_count_students_iready_placed_all_placements}, 0)"
+        type: number
+        format: percent
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            Filter response_type to overall for the diagnostic's overall
+            placement, and group by academic_subject and administration_period
+            (or filter each to 1 value): a student with 2 diagnostics in a
+            slice, in 2 subjects or 2 windows, counts at each placement they
+            reached. Group by the placement rather than filtering on it: a
+            filter can reach the denominator and read 100%. The APM dashboard's
+            placement shares also count enrolled students with no diagnostic, so
+            this reads higher than the dashboard.
+
       - name: _count_students_below
         description: >-
           Distinct students (per student-year) with a score at the Below level.
@@ -751,6 +1351,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.mastery_level = 'Below'"
+        meta:
+          contains_pii: false
 
       - name: _count_students_far_below
         description: >-
@@ -761,6 +1363,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.is_far_below"
+        meta:
+          contains_pii: false
 
       - name: pct_students_below
         description: >-
@@ -776,6 +1380,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: &band_share_context >-
             Filter response_type to overall for a share of students by their
             overall score. With response_type open, a student counts as Below
@@ -799,6 +1404,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: *band_share_context
 
       - name: _sum_percent_correct
@@ -808,6 +1414,8 @@ cubes:
         sql: percent_correct
         type: sum
         public: false
+        meta:
+          contains_pii: false
 
       - name: _count_percent_correct
         description: >-
@@ -817,6 +1425,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.percent_correct IS NOT NULL"
+        meta:
+          contains_pii: false
 
       - name: avg_percent_correct
         description: >-
@@ -826,9 +1436,12 @@ cubes:
           meaningless). Average percent correct. Illuminate and Focus
           Assessments only; null for every other source. Built from additive
           primitives so pre-aggregations roll it up.
-        sql: "{_sum_percent_correct} / NULLIF({_count_percent_correct}, 0)"
+        sql:
+          "1.0 * {_sum_percent_correct} / NULLIF({_count_percent_correct}, 0)"
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: _sum_scale_score
         description: >-
@@ -837,6 +1450,8 @@ cubes:
         sql: scale_score
         type: sum
         public: false
+        meta:
+          contains_pii: false
 
       - name: _count_scale_score
         description: >-
@@ -846,6 +1461,8 @@ cubes:
         public: false
         filters:
           - sql: "{CUBE}.scale_score IS NOT NULL"
+        meta:
+          contains_pii: false
 
       - name: avg_scale_score
         description: >-
@@ -854,9 +1471,11 @@ cubes:
           comparable across sources, so pooling them is a silent-failure trap
           (numerically valid, semantically meaningless). Average scale score,
           built from additive primitives so pre-aggregations roll it up.
-        sql: "{_sum_scale_score} / NULLIF({_count_scale_score}, 0)"
+        sql: "1.0 * {_sum_scale_score} / NULLIF({_count_scale_score}, 0)"
         type: number
         public: true
+        meta:
+          contains_pii: false
 
       - name: _sum_proficient_formative
         description: >-
@@ -869,6 +1488,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.module_type} IN ('QA', 'MQQ', 'CRQ')"
+        meta:
+          contains_pii: false
 
       - name: _count_scored_formative
         description: >-
@@ -883,6 +1504,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.module_type} IN ('QA', 'MQQ', 'CRQ')"
+        meta:
+          contains_pii: false
 
       # Built from additive primitives so pre-aggregations roll it up.
       - name: pct_proficient_formative
@@ -900,6 +1523,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Not "all internal checkpoints". For that, build the rollup from the
             intended module types and flag the pooling choice as an open
@@ -916,6 +1540,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.module_type} = 'CRQ'"
+        meta:
+          contains_pii: false
 
       - name: _count_scored_crq
         description: >-
@@ -930,6 +1556,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.module_type} = 'CRQ'"
+        meta:
+          contains_pii: false
 
       - name: pct_proficient_crq
         description: >-
@@ -942,6 +1570,8 @@ cubes:
         type: number
         format: percent
         public: true
+        meta:
+          contains_pii: false
 
       # Goal measures follow the DDI Suite workbook: the highest goal in the
       # slice against the slice's proficiency rate. None of them is in
@@ -963,6 +1593,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.is_internal_assessment} IS TRUE"
+        meta:
+          contains_pii: false
 
       - name: _count_scored_internal
         description: >-
@@ -975,6 +1607,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.is_internal_assessment} IS TRUE"
+        meta:
+          contains_pii: false
 
       - name: _pct_proficient_internal
         description: >-
@@ -985,6 +1619,8 @@ cubes:
           0)"
         type: number
         public: false
+        meta:
+          contains_pii: false
 
       - name: _max_grade_goal_differentiated
         description: >-
@@ -999,6 +1635,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.is_internal_assessment} IS TRUE"
+        meta:
+          contains_pii: false
 
       - name: _max_school_goal_differentiated
         description: >-
@@ -1012,6 +1650,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.is_internal_assessment} IS TRUE"
+        meta:
+          contains_pii: false
 
       - name: _max_region_goal_differentiated
         description: >-
@@ -1025,6 +1665,8 @@ cubes:
           - sql: "{student_assessments.assessment_key} IS NOT NULL"
           - sql: "{regions.region_key} IS NOT NULL"
           - sql: "{student_assessments.is_internal_assessment} IS TRUE"
+        meta:
+          contains_pii: false
 
       - name: grade_goal_distance
         description: >-
@@ -1041,6 +1683,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Filter assessment_family = internal when you show pct_proficient
             beside it, so the rate matches the one this distance uses.
@@ -1060,6 +1703,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Filter assessment_family = internal when you show pct_proficient
             beside it, so the rate matches the one this distance uses.
@@ -1079,6 +1723,7 @@ cubes:
         format: percent
         public: true
         meta:
+          contains_pii: false
           ai_context: >-
             Filter assessment_family = internal when you show pct_proficient
             beside it, so the rate matches the one this distance uses.
@@ -1101,7 +1746,9 @@ cubes:
           END
         type: string
         public: true
+        # Hand tag: compares two aggregate measures, so it labels a group.
         meta:
+          contains_pii: false
           ai_context: >-
             Filter assessment_family = internal when you show pct_proficient
             beside it, so the rate matches the one this status uses.
@@ -1123,6 +1770,12 @@ cubes:
           - student_assessment_scores.count_taken
           - student_assessment_scores.count_scored
           - student_assessment_scores._sum_proficient
+          # Sum and count pairs, so avg_percent_correct and avg_scale_score are
+          # servable too; an average stored by itself would not roll up.
+          - student_assessment_scores._sum_percent_correct
+          - student_assessment_scores._count_percent_correct
+          - student_assessment_scores._sum_scale_score
+          - student_assessment_scores._count_scale_score
         dimensions:
           - dates.academic_year
           # Derived from academic_year. The view's descriptions make it the
@@ -1143,6 +1796,10 @@ cubes:
           - student_assessments.bucket_subject
           - student_assessments.grade_level_tested
           - student_assessment_administrations.administration_period
+          # test_type splits DIBELS Benchmark from Progress Monitoring, which the
+          # view's guidance says to filter or group by; few rows beside
+          # administration_period, which nearly determines it.
+          - student_assessment_administrations.test_type
           - student_assessment_scores.response_type_code
           # response_type is determined by response_type_code above.
           # response_type_description is not: the code is null on the
@@ -1162,7 +1819,7 @@ cubes:
           - student_school_enrollments.grade_level
           # is_iep is the one independent addition (binary, so at most 2x rows);
           # it serves the IEP-vs-gen-ed disparity cut.
-          - student_enrollment_status.is_iep
+          - student_school_enrollments.is_iep
           # is_in_reporting_scope is the view's row-level filter, so every query
           # carries it and the rollup must too. It follows from the module and
           # assessment type already here, plus a rare out-of-district flag, so
@@ -1170,8 +1827,8 @@ cubes:
           - student_assessment_scores.is_in_reporting_scope
           # bucket serves the DDI bucket-count and bucket-mastery cuts. It adds
           # rows only from 2025-26, where buckets start. Like is_iep, its values
-          # follow the fact's rebuilds (refresh_key below), not the status
-          # dim's, so a bucket change waits for the next fact rebuild.
+          # follow the scores fact's rebuilds (refresh_key below), so a bucket
+          # change waits for the next fact rebuild.
           - student_assessment_scores.bucket
           - locations.region_key
           - locations.abbreviation

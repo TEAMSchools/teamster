@@ -1,0 +1,221 @@
+models:
+  - name: int_students__enrollment_status_rollup
+    description: >-
+      One row per enrollment stint with a single ELL, IEP and meal eligibility
+      value, collapsed from the stint's chosen status rows in
+      int_students__enrollment_status_union. ELL is true when the stint has an
+      ELL span. IEP fields come from the latest IEP span. Meal fields come, in
+      New Jersey, from the span covering October 15 of the academic year, or the
+      earliest span when none covers it; in Miami, from the latest span. A stint
+      with no span reads false or null.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - _dbt_source_project
+              - academic_year
+              - entrydate
+          config:
+            severity: error
+    columns:
+      - name: student_number
+        description: The student's school-facing student number.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: _dbt_source_project
+        description: District code location derived from _dbt_source_relation.
+
+      - name: academic_year
+        description: >-
+          Academic year of the stint, as its start year (2025 for 2025-26).
+
+      - name: entrydate
+        description: >-
+          The stint's entry date. Null on graduate placeholder rows.
+
+      - name: iep_classification
+        description: >-
+          IEP placement classification for this enrollment stint, from the
+          latest IEP span. Null when the stint has no IEP span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_code
+        description: >-
+          NJ state special education code from the latest IEP span. Null for
+          Miami.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_name
+        description: >-
+          Label for the NJ special education code from the latest IEP span. Null
+          for Miami.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: special_education_placement
+        description: >-
+          NJ special education placement category from the latest IEP span. Null
+          for Miami.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: meal_eligibility
+        description: >-
+          Meal eligibility category for this enrollment stint (F, R, FDC, P,
+          Unknown). Null when the stint has no meal span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_ell
+        description: >-
+          True when the stint has an ELL span; false when it has none.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_iep
+        description: >-
+          True when the stint's latest IEP span is an active IEP; false when the
+          stint has no IEP span.
+        config:
+          meta:
+            contains_pii: true
+
+      - name: is_meal_eligible
+        description: >-
+          True when the stint's chosen meal span is free, reduced or direct
+          certification; false when the stint has no meal span.
+        config:
+          meta:
+            contains_pii: true
+
+unit_tests:
+  - name: unit_int_students__enrollment_status_rollup_two_stints
+    description: >-
+      A student with 2 stints in 1 year gets each stint's own status. The IEP
+      span covers only the second stint, so the first reads false.
+    model: int_students__enrollment_status_rollup
+    given:
+      - input: ref("int_students__enrollment_status_union")
+        format: sql
+        rows: |
+          select
+            5 as student_number,
+            'kippcamden' as _dbt_source_project,
+            2025 as academic_year,
+            date '2025-09-02' as entrydate,
+            7 as grade_level,
+            cast(null as string) as status_type,
+            cast(null as date) as span_start,
+            cast(null as date) as effective_date_start,
+            cast(null as date) as effective_date_end,
+            cast(null as boolean) as is_ell,
+            cast(null as string) as iep_classification,
+            cast(null as string) as special_education_code,
+            cast(null as string) as special_education_name,
+            cast(null as string) as special_education_placement,
+            cast(null as boolean) as is_iep,
+            cast(null as string) as meal_eligibility,
+            cast(null as boolean) as is_meal_eligible,
+            1 as rn_status
+          union all
+          select
+            5, 'kippcamden', 2025, date '2026-01-05', 7, 'iep',
+            date '2026-01-05', date '2026-01-05', date '2026-06-30',
+            cast(null as boolean), 'In-Class Resource', cast(null as string),
+            cast(null as string), cast(null as string), true,
+            cast(null as string), cast(null as boolean), 1
+    expect:
+      rows:
+        - entrydate: 2025-09-02
+          is_iep: false
+        - entrydate: 2026-01-05
+          is_iep: true
+
+  - name: unit_int_students__enrollment_status_rollup_two_ell_spans
+    description: >-
+      A stint with 2 ELL spans (an exit and a later re-identification) still
+      gets 1 row, with ELL true.
+    model: int_students__enrollment_status_rollup
+    given:
+      - input: ref("int_students__enrollment_status_union")
+        format: sql
+        rows: |
+          select
+            6 as student_number,
+            'kippnewark' as _dbt_source_project,
+            2025 as academic_year,
+            date '2025-09-02' as entrydate,
+            4 as grade_level,
+            'ell' as status_type,
+            date '2026-01-12' as span_start,
+            date '2026-01-12' as effective_date_start,
+            date '2026-06-30' as effective_date_end,
+            true as is_ell,
+            cast(null as string) as iep_classification,
+            cast(null as string) as special_education_code,
+            cast(null as string) as special_education_name,
+            cast(null as string) as special_education_placement,
+            cast(null as boolean) as is_iep,
+            cast(null as string) as meal_eligibility,
+            cast(null as boolean) as is_meal_eligible,
+            1 as rn_status
+          union all
+          select
+            6, 'kippnewark', 2025, date '2025-09-02', 4, 'ell',
+            date '2025-09-02', date '2025-09-02', date '2025-12-18',
+            true, cast(null as string), cast(null as string),
+            cast(null as string), cast(null as string), cast(null as boolean),
+            cast(null as string), cast(null as boolean), 2
+    expect:
+      rows:
+        - student_number: 6
+          is_ell: true
+
+  - name: unit_int_students__enrollment_status_rollup_no_span
+    description: >-
+      A stint whose only union row has a null status type reads false for ELL,
+      IEP and meal eligibility, and null for the IEP classification and meal
+      eligibility category.
+    model: int_students__enrollment_status_rollup
+    given:
+      - input: ref("int_students__enrollment_status_union")
+        format: sql
+        rows: |
+          select
+            7 as student_number,
+            'kippnewark' as _dbt_source_project,
+            2026 as academic_year,
+            cast(null as date) as entrydate,
+            99 as grade_level,
+            cast(null as string) as status_type,
+            cast(null as date) as span_start,
+            cast(null as date) as effective_date_start,
+            cast(null as date) as effective_date_end,
+            cast(null as boolean) as is_ell,
+            cast(null as string) as iep_classification,
+            cast(null as string) as special_education_code,
+            cast(null as string) as special_education_name,
+            cast(null as string) as special_education_placement,
+            cast(null as boolean) as is_iep,
+            cast(null as string) as meal_eligibility,
+            cast(null as boolean) as is_meal_eligible,
+            1 as rn_status
+    expect:
+      rows:
+        - student_number: 7
+          is_ell: false
+          is_iep: false
+          is_meal_eligible: false
+          iep_classification: null
+          meal_eligibility: null

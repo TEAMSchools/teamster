@@ -8,7 +8,7 @@ const access = require("./access");
 
 const SECRET = "test-secret-for-jwt-expiry-spec";
 
-// cube.js reads CUBEJS_API_SECRET / CUBE_GROUP_MAP / NODE_ENV per-call (not
+// cube.js reads CUBEJS_API_SECRET / CUBE_GROUP_MAP / CUBEJS_DEV_MODE per-call (not
 // cached at module load), so a fresh require per test isn't required — but we
 // still reset the env vars each test to keep them independent.
 const cube = require("./cube");
@@ -48,7 +48,9 @@ async function capturedWarnLog(fn) {
 test.beforeEach(() => {
   process.env.CUBEJS_API_SECRET = SECRET;
   delete process.env.CUBE_GROUP_MAP;
-  delete process.env.NODE_ENV; // dev bypass in resolveAccess requires !== "production"
+  // The CUBE_GROUP_MAP and CUBE_SQL_DEV_EMAIL bypasses need CUBEJS_DEV_MODE=true.
+  process.env.CUBEJS_DEV_MODE = "true";
+  delete process.env.CUBE_SQL_DEV_EMAIL;
   delete process.env.CUBEJS_SQL_PASSWORD;
   delete process.env.CUBE_IMPERSONATORS;
 });
@@ -394,7 +396,7 @@ test("checkSqlAuth: a set SQL password is returned and identity resolves from th
 });
 
 test("resolveAccess (production path) fails closed to default-deny when BigQuery errors", async () => {
-  process.env.NODE_ENV = "production"; // skip the CUBE_GROUP_MAP dev bypass
+  delete process.env.CUBEJS_DEV_MODE; // skip the CUBE_GROUP_MAP dev bypass
   process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
   // @google-cloud/bigquery exposes BigQuery as a getter-only property, so swap
   // the whole cached module exports (resolveAccess does a lazy require).
@@ -426,11 +428,11 @@ test("resolveAccess (production path) fails closed to default-deny when BigQuery
 });
 
 // --- ADC fallback when CUBEJS_DB_BQ_CREDENTIALS is unset --------------------
-// The documented local RLS sign-off runs `NODE_ENV=production
-// CUBEJS_DEV_MODE=false npm run dev`, so gating the ADC fallback on
-// NODE_ENV === "production" would fail-close that exact workflow (the bug a
-// prior draft of this change nearly reintroduced). The fallback is
-// unconditional; an unset CUBEJS_DB_BQ_CREDENTIALS instead logs a one-time
+// The documented local RLS sign-off runs `CUBEJS_DEV_MODE=false npm run dev`,
+// so gating the ADC fallback on dev mode would fail-close that exact workflow
+// (the bug a prior draft of this change nearly reintroduced). The fallback is
+// unconditional; with neither CUBEJS_DB_BQ_CREDENTIALS nor GCP_POOL_AUDIENCE
+// set, it instead logs a one-time
 // console.warn breadcrumb (`cube_bq_credentials_fallback`), latched by a
 // module-level flag so it fires once per process, not once per identity
 // resolution. These tests re-require "./cube" fresh (via require.cache
@@ -461,8 +463,9 @@ function freshCubeModule() {
   return require("./cube");
 }
 
-test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS unset, identity resolution falls back to ADC and still resolves — not a fail-closed empty context — in both dev and NODE_ENV=production", async () => {
+test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS unset, identity resolution falls back to ADC and still resolves — not a fail-closed empty context — with dev mode on and off", async () => {
   delete process.env.CUBEJS_DB_BQ_CREDENTIALS;
+  delete process.env.GCP_POOL_AUDIENCE;
   process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
 
   const restoreBigQuery = stubBigQueryExports(({ query }) => {
@@ -489,12 +492,12 @@ test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS unset, identity resolution fa
   });
 
   try {
-    for (const nodeEnv of [undefined, "production"]) {
-      if (nodeEnv) process.env.NODE_ENV = nodeEnv;
-      else delete process.env.NODE_ENV;
+    for (const devMode of ["true", undefined]) {
+      if (devMode) process.env.CUBEJS_DEV_MODE = devMode;
+      else delete process.env.CUBEJS_DEV_MODE;
 
       const freshCube = freshCubeModule();
-      const email = `adc-fallback-${nodeEnv ?? "dev"}@apps.teamschools.org`;
+      const email = `adc-fallback-${devMode ? "dev" : "auth"}@apps.teamschools.org`;
       const res = await freshCube.checkSqlAuth({}, email, "ignored");
 
       assert.equal(res.password, "server-known-pw");
@@ -506,12 +509,45 @@ test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS unset, identity resolution fa
   } finally {
     restoreBigQuery();
     delete require.cache[require.resolve("./cube")];
-    delete process.env.NODE_ENV;
+  }
+});
+
+test("checkSqlAuth: CUBE_SQL_DEV_EMAIL is ignored unless CUBEJS_DEV_MODE is true", async () => {
+  process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
+  process.env.CUBE_SQL_DEV_EMAIL = "pinned@apps.teamschools.org";
+  const looked = [];
+  const restoreBigQuery = stubBigQueryExports(({ params }) => {
+    if (params?.email) looked.push(params.email);
+    return [[]];
+  });
+  try {
+    delete process.env.CUBEJS_DEV_MODE;
+    await cube.checkSqlAuth({}, "devmode-off@apps.teamschools.org", "x");
+    process.env.CUBEJS_DEV_MODE = "false";
+    await cube.checkSqlAuth({}, "devmode-false@apps.teamschools.org", "x");
+    assert.deepEqual(looked, [
+      "devmode-off@apps.teamschools.org",
+      "devmode-false@apps.teamschools.org",
+    ]);
+
+    process.env.CUBEJS_DEV_MODE = "true";
+    process.env.CUBE_GROUP_MAP = JSON.stringify({
+      "pinned@apps.teamschools.org": ["staff-directory"],
+    });
+    const res = await cube.checkSqlAuth(
+      {},
+      "devmode-on@apps.teamschools.org",
+      "x",
+    );
+    assert.deepEqual(res.securityContext.groups, ["staff-directory"]);
+  } finally {
+    restoreBigQuery();
   }
 });
 
 test("resolveAccess: the ADC-fallback warning is emitted once per process, not once per call", async () => {
   delete process.env.CUBEJS_DB_BQ_CREDENTIALS;
+  delete process.env.GCP_POOL_AUDIENCE;
   process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
 
   const restoreBigQuery = stubBigQueryExports(() => [[]]);
@@ -525,6 +561,8 @@ test("resolveAccess: the ADC-fallback warning is emitted once per process, not o
     assert.equal(lines.length, 1);
     const entry = JSON.parse(lines[0]);
     assert.equal(entry.event, "cube_bq_credentials_fallback");
+    assert.ok(entry.message.includes("CUBEJS_DB_BQ_CREDENTIALS"));
+    assert.ok(entry.message.includes("GCP_POOL_AUDIENCE"));
   } finally {
     restoreBigQuery();
     delete require.cache[require.resolve("./cube")];
@@ -551,6 +589,212 @@ test("resolveAccess: with CUBEJS_DB_BQ_CREDENTIALS set, no ADC-fallback warning 
   } finally {
     restoreBigQuery();
     delete process.env.CUBEJS_DB_BQ_CREDENTIALS;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+// Keyless deployments (Cube Cloud OIDC workload identity federation) set
+// GCP_POOL_AUDIENCE and no key; the ambient ADC path is then the configured
+// one, so the warning must stay quiet.
+test("resolveAccess: with GCP_POOL_AUDIENCE set and no key, no ADC-fallback warning is emitted", async () => {
+  delete process.env.CUBEJS_DB_BQ_CREDENTIALS;
+  process.env.GCP_POOL_AUDIENCE =
+    "//iam.googleapis.com/projects/0/locations/global/workloadIdentityPools/p/providers/p";
+  process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
+
+  const restoreBigQuery = stubBigQueryExports(() => [[]]);
+  const freshCube = freshCubeModule();
+
+  try {
+    const lines = await capturedWarnLog(async () => {
+      await freshCube.checkSqlAuth({}, "keyless@apps.teamschools.org", "x");
+    });
+    assert.deepEqual(lines, []);
+  } finally {
+    restoreBigQuery();
+    delete process.env.GCP_POOL_AUDIENCE;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+// Without GCP_SERVICE_ACCOUNT_EMAIL, Cube uses direct federation: identity
+// reads work, but the BigQuery driver cannot sign export links, so the first
+// pre-aggregation build fails with an unrelated-looking error.
+test("cube.js: GCP_POOL_AUDIENCE without GCP_SERVICE_ACCOUNT_EMAIL logs one warning", async () => {
+  process.env.GCP_POOL_AUDIENCE =
+    "//iam.googleapis.com/projects/0/locations/global/workloadIdentityPools/p/providers/p";
+  delete process.env.GCP_SERVICE_ACCOUNT_EMAIL;
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    freshCubeModule();
+    const entries = warnLines
+      .filter((l) => l.includes("cube_gcp_service_account_missing"))
+      .map((l) => JSON.parse(l));
+    assert.equal(entries.length, 1);
+    assert.ok(entries[0].message.includes("GCP_SERVICE_ACCOUNT_EMAIL"));
+  } finally {
+    console.warn = original;
+    delete process.env.GCP_POOL_AUDIENCE;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+test("cube.js: GCP_POOL_AUDIENCE with GCP_SERVICE_ACCOUNT_EMAIL logs no service-account warning", async () => {
+  process.env.GCP_POOL_AUDIENCE =
+    "//iam.googleapis.com/projects/0/locations/global/workloadIdentityPools/p/providers/p";
+  process.env.GCP_SERVICE_ACCOUNT_EMAIL =
+    "test@example.iam.gserviceaccount.com";
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    freshCubeModule();
+    assert.deepEqual(
+      warnLines.filter((l) => l.includes("cube_gcp_service_account_missing")),
+      [],
+    );
+  } finally {
+    console.warn = original;
+    delete process.env.GCP_POOL_AUDIENCE;
+    delete process.env.GCP_SERVICE_ACCOUNT_EMAIL;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+// The rollout sets GCP_POOL_AUDIENCE before removing the key, so both are set
+// for a while. The key must still be what the identity client uses.
+test("resolveAccess: with both the key and GCP_POOL_AUDIENCE set, the key is used and no warning is emitted", async () => {
+  process.env.CUBEJS_DB_BQ_CREDENTIALS = Buffer.from(
+    JSON.stringify({
+      client_email: "test@example.iam.gserviceaccount.com",
+      private_key: "not-a-real-key",
+    }),
+  ).toString("base64");
+  process.env.GCP_POOL_AUDIENCE =
+    "//iam.googleapis.com/projects/0/locations/global/workloadIdentityPools/p/providers/p";
+  process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
+
+  const bqPath = require.resolve("@google-cloud/bigquery");
+  require("@google-cloud/bigquery");
+  const cached = require.cache[bqPath];
+  const origExports = cached.exports;
+  const constructed = [];
+  cached.exports = {
+    BigQuery: class {
+      constructor(options) {
+        constructed.push(options);
+      }
+      async query() {
+        return [[]];
+      }
+    },
+  };
+  const freshCube = freshCubeModule();
+
+  try {
+    const lines = await capturedWarnLog(async () => {
+      await freshCube.checkSqlAuth(
+        {},
+        "key-and-keyless@apps.teamschools.org",
+        "x",
+      );
+    });
+    assert.deepEqual(lines, []);
+    assert.equal(constructed.length, 1);
+    assert.equal(
+      constructed[0].credentials.client_email,
+      "test@example.iam.gserviceaccount.com",
+    );
+  } finally {
+    cached.exports = origExports;
+    delete process.env.CUBEJS_DB_BQ_CREDENTIALS;
+    delete process.env.GCP_POOL_AUDIENCE;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+// A `zz_` dev copy of dim_staff_cube_access is developer-writable, so nothing
+// the server reads at runtime may point identity reads at one. A stray
+// CUBE_ACCESS_DATASET (a leftover local dotenv line, or one set on a
+// deployment) must change nothing.
+test("resolveAccess: identity reads stay on kipptaf_marts even when CUBE_ACCESS_DATASET is set", async () => {
+  process.env.CUBE_ACCESS_DATASET = "zz_someone_kipptaf_marts";
+  process.env.CUBEJS_SQL_PASSWORD = "server-known-pw";
+  const queries = [];
+  const restoreBigQuery = stubBigQueryExports(({ query }) => {
+    queries.push(query);
+    return [[]];
+  });
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    const freshCube = freshCubeModule();
+    await freshCube.checkSqlAuth(
+      {},
+      "stray-override@apps.teamschools.org",
+      "x",
+    );
+    assert.ok(
+      queries.some((q) => q.includes("kipptaf_marts.dim_staff_cube_access")),
+    );
+    assert.deepEqual(
+      queries.filter((q) => q.includes("zz_")),
+      [],
+    );
+    assert.deepEqual(
+      warnLines.filter((l) => l.includes("cube_access_dataset_override")),
+      [],
+    );
+  } finally {
+    console.warn = original;
+    restoreBigQuery();
+    delete process.env.CUBE_ACCESS_DATASET;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+// The variable is no longer read, so a developer whose dotenv file still sets
+// it would otherwise believe they were testing their dev copy.
+test("cube.js: a set CUBE_ACCESS_DATASET logs one warning that it is no longer read", async () => {
+  process.env.CUBE_ACCESS_DATASET = "zz_someone_kipptaf_marts";
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    freshCubeModule();
+    const entries = warnLines
+      .filter((l) => l.includes("cube_access_dataset_unused"))
+      .map((l) => JSON.parse(l));
+    assert.equal(entries.length, 1);
+    assert.ok(entries[0].message.includes("identity.live.js"));
+  } finally {
+    console.warn = original;
+    delete process.env.CUBE_ACCESS_DATASET;
+    delete require.cache[require.resolve("./cube")];
+  }
+});
+
+test("cube.js: with CUBE_ACCESS_DATASET unset, no unused-variable warning is logged", async () => {
+  delete process.env.CUBE_ACCESS_DATASET;
+  const original = console.warn;
+  const warnLines = [];
+  console.warn = (...args) => warnLines.push(args.join(" "));
+
+  try {
+    freshCubeModule();
+    assert.deepEqual(
+      warnLines.filter((l) => l.includes("cube_access_dataset_unused")),
+      [],
+    );
+  } finally {
+    console.warn = original;
     delete require.cache[require.resolve("./cube")];
   }
 });

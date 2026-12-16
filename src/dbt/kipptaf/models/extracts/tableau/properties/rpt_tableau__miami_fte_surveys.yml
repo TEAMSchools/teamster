@@ -1,0 +1,56 @@
+models:
+  - name: rpt_tableau__miami_fte_surveys
+    description: >-
+      Miami's Florida FTE survey counts for the enrollment dashboard, one row
+      per academic year, survey, school and grade, over the 5-year trend window.
+      Surveys 2 (October) and 3 (February) carry the state's funded FTE. The
+      funded figure for a year is the sum of the 2 surveys' FTE, never their
+      average. Students whose survey year has no week on the reporting terms
+      sheet, or whose enrollment does not cover the week, count with no school
+      or grade.
+    columns:
+      - name: miami_fte_survey_key
+        data_type: string
+        description: >-
+          Surrogate key over academic year, survey number, school and grade.
+        data_tests:
+          - unique
+
+      - name: academic_year
+        data_type: int64
+        description: >-
+          Academic year of the survey, as the calendar year in which the
+          academic year begins (2025 for 2025-26).
+
+      - name: survey_number
+        data_type: int64
+        description: >-
+          FTE survey: 2 for the October survey, 3 for the February survey.
+
+      - name: location_key
+        data_type: string
+        description: >-
+          School the students were enrolled in during the survey week. Null for
+          students with no matched school.
+
+      - name: grade_level
+        data_type: int64
+        description: >-
+          Grade level of the students' enrollment, where 0 is kindergarten. Null
+          for students with no matched enrollment.
+
+      - name: n_students
+        data_type: int64
+        description: >-
+          Number of students with FTE on the survey for the school and grade.
+
+      - name: fte_capped_total
+        data_type: numeric
+        description: >-
+          Sum of the students' capped FTE on the survey for the school and
+          grade. Add the 2 surveys together for the year's funded FTE.
+
+      - name: school_name
+        data_type: string
+        description: >-
+          Name of the school.

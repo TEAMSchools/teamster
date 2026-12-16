@@ -3,10 +3,10 @@ with
         select
             'Stored' as gpa_type,
 
-            co.school_abbreviation,
+            co.school as school_abbreviation,
             co.grade_level,
             co.student_number,
-            co.lastfirst,
+            co.student_name as lastfirst,
 
             sg.course_number,
             case
@@ -27,7 +27,7 @@ with
 
         from {{ ref("stg_powerschool__storedgrades") }} as sg
         inner join
-            {{ ref("base_powerschool__student_enrollments") }} as co
+            {{ ref("int_extracts__student_enrollments") }} as co
             on sg.studentid = co.studentid
             and sg._dbt_source_project = co._dbt_source_project
             and sg.schoolid = co.schoolid
@@ -42,10 +42,10 @@ with
         select
             'Live' as gpa_type,
 
-            co.school_abbreviation,
+            co.school as school_abbreviation,
             co.grade_level,
             co.student_number,
-            co.lastfirst,
+            co.student_name as lastfirst,
 
             fg.course_number,
             fg.credittype,
@@ -61,7 +61,7 @@ with
 
         from {{ ref("base_powerschool__final_grades") }} as fg
         inner join
-            {{ ref("base_powerschool__student_enrollments") }} as co
+            {{ ref("int_extracts__student_enrollments") }} as co
             on fg.studentid = co.studentid
             and fg._dbt_source_project = co._dbt_source_project
             and fg.schoolid = co.schoolid

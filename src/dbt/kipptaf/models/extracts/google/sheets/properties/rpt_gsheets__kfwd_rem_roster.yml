@@ -1,5 +1,12 @@
 models:
   - name: rpt_gsheets__kfwd_rem_roster
+    config:
+      # A Tableau workbook queries this view directly. Gated to prod so dev and
+      # CI builds leave IAM alone.
+      grants: >-
+        {{ {'roles/bigquery.dataViewer':
+        ['serviceAccount:tableau@teamster-332318.iam.gserviceaccount.com']} if
+        target.name == 'prod' else {} }}
     description:
       KIPP Forward REM roster for the Google Sheet — one row per KIPP high
       school graduate's Salesforce contact, with current enrollment status, the

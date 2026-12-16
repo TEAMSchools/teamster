@@ -32,7 +32,7 @@ with
             row_number() over (
                 partition by academic_year, student_number order by client_date desc
             ) as rn_benchmark,
-        from {{ ref("int_amplify__all_assessments") }}
+        from {{ ref("int_assessments__dibels_all_assessments") }}
         where measure_standard = 'Composite'
     ),
 
@@ -116,7 +116,6 @@ with
         left join
             {{ ref("int_powerschool__gpa_term") }} as g
             on co.studentid = g.studentid
-            and co.schoolid = g.schoolid
             and co.yearid = g.yearid
             and co._dbt_source_project = g._dbt_source_project
             and g.is_current

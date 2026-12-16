@@ -163,10 +163,12 @@ models:
 
       - name: respondent_student_number
         description: >-
-          Student a family submission is about. Google Forms takes it from
-          int_surveys__submission_subjects (the Miami Re-Commitment form);
-          Alchemer takes it from int_surveys__alchemer_submissions (the 2022 NJ
-          & Miami Family Survey). Null on every other survey.
+          Student the submission is about or from. Google Forms takes the
+          student a family form names from int_surveys__submission_subjects (the
+          Miami Re-Commitment form), else the student whose login email
+          submitted the form; Alchemer takes it from
+          int_surveys__alchemer_submissions (the 2022 NJ & Miami Family Survey).
+          Null when neither applies.
         config:
           meta:
             contains_pii: true
@@ -207,7 +209,8 @@ unit_tests:
       Two Re-Commitment submissions with no email for the same student rank
       against each other; a third for another student ranks on its own.
       Candidate Offer submissions fall in no administration, so neither is
-      ranked.
+      ranked. A submission from a student's login email resolves to that
+      student.
     model: int_surveys__survey_submissions
     given:
       - input: ref('stg_google_forms__responses')
@@ -265,6 +268,11 @@ unit_tests:
           union all
           select
               'f_off', 'no_term_b', 'y@example.org', 'y',
+              timestamp('2026-03-02 12:00:00'), timestamp('2026-03-02 12:00:00'),
+              date('2026-03-02'), 'link'
+          union all
+          select
+              'f_off', 'student_own', 's@example.org', 's',
               timestamp('2026-03-02 12:00:00'), timestamp('2026-03-02 12:00:00'),
               date('2026-03-02'), 'link'
       - input: ref('stg_google_forms__form')
@@ -335,6 +343,10 @@ unit_tests:
           select 'f_fam', 'family_old', null, 840012345, null
           union all
           select 'f_fam', 'family_other', null, 840054321, null
+      - input: ref('stg_people__student_logins')
+        format: sql
+        rows: |
+          select 1001 as student_number, 's@example.org' as google_email
       - input: source('surveys', 'int_surveys__alchemer_submissions')
         format: sql
         rows: |
@@ -402,4 +414,8 @@ unit_tests:
         - survey_response_id: no_term_b
           round_rn: 1
           respondent_student_number: null
+          subject_employee_number: null
+        - survey_response_id: student_own
+          round_rn: 1
+          respondent_student_number: 1001
           subject_employee_number: null

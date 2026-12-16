@@ -12,7 +12,9 @@ models:
       errors, usually 2 children on one account, and neither row can be trusted,
       so the student shows as Not Tested until the result is moved in mCLASS.
       The staging warn test lists them. A double across 2 files is not dropped
-      and fails the uniqueness tests here.
+      and fails the uniqueness tests here. Also drops a sitting with no assessed
+      grade, which matches no expectation; the staging not_null warn test lists
+      those.
     config:
       # table, not view: as a view, the DIBELS dashboard's plan re-expands this
       # union and its crosswalk join and passes BigQuery's query-planning limit
@@ -49,11 +51,11 @@ models:
             where: device_date is not null
       - dbt_utils.unique_combination_of_columns:
           description: >-
-            One enrolled-grade Benchmark sitting per student and window. A
-            student holding sittings at two grades in one window is an Amplify
-            mCLASS data error; delete the sitting that should not count in
-            mCLASS. int_amplify__benchmark_student_summary keeps the later one
-            until then.
+            One Benchmark sitting per student and window. A student holding
+            sittings at two grades in one window is an Amplify mCLASS data
+            error; delete the sitting that should not count in mCLASS. Until
+            then, int_assessments__dibels_benchmark_student_summary keeps the
+            sitting at the student's SIS grade, else the later one.
           arguments:
             combination_of_columns:
               - student_primary_id
@@ -61,7 +63,6 @@ models:
               - benchmark_period
           config:
             severity: warn
-            where: enrollment_grade = assessment_grade
     columns:
       - name: _dbt_source_relation
         data_type: string

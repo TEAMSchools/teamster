@@ -88,7 +88,7 @@ with
             se.schoolid,
 
             ply.academic_year as ps_last_academic_year,
-        from {{ ref("base_powerschool__student_enrollments") }} as se
+        from {{ ref("int_extracts__student_enrollments") }} as se
         inner join ps_last_academic_year as ply on se.academic_year = ply.academic_year
         where se._dbt_source_project = 'kippmiami' and se.rn_year = 1
     ),
@@ -98,7 +98,7 @@ with
        term rows, and a direct join to the raw ref fanned prod out to 1,274
        rows for 365 students. */
     gpa_term as (
-        select _dbt_source_project, studentid, yearid, schoolid, gpa_y1,
+        select _dbt_source_project, studentid, yearid, gpa_y1,
         from {{ ref("int_powerschool__gpa_term") }}
         where is_current
     )
@@ -231,7 +231,6 @@ left join
     gpa_term as gpa
     on psy.studentid = gpa.studentid
     and psy.yearid = gpa.yearid
-    and psy.schoolid = gpa.schoolid
     and psy._dbt_source_project = gpa._dbt_source_project
 where
     e.rn_year = 1

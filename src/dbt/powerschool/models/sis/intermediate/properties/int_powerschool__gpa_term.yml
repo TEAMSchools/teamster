@@ -1,18 +1,56 @@
 models:
   - name: int_powerschool__gpa_term
+    description:
+      Term and year-to-date GPA, one row per student, academic year, and term.
+      GPA spans every school where the student earned GPA-eligible grades that
+      year, so join on studentid and yearid, not schoolid.
+    config:
+      meta:
+        contains_pii: true
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns:
               - studentid
-              - schoolid
               - yearid
               - term_name
+      # consumers pick one term per student-year with `and is_current`
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - studentid
+              - yearid
+          config:
+            where: is_current
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: schoolid != 999999
+          description: >-
+            No GPA row is labeled with the graduated-students school (999999).
+            When a student's latest enrollment that year is a graduate
+            placeholder, the label falls back to the school where the student
+            has a grade in the latest term; this test proves that fallback held.
+          config:
+            severity: error
     columns:
       - name: studentid
         data_type: int64
       - name: schoolid
         data_type: int64
+        description:
+          The student's current school that year, the school of their latest
+          enrollment that year. When the student has GPA grades but no
+          enrollment that year, the school where they have a grade in the latest
+          term (by term end date). A label for the row, not a join key.
+      - name: cumulative_gpa_schoolid
+        data_type: int64
+        description:
+          The school whose cumulative GPA record applies to the row, and the key
+          to join cumulative GPA on. For a past year, the school the student's
+          stored GPA grades sit under, which can differ from schoolid. When they
+          sit under more than one school, the enrollment school if it is one of
+          them, otherwise the one with a grade in the latest term. For the
+          current year, schoolid.
       - name: students_dcid
         data_type: int64
       - name: students_student_number
@@ -75,3 +113,208 @@ models:
         data_type: float64
       - name: gpa_semester
         data_type: float64
+
+unit_tests:
+  - name: int_powerschool__gpa_term__files_under_current_school
+    description:
+      A student whose most credit hours sit at one school but whose latest
+      enrollment that year is at another is filed under the enrollment school. A
+      student with grades and no enrollment that year falls back to the school
+      where they have a grade in the latest term, even when another school holds
+      more credit hours. A past-year row keys cumulative GPA to the school its
+      stored grades sit under, not to the enrollment school; when they sit under
+      2 schools, to the enrollment school if it is one of them.
+    model: int_powerschool__gpa_term
+    overrides:
+      vars:
+        current_academic_year: 2025
+    given:
+      - input: ref('base_powerschool__final_grades')
+        format: sql
+        rows: |
+          select
+            1 as studentid, 100 as schoolid, 35 as yearid, 'Q1' as storecode,
+            cast(90.0 as float64) as term_percent_grade,
+            cast(4.0 as float64) as term_grade_points,
+            'A' as y1_letter_grade,
+            cast(90.0 as float64) as y1_percent_grade_adjusted,
+            cast(4.0 as float64) as y1_grade_points,
+            cast(4.0 as float64) as y1_grade_points_unweighted,
+            cast(1.0 as float64) as potential_credit_hours,
+            true as termbin_is_current,
+            0 as exclude_from_gpa,
+            date '2025-06-20' as termbin_end_date
+          union all
+          select
+            1, 100, 35, 'Q1', 80.0, 3.0, 'B', 80.0, 3.0, 3.0, 1.0, true, 0,
+            date '2025-06-20'
+          union all
+          select
+            1, 200, 35, 'Q1', 70.0, 2.0, 'C', 70.0, 2.0, 2.0, 1.0, true, 0,
+            date '2025-06-20'
+          union all
+          select
+            2, 100, 35, 'Q1', 90.0, 4.0, 'A', 90.0, 4.0, 4.0, 1.0, true, 0,
+            date '2025-06-20'
+          union all
+          -- student 5 leaves 100 (2 credits) in January for 200 (1 credit)
+          select
+            5, 100, 35, 'Q1', 90.0, 4.0, 'A', 90.0, 4.0, 4.0, 2.0, true, 0,
+            date '2025-01-15'
+          union all
+          select
+            5, 200, 35, 'Q1', 90.0, 4.0, 'A', 90.0, 4.0, 4.0, 1.0, true, 0,
+            date '2025-06-20'
+      - input: ref('stg_powerschool__storedgrades')
+        format: sql
+        rows: |
+          -- names and types the columns; not a Y1 row, so it never reaches output
+          select
+            9 as studentid, 100 as schoolid, 30 as yearid, 'Q1' as storecode,
+            'X' as course_number, cast(null as float64) as percent,
+            cast(null as float64) as gpa_points, 'A' as grade, 0 as excludefromgpa,
+            'X' as gradescale_name_unweighted,
+            cast(1.0 as float64) as potentialcrhrs,
+            3400 as termid
+          union all
+          select 3, 100, 34, 'Y1', 'X', 90.0, 4.0, 'A', 0, 'X', 1.0, 3400
+          union all
+          select 4, 100, 34, 'Y1', 'X', 90.0, 4.0, 'A', 0, 'X', 1.0, 3400
+          union all
+          select 4, 100, 34, 'Y1', 'Z', 90.0, 4.0, 'A', 0, 'X', 1.0, 3400
+          union all
+          select 4, 200, 34, 'Y1', 'X', 90.0, 4.0, 'A', 0, 'X', 1.0, 3400
+      - input: ref('stg_powerschool__termbins')
+        format: sql
+        rows: |
+          select
+            100 as schoolid, 3400 as termid, 'Q1' as storecode,
+            date '2024-11-01' as date2
+      - input: ref('stg_powerschool__courses')
+        format: sql
+        rows: |
+          select 'X' as course_number, cast(1.0 as float64) as credit_hours
+          union all
+          select 'Z', 1.0
+      - input: ref('int_powerschool__gradescaleitem_lookup')
+        format: sql
+        rows: |
+          select
+            cast(0.0 as float64) as min_cutoffpercentage,
+            cast(100.0 as float64) as max_cutoffpercentage,
+            'X' as gradescale_name,
+            cast(4.0 as float64) as grade_points
+      - input: ref('int_powerschool__student_enrollment_union')
+        format: sql
+        rows: |
+          select 1 as studentid, 35 as yearid, 200 as schoolid, 1 as rn_year
+          union all
+          select 1, 35, 100, 2
+          union all
+          select 3, 34, 200, 1
+          union all
+          select 4, 34, 200, 1
+      - input: ref('stg_powerschool__students')
+        format: sql
+        rows: |
+          select 1 as id, 11 as dcid, 8400001 as student_number
+          union all
+          select 2, 12, 8400002
+          union all
+          select 3, 13, 8400003
+          union all
+          select 4, 14, 8400004
+          union all
+          select 5, 15, 8400005
+      - input: ref('stg_powerschool__schools')
+        format: sql
+        rows: |
+          select
+            100 as school_number, 'School 100' as name, 'S100' as abbreviation,
+            'HS' as school_level
+          union all
+          select 200, 'School 200', 'S200', 'HS'
+    expect:
+      rows:
+        # student 1's GPA spans both schools: (4 + 3 + 2) / 3
+        - studentid: 1
+          schoolid: 200
+          cumulative_gpa_schoolid: 200
+          yearid: 35
+          term_name: Q1
+          gpa_y1: 3.0
+          is_current: true
+        - studentid: 2
+          schoolid: 100
+          cumulative_gpa_schoolid: 100
+          yearid: 35
+          term_name: Q1
+          gpa_y1: 4.0
+          is_current: true
+        # student 5 has no enrollment; the latest graded term is at 200
+        - studentid: 5
+          schoolid: 200
+          cumulative_gpa_schoolid: 200
+          yearid: 35
+          term_name: Q1
+          gpa_y1: 4.0
+          is_current: true
+        # student 3's past-year grades are stored under 100, enrolled at 200
+        - studentid: 3
+          schoolid: 200
+          cumulative_gpa_schoolid: 100
+          yearid: 34
+          term_name: Q1
+          gpa_y1: 4.0
+          is_current: false
+        - studentid: 3
+          schoolid: 200
+          cumulative_gpa_schoolid: 100
+          yearid: 34
+          term_name: Q2
+          gpa_y1: 4.0
+          is_current: false
+        - studentid: 3
+          schoolid: 200
+          cumulative_gpa_schoolid: 100
+          yearid: 34
+          term_name: Q3
+          gpa_y1: 4.0
+          is_current: false
+        - studentid: 3
+          schoolid: 200
+          cumulative_gpa_schoolid: 100
+          yearid: 34
+          term_name: Q4
+          gpa_y1: 4.0
+          is_current: true
+        # student 4's grades sit under 100 (2 credits) and 200 (1 credit), and
+        # 200 is the enrollment school
+        - studentid: 4
+          schoolid: 200
+          cumulative_gpa_schoolid: 200
+          yearid: 34
+          term_name: Q1
+          gpa_y1: 4.0
+          is_current: false
+        - studentid: 4
+          schoolid: 200
+          cumulative_gpa_schoolid: 200
+          yearid: 34
+          term_name: Q2
+          gpa_y1: 4.0
+          is_current: false
+        - studentid: 4
+          schoolid: 200
+          cumulative_gpa_schoolid: 200
+          yearid: 34
+          term_name: Q3
+          gpa_y1: 4.0
+          is_current: false
+        - studentid: 4
+          schoolid: 200
+          cumulative_gpa_schoolid: 200
+          yearid: 34
+          term_name: Q4
+          gpa_y1: 4.0
+          is_current: true

@@ -35,6 +35,7 @@ select
     sh.personal_cell as personal_cell_phone,
 
     sh.sam_account_name as active_directory_username,
+    sh.user_principal_name,
     sh.google_email,
 
     sh.worker_original_hire_date as original_hire_date,

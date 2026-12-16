@@ -1,0 +1,3 @@
+# Tableau Server hosted by the KIPP Foundation (tableau.kipp.org)
+- ipSubnetworks:
+    - 65.74.182.9/32

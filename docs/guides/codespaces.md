@@ -169,9 +169,41 @@ task for the user store, so re-run `gcloud auth login` yourself when you need
 **Prefer ADC when writing tooling.** A script that shells out to `gcloud`
 inherits the daily expiry; one that calls `google.auth.default()` does not.
 `.claude/skills/dagster-day2/scripts/day2_collect.py` is the worked example — it
-authenticates every GCP call with ADC for exactly this reason. Note that ADC
+authenticates every GCP call with ADC for exactly this reason. By default, ADC
 resolves to the `codespaces@` service account, whose IAM is narrower than your
 own, so a call that worked under your user credential can still 403 under ADC.
+
+#### Direct Cloud Storage access
+
+The VPC Service Controls perimeter (`.gcloud/vpc-sc/ingress.yaml`) lets
+`codespaces@` reach BigQuery only. Code that calls Cloud Storage directly, such
+as an asset test that materializes through the GCS IO manager or
+`scripts/reencode_avro_partitions.py`, must run under your own ADC, which the
+staff rule allows. BigQuery reads of GCS-backed external tables do not need
+this.
+
+Keep your own ADC in a second gcloud config folder, so the default folder stays
+on `codespaces@`. gcloud and the Google client libraries both read the folder
+from `CLOUDSDK_CONFIG`. Sign in once:
+
+```bash
+CLOUDSDK_CONFIG="${HOME}/.config/gcloud-me" DISPLAY=:0 \
+  gcloud auth application-default login --billing-project=teamster-332318
+```
+
+`DISPLAY=:0` makes gcloud open the sign-in page on your laptop through VS Code
+instead of asking for a second machine. The login takes the default
+`cloud-platform` scope, which covers Cloud Storage and BigQuery but not Drive.
+
+Then set the same variable on each command that needs your identity:
+
+```bash
+CLOUDSDK_CONFIG="${HOME}/.config/gcloud-me" \
+  uv run scripts/reencode_avro_partitions.py --asset-key <key> --schema <spec>
+```
+
+Commands without it, including local dbt, the GCP MCP servers, and Claude
+sessions, keep using `codespaces@`.
 
 ??? note "GCloud quirks"
 
@@ -184,11 +216,11 @@ own, so a call that worked under your user credential can still 403 under ADC.
       app is blocked" errors — keep them separate
     - `bq ls` paginates at ~50 rows by default — use `--max_results=N` for
       large result sets
-    - `gcloud auth application-default login` doesn't work in Codespaces — the
-      localhost OAuth callback can't reach the container.
-      `gcloud-application-default-login.sh` uses
-      `--impersonate-service-account=codespaces@teamster-332318.iam.gserviceaccount.com`
-      to work around this; the user must have
+    - Without `DISPLAY` set, `gcloud auth application-default login` in a
+      Codespace falls back to a flow that needs gcloud on a second machine.
+      Prefix it with `DISPLAY=:0` (see _Direct Cloud Storage access_).
+      `gcloud-application-default-login.sh` impersonates `codespaces@` so the
+      default login can carry Drive scopes; the user must have
       `roles/iam.serviceAccountTokenCreator` on that SA
     - The default gcloud OAuth client blocks `drive.*` scopes — never add them
       to `gcloud auth application-default login` without
@@ -239,9 +271,10 @@ own, so a call that worked under your user credential can still 403 under ADC.
   mount options were not used — they are not supported on all Codespaces hosts.
 - **`--cap-add` stripped**: Codespaces silently strips `--cap-add` from
   `runArgs` — namespace-based sandboxing (bwrap, unshare) will not work.
-- **dbt Core Tools extension**: activates on
-  `workspaceContains:**/dbt_project.yml` and parses projects on startup. Risk:
-  extension may activate before `uv sync` installs dbt-core.
+- **dbt extension**: dbt Labs' `dbtLabsInc.dbt` activates on
+  `workspaceContains:**/dbt_project.yml` and runs the repo's `.venv/bin/dbt`
+  (`dbt.dbtPath` in `devcontainer.json`). It may activate before `uv sync`
+  installs dbt; reload the window once setup finishes.
 - **uv cache lives outside the repo**: `UV_CACHE_DIR` points at
   `/workspaces/.uv-cache` so the cache sits on the same filesystem as the venvs,
   letting `UV_LINK_MODE=hardlink` share package files instead of copying them

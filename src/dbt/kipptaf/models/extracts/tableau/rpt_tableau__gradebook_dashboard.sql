@@ -43,7 +43,7 @@ with
             enr.teacher_lastfirst as teacher_name,
 
             f.nj_student_tier,
-        from {{ ref("base_powerschool__course_enrollments") }} as enr
+        from {{ ref("int_students__course_enrollments") }} as enr
         left join
             {{ ref("int_extracts__student_enrollments_subjects") }} as f
             on enr.cc_studentid = f.studentid

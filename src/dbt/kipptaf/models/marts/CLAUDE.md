@@ -38,6 +38,13 @@ refactor):
   bonus issues incidentally resolved; close them in the PR.
 - File newly surfaced errors per "Filing follow-up issues from marts work"
   above.
+- When the PR changes a mart Cube reads, or anything upstream of one, build the
+  changed chain `--target dev`, then run
+  `uv run pytest tests/cube/test_cube_dry_run.py --cube-marts-dataset zz_<user>_kipptaf_marts --cube-marts-tables <the marts you rebuilt>`.
+  It dry-runs every Cube multi-stage measure with your own Google Cloud login
+  (no workflow runs it), and catches a "query is too complex" planning failure
+  before merge. Name only marts you rebuilt: an older dev copy of another mart,
+  often a view where prod keeps a table, fails planning by itself.
 
 ## Hash-input joins: INNER over LEFT when scope guarantees membership
 
@@ -78,10 +85,11 @@ Surrogate-key hash values change for five reasons only:
 Pure output-alias renames don't change hashes.
 
 Hash inputs must be derived identically across producer and consumer.
-Intermediates may rename or transform columns (e.g. scaffold's
-`academic_year_clean` aliased as `academic_year` is +1 vs
-`int_assessments__assessments_members.academic_year`); the consumer must re-join
-the source-of-truth model rather than trust the matching column name.
+Intermediates may rename or transform columns (e.g. a scaffold's
+`academic_year_clean` aliased as `academic_year` is 1 less than
+`int_assessments__assessments_members.academic_year`, start year vs end year);
+the consumer must re-join the source-of-truth model rather than trust the
+matching column name.
 
 Before swapping the input list of any `generate_surrogate_key()` on a dim/fact,
 grep every consumer that hashes the same composition and migrate producer + all
@@ -172,37 +180,32 @@ the same dependency tier and run concurrently across 40 prod threads. The cron
 controls when the run starts, not ordering within it, and
 `~any_deps_in_progress` guards `ref()` deps only.
 
-The resolution: when materializing a mart, drop its `foreign_key` constraints,
-keep `primary_key`, and record each edge under `config.meta.foreign_key`
-(below). A view mart carries no constraints in BigQuery at all, so a table with
-a PK and no FK is strictly better than the view it replaces.
+The resolution: no mart declares `foreign_key` constraints. Each keeps its
+`primary_key` and records every FK edge under `config.meta.foreign_key` (below),
+so a view mart converts to a table with no FK work. A view mart carries no
+constraints in BigQuery at all, so a table with a PK and no FK is strictly
+better than the view it replaces.
 
 Drop model-level `dbt_utils.unique_combination_of_columns` when its column set
 equals the surrogate-key hash inputs — `unique` on the PK detects the same
 violations.
 
-## FK constraints declared on every mart
+## FKs declared on every mart
 
 `generate_marts_reference.py` derives FK edges **only** from literal
-declarations — never inferred from `relationships` data tests. Every mart must
-declare its outgoing FKs one of two ways, or they vanish from the generated
-reference diagram. Do not add a `relationships` test to a mart; _Tests on marts
-and `rpt_` models_ in `.claude/rules/dbt-yaml.md` says where an orphan check
-goes.
+declarations — never inferred from `relationships` data tests. Every mart, view
+or table, declares each outgoing FK under `columns[].config.meta.foreign_key`,
+or the edge vanishes from the generated reference diagram. Do not add a
+`relationships` test to a mart; _Tests on marts and `rpt_` models_ in
+`.claude/rules/dbt-yaml.md` says where an orphan check goes.
 
-- **View marts** — column- or model-level `foreign_key` constraints, inert in
-  BigQuery because views hold no constraints.
-- **Table marts** — `columns[].config.meta.foreign_key`, same `to:` /
-  `to_columns:` shape, because a real constraint would render into the CTAS DDL
-  (see the prohibition above):
-
-  ```yaml
-  config:
-    meta:
-      foreign_key:
-        to: ref('dim_assessment_administrations')
-        to_columns: [assessment_administration_key]
-  ```
+```yaml
+config:
+  meta:
+    foreign_key:
+      to: ref('dim_assessment_administrations')
+      to_columns: [assessment_administration_key]
+```
 
 A `config.materialized: table` mart renders `constraints:` into CREATE TABLE DDL
 (inert on the default view marts). On a table mart, add `warn_unenforced: false`
@@ -211,9 +214,8 @@ renders into DDL and warns otherwise.
 
 ## Converting a view mart to a table
 
-Move the model's `foreign_key` constraints to `config.meta.foreign_key` first —
-see the FK-carrying prohibition above. That also removes any need to convert the
-FK closure: with no FK DDL rendered, the parents can stay views.
+FKs already sit in `config.meta.foreign_key`, so no FK DDL renders and the
+parents can stay views.
 
 - A merged conversion is not a safe prod deploy. The prod automation-condition
   sensor materializes assets one-at-a-time OUT of FK order, and a config-only
@@ -254,9 +256,9 @@ represent enrollment-context status:
 - Carry `student_enrollment_key` as direct FK to `dim_student_enrollments` via
   `surrogate_key(student_number, _dbt_source_project, academic_year, entrydate)`
   — consumers equi-join instead of date-range BETWEEN.
-- Half-open exit:
-  `enrollment_end = coalesce(date_sub(exitdate, interval 1 day), '9999-12-31')`
-  to avoid boundary-share overlaps.
+- Inclusive end: `enrollment_end = coalesce(last_enrolled_date, '9999-12-31')`.
+  Consecutive stints share no date, so a `between entrydate and enrollment_end`
+  join does not overlap.
 - `student_enrollment_key` is **non-unique** here — within-stint status changes
   emit multiple spans per stint. A consumer equi-join on it fans out by the span
   count; collapse to one row per stint (a rollup model with an explicit
@@ -291,7 +293,9 @@ Validate the hash by checking the join row count reconciles before trusting it.
 
 Cube and Tableau read these marts directly. Treat renames, removals, and
 surrogate-key hash churn as breaking changes, and ship the Cube update in the
-same change (_Exposures are the consumer contract_).
+same change (_Exposures are the consumer contract_). Breaking means every
+consumer ships in the same change, not that the change is avoided: a key whose
+input disagrees with its exposed column still gets fixed.
 
 Mart-focused PRs may edit upstream files (`staging/`, `intermediate/`, source
 packages) but those edits must be **additive only**. Wider upstream refactors

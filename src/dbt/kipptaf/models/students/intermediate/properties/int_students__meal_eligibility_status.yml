@@ -1,0 +1,80 @@
+models:
+  - name: int_students__meal_eligibility_status
+    description: >-
+      Meal eligibility spans per student and region, unclipped;
+      int_students__enrollment_status_union binds them to stints. New Jersey
+      spans come from Titan, with consecutive records of the same eligibility
+      collapsed into 1 span. Miami carries 1 span per student covering every
+      date, from the Focus lunch status. A missing eligibility reads `Unknown`.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - _dbt_source_project
+              - effective_date_start
+          config:
+            severity: error
+    columns:
+      - name: student_number
+        data_type: int64
+        description: Canonical network student number.
+        config:
+          meta:
+            contains_pii: true
+      - name: _dbt_source_project
+        data_type: string
+        description: District code location of the source record.
+      - name: effective_date_start
+        data_type: date
+        description: First date of the source span. `1900-01-01` for Miami.
+      - name: effective_date_end
+        data_type: date
+        description: >-
+          Last date of the source span (inclusive). `9999-12-31` when
+          open-ended.
+      - name: meal_eligibility
+        data_type: string
+        description: Meal eligibility code, `Unknown` when missing.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_meal_eligible
+        data_type: boolean
+        description: True when meal_eligibility is `F`, `R` or `FDC`.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_current
+        data_type: boolean
+        description: True when effective_date_end is `9999-12-31`.
+
+unit_tests:
+  - name: unit_int_students__meal_eligibility_status_miami
+    description: >-
+      A missing Miami lunch status reads `Unknown`, and a valid code passes
+      through.
+    model: int_students__meal_eligibility_status
+    given:
+      - input: ref("int_focus__students")
+        rows:
+          - student_number: 2
+            _dbt_source_project: kippmiami
+            lunchstatus: null
+          - student_number: 3
+            _dbt_source_project: kippmiami
+            lunchstatus: F
+      - input: ref("stg_titan__person_data")
+        rows: []
+    expect:
+      rows:
+        - student_number: 2
+          effective_date_start: 1900-01-01
+          effective_date_end: 9999-12-31
+          meal_eligibility: Unknown
+          is_meal_eligible: false
+        - student_number: 3
+          effective_date_start: 1900-01-01
+          effective_date_end: 9999-12-31
+          meal_eligibility: F
+          is_meal_eligible: true

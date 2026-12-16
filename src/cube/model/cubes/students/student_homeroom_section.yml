@@ -17,17 +17,34 @@ cubes:
           "{staff_homeroom_teacher.staff_key} = {CUBE}.lead_teacher_staff_key"
         relationship: many_to_one
 
+      - name: homeroom_course_section
+        sql:
+          "{homeroom_course_section.course_section_key} =
+          {CUBE}.course_section_key"
+        relationship: many_to_one
+
     dimensions:
       - name: student_enrollment_key
         description:
           FK to student_school_enrollments — the stint this section is in.
         sql: student_enrollment_key
         type: string
+        meta:
+          contains_pii: true
+
+      - name: course_section_key
+        description: FK to course_sections.
+        sql: course_section_key
+        type: string
+        meta:
+          contains_pii: false
 
       - name: lead_teacher_staff_key
         description: FK to staff — the homeroom section's teacher.
         sql: lead_teacher_staff_key
         type: string
+        meta:
+          contains_pii: true
 
       - name: is_current_homeroom
         description: >-
@@ -35,3 +52,5 @@ cubes:
           — one row per stint, so the homeroom-teacher join does not fan out.
         sql: is_current_homeroom
         type: boolean
+        meta:
+          contains_pii: true

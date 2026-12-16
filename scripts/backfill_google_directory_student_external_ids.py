@@ -19,14 +19,13 @@ live against the Directory API — never trusting BigQuery's (possibly stale)
 view of external_ids. Doubles API calls; safe across re-runs.
 
 Usage:
-    uv run scripts/backfill_google_directory_student_external_ids.py \\
-        --delegated-account <admin@kippteamandfamily.org> [--apply]
+    uv run scripts/backfill_google_directory_student_external_ids.py [--apply]
 
-Auth: ADC -> impersonate user-cloud-dagster-cloud-agent@... (the
-DWD-allowlisted SA) -> IAM Signer with subject=delegated_account. Caller's
-ADC principal must have roles/iam.serviceAccountTokenCreator on
-user-cloud-dagster-cloud-agent@... — in a Codespace this is codespaces@...,
-in a Dagster pod this is the WI binding (self-impersonation, no-op).
+Auth: ADC -> impersonate user-cloud-dagster-cloud-agent@..., which holds its
+own Workspace admin roles -> IAM Signer, no domain-wide delegation. The
+caller's ADC principal needs roles/iam.serviceAccountTokenCreator on that
+service account; no Codespace principal holds it, so grant it temporarily
+for a run. In a Dagster pod the WI binding is the same account (no-op).
 
 Output (stdout): one line per user, plus aggregate counts. Output contains
 student emails and student_numbers; capture only to .claude/scratch/ or
@@ -46,7 +45,7 @@ from google.oauth2 import service_account
 from googleapiclient import discovery
 
 BQ_PROJECT = "teamster-332318"
-DWD_SERVICE_ACCOUNT = (
+DIRECTORY_SERVICE_ACCOUNT = (
     "user-cloud-dagster-cloud-agent@teamster-332318.iam.gserviceaccount.com"
 )
 
@@ -82,26 +81,23 @@ def chunks[T](items: list[T], size: int) -> Iterator[list[T]]:
         yield items[i : i + size]
 
 
-def build_directory_client(delegated_account: str) -> discovery.Resource:
-    """Build a Directory API client via ADC -> impersonated SA -> IAM Signer DWD.
+def build_directory_client() -> discovery.Resource:
+    """Build a Directory API client via ADC -> impersonated SA -> IAM Signer.
 
-    The DWD-authorized service account (`DWD_SERVICE_ACCOUNT`) is the only SA
-    whose OAuth Client ID is allowlisted in Workspace Admin for the
-    admin.directory.user scope. We impersonate it from whatever ADC the caller
-    has (Codespace's `codespaces@...` SA, or the same SA in a Workload Identity
-    pod — self-impersonation is a no-op there), then use IAM Signer to self-sign
-    a JWT with `subject=delegated_account` for DWD.
+    `DIRECTORY_SERVICE_ACCOUNT` holds its own Workspace admin roles, so the
+    self-signed JWT carries no subject and the calls run as that account. We
+    impersonate it from the caller's ADC, then use IAM Signer to self-sign.
 
     Caller's ADC principal needs `roles/iam.serviceAccountTokenCreator` on
-    DWD_SERVICE_ACCOUNT. DWD_SERVICE_ACCOUNT needs the same role on itself
-    (already true since prod uses the same self-sign path).
+    DIRECTORY_SERVICE_ACCOUNT. DIRECTORY_SERVICE_ACCOUNT needs the same role on
+    itself (already true since prod uses the same self-sign path).
     """
     request = requests.Request()
     source_credentials, _ = default()
 
     target_credentials = impersonated_credentials.Credentials(
         source_credentials=source_credentials,
-        target_principal=DWD_SERVICE_ACCOUNT,
+        target_principal=DIRECTORY_SERVICE_ACCOUNT,
         target_scopes=IAM_SIGN_SCOPES,
     )
     target_credentials.refresh(request)
@@ -110,13 +106,12 @@ def build_directory_client(delegated_account: str) -> discovery.Resource:
         signer=Signer(
             request=request,
             credentials=target_credentials,
-            service_account_email=DWD_SERVICE_ACCOUNT,
+            service_account_email=DIRECTORY_SERVICE_ACCOUNT,
         ),
-        service_account_email=DWD_SERVICE_ACCOUNT,
+        service_account_email=DIRECTORY_SERVICE_ACCOUNT,
         # trunk-ignore(bandit/B106): public Google OAuth token endpoint
         token_uri="https://accounts.google.com/o/oauth2/token",
         scopes=SCOPES,
-        subject=delegated_account,
     )
 
     return discovery.build("admin", "directory_v1", credentials=credentials)
@@ -306,11 +301,6 @@ def main() -> int:
         help="Execute PATCHes. Without this flag, runs dry (prints only).",
     )
     parser.add_argument(
-        "--delegated-account",
-        required=True,
-        help="Google Workspace admin email to impersonate (same value Dagster uses).",
-    )
-    parser.add_argument(
         "--batch-size",
         type=int,
         default=40,
@@ -346,7 +336,7 @@ def main() -> int:
         print(f"\nTotal: {len(rows)} would-patch", file=sys.stderr)
         return 0
 
-    service = build_directory_client(args.delegated_account)
+    service = build_directory_client()
 
     total_patched = 0
     total_already_set = 0

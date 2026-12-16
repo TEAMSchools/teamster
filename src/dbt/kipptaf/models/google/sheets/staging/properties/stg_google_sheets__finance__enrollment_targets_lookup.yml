@@ -1,0 +1,101 @@
+models:
+  - name: stg_google_sheets__finance__enrollment_targets_lookup
+    description: >-
+      Hand-kept sheet of enrollment seat targets and ADE ratios, one row per
+      fiscal year, school, grade level and self-contained flag. Self-contained
+      special education seats have their own rows where a region's rules break
+      them out.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - fiscal_year
+              - schoolid
+              - grade_level
+              - is_self_contained
+          config:
+            severity: warn
+          description: >-
+            The lookup sheet repeats a school, grade and self-contained key for
+            one fiscal year. Fix the row on the sheet; until then the repeated
+            key drops out of int_tableau__enrollment_targets.
+    columns:
+      - name: schoolid
+        data_type: int64
+        description: >-
+          School number of the school the targets are for. Matches
+          int_students__schools.school_number.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref("int_students__schools")
+                field: school_number
+              config:
+                severity: warn
+              description: >-
+                The lookup sheet names a school number that is not a known
+                school. Fix the Schoolid on the sheet; until then the row drops
+                out of int_tableau__enrollment_targets.
+      - name: is_self_contained
+        data_type: boolean
+        description: >-
+          Whether the row's seats are in a self-contained special education
+          program.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+              description: >-
+                The lookup sheet has a blank Self Contained cell. Set it to TRUE
+                or FALSE on the sheet; until then the row drops out of
+                int_tableau__enrollment_targets.
+      - name: fiscal_year
+        data_type: int64
+        description: >-
+          Fiscal year the targets apply to, as the calendar year it ends in.
+      - name: region
+        data_type: string
+        description: Region name as typed on the sheet.
+      - name: school_name
+        data_type: string
+        description: School name as typed on the sheet.
+      - name: grade_level
+        data_type: int64
+        description: Grade level the targets apply to, with 0 for kindergarten.
+      - name: target_enrollment
+        data_type: int64
+        description: Target number of enrolled students (seats).
+      - name: adjustment
+        data_type: int64
+        description: Manual adjustment to the target, in students.
+      - name: attrition_factor
+        data_type: float64
+        description: >-
+          Expected share of students lost over the year, as a fraction (0.005
+          for 0.5%).
+      - name: financial_model_enrollment
+        data_type: float64
+        description: >-
+          Enrollment the financial model funds, after the attrition factor. This
+          is the target ADE.
+      - name: grade_band_ratio
+        data_type: float64
+        description: Funding weight for the grade band.
+      - name: at_risk_and_lep_ratio
+        data_type: float64
+        description: >-
+          Share of students expected to be both at risk and English learners.
+      - name: at_risk_only_ratio
+        data_type: float64
+        description: Share of students expected to be at risk only.
+      - name: lep_only_ratio
+        data_type: float64
+        description: Share of students expected to be English learners only.
+      - name: sped_ratio
+        data_type: float64
+        description: Share of students expected to receive special education.
+      - name: academic_year
+        data_type: int64
+        description: >-
+          Academic year the targets apply to, as the calendar year it starts in
+          (fiscal year minus 1).

@@ -952,6 +952,7 @@ exposures:
     depends_on:
       - ref("rpt_gsheets__school_metrics_extract")
     config:
+      enabled: false
       meta:
         dagster:
           kinds:

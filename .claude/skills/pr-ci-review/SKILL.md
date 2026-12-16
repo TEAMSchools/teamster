@@ -141,6 +141,20 @@ instead.
 
 ### Stale staging defer copies
 
+Before choosing a fix for `Name <col> not found` or `Not found: Table` on a
+model the PR does not modify, read the failing node's `compiled_code` and find
+the schema the stale relation resolved to. `dbt_cloud_pr_*` is a stale per-PR
+shadow (below); refreshing staging cannot fix it. `zz_stg_*` is a stale or
+missing staging copy, which this section covers.
+
+`Build - Staging (Modified)` does not refresh staging after a merge. It defers
+to the latest `Parse - Staging` run, which fires on every merge, so post-merge
+it selects nothing. A model new on `main` has no `zz_stg_*` copy until prod
+builds it, and a clone skips it until then. Build that one model with
+`mcp__dbt__trigger_job_run` on the `Build - Staging (Modified)` job and
+`steps_override: ["dbt build --select <model>"]`. It runs on dbt Cloud's
+credentials, which can read the Google Sheets externals a local build cannot.
+
 `Clone - Staging (Modified)` clones only `state:modified` models, not their
 parents. When CI fails on a stale staging defer table for an unmodified upstream
 (column missing after a recent merge), trigger the full clone through
@@ -173,6 +187,12 @@ user drop the stale per-PR relation (match `drop view`/`drop table` to its type)
 — or `drop schema ... cascade` the whole `dbt_cloud_pr_<job>_<pr>_*` set to
 avoid model-by-model whack-a-mole — and re-run. Claude is DDL-blocked (BQ MCP /
 `bq` are SELECT-only).
+
+Expect the shadow whenever a merge of `main` leaves a model the PR used to
+modify identical to `main`, as when another PR lands the same model. Before
+pushing that merge, list the PR's `dbt_cloud_pr_<job>_<pr>_*` schemas and hand
+the user the `drop schema ... cascade` statements, so CI's first run on the
+merge does not fail on the old copies.
 
 ## Editing a `sources-kipp*.yml` schema fans out `state:modified+`
 

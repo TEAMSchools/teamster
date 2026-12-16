@@ -70,30 +70,32 @@ with
         select distinct
             student_number,
             studentid,
-            first_name,
-            last_name,
+            student_first_name as first_name,
+            student_last_name as last_name,
             dob,
             gender,
             academic_year,
             _dbt_source_project,
 
             regexp_replace(
-                normalize(upper(last_name), nfd), r'\pM', ''
+                normalize(upper(student_last_name), nfd), r'\pM', ''
             ) as last_name_stripped,
             regexp_replace(
-                regexp_replace(normalize(upper(first_name), nfd), r'\pM', ''),
+                regexp_replace(normalize(upper(student_first_name), nfd), r'\pM', ''),
                 r'[^A-Z0-9]',
                 ''
             ) as first_name_norm,
             split(
                 regexp_replace(
-                    regexp_replace(normalize(upper(last_name), nfd), r'\pM', ''),
+                    regexp_replace(
+                        normalize(upper(student_last_name), nfd), r'\pM', ''
+                    ),
                     '-',
                     ' '
                 ),
                 ' '
             ) as last_name_tok,
-        from {{ ref("base_powerschool__student_enrollments") }}
+        from {{ ref("int_extracts__student_enrollments") }}
     ),
 
     gaps_norm as (
@@ -355,7 +357,7 @@ with
         from exam_to_course as etc
         inner join course_bridge as cb on etc.ap_number_ap_id = cb.ap_number_ap_id
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as ce
+            {{ ref("int_students__course_enrollments") }} as ce
             on cb.ps_internal_studentid = ce.cc_studentid
             and cb.enrollment_school_year = ce.cc_academic_year
             and cb._dbt_source_project = ce._dbt_source_project

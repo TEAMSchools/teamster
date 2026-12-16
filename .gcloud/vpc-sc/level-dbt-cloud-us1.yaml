@@ -1,0 +1,8 @@
+# dbt Cloud US1 egress IPs, from https://docs.getdbt.com/docs/cloud/about-cloud/access-regions-ip-addresses
+- ipSubnetworks:
+    - 52.45.144.63/32
+    - 54.81.134.249/32
+    - 52.22.161.231/32
+    - 52.3.77.232/32
+    - 3.214.191.130/32
+    - 34.233.79.135/32

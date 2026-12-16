@@ -61,6 +61,21 @@ models:
           filled in, and Not Grad IEP Exempt otherwise. That includes a student
           with one pathway M and the other blank, and every student whose
           enroll_status is not 0.
+      - name: student_name
+        data_type: string
+        data_tests:
+          # fails when the stint_attributes rejoin goes all-null
+          - not_null:
+              config:
+                where: grade_level != 99
+                severity: error
+        description: Last, First, Mi. Indexed.
+        config:
+          meta:
+            source_system: PowerSchool
+            source_model: stg_powerschool__students
+            source_column: lastfirst
+            contains_pii: true
       - name: _dbt_source_project
         data_type: string
       - name: studentid
@@ -115,18 +130,6 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: entrydate
-      - name: exitdate
-        data_type: date
-        description:
-          The date the student exited for the current/last enrollment. This is
-          the day after a student-attended class. For example, if the last day
-          the student is in school is a Wednesday, Thursdayis the exit day.
-          Indexed.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: exitdate
       - name: last_enrolled_date
         data_type: date
         description:
@@ -137,8 +140,8 @@ models:
           (exitdate_clipped in the PowerSchool package); Focus trims each stint
           to the day before the next one starts, so Focus stints use exitdate
           unchanged. Null for graduate placeholder rows, which carry no exit
-          date. Use this column, not exitdate, for any "enrolled on date X"
-          test.
+          date. A date-range test is inclusive on both ends — `d between
+          entrydate and last_enrolled_date`.
       - name: entrycode
         data_type: string
         description:
@@ -222,6 +225,14 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: zip
+            contains_pii: true
+      - name: address_state
+        data_type: string
+        description:
+          State element of the student's address — Focus's for Miami, the
+          student spine's address of record elsewhere.
+        config:
+          meta:
             contains_pii: true
       - name: home_phone
         data_type: string
@@ -735,15 +746,6 @@ models:
         data_type: int64
       - name: pearson_local_student_identifier
         data_type: int64
-      - name: student_name
-        data_type: string
-        description: Last, First, Mi. Indexed.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: lastfirst
-            contains_pii: true
       - name: student_last_name
         data_type: string
         description: Students last name.
@@ -932,6 +934,26 @@ models:
       - name: self_contained_status
         data_type: string
         description: Conditional on is_self_contained.
+      - name: homeless_code
+        data_type: string
+        description:
+          Raw homelessness code for the enrollment year (N, Y1 or Y2). For the
+          current year, the student-level value; for closed years, the NJ
+          re-enrollment extension's value for the stint. homeless_status decodes
+          it.
+        config:
+          meta:
+            contains_pii: true
+      - name: homeless_primary_nighttime_residence_code
+        data_type: int64
+        description:
+          Raw primary nighttime residence code for a homeless student (1 to 4),
+          current year from the student-level tables, closed years from the NJ
+          re-enrollment extension. homeless_primary_nighttime_residence decodes
+          it.
+        config:
+          meta:
+            contains_pii: true
       - name: homeless_status
         data_type: string
         description:
@@ -1028,10 +1050,11 @@ models:
       - name: is_pre_year_withdrawal
         data_type: boolean
         description: >
-          True when the student's exitdate falls before August 1st of the
-          academic year — a registration that was cancelled before the school
-          year began (summer melt or pre-year transfer). These stints have no
-          course enrollments and should be excluded from course-level reporting.
+          True when the student's last enrolled day falls before the school's
+          first day of the academic year — a registration that was cancelled
+          before the school year began (summer melt or pre-year transfer). These
+          stints have no course enrollments and should be excluded from
+          course-level reporting.
       - name: is_current_academic_year
         data_type: boolean
         description: >

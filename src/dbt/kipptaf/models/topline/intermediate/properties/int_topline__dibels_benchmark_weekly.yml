@@ -5,10 +5,10 @@ models:
       spine, one row per K-8 student-week inside a LITEX reporting term, in the
       current and prior academic year. Each week reads the Composite score from
       the benchmark period that the term names. When a student's grade changed
-      inside one period, int_amplify__all_assessments holds a row per assessment
-      grade, and the row recorded at the student's enrolled grade wins, as in
-      rpt_tableau__dibels_dashboard. Students with no Composite score for the
-      period keep a row with a null is_proficient_int. Feeds
+      inside one period, int_assessments__dibels_all_assessments holds a row per
+      assessment grade, and the row recorded at the student's enrolled grade
+      wins, as in rpt_tableau__dibels_dashboard. Students with no Composite
+      score for the period keep a row with a null is_proficient_int. Feeds
       int_topline__student_metrics.
     config:
       enabled: false

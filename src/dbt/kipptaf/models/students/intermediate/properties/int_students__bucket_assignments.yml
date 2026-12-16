@@ -4,16 +4,15 @@ models:
       The single home for stored student bucket assignments. Unions PowerSchool
       special programs (NJ, and the frozen Miami archive for 2024-25 and
       2025-26) from int_powerschool__bucket_programs with Focus custom student
-      groups (Miami from 2026-27) from int_focus__bucket_memberships, keeping
-      PowerSchool programs only for students enrolled in that region and year.
-      One row per stored assignment (academic_year x _dbt_source_project x
+      groups (Miami from 2026-27) from int_focus__bucket_memberships. One row
+      per stored assignment (academic_year x _dbt_source_project x
       student_number x subject x assignment_date), so a student's mid-year
       changes and rollout-PD amendments (exit and re-enter) all stay; the source
       models settle 2 assignments stored on the same day. Bucket 4 is never
       stored. rn_assignment_year_desc = 1 is the student's latest assignment for
-      the year, and dim_student_bucket_status turns these rows into enrollment
-      spans. _dbt_source_project is part of the grain because student numbers
-      repeat across regions.
+      the year, and int_students__enrollment_status_union binds these rows to
+      enrollment stints. _dbt_source_project is part of the grain because
+      student numbers repeat across regions.
     config:
       meta:
         contains_pii: true
@@ -88,8 +87,7 @@ models:
 unit_tests:
   - name: unit_int_students__bucket_assignments
     description: >-
-      Keeps PowerSchool programs only for students enrolled in that region and
-      year, keeps same-number students in different regions apart, matches Miami
+      Keeps same-number students in different regions apart, matches Miami
       archive programs on student_number, passes Focus memberships through, and
       ranks a student's mid-year change latest first.
     model: int_students__bucket_assignments
@@ -146,20 +144,6 @@ unit_tests:
               date '2024-09-10',
               date '2025-06-04',
               0
-      - input: ref("int_extracts__student_enrollments")
-        rows:
-          - student_number: 5001
-            academic_year: 2026
-            rn_year: 1
-            _dbt_source_project: kippnewark
-          - student_number: 5001
-            academic_year: 2026
-            rn_year: 1
-            _dbt_source_project: kippcamden
-          - student_number: 84005678
-            academic_year: 2025
-            rn_year: 1
-            _dbt_source_project: kippmiami
       - input: ref("int_focus__bucket_memberships")
         format: sql
         rows: |
@@ -199,6 +183,16 @@ unit_tests:
           student_number: 5001
           subject: Reading
           bucket: Bucket 1
+          bucket_store: powerschool
+          assignment_date: 2026-09-01
+          exit_date: 2099-06-30
+          n_active_assignments: 1
+          rn_assignment_year_desc: 1
+        - academic_year: 2026
+          _dbt_source_project: kippnewark
+          student_number: 5009
+          subject: Reading
+          bucket: Bucket 2
           bucket_store: powerschool
           assignment_date: 2026-09-01
           exit_date: 2099-06-30

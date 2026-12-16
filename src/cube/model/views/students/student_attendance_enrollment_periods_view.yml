@@ -85,6 +85,7 @@ views:
           - region_key
           - name: grade_band
             meta:
+              contains_pii: false
               ai_context: >-
                 A grade_band filter is a school filter. For a student's grade,
                 use grade_level.
@@ -98,8 +99,17 @@ views:
           - grade_level
           - graduation_year
           - entry_date
-          - exit_date
+          - last_enrolled_date
           - is_retained_year
+          - is_504
+          - is_ell
+          - is_iep
+          - iep_classification
+          - special_education_code
+          - special_education_name
+          - special_education_placement
+          - is_meal_eligible
+          - meal_eligibility
 
       - join_path: student_attendance_enrollment_periods.student_school_enrollments.students
         prefix: false
@@ -113,21 +123,6 @@ views:
           - race
           - enrollment_status
           - is_gifted
-
-      - join_path: student_attendance_enrollment_periods.student_school_enrollments.student_enrollment_status
-        prefix: false
-        includes:
-          - is_ell
-          - is_iep
-          - is_504
-          - iep_classification
-          - special_education_code
-          - special_education_name
-          - special_education_placement
-          - is_meal_eligible
-          - meal_eligibility
-          - ela_bucket
-          - math_bucket
 
       - join_path: student_attendance_enrollment_periods.student_school_enrollments.student_homeroom_section.staff_homeroom_teacher
         prefix: true
@@ -204,15 +199,13 @@ views:
             - special_education_placement
             - is_meal_eligible
             - meal_eligibility
-            - ela_bucket
-            - math_bucket
         - name: Enrollment
           members:
             - student_enrollment_key
             - grade_level
             - graduation_year
             - entry_date
-            - exit_date
+            - last_enrolled_date
             - is_retained_year
         - name: Teacher
           members:

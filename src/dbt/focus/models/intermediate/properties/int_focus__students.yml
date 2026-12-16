@@ -127,7 +127,7 @@ models:
           reports; Z is the default and N/A is explicit not-applicable; the
           remaining codes are the age 3-5 options. Passed through from
           int_focus__students__pivot, which decodes it in its own pivot;
-          int_students__student_enrollments derives is_out_of_district from this
+          int_students__enrollment_stints derives is_out_of_district from this
           code rather than the editable label.
       - name: idea_educational_environment_label
         description: >-

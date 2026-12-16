@@ -21,7 +21,7 @@ from cube_validation import (
     sort,
     trace,
 )
-from cube_validation.bq import CostCapError
+from cube_validation.bq import MAX_QUERY_CHARS, CostCapError
 
 # trunk-ignore(pyright/reportMissingImports): conftest.py registers cube_validation
 from cube_validation.config import (
@@ -104,7 +104,7 @@ class Wh:
 
     def __init__(self, duck):
         self.duck = duck
-        self.ran: list[tuple[str, float | None]] = []
+        self.ran: list[tuple[str | list[str], float | None]] = []
         # Each saved table's labels, by table id (`_save`).
         self.labels: dict[str, dict] = {}
 
@@ -117,6 +117,10 @@ class Wh:
     def rows(self, sql, timeout_s=None):
         self.ran.append((sql, timeout_s))
         return self.duck.rows(sql)
+
+    def script(self, statements, timeout_s=None):
+        self.ran.append((list(statements), timeout_s))
+        return self.duck.script(statements)
 
     def table(self, dataset, name):
         return TableInfo("TABLE")
@@ -141,7 +145,7 @@ def _save(duck, wh, run, cfg=CFG):
     for c in cfg.comparisons:
         if c.rows is None:
             continue
-        table = saved.table_id(cfg.view, run.moment_of(c.id), c.id)
+        table = saved.table_id(cfg.key, run.moment_of(c.id), c.id)
         try:  # the rows the test's `row_sides` rebuilds, as `compare` reconciled them
             sides = pipeline.row_sides(
                 cfg, c, wh=wh, cube=None, build=run.moment_of(c.id), schools=set(),
@@ -155,7 +159,7 @@ def _save(duck, wh, run, cfg=CFG):
         ):
             duck.rows(statement)
         wh.labels[table] = saved.labels(
-            cfg.view,
+            cfg.key,
             run.moment_of(c.id),
             c.id,
             pipeline.checkpoint_fingerprint(c, run.fingerprints.get(c.id, {})),
@@ -725,7 +729,7 @@ def test_a_rows_check_that_cannot_run_refuses_and_leaves_the_stored_file(
     with pytest.raises(pipeline.Refusal, match="cannot run") as refused:
         _explain_edit(tmp_path, duck, run, cfg, causes, body, wh=wh)
 
-    # Saving would ask every decision on the file again, the owner's answer too.
+    # Saving would re-open every decision on the file, the owner's answer too.
     assert stored.read_bytes() == before
     assert sort_json.read_text() == sorted_before
     assert f"delete {stored}" in str(refused.value)
@@ -1153,6 +1157,41 @@ def test_explain_saves_the_explanation_and_re_runs_the_sort(
     # The terminal shows exact counts; only the posted copy masks them.
     assert f"{CAUSES['C1'][1]}: 2 rows" in out and "<10" not in out
     assert item["evidence_posted"][0].endswith(": <10 rows")
+
+
+def test_explain_without_sql_uses_the_stored_file_of_its_key_not_its_view(
+    duck, tmp_path, monkeypatch, offline
+):
+    cfg = replace(CFG, key="ddi_suite")
+    _tables(duck)
+    sort_json = _saved(tmp_path, monkeypatch, _run([_group(3)]))
+    validation = tmp_path / "validation"
+    stored = explain.explanation_path(
+        validation / "explanations" / "ddi_suite", "mastery", "cube_only"
+    )
+    stored.parent.mkdir(parents=True)
+    stored.write_text(explain.compose(CAUSES, EXPLANATION))
+    wh = Wh(duck)
+    _save(duck, wh, results.latest_run(cfg, tmp_path)[0], cfg)
+
+    explain.explain(
+        cfg,
+        validation / "ddi_suite.yml",
+        wh=wh,
+        cube=None,
+        max_usd=1.0,
+        cache_root=tmp_path,
+        comparison="mastery",
+        bucket="cube_only",
+        causes=[],
+    )
+
+    (item,) = json.loads(sort_json.read_text())["items"]
+    assert item["suggestion"] == "cause"
+    assert item["explanation"]["path"].endswith(
+        "explanations/ddi_suite/mastery__cube_only.sql"
+    )
+    assert not (validation / "explanations" / "v").exists()
 
 
 def test_explain_refuses_a_bucket_it_cannot_map(duck, tmp_path, monkeypatch, offline):
@@ -1591,6 +1630,66 @@ def test_a_value_differing_row_in_another_cell_is_its_own_group_and_counts_twice
     grade_5, _ = [label for label, _, _ in pipeline.cut_flags(BY_GRADE)]
     assert sorted((e["dims"][0][1], e["n"]) for e in found) == [("X", 2), ("Y", 1)]
     assert {e["cut"] for e in found} == {grade_5}
+
+
+def test_many_groups_are_written_by_position_and_read_back_as_item_ids(
+    duck, monkeypatch
+):
+    # Past LONG_LABELS, groups are labelled by position; the labels still
+    # land each row in its own group, first match first, and `outcomes` reads
+    # them back as item ids.
+    monkeypatch.setattr(explain, "LONG_LABELS", 0)
+    same = Group("mastery", (("abbreviation", "X"),), "value_differs", 1, 1)
+    moved = Group("mastery", (("abbreviation", "X"), ("d:abbreviation", "Y")),
+                  "value_differs", 1, 1)  # fmt: skip
+    in_5 = (True, True, False, False)
+    items = [("SAME", same), ("MOVED", moved)]
+    duck.table(
+        "saved_t",
+        "bucket VARCHAR, __row BIGINT, abbreviation VARCHAR, __moved BOOLEAN, "
+        "__d_abbreviation VARCHAR, __gc0 BIGINT, __gc1 VARCHAR, __gd0 BIGINT, "
+        "__gd1 VARCHAR, __rn BIGINT, __ck0 BOOLEAN, __dk0 BOOLEAN, "
+        "__ck1 BOOLEAN, __dk1 BOOLEAN",
+        [("value_differs", 7, "X", True, "Y", 1, "a", 1, "a", 1, *in_5),
+         ("value_differs", 8, "X", None, None, 2, "a", 2, "a", 1, *in_5)],
+    )  # fmt: skip
+    explanation = explain.Explanation(
+        Path("p.sql"), "mastery", "value_differs",
+        {"C1": ("dashboard", "the dashboard files it elsewhere")},
+        "SELECT u.__row, 'C1' AS cause FROM {unmatched} AS u", {},
+    )  # fmt: skip
+
+    ctes, select = explain.unmatched_sql(BY_GRADE, "value_differs", items, "saved_t")
+    rows = duck.rows(explain.explanation_query(ctes, select, explanation.body, {"C1"}))
+
+    assert "'SAME'" not in select and "'MOVED'" not in select
+    found = explain.outcomes(rows, explanation, items, {"C1"})
+    assert {k: o.counts["C1"] for k, o in found.items()} == {"SAME": 1, "MOVED": 1}
+
+
+def test_the_rows_of_many_long_groups_fit_bigquery_s_query_length(monkeypatch):
+    # 2,000 groups, each keyed on 2 long values per side, as a standards
+    # sheet's dims_differ bucket is.
+    long = "Construct an explanation based on evidence " * 4
+    items = [
+        (
+            f"mastery:{long}{i % 400}:{i}",
+            Group(
+                "mastery",
+                (("abbreviation", f"{long}{i % 400}"),
+                 ("d:abbreviation", f"{long}{(i + 1) % 400}")),
+                "dims_differ", 1, 1,
+            ),
+        )
+        for i in range(2000)
+    ]  # fmt: skip
+
+    ctes, select = explain.unmatched_sql(BY_GRADE, "dims_differ", items, "saved_t")
+    monkeypatch.setattr(explain, "LONG_LABELS", 10**9)
+    written = explain.unmatched_sql(BY_GRADE, "dims_differ", items, "saved_t")
+
+    assert len(ctes) + len(select) < MAX_QUERY_CHARS // 2
+    assert sum(map(len, written)) > MAX_QUERY_CHARS
 
 
 def test_a_row_with_no_cube_value_keys_to_its_group_and_counts_in_each_side_s_cell(
@@ -2680,3 +2779,9 @@ def test_unmatched_without_group_by_dims_has_no_moved_or_dashboard_cell(duck):
     _, select = explain.unmatched_sql(ungrouped, "cube_only", [], "saved_t")
 
     assert "__moved" not in select and "__d_" not in select
+
+
+def test_explanations_live_under_the_file_key(tmp_path):
+    assert explain.explanations_dir(
+        tmp_path / "lit_dashboard.yml", "lit_dashboard"
+    ) == (tmp_path / "explanations" / "lit_dashboard")

@@ -19,6 +19,8 @@ models:
               - academic_year
               - schoolid
               - grade_level
+          config:
+            severity: error
     columns:
       - name: _dbt_source_project
         data_type: string
@@ -26,6 +28,11 @@ models:
           District code location, passed through from
           `stg_powerschool__schools`. Used to join enrollment targets to
           district-scoped models.
+      - name: location_key
+        data_type: string
+        description: >-
+          Key of the school's location, taken from `int_students__schools`.
+          Matches `location_key` on the enrollment marts.
       - name: fiscal_year
         data_type: int64
         description: >-

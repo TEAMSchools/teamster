@@ -16,6 +16,7 @@ select
     sp.exitcode,
     sp.academic_year,
     sp.rn_student_program_year_desc,
+    sp.rn_student_program_year_current,
     sp.is_current,
 
     gen.name as specprog_name,

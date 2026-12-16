@@ -16,6 +16,9 @@ models:
           - type: primary_key
             warn_unsupported: false
             warn_unenforced: false
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           - unique
 
@@ -76,8 +79,8 @@ models:
         config:
           meta:
             source_system: Salesforce (KIPPADB)
-            source_model: stg_kippadb__contact
-            source_column: id
+            source_model: int_students__students
+            source_column: salesforce_contact_id
             contains_pii: true
       - name: full_name
         data_type: string
@@ -90,6 +93,17 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: last_name, first_name
+            contains_pii: true
+      - name: middle_name
+        data_type: string
+        description: >-
+          Student's middle name. Null when the student has none on record.
+
+        config:
+          meta:
+            source_system: PowerSchool and Focus
+            source_model: int_students__students
+            source_column: middle_name
             contains_pii: true
       - name: birth_date
         data_type: date
@@ -110,6 +124,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: gender
@@ -120,6 +135,7 @@ models:
           the PowerSchool NJ extension or Miami user-fields extension.
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model:
               stg_powerschool__s_nj_stu_x, stg_powerschool__u_studentsuserfields
@@ -134,6 +150,7 @@ models:
           Cross-model consistency with dim_staff.race.
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: ethnicity
@@ -147,6 +164,7 @@ models:
 
         config:
           meta:
+            contains_pii: true
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: enroll_status

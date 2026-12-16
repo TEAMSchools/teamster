@@ -80,7 +80,7 @@ USER_FUNCTION = re.compile(
     re.IGNORECASE,
 )
 # Aggregations as a column-instance names them, and as its ref abbreviates them.
-_AGG_NAMES = {
+AGG_NAMES = {
     "Sum": "SUM", "Avg": "AVG", "Count": "COUNT", "CountD": "COUNTD",
     "Min": "MIN", "Max": "MAX", "Median": "MEDIAN",
 }  # fmt: skip
@@ -280,7 +280,7 @@ def aggregated_fields(twb_xml: str) -> list[Calc]:
     found: dict[tuple[str, str], set[str]] = {}
     for sheet in root.iter("worksheet"):
         for inst in sheet.iter("column-instance"):
-            agg = _AGG_NAMES.get(inst.get("derivation") or "")
+            agg = AGG_NAMES.get(inst.get("derivation") or "")
             column = inst.get("column") or ""
             if agg and column not in calculated:
                 found.setdefault((agg, column), set()).add(sheet.get("name") or "")
@@ -501,7 +501,9 @@ def sheet_shape(twb_xml: str | ET.Element, sheet: str) -> SheetShape:
 
     A filter set to chosen values or a range prints them only for a field in
     `SHOWN_FILTER_FIELDS` (a calculation: only when every column it reads is
-    there); any other field's values stay hidden. Permission
+    there); any other field's values stay hidden. A filter on a code group (a bin
+    over a code column) is listed the same way: the sheet query applies it, or
+    the comparison's `shelves: {clear_filters: [...]}` clears it. Permission
     fields and filters on aggregated values are left out. `twb_xml` may be
     the workbook already parsed (`parse_workbook`).
 
@@ -676,6 +678,9 @@ def find_field(
     code group shows its codes. `caption` boosts the dashboard's name for the
     measure; `limit` None prints every candidate. With `twb_path` the one local
     workbook is read instead of the exposures' downloads, and `tbl` is unused.
+    A sheet no dashboard viewer sees is marked unpublished; from a local
+    workbook the server's views are not asked, so it says published is not
+    checked.
     """
     compiled = cube.compiled({"measures": [member_name(cfg.view, measure)]})
     member_sql = measure_expression(compiled.sql, cfg.view, measure)

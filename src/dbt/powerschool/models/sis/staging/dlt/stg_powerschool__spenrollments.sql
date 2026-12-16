@@ -43,4 +43,9 @@ select
     row_number() over (
         partition by studentid, programid, academic_year order by enter_date desc
     ) as rn_student_program_year_desc,
+
+    row_number() over (
+        partition by studentid, programid, academic_year
+        order by is_current desc, enter_date desc, dcid desc
+    ) as rn_student_program_year_current,
 from transformations

@@ -1,0 +1,181 @@
+{
+  "key": "ddi_suite",
+  "view": "student_assessment_scores_view",
+  "asana_dashboard": "1213823831345180",
+  "moment": "2026-12-10T053826Z",
+  "stale": false,
+  "members": {
+    "student_assessment_scores_view.abbreviation": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid",
+        "school_goal_distance__lines_all"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.academic_subject": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "grade_goal_distance__grid_grade"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.academic_year": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid",
+        "grade_goal_distance__grid_grade",
+        "school_goal_distance__lines_all",
+        "region_goal_distance__lines_all"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.grade_goal_distance": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": ["grade_goal_distance__grid_grade"],
+      "why": ""
+    },
+    "student_assessment_scores_view.grade_level": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "grade_goal_distance__grid_grade"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.is_mastery": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid",
+        "grade_goal_distance__grid_grade",
+        "school_goal_distance__lines_all",
+        "region_goal_distance__lines_all"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.lea_student_identifier": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid",
+        "grade_goal_distance__grid_grade",
+        "school_goal_distance__lines_all",
+        "region_goal_distance__lines_all"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.module_code": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.pct_proficient": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.pct_taken": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["pct_taken__assessments_over_time"],
+      "why": "pct_taken__assessments_over_time: decided fix_source"
+    },
+    "student_assessment_scores_view.percent_correct": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": ["pct_taken__assessments_over_time"],
+      "why": "pct_taken__assessments_over_time: decided fix_source"
+    },
+    "student_assessment_scores_view.region_goal_distance": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": ["region_goal_distance__lines_all"],
+      "why": ""
+    },
+    "student_assessment_scores_view.region_name": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": ["region_goal_distance__lines_all"],
+      "why": ""
+    },
+    "student_assessment_scores_view.response_type": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid",
+        "grade_goal_distance__grid_grade",
+        "school_goal_distance__lines_all",
+        "region_goal_distance__lines_all"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.response_type_code": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid",
+        "grade_goal_distance__grid_grade",
+        "school_goal_distance__lines_all",
+        "region_goal_distance__lines_all"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.response_type_description": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": ["pct_proficient__dki_standards_grid"],
+      "why": ""
+    },
+    "student_assessment_scores_view.school_goal_distance": {
+      "verdict": "pass",
+      "role": "measure",
+      "comparisons": ["school_goal_distance__lines_all"],
+      "why": ""
+    },
+    "student_assessment_scores_view.school_week_start_date": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid",
+        "grade_goal_distance__grid_grade",
+        "school_goal_distance__lines_all",
+        "region_goal_distance__lines_all"
+      ],
+      "why": ""
+    },
+    "student_assessment_scores_view.source_assessment_id": {
+      "verdict": "pass",
+      "role": "dimension",
+      "comparisons": [
+        "pct_proficient__dki_grid",
+        "pct_proficient__dki_standards_grid",
+        "grade_goal_distance__grid_grade",
+        "school_goal_distance__lines_all",
+        "region_goal_distance__lines_all"
+      ],
+      "why": ""
+    }
+  }
+}

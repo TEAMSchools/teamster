@@ -351,11 +351,6 @@ locations:
                   secretKeyRef:
                     name: op-google-admin-service-account
                     key: customer-id
-              - name: GOOGLE_DIRECTORY_DELEGATED_ACCOUNT
-                valueFrom:
-                  secretKeyRef:
-                    name: op-google-admin-service-account
-                    key: username
               - name: ILLUMINATE_SFTP_HOST
                 valueFrom:
                   secretKeyRef:
@@ -754,11 +749,6 @@ locations:
                   secretKeyRef:
                     name: op-google-admin-service-account
                     key: customer-id
-              - name: GOOGLE_DIRECTORY_DELEGATED_ACCOUNT
-                valueFrom:
-                  secretKeyRef:
-                    name: op-google-admin-service-account
-                    key: username
               - name: ILLUMINATE_SFTP_HOST
                 valueFrom:
                   secretKeyRef:

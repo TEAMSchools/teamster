@@ -186,14 +186,16 @@ membership filter — often gating an outbound feed — not a lookup, and its ro
 set may encode no derivable rule. Likewise count the rows any replacement
 `coalesce` fallback actually fires on, not the rows it was written for.
 
-### Retiring a model is always a disable, never a delete
+### Retiring a model: delete it when superseded, disable it otherwise
 
-Set `config: enabled: false` in the properties yml and leave the `.sql` and the
-prod relation in place. Applies even when the model has no exposure and zero
-remaining `ref()`s — a consumer nobody knew about then degrades to frozen data
-instead of vanishing. Do not propose deletion as the tidier option, and do not
-issue a `drop view` for the orphaned relation. Disabling a model leaves singular
-tests that ref it and `relationships` tests pointing at it enabled (see
+A model whose data another model now holds in full (its replacement ships in the
+same PR or already exists) is deleted: its `.sql`, its properties yml, and every
+test that refs it. A model retired with no replacement is disabled instead: set
+`config: enabled: false` in the properties yml and leave the `.sql` in place, so
+it can come back. Either way, leave the prod relation in place and do not issue
+a `drop view` or `drop table`: dbt never drops it, so a consumer nobody knew
+about degrades to frozen data instead of vanishing. Disabling a model leaves
+singular tests that ref it and `relationships` tests pointing at it enabled (see
 _Disabling a model_ in `.claude/rules/dbt-yaml.md`); disable or remove those
 too.
 

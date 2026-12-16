@@ -53,6 +53,17 @@ models:
           - not_null:
               config:
                 severity: error
+      - name: assessment_grade
+        data_type: string
+        data_tests:
+          - not_null:
+              description: >-
+                Amplify mCLASS filed a benchmark sitting with no assessment
+                grade. The kipptaf mCLASS benchmark intermediate drops it, so
+                the student shows as Not Tested for that window. Fix it in
+                mCLASS by setting the sitting's grade.
+              config:
+                severity: warn
       - name: school_name
         data_type: string
       - name: _dagster_partition_key
@@ -96,8 +107,6 @@ models:
       - name: assessment
         data_type: string
       - name: assessment_edition
-        data_type: string
-      - name: assessment_grade
         data_type: string
       - name: benchmark_period
         data_type: string

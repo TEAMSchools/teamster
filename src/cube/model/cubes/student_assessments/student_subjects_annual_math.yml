@@ -1,11 +1,11 @@
 cubes:
-  # The math role of fct_student_subjects_annual. Joined from
+  # The math role of fct_student_subject_status_annual. Joined from
   # student_school_enrollments on student, academic year and discipline =
   # 'Math', so each stint matches at most one row. A fresh sql_table cube,
   # not extends, per the role-cube rule.
   - name: student_subjects_annual_math
     public: false
-    sql_table: kipptaf_marts.fct_student_subjects_annual
+    sql_table: kipptaf_marts.fct_student_subject_status_annual
 
     dimensions:
       - name: student_subject_annual_key
@@ -15,12 +15,16 @@ cubes:
         type: string
         primary_key: true
         public: false
+        meta:
+          contains_pii: true
 
       - name: student_key
         description: FK to dim_students.
         sql: student_key
         type: string
         public: false
+        meta:
+          contains_pii: true
 
       - name: academic_year
         description: >-
@@ -28,12 +32,28 @@ cubes:
         sql: academic_year
         type: number
         public: false
+        meta:
+          contains_pii: true
 
       - name: discipline
         description: The subject of the row, ELA or Math. Part of the grain.
         sql: discipline
         type: string
         public: false
+        meta:
+          contains_pii: false
+
+      - name: bucket
+        description: >-
+          The student's bucket in this discipline for the school year, Bucket 1
+          to Bucket 4: the latest assignment of the year, and Bucket 4 when the
+          student has none. Null before 2025-26, the first year of the 4-bucket
+          model.
+        sql: bucket
+        type: string
+        public: false
+        meta:
+          contains_pii: true
 
       - name: prior_year_state_test_proficiency
         description: >-
@@ -42,6 +62,8 @@ cubes:
         sql: prior_year_state_test_proficiency
         type: string
         public: false
+        meta:
+          contains_pii: true
 
       - name: is_prior_year_low_25
         description: >-
@@ -51,3 +73,5 @@ cubes:
         sql: is_prior_year_low_25
         type: boolean
         public: false
+        meta:
+          contains_pii: true

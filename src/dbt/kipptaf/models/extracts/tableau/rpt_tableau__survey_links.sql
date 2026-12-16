@@ -69,29 +69,33 @@ with
             <= date_sub(current_date(), interval 3 week) as is_past_new_hire_wait,
 
             -- recruitment's leader lists for the round, from the setup page
-            sr.job_title in (
-                'Achievement Director',
-                'Assistant School Leader',
-                'Assistant School Leader, SPED',
-                'Assistant School Leader, School Culture',
-                'Associate Director',
-                'Associate Director of Academic Operations',
-                'Associate Director of School Operations',
-                'Dean of Students',
-                'Deputy Chief',
-                'Deputy Head of Schools',
-                'Director',
-                'Director Campus Operations',
-                'Director Math Achievement',
-                'Director of Social Work',
-                'Director School Operations',
-                'Head of Schools',
-                'Managing Director',
-                'Managing Director of Operations',
-                'Managing Director of School Operations',
-                'Managing Director of Teaching & Learning',
-                'School Leader',
-                'School Leader in Residence'
+            (
+                sr.job_title in (
+                    'Achievement Director',
+                    'Assistant School Leader',
+                    'Assistant School Leader, SPED',
+                    'Assistant School Leader, School Culture',
+                    'Associate Director',
+                    'Associate Director of Academic Operations',
+                    'Associate Director of School Operations',
+                    'Dean of Students',
+                    'Deputy Chief',
+                    'Deputy Head of Schools',
+                    'Director',
+                    'Director Campus Operations',
+                    'Director Math Achievement',
+                    'Director of Social Work',
+                    'Director School Operations',
+                    'Head of Schools',
+                    'Managing Director',
+                    'Managing Director of Operations',
+                    'Managing Director of School Operations',
+                    'Managing Director of Teaching & Learning',
+                    'School Leader',
+                    'School Leader in Residence'
+                )
+                -- recruitment includes Deans in Miami only
+                or (sr.job_title = 'Dean' and sr.home_business_unit_name = 'KIPP Miami')
             )
             and sr.home_department_name in (
                 'KIPP Forward',

@@ -44,7 +44,7 @@ from {{ ref("int_extracts__student_enrollments") }} as co
 cross join subjects as subj
 cross join unnest(['BOY', 'MOY', 'EOY']) as ar
 left join
-    {{ ref("base_powerschool__course_enrollments") }} as e
+    {{ ref("int_students__course_enrollments") }} as e
     on co.student_number = e.students_student_number
     and co.academic_year = e.cc_academic_year
     and co._dbt_source_project = e._dbt_source_project

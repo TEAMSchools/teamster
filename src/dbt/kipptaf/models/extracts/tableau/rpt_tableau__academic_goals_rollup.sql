@@ -258,7 +258,7 @@ with
             end as band,
         from {{ ref("int_extracts__student_enrollments_subjects") }} as co
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as cc
+            {{ ref("int_students__course_enrollments") }} as cc
             on co.studentid = cc.cc_studentid
             and co.yearid = cc.cc_yearid
             and co._dbt_source_project = cc._dbt_source_project
@@ -326,7 +326,7 @@ with
             end as band,
         from {{ ref("int_extracts__student_enrollments_subjects") }} as co
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as cc
+            {{ ref("int_students__course_enrollments") }} as cc
             on co.studentid = cc.cc_studentid
             and co.yearid = cc.cc_yearid
             and co._dbt_source_project = cc._dbt_source_project
@@ -392,7 +392,7 @@ with
             end as band,
         from {{ ref("int_extracts__student_enrollments_subjects") }} as co
         left join
-            {{ ref("base_powerschool__course_enrollments") }} as cc
+            {{ ref("int_students__course_enrollments") }} as cc
             on co.studentid = cc.cc_studentid
             and co.yearid = cc.cc_yearid
             and co._dbt_source_project = cc._dbt_source_project

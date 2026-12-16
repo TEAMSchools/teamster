@@ -69,6 +69,10 @@ vars:
     - stg_cambium__njsla
 
 models:
+  # dbt v2 has no adapter for dagster-dbt to read columns with, so the macro
+  # logs each model's column schema and dagster-dbt attaches it to the event
+  +post-hook:
+    - "{{ dagster.log_column_level_metadata(false) }}"
   kipppaterson:
     extracts:
       +schema: extracts
@@ -101,9 +105,6 @@ models:
     +materialized: table
     staging:
       stg_edplan__njsmart_powerschool_archive:
-        +enabled: false
-      # The 504 student report is ingested for Newark only
-      stg_edplan__section_504_student_report:
         +enabled: false
   cambium:
     +materialized: table
@@ -185,10 +186,6 @@ models:
         +enabled: false
 
 sources:
-  edplan:
-    edplan:
-      src_edplan__section_504_student_report:
-        +enabled: false
   amplify:
     mclass:
       api:

@@ -11,8 +11,6 @@ with
                 order by grade_level desc, startdate desc
             ) as rn_student_year,
         from {{ ref("int_focus__student_enrollment_roster") }}
-        -- no-shows share start and exit date and never held the grade
-        where startdate < exitdate
     ),
 
     student_years as (

@@ -14,6 +14,7 @@ with
                 when
                     left(i.category, 2) = 'TX'
                     or i.category like 'Documentation%'
+                    or i.category like 'Chronic Absence%'
                     or i.category
                     in ('School Clinic', 'Incident Report/Accident Report')
                 then 'Non-Behavioral'

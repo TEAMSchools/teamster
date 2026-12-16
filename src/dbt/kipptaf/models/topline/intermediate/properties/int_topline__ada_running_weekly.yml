@@ -1,6 +1,7 @@
 models:
   - name: int_topline__ada_running_weekly
     config:
+      enabled: false
       materialized: table
       meta:
         dagster:

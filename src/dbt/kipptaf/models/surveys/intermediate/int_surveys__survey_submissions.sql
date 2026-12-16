@@ -15,9 +15,13 @@ with
             rt.name as term_name,
 
             ss.subject_employee_number,
-            ss.respondent_student_number,
             ss.subject_answer,
 
+            -- a family form names its student; a student's own form is matched
+            -- by its login email
+            coalesce(
+                ss.respondent_student_number, sl.student_number
+            ) as respondent_student_number,
             coalesce(
                 srh.employee_number, srh_alias.employee_number
             ) as respondent_employee_number,
@@ -69,6 +73,9 @@ with
             {{ ref("int_surveys__submission_subjects") }} as ss
             on r.form_id = ss.survey_id
             and r.response_id = ss.survey_response_id
+        left join
+            {{ ref("stg_people__student_logins") }} as sl
+            on r.respondent_email = sl.google_email
     ),
 
     gforms_cast as (

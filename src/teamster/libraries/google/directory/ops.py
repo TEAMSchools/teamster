@@ -32,7 +32,6 @@ def google_directory_user_create_op(
         {
             "groupKey": u["groupKey"],
             "email": u["primaryEmail"],
-            "delivery_settings": "DISABLED",
         }
         for u in create_users
     ]
@@ -84,27 +83,6 @@ def google_directory_user_update_op(
     context.log.info(f"Updating {len(update_users)} users")
 
     exceptions = google_directory.batch_update_users(update_users)
-
-    yield Output(value=None)
-    yield ExpectationResult(
-        success=(len(exceptions) == 0), metadata={"exceptions": str(exceptions)}
-    )
-
-
-@op
-def google_directory_role_assignment_create_op(
-    context: OpExecutionContext,
-    google_directory: GoogleDirectoryResource,
-    role_assignments: list[dict[str, Any]],
-):
-    """Create Google Workspace role assignments.
-
-    Args:
-        role_assignments: List of role assignment resource dicts.
-    """
-    context.log.info(f"Adding {len(role_assignments)} role assignments")
-
-    exceptions = google_directory.batch_insert_role_assignments(role_assignments)
 
     yield Output(value=None)
     yield ExpectationResult(

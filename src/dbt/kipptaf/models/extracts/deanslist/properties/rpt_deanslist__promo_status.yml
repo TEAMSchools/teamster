@@ -251,6 +251,7 @@ unit_tests:
               cast(null as float64) as cumulative_y1_gpa_projected,
               s.student_number + 1000 as studentid,
               3600 as yearid,
+              73252 as schoolid,
               'kippnewark' as _dbt_source_project,
               'Newark' as region,
               s.grade_level,
@@ -273,6 +274,7 @@ unit_tests:
           select
               1 as studentid,
               1 as yearid,
+              1 as schoolid,
               'Q1' as term_name,
               'kippnewark' as _dbt_source_project,
               cast(null as float64) as gpa_term,

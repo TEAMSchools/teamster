@@ -1,0 +1,45 @@
+cubes:
+  # Role alias of course_sections for the student's current homeroom section.
+  # student_homeroom_section joins it, so the homeroom label and section number
+  # come from the section itself instead of a copy on the enrollment stint.
+  # Kept separate from course_sections so its member names stay distinct from
+  # the section-grain identifier.
+  - name: homeroom_course_section
+    public: false
+    sql_table: kipptaf_marts.dim_course_sections
+
+    dimensions:
+      - name: course_section_key
+        description: >-
+          Surrogate key (sections_dcid, _dbt_source_project). Primary key.
+        sql: course_section_key
+        type: string
+        primary_key: true
+        meta:
+          contains_pii: false
+
+      - name: homeroom_name
+        description: >-
+          The section's display label. In NJ, the letters in the section number,
+          or null when it has none; in Miami, the course period's short name.
+        sql: section_label
+        type: string
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            The name of the student's current homeroom for the enrollment stint.
+            Null where the stint has no current homeroom section, including
+            Miami grades above elementary.
+
+      - name: homeroom_section_number
+        description: The section number.
+        sql: identifier
+        type: string
+        public: true
+        meta:
+          contains_pii: false
+          ai_context: >-
+            The section number of the student's current homeroom for the
+            enrollment stint. Null where the stint has no current homeroom
+            section, including Miami grades above elementary.

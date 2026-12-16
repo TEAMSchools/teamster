@@ -13,8 +13,8 @@ with
             `start_date`,
             end_date,
 
-            -- 'BM' rather than 'Benchmark', so this joins
-            -- int_amplify__all_assessments model_type directly
+            -- 'BM' rather than 'Benchmark', so this joins the Benchmark rows of
+            -- int_assessments__dibels_all_assessments on model_type
             if(assessment_type = 'PM', 'Internal', 'BM') as model_type,
 
             -- see student_expectations below. Benchmark is not eligibility-gated,
@@ -72,23 +72,22 @@ with
             se.academic_year,
             se.region,
             se.student_number,
-            se.enroll_status,
             se.grade_level,
             se.entrydate,
-            se.exitdate,
+            se.last_enrolled_date,
 
             coalesce(b.boy_probe_eligible, 'No Test') as boy_probe_eligible,
             coalesce(b.moy_probe_eligible, 'No Test') as moy_probe_eligible,
             coalesce(b.boy_composite, 'No Test') as dibels_boy_composite,
             coalesce(b.moy_composite, 'No Test') as dibels_moy_composite,
-        from {{ ref("int_students__student_enrollments") }} as se
+        from {{ ref("int_students__enrollment_stints") }} as se
         left join
-            {{ ref("int_amplify__benchmark_student_summary") }} as b
+            {{ ref("int_assessments__dibels_benchmark_student_summary") }} as b
             on se.student_number = b.student_number
             and se.academic_year = b.academic_year
             and b.measure_standard = 'Composite'
             and b.rn_measure_year = 1
-        where se.enroll_status in (0, 2, 3) and se.grade_level <= 8
+        where se.grade_level <= 8
     ),
 
     -- the seven (season, method) combinations a student could owe testing for
@@ -118,10 +117,9 @@ with
             s.academic_year,
             s.region,
             s.student_number,
-            s.enroll_status,
             s.grade_level,
             s.entrydate,
-            s.exitdate,
+            s.last_enrolled_date,
 
             k.admin_season,
             k.model_type,
@@ -142,6 +140,81 @@ with
         cross join expectation_keys as k
     ),
 
+    -- each PM method's gate over the probe rows: the round's best probe per
+    -- measure, on a measure that method's expectation sheet lists, for a
+    -- student the method covers
+    gated_probes as (
+        select
+            a.academic_year,
+            a.region,
+            a.student_number,
+            a.assessment_grade_int,
+            a.period,
+            a.round_number,
+
+            'Internal' as model_type,
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
+        inner join
+            {{ ref("int_google_sheets__dibels_expected_assessments") }} as x
+            on a.academic_year = x.academic_year
+            and a.region = x.region
+            and a.assessment_grade_int = x.grade
+            and a.period = x.admin_season
+            and a.round_number = x.round_number
+            and a.measure_standard = x.expected_measure_standard
+            and x.assessment_include is null
+            and x.pm_goal_include is null
+        where a.is_internal_gate_probe
+
+        union all
+
+        select
+            a.academic_year,
+            a.region,
+            a.student_number,
+            a.assessment_grade_int,
+            a.period,
+            a.round_number,
+
+            'Aimline' as model_type,
+        from {{ ref("int_assessments__dibels_all_assessments") }} as a
+        inner join
+            {{ ref("int_google_sheets__dibels__expected_assessments_by_levels") }} as x
+            on a.academic_year = x.academic_year
+            and a.region = x.region
+            and a.assessment_grade_int = x.grade
+            and a.period = x.admin_season
+            and a.round_number = x.round_number
+            and a.measure_standard = x.expected_measure_standard
+            and a.overall_aimline_composite_level = x.measure_standard_level
+            and x.assessment_include is null
+            and x.pm_goal_include is null
+        where a.assessment_type = 'PM' and a.rn_highest = 1
+    ),
+
+    -- tested measures per student, round and PM method
+    pm_actual_counts as (
+        select
+            academic_year,
+            region,
+            student_number,
+            assessment_grade_int,
+            `period`,
+            round_number,
+            model_type,
+
+            count(*) as actual_row_count,
+        from gated_probes
+        group by
+            academic_year,
+            region,
+            student_number,
+            assessment_grade_int,
+            `period`,
+            round_number,
+            model_type
+    ),
+
     roster_enrollment_dates as (
         select
             e.academic_year,
@@ -153,17 +226,18 @@ with
             e.expected_row_count,
 
             s.student_number,
-            s.enroll_status,
             s.grade_level,
 
-            coalesce(a.actual_row_count, 0) as actual_row_count,
+            coalesce(a.actual_row_count, c.actual_row_count, 0) as actual_row_count,
 
             -- the composite fallbacks only ever fire on a Benchmark row, since a
             -- PM row's admin_season is BOY->MOY or MOY->EOY. A student can hold a
             -- composite without having sat every measure, and that still counts
             -- as completing the benchmark round.
             case
-                when e.expected_row_count = a.actual_row_count
+                when
+                    e.expected_row_count
+                    = coalesce(a.actual_row_count, c.actual_row_count)
                 then true
                 when e.admin_season = 'BOY' and a.boy_composite != 'No data'
                 then true
@@ -174,8 +248,6 @@ with
                 else false
             end as completed_test_round,
 
-            -- a student with two enrollment stints inside one round window
-            -- matches twice; the later stint's enroll_status wins
             row_number() over (
                 partition by
                     e.academic_year,
@@ -185,7 +257,7 @@ with
                     e.round_number,
                     s.student_number,
                     s.grade_level
-                order by s.exitdate desc
+                order by s.last_enrolled_date desc
             ) as rn,
 
         from expected_tests as e
@@ -201,11 +273,11 @@ with
             -- are the intended outcome.
             and e.eligibility_key = s.eligibility_key
             and (
-                e.start_date between s.entrydate and s.exitdate
-                or e.end_date between s.entrydate and s.exitdate
+                e.start_date between s.entrydate and s.last_enrolled_date
+                or e.end_date between s.entrydate and s.last_enrolled_date
             )
         left join
-            {{ ref("int_amplify__all_assessments") }} as a
+            {{ ref("int_assessments__dibels_all_assessments") }} as a
             on e.admin_season = a.period
             and e.round_number = a.round_number
             and e.model_type = a.model_type
@@ -213,6 +285,17 @@ with
             and s.region = a.region
             and s.student_number = a.student_number
             and s.grade_level = a.assessment_grade_int
+        -- PM rows of all_assessments carry no count; the PM methods' come from
+        -- their gates
+        left join
+            pm_actual_counts as c
+            on e.admin_season = c.period
+            and e.round_number = c.round_number
+            and e.model_type = c.model_type
+            and s.academic_year = c.academic_year
+            and s.region = c.region
+            and s.student_number = c.student_number
+            and s.grade_level = c.assessment_grade_int
     )
 
 select
@@ -220,7 +303,6 @@ select
     region,
     student_number,
     grade_level,
-    enroll_status,
     assessment_type,
     model_type,
     admin_season,

@@ -53,7 +53,7 @@ class AdpWorkforceNowResource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(5),
-        wait=wait_exponential_jitter(initial=10, max=60),
+        wait=wait_exponential_jitter(multiplier=10, max=60),
         retry=retry_if_exception_type((RequestsConnectionError, Timeout, HTTPError)),
     )
     def _fetch_access_token(self) -> dict:
@@ -65,7 +65,7 @@ class AdpWorkforceNowResource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(5),
-        wait=wait_exponential_jitter(initial=10, max=60),
+        wait=wait_exponential_jitter(multiplier=10, max=60),
         retry=retry_if_exception_type((RequestsConnectionError, Timeout, HTTPError)),
     )
     def _request(self, method: str, url: str, **kwargs) -> Response:
@@ -136,7 +136,7 @@ class AdpWorkforceNowResource(ConfigurableResource):
 
     @retry(
         stop=stop_after_attempt(5),
-        wait=wait_exponential_jitter(initial=10, max=60),
+        wait=wait_exponential_jitter(multiplier=10, max=60),
         retry=retry_if_exception_type(JSONDecodeError),
     )
     def _get_page(self, endpoint: str, params: dict) -> dict | None:

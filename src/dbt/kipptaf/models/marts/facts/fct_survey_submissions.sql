@@ -86,12 +86,9 @@ with
             enr.student_number,
             enr.academic_year,
             enr.entrydate,
+            enr._dbt_source_project,
 
             'student' as respondent_type,
-
-            regexp_extract(
-                enr._dbt_source_relation, r'(kipp\w+)_'
-            ) as _dbt_source_project,
         from {{ ref("int_surveys__survey_submissions") }} as sg
         inner join
             {{ ref("stg_google_sheets__reporting__terms") }} as rt
@@ -100,8 +97,8 @@ with
             and sg.term_code = rt.code
             and rt.type = 'SURVEY'
         inner join
-            {{ ref("int_extracts__student_enrollments") }} as enr
-            on sg.respondent_email = enr.student_email
+            {{ ref("int_students__enrollment_stints") }} as enr
+            on sg.respondent_student_number = enr.student_number
             and enr.entrydate <= date(sg.date_submitted)
             and enr.last_enrolled_date >= date(sg.date_submitted)
         where

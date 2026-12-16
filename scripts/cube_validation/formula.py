@@ -35,7 +35,14 @@ from .config import Comparison, ViewConfig
 from .cube_client import Cube, CubeError, CubeRefusal
 from .moment import Build
 from .report import RunResult, mask
-from .timetravel import NOT_ALIAS, PROJECT, closing_paren, repin
+from .timetravel import (
+    CTE_PREFIX,
+    NOT_ALIAS,
+    PROJECT,
+    closing_paren,
+    repin,
+    with_ctes,
+)
 
 # A cell the check could not recompute closes by coverage under this label,
 # followed by one of the reasons below.
@@ -43,10 +50,18 @@ NOT_COMPARED = "formulas not compared"
 REWRITE_DIFFERS = "the rewrite does not reproduce the run's cells"
 NO_ROWS = "no rows both sides hold"
 FANS_OUT = "a join on the grain's path repeats the fact's rows"
-SAVED_GONE = "its saved rows are gone or of another run; compare it again"
-SQL_MOVED = "its SQL changed since the run; compare it again"
+SAVED_GONE = (
+    "its saved rows are gone or of another run; compare it again with "
+    "`compare --comparison`"
+)
+SQL_MOVED = (
+    "its SQL changed since the run; compare it again with `compare --comparison`"
+)
 CUBE_REFUSED = "Cube refused its SQL; sort again"
-NOT_COMPOSED = "the run is not composed from the latest results; compare it again"
+NOT_COMPOSED = (
+    "the run is not composed from the latest results; compare it again with "
+    "`compare --comparison`"
+)
 OUTSIDE = "not run: outside --comparison; sort it"
 CAPPED = "a cap stopped it; sort again with a higher --max-usd"
 # An error no reason above names, from code that builds the check's SQL.
@@ -62,7 +77,7 @@ _RAN = (REWRITE_DIFFERS, NO_ROWS, FANS_OUT)
 # nothing is spent again until the comparison is compared again; a bump runs
 # every kept check again, so a fix to its formula or coverage verdicts takes
 # effect.
-CHECK_VERSION = 4
+CHECK_VERSION = 5
 
 
 def bigquery_refused(exc: GoogleAPIError) -> str:
@@ -302,6 +317,47 @@ def matched_ctes(
     )
 
 
+# The matched queries build their keys in a temp table of this name first,
+# so each read of `__matched` reads that table: BigQuery copies a CTE into
+# every reference, and a measure whose SQL reads its fact more than once then
+# planned the whole reconcile once per read, and was refused as too complex.
+_BUILD_MATCHED = "CREATE TEMP TABLE __matched AS\n"
+# What a dry run reads `__matched` from instead: BigQuery does not dry-run
+# CREATE TEMP TABLE. The bytes a body bills come from the columns it scans,
+# not from which keys it keeps, so an empty stand-in prices it.
+_STAND_IN = "WITH __matched AS (SELECT CAST(NULL AS STRING) AS __key)\n"
+
+
+def matched_script(ctes: str, body: str) -> list[str]:
+    """A matched query as 2 statements: `matched_ctes` built into the temp
+    table `__matched`, then `body`, which reads it.
+
+    Args:
+        ctes: `matched_ctes`, ending in the `__matched` CTE.
+        body: The SQL reading `__matched` (`dashboard_side_sql` or
+            `cube_side_sql` with `keep`).
+
+    Returns:
+        The statements, for `Warehouse.script`.
+    """
+    return [
+        # trunk-ignore(bandit/B608): the CTEs are the tool's own SQL
+        f"{_BUILD_MATCHED}{ctes}\nSELECT __key FROM __matched",
+        # trunk-ignore(bandit/B608): the body is the tool's own SQL
+        f"SELECT * FROM (\n{body}\n)",
+    ]
+
+
+def priced_sql(sql: str | list[str]) -> list[str]:
+    """The queries a dry run prices for one of `Job.sql`'s entries: a query
+    as it is; a `matched_script` as its keys' SELECT, then its body reading
+    an empty stand-in `__matched`."""
+    if isinstance(sql, str):
+        return [sql]
+    build, body = sql
+    return [build.removeprefix(_BUILD_MATCHED), _STAND_IN + body]
+
+
 ROWS_BYPASSED = "its sheet_query_sql does not read every row through {rows}"
 
 
@@ -348,7 +404,7 @@ def dashboard_side_sql(
         build: The run's moment; the dashboard is read as of its start.
         wh: The warehouse, for view history.
         keep: True reads only the matched rows: the rows the reconcile reads
-            whose key `__matched` holds, so the caller prefixes `matched_ctes`.
+            whose key `__matched` holds (`matched_script` builds it).
             False reads every row through the same rewrite, for the self-check
             that it reproduces the run's cells.
 
@@ -636,20 +692,47 @@ _PIVOT_AFTER = re.compile(
 class Path:
     """A grain off the fact (`Grain` with `hops`) and its hops as SQL: each
     join's table read as the run's Cube rows read it, moment included, and
-    Cube's own ON clause (`path_joins`)."""
+    Cube's own ON clause (`path_joins`). `ctes` holds the `WITH` entries the
+    joins read, as the row SQL defines them (`path_ctes`)."""
 
     grain: Grain
     joins: str
+    ctes: dict[str, str] = field(default_factory=dict)
+
+
+# A view `as_of` read from its `WITH` clause: a read of its entry, and the
+# entry's definition.
+_HOISTED = re.compile(rf"`({re.escape(CTE_PREFIX)}\w+)`")
+_ENTRY = re.compile(rf"`({re.escape(CTE_PREFIX)}\w+)`\s+AS\s+\(")
+# A path entry the SQL it joins into cannot share is copied under this
+# prefix, beside that SQL's own entry of the same view.
+_COPY = "__hop"
+
+
+def _unknown_form(table: str) -> NotCompared:
+    return NotCompared(f"Cube's SQL reads {table} in a form the rewrite does not know")
+
+
+def _entries(sql: str) -> dict[str, str | None]:
+    """Each `WITH` entry `as_of` wrote into `sql`, its body by name; None for
+    a name defined more than once."""
+    found: dict[str, str | None] = {}
+    for m in _ENTRY.finditer(sql):
+        open_at = m.end() - 1
+        body = sql[open_at + 1 : closing_paren(sql, open_at)].strip("\n")
+        found[m[1]] = None if m[1] in found else body
+    return found
 
 
 def _pinned_read(pinned_sql: str, hop: Hop) -> str:
-    """How `pinned_sql` reads `hop`'s table: the pinned table and its alias,
-    or, for a view `as_of` inlined, the view's SQL in parentheses and its
+    """How `pinned_sql` reads `hop`'s table: the pinned table and its alias;
+    for a view `as_of` inlined, the view's SQL in parentheses and its alias;
+    for a view `as_of` read from its `WITH` clause, that entry's name and the
     alias.
 
     Raises:
-        NotCompared: It is read in neither form exactly once, such as an
-            external table read live.
+        NotCompared: It is read in none of these forms exactly once, such as
+            an external table read live.
     """
     ds, name = hop.table.split(".", 1)
     alias = re.escape(f"`{hop.alias}`")
@@ -664,11 +747,96 @@ def _pinned_read(pinned_sql: str, hop: Hop) -> str:
         named = re.compile(rf"\s+AS\s+{alias}").match(pinned_sql, close + 1)
         if named:
             found.append(pinned_sql[join.end() - 1 : named.end()])
+    # The entry's name keeps the view's case, as `_ENTRY` reads it.
+    hoisted = re.compile(
+        r"\b(?i:JOIN)\s+("
+        + re.escape(f"`{CTE_PREFIX}{ds}__{name}`")
+        + rf"\s+(?i:AS)\s+{alias})"
+    )
+    found += [m[1] for m in hoisted.finditer(pinned_sql)]
     if len(found) != 1:
-        raise NotCompared(
-            f"Cube's SQL reads {hop.table} in a form the rewrite does not know"
-        )
+        raise _unknown_form(hop.table)
     return found[0]
+
+
+def path_ctes(joins: str, pinned_rows_sql: str) -> dict[str, str]:
+    """The `WITH` entries `joins` (`path_joins`) reads, as `pinned_rows_sql`
+    defines them: each view a hop reads from the `WITH` clause, and every
+    view those read in turn.
+
+    Copied as the row SQL holds them, the entries keep its moments, as the
+    inline form's view SQL does.
+
+    Returns:
+        The entries by name, each after the entries it reads (`with_ctes`
+        order); empty when no hop reads one.
+
+    Raises:
+        NotCompared: An entry a hop reads is not defined exactly once.
+    """
+    defined = _entries(pinned_rows_sql)
+    ctes: dict[str, str] = {}
+
+    def add(name: str) -> None:
+        if name in ctes:
+            return
+        body = defined.get(name)
+        if body is None:
+            raise _unknown_form(name.removeprefix(CTE_PREFIX).replace("__", ".", 1))
+        for read in _HOISTED.findall(body):
+            add(read)
+        # Set after the entries it reads, which must come first.
+        ctes[name] = body
+
+    for name in _HOISTED.findall(joins):
+        add(name)
+    return ctes
+
+
+def _path_in(path: Path, sql: str, tables: list[str]) -> tuple[str, dict[str, str]]:
+    """`path.joins` as `sql` reads them, and the entries `sql` must gain.
+
+    An entry `sql` defines exactly as the row SQL does is shared, which keeps
+    the query under BigQuery's size limit when both sides read every view
+    from a `WITH` clause. Any other is copied under its own name: one `sql`
+    lacks or defines at another moment, one that reads a table of `tables`
+    (the rewrite filters `sql`'s copy of it), one that reads a copy, and one
+    `sql` defines after an entry that reads a table of `tables`, since the
+    rewrite puts the joins inside that entry and BigQuery reads no entry
+    before its definition. A copy's entries are copied too, so copies read
+    only each other.
+    """
+    own = _entries(sql)
+    filtered = [re.compile(re.escape(f"`{PROJECT}.{t}`"), re.I) for t in tables]
+    place = {name: i for i, name in enumerate(own)}
+    joined_at = min(
+        (
+            place[name]
+            for name, body in own.items()
+            if body is not None and any(f.search(body) for f in filtered)
+        ),
+        default=len(own),
+    )
+    copied: set[str] = set()
+    for name, body in path.ctes.items():
+        if (
+            own.get(name) != body
+            or any(f.search(body) for f in filtered)
+            or place[name] > joined_at
+            or copied.intersection(_HOISTED.findall(body))
+        ):
+            copied.add(name)
+    for name in reversed(path.ctes):
+        if name in copied:
+            copied.update(_HOISTED.findall(path.ctes[name]))
+
+    def named(text: str) -> str:
+        return _HOISTED.sub(
+            lambda m: f"`{_COPY}{m[1]}`" if m[1] in copied else m[0], text
+        )
+
+    entries = {f"{_COPY}{n}": named(b) for n, b in path.ctes.items() if n in copied}
+    return named(path.joins), entries
 
 
 def path_joins(grain: Grain, pinned_rows_sql: str, *, left: bool = False) -> str:
@@ -682,7 +850,9 @@ def path_joins(grain: Grain, pinned_rows_sql: str, *, left: bool = False) -> str
         left: Write every hop as a LEFT JOIN, whatever Cube's kind.
 
     Returns:
-        One `<kind> <table> ON <on>` per hop, in Cube's order.
+        One `<kind> <table> ON <on>` per hop, in Cube's order. A view the
+        row SQL read from its `WITH` clause is read by its entry's name, which
+        the SQL around the joins must define (`path_ctes`).
 
     Raises:
         NotCompared: A hop's table is read in a form `_pinned_read` does not
@@ -745,12 +915,14 @@ def fanout_sql(pinned_cells: list[str], grain: Grain, pinned_rows_sql: str) -> s
     )
     if not reads:
         raise NotCompared(f"Cube's SQL does not read {grain.table}")
-    return "\nUNION ALL\n".join(
+    counts = "\nUNION ALL\n".join(
         # trunk-ignore(bandit/B608): the tables, joins and timestamps are Cube's own, as the run read them
         f"SELECT (SELECT COUNT(*) FROM {r}\n{joins}) AS __joined, "
         f"(SELECT COUNT(*) FROM {r}) AS __fact"
         for r in reads
     )
+    ctes = path_ctes(joins, pinned_rows_sql)
+    return with_ctes(ctes, counts) if ctes else counts
 
 
 def rewrite_cube_sql(
@@ -778,7 +950,7 @@ def rewrite_cube_sql(
         columns: The grain's columns on each of them; ignored with a `path`.
         dates: Per column, whether it is a date grain.
         keep: True keeps only the rows whose key `__matched` holds, so the
-            caller prefixes `matched_ctes`. False keeps every row, for the
+            caller builds it (`matched_script`). False keeps every row, for the
             self-check that the rewrite reproduces the run's cells.
         path: The joins that carry the grain to the fact, when it sits off it.
 
@@ -798,6 +970,7 @@ def rewrite_cube_sql(
         # trunk-ignore(bandit/B608): the grain columns are Cube's own columns, quoted
         f"{key} IN (SELECT __key FROM __matched)" if keep else "TRUE"
     )
+    joins, entries = _path_in(path, sql, tables) if path is not None else ("", {})
 
     def read(m: re.Match[str]) -> str:
         at = f"FOR SYSTEM_TIME AS OF TIMESTAMP '{m['at']}'"
@@ -808,7 +981,7 @@ def rewrite_cube_sql(
         fact = f"`{path.grain.alias}`"
         return (
             # trunk-ignore(bandit/B608): the tables, joins and timestamps are Cube's own, as the run read them
-            f"(SELECT {fact}.* FROM {m['ref']} AS {fact} {at}\n{path.joins}\n"
+            f"(SELECT {fact}.* FROM {m['ref']} AS {fact} {at}\n{joins}\n"
             f"WHERE {predicate}){m['alias']}"
         )
 
@@ -830,6 +1003,9 @@ def rewrite_cube_sql(
             # Cube's columns name the table, which a subquery would hide.
             raise NotCompared(f"Cube's SQL reads {t} with no alias")
         sql = pattern.sub(read, sql)
+    if entries:
+        # Copies read only each other, so they may go first.
+        sql = with_ctes(entries, sql)
     return sql
 
 
@@ -863,7 +1039,7 @@ def cube_side_sql(
             with `hops`, the fact alone.
         grain: Where Cube's row SQL reads the grain (`fact_grain`).
         keep: True reads only the matched rows, so the caller prefixes
-            `matched_ctes`; False reads every row, for the self-check.
+            built by `matched_script`; False reads every row, for the self-check.
 
     Returns:
         A `UNION ALL` of one SELECT per cut, Cube's members by name and the
@@ -885,7 +1061,10 @@ def cube_side_sql(
     dims = [d.cube for d in comparison.dims]
     # The hops are read as the row SQL `matched_ctes` reads them, so each
     # table keeps that moment and nothing is expanded again.
-    path = Path(grain, path_joins(grain, sides.cube_rows_sql)) if grain.hops else None
+    path = None
+    if grain.hops:
+        joins = path_joins(grain, sides.cube_rows_sql)
+        path = Path(grain, joins, path_ctes(joins, sides.cube_rows_sql))
     parts = []
     for cut in cuts:
         sql = _pinned_cell(cfg, comparison, cut, build, ex=ex, sides=sides)
@@ -939,17 +1118,22 @@ class Job:
     """One comparison's formula check, planned and ready to price and run.
 
     `sql` holds the queries by name: `dashboard` and `cube` read matched
-    rows only, `dashboard_self` and `cube_self` every row (the self-check),
-    and, for a grain off the fact, `cube_fanout` the fan-out guard
-    (`fanout_sql`). `stored` is the kept check of the same result this one runs again, if
-    any: when this one cannot run, its verdicts stand.
+    rows only, each a `matched_script`; `dashboard_self` and `cube_self`
+    every row (the self-check); and, for a grain off the fact, `cube_fanout`
+    the fan-out guard (`fanout_sql`). `stored` is the kept check of the same
+    result this one runs again, if any: when this one cannot run, its
+    verdicts stand.
     """
 
     comparison: str
     fingerprint: str
     cells: list[dict]
-    sql: dict[str, str]
+    sql: dict[str, str | list[str]]
     stored: Check | None = None
+
+    def dry_runs(self) -> list[str]:
+        """The queries whose dry runs price the job (`priced_sql`)."""
+        return [q for sql in self.sql.values() for q in priced_sql(sql)]
 
 
 def checkable_cells(run: RunResult, comparison: Comparison) -> list[dict]:
@@ -991,7 +1175,7 @@ def _job_sql(
     schools: set[str],
     sides: pipeline.RowSides,
     table: str,
-) -> dict[str, str]:
+) -> dict[str, str | list[str]]:
     """The check's queries over the cuts `cells` sit in, as `Job.sql` holds them:
     4, plus the fan-out count when the grain is reached through Cube's joins."""
     held = {c["cut"] for c in cells}
@@ -1002,7 +1186,7 @@ def _job_sql(
     ex = pipeline.Expand(cfg, cube, schools, wh)
     members = [p.cube for p in pipeline.rows_of(comparison).grain]
     grain = fact_grain(
-        ex.cube_sql(pipeline.row_query(cfg.view, comparison), rows=True),
+        ex.cube_sql(pipeline.row_query(cfg.view, comparison)),
         cfg.view,
         members,
         [cfg.fact, *cfg.also_facts],
@@ -1037,13 +1221,9 @@ def _job_sql(
             ex=ex, sides=sides, tables=tables, grain=grain, keep=keep,
         )  # fmt: skip
 
-    def matched(body: str) -> str:
-        # trunk-ignore(bandit/B608): both parts are the tool's own SQL
-        return f"{ctes}\nSELECT * FROM (\n{body}\n)"
-
-    sql = {
-        "dashboard": matched(dash(True)),
-        "cube": matched(cubes(True)),
+    sql: dict[str, str | list[str]] = {
+        "dashboard": matched_script(ctes, dash(True)),
+        "cube": matched_script(ctes, cubes(True)),
         "dashboard_self": dash(False),
         "cube_self": cubes(False),
     }
@@ -1080,9 +1260,11 @@ def plan(
     `CAPPED`; anything else, `UNBUILT`, with the error printed.
 
     BigQuery reads a table at 1 moment per query, so a sheet query whose
-    template joins a table the Cube row SQL inside `matched_ctes` reads at
-    the other moment is refused when it runs: that lands as a BigQuery
-    error in `run_job`, never a crash.
+    template joins the same table at 2 moments is refused when it runs:
+    that lands as a BigQuery error in `run_job`, never a crash. The matched
+    keys are built in their own statement (`matched_script`), so a table the
+    Cube row SQL inside `matched_ctes` reads at the other moment no longer
+    counts.
 
     Args:
         cfg: The view's config.
@@ -1117,7 +1299,7 @@ def plan(
         why = str(exc)
     except pipeline.Refusal:
         why = refused
-    except (CubeRefusal, CubeError):
+    except CubeRefusal, CubeError:
         why = CUBE_REFUSED
     except ViewHistoryError:
         why = SQL_MOVED
@@ -1143,8 +1325,14 @@ def run_job(job: Job, comparison: Comparison, wh: Warehouse) -> Check:
     differ under `FANS_OUT`, and rows that do not carry the comparison's dims
     under `REWRITE_DIFFERS`.
     """
+
+    def run(sql: str | list[str]) -> list[dict]:
+        if isinstance(sql, str):
+            return wh.rows(sql, timeout_s=trace.TIMEOUT_S)
+        return wh.script(sql, timeout_s=trace.TIMEOUT_S)
+
     try:
-        got = {k: wh.rows(sql, timeout_s=trace.TIMEOUT_S) for k, sql in job.sql.items()}
+        got = {k: run(sql) for k, sql in job.sql.items()}
     except GoogleAPIError as exc:
         return not_compared(job.comparison, job.fingerprint, job.cells,
                             bigquery_refused(exc))  # fmt: skip
@@ -1161,7 +1349,7 @@ def run_job(job: Job, comparison: Comparison, wh: Warehouse) -> Check:
             comparison, job.fingerprint, job.cells,
             got["dashboard"], got["cube"], got["dashboard_self"], got["cube_self"],
         )  # fmt: skip
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         return not_compared(job.comparison, job.fingerprint, job.cells,
                             REWRITE_DIFFERS)  # fmt: skip
 

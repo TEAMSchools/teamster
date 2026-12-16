@@ -85,7 +85,7 @@ with
             normalize_and_casefold(a.last_or_surname, nfkd) as gap_last_folded,
         from {{ ref("int_assessments__state_nj_scores") }} as a
         left join
-            {{ ref("base_powerschool__student_enrollments") }} as e
+            {{ ref("int_extracts__student_enrollments") }} as e
             on a.student_number = e.student_number
             and a.academic_year = e.academic_year
             and a._dbt_source_project = e._dbt_source_project
@@ -168,9 +168,9 @@ with
             dob,
             state_studentnumber,
 
-            normalize_and_casefold(first_name, nfkd) as ps_first_folded,
-            normalize_and_casefold(last_name, nfkd) as ps_last_folded,
-        from {{ ref("base_powerschool__student_enrollments") }}
+            normalize_and_casefold(student_first_name, nfkd) as ps_first_folded,
+            normalize_and_casefold(student_last_name, nfkd) as ps_last_folded,
+        from {{ ref("int_extracts__student_enrollments") }}
         where rn_year = 1
     ),
 

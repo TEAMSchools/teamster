@@ -17,9 +17,10 @@ select
         s.region = 'Miami', suf.fleid, s.state_studentnumber
     ) as state_student_identifier,
 
-    adb.id as salesforce_contact_id,
+    s.salesforce_contact_id,
 
     concat(s.last_name, ', ', s.first_name) as full_name,
+    s.middle_name,
 
     s.dob as birth_date,
     s.gender as gender_identity,
@@ -65,9 +66,6 @@ select
     end as enrollment_status,
 
 from students_with_region as s
-left join
-    {{ ref("stg_kippadb__contact") }} as adb
-    on s.student_number = adb.school_specific_id
 left join
     {{ ref("int_students__student_user_fields") }} as suf
     on s.student_number = suf.student_number

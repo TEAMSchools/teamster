@@ -6,8 +6,8 @@ with
             schoolid,
             academic_year,
             entrydate,
-            exitdate,
-        from {{ ref("int_students__student_enrollment_union") }}
+            last_enrolled_date,
+        from {{ ref("int_students__enrollment_stints") }}
     ),
 
     -- trunk-ignore(sqlfluff/ST03): referenced via dbt_utils.deduplicate below
@@ -18,12 +18,14 @@ with
             cc.sections_dcid,
             cc.cc_academic_year,
             cc.cc_dateenrolled,
-            cc.exit_date,
+            cc.last_enrolled_date,
             cc.is_dropped_section,
             cc.is_dropped_course,
             cc.cc_course_number,
             cc.teachernumber,
             cc.is_homeroom,
+            cc.ccr_schedule_source,
+            cc.rn_ccr_schedule,
 
             enr._dbt_source_project as enr_source_project,
             enr.student_number as enr_student_number,
@@ -32,10 +34,11 @@ with
 
             (
                 cc.cc_dateenrolled >= enr.entrydate
-                and cc.cc_dateenrolled < enr.exitdate
+                and cc.cc_dateenrolled <= enr.last_enrolled_date
             ) as is_covering,
         from {{ ref("int_students__course_enrollments") }} as cc
-        -- alumni placeholder rows (enroll_status=3) have NULL entrydate/exitdate
+        -- alumni placeholder rows (enroll_status=3) have NULL entrydate and
+        -- last_enrolled_date
         -- and match no stint here, producing a NULL student_enrollment_key
         --
         -- Miami rows still unmatched are an accepted residual within the NJ
@@ -44,7 +47,7 @@ with
         --
         -- Orphans holding a stint at the same school fail the overlap three
         -- ways:
-        -- * the STINT window is degenerate, with an exitdate on or before its
+        -- * the STINT window is degenerate, with a last_enrolled_date before its
         -- entrydate, so nothing can overlap it (#5024).
         -- * the schedule row was closed on or before the stint's entrydate,
         -- so the student never attended the section.
@@ -68,8 +71,8 @@ with
             and cc.sections_schoolid = enr.schoolid
             and cc.cc_academic_year = enr.academic_year
             and cc._dbt_source_project = enr._dbt_source_project
-            and cc.exit_date > enr.entrydate
-            and cc.cc_dateenrolled < enr.exitdate
+            and cc.last_enrolled_date >= enr.entrydate
+            and cc.cc_dateenrolled <= enr.last_enrolled_date
     ),
 
     enrollment_resolved as (
@@ -87,7 +90,7 @@ with
             _dbt_source_project,
             cc_academic_year as academic_year,
             cc_dateenrolled as entry_date,
-            exit_date,
+            last_enrolled_date,
             is_dropped_section,
             is_dropped_course,
             is_homeroom,
@@ -95,6 +98,8 @@ with
             teachernumber,
             enr_source_project,
             enr_student_number,
+            ccr_schedule_source,
+            rn_ccr_schedule,
 
             {{ dbt_utils.generate_surrogate_key(["cc_dcid", "_dbt_source_project"]) }}
             as student_section_enrollment_key,
@@ -126,7 +131,7 @@ with
         select
             se.academic_year,
             se.entry_date,
-            se.exit_date,
+            se.last_enrolled_date,
             se.is_dropped_section,
             se.is_dropped_course,
             se.is_homeroom,
@@ -140,6 +145,12 @@ with
                 cast(null as string)
             ) as lead_teacher_staff_key,
 
+            if(
+                se.rn_ccr_schedule = 1, se.ccr_schedule_source, null
+            ) as ccr_section_source,
+
+            coalesce(se.rn_ccr_schedule = 1, false) as is_ccr_roster_section,
+
             row_number() over (
                 partition by
                     se._dbt_source_project,
@@ -149,7 +160,7 @@ with
                     se.cc_course_number
                 order by
                     (se.is_dropped_section or se.is_dropped_course) asc,
-                    se.exit_date desc,
+                    se.last_enrolled_date desc,
                     se.entry_date desc,
                     se.student_section_enrollment_key asc
             ) as course_enrollment_rank,
@@ -177,7 +188,7 @@ with
                     se._dbt_source_project, se.student_enrollment_key, se.is_homeroom
                 order by
                     (se.is_dropped_section or se.is_dropped_course) asc,
-                    coalesce(se.exit_date, cast('9999-12-31' as date)) desc,
+                    coalesce(se.last_enrolled_date, cast('9999-12-31' as date)) desc,
                     se.entry_date desc,
                     se.student_section_enrollment_key asc
             ) as homeroom_rank,
@@ -190,7 +201,7 @@ with
 select
     academic_year,
     entry_date,
-    exit_date,
+    last_enrolled_date,
     is_dropped_section,
     is_dropped_course,
     is_homeroom,
@@ -198,6 +209,8 @@ select
     course_section_key,
     student_enrollment_key,
     lead_teacher_staff_key,
+    is_ccr_roster_section,
+    ccr_section_source,
 
     (course_enrollment_rank = 1) as is_current_section_enrollment,
     (is_homeroom and homeroom_rank = 1) as is_current_homeroom,
