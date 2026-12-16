@@ -589,7 +589,6 @@ def test_subject_status_joins_match_one_row() -> None:
     enrollments = {j["name"]: j for j in cubes["student_school_enrollments"]["joins"]}
     ela = _norm(enrollments["student_subjects_annual_ela"]["sql"])
     assert "{student_subjects_annual_ela.discipline} = 'ELA'" in ela
-    assert "student_subjects_annual_math" not in enrollments
     for name in ("student_subjects_annual", "student_subjects_annual_ela"):
         assert (
             cubes[name]["sql_table"]

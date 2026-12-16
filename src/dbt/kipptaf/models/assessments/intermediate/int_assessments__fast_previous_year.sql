@@ -74,33 +74,30 @@ with
         where co.rn_year = 1 and co.region = 'Miami' and co.grade_level != 99
     ),
 
-    -- ranks the valid rows among themselves in the same pass, so prev_year (and
-    -- the enrollment spine under it) is read once
+    -- ranks valid and invalid rows apart in one pass, so prev_year (and the
+    -- enrollment spine under it) is read once; the final select keeps the
+    -- valid rows' rank
     prev_year_ranked as (
         select
             *,
 
-            if(
-                is_valid_dynamic,
-                round(
-                    rank() over (
-                        partition by
-                            academic_year,
-                            assessment_grade,
-                            assessment_subject,
-                            is_valid_dynamic
-                        order by prev_pm3_scale asc
-                    ) / count(*) over (
-                        partition by
-                            academic_year,
-                            assessment_grade,
-                            assessment_subject,
-                            is_valid_dynamic
-                    ),
-                    4
+            round(
+                rank() over (
+                    partition by
+                        academic_year,
+                        assessment_grade,
+                        assessment_subject,
+                        is_valid_dynamic
+                    order by prev_pm3_scale asc
+                ) / count(*) over (
+                    partition by
+                        academic_year,
+                        assessment_grade,
+                        assessment_subject,
+                        is_valid_dynamic
                 ),
-                null
-            ) as fldoe_dynamic_percentile_rank,
+                4
+            ) as validity_group_percentile_rank,
         from prev_year
     )
 
@@ -118,7 +115,6 @@ select
     py.prev_pm3_sublevel_name,
     py.prev_pm3_sublevel_number,
     py.fldoe_percentile_rank,
-    py.fldoe_dynamic_percentile_rank,
 
     cw1.scale_low as scale_for_growth,
     cw1.sublevel_name as sublevel_for_growth,
@@ -127,6 +123,10 @@ select
     cw2.scale_low as scale_for_proficiency,
 
     cw3.scale_low as prev_pm3_sublevel_scale_low,
+
+    if(
+        py.is_valid_dynamic, py.validity_group_percentile_rank, null
+    ) as fldoe_dynamic_percentile_rank,
 
     if(
         cw2.scale_low - py.prev_pm3_scale <= 0, null, cw2.scale_low - py.prev_pm3_scale
