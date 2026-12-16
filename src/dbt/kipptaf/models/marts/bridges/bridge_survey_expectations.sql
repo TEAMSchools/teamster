@@ -18,22 +18,6 @@ with
         inner join {{ ref("dim_surveys") }} as s on sa.survey_key = s.survey_key
     ),
 
-    student_enrollments as (
-        select
-            es.student_number,
-            es.academic_year,
-            es.entrydate,
-            es.grade_level,
-            es._dbt_source_project,
-
-            ss.enroll_status,
-        from {{ ref("int_students__enrollment_stints") }} as es
-        left join
-            {{ ref("int_students__students") }} as ss
-            on es.student_number = ss.student_number
-            and es._dbt_source_project = ss._dbt_source_project
-    ),
-
     staff as (
         select
             sa.survey_administration_key,
@@ -92,10 +76,12 @@ with
 
             cast(null as string) as student_contact_person_key,
         from survey_admin as sa
+        -- one row per student enrolled at the end of the survey's year
         inner join
-            student_enrollments as enr
+            {{ ref("int_students__enrollment_stints") }} as enr
             on sa.academic_year = enr.academic_year
-            and enr.enroll_status = 0
+            and enr.rn_year = 1
+            and enr.is_enrolled_recent
             and enr.grade_level between 3 and 12
         where sa.name = 'School Community Diagnostic Student Survey'
     ),
