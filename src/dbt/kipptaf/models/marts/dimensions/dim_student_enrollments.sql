@@ -22,8 +22,6 @@ select
     enr.year_in_network,
     enr.has_enrolled_day,
 
-    wide.is_sipps,
-
     pf.is_tutoring,
 
     enr.is_self_contained,
@@ -54,14 +52,6 @@ left join
     and enr.academic_year = pf.academic_year
     and enr.entrydate is not distinct from pf.entrydate
     and enr.schoolid is not distinct from pf.schoolid
--- TODO: Task 4 moves is_sipps off the wide model
-left join
-    {{ ref("int_students__student_enrollments") }} as wide
-    on enr.student_number = wide.student_number
-    and enr._dbt_source_project = wide._dbt_source_project
-    and enr.academic_year = wide.academic_year
-    and enr.entrydate is not distinct from wide.entrydate
-    and enr.schoolid is not distinct from wide.schoolid
 left join
     {{ ref("int_students__schools") }} as sch
     on enr.schoolid = sch.school_number

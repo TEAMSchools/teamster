@@ -10,6 +10,9 @@ select
     csc.discipline as academic_subject,
     csc.is_foundations,
 
+    -- SEM01099G1 is the SIPPS foundational reading intervention course
+    c.course_number = 'SEM01099G1' as is_sipps,
+
 from {{ ref("int_students__courses") }} as c
 left join
     {{ ref("stg_google_sheets__assessments__course_subject_crosswalk") }} as csc
