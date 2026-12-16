@@ -98,44 +98,54 @@ with
         where aa.academic_year >= 2026
     ),
 
+    -- extended is read once: 1 row per member and assessed region, and 1 row
+    -- with a null region for a member with no regions
     region_copies as (
         select
-            source,
-            assessment_id,
+            e.*,
             region,
+            region_offset,
+
+            coalesce(region_offset, 0) as region_position,
+
+            -- only internal members with a region get region groups
+            e.is_internal_assessment and region_offset is not null as has_region_group,
 
             -- untagged Apex assessments share null tags, so grouping them would
             -- merge unrelated assessments; each is its own canonical group
             if(
-                source = 'illuminate',
-                min(assessment_id) over (
+                e.source = 'illuminate',
+                min(e.assessment_id) over (
                     partition by
-                        source,
-                        is_florida_assessment,
-                        academic_year,
-                        scope,
-                        subject_area,
-                        module_code,
-                        grade_level_id,
-                        region
+                        e.source,
+                        e.is_internal_assessment,
+                        e.is_florida_assessment,
+                        e.academic_year,
+                        e.scope,
+                        e.subject_area,
+                        e.module_code,
+                        e.grade_level_id,
+                        region,
+                        region_offset is null
                 ),
-                assessment_id
+                e.assessment_id
             ) as canonical_assessment_id,
-        from extended
-        cross join unnest(regions_assessed_array) as region
-        where is_internal_assessment
+        from extended as e
+        left join unnest(e.regions_assessed_array) as region
+        with
+        offset as region_offset
     ),
 
     region_groups as (
         select
-            source,
-            assessment_id,
+            *,
 
-            array_agg(
-                struct(region, canonical_assessment_id) order by region
-            ) as region_groups,
+            array_agg(struct(region, canonical_assessment_id)) over (
+                partition by source, assessment_id, has_region_group
+                order by region
+                rows between unbounded preceding and unbounded following
+            ) as region_groups_all,
         from region_copies
-        group by source, assessment_id
     ),
 
     -- grain projection, not dup-masking: the crosswalk maps each subject area
@@ -171,12 +181,12 @@ select
     c.grade_level_id,
     c.is_internal_assessment,
 
-    rg.region_groups,
+    if(c.has_region_group, c.region_groups_all, null) as region_groups,
 
     case
         sd.discipline when 'ELA' then 'Reading' when 'Math' then 'Math'
     end as bucket_subject,
-from extended as c
-left join
-    region_groups as rg on c.source = rg.source and c.assessment_id = rg.assessment_id
+from region_groups as c
 left join subject_disciplines as sd on c.subject_area = sd.subject_area
+-- back to 1 row per member
+where c.region_position = 0
