@@ -54,6 +54,18 @@ cubes:
         meta:
           contains_pii: true
 
+      - name: bucket
+        description: >-
+          The student's bucket in this discipline for the school year, Bucket 1
+          to Bucket 4: the latest assignment of the year, and Bucket 4 when the
+          student has none. Null before 2025-26, the first year of the 4-bucket
+          model.
+        sql: bucket
+        type: string
+        public: false
+        meta:
+          contains_pii: true
+
       - name: prior_year_state_test_proficiency
         description: >-
           The student's proficiency level on last school year's annual state

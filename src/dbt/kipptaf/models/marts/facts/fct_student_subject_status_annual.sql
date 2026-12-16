@@ -6,6 +6,10 @@ with
             case
                 discipline when 'ELA' then 'Text Study' when 'Math' then 'Mathematics'
             end as illuminate_subject_area,
+
+            case
+                discipline when 'ELA' then 'Reading' when 'Math' then 'Math'
+            end as bucket_subject,
         from unnest(['ELA', 'Math']) as discipline
     ),
 
@@ -56,6 +60,9 @@ select
         sj.discipline = 'ELA', db.proficiency_level, null
     ) as latest_dibels_composite_level,
 
+    -- 2025 is the first year of the 4-bucket model; no assignment means Bucket 4
+    if(enr.academic_year >= 2025, coalesce(ba.bucket, 'Bucket 4'), null) as bucket,
+
     -- Low 25: below the 25.5th percentile on last spring's FAST PM3
     if(fp.fldoe_dynamic_percentile_rank < .255, true, false) as is_prior_year_low_25,
 
@@ -81,6 +88,13 @@ left join
     and enr.academic_year = fp.academic_year
     and enr._dbt_source_project = fp._dbt_source_project
     and sj.discipline = fp.discipline
+left join
+    {{ ref("int_students__bucket_assignments") }} as ba
+    on enr.student_number = ba.student_number
+    and enr.academic_year = ba.academic_year
+    and enr._dbt_source_project = ba._dbt_source_project
+    and sj.bucket_subject = ba.`subject`
+    and ba.rn_assignment_year_desc = 1
 left join
     dibels_composite as db
     on enr.student_number = db.student_number

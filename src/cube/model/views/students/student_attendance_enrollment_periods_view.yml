@@ -110,8 +110,6 @@ views:
           - special_education_placement
           - is_meal_eligible
           - meal_eligibility
-          - ela_bucket
-          - math_bucket
 
       - join_path: student_attendance_enrollment_periods.student_school_enrollments.students
         prefix: false
@@ -201,8 +199,6 @@ views:
             - special_education_placement
             - is_meal_eligible
             - meal_eligibility
-            - ela_bucket
-            - math_bucket
         - name: Enrollment
           members:
             - student_enrollment_key

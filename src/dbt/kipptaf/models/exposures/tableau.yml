@@ -100,7 +100,7 @@ exposures:
           asset:
             metadata:
               id: c7c821a4-a236-4da8-b41e-52b2fd62cbed
-              cron_schedule: 0 * * * *
+              cron_schedule: 0 7 * * *
   - name: finance_accounting_tools_resources
     label: Finance & Accounting Tools & Resources
     type: dashboard

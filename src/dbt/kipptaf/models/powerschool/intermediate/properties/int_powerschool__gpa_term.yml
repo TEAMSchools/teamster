@@ -1,5 +1,10 @@
 models:
   - name: int_powerschool__gpa_term
+    description:
+      Term and year-to-date GPA, one row per student, academic year, and term,
+      per district. GPA spans every school where the student earned GPA-eligible
+      grades that year, so join on studentid, yearid, and _dbt_source_project,
+      not schoolid.
     config:
       meta:
         contains_pii: true
@@ -21,12 +26,21 @@ models:
             column_role: foreign_key
       - name: schoolid
         data_type: int64
-        description: The School_Number of the associated Schools record.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: schoolid
+        description:
+          The student's current school that year, the school of their latest
+          enrollment that year. When the student has GPA grades but no
+          enrollment that year, the school with the most potential GPA credit
+          hours, ties broken by the higher school number. A label for the row,
+          not a join key.
+      - name: cumulative_gpa_schoolid
+        data_type: int64
+        description:
+          The school whose cumulative GPA record applies to the row, and the key
+          to join cumulative GPA on. For a past year, the school the student's
+          stored GPA grades sit under, which can differ from schoolid. When they
+          sit under more than one school, the enrollment school if it is one of
+          them, otherwise the one with the most credit hours. For the current
+          year, schoolid.
       - name: yearid
         data_type: int64
         description:

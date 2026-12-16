@@ -1,3 +1,5 @@
+-- kippmiami is a frozen archive without cumulative_gpa_schoolid; the union null-fills
+-- it
 with
     union_relations as (
         {{

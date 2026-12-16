@@ -4,6 +4,7 @@ import json
 
 from dagster import SensorResult, SkipReason, build_sensor_context
 from dagster_shared import check
+from google.api_core.exceptions import NotFound
 
 from teamster.core.resources import BIGQUERY_RESOURCE
 
@@ -56,6 +57,39 @@ class _FakeClock:
         self._now += self._step
 
         return self._now
+
+
+class _MissingFirstTableClient(_StubBigQueryClient):
+    """Raises NotFound on the first call, as a table mid-recreate does."""
+
+    def get_table(self, **kwargs):
+        self.get_table_calls += 1
+
+        if self.get_table_calls == 1:
+            raise NotFound("table mid-recreate")
+
+        return _StubTable()
+
+
+def test_bigquery_table_sensor_skips_missing_table():
+    """A missing table is skipped, and the sweep goes on to the rest."""
+    sensors = importlib.import_module(SENSORS_MODULE)
+
+    client = _MissingFirstTableClient()
+
+    sensor_result = check.inst(
+        obj=sensors.bigquery_table_modified_sensor(
+            context=build_sensor_context(),
+            db_bigquery=_StubBigQueryResource(client=client),
+        ),
+        ttype=SensorResult,
+    )
+
+    assert client.get_table_calls == len(sensors.asset_selection)
+    # offset back to 0 means the sweep finished, not stopped partway
+    assert (
+        json.loads(check.not_none(sensor_result.cursor))[sensors.OFFSET_CURSOR_KEY] == 0
+    )
 
 
 def test_bigquery_table_sensor():

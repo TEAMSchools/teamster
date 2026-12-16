@@ -356,25 +356,23 @@ cubes:
         meta:
           contains_pii: true
 
-      # Reads 2 joined cubes: the assessment's bucket_subject picks the
-      # student's ELA or math bucket for the enrollment stint. Both sit on this
-      # cube's only join path to them, so there is no diamond, but a query
-      # using bucket joins the section, school and status enrollment cubes. The
-      # pick stays here, not on the fact: the marts' strict-chain rule keeps
-      # dim attributes off fact rows.
+      # Reads the ELA and math role cubes of fct_student_subject_status_annual,
+      # picked by the assessment's bucket_subject, as is_low_25 does. The pick
+      # stays here, not on the fact: the marts' strict-chain rule keeps another
+      # model's attributes off fact rows.
       - name: bucket
         description: >-
-          The student's bucket for the subject of this assessment, in the
-          enrollment stint the score belongs to — the ELA bucket on reading and
-          ELA assessments, the math bucket on math assessments, and null where
-          no bucket applies (science, social studies, AP exam scores, combined
-          and composite college scores, and internal subjects with no course
-          subject crosswalk row). Bucket 4 when the stint has no bucket for that
-          subject; null before 2025-26 and on grade 99 rows.
+          The student's bucket for the subject of this assessment, in the school
+          year of the enrollment stint the score belongs to — the ELA bucket on
+          reading and ELA assessments, the math bucket on math assessments, and
+          null where no bucket applies (science, social studies, AP exam scores,
+          combined and composite college scores, and internal subjects with no
+          course subject crosswalk row). Bucket 4 when the student has no bucket
+          for that subject that year; null before 2025-26 and on grade 99 rows.
         sql: >-
           CASE {student_assessments.bucket_subject}
-            WHEN 'Reading' THEN {student_school_enrollments.ela_bucket}
-            WHEN 'Math' THEN {student_school_enrollments.math_bucket}
+            WHEN 'Reading' THEN {student_subjects_annual_ela.bucket}
+            WHEN 'Math' THEN {student_subjects_annual_math.bucket}
           END
         type: string
         public: true
@@ -1118,8 +1116,6 @@ cubes:
 
       # Denominator of pct_students_at_level: count_students_banded with
       # mastery_level dropped from the query's grain.
-      # pct_students_at_level's ai_context says to query count_students
-      # separately until #6795 is fixed; remove that line then.
       - name: _count_students_banded_all_levels
         description: >-
           count_students_banded over every mastery level of the query's other
@@ -1156,15 +1152,12 @@ cubes:
             assessments counts a student at every level they reached. Group by
             mastery_level rather than filtering on it: a filter can reach the
             denominator and read 100%. For the Below share alone, use
-            pct_students_below. Query count_students separately: with another
-            measure beside it, BigQuery cannot plan the query.
+            pct_students_below.
 
       # Composite growth shares (#6691), built like pct_students_at_level. The
       # total holds only students with a level change, so a student who missed
       # either window is in neither side; the Literacy Dashboard's total also
       # counts them (Missing Assessment), so these shares read higher.
-      # Their ai_context says to query count_students separately until #6795
-      # is fixed; remove that line then.
       - name: _count_students_with_growth_since_first_period
         description: >-
           Distinct students (per student-year) with a level change since the
@@ -1217,9 +1210,7 @@ cubes:
             by the growth group rather than filtering on it: a filter can reach
             the denominator and read 100%. The Literacy Dashboard's growth
             shares also count students who missed a window (Missing Assessment),
-            so this reads higher than the dashboard. Query count_students
-            separately: with another measure beside it, BigQuery cannot plan the
-            query.
+            so this reads higher than the dashboard.
 
       - name: _count_students_with_growth_since_second_period
         description: >-
@@ -1276,16 +1267,12 @@ cubes:
             group rather than filtering on it: a filter can reach the
             denominator and read 100%. The Literacy Dashboard's growth shares
             also count students who missed a window (Missing Assessment), so
-            this reads higher than the dashboard. Query count_students
-            separately: with another measure beside it, BigQuery cannot plan the
-            query.
+            this reads higher than the dashboard.
 
       # i-Ready placement shares, built like pct_students_at_level. The APM
       # dashboard's Board - Distro by Round sheet also counts enrolled students
       # with no diagnostic in its total; Cube has no i-Ready roster to count
       # them, so these shares read higher.
-      # Their ai_context says to query count_students separately until #6795
-      # is fixed; remove that line then.
       - name: _count_students_iready_placed
         description: >-
           Distinct students (per student-year) with an i-Ready placement.
@@ -1343,9 +1330,7 @@ cubes:
             reached. Group by the placement rather than filtering on it: a
             filter can reach the denominator and read 100%. The APM dashboard's
             placement shares also count enrolled students with no diagnostic, so
-            this reads higher than the dashboard. Query count_students
-            separately: with another measure beside it, BigQuery cannot plan the
-            query.
+            this reads higher than the dashboard.
 
       - name: _count_students_below
         description: >-
@@ -1821,8 +1806,8 @@ cubes:
           - student_assessment_scores.is_in_reporting_scope
           # bucket serves the DDI bucket-count and bucket-mastery cuts. It adds
           # rows only from 2025-26, where buckets start. Like is_iep, its values
-          # follow the fact's rebuilds (refresh_key below), not the status
-          # dim's, so a bucket change waits for the next fact rebuild.
+          # follow the scores fact's rebuilds (refresh_key below), so a bucket
+          # change waits for the next fact rebuild.
           - student_assessment_scores.bucket
           - locations.region_key
           - locations.abbreviation

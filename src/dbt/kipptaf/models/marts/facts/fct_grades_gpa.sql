@@ -2,6 +2,7 @@ with
     student_enrollments as (
         select _dbt_source_project, schoolid, student_number, entrydate, academic_year,
         from {{ ref("int_students__student_enrollments") }}
+        where rn_year = 1 and grade_level != 99
     ),
 
     reporting_terms as (
@@ -46,22 +47,23 @@ with
         left join
             {{ ref("int_students__gpa_cumulative") }} as c
             on t.student_number = c.student_number
-            and t.schoolid = c.schoolid
+            and t.cumulative_gpa_schoolid = c.schoolid
             and t._dbt_source_project = c._dbt_source_project
 
         union all
 
-        -- Focus has cumulative GPA and no term rows.
+        -- Focus has cumulative GPA and no term rows, one row per school; keep
+        -- the school of the student's latest stint that year
         select
-            _dbt_source_project,
-            schoolid,
-            calculated_academic_year as academic_year,
-            student_number,
-            cumulative_y1_gpa,
-            cumulative_y1_gpa_unweighted,
-            cumulative_y1_gpa_projected,
-            earned_credits_cum,
-            potential_credits_cum,
+            c._dbt_source_project,
+            c.schoolid,
+            c.calculated_academic_year as academic_year,
+            c.student_number,
+            c.cumulative_y1_gpa,
+            c.cumulative_y1_gpa_unweighted,
+            c.cumulative_y1_gpa_projected,
+            c.earned_credits_cum,
+            c.potential_credits_cum,
 
             cast(null as int64) as yearid,
             cast(null as string) as term_name,
@@ -75,8 +77,14 @@ with
             cast(null as float64) as total_credit_hours_y1,
             cast(null as float64) as grade_avg_term,
             cast(null as float64) as grade_avg_y1,
-        from {{ ref("int_students__gpa_cumulative") }}
-        where studentid is null
+        from {{ ref("int_students__gpa_cumulative") }} as c
+        inner join
+            student_enrollments as se
+            on c.student_number = se.student_number
+            and c.schoolid = se.schoolid
+            and c.calculated_academic_year = se.academic_year
+            and c._dbt_source_project = se._dbt_source_project
+        where c.studentid is null
     ),
 
     gpa_term as (
@@ -172,7 +180,6 @@ from gpa_term as gt
 inner join
     student_enrollments as enr
     on gt.student_number = enr.student_number
-    and gt.schoolid = enr.schoolid
     and gt.academic_year = enr.academic_year
     and gt._dbt_source_project = enr._dbt_source_project
 left join
