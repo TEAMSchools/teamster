@@ -36,10 +36,11 @@ rule.
   `**/`. A single leading `/` resolves against the settings file's own folder,
   `/etc/claude-code/`, not the checkout.
 - Do not set `allowManagedHooksOnly`: it blocks plugin hooks and `/goal`.
-- The repo sources (`.claude/managed/**`, the install script) are what the next
-  rebuild installs as root, so they are protected like the hooks: Edit-denied in
-  every checkout (`**/` rules) and blocked from Bash by `check-sensitive.sh`
-  Rules 1d and 2. PR review on `main` remains the control on what ships.
+- Everything the next rebuild runs or installs as root (`.claude/managed/**`,
+  the install script, `.claude/hooks/**/*.sh`, `.devcontainer/scripts/`) is
+  Edit-denied in every checkout, worktrees included (`**/` rules), and blocked
+  from Bash by `check-sensitive.sh` Rules 1d and 2. PR review on `main` remains
+  the control on what ships.
 
 ## Modifying protected files
 

@@ -9,8 +9,9 @@ import json
 import re
 from pathlib import Path
 
-MANAGED = Path(".claude/managed/managed-settings.json")
-PROJECT = Path(".claude/settings.json")
+REPO = Path(__file__).resolve().parents[1]
+MANAGED = REPO / ".claude/managed/managed-settings.json"
+PROJECT = REPO / ".claude/settings.json"
 CHECKOUT = "//workspaces/teamster"
 
 SENSITIVE_MATCHER = (
@@ -103,6 +104,9 @@ def test_managed_sources_are_edit_denied() -> None:
     # `**/` also covers worktree copies, which are what branches commit
     assert "Edit(**/.claude/managed/**)" in deny
     assert "Edit(**/scripts/install-claude-managed-settings.sh)" in deny
+    # installed as root (hooks) or run with sudo (postCreate)
+    assert "Edit(**/.claude/hooks/**/*.sh)" in deny
+    assert "Edit(**/.devcontainer/scripts/**)" in deny
 
 
 def test_no_lockdown_keys() -> None:

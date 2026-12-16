@@ -26,6 +26,8 @@
       "Edit(**/secrets.json)",
       "Edit(//workspaces/teamster/.claude/hooks/**/*.sh)",
       "Edit(**/.claude/managed/**)",
+      "Edit(**/.claude/hooks/**/*.sh)",
+      "Edit(**/.devcontainer/scripts/**)",
       "Edit(//workspaces/teamster/.claude/settings.json)",
       "Edit(//workspaces/teamster/.claude/settings.local.json)",
       "Edit(//workspaces/teamster/.devcontainer/scripts/**)",

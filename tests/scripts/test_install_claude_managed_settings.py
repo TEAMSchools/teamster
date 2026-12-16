@@ -4,7 +4,7 @@ import stat
 import subprocess
 from pathlib import Path
 
-REPO = Path.cwd()
+REPO = Path(__file__).resolve().parents[2]
 SCRIPT = "scripts/install-claude-managed-settings.sh"
 SOURCES = {
     "managed-settings.json": ".claude/managed/managed-settings.json",
