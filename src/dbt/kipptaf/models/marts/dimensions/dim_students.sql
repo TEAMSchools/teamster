@@ -20,6 +20,7 @@ select
     adb.id as salesforce_contact_id,
 
     concat(s.last_name, ', ', s.first_name) as full_name,
+    s.middle_name,
 
     s.dob as birth_date,
     s.gender as gender_identity,

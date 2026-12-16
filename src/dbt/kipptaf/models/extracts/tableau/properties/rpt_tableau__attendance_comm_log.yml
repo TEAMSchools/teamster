@@ -30,7 +30,9 @@ models:
         description: The student's school-facing student number.
       - name: lastfirst
         data_type: string
-        description: The student's name, last name first, without a middle name.
+        description: >-
+          The student's name as Last, First, followed by the middle name outside
+          Miami.
       - name: academic_year
         data_type: int64
         description: Academic year of the enrollment the absence falls in.
@@ -63,9 +65,8 @@ models:
       - name: enroll_status
         data_type: int64
         description: >-
-          The student's enrollment status code (-1 pre-registered, 0 enrolled, 2
-          transferred out, 3 graduated, 4 imported as historical). Null for an
-          inactive student, whose status stands for 2 codes.
+          The student's enrollment status code (-1 pre-registered, 0 enrolled, 1
+          inactive, 2 transferred out, 3 graduated, 4 imported as historical).
       - name: att_date
         data_type: date
         description: The absent day.
