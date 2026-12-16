@@ -38,6 +38,13 @@ refactor):
   bonus issues incidentally resolved; close them in the PR.
 - File newly surfaced errors per "Filing follow-up issues from marts work"
   above.
+- When the PR changes a mart Cube reads, or anything upstream of one, build the
+  changed chain `--target dev`, then run
+  `uv run pytest tests/cube/test_cube_dry_run.py --cube-marts-dataset zz_<user>_kipptaf_marts --cube-marts-tables <the marts you rebuilt>`.
+  It dry-runs every Cube multi-stage measure with your own Google Cloud login
+  (no workflow runs it), and catches a "query is too complex" planning failure
+  before merge. Name only marts you rebuilt: an older dev copy of another mart,
+  often a view where prod keeps a table, fails planning by itself.
 
 ## Hash-input joins: INNER over LEFT when scope guarantees membership
 
