@@ -17,7 +17,7 @@ The Tableau workbook has 2 dashboards:
   and a class roster.
 
 Both read 1 model, `rpt_tableau__miami_fast`, through a Tableau extract. The
-workbook is the `kipp_miami_fast_iready_analysis` exposure. The model is a view.
+workbook is the `kipp_miami_fast_analysis` exposure. The model is a view.
 
 The design is in
 `docs/superpowers/specs/2026-12-12-miami-fast-lean-rebuild-design.md`.
@@ -155,8 +155,7 @@ The column change waits on it.
 ## Refresh
 
 The model is a view. Dagster refreshes the workbook's extract every day at 2 AM
-through the `kipp_miami_fast_iready_analysis` exposure (its `cron_schedule`),
-once the exposure is enabled.
+through the `kipp_miami_fast_analysis` exposure (its `cron_schedule`).
 
 ## Known caveats
 
