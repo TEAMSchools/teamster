@@ -47,11 +47,6 @@ models:
       - name: discipline
         data_type: string
         description: Subject, ELA or Math.
-      - name: illuminate_subject_area
-        data_type: string
-        description:
-          Subject area name for the discipline, Text Study for ELA and
-          Mathematics for Math.
       - name: bucket_subject
         data_type: string
         description:
@@ -99,11 +94,6 @@ models:
         data_type: boolean
         description:
           True when the prior-year state test is a Florida FAST PM3 score.
-      - name: is_valid_dynamic
-        data_type: boolean
-        description:
-          Whether the student counts for fast_dynamic_percentile_rank, as the
-          model description defines. Null on rows without a FAST score.
       - name: fast_percentile_rank
         data_type: float64
         description:
@@ -269,6 +259,202 @@ unit_tests:
             student_number: 104,
             discipline: Math,
             prior_year_scale_score: null,
+            fast_percentile_rank: null,
+            fast_dynamic_percentile_rank: null,
+          }
+
+  - name: test_int_students__subject_years_scaffold_fte_survey_branches
+    description: >-
+      With survey 3 data loaded, only students counted in both surveys 2 and 3
+      count for the dynamic rank. With only survey 2 loaded, students counted in
+      survey 2 count. Currently enrolled students without survey rows do not
+      count once survey data has loaded.
+    model: int_students__subject_years_scaffold
+    given:
+      - input: ref('int_fldoe__fte_pivot')
+        rows:
+          - {
+              academic_year: 2026,
+              student_id: SN101,
+              _dbt_source_project: kippmiami,
+              survey_2: 1,
+              survey_3: 1,
+            }
+          - {
+              academic_year: 2026,
+              student_id: SN102,
+              _dbt_source_project: kippmiami,
+              survey_2: 1,
+              survey_3: null,
+            }
+          - {
+              academic_year: 2027,
+              student_id: SN201,
+              _dbt_source_project: kippmiami,
+              survey_2: 1,
+              survey_3: null,
+            }
+      - input: ref('int_students__enrollment_stints')
+        rows:
+          - {
+              academic_year: 2026,
+              student_number: 101,
+              grade_level: 4,
+              _dbt_source_project: kippmiami,
+              rn_year: 1,
+            }
+          - {
+              academic_year: 2026,
+              student_number: 102,
+              grade_level: 4,
+              _dbt_source_project: kippmiami,
+              rn_year: 1,
+            }
+          - {
+              academic_year: 2027,
+              student_number: 201,
+              grade_level: 4,
+              _dbt_source_project: kippmiami,
+              rn_year: 1,
+            }
+          - {
+              academic_year: 2027,
+              student_number: 202,
+              grade_level: 4,
+              _dbt_source_project: kippmiami,
+              rn_year: 1,
+            }
+      - input: ref('int_students__students')
+        rows:
+          - {
+              student_number: 101,
+              _dbt_source_project: kippmiami,
+              state_test_student_id: FL101,
+              state_studentnumber: SN101,
+              enroll_status: 0,
+            }
+          - {
+              student_number: 102,
+              _dbt_source_project: kippmiami,
+              state_test_student_id: FL102,
+              state_studentnumber: SN102,
+              enroll_status: 0,
+            }
+          - {
+              student_number: 201,
+              _dbt_source_project: kippmiami,
+              state_test_student_id: FL201,
+              state_studentnumber: SN201,
+              enroll_status: 0,
+            }
+          - {
+              student_number: 202,
+              _dbt_source_project: kippmiami,
+              state_test_student_id: FL202,
+              state_studentnumber: SN202,
+              enroll_status: 0,
+            }
+      - input: ref('int_assessments__state_scores')
+        rows:
+          - {
+              state_student_id: FL101,
+              benchmark_academic_year: 2026,
+              _dbt_source_project: kippmiami,
+              score_source: state_fl,
+              illuminate_subject_area: Text Study,
+              is_annual_state_test: true,
+              test_grade: 3,
+              raw_subject: English Language Arts,
+              scale_score: 300,
+            }
+          - {
+              state_student_id: FL102,
+              benchmark_academic_year: 2026,
+              _dbt_source_project: kippmiami,
+              score_source: state_fl,
+              illuminate_subject_area: Text Study,
+              is_annual_state_test: true,
+              test_grade: 3,
+              raw_subject: English Language Arts,
+              scale_score: 280,
+            }
+          - {
+              state_student_id: FL201,
+              benchmark_academic_year: 2027,
+              _dbt_source_project: kippmiami,
+              score_source: state_fl,
+              illuminate_subject_area: Text Study,
+              is_annual_state_test: true,
+              test_grade: 3,
+              raw_subject: English Language Arts,
+              scale_score: 300,
+            }
+          - {
+              state_student_id: FL202,
+              benchmark_academic_year: 2027,
+              _dbt_source_project: kippmiami,
+              score_source: state_fl,
+              illuminate_subject_area: Text Study,
+              is_annual_state_test: true,
+              test_grade: 3,
+              raw_subject: English Language Arts,
+              scale_score: 280,
+            }
+    expect:
+      rows:
+        - {
+            student_number: 101,
+            academic_year: 2026,
+            discipline: ELA,
+            fast_percentile_rank: 1.0,
+            fast_dynamic_percentile_rank: 1.0,
+          }
+        - {
+            student_number: 101,
+            academic_year: 2026,
+            discipline: Math,
+            fast_percentile_rank: null,
+            fast_dynamic_percentile_rank: null,
+          }
+        - {
+            student_number: 102,
+            academic_year: 2026,
+            discipline: ELA,
+            fast_percentile_rank: 0.5,
+            fast_dynamic_percentile_rank: null,
+          }
+        - {
+            student_number: 102,
+            academic_year: 2026,
+            discipline: Math,
+            fast_percentile_rank: null,
+            fast_dynamic_percentile_rank: null,
+          }
+        - {
+            student_number: 201,
+            academic_year: 2027,
+            discipline: ELA,
+            fast_percentile_rank: 1.0,
+            fast_dynamic_percentile_rank: 1.0,
+          }
+        - {
+            student_number: 201,
+            academic_year: 2027,
+            discipline: Math,
+            fast_percentile_rank: null,
+            fast_dynamic_percentile_rank: null,
+          }
+        - {
+            student_number: 202,
+            academic_year: 2027,
+            discipline: ELA,
+            fast_percentile_rank: 0.5,
+            fast_dynamic_percentile_rank: null,
+          }
+        - {
+            student_number: 202,
+            academic_year: 2027,
+            discipline: Math,
             fast_percentile_rank: null,
             fast_dynamic_percentile_rank: null,
           }

@@ -54,12 +54,17 @@ with
             coalesce(c.hs_grade, a.grade_level) as grade_level,
 
             case
+                -- state goals: every row with a state test
                 when c.goal_scope = 'state'
                 then a.state_assessment_code is not null
+                -- internal goals need a subject
                 when a.illuminate_subject_area is null
                 then false
+                -- internal goals for a set grade
                 when c.hs_grade is null
                 then a.grade_level is not null
+                -- internal goals copied to HS grades 9-12 come only from
+                -- grade-less rows
                 when a.grade_level is not null
                 then false
                 -- a null year matches no grade's own goal

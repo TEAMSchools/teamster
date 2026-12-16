@@ -128,7 +128,6 @@ select
     grade_level,
     _dbt_source_project,
     discipline,
-    illuminate_subject_area,
     bucket_subject,
     prior_year_state_student_id,
     prior_year_test_grade,
@@ -139,7 +138,6 @@ select
     prior_year_scale_score,
     has_prior_year_fast,
 
-    if(has_prior_year_fast, is_valid_dynamic, null) as is_valid_dynamic,
     if(has_prior_year_fast, fast_percentile_rank, null) as fast_percentile_rank,
 
     if(
