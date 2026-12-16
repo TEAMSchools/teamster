@@ -41,6 +41,11 @@ models:
           config:
             where: rn_year = 1
             severity: warn
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('int_students__enrollment_stints')
+          config:
+            severity: error
     columns:
       - name: grad_iep_exempt_status_overall
         data_type: string
