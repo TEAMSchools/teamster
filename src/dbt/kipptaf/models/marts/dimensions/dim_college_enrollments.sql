@@ -62,11 +62,11 @@ with
 select
     {{
         dbt_utils.generate_surrogate_key(
-            ["r.student_number", "t.college_code_branch"]
+            ["c.school_specific_id", "t.college_code_branch"]
         )
     }} as college_enrollment_key,
 
-    {{ dbt_utils.generate_surrogate_key(["r.student_number"]) }} as student_key,
+    {{ dbt_utils.generate_surrogate_key(["c.school_specific_id"]) }} as student_key,
 
     {{ dbt_utils.generate_surrogate_key(["t.college_code_branch"]) }} as college_key,
 
@@ -80,4 +80,4 @@ select
     t.is_graduated,
     t.is_withdrawn,
 from nsc_tenure as t
-inner join {{ ref("int_kippadb__roster") }} as r on t.contact_id = r.contact_id
+inner join {{ ref("stg_kippadb__contact") }} as c on t.contact_id = c.id
