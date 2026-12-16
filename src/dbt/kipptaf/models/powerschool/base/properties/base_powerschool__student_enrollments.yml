@@ -5,9 +5,9 @@ models:
       holds the enrollment logic and the column documentation. Keeps the column
       names, order and meanings staff queries already use, renaming the
       extract's columns back where they differ. Scheduled for removal once its
-      remaining consumers migrate, tracked in #3999. Carries no tests of its own
-      — they run on the model underneath, and repeating them here would rescan
-      every column for no additional coverage.
+      remaining consumers migrate. Carries no tests of its own — they run on the
+      model underneath, and repeating them here would rescan every column for no
+      additional coverage.
     config:
       meta:
         contains_pii: true

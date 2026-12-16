@@ -257,8 +257,6 @@ with
                 else false
             end as completed_test_round,
 
-            -- a student with two enrollment stints inside one round window
-            -- matches twice; the later stint's enroll_status wins
             row_number() over (
                 partition by
                     e.academic_year,

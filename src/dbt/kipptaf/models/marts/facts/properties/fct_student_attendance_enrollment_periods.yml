@@ -214,11 +214,11 @@ models:
         description: >-
           Academic year the period belongs to, read from
           fct_student_attendance_enrollment_daily, whose own academic_year comes
-          from the enrollment spine (int_students__enrollment_daily, ultimately
-          int_extracts__student_enrollments) rather than from attendance. That
-          matters at a June 30 / July 1 boundary: dim_dates carries a pure
-          calendar cutover and can disagree with the stint's own year, which is
-          why this reads the fact's column and not the dates join.
+          from the enrollment spine (int_students__enrollment_daily) rather than
+          from attendance. That matters at a June 30 / July 1 boundary:
+          dim_dates carries a pure calendar cutover and can disagree with the
+          stint's own year, which is why this reads the fact's column and not
+          the dates join.
         config:
           meta:
             contains_pii: true

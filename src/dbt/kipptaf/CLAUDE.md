@@ -223,7 +223,7 @@ inflates NJ in July. Do not remove the clamp.
 
 **Miami is present across history on
 `fct_student_attendance_enrollment_daily`.** Its rows come from
-`int_extracts__student_enrollments` × `int_students__calendar_day`, and both
+`int_students__enrollment_stints` × `int_students__calendar_day`, and both
 retain Miami — the calendar keeps the frozen PowerSchool archive for the years
 Focus does not cover. Miami _attendance_ for those years comes from that same
 archive, re-keyed onto Focus enrollment stints, so pre-AY2026 figures are four
