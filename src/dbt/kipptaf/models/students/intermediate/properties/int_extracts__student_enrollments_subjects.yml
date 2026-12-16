@@ -11,11 +11,9 @@ models:
       meta:
         dagster:
           # Nightly instead of the default eager table condition, which re-fires
-          # on ANY upstream data change — ~113 executions/day. All 10 downstream
-          # exposures are Dagster-scheduled at 02:00 or later (earliest:
-          # kipp_miami_fast_iready_analysis `0 2 * * *`; latest:
-          # attendance_dashboard `0 15 * * *`), so a 01:00 tick leads every
-          # consumer. Refs #4821
+          # on any upstream data change. The 01:00 tick must lead the Dagster
+          # refresh of every downstream exposure (each one's `cron_schedule` in
+          # models/exposures/); check them before moving it later. Refs #4821
           automation_condition:
             cron_schedule: 0 1 * * *
     data_tests:

@@ -147,17 +147,6 @@
   group: academics
   status: verified
 
-- id: fast_and_iready_data_tool
-  name: FAST & iReady Data Tool (MIA)
-  url: https://tableau.kipp.org/t/KIPPNJ/views/KIPPMiamiFASTi-ReadyAnalysis_16759101332760/LandingPage?:embed=y&:showAppBanner=false&:display_count=n&:showVizHome=n&:origin=viz_share_link
-  description:
-    View Florida Assessment of Student Thinking (FAST) results. Covers FAST,
-    i-Ready, STAR, and florida DOE growth metrics.
-  audiences: [leaders, region, teachers]
-  system: tableau
-  group: academics
-  status: verified
-
 - id: finance_and_accounting_tools
   name: Finance & Accounting Tools
   url: https://tableau.kipp.org/t/KIPPNJ/views/FinanceAccountingToolsResources/TeacherSalariesbyYearDash?:embed=y
@@ -283,6 +272,17 @@
   audiences: [region]
   system: tableau
   group: college
+  status: verified
+
+- id: kipp_miami_fast_analysis
+  name: KIPP Miami FAST Analysis
+  url: https://tableau.kipp.org/t/KIPPNJ/views/KIPPMiamiFASTAnalysis/Overview?:embed=y
+  description:
+    Florida FAST progress-monitoring results for grades 3 and up, with
+    proficiency and learning gains by school, grade, and class.
+  audiences: [leaders, region, teachers]
+  system: tableau
+  group: academics
   status: verified
 
 - id: leader_pm_dashboard

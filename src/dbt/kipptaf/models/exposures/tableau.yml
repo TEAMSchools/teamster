@@ -598,24 +598,21 @@ exposures:
           asset:
             metadata:
               id: 8f8b058f-2408-470d-95b0-681d6c8b65f4
-  - name: kipp_miami_fast_iready_analysis
-    label: KIPP Miami FAST & i-Ready Analysis
+  - name: kipp_miami_fast_analysis
+    label: KIPP Miami FAST Analysis
     type: dashboard
     owner:
       name: Data Team
     depends_on:
       - ref("rpt_tableau__miami_fast")
-      - ref("rpt_tableau__miami_k2_iready")
-      - ref("rpt_tableau__miami_k2_star")
     config:
-      enabled: false
       meta:
         dagster:
           kinds:
             - tableau
           asset:
             metadata:
-              id: 9a4decae-3707-468f-8098-d3f625d770eb
+              id: c4b9e740-f34e-4c0c-bae7-3e5b62392a83
               cron_schedule: 0 2 * * *
   - name: coaching_conversation_tool
     label: Coaching Conversation Tool
