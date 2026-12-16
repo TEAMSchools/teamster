@@ -7,14 +7,6 @@ models:
       level (ELA only), the student's bucket, last school year's state test
       proficiency, the Florida FAST Low 25 flag and the New Jersey graduation
       IEP exemption.
-    config:
-      materialized: table
-      meta:
-        dagster:
-          # Same tick as the other assessment marts; rationale in
-          # fct_assessment_scores_enrollment_scoped.
-          automation_condition:
-            cron_schedule: 30 0,10,13,15,17 * * *
     columns:
       - name: student_subject_annual_key
         data_type: string

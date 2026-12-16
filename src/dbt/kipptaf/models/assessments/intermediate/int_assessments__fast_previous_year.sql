@@ -74,23 +74,34 @@ with
         where co.rn_year = 1 and co.region = 'Miami' and co.grade_level != 99
     ),
 
-    dynamic_prev_year as (
+    -- ranks the valid rows among themselves in the same pass, so prev_year (and
+    -- the enrollment spine under it) is read once
+    prev_year_ranked as (
         select
-            student_number,
-            academic_year,
-            assessment_subject,
+            *,
 
-            round(
-                rank() over (
-                    partition by academic_year, assessment_grade, assessment_subject
-                    order by prev_pm3_scale asc
-                ) / count(*) over (
-                    partition by academic_year, assessment_grade, assessment_subject
+            if(
+                is_valid_dynamic,
+                round(
+                    rank() over (
+                        partition by
+                            academic_year,
+                            assessment_grade,
+                            assessment_subject,
+                            is_valid_dynamic
+                        order by prev_pm3_scale asc
+                    ) / count(*) over (
+                        partition by
+                            academic_year,
+                            assessment_grade,
+                            assessment_subject,
+                            is_valid_dynamic
+                    ),
+                    4
                 ),
-                4
+                null
             ) as fldoe_dynamic_percentile_rank,
         from prev_year
-        where is_valid_dynamic
     )
 
 select
@@ -107,8 +118,7 @@ select
     py.prev_pm3_sublevel_name,
     py.prev_pm3_sublevel_number,
     py.fldoe_percentile_rank,
-
-    dp.fldoe_dynamic_percentile_rank,
+    py.fldoe_dynamic_percentile_rank,
 
     cw1.scale_low as scale_for_growth,
     cw1.sublevel_name as sublevel_for_growth,
@@ -132,7 +142,7 @@ select
         else cw1.scale_low - py.prev_pm3_scale
     end as scale_points_to_growth_pm3,
 
-from prev_year as py
+from prev_year_ranked as py
 /* gets FL sublevels & scale for growth */
 left join
     {{ ref("stg_google_sheets__iready__crosswalk") }} as cw1
@@ -165,9 +175,3 @@ left join
     and py.prev_pm3_scale between cw4.scale_low and cw4.scale_high
     and cw4.source_system = 'FAST_NEW'
     and cw4.destination_system = 'FL'
-/* gets dynamic (FTE-aware) percentile rank */
-left join
-    dynamic_prev_year as dp
-    on py.student_number = dp.student_number
-    and py.academic_year = dp.academic_year
-    and py.assessment_subject = dp.assessment_subject
