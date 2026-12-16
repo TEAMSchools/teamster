@@ -38,6 +38,8 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   `REPLACE_ME_REGISTRY/...:REPLACE_ME_TAG`.
 - `REPLACE_ME_<NAME>` values are filled in by the user at apply time. The test
   lists the allowed names. A new placeholder needs a test entry.
+- The HTTP proxies (`http-proxy/`) are GET-only: every other method returns 405
+  and never reaches the vendor. Dagster only reads from these vendors.
 - A proxy never returns a credential: see the spec, _What a proxy must never
   return_.
 
@@ -64,16 +66,16 @@ secret keys_.
 The runner points each resource at its proxy. Prod leaves all of these unset.
 Service DNS names are `<proxy>.claude-proxies.svc`.
 
-| Source           | Runner setting                                                                                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overgrad         | `OvergradResource.base_url` = `http://overgrad-proxy.claude-proxies.svc:8080/api`; `api_key` unset                                                                        |
-| DeansList        | `DeansListResource.base_url` = `http://deanslist-proxy.claude-proxies.svc:8080/api`. The resource sends the school as `X-School-Id`. `api_key_dir` unset                  |
-| Google Directory | `GoogleDirectoryResource.api_endpoint` = `http://directory-proxy.claude-proxies.svc:8080`                                                                                 |
-| Active Directory | `LdapResource` with host `ldap-proxy.claude-proxies.svc`, port `1389`, `use_ssl=False`, `user` and `password` unset                                                       |
-| Illuminate       | the `ILLUMINATE_DB_*` variables: host `illuminate-pg.claude-proxies.svc`, password empty (PgBouncer `trust`), user as in prod. The Service serves 5432                    |
-| Renaissance      | the `RENLEARN_SFTP_*` variables: host `renlearn-sftp.claude-proxies.svc`, username `renlearn`, password `renlearn-via-proxy` (fixed, not a secret). The Service serves 22 |
-| Large pages      | The proxy buffers the full upstream response before scrubbing it. Set `request_timeout` on `DeansListResource` and `OvergradResource` higher than prod's 60.0             |
-| PowerSchool      | `OracleResource` host `ps-tunnel.claude-proxies.svc`, port `1521`. The Oracle login stays in the session, the one allowed exception. `SSHResource` is not used            |
+| Source           | Runner setting                                                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Overgrad         | `OvergradResource.base_url` = `http://overgrad-proxy.claude-proxies.svc:8080/api`; `api_key` unset                                                                                                                                                                       |
+| DeansList        | `DeansListResource.base_url` = `http://deanslist-proxy.claude-proxies.svc:8080/api`. The resource sends the school as `X-School-Id`. `api_key_dir` unset                                                                                                                 |
+| Google Directory | `GoogleDirectoryResource.api_endpoint` = `http://directory-proxy.claude-proxies.svc:8080`                                                                                                                                                                                |
+| Active Directory | `LdapResource` with host `ldap-proxy.claude-proxies.svc`, port `1389`, `use_ssl=False`, `user` and `password` unset                                                                                                                                                      |
+| Illuminate       | the `ILLUMINATE_DB_*` variables: host `illuminate-pg.claude-proxies.svc`, password empty (PgBouncer `trust`), user as in prod. `ILLUMINATE_DB_DATABASE` must equal the `REPLACE_ME_ILLUMINATE_DBNAME` alias, the only database PgBouncer serves. The Service serves 5432 |
+| Renaissance      | the `RENLEARN_SFTP_*` variables: host `renlearn-sftp.claude-proxies.svc`, username `renlearn`, password `renlearn-via-proxy` (fixed, not a secret). The Service serves 22                                                                                                |
+| Large pages      | The proxy buffers the full upstream response before scrubbing it. Set `request_timeout` on `DeansListResource` and `OvergradResource` higher than prod's 60.0                                                                                                            |
+| PowerSchool      | `OracleResource` host `ps-tunnel.claude-proxies.svc`, port `1521`. The Oracle login stays in the session, the one allowed exception. `SSHResource` is not used                                                                                                           |
 
 ## Accepted risk: password changes
 

@@ -35,7 +35,9 @@ HOP_BY_HOP = {
 }
 # requests already decoded the body, so these no longer describe it
 DROPPED_RESPONSE_HEADERS = HOP_BY_HOP | {"content-length", "content-encoding"}
-METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
+# Dagster only reads from these vendors, so a session gets no write path
+METHODS = ("GET",)
+WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 GOOGLE_UPSTREAM = "https://admin.googleapis.com"
 
 
@@ -58,15 +60,6 @@ def load_config(environ: Mapping[str, str]) -> ProxyConfig:
     header_name = environ.get("PROXY_HEADER_NAME")
     secret_path = environ.get("PROXY_SECRET_PATH")
     scopes = tuple(s for s in environ.get("PROXY_GOOGLE_SCOPES", "").split(",") if s)
-
-    if mode == "header" and not (upstream and header_name and secret_path):
-        raise ValueError(
-            "header mode needs PROXY_UPSTREAM, PROXY_HEADER_NAME, PROXY_SECRET_PATH"
-        )
-    if mode == "deanslist" and not secret_path:
-        raise ValueError("deanslist mode needs PROXY_SECRET_PATH")
-    if mode == "google" and not scopes:
-        raise ValueError("google mode needs PROXY_GOOGLE_SCOPES")
 
     return ProxyConfig(
         mode=mode,
@@ -136,13 +129,15 @@ def make_handler(
             for f in d.iterdir()
             if f.name.isdigit() and f.is_file()
         }
-    else:
+    elif mode == "google":
         if not config.google_scopes:
             raise ValueError("google mode needs google_scopes")
         upstream = GOOGLE_UPSTREAM
         header_name = "Authorization"
         creds = google_credentials(config.google_scopes)
         creds_lock = threading.Lock()
+    else:
+        raise ValueError(f"unsupported mode: {mode!r}")
     upstream_netloc = urllib.parse.urlsplit(upstream).netloc
 
     class Handler(BaseHTTPRequestHandler):
@@ -251,6 +246,12 @@ def make_handler(
 
     for method in METHODS:
         setattr(Handler, f"do_{method}", Handler._forward)
+    for method in WRITE_METHODS:
+        setattr(
+            Handler,
+            f"do_{method}",
+            lambda self: self._send(405, {"Allow": "GET"}, b"read-only proxy"),
+        )
     return Handler
 
 

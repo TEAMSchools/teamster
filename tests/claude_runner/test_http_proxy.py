@@ -125,9 +125,22 @@ def test_healthz_does_not_call_upstream(proxy):
     assert proxy.fake.calls == []
 
 
-def test_load_config_requires_upstream_and_secret(tmp_path):
+def test_load_config_rejects_unknown_mode():
     with pytest.raises(ValueError):
-        http_proxy.load_config({"PROXY_MODE": "header"})
+        http_proxy.load_config({"PROXY_MODE": "bogus"})
+
+
+def test_make_handler_rejects_unknown_mode():
+    config = http_proxy.ProxyConfig(mode="bogus")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        http_proxy.make_handler(config, FakeSession())
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_write_methods_get_405_and_never_reach_upstream(proxy, method):
+    status, _, _ = proxy.get("/api/v1/students", method=method)
+    assert status == 405
+    assert proxy.fake.calls == []
 
 
 @pytest.mark.parametrize("target", ["@evil.com/x", ".evil.com/x"])

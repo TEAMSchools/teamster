@@ -12,7 +12,7 @@ metadata:
 data:
   pgbouncer.ini: |
     [databases]
-    * = host=REPLACE_ME_ILLUMINATE_HOST port=REPLACE_ME_ILLUMINATE_PORT
+    REPLACE_ME_ILLUMINATE_DBNAME = host=REPLACE_ME_ILLUMINATE_HOST port=REPLACE_ME_ILLUMINATE_PORT dbname=REPLACE_ME_ILLUMINATE_DBNAME
 
     [pgbouncer]
     listen_addr = 0.0.0.0

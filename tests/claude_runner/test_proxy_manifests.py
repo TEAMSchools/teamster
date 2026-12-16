@@ -53,6 +53,7 @@ ALLOWED_PLACEHOLDERS = {
     "REPLACE_ME_RENLEARN_KNOWN_HOSTS",
     "REPLACE_ME_ILLUMINATE_HOST",
     "REPLACE_ME_ILLUMINATE_PORT",
+    "REPLACE_ME_ILLUMINATE_DBNAME",
     "REPLACE_ME_LDAP_HOST_IP",
     "REPLACE_ME_LDAP_PORT",
     "REPLACE_ME_PS_SSH_HOST",
@@ -436,6 +437,25 @@ def test_pgbouncer_trusts_the_network_and_has_no_console(all_docs):
     assert re.search(r"^unix_socket_dir\s*=\s*$", ini, re.M)
     assert re.search(
         r"^server_tls_sslmode\s*=\s*(require|verify-ca|verify-full)$", ini, re.M
+    )
+
+
+def test_pgbouncer_exposes_only_the_one_database(all_docs):
+    (cm,) = [
+        d
+        for d in of_kind(all_docs, "ConfigMap")
+        if d["metadata"]["name"] == "illuminate-pg"
+    ]
+    section = re.search(
+        r"\[databases\]\n(.*?)(?:\n\s*\[|\Z)", cm["data"]["pgbouncer.ini"], re.S
+    )
+    assert section
+    entries = [ln.strip() for ln in section.group(1).splitlines() if ln.strip()]
+    assert len(entries) == 1
+    assert not entries[0].startswith("*")
+    assert re.match(
+        r"REPLACE_ME_ILLUMINATE_DBNAME\s*=.*\bdbname=REPLACE_ME_ILLUMINATE_DBNAME\b",
+        entries[0],
     )
 
 
