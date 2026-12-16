@@ -896,8 +896,8 @@ Models in the family read enrollment from different places:
 | ------------------------------------------- | --------------------------------------------------------------------- |
 | `rpt_tableau__dibels_dashboard`             | `int_extracts__student_enrollments_subjects`, a table rebuilt nightly |
 | `int_students__dibels_participation_roster` | `int_students__enrollment_stints`, a view, read live                  |
-| `int_assessments__benchmark_expected_tests` | `int_students__enrollment_stints`, read at its 04:00 build            |
-| `int_assessments__dibels_pm_expected`       | `int_students__enrollment_stints`, read at its 04:00 build            |
+| `int_assessments__benchmark_expected_tests` | `int_students__enrollment_stints`, read at its nightly build          |
+| `int_assessments__dibels_pm_expected`       | `int_students__enrollment_stints`, read at its nightly build          |
 
 The spine is built from that same enrollment model through left joins only, with
 no filter on enrollment rows. It reads it through
@@ -921,11 +921,11 @@ What the gap does on the dashboard, until the spine's next rebuild:
   other rows shift too, because a round left the set they are worked out over.
 
 The teacher lags by a build too. `int_assessments__score_anchors` and the
-resolver build at 00:30, 10:30, 13:30, 15:30 and 17:30, so the 05:00 dashboard
-refresh joins the 04:00 expected rows to anchors built from the previous day's
-expected tables. A newly expected student or round has a null teacher until the
-next day's refresh, and an overnight probe moves the PM anchor only at 10:30.
-Benchmark and PM behave the same way.
+resolver build at 00:30, 10:30, 13:30, 15:30 and 17:30, so the morning dashboard
+refresh joins that night's expected rows to anchors built from the previous
+day's expected tables. A newly expected student or round has a null teacher
+until the next day's refresh, and an overnight probe moves the PM anchor only at
+10:30. Benchmark and PM behave the same way.
 
 When the roster or the intermediate and the dashboard disagree for a handful of
 students, treat it as refresh timing until shown otherwise, and check that
