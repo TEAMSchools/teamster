@@ -80,4 +80,7 @@ select
     t.is_graduated,
     t.is_withdrawn,
 from nsc_tenure as t
-inner join {{ ref("stg_kippadb__contact") }} as c on t.contact_id = c.id
+inner join
+    {{ ref("stg_kippadb__contact") }} as c
+    on t.contact_id = c.id
+    and c.school_specific_id is not null
