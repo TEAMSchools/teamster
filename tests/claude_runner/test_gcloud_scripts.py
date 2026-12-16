@@ -15,8 +15,9 @@ def _text(name: str) -> str:
 
 
 def _commands(name: str) -> list[str]:
-    """Script text with backslash continuations joined, comments dropped."""
+    """Script text with continuations (backslash, trailing ||) joined, comments dropped."""
     joined = re.sub(r"\\\n\s*", " ", _text(name))
+    joined = re.sub(r"\|\|\n\s*", "|| ", joined)
     return [ln for ln in joined.splitlines() if not ln.lstrip().startswith("#")]
 
 
@@ -59,8 +60,41 @@ def test_gsa_roles_match_the_spec():
     assert "${host_project}" in project_bindings[0]
     assert f"host_project={HOST}" in text
     assert "storage." not in text
-    assert "roles/bigquery.dataEditor" in text and "roles/bigquery.dataViewer" in text
+    assert "bigquery.dataEditor" in text and "bigquery.dataViewer" in text
     assert "zz_*" in text
+
+
+def test_dataset_grants_use_dcl_not_bq_iam():
+    for name in ("04-identity.sh", "05-images.sh"):
+        assert "bq add-iam-policy-binding" not in _text(name)
+    text = _text("04-identity.sh")
+    assert "ON SCHEMA" in text and "GRANT" in text
+    assert "--nouse_legacy_sql" in text and "--location=" in text
+    assert "bq show" in text  # prod datasets use their own location
+
+
+def test_dev_datasets_come_from_the_dbt_manifest():
+    text = _text("04-identity.sh")
+    assert "GITHUB_USER=claude_runner" in text
+    assert "dbt parse" in text and "manifest.json" in text
+    assert "zz_claude_runner_" in text and ".schema" in text
+
+
+def test_creates_are_guarded_so_reruns_work():
+    for name in ("04-identity.sh", "05-images.sh"):
+        creates = [
+            c
+            for c in _commands(name)
+            if re.search(r"gcloud .* create ", c) and "builds" not in c
+        ]
+        assert creates, name
+        for cmd in creates:
+            assert "describe" in cmd and "||" in cmd, (name, cmd)
+
+
+def test_claude_code_version_is_not_passed():
+    for name in ("05-images.sh", "cloudbuild.yaml"):
+        assert "CLAUDE_CODE_VERSION" not in _text(name), name
 
 
 def test_workload_identity_binds_only_the_runner_ksa():
@@ -74,7 +108,6 @@ def test_builds_all_five_images():
     text = _text("05-images.sh")
     for image in ("runner", "orchestrator", "http-proxy", "ldap-proxy", "ps-tunnel"):
         assert f".k8s/claude-runner/{image}" in text, image
-    assert "CLAUDE_CODE_VERSION" in _text("cloudbuild.yaml")
     assert "artifacts docker images describe" in text  # prints digests
 
 

@@ -16,8 +16,6 @@ set -euo pipefail
 pilot_project=REPLACE_ME_PILOT_PROJECT
 region=us-central1
 operator=REPLACE_ME_OPERATOR_EMAIL
-# must match the orchestrator Dockerfile's CLAUDE_CODE_SHA256 pin
-claude_code_version=REPLACE_ME_CLAUDE_CODE_VERSION
 repo=claude-runner
 build_sa_name=claude-runner-build
 build_sa_email="${build_sa_name}@${pilot_project}.iam.gserviceaccount.com"
@@ -25,13 +23,19 @@ build_sa="projects/${pilot_project}/serviceAccounts/${build_sa_email}"
 bucket="${pilot_project}-claude-runner-build-src"
 registry="${region}-docker.pkg.dev/${pilot_project}/${repo}"
 
-gcloud artifacts repositories create "${repo}" \
-	--project="${pilot_project}" --location="${region}" \
-	--repository-format=docker
-gcloud storage buckets create "gs://${bucket}" \
-	--project="${pilot_project}" --location="${region}" \
-	--uniform-bucket-level-access
-gcloud iam service-accounts create "${build_sa_name}" --project="${pilot_project}"
+# describe-or-create, so a re-run (any rebuild) does not fail on existing objects
+gcloud artifacts repositories describe "${repo}" \
+	--project="${pilot_project}" --location="${region}" >/dev/null 2>&1 ||
+	gcloud artifacts repositories create "${repo}" \
+		--project="${pilot_project}" --location="${region}" \
+		--repository-format=docker
+gcloud storage buckets describe "gs://${bucket}" >/dev/null 2>&1 ||
+	gcloud storage buckets create "gs://${bucket}" \
+		--project="${pilot_project}" --location="${region}" \
+		--uniform-bucket-level-access
+gcloud iam service-accounts describe "${build_sa_email}" \
+	--project="${pilot_project}" >/dev/null 2>&1 ||
+	gcloud iam service-accounts create "${build_sa_name}" --project="${pilot_project}"
 
 gcloud artifacts repositories add-iam-policy-binding "${repo}" \
 	--project="${pilot_project}" --location="${region}" \
@@ -67,7 +71,7 @@ for line in ${builds}; do
 		--service-account="${build_sa}" \
 		--gcs-source-staging-dir="gs://${bucket}/source" \
 		--config="${src_dir}/.gcloud/claude-runner/cloudbuild.yaml" \
-		--substitutions="_IMAGE=${registry}/${name}:${tag},_DOCKERFILE=${dockerfile},_CONTEXT=${context},_CLAUDE_CODE_VERSION=${claude_code_version}"
+		--substitutions="_IMAGE=${registry}/${name}:${tag},_DOCKERFILE=${dockerfile},_CONTEXT=${context}"
 done
 
 echo "Digest-pinned references:"

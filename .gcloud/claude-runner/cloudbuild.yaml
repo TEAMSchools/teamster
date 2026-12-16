@@ -8,7 +8,6 @@ steps:
       - build
       - --file=${_DOCKERFILE}
       - --tag=${_IMAGE}
-      - --build-arg=CLAUDE_CODE_VERSION=${_CLAUDE_CODE_VERSION}
       - ${_CONTEXT}
 images:
   - ${_IMAGE}
