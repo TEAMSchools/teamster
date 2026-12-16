@@ -344,7 +344,7 @@ def restricts(filter_el: ET.Element) -> bool:
 
     The Measure Names filter picks which values a Measure Values card shows
     (`measure_values_refs`), so it narrows no rows."""
-    if (filter_el.get("column") or "").endswith("[:Measure Names]"):
+    if is_measure_names(filter_el):
         return False
     if filter_el.get("class") == "quantitative":
         return null_mode(filter_el) is not None or any(
@@ -575,15 +575,29 @@ def sheet_shape(twb_xml: str | ET.Element, sheet: str) -> SheetShape:
     )
 
 
-def measure_values_refs(ws: ET.Element) -> list[str]:
-    """The field references the sheet's Measure Names filter lists: the values
-    a Measure Values card shows, which no shelf or mark names."""
+def is_measure_names(filter_el: ET.Element) -> bool:
+    """Whether a filter is the sheet's Measure Names filter."""
+    return (filter_el.get("column") or "").endswith("].[:Measure Names]")
+
+
+def shown_measures(filter_el: ET.Element) -> list[str]:
+    """The members a Measure Names filter shows, quoted like refs; none for an
+    `except` filter, which names the measures it hides instead."""
+    top = filter_el.find("groupfilter")
+    if top is not None and top.get("function") == "except":
+        return []
     return [
         gf.get("member") or ""
-        for f in ws.iter("filter")
-        if (f.get("column") or "").endswith("[:Measure Names]")
-        for gf in f.iter("groupfilter")
+        for gf in filter_el.iter("groupfilter")
         if gf.get("member")
+    ]
+
+
+def measure_values_refs(ws: ET.Element) -> list[str]:
+    """The field references the sheet's Measure Names filter shows: the values
+    a Measure Values card shows, which no shelf or mark names."""
+    return [
+        m for f in ws.iter("filter") if is_measure_names(f) for m in shown_measures(f)
     ]
 
 

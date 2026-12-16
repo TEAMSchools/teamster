@@ -618,6 +618,21 @@ def test_a_measure_shown_through_measure_values_is_the_sheet_s_measure():
     assert read_sheet.text_measure(facts, None) is None
 
 
+def test_text_values_reads_measure_values_and_an_except_filter_hides_them():
+    shown = MEASURE_VALUES_TWB.replace("[avg:pct:qk]", "[attr:label:nk]").replace(
+        "</datasource-dependencies>",
+        "<column caption='Label' datatype='string' name='[label]' role='dimension' />"
+        "</datasource-dependencies>",
+    )
+    assert find_field.text_values(shown, "S") == {"status", "label"}
+    # An `except` filter names the measures it hides, not the ones it shows.
+    hidden = shown.replace(
+        "<groupfilter function='union'", "<groupfilter function='except'"
+    )
+    assert find_field.text_values(hidden, "S") == {"status"}
+    assert set(read_sheet.read_sheet(hidden, "S").values) == {"Status"}
+
+
 def test_the_measure_names_filter_picks_measures_and_narrows_no_rows():
     facts = read_sheet.read_sheet(MEASURE_VALUES_TWB, "S")
 
