@@ -12,11 +12,6 @@ with
 
             es.school_abbreviation as school,
         from {{ ref("int_students__enrollment_stints") }} as es
-        inner join
-            {{ ref("int_students__students") }} as ss
-            on es.student_number = ss.student_number
-            and es._dbt_source_project = ss._dbt_source_project
-            and ss.enroll_status in (0, 2, 3)
         where es.is_self_contained is not true and not es.is_out_of_district
     ),
 

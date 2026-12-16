@@ -4,9 +4,8 @@ models:
       Every progress monitoring measure a student was expected to sit under each
       PM method, whether or not they sat it. One row per student, academic year,
       PM season, round, expected measure standard and method (model_type).
-      Students in scope are enrolled students (enroll_status 0, 2 or 3) who are
-      not self-contained and not out of district, in a stint that overlaps the
-      round's window.
+      Students in scope are enrolled students who are not self-contained and not
+      out of district, in a stint that overlaps the round's window.
 
       Each method decides who and what is expected. Internal rows come from the
       PM expectations sheet by region and grade, need a goal row on the frozen
@@ -614,14 +613,6 @@ unit_tests:
             is_out_of_district: false
           - { <<: *enrollment, student_number: 1002 }
           - { <<: *enrollment, student_number: 1003 }
-      - input: ref("int_students__students")
-        rows:
-          - &student
-            student_number: 1001
-            _dbt_source_project: kippnewark
-            enroll_status: 0
-          - { <<: *student, student_number: 1002 }
-          - { <<: *student, student_number: 1003 }
       - input: ref("int_assessments__dibels_benchmark_student_summary")
         rows:
           - &summary
@@ -781,9 +772,6 @@ unit_tests:
       - input: ref("int_students__enrollment_stints")
         rows:
           - *enrollment
-      - input: ref("int_students__students")
-        rows:
-          - *student
       - input: ref("int_assessments__dibels_benchmark_student_summary")
         rows:
           - *summary
@@ -838,9 +826,6 @@ unit_tests:
       - input: ref("int_students__enrollment_stints")
         rows:
           - { <<: *enrollment, student_number: 1003 }
-      - input: ref("int_students__students")
-        rows:
-          - { <<: *student, student_number: 1003 }
       - input: ref("int_assessments__dibels_benchmark_student_summary")
         rows:
           - { <<: *summary, student_number: 1003 }
@@ -981,9 +966,6 @@ unit_tests:
       - input: ref("int_students__enrollment_stints")
         rows:
           - { <<: *enrollment, student_number: 1003 }
-      - input: ref("int_students__students")
-        rows:
-          - { <<: *student, student_number: 1003 }
       - input: ref("int_assessments__dibels_benchmark_student_summary")
         rows:
           - { <<: *summary, academic_year: 1999 }

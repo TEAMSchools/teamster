@@ -931,9 +931,8 @@ When the roster or the intermediate and the dashboard disagree for a handful of
 students, treat it as refresh timing until shown otherwise, and check that
 before reading any logic. Compare each student's stints (`entrydate`,
 `exitdate`, `region`, `grade_level`) between the spine's ELA rows and
-`int_students__enrollment_stints`, and `enroll_status` against
-`int_students__students`, and compare the 4 eligibility columns between the
-spine and `int_assessments__dibels_benchmark_student_summary`. A student who
+`int_students__enrollment_stints`, and compare the 4 eligibility columns between
+the spine and `int_assessments__dibels_benchmark_student_summary`. A student who
 differs on neither is not a timing case.
 
 One cause looks like timing and is not. The roster keeps one row per round with

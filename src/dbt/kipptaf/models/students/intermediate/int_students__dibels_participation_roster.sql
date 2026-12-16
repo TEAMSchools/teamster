@@ -76,18 +76,11 @@ with
             se.entrydate,
             se.last_enrolled_date,
 
-            ss.enroll_status,
-
             coalesce(b.boy_probe_eligible, 'No Test') as boy_probe_eligible,
             coalesce(b.moy_probe_eligible, 'No Test') as moy_probe_eligible,
             coalesce(b.boy_composite, 'No Test') as dibels_boy_composite,
             coalesce(b.moy_composite, 'No Test') as dibels_moy_composite,
         from {{ ref("int_students__enrollment_stints") }} as se
-        inner join
-            {{ ref("int_students__students") }} as ss
-            on se.student_number = ss.student_number
-            and se._dbt_source_project = ss._dbt_source_project
-            and ss.enroll_status in (0, 2, 3)
         left join
             {{ ref("int_assessments__dibels_benchmark_student_summary") }} as b
             on se.student_number = b.student_number
@@ -124,7 +117,6 @@ with
             s.academic_year,
             s.region,
             s.student_number,
-            s.enroll_status,
             s.grade_level,
             s.entrydate,
             s.last_enrolled_date,
@@ -234,7 +226,6 @@ with
             e.expected_row_count,
 
             s.student_number,
-            s.enroll_status,
             s.grade_level,
 
             coalesce(a.actual_row_count, c.actual_row_count, 0) as actual_row_count,
@@ -312,7 +303,6 @@ select
     region,
     student_number,
     grade_level,
-    enroll_status,
     assessment_type,
     model_type,
     admin_season,
