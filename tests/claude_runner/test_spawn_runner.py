@@ -197,6 +197,15 @@ def test_rbac_or_admission_refusal_is_permanent(sandbox, which, mode):
     assert "spawn-runner: refused by RBAC or admission policy" in result.stderr
 
 
+@pytest.mark.parametrize("order_file", ["", None, "/nonexistent"])
+def test_missing_work_order_is_retryable_and_calls_nothing(sandbox, order_file):
+    # checked before the Job exists, so no pod waits on a Secret that never comes
+    result, calls = run(sandbox, CLAUDE_RUNNER_WORK_ORDER_FILE=order_file)
+    assert result.returncode == 1
+    assert "spawn-runner: no work order, retryable" in result.stderr
+    assert calls == []
+
+
 def test_missing_template_is_retryable(sandbox):
     assert run(sandbox, JOB_TEMPLATE="/nonexistent")[0].returncode == 1
 

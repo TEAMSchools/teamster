@@ -62,10 +62,6 @@ spec:
               value: claude_runner
             - name: GOOGLE_CLOUD_PROJECT
               value: teamster-332318
-            - name: DBT_PROFILES_DIR
-              value: /workspaces/teamster/.dbt
-            - name: UV_PROJECT_ENVIRONMENT
-              value: /opt/teamster-venv
             - name: DISABLE_TELEMETRY
               value: "1"
             - name: DISABLE_ERROR_REPORTING

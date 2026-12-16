@@ -26,6 +26,12 @@ template="${JOB_TEMPLATE:-/etc/claude/job-template.yaml}"
 	exit 1
 }
 
+# before the Job exists, so no pod waits on a Secret that never comes
+[[ -r ${CLAUDE_RUNNER_WORK_ORDER_FILE:-} ]] || {
+	echo "spawn-runner: no work order, retryable" >&2
+	exit 1
+}
+
 # same name for Job and Secret, so a redelivered order finds the same objects
 digest="$(printf '%s' "${CLAUDE_RUNNER_ORDER_ID}" | sha256sum)"
 name="claude-runner-${digest:0:16}"

@@ -14,7 +14,10 @@ spec:
       - apiGroups: [batch]
         apiVersions: [v1]
         resources: [jobs]
-        operations: [CREATE, UPDATE]
+        # CREATE only: a Job's pod template is immutable after creation, and
+        # checking UPDATE would block finalizer removal on Jobs built from an
+        # older image once the image literal changes.
+        operations: [CREATE]
   variables:
     - name: spec
       expression: object.spec.template.spec

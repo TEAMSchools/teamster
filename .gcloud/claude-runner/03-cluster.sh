@@ -28,10 +28,15 @@ gcloud container clusters update "${cluster}" \
 	--enable-fqdn-network-policy
 
 # Goes into REPLACE_ME_CONTROL_PLANE_IP (as /32) in the orchestrator egress.
-gcloud container clusters describe "${cluster}" \
+endpoint="$(gcloud container clusters describe "${cluster}" \
 	--project="${pilot_project}" \
 	--region="${region}" \
-	--format='value(privateClusterConfig.privateEndpoint)'
+	--format='value(privateClusterConfig.privateEndpoint)')"
+[[ -n ${endpoint} ]] || {
+	echo "no private endpoint IP; read the control-plane address from the cluster page" >&2
+	exit 1
+}
+echo "${endpoint}"
 
 echo "Nodes restart over the next hours while the FQDN policy rolls out;"
 echo "wait for them to settle before applying manifests."

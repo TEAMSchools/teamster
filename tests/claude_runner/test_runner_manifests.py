@@ -347,8 +347,9 @@ def test_runner_settings_point_at_proxies(all_docs):
     assert pod_vars["PS_DB_HOST"] == "ps-tunnel.claude-proxies.svc"
     assert pod_vars["PS_DB_PORT"] == "1521"
     assert pod_vars["GITHUB_USER"] == "claude_runner"
-    assert pod_vars["UV_PROJECT_ENVIRONMENT"] == "/opt/teamster-venv"
-    assert pod_vars["DBT_PROFILES_DIR"] == "/workspaces/teamster/.dbt"
+    # the image sets these; a second copy in the template could drift
+    assert "UV_PROJECT_ENVIRONMENT" not in pod_vars
+    assert "DBT_PROFILES_DIR" not in pod_vars
 
 
 def test_placeholders_are_known():

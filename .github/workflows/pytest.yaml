@@ -22,6 +22,8 @@ on:
       - .k8s/claude-runner/**
       - .gcloud/claude-runner/**
       - tests/claude_runner/**
+      - src/teamster/libraries/deanslist/**
+      - src/teamster/libraries/overgrad/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

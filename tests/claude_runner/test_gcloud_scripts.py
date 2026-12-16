@@ -36,6 +36,13 @@ def test_cluster_nodes_are_private():
     assert "--enable-private-nodes" in create[0]
 
 
+def test_empty_control_plane_ip_fails_loudly():
+    text = "\n".join(_commands("03-cluster.sh"))
+    assert re.search(r"endpoint=\"\$\(gcloud container clusters describe ", text)
+    guard = text.index("[[ -n ${endpoint} ]] || {")
+    assert guard < text.index('echo "${endpoint}"')
+
+
 def test_fqdn_policy_is_enabled_after_create():
     text = "\n".join(_commands("03-cluster.sh"))
     assert text.index("create-auto") < text.index("--enable-fqdn-network-policy")

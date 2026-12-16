@@ -348,7 +348,7 @@ def check_policy(docs):
                 "apiGroups": ["batch"],
                 "apiVersions": ["v1"],
                 "resources": ["jobs"],
-                "operations": ["CREATE", "UPDATE"],
+                "operations": ["CREATE"],
             }
         ]
     }
@@ -407,15 +407,15 @@ def _ignore(docs):
     policy(docs)["spec"]["failurePolicy"] = "Ignore"
 
 
-def _create_only(docs):
+def _update_only(docs):
     policy(docs)["spec"]["matchConstraints"]["resourceRules"][0]["operations"] = [
-        "CREATE"
+        "UPDATE"
     ]
 
 
 @pytest.mark.parametrize(
     "mutate",
-    [_drop_validation, _audit, _warn, _wide_binding, _ignore, _create_only],
+    [_drop_validation, _audit, _warn, _wide_binding, _ignore, _update_only],
 )
 def test_loosened_policy_rejected(all_docs, mutate):
     docs = copy.deepcopy(all_docs)
