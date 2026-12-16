@@ -1,0 +1,7 @@
+# trunk-ignore-all(hadolint/DL1000): a dockerignore file, not a Dockerfile
+# Allowlist: the repo root is the build context and can hold local credential
+# files, so nothing is sent unless a Dockerfile COPY needs it.
+*
+
+!.k8s/claude-runner/orchestrator/spawn-runner
+!.k8s/claude-runner/runner/job-template.yaml
