@@ -39,15 +39,15 @@ grant() {
 # dbt custom schemas (+schema) write to zz_claude_runner_<project>_<custom>
 # datasets, and jobUser cannot create datasets. So list every schema dbt would
 # write to: parse each project as the runner would (GITHUB_USER=claude_runner)
-# and read the resolved schema of its models, seeds, and snapshots. Re-running
+# and read the resolved schema of its models, seeds, snapshots, and sources. Re-running
 # this script picks up new custom schemas. dbt parse does not connect to the
 # warehouse; its own target path keeps the codespace's manifests untouched.
 dev_datasets=$(
 	for p in ${dbt_projects}; do
 		GITHUB_USER=claude_runner DBT_PROFILES_DIR="${repo_root}/.dbt" \
 			uv run dbt parse --target dev --project-dir "src/dbt/${p}" \
-			--target-path target/claude-runner >&2
-		jq -r '.nodes[] | select(.resource_type | IN("model", "seed", "snapshot")) | .schema' \
+			--target-path target/claude-runner >&2 || exit 1
+		jq -r '[(.nodes[] | select(.resource_type | IN("model", "seed", "snapshot"))), .sources[]] | .[] | .schema' \
 			"src/dbt/${p}/target/claude-runner/manifest.json"
 	done | grep '^zz_claude_runner_' | sort -u
 )

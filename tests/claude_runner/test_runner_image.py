@@ -110,3 +110,28 @@ def test_rewrites_baked_package_links_to_absolute_before_moving():
     deps = next(line for line in instructions() if "dbt deps" in line)
     assert "readlink -f" in deps
     assert deps.index("readlink -f") < deps.index(" mv ")
+
+
+def test_bakes_a_full_clone_for_repository_folder():
+    lines = instructions()
+    clone = [line for line in lines if "git clone" in line]
+    assert len(clone) == 1
+    assert "https://github.com/TEAMSchools/teamster.git" in clone[0]
+    assert "/workspaces/teamster" in clone[0]
+    assert "--depth" not in clone[0]
+    assert "chown -R vscode:vscode /workspaces/teamster" in clone[0]
+    # the clone is the final state of that path: nothing deletes it afterwards
+    assert not any("rm -rf /workspaces/teamster" in line for line in lines)
+    # the deps work happens in a scratch copy that is deleted
+    assert any("rm -rf /tmp/teamster-build" in line for line in lines)
+
+
+def test_claude_binary_is_checksum_verified():
+    match = re.search(r"^ARG CLAUDE_CODE_SHA256=([0-9a-f]{64})$", DOCKERFILE, re.M)
+    assert match
+    orchestrator = (RUNNER_DIR.parent / "orchestrator/Dockerfile").read_text()
+    assert match.group(1) in orchestrator  # same version, same artifact
+    assert any(
+        "${CLAUDE_CODE_SHA256}" in line and "sha256sum -c" in line
+        for line in instructions()
+    )

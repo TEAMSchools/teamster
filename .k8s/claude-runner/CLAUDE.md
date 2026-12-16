@@ -27,9 +27,10 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
 - `claude-orchestrator`: the orchestrator and the environment key. Nothing
   reaches it: its NetworkPolicy has no ingress rule.
 - `claude-runner`: one runner Job per session. The pod mounts no service account
-  token and has no RBAC, so a session reads only what is mounted into its own
-  pod: PowerSchool's Oracle login and its own work order. The environment key
-  stays in `claude-orchestrator`, which a session cannot reach.
+  token and has no RBAC, so a session reads only its own work order (mounted)
+  and PowerSchool's Oracle login (environment variables from a synced Secret).
+  The environment key stays in `claude-orchestrator`, which a session cannot
+  reach.
 - `claude-proxies`: every proxy and the 1Password operator's synced Secrets. The
   runner reaches only each proxy's port, never this namespace's API objects.
 
@@ -49,6 +50,9 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   `runtimeClassName`, token automount, arch, security context, host namespaces,
   or volume types differ from the template. Its image and service account
   literals must match `job-template.yaml`.
+- The runner image ships a full clone of the repo at `/workspaces/teamster`:
+  `--repository-folder` needs an existing clone owned by the runner user with an
+  `origin` remote.
 - Both images are linux-amd64 only, so both pods select
   `kubernetes.io/arch: amd64`.
 - `--push-outcome-on-release` is off: it needs direct `github.com` egress, and
@@ -63,10 +67,13 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   _Third-party behavior_). The DNS egress rule assumes kube-dns; if the cluster
   uses Cloud DNS, change that rule before applying.
 - Proxy pods run non-root with all capabilities dropped and a read-only root
-  filesystem. Only `directory-proxy` and the orchestrator mount a service
-  account token.
-- Third-party images are pinned by digest. Images built from this folder use
-  `REPLACE_ME_REGISTRY/...:REPLACE_ME_TAG`.
+  filesystem. Only `directory-proxy` mounts a service account token among the
+  proxies.
+- The orchestrator mounts a service account token, since `spawn-runner` calls
+  the API server.
+- Third-party images are pinned by digest. Proxy images built from this folder
+  use `REPLACE_ME_REGISTRY/...:REPLACE_ME_TAG`; the runner and orchestrator use
+  `REPLACE_ME_RUNNER_IMAGE` and `REPLACE_ME_ORCHESTRATOR_IMAGE`.
 - `REPLACE_ME_<NAME>` values are filled in by the user at apply time. The test
   lists the allowed names. A new placeholder needs a test entry.
 - The HTTP proxies (`http-proxy/`) are GET-only: every other method returns 405

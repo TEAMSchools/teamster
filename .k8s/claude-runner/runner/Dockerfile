@@ -1,7 +1,7 @@
 # Runner image for `claude self-hosted-runner` (pilot). Build context is the repo
 # root: docker build -f .k8s/claude-runner/runner/Dockerfile .
-# The checkout and .dbt/profiles.yml are not baked in: the runner clones the repo
-# into /workspaces/teamster at session time.
+# /workspaces/teamster is a full clone of the repo (see below); a session checks
+# out its branch there.
 
 # https://docs.astral.sh/uv/guides/integration/docker/
 # named stage so Dependabot's docker ecosystem can bump the pin
@@ -13,6 +13,9 @@ FROM mcr.microsoft.com/devcontainers/python:3.14@sha256:80dc8003934b4b734ae187a9
 # https://code.claude.com/docs/en/self-hosted-environments-deploy.md
 # The runner needs v2.1.328 or later.
 ARG CLAUDE_CODE_VERSION=2.1.345
+# linux-x64's entry in
+# https://downloads.claude.ai/claude-code-releases/<version>/manifest.json
+ARG CLAUDE_CODE_SHA256=ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6
 
 ENV DBT_ENGINE_SEND_ANONYMOUS_USAGE_STATS=false \
     DBT_PROFILES_DIR=/workspaces/teamster/.dbt \
@@ -31,8 +34,10 @@ RUN rm -f /etc/sudoers.d/* \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
+# trunk-ignore(hadolint/DL4006): the pipe ends in sha256sum, whose status is the check
 RUN curl -fsSL "https://downloads.claude.ai/claude-code-releases/${CLAUDE_CODE_VERSION}/linux-x64/claude" \
       -o /usr/local/bin/claude \
+    && echo "${CLAUDE_CODE_SHA256}  /usr/local/bin/claude" | sha256sum -c - \
     && chmod 0755 /usr/local/bin/claude
 
 # the Anthropic git proxy replaces ~/.gitconfig, so identity lives in system config
@@ -65,23 +70,30 @@ RUN bash scripts/install-claude-managed-settings.sh
 WORKDIR /
 RUN rm -rf /tmp/managed
 
-# dbt packages: deps run in a copy at the real checkout path so local-package
-# symlinks resolve there, then are made absolute (dbt writes them relative). Each project's packages move to a root-owned,
-# read-only /opt/dbt-packages/<project>; the wrapper links them into the session
-# checkout. Needs github.com and hub.getdbt.com at build time only.
-COPY src/dbt /workspaces/teamster/src/dbt
+# dbt packages: deps run in a scratch copy of the build's own source, then local
+# package links are made absolute at the real checkout path (dbt writes them
+# relative). Each project's packages move to a root-owned, read-only
+# /opt/dbt-packages/<project>; the wrapper links them into the session checkout.
+# Needs github.com and hub.getdbt.com at build time only.
+COPY src/dbt /tmp/teamster-build/src/dbt
 # trunk-ignore(hadolint/DL3003): dbt deps must run inside each project folder
 RUN set -eux; \
     mkdir /opt/dbt-packages; \
-    for dir in /workspaces/teamster/src/dbt/*/; do \
+    for dir in /tmp/teamster-build/src/dbt/*/; do \
       [ -f "${dir}packages.yml" ] || continue; \
       (cd "${dir}" && dbt deps); \
       find "${dir}dbt_packages" -maxdepth 1 -type l \
-        -exec sh -c 'ln -sfn "$(readlink -f "$1")" "$1"' _ {} \; ; \
+        -exec sh -c 'ln -sfn "$(readlink -f "$1" | sed "s#^/tmp/teamster-build#/workspaces/teamster#")" "$1"' _ {} \; ; \
       mv "${dir}dbt_packages" "/opt/dbt-packages/$(basename "${dir}")"; \
     done; \
     chmod -R a-w /opt/dbt-packages; \
-    rm -rf /workspaces/teamster
+    rm -rf /tmp/teamster-build
+
+# The runner's --repository-folder needs an existing clone, owned by the runner
+# user, with an origin remote (self-hosted deploy docs, "Reuse a pre-warmed
+# checkout"). Full history, so a session can check out any branch.
+RUN git clone https://github.com/TEAMSchools/teamster.git /workspaces/teamster \
+    && chown -R vscode:vscode /workspaces/teamster
 
 COPY --chmod=0755 .k8s/claude-runner/runner/session-wrapper.sh /usr/local/bin/claude-session-wrapper
 

@@ -78,6 +78,10 @@ echo "Digest-pinned references:"
 for name in runner orchestrator http-proxy ldap-proxy ps-tunnel; do
 	digest=$(gcloud artifacts docker images describe "${registry}/${name}:${tag}" \
 		--project="${pilot_project}" --format='value(image_summary.digest)')
+	[[ -n ${digest} ]] || {
+		echo "05-images.sh: no digest for ${name}" >&2
+		exit 1
+	}
 	echo "${registry}/${name}@${digest}"
 done
 echo "Paste runner into REPLACE_ME_RUNNER_IMAGE (job template and admission"

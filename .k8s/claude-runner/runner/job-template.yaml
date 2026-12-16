@@ -113,6 +113,12 @@ spec:
                 secretKeyRef:
                   name: claude-runner-powerschool-oracle
                   key: database
+          # first guesses: size in Part B from a real session
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+              ephemeral-storage: 20Gi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

@@ -78,6 +78,17 @@ def test_dev_datasets_come_from_the_dbt_manifest():
     assert "GITHUB_USER=claude_runner" in text
     assert "dbt parse" in text and "manifest.json" in text
     assert "zz_claude_runner_" in text and ".schema" in text
+    # a failed parse must stop the script, not leave a stale or missing manifest
+    parse = next(c for c in _commands("04-identity.sh") if "dbt parse" in c)
+    assert ">&2 || exit 1" in parse
+    # external sources resolve to dev datasets too
+    assert ".sources[]" in text
+
+
+def test_images_script_refuses_an_empty_digest():
+    text = _text("05-images.sh")
+    assert "[[ -n ${digest} ]]" in text
+    assert text.index("[[ -n ${digest} ]]") < text.index('echo "${registry}/${name}@')
 
 
 def test_creates_are_guarded_so_reruns_work():

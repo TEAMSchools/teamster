@@ -47,6 +47,12 @@ if mode == "ok":
 elif mode == "exists":
     print("Error from server (AlreadyExists): {WORK_ORDER} already exists", file=sys.stderr)
     sys.exit(1)
+elif mode == "forbidden":
+    print("Error from server (Forbidden): {WORK_ORDER} {EMAIL}", file=sys.stderr)
+    sys.exit(1)
+elif mode == "denied":
+    print("admission webhook denied the request: {WORK_ORDER}", file=sys.stderr)
+    sys.exit(1)
 else:
     print("Error from server: boom {WORK_ORDER} {EMAIL}", file=sys.stderr)
     sys.exit(1)
@@ -175,6 +181,22 @@ def test_api_failure_is_retryable(sandbox):
     assert run(sandbox, job_get="fail")[0].returncode == 1
 
 
+@pytest.mark.parametrize("order_id", ["", None])
+def test_empty_order_id_is_retryable_and_calls_nothing(sandbox, order_id):
+    result, calls = run(sandbox, CLAUDE_RUNNER_ORDER_ID=order_id)
+    assert result.returncode == 1
+    assert "spawn-runner: no order id, retryable" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.parametrize("mode", ["forbidden", "denied"])
+@pytest.mark.parametrize("which", ["job_create", "secret_create"])
+def test_rbac_or_admission_refusal_is_permanent(sandbox, which, mode):
+    result, _ = run(sandbox, **{which: mode})
+    assert result.returncode == 2
+    assert "spawn-runner: refused by RBAC or admission policy" in result.stderr
+
+
 def test_missing_template_is_retryable(sandbox):
     assert run(sandbox, JOB_TEMPLATE="/nonexistent")[0].returncode == 1
 
@@ -190,6 +212,9 @@ def test_never_prints_secrets(sandbox):
         {"job_create": "fail"},
         {"secret_create": "fail"},
         {"job_get": "fail"},
+        {"job_create": "forbidden"},
+        {"secret_create": "denied"},
+        {"CLAUDE_RUNNER_ORDER_ID": ""},
     ]
     for scenario in scenarios:
         result, _ = run(sandbox, **scenario)

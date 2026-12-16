@@ -19,6 +19,9 @@ on:
       - pyproject.toml
       - uv.lock
       - .github/workflows/pytest.yaml
+      - .k8s/claude-runner/**
+      - .gcloud/claude-runner/**
+      - tests/claude_runner/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -80,6 +83,26 @@ jobs:
       # Offline: fake tables and DuckDB, no warehouse or credentials.
       - name: Run the Cube validator tests
         run: uv run --with duckdb pytest tests/scripts/cube_validation -q
+
+  claude-runner:
+    name: claude-runner
+    # Same dependabot reasoning as `launch` above.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # For repo checkout. Nothing here writes.
+
+    steps:
+      # https://github.com/actions/checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # https://github.com/astral-sh/setup-uv
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Offline: manifest and script text only. cel-python runs the admission
+      # policy's expressions against bad Jobs.
+      - name: Run the claude-runner invariant tests
+        run: uv run --with cel-python pytest tests/claude_runner -q
 
   dbt-overrides:
     name: dbt-overrides

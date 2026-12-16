@@ -21,6 +21,11 @@ template="${JOB_TEMPLATE:-/etc/claude/job-template.yaml}"
 [[ ${CLAUDE_RUNNER_ACCOUNT_ID} == "${ALLOWED_ACCOUNT_ID}" ]] || permanent "spawn-runner: refused: account not allowed"
 [[ -n ${CLAUDE_RUNNER_SESSION_ID:-} ]] || permanent "spawn-runner: refused: pre-warm request"
 
+[[ -n ${CLAUDE_RUNNER_ORDER_ID:-} ]] || {
+	echo "spawn-runner: no order id, retryable" >&2
+	exit 1
+}
+
 # same name for Job and Secret, so a redelivered order finds the same objects
 digest="$(printf '%s' "${CLAUDE_RUNNER_ORDER_ID}" | sha256sum)"
 name="claude-runner-${digest:0:16}"
@@ -30,6 +35,9 @@ job="$(sed "s/__NAME__/${name}/g" "${template}")"
 if ! out="$(printf '%s\n' "${job}" | kubectl create -n "${namespace}" -f - 2>&1)"; then
 	case "${out}" in
 	*AlreadyExists* | *"already exists"*) ;;
+	*Forbidden* | *"denied request"* | *"denied the request"*)
+		permanent "spawn-runner: refused by RBAC or admission policy"
+		;;
 	*)
 		echo "spawn-runner: kubectl failed creating job ${name}, retryable" >&2
 		exit 1
@@ -63,6 +71,9 @@ data:
 if ! out="$(printf '%s\n' "${secret}" | kubectl create -n "${namespace}" -f - 2>&1)"; then
 	case "${out}" in
 	*AlreadyExists* | *"already exists"*) ;;
+	*Forbidden* | *"denied request"* | *"denied the request"*)
+		permanent "spawn-runner: refused by RBAC or admission policy"
+		;;
 	*)
 		echo "spawn-runner: kubectl failed creating secret for ${name}, retryable" >&2
 		exit 1
