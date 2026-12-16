@@ -94,6 +94,8 @@ left join
     on sr.survey_title = orr.term_name
     and sr.term_code = orr.term_code
     and sr.academic_year = orr.academic_year
+    -- intent to return answers stay visible mid-round so managers can follow up
+    and orr.term_code not in ('ITR', 'LITR')
 where
     orr.term_code is null
     -- the surveys the Survey Dashboard reports on
