@@ -283,6 +283,7 @@
   audiences: [leaders, region, teachers]
   system: tableau
   group: academics
+  guide: https://teamschools.zendesk.com/hc/en-us/articles/45862367765911--User-Guide-KIPP-Miami-FAST-Analysis-Dashboard
   status: verified
 
 - id: leader_pm_dashboard
