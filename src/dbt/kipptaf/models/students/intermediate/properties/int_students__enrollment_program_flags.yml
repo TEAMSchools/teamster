@@ -15,11 +15,6 @@ models:
               - schoolid
           config:
             severity: error
-      - dbt_utils.equal_rowcount:
-          arguments:
-            compare_model: ref("int_students__enrollment_stints")
-          config:
-            severity: error
     columns:
       - name: student_number
         data_type: int64

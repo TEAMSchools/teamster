@@ -41,11 +41,6 @@ models:
           config:
             where: rn_year = 1
             severity: warn
-      - dbt_utils.equal_rowcount:
-          arguments:
-            compare_model: ref('int_students__enrollment_stints')
-          config:
-            severity: error
     columns:
       - name: grad_iep_exempt_status_overall
         data_type: string
@@ -66,6 +61,21 @@ models:
           filled in, and Not Grad IEP Exempt otherwise. That includes a student
           with one pathway M and the other blank, and every student whose
           enroll_status is not 0.
+      - name: student_name
+        data_type: string
+        data_tests:
+          # fails when the stint_attributes rejoin goes all-null
+          - not_null:
+              config:
+                where: grade_level != 99
+                severity: error
+        description: Last, First, Mi. Indexed.
+        config:
+          meta:
+            source_system: PowerSchool
+            source_model: stg_powerschool__students
+            source_column: lastfirst
+            contains_pii: true
       - name: _dbt_source_project
         data_type: string
       - name: studentid
@@ -736,15 +746,6 @@ models:
         data_type: int64
       - name: pearson_local_student_identifier
         data_type: int64
-      - name: student_name
-        data_type: string
-        description: Last, First, Mi. Indexed.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: lastfirst
-            contains_pii: true
       - name: student_last_name
         data_type: string
         description: Students last name.

@@ -153,8 +153,6 @@ with
             ),
 
             /* regional differences */
-            -- fleid comes from int_students__students (florida_education_identifier);
-            -- the PowerSchool u_studentsuserfields copy is retired.
             suf.newark_enrollment_number,
             suf.infosnap_id,
             suf.infosnap_opt_in,
@@ -205,30 +203,15 @@ with
 
             ill.student_id as illuminate_student_id,
 
-            -- gifted_and_talented only ever existed on the Miami relation of
-            -- stg_powerschool__u_studentsuserfields, dropped from that union; suf
-            -- never contributed a real value here. ar.gifted_and_talented (from
-            -- int_focus__students, via focus_conformed) covers Miami instead.
+            -- ar.gifted_and_talented (stint_attributes) is the Miami source
             coalesce(
                 njs.gifted_and_talented, ar.gifted_and_talented, 'N'
             ) as gifted_and_talented,
 
-            -- NJ reads PID_504_TF: the past-enrollment copy (njr, joined on
-            -- reenrollments_dcid) when one exists, else the student record (njs). Focus
-            -- never populates those dcids, so Miami reads int_focus__students.is_504;
-            -- null there means unset, not the fabricated negative false would imply.
-            if(
-                ar.region = 'Miami',
-                ar.is_504,
-                coalesce(njr.pid_504_tf, njs.is_504, false)
-            ) as is_504,
-
-            if(
-                current_date('{{ var("local_timezone") }}')
-                between tut.enter_date and tut.exit_date,
-                true,
-                false
-            ) as is_tutoring,
+            fl.is_504,
+            fl.is_tutoring,
+            fl.is_graduation_iep_exempt_ela,
+            fl.is_graduation_iep_exempt_math,
 
             if(sip.students_student_number is not null, true, false) as is_sipps,
 
@@ -281,9 +264,9 @@ with
             ) as homeless_code,
 
             -- njs (stg_powerschool__s_nj_stu_x) only ever matches NJ, via
-            -- students_dcid; ar.homeless_primary_nighttime_residence_code (from
-            -- int_focus__students, via focus_conformed) is the Miami equivalent and is
-            -- only ever populated there. The two never overlap, so coalescing is safe.
+            -- students_dcid; ar.homeless_primary_nighttime_residence_code
+            -- (stint_attributes) is the Miami equivalent and is only ever populated
+            -- there. The two never overlap, so coalescing is safe.
             if(
                 ar.academic_year = {{ var("current_academic_year") }},
                 coalesce(
@@ -292,20 +275,6 @@ with
                 ),
                 njr.homelessprimarynighttimeres
             ) as homeless_primary_nighttime_residence_code,
-
-            -- the student-level table is overwritten in place and has no re-enrollment
-            -- copy, so only the current year's value is known
-            if(
-                ar.academic_year = {{ var("current_academic_year") }},
-                njs.is_graduation_iep_exempt_ela,
-                null
-            ) as is_graduation_iep_exempt_ela,
-
-            if(
-                ar.academic_year = {{ var("current_academic_year") }},
-                njs.is_graduation_iep_exempt_math,
-                null
-            ) as is_graduation_iep_exempt_math,
 
             coalesce(
                 if(ar.region = 'Miami', ar.spedlep, sped.spedlep), 'No IEP'
@@ -436,12 +405,13 @@ with
             {{ ref("stg_illuminate__public__students") }} as ill
             on ar.student_number = ill.local_student_id
         left join
-            {{ ref("int_students__program_enrollments") }} as tut
-            on ar.studentid = tut.studentid
-            and ar.academic_year = tut.academic_year
-            and ar._dbt_source_project = tut._dbt_source_project
-            and tut.specprog_name = 'Tutoring'
-            and tut.rn_student_program_year_desc = 1
+            {{ ref("int_students__enrollment_program_flags") }} as fl
+            on ar.student_number = fl.student_number
+            and ar._dbt_source_project = fl._dbt_source_project
+            and ar.academic_year = fl.academic_year
+            -- graduate placeholders have no entrydate, and schoolid can be null
+            and ar.schoolid is not distinct from fl.schoolid
+            and ar.entrydate is not distinct from fl.entrydate
         left join
             {{ ref("int_students__course_enrollments") }} as sip
             on ar.student_number = sip.students_student_number
