@@ -1818,9 +1818,8 @@ cubes:
           # follow the scores fact's rebuilds (refresh_key below), so a bucket
           # change waits for the next fact rebuild.
           - student_assessment_scores.bucket
-          # grade_goal_differentiated is nearly determined by the assessment,
-          # grade and school already here.
-          - student_assessment_scores.grade_goal_differentiated
+          # grade_goal_differentiated is left out: it adds no rows, but it pulls
+          # the expectations and goals joins into every partition build.
           - locations.region_key
           - locations.abbreviation
           # location_name is determined by abbreviation above.
