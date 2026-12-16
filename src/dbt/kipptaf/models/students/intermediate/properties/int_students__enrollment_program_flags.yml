@@ -1,0 +1,64 @@
+models:
+  - name: int_students__enrollment_program_flags
+    description: >-
+      One row per enrollment stint, carrying the stint's 504 and tutoring
+      program flags. Both flags repeat on every stint the student holds in the
+      year.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - _dbt_source_project
+              - academic_year
+              - entrydate
+              - schoolid
+          config:
+            severity: error
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref("int_students__enrollment_stints")
+          config:
+            severity: error
+    columns:
+      - name: student_number
+        data_type: int64
+        description: >-
+          Canonical network student number. For Miami, the 8400-prefixed Focus
+          student id.
+        config:
+          meta:
+            contains_pii: true
+      - name: _dbt_source_project
+        data_type: string
+        description: District code location derived from _dbt_source_relation.
+      - name: academic_year
+        data_type: int64
+        description: Start year of the academic year the stint falls in.
+      - name: entrydate
+        data_type: date
+        description: >-
+          Date the stint began. Null on New Jersey graduate placeholder rows.
+      - name: schoolid
+        data_type: int64
+        description: School number of the stint's school.
+      - name: is_504
+        data_type: boolean
+        description: >-
+          Whether the student has a Section 504 plan. New Jersey reads the plan
+          flag from the stint's re-enrollment record when one exists, else from
+          the student record, and is false when neither sets it. Miami reads the
+          Focus student record, and a null there means the flag is unset, not a
+          negative.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_tutoring
+        data_type: boolean
+        description: >-
+          Whether today falls inside the student's latest Tutoring program
+          enrollment for the academic year. False for Miami, which has no
+          PowerSchool program enrollments.
+        config:
+          meta:
+            contains_pii: true
