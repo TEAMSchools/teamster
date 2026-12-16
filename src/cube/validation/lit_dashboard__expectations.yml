@@ -955,7 +955,7 @@ decisions:
       Cube's measure counts distinct students, so the extra rows do not change
       the rate.
     fingerprints:
-      explanation: 4d3e88489cfb41897d313e32d0316aaa5b16ed3aad4f91a1e40da601b2050296
+      explanation: c66925afe25f92215a7bfe7c902b59b195920f9615dfe7fa594598b52e7c854b
   - id: lit-23
     comparison: pct_tested__lp_school
     cause:

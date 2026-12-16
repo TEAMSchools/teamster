@@ -1,24 +1,35 @@
 -- trunk-ignore-all(sqlfluff)
 -- fmt: off
 -- cause C1 = dashboard: Cube's expectations hold several rows per student and round (bridge_assessment_expectations_enrollment_scoped is 1 row per section enrollment, administration and measure standard, the round row carrying no standard), and Cube's rows list them all; the dashboard sheet keeps 1 row, the Reading Accuracy (ORF-Accu) standard
--- saved 4d3e88489cfb41897d313e32d0316aaa5b16ed3aad4f91a1e40da601b2050296
+-- saved c66925afe25f92215a7bfe7c902b59b195920f9615dfe7fa594598b52e7c854b
 
-WITH expected AS (
+-- The bridge changed during the build, so this reads the model it is built
+-- from (int_assessments__expected_tests_union, rows with a section), keyed to
+-- the section enrollment as the bridge's student_section_enrollment_key macro does.
+WITH bridge AS (
+  SELECT
+    TO_HEX(MD5(CONCAT(
+      COALESCE(CAST(x.section_enrollment_id AS STRING), '_dbt_utils_surrogate_key_null_'), '-',
+      COALESCE(CAST(x.section_enrollment_source_project AS STRING), '_dbt_utils_surrogate_key_null_')
+    ))) AS student_section_enrollment_key,
+    x.admin_period AS administration_period
+  FROM `teamster-332318`.`kipptaf_assessments`.`int_assessments__expected_tests_union` AS x
+  WHERE x.section_enrollment_id IS NOT NULL
+    AND x.is_aimline_expected
+),
+expected AS (
   SELECT
     CAST(ds.lea_student_identifier AS STRING) AS student,
-    a.administration_period,
+    b.administration_period,
     COUNT(*) AS n_rows
-  FROM `teamster-332318`.`kipptaf_marts`.`bridge_assessment_expectations_enrollment_scoped` AS b
-  INNER JOIN `teamster-332318`.`kipptaf_marts`.`dim_assessment_administrations` AS a
-    ON a.assessment_administration_key = b.assessment_administration_key
+  FROM bridge AS b
   INNER JOIN `teamster-332318`.`kipptaf_marts`.`dim_student_section_enrollments` AS sse
     ON sse.student_section_enrollment_key = b.student_section_enrollment_key
   INNER JOIN `teamster-332318`.`kipptaf_marts`.`dim_student_enrollments` AS se
     ON se.student_enrollment_key = sse.student_enrollment_key
   INNER JOIN `teamster-332318`.`kipptaf_marts`.`dim_students` AS ds
     ON ds.student_key = se.student_key
-  WHERE b.is_progress_goal_expected
-  GROUP BY student, a.administration_period
+  GROUP BY student, b.administration_period
 )
 SELECT
   u.__row,
