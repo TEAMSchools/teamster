@@ -184,7 +184,6 @@ select
     cast(null as numeric) as powerschool_id,
     cast(null as string) as florida_student_number,
     cast(null as string) as florida_education_identifier,
-    sl.google_email,
     njs.is_graduation_iep_exempt_ela,
     njs.is_graduation_iep_exempt_math,
 
@@ -198,9 +197,6 @@ left join
     finalsite_address as fa
     on p.student_number = fa.student_number
     and p._dbt_source_project = fa._dbt_source_project
-left join
-    {{ ref("stg_people__student_logins") }} as sl
-    on p.student_number = sl.student_number
 left join
     {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
     on p.dcid = njs.studentsdcid
@@ -365,7 +361,6 @@ select
     s.powerschool_id,
     s.florida_student_number,
     s.florida_education_identifier,
-    sl.google_email,
     cast(null as bool) as is_graduation_iep_exempt_ela,
     cast(null as bool) as is_graduation_iep_exempt_math,
     cast(null as string) as street,
@@ -378,6 +373,3 @@ from {{ ref("int_focus__students") }} as s
 -- round trip -- and it made the join depend on the unprefix rule
 -- holding, which is not a property this join needs.
 left join current_stint as e on s.student_id = e.student_number
-left join
-    {{ ref("stg_people__student_logins") }} as sl
-    on s.student_number = sl.student_number

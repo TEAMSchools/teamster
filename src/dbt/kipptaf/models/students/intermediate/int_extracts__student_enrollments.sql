@@ -118,7 +118,6 @@ with
             ss.zip,
 
             ss.florida_education_identifier as fleid,
-            ss.google_email as student_email_google,
 
             -- the address state: Focus's for Miami, the student spine's elsewhere
             if(es.region = 'Miami', sa.state, ss.state) as address_state,
@@ -232,6 +231,7 @@ with
             it now pulls EdPlan like Newark and Camden. */
             sl.username as student_web_id,
             sl.default_password as student_web_password,
+            sl.google_email as student_email_google,
 
             if(
                 ar.region = 'Miami' and fte.survey_2 is not null, true, false

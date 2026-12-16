@@ -102,13 +102,6 @@ models:
         description: Home state, from the same source as street.
       - name: zip
         description: Home ZIP code, from the same source as street.
-      - name: google_email
-        description:
-          The student's username at the teamstudents.org Google Workspace
-          domain. Null for a student with no login yet.
-        config:
-          meta:
-            contains_pii: true
       - name: is_graduation_iep_exempt_ela
         description: >-
           Whether the student's IEP exempts them from New Jersey's graduation
@@ -188,8 +181,6 @@ unit_tests:
       - input: ref('int_focus__students')
         rows: []
       - input: ref('int_focus__student_enrollment_roster')
-        rows: []
-      - input: ref('stg_people__student_logins')
         rows: []
       # sql format: the union view fixes its columns when built, so a stale
       # copy of it can lack columns this model reads.
