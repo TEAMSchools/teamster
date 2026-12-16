@@ -1422,7 +1422,8 @@ cubes:
           meaningless). Average percent correct. Illuminate and Focus
           Assessments only; null for every other source. Built from additive
           primitives so pre-aggregations roll it up.
-        sql: "{_sum_percent_correct} / NULLIF({_count_percent_correct}, 0)"
+        sql:
+          "1.0 * {_sum_percent_correct} / NULLIF({_count_percent_correct}, 0)"
         type: number
         public: true
         meta:
@@ -1456,7 +1457,7 @@ cubes:
           comparable across sources, so pooling them is a silent-failure trap
           (numerically valid, semantically meaningless). Average scale score,
           built from additive primitives so pre-aggregations roll it up.
-        sql: "{_sum_scale_score} / NULLIF({_count_scale_score}, 0)"
+        sql: "1.0 * {_sum_scale_score} / NULLIF({_count_scale_score}, 0)"
         type: number
         public: true
         meta:
