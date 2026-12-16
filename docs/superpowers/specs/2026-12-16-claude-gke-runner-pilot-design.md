@@ -229,3 +229,55 @@ Blocked, each confirmed by a smoke test before anyone relies on the pilot:
 - C. Cloud NGFW Standard hostname rules in the Dagster VPC: per node, not per
   pod; a paid tier; edits firewall policy that prod depends on; unconfirmed that
   hostname rules combine with secure-tag targets.
+
+## Revision 2026-12-16: on-demand runners
+
+Charlie approved this change during plan review. It replaces the parts of
+_Secrets_ and _Runner and image_ that put the environment key in the session's
+pod.
+
+### Why
+
+Sessions run as the runner's own OS user, so a fixed runner's session can read
+the environment key. The deploy docs say so: "On a fixed fleet, treat the
+environment-secret file as readable by every session". The key can "register
+runners and pick up any session queued on the environment", so a session that
+leaks it (through a git push or a dev BigQuery table) hands over every later
+`teamster` session. The documented fix is on-demand runners, where the key
+"stays only on the orchestrator host, away from user sessions".
+
+### What changes
+
+- An orchestrator (`claude self-hosted-runner orchestrator`) runs in its own
+  namespace and holds the environment key. It runs a `spawn-runner` hook for
+  each queued session.
+- The hook creates one Kubernetes Job per session in `claude-runner`. It passes
+  the Job the session's work order, which is "single-use", "registers exactly
+  one runner and then expires", and is "bound to that session". The runner pod
+  never holds the environment key.
+- The hook refuses (exit 2) any session whose account is not Charlie's, and any
+  request with no session (pre-warming). `--lock-to-account` stays on the runner
+  as a second check.
+- The orchestrator's service account may create Jobs and Secrets in
+  `claude-runner` and nothing else. It is the pilot's only RBAC. Its egress is
+  `api.anthropic.com` and the cluster's API server. Sessions cannot reach its
+  namespace.
+- `claude-runner` holds the PowerSchool Oracle login plus one work-order Secret
+  per live Job. Both runner Secrets in the original design come from 1Password
+  items, not `kubectl create secret`: the environment key's item moves to the
+  orchestrator's namespace.
+- The runner Deployment becomes a Job template: no retries, deleted shortly
+  after it finishes. Each session gets a fresh pod.
+- No standby runner (`--min-idle 0`) at first. Each session waits for a new pod
+  and an image pull. Add a standby if the wait is too long.
+
+### Added acceptance checks
+
+- Blocked 8: From a session, the environment key is nowhere: no file, no
+  environment variable, and no route to the orchestrator's namespace.
+- Blocked 9: A used work order cannot register a second runner.
+- Blocked 10: A session from another account is refused by the hook and never
+  gets a pod.
+- Works 6: `--lock-to-account`, `--use-anthropic-git-proxy`,
+  `--repository-folder`, and `--exec-path` work on a spawned runner. The docs
+  don't say; if one fails, the builder records it and proposes a substitute.

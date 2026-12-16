@@ -5,56 +5,79 @@
 > implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for
 > tracking.
 
-**Goal:** Build the runner image, the runner's Kubernetes manifests, and the GCP
-setup scripts that let one self-hosted Claude Code runner claim `teamster`
-sessions on a locked-down GKE pod.
+**Goal:** Build the images, Kubernetes manifests, and GCP setup scripts that let
+an on-demand Claude Code orchestrator start one locked-down GKE runner pod per
+`teamster` session, without the environment key ever reaching a session.
 
-**Architecture:** One container image built from the devcontainer base, with the
-Claude Code binary, managed settings, a prebuilt Python environment, and baked
-dbt packages. One Deployment in namespace `claude-runner` runs
-`claude self-hosted-runner`, sandboxed with gVisor, behind a default-deny
-NetworkPolicy and an FQDN allowlist. It reaches sources only through the
-credential proxies in `claude-proxies` (already merged). Shell scripts under
-`.gcloud/claude-runner/` hold every cloud step for Charlie to run.
+**Architecture:** An orchestrator Deployment in namespace `claude-orchestrator`
+holds the environment key and runs a `spawn-runner` hook for each queued
+session. The hook checks the account, then creates a Job in `claude-runner` and
+a Secret holding that session's single-use work order. The Job runs
+`claude self-hosted-runner` from an image built on the devcontainer base (Claude
+binary, managed settings, prebuilt Python environment, baked dbt packages),
+sandboxed with gVisor, behind a default-deny NetworkPolicy and an FQDN
+allowlist. Sessions reach sources only through the credential proxies in
+`claude-proxies` (already merged). Shell scripts under `.gcloud/claude-runner/`
+hold every cloud step for Charlie to run.
 
 **Tech Stack:** Docker (BuildKit), Kubernetes manifests, GKE Autopilot, GKE FQDN
 network policy, Workload Identity, Cloud Build, Artifact Registry, bash,
-pytest + PyYAML for offline invariant tests.
+`kubectl` (inside the orchestrator image only), pytest + PyYAML for offline
+tests.
 
-**Spec:** `docs/superpowers/specs/2026-12-16-claude-gke-runner-pilot-design.md`
-(proxies: `2026-12-16-claude-runner-credential-proxies-design.md`, built and
-merged in #6851; their folder guide is `.k8s/claude-runner/CLAUDE.md`).
+**Spec:** `docs/superpowers/specs/2026-12-16-claude-gke-runner-pilot-design.md`,
+including its _Revision 2026-12-16: on-demand runners_ section, which overrides
+the original _Secrets_ and _Runner and image_ sections. Proxies:
+`2026-12-16-claude-runner-credential-proxies-design.md`, built and merged in
+#6851; their folder guide is `.k8s/claude-runner/CLAUDE.md`.
 
-Runner facts come from the self-hosted environments docs:
-https://code.claude.com/docs/en/self-hosted-environments-reference.md (flags),
-https://code.claude.com/docs/en/self-hosted-environments-deploy.md (image,
-network, shutdown, Kubernetes),
-https://code.claude.com/docs/en/self-hosted-environments-configuration.md
-(hooks, `--exec-path`). Read the page before relying on a flag.
+Runner facts come from the self-hosted environments docs. Read the page before
+relying on a flag:
+
+- https://code.claude.com/docs/en/self-hosted-environments-reference.md (runner
+  and orchestrator flags)
+- https://code.claude.com/docs/en/self-hosted-environments-configuration.md
+  (_On-demand runners_, _The spawn-runner hook_, `--exec-path`)
+- https://code.claude.com/docs/en/self-hosted-environments-deploy.md (image,
+  network, shutdown, hardening)
 
 ## Global Constraints
 
-- No source credential in the runner pod. Only exceptions: the environment
-  secret file and the PowerSchool Oracle login (proxies spec).
+- The environment key exists only in namespace `claude-orchestrator`. No
+  manifest, image, or Job template under `claude-runner` references it.
+- No source credential in the runner pod except the PowerSchool Oracle login
+  (proxies spec). The runner pod also mounts its own session's work order.
 - Runner egress, port 443 only: `api.anthropic.com`, `pypi.org`,
   `files.pythonhosted.org`, `bigquery.googleapis.com`, `oauth2.googleapis.com`,
   `sts.googleapis.com`. Plus kube-dns, the 7 proxies, and the GKE metadata
   server for Workload Identity. Nothing else; no vendor host; no git host.
-- Runner flags: `--capacity 1`, `--lock-to-account` (Charlie),
+- Orchestrator egress: `api.anthropic.com:443`, kube-dns, and the cluster API
+  server. No ingress to it from any namespace.
+- Runner flags: `--capacity 1`, `--lock-to-account REPLACE_ME_ACCOUNT_ID`,
   `--use-anthropic-git-proxy`, `--kill-session-after-min 480`,
-  `--confine-repo-settings warn` (then `enforce`), `--base-dir`, and
-  `--repository-folder TEAMSchools/teamster=/workspaces/teamster`.
+  `--release-idle-session-min 30`, `--confine-repo-settings warn` (then
+  `enforce`), `--base-dir /var/lib/claude-runner`,
+  `--repository-folder TEAMSchools/teamster=/workspaces/teamster`,
+  `--exec-path /usr/local/bin/claude-session-wrapper`.
   `--push-outcome-on-release` is NOT used (Charlie's call: it needs direct
   `github.com` egress).
-- Claude Code CLI v2.1.328 or later (for `--repository-folder`); git 2.32 or
-  later (for the git proxy).
-- Pod: no RBAC objects, `automountServiceAccountToken: false`, non-root, all
-  capabilities dropped, `allowPrivilegeEscalation: false`, 1 replica,
-  `terminationGracePeriodSeconds` of at least 110.
-- Service account: BigQuery job user on `teamster-332318` (its only
+- Orchestrator flags: `--environment-secret-file`, `--hooks-dir`,
+  `--min-idle 0`, `--expected-spawn-seconds 600`.
+- Claude Code CLI v2.1.328 or later in both images; git 2.32 or later in the
+  runner image.
+- Runner pod: `automountServiceAccountToken: false`, non-root UID 1000, all
+  capabilities dropped, `allowPrivilegeEscalation: false`,
+  `runtimeClassName: gvisor`, `terminationGracePeriodSeconds` of at least 110.
+- RBAC: one Role in `claude-runner` granting the orchestrator's service account
+  `create` on `jobs` and `secrets` and `get` on `jobs`. Nothing else, anywhere.
+- Account check: the hook compares `CLAUDE_RUNNER_ACCOUNT_ID` with
+  `REPLACE_ME_ACCOUNT_ID` (an account ID, never an email). The hook never prints
+  the work order, the email, or the account ID.
+- GCP service account: BigQuery job user on `teamster-332318` (its only
   project-level role), data editor on its own `zz_claude_runner_*` dev datasets,
-  data viewer on prod datasets. No Cloud Storage roles.
-- The image has no `sudo`, no `op`, no `gcloud`, no `gh`, and runs
+  data viewer on prod datasets. No Cloud Storage roles. Only the runner's
+  Kubernetes service account maps to it.
+- The runner image has no `sudo`, no `op`, no `gcloud`, no `gh`, and runs
   `scripts/install-claude-managed-settings.sh` as root at build time.
 - Claude never runs `gcloud`, `kubectl`, `op`, `docker`, or `helm`. Part B is a
   hand-off to Charlie.
@@ -62,44 +85,59 @@ https://code.claude.com/docs/en/self-hosted-environments-configuration.md
 
 ## Review Focus
 
-1. A branch whose `packages.yml` differs from the image: `dbt deps` fails loudly
-   (read-only packages), and the wrapper still starts the session. Test in
-   Task 1.
-2. The wrapper must pass stdin, args, and the child's exit code through
-   untouched, since stdin is the runner's control channel. Test in Task 1.
-3. A loosened runner policy (extra egress host, extra NetworkPolicy, a vendor
-   host on the FQDN list) must fail the invariant test. Test in Task 2.
-4. A Secret, Role, or RoleBinding, or a third `OnePasswordItem`, added under
-   `.k8s/claude-runner/runner/` must fail the invariant test. Test in Task 2.
+1. The hook gets a second request with the same `CLAUDE_RUNNER_ORDER_ID` (the
+   docs say to be idempotent): it must exit 0 without a second Job, and a
+   partial first attempt (Job created, Secret not) must finish on retry. Test in
+   Task 3.
+2. Any hook failure path leaks the work order, email, or account ID into stdout
+   or stderr, which go to the orchestrator log. Test in Task 3.
+3. A loosened policy or RBAC (extra egress host, a vendor host, `0.0.0.0/0`, a
+   wider Role verb or resource, a ClusterRole) must fail an invariant test.
+   Tests in Tasks 2 and 4.
+4. A branch whose `packages.yml` differs from the image: `dbt deps` fails loudly
+   (read-only packages), and the wrapper still starts the session; the wrapper
+   passes stdin, args, and exit code through untouched. Test in Task 1.
 5. Cluster nodes with public IPs leave from their own addresses, not the NAT,
    and vendors refuse them: the cluster script must create private nodes. Test
-   in Task 3.
+   in Task 5.
 
 ## Rulings carried into this plan
 
+- On-demand runners replace the fixed runner (spec revision, Charlie's call,
+  2026-12-16).
 - `--push-outcome-on-release` dropped; dbt packages baked into the image
-  (Charlie's call, 2026-12-16). The spec's termination grace of 110s stays; the
-  docs give 80s without that flag.
+  (Charlie's call, 2026-12-16).
+- Secrets come from `OnePasswordItem`s synced by the operator the proxies plan
+  installs: the environment key in `claude-orchestrator`, the Oracle login in
+  `claude-runner` (Charlie's call, 2026-12-16). Work-order Secrets are created
+  at runtime by the hook, one per Job, and deleted with it through an owner
+  reference.
+- Hook naming: Job and Secret are both
+  `claude-runner-<first 16 hex of sha256(CLAUDE_RUNNER_ORDER_ID)>`, so a retry
+  finds the same objects.
+- Job template: baked into the orchestrator image from
+  `.k8s/claude-runner/runner/job-template.yaml`, so the template the tests check
+  is the one that runs. A template change needs an orchestrator image rebuild.
+- Pre-warm requests (empty `CLAUDE_RUNNER_SESSION_ID`) are refused with exit 2.
+  `--min-idle 0` means none should arrive.
+- `--expected-spawn-seconds 600`: a cold Autopilot pod plus a large image pull
+  under gVisor can take minutes. Tune it from acceptance timings.
 - Session user: the base image's `vscode` user (UID 1000). The Python
   environment lives at `/opt/teamster-venv` (`UV_PROJECT_ENVIRONMENT`), outside
   the checkout, so the image prebuilds it.
 - dbt packages: the build runs `dbt deps` in a copy at `/workspaces/teamster`
   (so local-package symlinks resolve against the real checkout path), moves each
   `dbt_packages` to `/opt/dbt-packages/<project>`, root-owned and read-only, and
-  deletes the copy. An `--exec-path` wrapper links them into each session's
+  deletes the copy. The `--exec-path` wrapper links them into each session's
   checkout. `--repository-folder` rules out a `checkout` hook.
-- Sandbox: `runtimeClassName: gvisor` (proxies spec, _GKE Sandbox_). If
-  Autopilot or the FQDN policy rejects it, Part B falls back to a separate
-  compute class and records the result.
+- Sandbox: `runtimeClassName: gvisor` on the runner pod only (proxies spec, _GKE
+  Sandbox_). If Autopilot or the FQDN policy rejects it, Part B falls back to a
+  separate compute class and records the result.
+- API server egress: an `ipBlock` for the control plane's private endpoint,
+  `REPLACE_ME_CONTROL_PLANE_IP/32` port 443, filled in Part B. Unverified on
+  Dataplane V2; acceptance checks the hook can reach it.
 - Dev datasets: `GITHUB_USER=claude_runner`, so dbt dev schemas are
   `zz_claude_runner_<project>` (`.dbt/profiles.yml`).
-- The environment secret file is readable by the session, since both run as one
-  user. Its only use is the Anthropic control plane, which the allowlist already
-  permits. Accepted for the pilot; listed for Compliance.
-- Runner Secrets: both come from `OnePasswordItem`s synced by the operator the
-  proxies plan installs, not from `kubectl create secret`. The runner pod has no
-  service account token or RBAC, so syncing exposes nothing a hand-made Secret
-  would not, and it keeps rotation in 1Password. (Charlie's call, 2026-12-16.)
 - Project ID: `REPLACE_ME_PILOT_PROJECT` in every script, set once at the top.
 
 ---
@@ -128,9 +166,9 @@ https://code.claude.com/docs/en/self-hosted-environments-configuration.md
       deploy Dockerfile, and the binary download URL. Note any difference from
       this task in the report.
 
-- [ ] **Step 2: Write the failing wrapper tests** (run the script with `bash`, a
+- [ ] **Step 2: Write the failing wrapper tests.** Run the script with `bash`, a
       temp repo dir, a temp packages dir, and a fake `CLAUDE_RUNNER_CLAUDE_BIN`
-      that echoes its args, stdin, and exits 7):
+      that echoes its args and stdin and exits 7.
 
 ```python
 def test_links_baked_packages_into_each_project(tmp_path): ...
@@ -161,17 +199,20 @@ def test_runs_as_vscode(): ...                          # final USER vscode
 def test_dockerignore_is_an_allowlist(): ...            # first pattern "*"; every COPY source re-included; no dotenv/key pattern re-included
 ```
 
-- [ ] **Step 6: Write the Dockerfile and its `.dockerignore`.** Build context is
-      the repo root. Base `mcr.microsoft.com/devcontainers/python:3.14` pinned
-      by digest (fetch it through the registry HTTP API with curl; no docker
-      here). Claude binary from
-      `https://downloads.claude.ai/claude-code-releases/${CLAUDE_CODE_VERSION}/linux-x64/claude`.
-      uv copied from `ghcr.io/astral-sh/uv` pinned by digest. System git config
-      for `user.name`, `user.email`, `safe.directory '*'` (the git proxy
-      replaces `~/.gitconfig`). Remove `/etc/sudoers.d/*` and purge `sudo`. The
-      repo has no `.dockerignore`, and the build context is the repo root, which
-      can hold dotenv files and credentials. So `Dockerfile.dockerignore` is an
-      allowlist: `*` first, then `!` only the paths the build copies.
+- [ ] **Step 6: Write the Dockerfile and its `.dockerignore`.**
+
+  - Build context is the repo root. Base
+    `mcr.microsoft.com/devcontainers/python:3.14` pinned by digest (fetch it
+    through the registry HTTP API with curl; no docker here).
+  - Claude binary from
+    `https://downloads.claude.ai/claude-code-releases/${CLAUDE_CODE_VERSION}/linux-x64/claude`.
+  - uv copied from `ghcr.io/astral-sh/uv` pinned by digest.
+  - System git config for `user.name`, `user.email`, `safe.directory '*'` (the
+    git proxy replaces `~/.gitconfig`).
+  - Remove `/etc/sudoers.d/*` and purge `sudo`.
+  - The repo has no `.dockerignore`, and the root context can hold dotenv files
+    and credentials. `Dockerfile.dockerignore` is an allowlist: `*` first, then
+    `!` only the paths the build copies.
 
 - [ ] **Step 7: Run all Task 1 tests and lint.** Run:
       `uv run pytest tests/claude_runner/test_session_wrapper.py tests/claude_runner/test_runner_image.py -v`
@@ -186,30 +227,30 @@ git add .k8s/claude-runner/runner tests/claude_runner/test_session_wrapper.py te
 git commit -m "feat(claude): add the self-hosted runner image"
 ```
 
-### Task 2: Runner manifests and invariant tests
+### Task 2: Runner namespace, Job template, and invariant tests
 
 **Files:**
 
-- Create: `.k8s/claude-runner/runner/namespace.yaml` (namespace plus
-  default-deny), `serviceaccount.yaml`, `deployment.yaml`, `egress.yaml`
-  (NetworkPolicy plus FQDNNetworkPolicy), `onepassword-items.yaml`
-- Modify: `.k8s/claude-runner/CLAUDE.md` (add the runner: layout, invariants,
-  1Password items, settings)
+- Create, under `.k8s/claude-runner/runner/`: `namespace.yaml` (namespace plus
+  default-deny), `serviceaccount.yaml`, `onepassword-items.yaml`, `egress.yaml`
+  (NetworkPolicy plus FQDNNetworkPolicy), `job-template.yaml`
 - Test: `tests/claude_runner/test_runner_manifests.py`
 
 **Interfaces:**
 
-- Consumes: Task 1 image paths; proxy pod labels and pod ports from
-  `.k8s/claude-runner/proxies/` (`overgrad-proxy` 8080, `deanslist-proxy` 8080,
-  `directory-proxy` 8080, `renlearn-sftp` 2222, `illuminate-pg` 6432,
-  `ldap-proxy` 1389, `ps-tunnel` 1521; confirm against the files). The proxies'
-  ingress already admits `app.kubernetes.io/name: claude-runner` in namespace
-  `claude-runner`.
-- Produces: Deployment `claude-runner`, KSA `claude-runner` annotated for
-  Workload Identity with
-  `claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com`, and 2
-  Secrets synced by the 1Password operator: `claude-runner-environment-secret`
-  (key `environment-secret`) and `claude-runner-powerschool-oracle`.
+- Consumes: Task 1 image paths; proxy ports from `.k8s/claude-runner/proxies/`
+  (`overgrad-proxy` 8080, `deanslist-proxy` 8080, `directory-proxy` 8080,
+  `renlearn-sftp` 2222, `illuminate-pg` 6432, `ldap-proxy` 1389, `ps-tunnel`
+  1521). The proxies' ingress already admits pods labeled
+  `app.kubernetes.io/name: claude-runner` in namespace `claude-runner`.
+- Produces for Task 3:
+  - `job-template.yaml`: one `batch/v1` Job whose `metadata.name` is the literal
+    `__NAME__`, and whose pod mounts Secret `__NAME__` (key
+    `environment-secret`) read-only at `/etc/claude/work-order`. The hook
+    replaces `__NAME__` and nothing else.
+  - KSA `claude-runner` annotated for Workload Identity with
+    `claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com`.
+  - `OnePasswordItem` `claude-runner-powerschool-oracle`.
 
 - [ ] **Step 1: Write the failing invariant tests.** Load every YAML under
       `.k8s/claude-runner/runner/`. Reuse the loader and `selects` helpers from
@@ -221,17 +262,17 @@ ALLOWED_FQDNS = {"api.anthropic.com", "pypi.org", "files.pythonhosted.org",
 PROXY_PORTS = {"overgrad-proxy": 8080, "deanslist-proxy": 8080, "directory-proxy": 8080,
                "renlearn-sftp": 2222, "illuminate-pg": 6432, "ldap-proxy": 1389, "ps-tunnel": 1521}
 
-def test_no_secret_or_rbac_objects(): ...        # no Secret, Role(Binding), ClusterRole(Binding)
-def test_onepassword_items_are_exactly_two(): ... # names == {claude-runner-environment-secret, claude-runner-powerschool-oracle}
-def test_pod_mounts_only_those_secrets(): ...     # every secret volume / secretKeyRef / envFrom names one of the 2
-def test_fqdn_egress_is_exactly_the_allowlist(): ...  # names == ALLOWED_FQDNS, ports == [443]
+def test_no_secret_rbac_or_deployment_objects(): ...  # no Secret, Role(Binding), ClusterRole(Binding), Deployment
+def test_only_onepassword_item_is_oracle(): ...       # exactly 1, named claude-runner-powerschool-oracle
+def test_nothing_references_the_environment_key(): ... # no "claude-runner-environment-secret" anywhere under runner/
+def test_pod_mounts_only_work_order_and_oracle(): ...  # secret volume __NAME__ at /etc/claude/work-order; secretKeyRef only to the Oracle item
+def test_fqdn_egress_is_exactly_the_allowlist(): ...   # names == ALLOWED_FQDNS, ports == [443]
 def test_ip_egress_is_dns_proxies_and_metadata_only(): ...
 def test_namespace_default_denies_both_directions(): ...
-def test_loosened_policies_are_rejected(mutation): ...  # extra host, extra policy, vendor host, 0.0.0.0/0
-def test_runner_args(): ...   # exact flag set; "--push-outcome-on-release" absent; capacity "1"
-def test_pod_lockdown(): ...  # automount false, non-root uid 1000, caps dropped, no escalation, gvisor, 1 replica, Recreate
-def test_termination_grace_at_least_110(): ...
-def test_environment_secret_is_the_only_file_mount(): ... # mounted read-only at /etc/claude
+def test_loosened_policies_are_rejected(mutation): ... # extra host, extra policy, vendor host, 0.0.0.0/0
+def test_runner_args(): ...    # exact flag set from Global Constraints; secret file /etc/claude/work-order/environment-secret; no push-outcome
+def test_job_never_retries_and_cleans_up(): ...  # backoffLimit 0, restartPolicy Never, ttlSecondsAfterFinished set, activeDeadlineSeconds > 480 min
+def test_pod_lockdown(): ...   # automount false, uid 1000 non-root, caps dropped, no escalation, gvisor, grace >= 110
 def test_runner_settings_point_at_proxies(): ...  # ILLUMINATE_DB_HOST, RENLEARN_SFTP_* host per .k8s/claude-runner/CLAUDE.md
 def test_placeholders_are_known(): ...
 ```
@@ -242,8 +283,8 @@ def test_placeholders_are_known(): ...
 
 - [ ] **Step 3: Write the manifests.** Values the tests do not pin:
 
-  - Args:
-    `self-hosted-runner --environment-secret-file /etc/claude/environment-secret --base-dir /var/lib/claude-runner --repository-folder TEAMSchools/teamster=/workspaces/teamster --capacity 1 --lock-to-account REPLACE_ME_LOCK_ACCOUNT --use-anthropic-git-proxy --kill-session-after-min 480 --confine-repo-settings warn --exec-path /usr/local/bin/claude-session-wrapper`.
+  - Job: `ttlSecondsAfterFinished: 300`, `activeDeadlineSeconds: 32400` (9
+    hours, past the 480-minute session cap).
   - Environment: `GITHUB_USER=claude_runner`,
     `GOOGLE_CLOUD_PROJECT=teamster-332318`,
     `DBT_PROFILES_DIR=/workspaces/teamster/.dbt`,
@@ -251,32 +292,165 @@ def test_placeholders_are_known(): ...
     `DISABLE_ERROR_REPORTING=1`, `CLAUDE_CODE_DISABLE_ARTIFACT=1`, plus the
     Illuminate, Renaissance, and PowerSchool settings in
     `.k8s/claude-runner/CLAUDE.md` _Runner settings_. Copy variable names from
-    `src/teamster/core/resources.py` and the Illuminate dlt assets.
-    PowerSchool's Oracle login comes from Secret
-    `claude-runner-powerschool-oracle` by `secretKeyRef`.
-  - Secrets: `onepassword-items.yaml` holds exactly 2 `OnePasswordItem`s, in the
-    shape of `.k8s/claude-runner/proxies/onepassword-items.yaml`:
-    `claude-runner-environment-secret` (its field becomes key
-    `environment-secret`) and `claude-runner-powerschool-oracle`. Item paths are
+    `src/teamster/core/resources.py` and the Illuminate dlt assets. The Oracle
+    login comes from `claude-runner-powerschool-oracle` by `secretKeyRef`.
+  - `OnePasswordItem` in the shape of
+    `.k8s/claude-runner/proxies/onepassword-items.yaml`; item path
     `REPLACE_ME_*`.
-  - Health: port 8080 named `health`; readiness and liveness on `/healthz` as in
-    the deploy docs.
   - Metadata egress: `169.254.169.254/32` port 80 and `169.254.169.252/32` port
     988, marked unverified as in the proxies' `directory-proxy`.
-  - The runner exits after its session ends (deploy docs, _When the runner
-    exits_). Read that section and the reference's `--exit-if-unused-min` and
-    `--drain-grace-sec`, and record in the report how the pod restarts between
-    sessions and whether the kubelet's restart backoff delays the next claim. Do
-    not add a flag the docs do not support.
 
-- [ ] **Step 4: Update `.k8s/claude-runner/CLAUDE.md`.** Add a _Runner_ section:
-      the `runner/` layout; the invariants the new test pins; the 2
-      `OnePasswordItem`s and why `--push-outcome-on-release` is off. Rewrite the
-      _Two namespaces_ bullet: `claude-runner` holds those 2 synced Secrets and
-      nothing else. Replace its reason ("a session can read whatever its own
-      namespace holds") with the true one: the runner pod has no service account
-      token or RBAC, so a session reads only what is mounted into its pod, and
-      the invariant test keeps that list to the 2 Secrets.
+- [ ] **Step 4: Run tests and lint.** Run:
+      `uv run pytest tests/claude_runner/ -v` and
+      `/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .k8s/claude-runner/runner tests/claude_runner </dev/null`.
+      Expected: all PASS, no lint issues.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add .k8s/claude-runner/runner tests/claude_runner/test_runner_manifests.py
+git commit -m "feat(claude): add the runner Job template and invariant tests"
+```
+
+### Task 3: spawn-runner hook and orchestrator image
+
+**Files:**
+
+- Create: `.k8s/claude-runner/orchestrator/spawn-runner`,
+  `.k8s/claude-runner/orchestrator/Dockerfile`,
+  `.k8s/claude-runner/orchestrator/Dockerfile.dockerignore`
+- Test: `tests/claude_runner/test_spawn_runner.py`,
+  `tests/claude_runner/test_orchestrator_image.py`
+
+**Interfaces:**
+
+- Consumes: `job-template.yaml` and its `__NAME__` contract (Task 2).
+- Produces: image `claude-orchestrator` with the hook at
+  `/etc/claude/hooks/spawn-runner`, the template at
+  `/etc/claude/job-template.yaml`, `kubectl` on `PATH`, non-root user.
+- Hook inputs (from the orchestrator, per the configuration docs):
+  `CLAUDE_RUNNER_WORK_ORDER_FILE`, `CLAUDE_RUNNER_ORDER_ID`,
+  `CLAUDE_RUNNER_SESSION_ID`, `CLAUDE_RUNNER_ACCOUNT_ID`. Its own settings:
+  `ALLOWED_ACCOUNT_ID`, `RUNNER_NAMESPACE` (default `claude-runner`),
+  `JOB_TEMPLATE` (default `/etc/claude/job-template.yaml`).
+- Hook exit codes: 0 submitted (including already submitted), 1 retryable, 2
+  refused.
+
+- [ ] **Step 1: Read _The spawn-runner hook_ and _Keep transient failures
+      retryable in a shell hook_** in the configuration docs. Note any
+      difference from this task in the report.
+
+- [ ] **Step 2: Write the failing hook tests.** Run the hook with `bash`, a fake
+      `kubectl` first on `PATH` that logs its args and stdin to a file and exits
+      per a scenario variable, and a temp work-order file holding
+      `JWT-SENTINEL`.
+
+```python
+def test_refuses_another_account(tmp_path): ...     # exit 2; kubectl never called
+def test_refuses_a_prewarm_request(tmp_path): ...    # empty SESSION_ID -> exit 2; kubectl never called
+def test_creates_job_then_owned_secret(tmp_path): ...
+    # Job name claude-runner-<sha256(order id)[:16]>, rendered from the template;
+    # Secret of the same name holds the work order under key environment-secret,
+    # with an ownerReference to the Job's uid
+def test_retry_after_partial_attempt_finishes(tmp_path): ...  # Job AlreadyExists, Secret missing -> creates Secret, exit 0
+def test_full_retry_is_a_no_op_success(tmp_path): ...         # both AlreadyExists -> exit 0
+def test_api_failure_is_retryable(tmp_path): ...              # any other kubectl error -> exit 1
+def test_never_prints_secrets(tmp_path): ...
+    # across every scenario above, stdout+stderr never contain JWT-SENTINEL,
+    # the account id, or an email
+def test_work_order_never_on_a_command_line(tmp_path): ...    # JWT-SENTINEL never in kubectl args, only stdin
+```
+
+- [ ] **Step 3: Run them to verify they fail.** Run:
+      `uv run pytest tests/claude_runner/test_spawn_runner.py -v`. Expected:
+      FAIL (hook missing).
+
+- [ ] **Step 4: Write `spawn-runner`** in bash: `set -euo pipefail`; check
+      account and session first; render the template with `sed` on `__NAME__`;
+      `kubectl create -f -`; read the Job's uid with `kubectl get -o jsonpath`;
+      create the Secret from stdin with the owner reference. Suppress `kubectl`
+      output that could echo the Secret.
+
+- [ ] **Step 5: Write the failing image tests** (parse the Dockerfile text):
+
+```python
+def test_base_and_tools_are_pinned(): ...        # FROM by digest; kubectl and claude by exact version and checksum
+def test_claude_version_floor(): ...              # >= 2.1.328
+def test_bakes_hook_and_template(): ...           # COPY of spawn-runner and .k8s/claude-runner/runner/job-template.yaml
+def test_runs_as_non_root(): ...
+def test_dockerignore_is_an_allowlist(): ...
+```
+
+- [ ] **Step 6: Write the Dockerfile.** A slim Debian base by digest, the same
+      Claude binary URL as Task 1, `kubectl` from `dl.k8s.io` with its published
+      sha256, hook mode 0555, entrypoint `claude`.
+
+- [ ] **Step 7: Run tests and lint.** Run:
+      `uv run pytest tests/claude_runner/test_spawn_runner.py tests/claude_runner/test_orchestrator_image.py -v`
+      and
+      `/workspaces/teamster/.trunk/tools/trunk check --force --no-fix .k8s/claude-runner/orchestrator tests/claude_runner </dev/null`.
+      Expected: all PASS, shellcheck and hadolint clean.
+
+- [ ] **Step 8: Commit.**
+
+```bash
+git add .k8s/claude-runner/orchestrator tests/claude_runner/test_spawn_runner.py tests/claude_runner/test_orchestrator_image.py
+git commit -m "feat(claude): add the spawn-runner hook and orchestrator image"
+```
+
+### Task 4: Orchestrator manifests, RBAC, and the folder guide
+
+**Files:**
+
+- Create, under `.k8s/claude-runner/orchestrator/`: `namespace.yaml` (namespace
+  plus default-deny), `serviceaccount.yaml`, `rbac.yaml` (Role and RoleBinding,
+  both in `claude-runner`), `onepassword-items.yaml`, `deployment.yaml`,
+  `egress.yaml`
+- Modify: `.k8s/claude-runner/CLAUDE.md`
+- Test: `tests/claude_runner/test_orchestrator_manifests.py`
+
+**Interfaces:**
+
+- Consumes: Task 3 image paths and hook settings.
+- Produces: Deployment `claude-orchestrator`, KSA `claude-orchestrator` (no
+  Workload Identity annotation), `OnePasswordItem`
+  `claude-runner-environment-secret` (key `environment-secret`) in
+  `claude-orchestrator`.
+
+- [ ] **Step 1: Write the failing invariant tests.**
+
+```python
+def test_role_is_exactly_create_jobs_secrets_get_jobs(): ...  # one Role, in claude-runner, those rules only
+def test_binding_names_only_the_orchestrator_sa(): ...
+def test_no_cluster_scoped_rbac_anywhere(): ...                # across .k8s/claude-runner/
+def test_orchestrator_args(): ...   # orchestrator, --environment-secret-file /etc/claude/environment-secret,
+                                    # --hooks-dir /etc/claude/hooks, --min-idle 0, --expected-spawn-seconds 600
+def test_hook_settings(): ...       # ALLOWED_ACCOUNT_ID REPLACE_ME_ACCOUNT_ID, RUNNER_NAMESPACE claude-runner
+def test_orchestrator_egress(): ... # FQDN api.anthropic.com:443 only; ipBlock REPLACE_ME_CONTROL_PLANE_IP/32:443; kube-dns
+def test_no_ingress_to_orchestrator(): ...
+def test_orchestrator_pod_lockdown(): ... # non-root, caps dropped, no escalation, no Workload Identity annotation, 1 replica
+def test_loosened_orchestrator_rejected(mutation): ...  # extra verb, extra resource, ClusterRole, extra egress
+```
+
+- [ ] **Step 2: Run them to verify they fail.** Run:
+      `uv run pytest tests/claude_runner/test_orchestrator_manifests.py -v`.
+      Expected: FAIL.
+
+- [ ] **Step 3: Write the manifests.** The orchestrator's token must mount (the
+      hook calls the API), so `automountServiceAccountToken` stays true on this
+      pod only. Health port 8080 named `health`, probes on `/healthz`.
+
+- [ ] **Step 4: Update `.k8s/claude-runner/CLAUDE.md`.**
+
+  - Rename _Two namespaces_ to _Three namespaces_: what each holds and who can
+    reach it.
+  - Replace the old reason ("a session can read whatever its own namespace
+    holds") with the true one: the runner pod has no token or RBAC, so a session
+    reads only what is mounted into its pod; the environment key stays in
+    `claude-orchestrator`, which sessions cannot reach.
+  - Add _Orchestrator and runner_: the layout, the hook contract and exit codes,
+    the Job naming, the invariants the tests pin, and why
+    `--push-outcome-on-release` is off.
 
 - [ ] **Step 5: Run tests and lint.** Run:
       `uv run pytest tests/claude_runner/ -v` and
@@ -286,23 +460,23 @@ def test_placeholders_are_known(): ...
 - [ ] **Step 6: Commit.**
 
 ```bash
-git add .k8s/claude-runner tests/claude_runner/test_runner_manifests.py
-git commit -m "feat(claude): add runner manifests and invariant tests"
+git add .k8s/claude-runner tests/claude_runner/test_orchestrator_manifests.py
+git commit -m "feat(claude): add the runner orchestrator and its RBAC"
 ```
 
-### Task 3: GCP setup scripts for Charlie
+### Task 5: GCP setup scripts for Charlie
 
 **Files:**
 
-- Create: `.gcloud/claude-runner/01-project.sh`, `02-shared-vpc.sh`,
+- Create, under `.gcloud/claude-runner/`: `01-project.sh`, `02-shared-vpc.sh`,
   `03-cluster.sh`, `04-identity.sh`, `05-images.sh`, `cloudbuild.yaml`,
   `vpc-sc-ingress-rule.yaml`
 - Test: `tests/claude_runner/test_gcloud_scripts.py`
 
 **Interfaces:**
 
-- Consumes: Task 1 Dockerfile path; proxy image paths under
-  `.k8s/claude-runner/`; KSA `claude-runner/claude-runner` (Task 2).
+- Consumes: the runner and orchestrator Dockerfiles (Tasks 1, 3); proxy image
+  folders under `.k8s/claude-runner/`; KSA `claude-runner/claude-runner`.
 - Produces: project `REPLACE_ME_PILOT_PROJECT`, Autopilot cluster
   `claude-runner-pilot` in `us-central1`, Artifact Registry repo
   `claude-runner`, GSA
@@ -321,7 +495,8 @@ def test_cluster_nodes_are_private(): ...             # create-auto has --enable
 def test_fqdn_policy_is_enabled_after_create(): ...   # an update --enable-fqdn-network-policy follows create-auto
 def test_cluster_uses_the_shared_vpc_subnet(): ...    # --network/--subnetwork name the teamster-332318 host
 def test_gsa_roles_match_the_spec(): ...              # jobUser on teamster-332318 only project-level role; no storage.*
-def test_workload_identity_binds_only_the_runner_ksa(): ...
+def test_workload_identity_binds_only_the_runner_ksa(): ...  # never claude-orchestrator
+def test_builds_all_five_images(): ...                # runner, orchestrator, http-proxy, ldap-proxy, ps-tunnel
 def test_vpc_sc_rule_is_bigquery_only(): ...          # serviceName bigquery.googleapis.com, identity is the GSA
 ```
 
@@ -342,15 +517,16 @@ def test_vpc_sc_rule_is_bigquery_only(): ...          # serviceName bigquery.goo
     agents `compute.networkUser` on that subnet and the GKE agent
     `container.hostServiceAgentUser` on the host.
   - `03-cluster.sh`: `create-auto` with private nodes on the shared subnet, then
-    `update --enable-fqdn-network-policy`, then print a reminder that nodes
-    restart over hours.
+    `update --enable-fqdn-network-policy`, then print the control plane's
+    private endpoint (for `REPLACE_ME_CONTROL_PLANE_IP`) and a reminder that
+    nodes restart over hours.
   - `04-identity.sh`: GSA; `bigquery.jobUser` on `teamster-332318`; create the
     `zz_claude_runner_*` dev datasets (one per dbt project with a profile in
     `.dbt/profiles.yml`) and grant `dataEditor` on each; grant `dataViewer` on
     each prod dataset, skipping `zz_*`; Workload Identity binding for
     `claude-runner/claude-runner` only.
-  - `05-images.sh` and `cloudbuild.yaml`: build and push the runner and the 3
-    proxy images, pass `CLAUDE_CODE_VERSION`, print the digests.
+  - `05-images.sh` and `cloudbuild.yaml`: build and push the 5 images, pass
+    `CLAUDE_CODE_VERSION`, print the digests.
   - `vpc-sc-ingress-rule.yaml`: one BigQuery-only rule in the shape of
     `codespace-bigquery` in `.gcloud/vpc-sc/ingress.yaml`. Kept separate:
     `apply.sh` replaces the whole list, so it joins `ingress.yaml` only after
@@ -377,50 +553,60 @@ back; Claude runs none of them. The proxies plan's Part B
 (`2026-12-16-claude-runner-credential-proxies.md`, Tasks 7-8) slots in where
 noted.
 
-### Task 4: Reviews, infrastructure, deploy
+### Task 6: Reviews, infrastructure, deploy
 
 - [ ] **Step 1: Reviews.** IT reviews `02-shared-vpc.sh`, the subnet ranges, and
-      the egress allowlist. Compliance signs off on the pilot, the secret list,
-      the accepted risks (password changes, Renaissance SFTP writes, the
-      session-readable environment secret).
+      both egress allowlists. Compliance signs off on the pilot, the secret
+      list, and the accepted risks (password changes, Renaissance SFTP writes).
 - [ ] **Step 2: Run `01` through `03`.** Wait until the FQDN policy is enforcing
       (nodes restarted).
 - [ ] **Step 3: Run `04-identity.sh`.** Then Claude appends
       `vpc-sc-ingress-rule.yaml` to `.gcloud/vpc-sc/ingress.yaml` in a PR, and
       Charlie runs `apply.sh`.
-- [ ] **Step 4: Run `05-images.sh`.** Fill image digests and every
-      `REPLACE_ME_*` in `runner/` and `proxies/`.
+- [ ] **Step 4: Fill placeholders, then run `05-images.sh`.** Every
+      `REPLACE_ME_*` in `runner/`, `orchestrator/`, and `proxies/`, including
+      the control plane IP and Charlie's account ID, is filled first, since the
+      Job template is baked into the orchestrator image. Then image digests.
 - [ ] **Step 5: Proxies plan Part B, Task 7** (1Password, Connect, operator,
-      Directory account, apply proxies).
-- [ ] **Step 6: Sync the runner's Secrets and apply.** Put the `teamster`
-      environment key and the PowerSchool Oracle login in 1Password, fill the
-      item paths in `runner/onepassword-items.yaml`, and make sure the operator
-      watches `claude-runner` as well as `claude-proxies`. Apply
-      `.k8s/claude-runner/runner/`. Expected: both Secrets exist in
-      `claude-runner`; the pod is `Running`; logs show the runner polling and
-      its shutdown budget line. If gVisor is refused, record it and switch to a
-      separate compute class.
+      Directory account, apply proxies). The operator watches
+      `claude-orchestrator`, `claude-runner`, and `claude-proxies`.
+- [ ] **Step 6: Apply runner, then orchestrator.** Put the `teamster`
+      environment key and the Oracle login in 1Password, fill their item paths,
+      apply `.k8s/claude-runner/runner/` then
+      `.k8s/claude-runner/orchestrator/`. Expected: both synced Secrets exist in
+      their namespaces; the orchestrator pod is `Running` and its log shows it
+      polling. No runner pod yet.
 
-### Task 5: Acceptance
+### Task 7: Acceptance
 
-Each step maps to the spec's _Acceptance_ list.
+Each step maps to the spec's _Acceptance_ list and its revision.
 
-- [ ] **Step 1: Works 1-2, 4.** Start a session in `teamster` from
-      claude.ai/code; the runner claims it. Run
+- [ ] **Step 1: Works 1-2, 4, 6.** Start a session in `teamster` from
+      claude.ai/code. Expected: the hook logs a submitted Job, one runner pod
+      starts and claims the session. Record the time from start to claim. Run
       `uv run dbt build --select <small model>` against dev. Close the laptop
-      for 30 minutes and confirm the session kept working.
+      for 30 minutes and confirm the session kept working. Confirm the 4 runner
+      flags took effect (account lock, git push through the proxy, checkout at
+      `/workspaces/teamster`, dbt packages linked). If gVisor is refused, record
+      it and switch to a separate compute class.
 - [ ] **Step 2: Works 3.** Proxies plan Part B, Task 8, Step 1 (7 pulls).
 - [ ] **Step 3: Works 5.** Charlie checks the VPC Service Controls dry-run logs
       for the GSA over the session's window. Expected: no violation.
-- [ ] **Step 4: Blocked 1-5.** From the session: `curl` the metadata server for
-      node credentials
-      (`/computeMetadata/v1/instance/service-accounts/default/token` returns the
-      Workload Identity token, not node credentials; the node service account is
-      unreachable); `kubectl get pods` and `gcloud auth print-access-token`
-      fail; `curl` to a host outside the list on 443 and to a vendor host on its
-      own port time out; a BigQuery insert into a prod dataset returns 403.
-- [ ] **Step 5: Blocked 6.** A teammate starts a session in `teamster`.
-      Expected: it stays queued and never runs.
-- [ ] **Step 6: Blocked 7.** Proxies plan Part B, Task 8, Steps 2-3.
-- [ ] **Step 7: Switch to `--confine-repo-settings enforce`** once the warn logs
-      are clean, and record results in the PR body.
+- [ ] **Step 4: Blocked 1-5, 8.** From the session: the metadata server returns
+      the Workload Identity token, never node credentials; `kubectl get pods`
+      and `gcloud auth print-access-token` fail; `curl` to a host outside the
+      list on 443, to a vendor host on its own port, and to any pod in
+      `claude-orchestrator` time out; a BigQuery insert into a prod dataset
+      returns 403; no file or variable in the pod holds the environment key.
+- [ ] **Step 5: Blocked 9.** Copy the session's used work order and start a
+      throwaway runner with it from the codespace. Expected: registration
+      refused. Delete the copy.
+- [ ] **Step 6: Blocked 6, 10.** A teammate starts a session in `teamster`.
+      Expected: the hook logs a refusal (exit 2), no pod starts, the session
+      never runs.
+- [ ] **Step 7: Blocked 7.** Proxies plan Part B, Task 8, Steps 2-3.
+- [ ] **Step 8: Close out.** End the session; the Job's pod and its work-order
+      Secret are gone within 5 minutes. Switch to
+      `--confine-repo-settings enforce` once the warn logs are clean. Tune
+      `--expected-spawn-seconds` from Step 1's timing. Record results in the PR
+      body.
