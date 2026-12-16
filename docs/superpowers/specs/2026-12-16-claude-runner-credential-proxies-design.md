@@ -97,15 +97,15 @@ through Claude.
 
 ### Proxy per source
 
-| Source           | Today                                                              | Proxy                                                                                                                                                     | What stays with the session                   |
-| ---------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Overgrad         | `ApiKey` header, fixed base URL                                    | HTTP proxy that adds the `ApiKey` header and forwards over TLS to `api.overgrad.com`                                                                      | nothing                                       |
-| DeansList        | per-school key from a key-map file                                 | HTTP proxy that maps the request's school to its key and forwards over TLS to the district subdomain                                                      | school IDs (not secret)                       |
-| Renaissance      | SFTP with username and password                                    | SSH proxy (for example sshpiper) that maps a local user to the stored login                                                                               | nothing                                       |
-| Illuminate       | Postgres login                                                     | PgBouncer holding the server login; the client side trusts in-cluster connections from the runner pod only                                                | nothing                                       |
-| Active Directory | LDAPS bind with NTLM                                               | LDAP proxy that binds upstream with the stored account (simple bind over LDAPS, which AD accepts)                                                         | nothing                                       |
-| PowerSchool      | SSH tunnel (password, legacy `ssh-rsa` host key) then Oracle login | Tunnel pod that holds the SSH login and exposes the Oracle listener in-cluster; its SSH client must accept `ssh-rsa`                                      | Oracle login (only usable through the tunnel) |
-| Google Directory | the service account's own Workspace admin roles, no delegation     | HTTP proxy that runs as the Directory service account (its own Workload Identity), mints the token, and adds it to each request to `admin.googleapis.com` | nothing                                       |
+| Source           | Today                                                              | Proxy                                                                                                                                                           | What stays with the session                   |
+| ---------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Overgrad         | `ApiKey` header, fixed base URL                                    | HTTP proxy that adds the `ApiKey` header and forwards over TLS to `api.overgrad.com`                                                                            | nothing                                       |
+| DeansList        | per-school key from a key-map file                                 | HTTP proxy that maps the request's school to its key and forwards over TLS to the district subdomain                                                            | school IDs (not secret)                       |
+| Renaissance      | SFTP with username and password                                    | SSH proxy (for example sshpiper) that maps a local user to the stored login                                                                                     | nothing                                       |
+| Illuminate       | Postgres login                                                     | PgBouncer holding the server login; the client side trusts in-cluster connections from the runner pod only                                                      | nothing                                       |
+| Active Directory | LDAPS bind with NTLM                                               | LDAP proxy that binds upstream with the stored account (simple bind over LDAPS, which AD accepts)                                                               | nothing                                       |
+| PowerSchool      | SSH tunnel (password, legacy `ssh-rsa` host key) then Oracle login | Tunnel pod that holds the SSH login and exposes the Oracle listener in-cluster; its SSH client must accept `ssh-rsa`                                            | Oracle login (only usable through the tunnel) |
+| Google Directory | the service account's own Workspace admin roles, no delegation     | HTTP proxy that runs as a new pilot service account (its own Workload Identity), mints a read-only token, and adds it to each request to `admin.googleapis.com` | nothing                                       |
 
 PowerSchool's Oracle login stays with the session because Oracle has no standard
 login-injecting proxy. The database is reachable only through the tunnel pod, so
@@ -113,11 +113,18 @@ the login is useless outside the cluster while the tunnel is the only way in.
 The Oracle login lives in a Kubernetes Secret mounted into the runner pod as a
 file, read by pytest.
 
-The runner's own service account has no Workspace admin role and no
-`serviceAccountTokenCreator` on any other account. If the runner could sign as
-the Directory account, the session could mint and print an admin token, so
-`admin.googleapis.com` and `iamcredentials.googleapis.com` leave the runner's
-allowlist.
+Google Directory uses a new pilot service account, not Dagster's agent account,
+which can create and update users and groups. A Workspace super admin assigns
+the pilot account a custom admin role with Read on Users and Groups only; the
+proxy requests only the `admin.directory.user.readonly` and
+`admin.directory.group.readonly` scopes. The proxy pod alone maps to that
+account.
+
+IAM is the control that keeps the token from the session. The runner's own
+service account has no Workspace admin role and no `serviceAccountTokenCreator`
+on any account, so it cannot mint a Directory token. The runner's allowlist does
+not list `admin.googleapis.com`, but Google APIs share IPs, so the allowlist is
+not what blocks it.
 
 ### What a proxy must never return
 

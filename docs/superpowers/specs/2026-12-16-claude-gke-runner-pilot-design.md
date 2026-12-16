@@ -158,20 +158,20 @@ mounts is the runner's environment key, which Charlie creates from 1Password.
 - The metadata server is reachable only through GKE's metadata proxy, which
   serves the Workload Identity token and nothing else. The smoke test confirms
   node credentials are not reachable.
-- Runs as the `vscode` user at UID 1234 with home `/home/vscode`, which the
-  managed settings hard-code. All capabilities dropped,
-  `allowPrivilegeEscalation: false` (matches `.k8s/` Dagster pods).
+- Runs as any non-root user. The managed settings' `/home/vscode` rules (shell
+  snapshot scrub, `.ssh` and `.kube` read denies) guard nothing here: the pod
+  holds no secrets in its environment and no such files. All capabilities
+  dropped, `allowPrivilegeEscalation: false` (matches `.k8s/` Dagster pods).
 
 ### Runner and image
 
 - Image: built from `.devcontainer/devcontainer.json`'s base and features, with
-  `uv sync` into a virtual environment outside the repo, dbt deps, and the
-  Claude Code CLI installed ahead of time. No `sudo`, no `op`, no `gcloud`
-  credentials.
+  Python dependencies, dbt deps, and the Claude Code CLI installed ahead of
+  time. No `sudo`, no `op`, no `gcloud` credentials.
 - Managed settings: the image runs `scripts/install-claude-managed-settings.sh`
-  at build time, so `/etc/claude-code/` is root-owned and read-only to UID 1234.
-  This carries the guard hooks and deny rules from #6842, which already deny
-  `kubectl`, `gcloud`, and `op`.
+  at build time, so `/etc/claude-code/` is root-owned and read-only to the
+  session user. This carries the guard hooks and deny rules from #6842, which
+  already deny `kubectl`, `gcloud`, and `op`.
 - Repo path: run with `--base-dir` and `--repository-folder` (CLI v2.1.328 or
   later) so the checkout lands at `/workspaces/teamster`. Hooks, CLAUDE.md
   files, managed deny rules, and conftest assume that path; keeping it avoids
@@ -215,6 +215,8 @@ Blocked, each confirmed by a smoke test before anyone relies on the pilot:
 - Exact hostnames per source, read from each source's resource config.
 - Subnet and secondary ranges for the pilot cluster in the Dagster VPC, with IT.
 - Requests and limits for the runner pod.
+- The session user and UID, and where the Python environment lives (inside the
+  checkout or outside it).
 
 ## Approaches considered (egress)
 
