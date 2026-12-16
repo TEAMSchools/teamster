@@ -4,6 +4,8 @@
 select
     a.source,
     a.assessment_id,
+    a.title,
+    a.academic_year_clean,
 
     sa.student_assessment_id,
 
