@@ -120,6 +120,7 @@ with
             ss.zip,
 
             ss.florida_education_identifier as fleid,
+            ss.google_email as student_email_google,
         from {{ ref("int_students__enrollment_stints") }} as es
         left join
             stint_attributes as sa
@@ -227,8 +228,6 @@ with
             if(sip.students_student_number is not null, true, false) as is_sipps,
 
             coalesce(adb.kipp_hs_class, ar.cohort) as ktc_cohort,
-
-            sl.google_email as student_email_google,
 
             /* Both Paterson carve-outs here went stale in 4e11acd72, which retired the
             PowerSchool student_email path they were withheld for -- Paterson's Google

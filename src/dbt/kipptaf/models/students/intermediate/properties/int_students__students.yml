@@ -102,6 +102,13 @@ models:
         description: Home state, from the same source as street.
       - name: zip
         description: Home ZIP code, from the same source as street.
+      - name: google_email
+        description:
+          The student's username at the teamstudents.org Google Workspace
+          domain. Null for a student with no login yet.
+        config:
+          meta:
+            contains_pii: true
       - name: _dbt_source_project
         description:
           District code location, passed through from the source union view.
@@ -163,6 +170,8 @@ unit_tests:
       - input: ref('int_focus__students')
         rows: []
       - input: ref('int_focus__student_enrollment_roster')
+        rows: []
+      - input: ref('stg_people__student_logins')
         rows: []
       - input: ref('int_finalsite__contact_id_attributes')
         format: sql

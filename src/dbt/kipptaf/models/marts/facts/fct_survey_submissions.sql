@@ -97,11 +97,12 @@ with
             and sg.term_code = rt.code
             and rt.type = 'SURVEY'
         inner join
-            {{ ref("stg_people__student_logins") }} as sl
-            on sg.respondent_email = sl.google_email
+            {{ ref("int_students__students") }} as ss
+            on sg.respondent_email = ss.google_email
         inner join
             {{ ref("int_students__enrollment_stints") }} as enr
-            on sl.student_number = enr.student_number
+            on ss.student_number = enr.student_number
+            and ss._dbt_source_project = enr._dbt_source_project
             and enr.entrydate <= date(sg.date_submitted)
             and enr.last_enrolled_date >= date(sg.date_submitted)
         where
