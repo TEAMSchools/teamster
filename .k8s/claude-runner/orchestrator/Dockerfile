@@ -12,8 +12,10 @@ FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad
 # https://downloads.claude.ai/claude-code-releases/<version>/manifest.json
 ARG CLAUDE_CODE_VERSION=2.1.345
 ARG CLAUDE_CODE_SHA256=ae700e8ead0ca546017716bb07d708b13647de63e0cb9218eed14f3ec59139d6
-# the checksum is fetched from dl.k8s.io next to the binary
+# the checksum is the sha256 file dl.k8s.io publishes beside the binary,
+# copied here so the build does not trust the host that serves the binary
 ARG KUBECTL_VERSION=v1.38.0
+ARG KUBECTL_SHA256=1926169e7cc6b4db41157ea544fb523ef2bf610602d2685839e5628fea9c6cdd
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -29,8 +31,7 @@ RUN curl -fsSL "https://downloads.claude.ai/claude-code-releases/${CLAUDE_CODE_V
 
 WORKDIR /tmp/kubectl
 RUN curl -fsSLO "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" \
-    && curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl.sha256" -o kubectl.sha256 \
-    && echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c - \
+    && echo "${KUBECTL_SHA256}  kubectl" | sha256sum -c - \
     && install -m 0755 kubectl /usr/local/bin/kubectl \
     && rm -rf /tmp/kubectl
 WORKDIR /

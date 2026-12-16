@@ -45,8 +45,13 @@ def test_base_is_pinned_by_digest():
 def test_kubectl_is_pinned_and_checksum_verified():
     assert re.fullmatch(r"v\d+\.\d+\.\d+", arg("KUBECTL_VERSION"))
     assert "dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" in DOCKERFILE
-    assert "kubectl.sha256" in DOCKERFILE
-    assert "sha256sum -c" in DOCKERFILE
+    assert re.fullmatch(r"[0-9a-f]{64}", arg("KUBECTL_SHA256"))
+    # the checksum is pinned here, not fetched from the host that serves the binary
+    assert "kubectl.sha256" not in DOCKERFILE
+    assert any(
+        "${KUBECTL_SHA256}" in line and "sha256sum -c" in line
+        for line in instructions()
+    )
 
 
 def test_claude_is_pinned_and_checksum_verified():
