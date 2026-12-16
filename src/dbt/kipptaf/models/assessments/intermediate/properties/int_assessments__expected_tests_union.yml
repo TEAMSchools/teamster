@@ -182,18 +182,16 @@ unit_tests:
             canonical_assessment_id: 10
             source_type: internal
           - { <<: *anchor, source_type: iready }
-      - input: ref("int_assessments__assessments_members")
-        rows:
-          - source: illuminate
-            assessment_id: 10
-            module_code: QA1
-            module_type: QA
-            academic_year_clean: 2025
       - input: ref("int_assessments__assessments_canonical")
-        rows:
-          - source: illuminate
-            canonical_assessment_id: 10
-            administered_date: 2025-10-01
+        format: sql
+        rows: |
+          select
+              'illuminate' as source,
+              10 as canonical_assessment_id,
+              date '2025-10-01' as administered_date,
+              'QA1' as module_code,
+              'QA' as module_type,
+              2025 as academic_year_clean,
       - input: ref("int_assessments__benchmark_expected_tests")
         rows: []
       - input: ref("int_assessments__state_expected_tests")
@@ -238,8 +236,6 @@ unit_tests:
     model: int_assessments__expected_tests_union
     given:
       - input: ref("int_assessments__score_anchors")
-        rows: []
-      - input: ref("int_assessments__assessments_members")
         rows: []
       - input: ref("int_assessments__assessments_canonical")
         rows: []
@@ -286,8 +282,6 @@ unit_tests:
     model: int_assessments__expected_tests_union
     given:
       - input: ref("int_assessments__score_anchors")
-        rows: []
-      - input: ref("int_assessments__assessments_members")
         rows: []
       - input: ref("int_assessments__assessments_canonical")
         rows: []
@@ -340,8 +334,6 @@ unit_tests:
         current_academic_year: 2026
     given:
       - input: ref("int_assessments__score_anchors")
-        rows: []
-      - input: ref("int_assessments__assessments_members")
         rows: []
       - input: ref("int_assessments__assessments_canonical")
         rows: []
@@ -401,26 +393,24 @@ unit_tests:
               student_number: 102,
               canonical_assessment_id: 11,
             }
-      - input: ref("int_assessments__assessments_members")
-        rows:
-          - source: illuminate
-            assessment_id: 10
-            module_code: CUMULATIVE1
-            module_type: null
-            academic_year_clean: 2025
-          - source: illuminate
-            assessment_id: 11
-            module_code: QA1
-            module_type: QA
-            academic_year_clean: 2025
       - input: ref("int_assessments__assessments_canonical")
-        rows:
-          - source: illuminate
-            canonical_assessment_id: 10
-            administered_date: 2025-10-01
-          - source: illuminate
-            canonical_assessment_id: 11
-            administered_date: 2025-10-01
+        format: sql
+        rows: |
+          select
+              'illuminate' as source,
+              10 as canonical_assessment_id,
+              date '2025-10-01' as administered_date,
+              'CUMULATIVE1' as module_code,
+              cast(null as string) as module_type,
+              2025 as academic_year_clean,
+          union all
+          select
+              'illuminate' as source,
+              11 as canonical_assessment_id,
+              date '2025-10-01' as administered_date,
+              'QA1' as module_code,
+              'QA' as module_type,
+              2025 as academic_year_clean,
       - input: ref("int_assessments__benchmark_expected_tests")
         rows:
           - student_number: 104
@@ -539,8 +529,6 @@ unit_tests:
     model: int_assessments__expected_tests_union
     given:
       - input: ref("int_assessments__score_anchors")
-        rows: []
-      - input: ref("int_assessments__assessments_members")
         rows: []
       - input: ref("int_assessments__assessments_canonical")
         rows: []

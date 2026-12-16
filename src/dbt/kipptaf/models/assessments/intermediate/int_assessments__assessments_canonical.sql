@@ -29,6 +29,9 @@ with
                 if(m.assessment_id = rg.canonical_assessment_id, m.module_code, null)
             ) as module_code,
             max(
+                if(m.assessment_id = rg.canonical_assessment_id, m.module_type, null)
+            ) as module_type,
+            max(
                 if(m.assessment_id = rg.canonical_assessment_id, m.academic_year, null)
             ) as academic_year,
             max(
@@ -55,6 +58,7 @@ select
     subject_area,
     scope,
     module_code,
+    module_type,
     academic_year,
     academic_year_clean,
     grade_level_id,

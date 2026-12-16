@@ -96,9 +96,9 @@ with
 
 -- The expected internal tests are the score anchors' internal rows: 1 per
 -- student and canonical test, replacements and undated tests excluded. The
--- administration key reads module_code and academic_year_clean from the
--- members model on the canonical id, as the scores fact does (marts
--- CLAUDE.md, hash-change discipline).
+-- administration key's module_code and academic_year_clean match the scores
+-- fact's read of members on the canonical id: canonical takes them from that
+-- same member row (marts CLAUDE.md, hash-change discipline).
 select
     'internal' as expectation_family,
 
@@ -107,15 +107,15 @@ select
 
     {{ extract_region("s") }} as region,
 
-    a.academic_year_clean as academic_year,
+    c.academic_year_clean as academic_year,
 
     s.source as admin_source,
 
-    a.module_code as admin_module_code,
+    c.module_code as admin_module_code,
 
     c.administered_date as admin_administered_date,
 
-    a.academic_year_clean as admin_academic_year,
+    c.academic_year_clean as admin_academic_year,
 
     s._dbt_source_project as admin_source_project,
 
@@ -133,7 +133,7 @@ select
     rs.enrollment_academic_year,
     rs.subject_area,
 
-    a.module_type,
+    c.module_type,
 
     g.assessment_goal_key,
 
@@ -141,10 +141,6 @@ select
     cast(null as bool) as is_aimline_expected,
     cast(null as string) as aimline_cohort_level,
 from {{ ref("int_assessments__score_anchors") }} as s
-inner join
-    {{ ref("int_assessments__assessments_members") }} as a
-    on s.source = a.source
-    and s.canonical_assessment_id = a.assessment_id
 inner join
     {{ ref("int_assessments__assessments_canonical") }} as c
     on s.source = c.source
@@ -160,7 +156,7 @@ left join
 -- no type takes the goal row with no module type
 left join
     goals as g
-    on a.module_type is not distinct from g.module_type
+    on c.module_type is not distinct from g.module_type
     and rs.powerschool_school_id = g.school_id
     and rs.enrollment_academic_year = g.academic_year
     and rs.grade_level = g.grade_level
