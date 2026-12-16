@@ -18,7 +18,18 @@ models:
       ADP membership feed, and scoped to the coordinator's own school. It is
       also granted to Miami School Leaders in Residence, matched on job title
       and scoped to every school in their region, because their home location is
-      the regional office rather than a campus.
+      the regional office rather than a campus. `School Assistant Admin` is also
+      granted at the person's home school when their Cube observations scope
+      includes all teaching staff
+      (`dim_staff_cube_access.staff_observations_scope` is `teaching_staff`),
+      matched on `staff_key`. This is how the data team grants AP-level Grow
+      access, through a row on the Cube access individual exceptions sheet; the
+      Cube role sheet grants it the same way. A School Leader keeps `School
+      Admin` only, and a teacher keeps coaching access to their ADP reports
+      only, so neither gains the role this way. Other scope values leave Grow
+      roles as ADP sets them. The grant is always at the home school: a location
+      on the exception row widens Cube access only, and a person whose home
+      location is not a Grow school gets nothing in Grow.
     data_tests:
       - dbt_utils.expression_is_true:
           arguments:
@@ -188,6 +199,15 @@ unit_tests:
       people_roles inner join and the sync never sees them.
     model: rpt_schoolmint_grow__users
     given:
+      - input: ref('dim_staff_cube_access')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as staff_key,
+              cast(null as string) as google_email,
+              cast(null as string) as staff_observations_scope
+          from unnest([1])
+          where false
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
@@ -293,6 +313,15 @@ unit_tests:
       the sync can strip their roles.
     model: rpt_schoolmint_grow__users
     given:
+      - input: ref('dim_staff_cube_access')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as staff_key,
+              cast(null as string) as google_email,
+              cast(null as string) as staff_observations_scope
+          from unnest([1])
+          where false
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
@@ -411,6 +440,15 @@ unit_tests:
       vars:
         current_academic_year: 2026
     given:
+      - input: ref('dim_staff_cube_access')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as staff_key,
+              cast(null as string) as google_email,
+              cast(null as string) as staff_observations_scope
+          from unnest([1])
+          where false
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
@@ -557,6 +595,15 @@ unit_tests:
       vars:
         current_academic_year: 2026
     given:
+      - input: ref('dim_staff_cube_access')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as staff_key,
+              cast(null as string) as google_email,
+              cast(null as string) as staff_observations_scope
+          from unnest([1])
+          where false
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
@@ -736,6 +783,15 @@ unit_tests:
       vars:
         current_academic_year: 2026
     given:
+      - input: ref('dim_staff_cube_access')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as staff_key,
+              cast(null as string) as google_email,
+              cast(null as string) as staff_observations_scope
+          from unnest([1])
+          where false
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
@@ -855,6 +911,15 @@ unit_tests:
       vars:
         current_academic_year: 2026
     given:
+      - input: ref('dim_staff_cube_access')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as staff_key,
+              cast(null as string) as google_email,
+              cast(null as string) as staff_observations_scope
+          from unnest([1])
+          where false
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
@@ -983,6 +1048,15 @@ unit_tests:
       extra. Regional Observer never sets readonly.
     model: rpt_schoolmint_grow__users
     given:
+      - input: ref('dim_staff_cube_access')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as staff_key,
+              cast(null as string) as google_email,
+              cast(null as string) as staff_observations_scope
+          from unnest([1])
+          where false
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
@@ -1143,6 +1217,15 @@ unit_tests:
       either.
     model: rpt_schoolmint_grow__users
     given:
+      - input: ref('dim_staff_cube_access')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as staff_key,
+              cast(null as string) as google_email,
+              cast(null as string) as staff_observations_scope
+          from unnest([1])
+          where false
       - input: ref('int_people__staff_roster')
         format: sql
         rows: |
@@ -1277,4 +1360,166 @@ unit_tests:
             regional_admin_school_ids: [],
             readonly: 0,
             group_type: observers,
+          }
+
+  - name: unit_grow_users_teaching_staff_scope_grants_assistant_admin
+    description:
+      Pins the Cube observations-scope grant. A staff member whose
+      dim_staff_cube_access staff_observations_scope is teaching_staff gets
+      School Assistant Admin even when their ADP tier gives no role (601), and
+      an AP by tier with the same scope gets the role once, not twice (604).
+      all_in_scope (602), reporting_chain (603), and a person with no mart row
+      (605) keep the roles ADP gives them, here none. A School Leader with the
+      scope stays School Admin only (606), and a teacher with the scope stays a
+      Teacher, whose coaching access comes only from ADP reports (607).
+    model: rpt_schoolmint_grow__users
+    given:
+      - input: ref('dim_staff_cube_access')
+        format: sql
+        rows: |
+          select
+              to_hex(md5('601')) as staff_key,
+              'u601@example.org' as google_email,
+              'teaching_staff' as staff_observations_scope
+          union all
+          select to_hex(md5('602')), 'u602@example.org', 'all_in_scope'
+          union all
+          select to_hex(md5('603')), 'u603@example.org', 'reporting_chain'
+          union all
+          select to_hex(md5('604')), 'u604@example.org', 'teaching_staff'
+          union all
+          select to_hex(md5('606')), 'u606@example.org', 'teaching_staff'
+          union all
+          select to_hex(md5('607')), 'u607@example.org', 'teaching_staff'
+      - input: ref('int_people__staff_roster')
+        format: sql
+        rows: |
+          select
+              employee_number,
+              concat('u', cast(employee_number as string), '@example.org')
+              as google_email,
+              cast(null as int64) as reports_to_employee_number,
+              'KIPP TEAM Academy' as home_work_location_reporting_name,
+              'KIPP TEAM Academy' as home_work_location_name,
+              'Operations' as home_department_name,
+              'kippnewark' as home_work_location_dagster_code_location,
+              'Staff' as given_name,
+              cast(employee_number as string) as family_name_1,
+              'Active' as assignment_status,
+              case
+                  employee_number
+                  when 604
+                  then 'Assistant School Leaders'
+                  when 606
+                  then 'School Leader'
+                  when 607
+                  then 'Teacher'
+                  else 'DSOs'
+              end as job_function,
+              case
+                  employee_number
+                  when 604
+                  then 'Assistant Principal'
+                  when 606
+                  then 'Principal'
+                  when 607
+                  then 'Teacher'
+                  else 'Director'
+              end as job_title,
+              cast(null as string) as powerschool_teacher_number,
+              concat('u', cast(employee_number as string), '@example.org')
+              as user_principal_name,
+              cast(null as date) as worker_termination_date,
+              cast(null as string) as worker_id
+          from unnest([601, 602, 603, 604, 605, 606, 607]) as employee_number
+      - input: ref('int_students__teacher_grade_levels')
+        rows: []
+      - input: ref('stg_adp_workforce_now__employee_memberships')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as associate_id,
+              cast(null as string) as membership_description,
+              cast(null as bool) as is_current
+          from unnest([1])
+          where false
+      - input: ref('int_people__location_crosswalk')
+        format: sql
+        rows: |
+          select
+              'KIPP TEAM Academy' as location_name,
+              'kippnewark' as location_dagster_code_location
+      - input: ref('stg_schoolmint_grow__roles')
+        format: sql
+        rows: |
+          select 'r-coach' as role_id, 'Coach' as name
+          union all
+          select 'r-teacher', 'Teacher'
+          union all
+          select 'r-saa', 'School Assistant Admin'
+          union all
+          select 'r-sa', 'School Admin'
+          union all
+          select 'r-ra', 'Regional Admin'
+      - input: ref('stg_schoolmint_grow__schools')
+        format: sql
+        rows: |
+          select
+              'sch-team' as school_id,
+              'KIPP TEAM Academy' as name,
+              cast(null as string) as archived_at
+      - input: ref('stg_schoolmint_grow__users')
+        format: sql
+        rows: |
+          select
+              concat('usr-', cast(internal_id_int as string)) as user_id,
+              internal_id_int,
+              cast(null as string) as archived_at,
+              cast(null as string) as email,
+              cast(null as string) as name,
+              cast(null as string) as coach,
+              false as inactive,
+              false as read_only,
+              cast(null as string) as default_information_course,
+              cast(null as string) as default_information_grade_level,
+              cast(null as string) as default_information_school,
+              cast(
+                  null as array<struct<`_id` string, name string>>
+              ) as roles,
+              cast([] as array<string>) as regional_admin_schools
+          from unnest([601, 602, 603, 604, 605, 606, 607]) as internal_id_int
+      - input: ref('stg_schoolmint_grow__generic_tags')
+        format: sql
+        rows: |
+          select
+              cast(null as string) as tag_id,
+              cast(null as string) as name,
+              cast(null as string) as abbreviation,
+              cast(null as string) as tag_type
+          from unnest([1])
+          where false
+    expect:
+      rows:
+        - {
+            user_internal_id: 601,
+            role_names: [School Assistant Admin],
+            group_type: observers,
+          }
+        - { user_internal_id: 602, role_names: [], group_type: "" }
+        - { user_internal_id: 603, role_names: [], group_type: "" }
+        - {
+            user_internal_id: 604,
+            role_names: [School Assistant Admin],
+            group_type: observers,
+          }
+        - { user_internal_id: 605, role_names: [], group_type: "" }
+        - {
+            user_internal_id: 606,
+            role_names: [School Admin],
+            group_type: observers,
+          }
+        - {
+            user_internal_id: 607,
+            role_names: [Teacher],
+            group_type: observees,
           }

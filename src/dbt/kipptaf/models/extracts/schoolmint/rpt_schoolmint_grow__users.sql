@@ -47,6 +47,8 @@ with
                 sr.job_function in ('Teacher', 'Teacher in Residence'), false
             ) as is_teacher,
 
+            {{ staff_key("sr.employee_number") }} as staff_key,
+
             /* ADP records some Associate Directors at staff level */
             if(
                 sr.job_function = 'KTAF or Regional Staff'
@@ -130,8 +132,13 @@ with
 
             sr.tier = 'School Leader' as is_school_admin,
 
-            sr.tier
-            in ('Assistant School Leaders', 'Deans') as is_school_assistant_admin,
+            sr.tier in ('Assistant School Leaders', 'Deans')
+            or coalesce(
+                sca.staff_observations_scope = 'teaching_staff'
+                and not sr.is_teacher
+                and sr.tier != 'School Leader',
+                false
+            ) as is_school_assistant_admin,
 
             sr.tier in (
                 'Chief Level',
@@ -151,6 +158,8 @@ with
         from staff as sr
         left join
             instructional_managers as im on sr.employee_number = im.employee_number
+        left join
+            {{ ref("dim_staff_cube_access") }} as sca on sr.staff_key = sca.staff_key
         where
             sr.user_principal_name is not null
             and sr.home_department_name != 'Data'
