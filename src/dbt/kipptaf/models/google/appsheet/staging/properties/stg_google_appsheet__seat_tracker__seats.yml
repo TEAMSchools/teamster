@@ -23,6 +23,9 @@ models:
           app. 0, 1, 2 and 999995 to 999999 are placeholders. A number with no
           staff record shows as a blank name downstream; fix the number on the
           seat in the Seat Tracker app.
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           # TODO(#5558): runbook
           - dbt_utils.relationships_where:
@@ -41,6 +44,9 @@ models:
           app. 0, 1, 2 and 999995 to 999999 are placeholders. A number with no
           staff record shows as a blank name downstream; fix the number on the
           seat in the Seat Tracker app.
+        config:
+          meta:
+            contains_pii: true
         data_tests:
           # TODO(#5558): runbook
           - dbt_utils.relationships_where:
