@@ -20,23 +20,27 @@ with
             es.academic_year,
             es._dbt_source_project,
 
-            pf.is_graduation_iep_exempt_ela,
-            pf.is_graduation_iep_exempt_math,
-
             -- Florida state scores are keyed on the Florida Education Identifier
             if(
                 es._dbt_source_project = 'kippmiami',
                 ss.florida_education_identifier,
                 ss.state_studentnumber
             ) as state_test_student_id,
+
+            -- the student record keeps only the current value, so past years
+            -- are unknown
+            if(
+                es.academic_year = {{ var("current_academic_year") }},
+                ss.is_graduation_iep_exempt_ela,
+                null
+            ) as is_graduation_iep_exempt_ela,
+
+            if(
+                es.academic_year = {{ var("current_academic_year") }},
+                ss.is_graduation_iep_exempt_math,
+                null
+            ) as is_graduation_iep_exempt_math,
         from {{ ref("int_students__enrollment_stints") }} as es
-        left join
-            {{ ref("int_students__enrollment_program_flags") }} as pf
-            on es.student_number = pf.student_number
-            and es._dbt_source_project = pf._dbt_source_project
-            and es.academic_year = pf.academic_year
-            and es.entrydate is not distinct from pf.entrydate
-            and es.schoolid is not distinct from pf.schoolid
         left join
             {{ ref("int_students__students") }} as ss
             on es.student_number = ss.student_number

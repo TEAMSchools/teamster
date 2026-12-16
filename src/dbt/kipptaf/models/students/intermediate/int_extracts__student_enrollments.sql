@@ -30,7 +30,6 @@ with
             gifted_and_talented,
             homeless_code,
             homeless_primary_nighttime_residence_code,
-            is_504,
             is_homeless,
             lep_status,
             lunchstatus,
@@ -60,7 +59,6 @@ with
             /* Focus only */
             cast(null as int64) as homeless_primary_nighttime_residence_code,
             cast(null as string) as gifted_and_talented,
-            cast(null as bool) as is_504,
             cast(null as string) as `state`,
         from union_relations
 
@@ -84,7 +82,6 @@ with
             /* Focus only */
             stu.homeless_primary_nighttime_residence_code,
             stu.gifted_and_talented,
-            stu.is_504,
             enr.state,
         from {{ ref("int_focus__student_enrollment_roster") }} as enr
         left join
@@ -107,7 +104,6 @@ with
             sa.is_homeless,
             sa.homeless_primary_nighttime_residence_code,
             sa.gifted_and_talented,
-            sa.is_504,
 
             ss.first_name,
             ss.middle_name,
@@ -126,6 +122,20 @@ with
 
             -- the address state: Focus's for Miami, the student spine's elsewhere
             if(es.region = 'Miami', sa.state, ss.state) as address_state,
+
+            -- the student record keeps only the current value, so past years
+            -- are unknown
+            if(
+                es.academic_year = {{ var("current_academic_year") }},
+                ss.is_graduation_iep_exempt_ela,
+                null
+            ) as is_graduation_iep_exempt_ela,
+
+            if(
+                es.academic_year = {{ var("current_academic_year") }},
+                ss.is_graduation_iep_exempt_math,
+                null
+            ) as is_graduation_iep_exempt_math,
         from {{ ref("int_students__enrollment_stints") }} as es
         left join
             stint_attributes as sa
@@ -145,7 +155,6 @@ with
         select
             ar.* except (
                 gifted_and_talented,
-                is_504,
                 homeless_code,
                 homeless_primary_nighttime_residence_code,
                 spedlep,
@@ -207,11 +216,6 @@ with
             coalesce(
                 njs.gifted_and_talented, ar.gifted_and_talented, 'N'
             ) as gifted_and_talented,
-
-            fl.is_504,
-            fl.is_tutoring,
-            fl.is_graduation_iep_exempt_ela,
-            fl.is_graduation_iep_exempt_math,
 
             if(sip.students_student_number is not null, true, false) as is_sipps,
 
@@ -404,14 +408,6 @@ with
         left join
             {{ ref("stg_illuminate__public__students") }} as ill
             on ar.student_number = ill.local_student_id
-        left join
-            {{ ref("int_students__enrollment_program_flags") }} as fl
-            on ar.student_number = fl.student_number
-            and ar._dbt_source_project = fl._dbt_source_project
-            and ar.academic_year = fl.academic_year
-            -- graduate placeholders have no entrydate, and schoolid can be null
-            and ar.schoolid is not distinct from fl.schoolid
-            and ar.entrydate is not distinct from fl.entrydate
         left join
             {{ ref("int_students__course_enrollments") }} as sip
             on ar.student_number = sip.students_student_number

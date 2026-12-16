@@ -109,6 +109,24 @@ models:
         config:
           meta:
             contains_pii: true
+      - name: is_graduation_iep_exempt_ela
+        description: >-
+          Whether the student's IEP exempts them from New Jersey's graduation
+          assessment requirement in ELA. The student's current value; the
+          student record keeps no history, so a reader at year grain fills it
+          for the current academic year only. Null for Miami.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_graduation_iep_exempt_math
+        description: >-
+          Whether the student's IEP exempts them from New Jersey's graduation
+          assessment requirement in Math. The student's current value; the
+          student record keeps no history, so a reader at year grain fills it
+          for the current academic year only. Null for Miami.
+        config:
+          meta:
+            contains_pii: true
       - name: _dbt_source_project
         description:
           District code location, passed through from the source union view.
@@ -173,6 +191,18 @@ unit_tests:
         rows: []
       - input: ref('stg_people__student_logins')
         rows: []
+      # sql format: the union view fixes its columns when built, so a stale
+      # copy of it can lack columns this model reads.
+      - input: ref('stg_powerschool__s_nj_stu_x')
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as studentsdcid,
+            cast(null as string) as _dbt_source_project,
+            cast(null as bool) as is_graduation_iep_exempt_ela,
+            cast(null as bool) as is_graduation_iep_exempt_math,
+          from unnest([1])
+          where false
       - input: ref('int_finalsite__contact_id_attributes')
         format: sql
         rows: |

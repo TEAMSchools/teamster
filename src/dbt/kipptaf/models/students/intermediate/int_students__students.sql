@@ -185,6 +185,8 @@ select
     cast(null as string) as florida_student_number,
     cast(null as string) as florida_education_identifier,
     sl.google_email,
+    njs.is_graduation_iep_exempt_ela,
+    njs.is_graduation_iep_exempt_math,
 
     -- branch on the match, not on nulls, so all four come from one source
     if(fa.student_number is not null, fa.street, p.street) as street,
@@ -199,6 +201,10 @@ left join
 left join
     {{ ref("stg_people__student_logins") }} as sl
     on p.student_number = sl.student_number
+left join
+    {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
+    on p.dcid = njs.studentsdcid
+    and p._dbt_source_project = njs._dbt_source_project
 
 union all
 
@@ -360,6 +366,8 @@ select
     s.florida_student_number,
     s.florida_education_identifier,
     sl.google_email,
+    cast(null as bool) as is_graduation_iep_exempt_ela,
+    cast(null as bool) as is_graduation_iep_exempt_math,
     cast(null as string) as street,
     cast(null as string) as city,
     cast(null as string) as state,

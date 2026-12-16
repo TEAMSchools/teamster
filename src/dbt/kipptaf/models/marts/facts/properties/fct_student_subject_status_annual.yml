@@ -111,8 +111,7 @@ models:
           meta:
             contains_pii: true
             source_column:
-              int_students__enrollment_program_flags.is_graduation_iep_exempt_ela
-              / _math
+              int_students__students.is_graduation_iep_exempt_ela / _math
 
 unit_tests:
   - name: test_fct_student_subject_status_annual_by_discipline
@@ -126,6 +125,10 @@ unit_tests:
       is the year's latest assignment in the subject or Bucket 4 when there is
       none, and a second stint or a graduate placeholder adds no rows.
     model: fct_student_subject_status_annual
+    overrides:
+      vars:
+        # the graduation IEP exemption is filled for the current year only
+        current_academic_year: 2025
     given:
       - input: ref("int_students__enrollment_stints")
         format: sql
@@ -151,24 +154,13 @@ unit_tests:
               7 as student_number,
               'kippmiami' as _dbt_source_project,
               'NJ7' as state_studentnumber,
-              'S7' as florida_education_identifier
+              'S7' as florida_education_identifier,
+              cast(null as bool) as is_graduation_iep_exempt_ela,
+              cast(null as bool) as is_graduation_iep_exempt_math
           union all
-          select 8, 'kippnewark', 'NJ8', null
+          select 8, 'kippnewark', 'NJ8', null, true, false
           union all
-          select 9, 'kippnewark', 'NJ9', null
-      - input: ref("int_students__enrollment_program_flags")
-        format: sql
-        rows: |
-          select
-              8 as student_number,
-              'kippnewark' as _dbt_source_project,
-              2025 as academic_year,
-              date '2024-09-03' as entrydate,
-              80 as schoolid,
-              true as is_graduation_iep_exempt_ela,
-              false as is_graduation_iep_exempt_math
-          union all
-          select 9, 'kippnewark', 2025, null, 90, true, true
+          select 9, 'kippnewark', 'NJ9', null, true, true
       - input: ref("int_assessments__state_scores")
         format: sql
         rows: |

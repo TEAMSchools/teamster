@@ -379,6 +379,27 @@ models:
           build; 1 marks the student's most recent stint at that level. Filter
           school_level and rn_school_level = 1 for the school a student last
           attended at a level, such as their middle school.
+      - name: is_504
+        data_type: boolean
+        description: >-
+          Whether the student has a Section 504 plan. New Jersey reads the plan
+          flag from the stint's re-enrollment record when one exists, else from
+          the student record, and is false when neither sets it. Miami reads the
+          Focus student record, and a null there means the flag is unset, not a
+          negative.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_tutoring
+        data_type: boolean
+        description: >-
+          Whether today falls inside the student's latest Tutoring program
+          enrollment for the academic year. The same value sits on every stint
+          the student holds that year. False for Miami, which has no PowerSchool
+          program enrollments.
+        config:
+          meta:
+            contains_pii: true
       - name: districtcoderesident_stint
         data_type: string
         description: >-
@@ -507,9 +528,12 @@ unit_tests:
             cast(null as int64) as studentsdcid,
             cast(null as string) as _dbt_source_project,
             cast(null as string) as districtcoderesident,
+            cast(null as bool) as is_504,
           from unnest([1])
           where false
       - input: ref('stg_powerschool__s_nj_ren_x')
+        rows: []
+      - input: ref('int_students__program_enrollments')
         rows: []
       - input: ref('int_students__calendar_day')
         rows:

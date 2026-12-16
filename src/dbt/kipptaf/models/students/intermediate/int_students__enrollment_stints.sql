@@ -66,6 +66,7 @@ with
             _dbt_source_project,
             idea_educational_environment,
             idea_educational_environment_label,
+            is_504,
             student_number,
 
             if(
@@ -97,6 +98,8 @@ with
             adv.advisory_section_number,
             adv.advisory_name,
             adv.advisor_lastfirst,
+
+            stu.is_504 as focus_is_504,
 
             yg.grade_level_prev,
             yg.academic_year_prev,
@@ -310,6 +313,9 @@ with
             exit_code_kf,
             exit_code_ts,
             is_self_contained,
+
+            /* Focus only */
+            cast(null as bool) as focus_is_504,
         from powerschool_conformed
 
         union all
@@ -378,6 +384,8 @@ with
             cast(null as string) as exit_code_kf,
             cast(null as string) as exit_code_ts,
             cast(null as bool) as is_self_contained,
+
+            focus_is_504,
         from focus_final
     ),
 
@@ -449,6 +457,21 @@ with
                 njr.districtcoderesident,
                 njs.districtcoderesident
             ) as districtcoderesident_stint,
+
+            -- a Miami null means the Focus flag is unset, not a negative
+            if(
+                sf.region = 'Miami',
+                sf.focus_is_504,
+                coalesce(njr.pid_504_tf, njs.is_504, false)
+            ) as is_504,
+
+            -- Miami has no studentid, so it never matches and stays false
+            if(
+                current_date('{{ var("local_timezone") }}')
+                between tut.enter_date and tut.exit_date,
+                true,
+                false
+            ) as is_tutoring,
         from stint_flags as sf
         left join
             school_year_bounds as syb
@@ -463,6 +486,13 @@ with
             {{ ref("stg_powerschool__s_nj_ren_x") }} as njr
             on sf.reenrollments_dcid = njr.reenrollmentsdcid
             and sf._dbt_source_project = njr._dbt_source_project
+        left join
+            {{ ref("int_students__program_enrollments") }} as tut
+            on sf.studentid = tut.studentid
+            and sf.academic_year = tut.academic_year
+            and sf._dbt_source_project = tut._dbt_source_project
+            and tut.specprog_name = 'Tutoring'
+            and tut.rn_student_program_year_desc = 1
     )
 
 select
@@ -530,6 +560,8 @@ select
     enrolled_window_start_date,
     enrolled_window_end_date,
     districtcoderesident_stint,
+    is_504,
+    is_tutoring,
 
     -- same value as _dbt_source_project, named for the Dagster code location;
     -- projected here rather than re-derived from _dbt_source_relation (#3142)

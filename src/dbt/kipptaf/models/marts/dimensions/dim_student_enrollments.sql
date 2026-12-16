@@ -21,9 +21,7 @@ select
     enr.is_retained_year,
     enr.year_in_network,
     enr.has_enrolled_day,
-
-    pf.is_tutoring,
-
+    enr.is_tutoring,
     enr.is_self_contained,
 
     sr.iep_classification,
@@ -36,7 +34,7 @@ select
     sr.is_meal_eligible,
 
     coalesce(enr.districtcoderesident_stint, 'Unknown') as resident_district,
-    coalesce(pf.is_504, false) as is_504,
+    coalesce(enr.is_504, false) as is_504,
     coalesce(enr.is_out_of_district, false) as is_out_of_district,
 
     coalesce(enr.rn_undergrad = 1, false) as is_latest_enrollment,
@@ -45,13 +43,6 @@ select
     ) as is_latest_middle_school_enrollment,
 
 from {{ ref("int_students__enrollment_stints") }} as enr
-left join
-    {{ ref("int_students__enrollment_program_flags") }} as pf
-    on enr.student_number = pf.student_number
-    and enr._dbt_source_project = pf._dbt_source_project
-    and enr.academic_year = pf.academic_year
-    and enr.entrydate is not distinct from pf.entrydate
-    and enr.schoolid is not distinct from pf.schoolid
 left join
     {{ ref("int_students__schools") }} as sch
     on enr.schoolid = sch.school_number

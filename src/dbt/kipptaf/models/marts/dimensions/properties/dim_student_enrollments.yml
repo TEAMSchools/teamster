@@ -194,7 +194,7 @@ models:
         config:
           meta:
             contains_pii: true
-            source_column: int_students__enrollment_program_flags.is_504
+            source_column: int_students__enrollment_stints.is_504
 
       - name: is_tutoring
         data_type: boolean
@@ -205,7 +205,7 @@ models:
         config:
           meta:
             contains_pii: true
-            source_column: int_students__enrollment_program_flags.is_tutoring
+            source_column: int_students__enrollment_stints.is_tutoring
 
       - name: is_self_contained
         data_type: boolean
@@ -320,7 +320,7 @@ unit_tests:
     given:
       - input: ref('int_students__enrollment_stints')
         format: sql
-        rows: &latest_flags |
+        rows: |
           select
             1001 as student_number,
             'kippnewark' as _dbt_source_project,
@@ -347,9 +347,6 @@ unit_tests:
           union all select 1002, 'kippnewark', 2026, date '2026-09-01', date '2027-06-29', 400, 5, null, null, null, 'ES', 1, 1, null, false, null, null, null, null
           union all select 1003, 'kippnewark', 2025, date '2025-09-01', date '2026-06-29', 200, 7, null, null, null, cast(null as string), null, null, null, false, null, null, null, null
           union all select 8400001, 'kippmiami', 2025, date '2025-08-11', date '2026-06-30', 500, 3, null, null, null, 'ES', 1, null, null, false, null, null, null, null
-      - input: ref('int_students__enrollment_program_flags')
-        format: sql
-        rows: *latest_flags
       - input: ref('int_students__schools')
         rows: []
       - input: ref('int_students__enrollment_status_rollup')
@@ -417,7 +414,7 @@ unit_tests:
     given:
       - input: ref('int_students__enrollment_stints')
         format: sql
-        rows: &stint_flags |
+        rows: |
           select
             1001 as student_number,
             'kippnewark' as _dbt_source_project,
@@ -442,9 +439,6 @@ unit_tests:
           union all select 1002, 'kippnewark', 2026, date '2026-09-02', date '2027-01-09', 100, 6, null, null, null, 'MS', 2, 2, null, false, null, false, false, null
           union all select 1002, 'kippnewark', 2026, date '2027-01-10', date '2027-06-14', 200, 6, null, null, null, 'MS', 1, 1, null, false, true, false, false, true
           union all select 1003, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, null, null, false, null, null, null, null
-      - input: ref('int_students__enrollment_program_flags')
-        format: sql
-        rows: *stint_flags
       - input: ref('int_students__schools')
         rows: []
       - input: ref('int_students__enrollment_status_rollup')
@@ -492,7 +486,7 @@ unit_tests:
     given:
       - input: ref('int_students__enrollment_stints')
         format: sql
-        rows: &status_columns |
+        rows: |
           select
             1001 as student_number,
             'kippnewark' as _dbt_source_project,
@@ -515,9 +509,6 @@ unit_tests:
             false as is_out_of_district
           union all select 1001, 'kippmiami', 2026, date '2026-09-02', date '2027-06-14', 500, 5, null, null, null, 'ES', 1, 1, null, false, false, false, null, false
           union all select 1003, 'kippnewark', 2027, cast(null as date), cast(null as date), 999999, 99, null, null, null, cast(null as string), null, null, null, false, null, null, null, null
-      - input: ref('int_students__enrollment_program_flags')
-        format: sql
-        rows: *status_columns
       - input: ref('int_students__schools')
         rows: []
       - input: ref('int_students__enrollment_status_rollup')
