@@ -1,8 +1,5 @@
 models:
   - name: int_topline__student_metrics
-    description: >-
-      Re-enabling this model needs the weekly attendance-contacts model rebuilt
-      on the marts first.
     config:
       enabled: false
       materialized: table

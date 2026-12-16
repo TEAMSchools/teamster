@@ -3,7 +3,10 @@ models:
     description: >-
       One row per enrollment stint, carrying the stint's 504, tutoring and
       graduation IEP exemption flags. The 504 and tutoring flags repeat on every
-      stint the student holds in the year.
+      stint the student holds in the year. Kept apart from
+      int_students__enrollment_stints on purpose; that view is inlined by every
+      enrollment reader, and only 3 of them need these flags, which add the NJ
+      state-record joins and a tutoring value that changes with today's date.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

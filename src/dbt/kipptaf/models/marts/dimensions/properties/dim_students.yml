@@ -101,8 +101,8 @@ models:
 
         config:
           meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
+            source_system: PowerSchool and Focus
+            source_model: int_students__students
             source_column: middle_name
             contains_pii: true
       - name: birth_date
