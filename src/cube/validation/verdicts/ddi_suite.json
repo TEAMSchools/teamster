@@ -2,7 +2,7 @@
   "key": "ddi_suite",
   "view": "student_assessment_scores_view",
   "asana_dashboard": "1213823831345180",
-  "moment": "2026-12-10T053826Z",
+  "moment": "2026-12-15T223351Z",
   "stale": false,
   "members": {
     "student_assessment_scores_view.abbreviation": {
@@ -52,16 +52,13 @@
       "why": ""
     },
     "student_assessment_scores_view.is_mastery": {
-      "verdict": "pass",
+      "verdict": "fail",
       "role": "measure",
       "comparisons": [
-        "pct_proficient__dki_grid",
-        "pct_proficient__dki_standards_grid",
-        "grade_goal_distance__grid_grade",
-        "school_goal_distance__lines_all",
-        "region_goal_distance__lines_all"
+        "pct_students_at_level__dki_bars",
+        "pct_students_at_level__dki_standards_bars"
       ],
-      "why": ""
+      "why": "pct_students_at_level__dki_bars: row group not decided, cells the formula check left to coverage; pct_students_at_level__dki_standards_bars: cells the formula check left to coverage"
     },
     "student_assessment_scores_view.lea_student_identifier": {
       "verdict": "pass",
@@ -92,6 +89,15 @@
         "pct_proficient__dki_standards_grid"
       ],
       "why": ""
+    },
+    "student_assessment_scores_view.pct_students_at_level": {
+      "verdict": "fail",
+      "role": "measure",
+      "comparisons": [
+        "pct_students_at_level__dki_bars",
+        "pct_students_at_level__dki_standards_bars"
+      ],
+      "why": "pct_students_at_level__dki_bars: row group not decided, cells the formula check left to coverage; pct_students_at_level__dki_standards_bars: cells the formula check left to coverage"
     },
     "student_assessment_scores_view.pct_taken": {
       "verdict": "fail",
@@ -177,5 +183,42 @@
       ],
       "why": ""
     }
+  },
+  "sheets": {
+    "checked": "2026-12-15T23:04:18Z",
+    "not_covered": [
+      "Asmt - Overall - Assessments Over Time",
+      "Asmt - Overall - Band Distribution",
+      "Asmt - Overall - Student Distribution",
+      "Asmt - Overall - Summary",
+      "Asmt - Overall - Teacher",
+      "Asmt - RGs - Band Distribution",
+      "Asmt - Standard - Band Distribution",
+      "Asmt - Standard - Student Distribution",
+      "Bright Spots",
+      "Classroom - Mastery Lines All",
+      "Classroom - Overall",
+      "LP - Assess This Week",
+      "LP - Bucket Rosters",
+      "LP2 - Walkthrough Indicators (2)",
+      "Mastery Roster",
+      "Module - Overall - Band Distribution",
+      "Module - Overall - Bucket Counts",
+      "Module - Overall - Bucket Mastery",
+      "Module - Overall - Network Overview",
+      "Module - Overall - Student Distribution",
+      "Module - Overall - Summary",
+      "Module - Overall - Teacher",
+      "Module - RGs - Band Distribution",
+      "Module - RGs - Student Distribution",
+      "Module - Standard - Band Distribution",
+      "Module - Standard - Student Distribution",
+      "O3 - Assessment Mastery",
+      "O3 - Standards Mastery",
+      "O3 - i-Ready",
+      "Region - Mastery Lines Level",
+      "School - Mastery Grid All",
+      "School - Mastery Lines Grade"
+    ]
   }
 }
