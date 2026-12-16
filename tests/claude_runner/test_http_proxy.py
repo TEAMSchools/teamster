@@ -10,6 +10,7 @@ import requests
 
 _MODULE = Path(__file__).parents[2] / ".k8s/claude-runner/http-proxy/http_proxy.py"
 _spec = importlib.util.spec_from_file_location("http_proxy", _MODULE)
+assert _spec and _spec.loader
 http_proxy = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(http_proxy)
 
@@ -43,6 +44,7 @@ class Proxy:
     def __init__(self, server, fake):
         self.server = server
         self.fake = fake
+        self.scopes_seen: list = []
 
     def get(self, path, headers=None, method="GET"):
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port)

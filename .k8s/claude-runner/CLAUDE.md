@@ -28,7 +28,10 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
 
 - Each proxy accepts ingress only from pods labeled
   `app.kubernetes.io/name: claude-runner` in namespace `claude-runner`, on its
-  pod port. Its egress is one vendor host and port, plus kube-dns.
+  pod port. Its egress is one vendor host and port, plus kube-dns. The exception
+  is `directory-proxy`: 3 Google hosts plus the metadata server (see
+  _Third-party behavior_). The DNS egress rule assumes kube-dns; if the cluster
+  uses Cloud DNS, change that rule before applying.
 - Pods run non-root with all capabilities dropped and a read-only root
   filesystem. Only `directory-proxy` mounts a service account token.
 - Third-party images are pinned by digest. Images built from this folder use
@@ -69,6 +72,7 @@ Service DNS names are `<proxy>.claude-proxies.svc`.
 | Active Directory | `LdapResource` with host `ldap-proxy.claude-proxies.svc`, port `1389`, `use_ssl=False`, `user` and `password` unset                                                       |
 | Illuminate       | the `ILLUMINATE_DB_*` variables: host `illuminate-pg.claude-proxies.svc`, password empty (PgBouncer `trust`), user as in prod. The Service serves 5432                    |
 | Renaissance      | the `RENLEARN_SFTP_*` variables: host `renlearn-sftp.claude-proxies.svc`, username `renlearn`, password `renlearn-via-proxy` (fixed, not a secret). The Service serves 22 |
+| Large pages      | The proxy buffers the full upstream response before scrubbing it. Set `request_timeout` on `DeansListResource` and `OvergradResource` higher than prod's 60.0             |
 | PowerSchool      | `OracleResource` host `ps-tunnel.claude-proxies.svc`, port `1521`. The Oracle login stays in the session, the one allowed exception. `SSHResource` is not used            |
 
 ## Accepted risk: password changes
@@ -100,15 +104,15 @@ a password_. Do not widen it: no new proxy may pass a credential-changing call.
   unverified.
 - sshpiper (`farmer1992/sshpiperd`, `full-v1.6.4`): the YAML plugin cannot send
   a fixed password upstream. Its `to.password` field exists in the source, but
-  `OverridePassword` returns nothing, and the README marks it unimplemented
-  (issue 555). The Kubernetes plugin can (`password_secret`), but it needs a
-  service account, RBAC, and a CRD in `claude-proxies`. So `renlearn-sftp` uses
-  the Lua plugin (`sshpiper_on_password` returns `host`, `username`, `password`,
+  `OverridePassword` returns nothing, and the README marks it unimplemented. The
+  Kubernetes plugin can (`password_secret`), but it needs a service account,
+  RBAC, and a CRD in `claude-proxies`. So `renlearn-sftp` uses the Lua plugin
+  (`sshpiper_on_password` returns `host`, `username`, `password`,
   `known_hosts_data`). Unverified: the plugin path `/sshpiperd/plugins/lua`,
   that `io.open` works in its Lua state, and that the upstream table's password
-  key is `password`. Host keys regenerate in `/tmp/hostkeys` on each pod start,
-  so the runner's SFTP client must not pin the proxy's host key. The daemon runs
-  with `--disable-local-forwarding`, `--disable-remote-forwarding`, and
+  key is `password`. Host keys regenerate in `/tmp` on each pod start, so the
+  runner's SFTP client must not pin the proxy's host key. The daemon runs with
+  `--disable-local-forwarding`, `--disable-remote-forwarding`, and
   `--allowed-channel-types=session` (all present in the v1.6.4 `main.go`), so
   the session cannot tunnel through the vendor server. The Lua
   `known_hosts_data` must never be empty: an empty value skips upstream host-key
@@ -120,5 +124,3 @@ a password_. Do not widen it: no new proxy may pass a credential-changing call.
   switch). `server_tls_sslmode = require` assumes the Illuminate server accepts
   TLS and does not verify its certificate. Source:
   https://www.pgbouncer.org/config.html.
-- Unverified: none of the manifests have been applied, and the Lua script and
-  slapd config have not been run.

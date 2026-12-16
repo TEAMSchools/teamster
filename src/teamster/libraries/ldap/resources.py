@@ -22,7 +22,7 @@ class LdapResource(ConfigurableResource):
             server=self._server,
             user=self.user,
             password=self.password,
-            **({"authentication": NTLM} if self.user else {}),
+            authentication=NTLM if self.user else None,
         )
 
         self._connection.bind()

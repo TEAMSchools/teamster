@@ -94,6 +94,7 @@ def google_credentials(scopes: Sequence[str]) -> service_account.Credentials:
             service_account_email=source.service_account_email,
         ),
         service_account_email=source.service_account_email,
+        # trunk-ignore(bandit/B106): token_uri is a public URL, not a password
         token_uri="https://accounts.google.com/o/oauth2/token",  # noqa: S106
         scopes=list(scopes),
     )
@@ -255,6 +256,7 @@ def make_handler(
 
 def serve(config: ProxyConfig) -> None:
     server = ThreadingHTTPServer(
+        # trunk-ignore(bandit/B104): must listen on the pod IP; the NetworkPolicy limits ingress to the runner pod
         ("0.0.0.0", config.listen_port),  # noqa: S104
         make_handler(config, requests.Session()),
     )

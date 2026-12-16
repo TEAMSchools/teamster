@@ -87,7 +87,7 @@ def test_ldap_proxy_mode_is_plain_anonymous(monkeypatch):
     assert server.call_args.kwargs["use_ssl"] is False
     assert conn.call_args.kwargs["user"] is None
     assert conn.call_args.kwargs["password"] is None
-    assert "authentication" not in conn.call_args.kwargs
+    assert conn.call_args.kwargs["authentication"] is None
 
 
 def test_directory_proxy_mode_uses_endpoint_and_no_credentials(monkeypatch):

@@ -37,7 +37,8 @@ spec:
             - name: SSH_HOST
               value: REPLACE_ME_PS_SSH_HOST
             - name: SSH_PORT
-              value: REPLACE_ME_PS_SSH_PORT
+              # trunk-ignore(yamllint/quoted-strings): the filled-in port is an integer; Kubernetes needs a string here
+              value: "REPLACE_ME_PS_SSH_PORT"
             - name: REMOTE_BIND_HOST
               value: REPLACE_ME_PS_ORACLE_HOST
             - name: SSH_USER

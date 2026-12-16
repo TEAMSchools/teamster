@@ -35,7 +35,8 @@ spec:
             - name: LDAP_HOST_IP
               value: REPLACE_ME_LDAP_HOST_IP
             - name: LDAP_PORT
-              value: REPLACE_ME_LDAP_PORT
+              # trunk-ignore(yamllint/quoted-strings): the filled-in port is an integer; Kubernetes needs a string here
+              value: "REPLACE_ME_LDAP_PORT"
             - name: LDAP_BIND_DN
               valueFrom:
                 secretKeyRef:

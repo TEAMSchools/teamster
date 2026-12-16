@@ -61,7 +61,7 @@ spec:
           # farmer1992/sshpiperd full-v1.6.4 (multi-arch index digest)
           image: farmer1992/sshpiperd@sha256:20515e9a695d2ebfe730d443c05d085cd8291986b108d1a8e2eef7b5ed0f5773
           args:
-            - --server-key-dir=/tmp/hostkeys
+            - --server-key-dir=/tmp
             # no tunneling through the vendor's SFTP server to other hosts
             - --disable-local-forwarding
             - --disable-remote-forwarding
