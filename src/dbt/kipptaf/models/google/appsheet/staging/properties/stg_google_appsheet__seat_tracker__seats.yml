@@ -10,6 +10,36 @@ models:
                 field: location_name
               config:
                 severity: error
+      - name: recruiter
+        data_type: int64
+        data_tests:
+          # TODO(#5558): runbook
+          # Seat Tracker: a recruiter employee number with no active staff
+          # record. Fix the number on the seat in the Seat Tracker app.
+          - dbt_utils.relationships_where:
+              arguments:
+                to: ref("stg_people__employee_numbers")
+                field: employee_number
+                from_condition: |
+                  recruiter not in (0, 1, 2, 999995, 999996, 999997, 999998, 999999)
+                to_condition: adp_associate_id is not null and is_active
+              config:
+                severity: warn
+      - name: teammate
+        data_type: int64
+        data_tests:
+          # TODO(#5558): runbook
+          # Seat Tracker: an incumbent employee number with no active staff
+          # record. Fix the number on the seat in the Seat Tracker app.
+          - dbt_utils.relationships_where:
+              arguments:
+                to: ref("stg_people__employee_numbers")
+                field: employee_number
+                from_condition: |
+                  teammate not in (0, 1, 2, 999995, 999996, 999997, 999998, 999999)
+                to_condition: adp_associate_id is not null and is_active
+              config:
+                severity: warn
       - name: culture
         data_type: boolean
       - name: flex
@@ -28,10 +58,6 @@ models:
         data_type: string
       - name: short_name
         data_type: string
-      - name: recruiter
-        data_type: int64
-      - name: teammate
-        data_type: int64
       - name: plan_status
         data_type: string
       - name: staffing_status
