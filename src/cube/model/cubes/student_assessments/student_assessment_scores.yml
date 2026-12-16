@@ -1755,6 +1755,12 @@ cubes:
           - student_assessment_scores.count_taken
           - student_assessment_scores.count_scored
           - student_assessment_scores._sum_proficient
+          # Sum and count pairs, so avg_percent_correct and avg_scale_score are
+          # servable too; an average stored by itself would not roll up.
+          - student_assessment_scores._sum_percent_correct
+          - student_assessment_scores._count_percent_correct
+          - student_assessment_scores._sum_scale_score
+          - student_assessment_scores._count_scale_score
         dimensions:
           - dates.academic_year
           # Derived from academic_year. The view's descriptions make it the
