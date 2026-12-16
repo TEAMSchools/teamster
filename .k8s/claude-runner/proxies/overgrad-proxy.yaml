@@ -1,0 +1,122 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: overgrad-proxy
+  namespace: claude-proxies
+  labels:
+    app.kubernetes.io/name: overgrad-proxy
+    app.kubernetes.io/part-of: claude-proxies
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: overgrad-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: overgrad-proxy
+        app.kubernetes.io/part-of: claude-proxies
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: proxy
+          image: REPLACE_ME_REGISTRY/claude-http-proxy:REPLACE_ME_TAG
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PROXY_MODE
+              value: header
+            - name: PROXY_UPSTREAM
+              value: https://api.overgrad.com
+            - name: PROXY_HEADER_NAME
+              value: ApiKey
+            - name: PROXY_SECRET_PATH
+              value: /etc/proxy-secret/api_key
+          volumeMounts:
+            - name: secret
+              mountPath: /etc/proxy-secret
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+      volumes:
+        - name: secret
+          secret:
+            secretName: op-claude-overgrad
+            defaultMode: 288 # octal 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: overgrad-proxy
+  namespace: claude-proxies
+spec:
+  selector:
+    app.kubernetes.io/name: overgrad-proxy
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: overgrad-proxy
+  namespace: claude-proxies
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: overgrad-proxy
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-runner
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: claude-runner
+      ports:
+        - port: 8080
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.gke.io/v1alpha1
+kind: FQDNNetworkPolicy
+metadata:
+  name: overgrad-proxy-egress
+  namespace: claude-proxies
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: overgrad-proxy
+  egress:
+    - matches:
+        - name: api.overgrad.com
+      ports:
+        - protocol: TCP
+          port: 443

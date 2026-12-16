@@ -1,0 +1,143 @@
+# One tunnel pod for the Newark PowerSchool instance. The pod's SSH client holds
+# the SSH login; the runner reaches the Oracle listener through port 1521.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ps-tunnel
+  namespace: claude-proxies
+  labels:
+    app.kubernetes.io/name: ps-tunnel
+    app.kubernetes.io/part-of: claude-proxies
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ps-tunnel
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ps-tunnel
+        app.kubernetes.io/part-of: claude-proxies
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tunnel
+          image: REPLACE_ME_REGISTRY/claude-ps-tunnel:REPLACE_ME_TAG
+          ports:
+            - containerPort: 1521
+          env:
+            - name: SSH_HOST
+              value: REPLACE_ME_PS_SSH_HOST
+            - name: SSH_PORT
+              value: REPLACE_ME_PS_SSH_PORT
+            - name: REMOTE_BIND_HOST
+              value: REPLACE_ME_PS_ORACLE_HOST
+            - name: SSH_USER
+              valueFrom:
+                secretKeyRef:
+                  name: op-claude-ps-tunnel
+                  key: username
+            - name: SSH_PASSWORD_FILE
+              value: /etc/ps-tunnel-secret/password
+          volumeMounts:
+            - name: login
+              mountPath: /etc/ps-tunnel-secret
+              readOnly: true
+            - name: known-hosts
+              mountPath: /etc/ps-tunnel
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            tcpSocket:
+              port: 1521
+      volumes:
+        - name: login
+          secret:
+            secretName: op-claude-ps-tunnel
+            defaultMode: 288 # octal 0440
+            items:
+              - key: password
+                path: password
+        - name: known-hosts
+          secret:
+            secretName: op-claude-ps-tunnel
+            defaultMode: 288 # octal 0440
+            items:
+              - key: known_hosts
+                path: known_hosts
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ps-tunnel
+  namespace: claude-proxies
+spec:
+  selector:
+    app.kubernetes.io/name: ps-tunnel
+  ports:
+    - port: 1521
+      targetPort: 1521
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ps-tunnel
+  namespace: claude-proxies
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ps-tunnel
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-runner
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: claude-runner
+      ports:
+        - port: 1521
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# If the PowerSchool SSH host is a bare IP, replace this with an ipBlock rule in
+# the NetworkPolicy above.
+apiVersion: networking.gke.io/v1alpha1
+kind: FQDNNetworkPolicy
+metadata:
+  name: ps-tunnel-egress
+  namespace: claude-proxies
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ps-tunnel
+  egress:
+    - matches:
+        - name: REPLACE_ME_PS_SSH_HOST
+      ports:
+        - protocol: TCP
+          port: REPLACE_ME_PS_SSH_PORT
