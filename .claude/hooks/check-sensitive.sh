@@ -141,8 +141,8 @@ if [[ ${tool_name} =~ ^mcp__filesystem__(write_file|edit_file|move_file|create_d
 	fs_target=$(jq -r '[.tool_input | (.path?, .source?, .destination?) | strings] | join(" ")' <<<"${input}")
 	fs_target=$(echo "${fs_target}" | _normalize)
 	fs_target=${fs_target//[\"\'\\]/}
-	if echo "${fs_target}" | grep -qE '\.claude/(settings\.json|settings\.local\.json|hooks/[^[:space:]]*\.sh|shell-snapshots/)|\.devcontainer/scripts/|\.git/hooks/|\.trunk/(trunk\.yaml|config/)'; then
-		deny "check-sensitive.sh Rule 1d: the filesystem MCP may not write a protected config path (.claude hooks or settings, .devcontainer/scripts, .git/hooks, .trunk config). Draft the change and hand it to the user to apply."
+	if echo "${fs_target}" | grep -qE '\.claude/(settings\.json|settings\.local\.json|hooks/[^[:space:]]*\.sh|shell-snapshots/)|\.devcontainer/scripts/|\.git/hooks/|\.trunk/(trunk\.yaml|config/)|\.claude/managed/|scripts/install-claude-managed-settings\.sh'; then
+		deny "check-sensitive.sh Rule 1d: the filesystem MCP may not write a protected config path (.claude hooks or settings, .claude/managed, the managed-settings install script, .devcontainer/scripts, .git/hooks, .trunk config). Draft the change and hand it to the user to apply."
 	fi
 fi
 
@@ -152,8 +152,8 @@ fi
 if [[ ${tool_name} == "bash" ]]; then
 
 	# 2. Protected paths — Edit/Write handled by permissions.deny; Bash blocked here
-	if echo "${path_only}" | grep -qE '\.claude/(settings\.json|settings\.local\.json|hooks/[^[:space:]]*\.sh|shell-snapshots/)|\.devcontainer/scripts/|\.git/hooks/|\.trunk/(trunk\.yaml|config/)'; then
-		deny "check-sensitive.sh Rule 2: Bash may not name a protected file (.claude/hooks/*.sh, settings.json, shell-snapshots, .devcontainer/scripts, .git/hooks, .trunk config). Use the Read tool, or run a script from .claude/scratch/ that holds the path. Stage with git add -u, never by name."
+	if echo "${path_only}" | grep -qE '\.claude/(settings\.json|settings\.local\.json|hooks/[^[:space:]]*\.sh|shell-snapshots/)|\.devcontainer/scripts/|\.git/hooks/|\.trunk/(trunk\.yaml|config/)|\.claude/managed/|scripts/install-claude-managed-settings\.sh'; then
+		deny "check-sensitive.sh Rule 2: Bash may not name a protected file (.claude/hooks/*.sh, settings.json, shell-snapshots, .claude/managed, the managed-settings install script, .devcontainer/scripts, .git/hooks, .trunk config). Use the Read tool, or run a script from .claude/scratch/ that holds the path. Stage with git add -u, never by name."
 	fi
 
 	# 3. Environment variable / process memory leakage

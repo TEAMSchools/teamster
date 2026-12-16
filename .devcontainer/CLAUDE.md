@@ -11,7 +11,9 @@ and operational docs are in `docs/guides/codespaces.md`.
   _Tooling_.
 - **`--cap-add` stripped**: Codespaces silently strips `--cap-add` from
   `runArgs` — namespace-based sandboxing (bwrap, unshare) will not work. Hooks
-  are the sole enforcement layer for path-based access control.
+  and deny rules are the sole enforcement layer for path-based access control;
+  `postCreate.sh` installs them root-owned under `/etc/claude-code/` before it
+  removes `sudo` (`.claude/rules/claude-settings.md` → _Managed settings_).
 - `.vscode/scripts/` is **not** hook-protected and can be edited directly.
 - **Machine-scoped VS Code settings**: devcontainer features auto-seed
   `/home/vscode/.vscode-remote/data/Machine/settings.json` (e.g., wrong

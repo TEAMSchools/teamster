@@ -42,14 +42,17 @@ not trust empty results in that directory.
 `/proc/*/cmdline`, `/dev/fd/`.
 
 **Read-only paths** — Edit/Write blocked by `permissions.deny` in
-`settings.json`; Bash blocked entirely by hook Rule 2 — Bash commands (even
-read-only ones) can pipe or chain output past `check-output.sh`, whereas
-Read/Grep/Glob always run through it. Read/Grep/Glob allowed:
+`settings.json` and the managed settings file
+(`.claude/rules/claude-settings.md` → _Managed settings_); Bash blocked entirely
+by hook Rule 2 — Bash commands (even read-only ones) can pipe or chain output
+past `check-output.sh`, whereas Read/Grep/Glob always run through it.
+Read/Grep/Glob allowed:
 
 - `check-sensitive.sh` and `check-output.sh` themselves
 - `.claude/settings.json`, `.claude/settings.local.json`,
   `.claude/shell-snapshots/`
 - `.devcontainer/scripts/`
+- `.claude/managed/`, `scripts/install-claude-managed-settings.sh`
 - `.git/hooks/`
 - `.trunk/trunk.yaml`, `.trunk/config/`
 

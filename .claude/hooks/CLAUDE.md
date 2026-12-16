@@ -27,6 +27,11 @@ and run it by its scratch path.
 
 ## Editing the hooks — recurring gotchas
 
+- **A hook change reaches a codespace only on rebuild.** Sessions also run the
+  root-owned copy in `/etc/claude-code/hooks/`, which `postCreate.sh` installs
+  once. A fix that allows something keeps being denied there until rebuild, even
+  though `run_all.sh` passes against the repo copy.
+
 - **The CI `claude-review` bot recurringly reports a phantom unstaged
   "working-tree revert"** of an edited hook (e.g. ` M check-sensitive.sh`, with
   the new patterns "missing"). It's a CI-checkout artifact, not the PR — the
