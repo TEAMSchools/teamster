@@ -1,6 +1,6 @@
--- keep in step with int_assessments__scaffold (school_to_region and the
--- replacement branch): this reads that branch before its inner join to
--- region_groups drops these sittings
+-- keep in step with int_assessments__scaffold (school_to_region and its
+-- region_groups joins): every branch there, regular and replacement, drops a
+-- sitting whose region is not in region_groups
 select
     a.source,
     a.assessment_id,
@@ -18,7 +18,6 @@ inner join
     {{ ref("int_illuminate__student_session_aff") }} as ssa
     on sa.student_id = ssa.student_id
     and a.academic_year = ssa.academic_year
-    and a.tagged_grade_level_id != ssa.grade_level_id
     and ssa.rn_student_session_desc = 1
 left join
     {{ ref("stg_google_sheets__people__locations") }} as loc
