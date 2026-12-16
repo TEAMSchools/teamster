@@ -1,0 +1,106 @@
+"""Offline invariants for the pilot's GCP setup scripts (script text; nothing runs)."""
+
+import re
+from pathlib import Path
+
+import yaml
+
+GCLOUD_DIR = Path(__file__).parents[2] / ".gcloud/claude-runner"
+SCRIPTS = sorted(GCLOUD_DIR.glob("0*.sh"))
+HOST = "teamster-332318"
+
+
+def _text(name: str) -> str:
+    return (GCLOUD_DIR / name).read_text()
+
+
+def _commands(name: str) -> list[str]:
+    """Script text with backslash continuations joined, comments dropped."""
+    joined = re.sub(r"\\\n\s*", " ", _text(name))
+    return [ln for ln in joined.splitlines() if not ln.lstrip().startswith("#")]
+
+
+def test_every_script_is_strict_and_set_once():
+    assert len(SCRIPTS) == 5
+    for path in SCRIPTS:
+        text = path.read_text()
+        assert "set -euo pipefail" in text, path.name
+        assert text.count("REPLACE_ME_PILOT_PROJECT") == 1, path.name
+        assert re.search(r"^pilot_project=REPLACE_ME_PILOT_PROJECT$", text, re.M)
+
+
+def test_cluster_nodes_are_private():
+    create = [c for c in _commands("03-cluster.sh") if "create-auto" in c]
+    assert len(create) == 1
+    assert "--enable-private-nodes" in create[0]
+
+
+def test_fqdn_policy_is_enabled_after_create():
+    text = "\n".join(_commands("03-cluster.sh"))
+    assert text.index("create-auto") < text.index("--enable-fqdn-network-policy")
+    assert re.search(r"clusters update .*--enable-fqdn-network-policy", text)
+
+
+def test_cluster_uses_the_shared_vpc_subnet():
+    create = next(c for c in _commands("03-cluster.sh") if "create-auto" in c)
+    assert "projects/${host_project}/global/networks/" in create
+    assert "--subnetwork=" in create
+    assert "subnet=claude-runner-pilot" in _text("03-cluster.sh")
+    assert f"host_project={HOST}" in _text("03-cluster.sh")
+
+
+def test_gsa_roles_match_the_spec():
+    text = _text("04-identity.sh")
+    project_bindings = [
+        c for c in _commands("04-identity.sh") if "projects add-iam-policy-binding" in c
+    ]
+    assert len(project_bindings) == 1
+    assert "roles/bigquery.jobUser" in project_bindings[0]
+    assert "${host_project}" in project_bindings[0]
+    assert f"host_project={HOST}" in text
+    assert "storage." not in text
+    assert "roles/bigquery.dataEditor" in text and "roles/bigquery.dataViewer" in text
+    assert "zz_*" in text
+
+
+def test_workload_identity_binds_only_the_runner_ksa():
+    text = _text("04-identity.sh")
+    assert "[claude-runner/claude-runner]" in text
+    assert "claude-orchestrator" not in text
+    assert text.count("roles/iam.workloadIdentityUser") == 1
+
+
+def test_builds_all_five_images():
+    text = _text("05-images.sh")
+    for image in ("runner", "orchestrator", "http-proxy", "ldap-proxy", "ps-tunnel"):
+        assert f".k8s/claude-runner/{image}" in text, image
+    assert "CLAUDE_CODE_VERSION" in _text("cloudbuild.yaml")
+    assert "artifacts docker images describe" in text  # prints digests
+
+
+def test_builds_use_the_dedicated_account():
+    text = _text("05-images.sh")
+    submits = [c for c in _commands("05-images.sh") if "builds submit" in c]
+    assert submits
+    for cmd in submits:
+        assert "--service-account=" in cmd and "${build_sa}" in cmd
+        assert "${src_dir}" in cmd  # clean copy, never the working tree
+        assert not re.search(r"\s\.(\s|$)", cmd)
+    assert "build_sa_name=claude-runner-build" in text
+    assert "git archive" in text
+    assert not re.search(r"roles/(editor|owner)\b", text)
+    cb = yaml.safe_load(_text("cloudbuild.yaml"))
+    assert cb["options"]["logging"] == "CLOUD_LOGGING_ONLY"
+    assert any("DOCKER_BUILDKIT=1" in s.get("env", []) for s in cb["steps"])
+
+
+def test_vpc_sc_rule_is_bigquery_only():
+    rules = yaml.safe_load(_text("vpc-sc-ingress-rule.yaml"))
+    assert len(rules) == 1
+    rule = rules[0]
+    gsa = (
+        "serviceAccount:claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com"
+    )
+    assert rule["ingressFrom"]["identities"] == [gsa]
+    ops = rule["ingressTo"]["operations"]
+    assert [o["serviceName"] for o in ops] == ["bigquery.googleapis.com"]

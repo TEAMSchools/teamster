@@ -1,0 +1,16 @@
+# One build per image; 05-images.sh submits it 5 times with different
+# substitutions. BuildKit is required so Dockerfile.dockerignore applies.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env:
+      - DOCKER_BUILDKIT=1
+    args:
+      - build
+      - --file=${_DOCKERFILE}
+      - --tag=${_IMAGE}
+      - --build-arg=CLAUDE_CODE_VERSION=${_CLAUDE_CODE_VERSION}
+      - ${_CONTEXT}
+images:
+  - ${_IMAGE}
+options:
+  logging: CLOUD_LOGGING_ONLY
