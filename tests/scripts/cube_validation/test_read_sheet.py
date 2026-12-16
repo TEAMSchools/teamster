@@ -589,6 +589,42 @@ def test_text_measure_without_sheet_field_counts_a_count_as_a_number():
     )
 
 
+MEASURE_VALUES_TWB = (
+    "<workbook><worksheets><worksheet name='S'><table><view>"
+    "<datasource-dependencies datasource='f'>"
+    "<column caption='Status' datatype='string' name='[status]' role='dimension' />"
+    "<column caption='Pct' datatype='real' name='[pct]' role='measure' />"
+    "</datasource-dependencies>"
+    "<filter class='categorical' column='[f].[:Measure Names]'>"
+    "<groupfilter function='union' user:ui-domain='database' "
+    "xmlns:user='http://www.tableausoftware.com/xml/user'>"
+    "<groupfilter function='member' level='[:Measure Names]' "
+    "member='&quot;[f].[avg:pct:qk]&quot;' />"
+    "</groupfilter></filter>"
+    "</view>"
+    "<panes><pane><encodings><lod column='[f].[attr:status:nk]' />"
+    "<text column='[f].[Multiple Values]' /></encodings></pane></panes>"
+    "<rows /><cols>[f].[:Measure Names]</cols>"
+    "</table></worksheet></worksheets></workbook>"
+)
+
+
+def test_a_measure_shown_through_measure_values_is_the_sheet_s_measure():
+    # Measure Values shows the numbers the Measure Names filter lists, so a
+    # text field on Detail beside them does not make the sheet's measure text.
+    facts = read_sheet.read_sheet(MEASURE_VALUES_TWB, "S")
+
+    assert any("Pct" in shown for shown in facts.values), facts.values
+    assert read_sheet.text_measure(facts, None) is None
+
+
+def test_the_measure_names_filter_picks_measures_and_narrows_no_rows():
+    facts = read_sheet.read_sheet(MEASURE_VALUES_TWB, "S")
+
+    (names,) = [f for f in facts.filters if f.name == ":Measure Names"]
+    assert not names.restricting
+
+
 def test_sheet_lines_say_an_allowlisted_null_mode_once():
     non_null = (
         "<filter class='quantitative' column='[federated.0pf].[none:grade_level:qk]' "

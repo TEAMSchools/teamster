@@ -74,6 +74,8 @@ NOT_PUBLISHED = "not on a published dashboard"
 # Only Tableau Server's views list says which sheets are published.
 NOT_CHECKED = "published: not checked; `rebuild-sheet` and `compare` ask Tableau Server"
 _THOUSANDS = re.compile(r"[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?")
+# How an export writes a null dimension member after a reshape (`value_key`).
+_EXPORTED_NULL = "%null%"
 _PLAIN_NUMBER = re.compile(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?")
 _INSTANCE_SUFFIXES = {"nk", "ok", "qk"}
 _WINDOW_TAG = re.compile(r"<window(?=[\s/>])[^>]*>")
@@ -1319,15 +1321,19 @@ def value_key(value: Any, *, export: bool = False) -> str:
     Args:
         value: A dim value from any side.
         export: Also read text as Tableau's export writes it: trimmed before
-            its date is read, and with thousands separators, so `1,234` keys
-            as 1234. The rebuild check keys both of its sides this way. Off
-            for compare's keys, which answers and formula fingerprints store.
+            its date is read, with thousands separators, so `1,234` keys as
+            1234, and `%null%`, how it writes a null dimension member after a
+            reshape, as NULL. The rebuild check keys both of its sides this
+            way. Off for compare's keys, which answers and formula
+            fingerprints store.
 
     Returns:
         The key text; NULL keys as the empty string.
     """
     if export and isinstance(value, str):
         value = value.strip()
+        if value == _EXPORTED_NULL:
+            value = None
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, str) and re.match(r"\d{4}-\d{2}-\d{2}", value):

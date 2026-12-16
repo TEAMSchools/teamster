@@ -340,7 +340,12 @@ def null_mode(filter_el: ET.Element) -> str | None:
 
 
 def restricts(filter_el: ET.Element) -> bool:
-    """True when a filter is set to chosen values, a range or a null mode, not All."""
+    """True when a filter is set to chosen values, a range or a null mode, not All.
+
+    The Measure Names filter picks which values a Measure Values card shows
+    (`measure_values_refs`), so it narrows no rows."""
+    if (filter_el.get("column") or "").endswith("[:Measure Names]"):
+        return False
     if filter_el.get("class") == "quantitative":
         return null_mode(filter_el) is not None or any(
             c.tag in ("min", "max") for c in filter_el
@@ -570,6 +575,18 @@ def sheet_shape(twb_xml: str | ET.Element, sheet: str) -> SheetShape:
     )
 
 
+def measure_values_refs(ws: ET.Element) -> list[str]:
+    """The field references the sheet's Measure Names filter lists: the values
+    a Measure Values card shows, which no shelf or mark names."""
+    return [
+        gf.get("member") or ""
+        for f in ws.iter("filter")
+        if (f.get("column") or "").endswith("[:Measure Names]")
+        for gf in f.iter("groupfilter")
+        if gf.get("member")
+    ]
+
+
 def text_values(twb_xml: str, sheet: str) -> set[str]:
     """Export names (lowercase) of the sheet's value fields that are text.
 
@@ -592,6 +609,7 @@ def text_values(twb_xml: str, sheet: str) -> set[str]:
         datatype[name] = col.get("datatype") or datatype.get(name, "")
     refs = [el.text or "" for tag in ("rows", "cols") for el in ws.iter(tag)]
     refs += [el.get("column") or "" for enc in ws.iter("encodings") for el in enc]
+    refs += measure_values_refs(ws)
     return {
         (caption.get(m["name"]) or m["name"]).lower()
         for text in refs
