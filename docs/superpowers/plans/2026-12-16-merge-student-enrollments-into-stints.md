@@ -98,8 +98,16 @@ treating a small delta as real.
   `is_enrolled_mar15_stint`, `rn_school_level`, `is_enrolled_oct01`,
   `is_enrolled_oct15`, `is_enrolled_mar15`, `has_enrolled_day`, `code_location`,
   `pearson_local_student_identifier`, and the existing window columns. It
-  excludes `street`, `city`, `state`, `zip` (student attributes, Task 2) and
-  every column from the wide model's final-select joins.
+  excludes student attributes, which describe the student rather than the stint:
+  `enroll_status`, `first_name`, `middle_name`, `last_name`, `lastfirst`, `dob`,
+  `gender`, `ethnicity`, `fedethnicity`, `state_studentnumber`, `fleid`,
+  `street`, `city`, `state`, `zip`, and the Focus status inputs (`spedlep`,
+  `lep_status`, `lunchstatus`, `homeless_code`,
+  `homeless_primary_nighttime_residence_code`, `is_homeless`,
+  `gifted_and_talented`, `is_504`). It also excludes every column from the wide
+  model's final-select joins. Readers on a mart path that need `enroll_status`
+  join `int_students__students` (`student_number`, `_dbt_source_project`) for
+  it.
 - Later tasks rely on these names exactly as the wide model spells them today.
 
 - [ ] **Step 1:** Move the CTEs `focus_school_year_end`, `focus_year_grain`,
@@ -314,8 +322,9 @@ treating a small delta as real.
 
 - [ ] **Step 1:** For each stint reader, compile it and confirm every column it
       reads exists on the stint model. A reader that needs a wide column reads
-      the column's owner; stop and report if a mart-path reader needs a column
-      outside spec §3.
+      the column's owner; `enroll_status` and other student attributes come from
+      `int_students__students`. Stop and report if a mart-path reader needs a
+      column outside spec §3 and its 2026-12-16 revision.
 - [ ] **Step 2:** Repoint all readers and unit-test fixtures; delete the wide
       model.
 - [ ] **Step 3:** Run `uv run dbt parse --project-dir src/dbt/kipptaf`.

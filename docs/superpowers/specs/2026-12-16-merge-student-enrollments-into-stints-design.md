@@ -257,3 +257,13 @@ checking nothing enabled reads them.
 - Test placement for the moved columns, following the mart and intermediate test
   rules.
 - PR order of commits; the work can ship as 1 PR with several commits.
+
+## Revision 2026-12-16
+
+`enroll_status` and the other student attributes (names, date of birth, gender,
+ethnicity, state ids, address, and the Focus status inputs) do not go on the
+stint model. They describe the student, not the stint: Focus copies the latest
+stint's status onto every stint, and PowerSchool carries the student record's
+value. Readers on a mart path join `int_students__students` for them; the
+extract keeps today's values. This replaces `enroll_status` in the §1 column
+list.
