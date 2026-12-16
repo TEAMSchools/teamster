@@ -259,7 +259,8 @@ treating a small delta as real.
 
 - [ ] **Step 1:** Repoint each file per spec §3 and §6. Survey models read the
       stint model; the fact joins logins for the email. `enrollment_daily` reads
-      the stint model.
+      the stint model. Where a file reads `enroll_status`, join
+      `int_students__students` for it.
 - [ ] **Step 2:** Update unit-test `given` inputs that mock the old refs.
 - [ ] **Step 3:** Build the 5 models plus
       `fct_student_attendance_enrollment_daily`,
