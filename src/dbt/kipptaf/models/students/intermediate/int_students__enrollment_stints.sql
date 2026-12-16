@@ -246,6 +246,8 @@ with
 
             initcap(regexp_extract(_dbt_source_relation, r'kipp(\w+)_')) as region,
         from union_relations
+        -- 1 = Inactive, invalid for reporting; -1 (pre-registered) stays
+        where enroll_status is distinct from 1
     ),
 
     with_region as (

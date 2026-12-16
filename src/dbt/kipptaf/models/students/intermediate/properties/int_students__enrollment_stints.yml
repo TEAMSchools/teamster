@@ -11,7 +11,9 @@ models:
       in-session year. Student attributes (names, date of birth, demographics,
       state ids, address and status inputs) are not stint attributes and are not
       here; read them from int_students__students. Columns PowerSchool supplies
-      and Focus does not are null for Miami.
+      and Focus does not are null for Miami. Stints of Inactive PowerSchool
+      students (enroll status 1) are left out as invalid for reporting;
+      pre-registered students (enroll status -1) stay.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
