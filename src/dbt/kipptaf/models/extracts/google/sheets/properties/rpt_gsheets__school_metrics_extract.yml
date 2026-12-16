@@ -1,5 +1,7 @@
 models:
   - name: rpt_gsheets__school_metrics_extract
+    config:
+      enabled: false
     description: >
       Aggregated school-level metrics in long format for the School Metrics
       Google Sheet. Each row is one metric value at a specific grain and time

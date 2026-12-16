@@ -22,7 +22,7 @@ with
             student_number,
             entrydate,
             last_enrolled_date,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }}
     ),
 
     reporting_terms as (

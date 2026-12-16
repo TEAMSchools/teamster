@@ -34,5 +34,5 @@ order by
     -- and cc_course_number = '<flagged_course_number>'
     --
     -- then resolve cc_schoolid to a school name via
-    -- kipptaf_students.int_students__student_enrollments
+    -- kipptaf_students.int_students__enrollment_stints
     -- (schoolid/school_name columns, same academic_year).

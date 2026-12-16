@@ -1,14 +1,19 @@
 models:
   - name: int_students__enrollment_stints
     description: >-
-      One row per enrollment stint, across both network SIS systems, holding
-      only what defines the stint: its student, school, year, grade, dates and
-      the enrolled window clamped to its school's in-session year. The three New
-      Jersey regions come from PowerSchool and keep their graduate placeholder
-      rows; Miami comes from Focus. `int_students__student_enrollments` reads
-      this model for the window columns and adds every other attribute, so the
-      two hold the same stints. Status models bind their spans to stints here,
-      so they do not read the wide roster.
+      One row per enrollment stint, across both network SIS systems. The three
+      New Jersey regions come from PowerSchool and keep their graduate
+      placeholder rows; Miami comes from Focus, conformed to the PowerSchool
+      column names and value domains. Holds what describes the stint: its
+      student, school, year, grade and dates, the year and school rankings,
+      cohort and status columns, advisory, out-of-district placement, the
+      date-of-record flags, and the enrolled window clamped to its school's
+      in-session year. Student attributes (names, date of birth, demographics,
+      state ids, address and status inputs) are not stint attributes and are not
+      here; read them from int_students__students. Columns PowerSchool supplies
+      and Focus does not are null for Miami. Stints of Inactive PowerSchool
+      students (enroll status 1) are left out as invalid for reporting;
+      pre-registered students (enroll status -1) stay.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -19,7 +24,72 @@ models:
               - entrydate
           config:
             severity: error
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: grade_level != 99 or rn_undergrad is null
+          name: int_students__enrollment_stints_rn_undergrad_null_on_grade_99
+          description: >-
+            Grade 99 graduate placeholder rows must carry a null rn_undergrad.
+            PowerSchool nulls it on those rows. Miami copies the Focus roster's
+            rn_all, which is correct only while Focus sends no grade 99 rows. A
+            failure means Focus now sends them, which is not an error in Focus.
+            Fix it in the Focus branch of this model by ranking grade 99 rows
+            apart and nulling rn_undergrad on them, as PowerSchool does.
     columns:
+      - name: rn_undergrad
+        data_type: int64
+        description: >-
+          Row number of the enrollment stint within student, ranking
+          non-graduate stints apart from grade 99 graduate placeholders and
+          ordered by latest academic year then latest exit date; 1 marks the
+          student's most recent stint before graduating. Null on grade 99 rows.
+          Consumers filter on 1 for one row per student, so a null on any other
+          row silently drops that student. PowerSchool computes it upstream.
+          Miami takes the Focus roster's `rn_all`, which orders the same way
+          through exit date and breaks ties differently; Focus has no grade 99
+          rows.
+        data_tests:
+          - not_null:
+              config:
+                where: grade_level is distinct from 99
+                severity: error
+      - name: is_enrolled_y1
+        data_type: boolean
+        description: >-
+          Whether the student held an enrollment at any point in the academic
+          year. Derived from the enrollment dates on both SIS branches, taken to
+          the year grain so any qualifying stint counts. True on every row in
+          every region today, because neither branch leaves an exit date unset.
+        data_tests:
+          - not_null
+      - name: is_enrolled_recent
+        data_type: boolean
+        description: >-
+          Whether the student completed the academic year or is currently
+          enrolled. Mid-year withdrawals are false, which is how consumers drop
+          them. Derived on both SIS branches from the enrollment dates against
+          the last day of the school year, taken to the year grain.
+        data_tests:
+          - not_null
+      - name: is_out_of_district
+        data_type: boolean
+        description: >-
+          Whether the student is served in an out-of-district placement.
+          PowerSchool reads it off an "Out of District" special program. Miami
+          derives it from `custom_863`, the IDEA educational environment, and it
+          is true for the age 6-21 options that place a student at another
+          institution -- correctional facility, center school, public
+          residential facility, hospital or homebound, and private school with
+          public school services -- which is PowerSchool's out-of-district set
+          exactly. Florida's age 3-5 options are excluded, since Miami enrolls
+          no pre-K. Every Miami student holds the default option today, so this
+          resolves false for every Miami row. A null silently removes Miami from
+          every consumer that filters on it.
+        data_tests:
+          - not_null
+        config:
+          meta:
+            contains_pii: true
       - name: _dbt_source_relation
         data_type: string
         description: The source relation the stint was read from.
@@ -88,14 +158,311 @@ models:
           last in-session day for a stint still open. Not capped at today. Null
           when the school has no calendar for the year.
 
+      - name: entrycode
+        data_type: string
+        description: >-
+          The code for how or why the student entered the school, from the
+          PowerSchool entry codes or the Focus roster.
+      - name: exitcode
+        data_type: string
+        description: >-
+          The code for how or why the student exited the school, from the
+          PowerSchool exit codes or the Focus roster.
+      - name: cohort_primary
+        data_type: int64
+        description: >-
+          Expected graduation year from the stint's grade level: academic year
+          plus 13 minus grade level.
+      - name: rn_all
+        data_type: int64
+        description: >-
+          Row number of the stint within student across every stint, latest
+          first.
+      - name: rn_year
+        data_type: int64
+        description: >-
+          Row number of the stint within student and academic year; 1 marks the
+          student's primary stint for the year.
+      - name: grade_level_prev
+        data_type: int64
+        description: The student's grade level in the prior enrolled year.
+      - name: year_in_school
+        data_type: int64
+        description: Which year of enrollment at this school the stint is.
+      - name: year_in_network
+        data_type: int64
+        description: Which year of enrollment in the network the stint is.
+      - name: is_enrolled_fdos
+        data_type: boolean
+        description:
+          Whether the student was enrolled as of the first day of school.
+      - name: is_retained_year
+        data_type: boolean
+        description:
+          Whether the student is in the same grade as in the prior enrolled
+          year.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_retained_ever
+        data_type: boolean
+        description: Whether the student was retained in any year.
+        config:
+          meta:
+            contains_pii: true
+      - name: boy_status
+        data_type: string
+        description: >-
+          Beginning-of-year status against the prior enrolled year -- New,
+          Re-Enrolled, Promoted, Retained, Demoted or Graduated.
+        config:
+          meta:
+            contains_pii: true
+      - name: cohort_secondary
+        data_type: int64
+        description: >-
+          The cohort_primary of the student's first year at the stint's school.
+      - name: entry_schoolid
+        data_type: int64
+        description: The school of the student's first year in the network.
+      - name: entry_grade_level
+        data_type: int64
+        description: The grade level of the student's first year in the network.
+      - name: school_name
+        data_type: string
+        description: Name of the stint's school.
+      - name: school_abbreviation
+        data_type: string
+        description: Abbreviation of the stint's school.
+      - name: advisory_section_number
+        data_type: string
+        description:
+          Identifier for the student's advisory section. For the three New
+          Jersey regions, the PowerSchool section number. For Miami, the
+          homeroom's college name (KIPP names Miami homerooms after colleges --
+          Gonzaga, FAMU, Spelman); the frozen archive instead stored a grade
+          digit plus the college name.
+      - name: advisory_name
+        data_type: string
+        description: Name of the student's advisory section.
+      - name: advisor_lastfirst
+        data_type: string
+        description: Name of the student's advisor, last name first.
+      - name: reporting_schoolid
+        data_type: int64
+        description: >-
+          School the enrollment reports under. Matches `schoolid` unless
+          `is_out_of_district` is true, in which case PowerSchool supplies the
+          special program's `programid` and Miami supplies the `custom_863`
+          option id -- a hospital or a center school has no Florida school
+          number to use instead.
+        config:
+          meta:
+            contains_pii: true
+      - name: reporting_school_name
+        data_type: string
+        description: >-
+          Name of the school named by `reporting_schoolid`. The real school name
+          for an in-district enrollment; for an out-of-district placement, the
+          PowerSchool special-program name, or for Miami the decoded
+          `custom_863` option label.
+        config:
+          meta:
+            contains_pii: true
+      - name: school_level
+        data_type: string
+        description: >-
+          ES, MS or HS for an in-district enrollment, or `OD` when
+          `is_out_of_district` is true, matching `reporting_schoolid`.
+        config:
+          meta:
+            contains_pii: true
+      - name: cohort
+        data_type: int64
+        description: >-
+          The student's cohort: cohort_secondary from grade 9 up, else
+          cohort_primary.
+      - name: reenrollments_dcid
+        data_type: int64
+        description: >-
+          PowerSchool past-enrollment record id. Null for the current stint and
+          for Miami.
+      - name: exitcomment
+        data_type: string
+        description: Any comments for the student exiting this school.
+        config:
+          meta:
+            contains_pii: true
+      - name: fteid
+        data_type: int64
+        description:
+          The internal number for the FTE with which this record is associated.
+      - name: next_school
+        data_type: int64
+        description:
+          The school the student will attend next school year, as the internal
+          id on the PowerSchool schools table.
+      - name: sched_nextyeargrade
+        data_type: int64
+        description: The grade the student is scheduled for next year.
+      - name: highest_grade_level_achieved
+        data_type: int64
+        description: The highest grade level the student has reached.
+      - name: yearid
+        data_type: int64
+        description: >-
+          PowerSchool year id, such as 13 for 2003-2004. Null for Miami.
+      - name: track
+        data_type: string
+        description:
+          A-H or blank. The times of year a student goes to school, for
+          year-round schools.
+      - name: rn_school
+        data_type: int64
+        description: Row number of the stint within student and school.
+      - name: yearid_prev
+        data_type: int64
+        description: The PowerSchool year id of the prior enrolled year.
+      - name: cohort_graduated
+        data_type: int64
+        description: The year the student graduated, on PowerSchool rows.
+      - name: prevstudentid
+        data_type: int64
+        description: >-
+          The student's id in the pre-KIPP Paterson SIS. Null elsewhere.
+      - name: advisor_teachernumber
+        data_type: string
+        description: >-
+          The PowerSchool teacher number of the student's advisor. Null for
+          Miami.
+      - name: exit_code_kf
+        data_type: string
+        description: KIPP Forward exit code. Null for Miami.
+      - name: exit_code_ts
+        data_type: string
+        description: KIPP Forward exit code. Null for Miami.
+      - name: is_self_contained
+        data_type: boolean
+        description: >-
+          Whether the student is served in a self-contained classroom. Null for
+          Miami: Focus records no placement fact, and the nearest field
+          (`ese_fefp_code_label`) encodes Florida funding levels rather than
+          placement, so false would assert a verified negative the data cannot
+          support. Consumers that filter `not is_self_contained` therefore still
+          exclude Miami.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_enrolled_oct01_stint
+        data_type: boolean
+        description: >-
+          Whether this stint covered October 1 of the academic year — entry date
+          on or before it, last_enrolled_date on or after it. Use for a count by
+          school or grade as of the date.
+      - name: is_enrolled_oct15_stint
+        data_type: boolean
+        description: >-
+          Whether this stint covered October 15 of the academic year — entry
+          date on or before it, last_enrolled_date on or after it.
+      - name: is_enrolled_mar15_stint
+        data_type: boolean
+        description: >-
+          Whether this stint covered March 15 of the academic year (the
+          following calendar year) — entry date on or before it,
+          last_enrolled_date on or after it.
+      - name: rn_school_level
+        data_type: int64
+        description: >-
+          Row number of the enrollment stint within student and school level,
+          ordered by latest academic year, then latest entry date, then latest
+          exit date, then school number so ties resolve the same way every
+          build; 1 marks the student's most recent stint at that level. Filter
+          school_level and rn_school_level = 1 for the school a student last
+          attended at a level, such as their middle school.
+      - name: is_504
+        data_type: boolean
+        description: >-
+          Whether the student has a Section 504 plan. New Jersey reads the plan
+          flag from the stint's re-enrollment record when one exists, else from
+          the student record, and is false when neither sets it. Miami reads the
+          Focus student record, and a null there means the flag is unset, not a
+          negative.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_tutoring
+        data_type: boolean
+        description: >-
+          Whether today falls inside the student's latest Tutoring program
+          enrollment for the academic year. The same value sits on every stint
+          the student holds that year. False for Miami, which has no PowerSchool
+          program enrollments.
+        config:
+          meta:
+            contains_pii: true
+      - name: districtcoderesident_stint
+        data_type: string
+        description: >-
+          The New Jersey district of residence recorded for this stint, from the
+          past-enrollment record for an earlier stint and from the student
+          record for the current one. Null for Miami, and for a New Jersey stint
+          whose record has no code.
+        config:
+          meta:
+            contains_pii: true
+      - name: code_location
+        data_type: string
+        description: >-
+          Same value as _dbt_source_project, named for the Dagster code
+          location.
+      - name: pearson_local_student_identifier
+        data_type: int64
+        description:
+          The student's KIPP `student_number`, used to join NJ Pearson
+          state-assessment records, where it is reported as the
+          LocalStudentIdentifier.
+        config:
+          meta:
+            contains_pii: true
+      - name: has_enrolled_day
+        data_type: boolean
+        description: >-
+          TRUE when the stint has at least 1 enrolled day through today: its
+          enrolled window is not empty once capped at today. FALSE for a stint
+          that has not started yet, one that falls outside its school's
+          in-session year (such as a summer-only stint), one that ends before it
+          starts, and one at a school with no calendar for the year.
+      - name: is_enrolled_oct01
+        data_type: boolean
+        description: >-
+          Whether the student was enrolled anywhere in the region on October 1
+          of the academic year. The same value sits on every stint the student
+          has that year, so use it for retention and per-student counts; for a
+          count by school or grade as of the date, use is_enrolled_oct01_stint.
+      - name: is_enrolled_oct15
+        data_type: boolean
+        description: >-
+          Whether the student was enrolled anywhere in the region on October 15
+          of the academic year. The same value sits on every stint the student
+          has that year; for a count by school or grade as of the date, use
+          is_enrolled_oct15_stint.
+      - name: is_enrolled_mar15
+        data_type: boolean
+        description: >-
+          Whether the student was enrolled anywhere in the region on March 15 of
+          the academic year (the following calendar year). The same value sits
+          on every stint the student has that year; for a count by school or
+          grade as of the date, use is_enrolled_mar15_stint.
+
 unit_tests:
   - name: test_enrollment_stints_literal_end
     description: >-
       A PowerSchool stint ends the day before its clipped exit date; a Focus
       stint ends on its exit date. The enrolled window clamps each Focus stint
       to its school's first and last in-session day, and a summer-only stint
-      gets an empty window. A mocked PowerSchool source carries no region, so
-      those stints match no calendar row and get no window.
+      gets an empty window and no enrolled day. A mocked PowerSchool source
+      carries no region, so those stints match no calendar row, get no window,
+      and have no enrolled day.
     model: int_students__enrollment_stints
     given:
       - input:
@@ -146,6 +513,28 @@ unit_tests:
               startdate: 2025-07-01,
               exitdate: 2025-07-31,
             }
+      - input: ref('int_students__calendar_week')
+        rows: []
+      - input: ref('int_focus__students')
+        rows: []
+      - input: ref('int_focus__advisory')
+        rows: []
+      # sql format: the union view fixes its columns when built, so a stale
+      # copy of it can lack columns this model reads.
+      - input: ref('stg_powerschool__s_nj_stu_x')
+        format: sql
+        rows: |
+          select
+            cast(null as int64) as studentsdcid,
+            cast(null as string) as _dbt_source_project,
+            cast(null as string) as districtcoderesident,
+            cast(null as bool) as is_504,
+          from unnest([1])
+          where false
+      - input: ref('stg_powerschool__s_nj_ren_x')
+        rows: []
+      - input: ref('int_students__program_enrollments')
+        rows: []
       - input: ref('int_students__calendar_day')
         rows:
           - {
@@ -177,6 +566,7 @@ unit_tests:
             enrolled_window_start_date: null,
             enrolled_window_end_date: null,
             school_last_in_session_date: null,
+            has_enrolled_day: false,
           }
         - {
             student_number: 2,
@@ -184,6 +574,7 @@ unit_tests:
             enrolled_window_start_date: null,
             enrolled_window_end_date: null,
             school_last_in_session_date: null,
+            has_enrolled_day: false,
           }
         - {
             student_number: 3,
@@ -191,6 +582,7 @@ unit_tests:
             enrolled_window_start_date: 2025-08-13,
             enrolled_window_end_date: 2026-06-05,
             school_last_in_session_date: 2026-06-05,
+            has_enrolled_day: true,
           }
         - {
             student_number: 4,
@@ -198,4 +590,5 @@ unit_tests:
             enrolled_window_start_date: 2025-08-13,
             enrolled_window_end_date: 2025-07-31,
             school_last_in_session_date: 2026-06-05,
+            has_enrolled_day: false,
           }

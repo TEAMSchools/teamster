@@ -905,21 +905,18 @@ with
 
     enrollments as (
         select
-            academic_year,
-            student_number,
-            _dbt_source_project,
-            entrydate,
-            last_enrolled_date,
-            region,
-            schoolid,
-            grade_level,
+            es.academic_year,
+            es.student_number,
+            es._dbt_source_project,
+            es.entrydate,
+            es.last_enrolled_date,
+            es.region,
+            es.schoolid,
+            es.grade_level,
 
-            school_abbreviation as school,
-        from {{ ref("int_students__student_enrollments") }}
-        where
-            is_self_contained is not true
-            and not is_out_of_district
-            and enroll_status in (0, 2, 3)
+            es.school_abbreviation as school,
+        from {{ ref("int_students__enrollment_stints") }} as es
+        where es.is_self_contained is not true and not es.is_out_of_district
     ),
 
     -- each method's expected measures for every stint overlapping the window;

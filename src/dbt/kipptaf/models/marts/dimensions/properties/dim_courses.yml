@@ -90,6 +90,18 @@ models:
             source_column: is_foundations
             contains_pii: false
 
+      - name: is_sipps
+        data_type: boolean
+        description: >-
+          TRUE when the course is the SIPPS foundational reading intervention
+          course.
+        config:
+          meta:
+            source_system: PowerSchool and Focus
+            source_model: int_students__courses
+            source_column: course_number
+            contains_pii: false
+
       - name: credits
         data_type: float64
         description: >-

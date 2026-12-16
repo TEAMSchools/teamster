@@ -72,7 +72,6 @@ with
             se.academic_year,
             se.region,
             se.student_number,
-            se.enroll_status,
             se.grade_level,
             se.entrydate,
             se.last_enrolled_date,
@@ -81,14 +80,14 @@ with
             coalesce(b.moy_probe_eligible, 'No Test') as moy_probe_eligible,
             coalesce(b.boy_composite, 'No Test') as dibels_boy_composite,
             coalesce(b.moy_composite, 'No Test') as dibels_moy_composite,
-        from {{ ref("int_students__student_enrollments") }} as se
+        from {{ ref("int_students__enrollment_stints") }} as se
         left join
             {{ ref("int_assessments__dibels_benchmark_student_summary") }} as b
             on se.student_number = b.student_number
             and se.academic_year = b.academic_year
             and b.measure_standard = 'Composite'
             and b.rn_measure_year = 1
-        where se.enroll_status in (0, 2, 3) and se.grade_level <= 8
+        where se.grade_level <= 8
     ),
 
     -- the seven (season, method) combinations a student could owe testing for
@@ -118,7 +117,6 @@ with
             s.academic_year,
             s.region,
             s.student_number,
-            s.enroll_status,
             s.grade_level,
             s.entrydate,
             s.last_enrolled_date,
@@ -228,7 +226,6 @@ with
             e.expected_row_count,
 
             s.student_number,
-            s.enroll_status,
             s.grade_level,
 
             coalesce(a.actual_row_count, c.actual_row_count, 0) as actual_row_count,
@@ -251,8 +248,6 @@ with
                 else false
             end as completed_test_round,
 
-            -- a student with two enrollment stints inside one round window
-            -- matches twice; the later stint's enroll_status wins
             row_number() over (
                 partition by
                     e.academic_year,
@@ -308,7 +303,6 @@ select
     region,
     student_number,
     grade_level,
-    enroll_status,
     assessment_type,
     model_type,
     admin_season,

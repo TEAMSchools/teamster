@@ -389,7 +389,7 @@ unit_tests:
             round_number: 1
           - <<: *expected
             grade: 6
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &stint
             student_number: 9001

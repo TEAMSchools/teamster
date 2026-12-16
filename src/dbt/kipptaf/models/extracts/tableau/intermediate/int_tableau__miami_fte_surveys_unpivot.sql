@@ -34,6 +34,25 @@ with
         where `type` = 'FTE'
     ),
 
+    -- the state id lives on the student, so attach it to each stint first
+    stints as (
+        select
+            es.student_number,
+            es.academic_year,
+            es._dbt_source_project,
+            es.schoolid,
+            es.grade_level,
+            es.entrydate,
+            es.last_enrolled_date,
+
+            ss.state_studentnumber,
+        from {{ ref("int_students__enrollment_stints") }} as es
+        inner join
+            {{ ref("int_students__students") }} as ss
+            on es.student_number = ss.student_number
+            and es._dbt_source_project = ss._dbt_source_project
+    ),
+
     survey_enrollments as (
         select
             s.student_id,
@@ -53,13 +72,13 @@ with
             on s.academic_year = w.academic_year
             and s.survey_number = w.survey_number
         left join
-            {{ ref("int_students__student_enrollments") }} as ee
+            stints as ee
             on s.student_id = ee.state_studentnumber
             and s.academic_year = ee.academic_year
             and s._dbt_source_project = ee._dbt_source_project
             and w.end_date between ee.entrydate and ee.last_enrolled_date
         left join
-            {{ ref("int_students__student_enrollments") }} as es
+            stints as es
             on s.student_id = es.state_studentnumber
             and s.academic_year = es.academic_year
             and s._dbt_source_project = es._dbt_source_project

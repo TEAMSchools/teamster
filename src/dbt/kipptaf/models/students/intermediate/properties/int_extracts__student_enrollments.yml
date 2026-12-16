@@ -61,6 +61,21 @@ models:
           filled in, and Not Grad IEP Exempt otherwise. That includes a student
           with one pathway M and the other blank, and every student whose
           enroll_status is not 0.
+      - name: student_name
+        data_type: string
+        data_tests:
+          # fails when the stint_attributes rejoin goes all-null
+          - not_null:
+              config:
+                where: grade_level != 99
+                severity: error
+        description: Last, First, Mi. Indexed.
+        config:
+          meta:
+            source_system: PowerSchool
+            source_model: stg_powerschool__students
+            source_column: lastfirst
+            contains_pii: true
       - name: _dbt_source_project
         data_type: string
       - name: studentid
@@ -210,6 +225,14 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: zip
+            contains_pii: true
+      - name: address_state
+        data_type: string
+        description:
+          State element of the student's address — Focus's for Miami, the
+          student spine's address of record elsewhere.
+        config:
+          meta:
             contains_pii: true
       - name: home_phone
         data_type: string
@@ -723,15 +746,6 @@ models:
         data_type: int64
       - name: pearson_local_student_identifier
         data_type: int64
-      - name: student_name
-        data_type: string
-        description: Last, First, Mi. Indexed.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: lastfirst
-            contains_pii: true
       - name: student_last_name
         data_type: string
         description: Students last name.
@@ -920,6 +934,26 @@ models:
       - name: self_contained_status
         data_type: string
         description: Conditional on is_self_contained.
+      - name: homeless_code
+        data_type: string
+        description:
+          Raw homelessness code for the enrollment year (N, Y1 or Y2). For the
+          current year, the student-level value; for closed years, the NJ
+          re-enrollment extension's value for the stint. homeless_status decodes
+          it.
+        config:
+          meta:
+            contains_pii: true
+      - name: homeless_primary_nighttime_residence_code
+        data_type: int64
+        description:
+          Raw primary nighttime residence code for a homeless student (1 to 4),
+          current year from the student-level tables, closed years from the NJ
+          re-enrollment extension. homeless_primary_nighttime_residence decodes
+          it.
+        config:
+          meta:
+            contains_pii: true
       - name: homeless_status
         data_type: string
         description:

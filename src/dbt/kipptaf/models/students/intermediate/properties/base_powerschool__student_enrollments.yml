@@ -1,0 +1,15 @@
+models:
+  - name: base_powerschool__student_enrollments
+    description: >-
+      Compatibility passthrough over int_extracts__student_enrollments, which
+      holds the enrollment logic and the column documentation. Keeps the column
+      names, order and meanings staff queries already use, renaming the
+      extract's columns back where they differ. Scheduled for removal once its
+      remaining consumers migrate. Carries no tests of its own — they run on the
+      model underneath, and repeating them here would rescan every column for no
+      additional coverage.
+    config:
+      # Google Sheets read it by this dataset name
+      schema: powerschool
+      meta:
+        contains_pii: true

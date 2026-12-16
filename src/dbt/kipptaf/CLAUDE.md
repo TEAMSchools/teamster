@@ -198,9 +198,9 @@ decade.
 
 **Miami is the exception, deliberately.** Focus is Miami's sole enrollment
 source and has no placeholder equivalent, so the Focus cutover removed Miami's
-placeholder rows from the spine and from `int_students__student_enrollments`.
-The retain-graduate-placeholder rule below still binds the three NJ regions. Do
-not "restore" Miami placeholders by reviving the frozen archive branch; that was
+placeholder rows from the spine and from `int_students__enrollment_stints`. The
+retain-graduate-placeholder rule below still binds the three NJ regions. Do not
+"restore" Miami placeholders by reviving the frozen archive branch; that was
 decided against.
 
 **Point-in-time enrollment headcount uses entry/exit dates, not
@@ -223,7 +223,7 @@ inflates NJ in July. Do not remove the clamp.
 
 **Miami is present across history on
 `fct_student_attendance_enrollment_daily`.** Its rows come from
-`int_extracts__student_enrollments` × `int_students__calendar_day`, and both
+`int_students__enrollment_stints` × `int_students__calendar_day`, and both
 retain Miami — the calendar keeps the frozen PowerSchool archive for the years
 Focus does not cover. Miami _attendance_ for those years comes from that same
 archive, re-keyed onto Focus enrollment stints, so pre-AY2026 figures are four

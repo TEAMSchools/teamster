@@ -102,6 +102,17 @@ models:
         description: Home state, from the same source as street.
       - name: zip
         description: Home ZIP code, from the same source as street.
+      - name: state_test_student_id
+        description: >-
+          The id state assessment results are keyed on — the Florida Education
+          Identifier for Miami, the state student number elsewhere.
+        config:
+          meta:
+            contains_pii: true
+      - name: salesforce_contact_id
+        description: >-
+          The student's KIPP Alumni Database (Salesforce) contact id, matched on
+          student number. Null for students with no alumni contact.
       - name: _dbt_source_project
         description:
           District code location, passed through from the source union view.
@@ -163,6 +174,8 @@ unit_tests:
       - input: ref('int_focus__students')
         rows: []
       - input: ref('int_focus__student_enrollment_roster')
+        rows: []
+      - input: ref('stg_kippadb__contact')
         rows: []
       - input: ref('int_finalsite__contact_id_attributes')
         format: sql

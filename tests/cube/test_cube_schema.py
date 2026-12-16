@@ -766,7 +766,6 @@ TWINS.update(
             ("student_school_enrollments", c): ("dim_student_enrollments", c)
             for c in [
                 "is_504",
-                "is_sipps",
                 "is_tutoring",
                 "is_self_contained",
                 "is_out_of_district",
@@ -809,6 +808,7 @@ TWINS.update(
             "latest_dibels_composite_level",
         ),
         ("courses", "is_foundations"): ("dim_courses", "is_foundations"),
+        ("courses", "is_sipps"): ("dim_courses", "is_sipps"),
         ("student_attendance_enrollment_daily", "n_absent_days_rolling_90"): (
             "fct_student_attendance_enrollment_daily",
             "n_absent_days_rolling_90",

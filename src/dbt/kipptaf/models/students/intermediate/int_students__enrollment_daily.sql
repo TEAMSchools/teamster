@@ -8,14 +8,13 @@ with
             entrydate,
             schoolid,
             grade_level,
-            enroll_status,
             enrolled_window_start_date,
             enrolled_window_end_date,
             school_last_in_session_date,
 
             -- a stint that ends before it starts never attended
             coalesce(last_enrolled_date >= entrydate, true) as is_attended,
-        from {{ ref("int_extracts__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }}
         where entrydate is not null
     ),
 
@@ -28,7 +27,6 @@ with
             entrydate,
             schoolid,
             grade_level,
-            enroll_status,
             enrolled_window_start_date,
             enrolled_window_end_date,
             school_last_in_session_date,
@@ -54,7 +52,7 @@ with
         where date_key <= current_date('{{ var("local_timezone") }}')
     ),
 
-    -- the enrolled window comes from int_students__student_enrollments, which
+    -- the enrolled window comes from int_students__enrollment_stints, which
     -- also derives has_enrolled_day from it; a stint whose school has no
     -- calendar has a null window and joins no days below
     stint_ends as (
@@ -66,7 +64,6 @@ with
             entrydate,
             schoolid,
             grade_level,
-            enroll_status,
 
             enrolled_window_start_date as window_start,
 
@@ -93,7 +90,6 @@ with
             entrydate,
             schoolid,
             grade_level,
-            enroll_status,
             window_start,
             enrolled_end,
 
@@ -114,7 +110,6 @@ select
     w.entrydate,
     w.schoolid,
     w.grade_level,
-    w.enroll_status,
 
     d.date_key as calendardate,
 

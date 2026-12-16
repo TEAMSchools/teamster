@@ -509,12 +509,11 @@ expressed in Cube — materialize that classification upstream in dbt.
 
 PowerSchool's per-school school week (`week_start_monday`) is NOT a clean
 Monday-Sunday grid — weeks split at month/term boundaries, so many days diverge
-from ISO Monday. Both topline surfaces key on school weeks:
-`int_topline__ada_running_weekly` (attendance) and
-`int_extracts__student_enrollments_weeks` (enrollment) both group by
-`week_start_monday`. Use `dim_dates.school_week_start_date` (same values, routed
-cleanly via the join) rather than a raw fact column — Cube can throw "not found"
-on a `DATE` fact column cast to `TIMESTAMP` in a BigQuery view.
+from ISO Monday. The enrollment topline surface
+`int_extracts__student_enrollments_weeks` groups by `week_start_monday`. Use
+`dim_dates.school_week_start_date` (same values, routed cleanly via the join)
+rather than a raw fact column — Cube can throw "not found" on a `DATE` fact
+column cast to `TIMESTAMP` in a BigQuery view.
 
 **`student_attendance_enrollment_periods.period_type = 'week'` is the
 PowerSchool school week, so group its rows by `period_start_date` — never by a

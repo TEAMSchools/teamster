@@ -21,7 +21,6 @@ select
     enr.is_retained_year,
     enr.year_in_network,
     enr.has_enrolled_day,
-    enr.is_sipps,
     enr.is_tutoring,
     enr.is_self_contained,
 
@@ -43,7 +42,7 @@ select
         enr.school_level = 'MS' and enr.rn_school_level = 1, false
     ) as is_latest_middle_school_enrollment,
 
-from {{ ref("int_students__student_enrollments") }} as enr
+from {{ ref("int_students__enrollment_stints") }} as enr
 left join
     {{ ref("int_students__schools") }} as sch
     on enr.schoolid = sch.school_number

@@ -70,30 +70,32 @@ with
         select distinct
             student_number,
             studentid,
-            first_name,
-            last_name,
+            student_first_name as first_name,
+            student_last_name as last_name,
             dob,
             gender,
             academic_year,
             _dbt_source_project,
 
             regexp_replace(
-                normalize(upper(last_name), nfd), r'\pM', ''
+                normalize(upper(student_last_name), nfd), r'\pM', ''
             ) as last_name_stripped,
             regexp_replace(
-                regexp_replace(normalize(upper(first_name), nfd), r'\pM', ''),
+                regexp_replace(normalize(upper(student_first_name), nfd), r'\pM', ''),
                 r'[^A-Z0-9]',
                 ''
             ) as first_name_norm,
             split(
                 regexp_replace(
-                    regexp_replace(normalize(upper(last_name), nfd), r'\pM', ''),
+                    regexp_replace(
+                        normalize(upper(student_last_name), nfd), r'\pM', ''
+                    ),
                     '-',
                     ' '
                 ),
                 ' '
             ) as last_name_tok,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_extracts__student_enrollments") }}
     ),
 
     gaps_norm as (

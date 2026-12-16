@@ -12,14 +12,14 @@ models:
       int_google_sheets__dibels_expected_assessments for Benchmark and the
       internal PM method,
       int_google_sheets__dibels__expected_assessments_by_levels for aimline,
-      which also groups by cohort. Enrolled K-8 students (enroll_status 0, 2 or
-      3) are joined next, each with their BOY and MOY composite level and
-      probe-eligible flag, No Test when the student has no composite that year.
-      The join matches the gate's expected grade to the enrolled grade and
-      requires the round window's start or end date to fall inside the
-      enrollment stint. What was actually tested is joined last. Benchmark rows
-      read int_assessments__dibels_all_assessments, which is at measure grain,
-      so that join repeats each round row once per scored measure. PM rows read
+      which also groups by cohort. Enrolled K-8 students are joined next, each
+      with their BOY and MOY composite level and probe-eligible flag, No Test
+      when the student has no composite that year. The join matches the gate's
+      expected grade to the enrolled grade and requires the round window's start
+      or end date to fall inside the enrollment stint. What was actually tested
+      is joined last. Benchmark rows read
+      int_assessments__dibels_all_assessments, which is at measure grain, so
+      that join repeats each round row once per scored measure. PM rows read
       each method's count of its gated probes per student and round: the PM rows
       of int_assessments__dibels_all_assessments are 1 per probe and belong to
       no method, so this model applies each method's gate itself (rn_highest =
@@ -53,8 +53,8 @@ models:
             rn:
               reason: >-
                 The business rule for which stint owns a round when a student
-                holds 2 stints inside one round window (the later stint's
-                enroll_status wins), not dup-masking.
+                holds 2 stints inside one round window (the later stint wins),
+                not dup-masking.
               sha: c1adc4860f21
     data_tests:
       - dbt_utils.unique_combination_of_columns:
@@ -107,17 +107,6 @@ models:
             source_system: PowerSchool
             source_model: stg_powerschool__students
             source_column: grade_level
-      - name: enroll_status
-        data_type: int64
-        description:
-          Enrollment status of the stint that matched the round window -- 0, 2
-          or 3; other statuses are excluded. The latest-exiting stint wins when
-          two match.
-        config:
-          meta:
-            source_system: PowerSchool
-            source_model: stg_powerschool__students
-            source_column: enroll_status
       - name: model_type
         data_type: string
         description: >-

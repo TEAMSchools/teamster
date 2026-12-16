@@ -73,7 +73,7 @@ with
             a.window_start_date,
 
             min(greatest(a.window_start_date, e.entrydate)) as anchor_date,
-        from {{ ref("int_students__student_enrollments") }} as e
+        from {{ ref("int_students__enrollment_stints") }} as e
         inner join
             administrations as a
             on e._dbt_source_project = a._dbt_source_project
@@ -125,7 +125,7 @@ with
         from enrolled_windows as w
         -- stints never overlap, so 1 stint holds the anchor date
         inner join
-            {{ ref("int_students__student_enrollments") }} as e
+            {{ ref("int_students__enrollment_stints") }} as e
             on w.student_number = e.student_number
             and w._dbt_source_project = e._dbt_source_project
             and w.academic_year = e.academic_year

@@ -149,7 +149,7 @@ unit_tests:
       cumulative_gpa_schoolid, not on the row's school label.
     model: fct_grades_gpa
     given:
-      - input: ref('int_students__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
           select

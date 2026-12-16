@@ -23,7 +23,7 @@ with
             last_enrolled_date,
 
             academic_year - 1990 as yearid,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }}
         where _dbt_source_project = 'kippmiami'
     ),
 

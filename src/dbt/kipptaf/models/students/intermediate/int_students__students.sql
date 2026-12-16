@@ -184,6 +184,8 @@ select
     cast(null as numeric) as powerschool_id,
     cast(null as string) as florida_student_number,
     cast(null as string) as florida_education_identifier,
+    p.state_studentnumber as state_test_student_id,
+    adb.id as salesforce_contact_id,
 
     -- branch on the match, not on nulls, so all four come from one source
     if(fa.student_number is not null, fa.street, p.street) as street,
@@ -195,6 +197,9 @@ left join
     finalsite_address as fa
     on p.student_number = fa.student_number
     and p._dbt_source_project = fa._dbt_source_project
+left join
+    {{ ref("stg_kippadb__contact") }} as adb
+    on p.student_number = adb.school_specific_id
 
 union all
 
@@ -355,6 +360,9 @@ select
     s.powerschool_id,
     s.florida_student_number,
     s.florida_education_identifier,
+    -- Florida state scores are keyed on the Florida Education Identifier
+    s.florida_education_identifier as state_test_student_id,
+    adb.id as salesforce_contact_id,
     cast(null as string) as street,
     cast(null as string) as city,
     cast(null as string) as state,
@@ -365,3 +373,6 @@ from {{ ref("int_focus__students") }} as s
 -- round trip -- and it made the join depend on the unprefix rule
 -- holding, which is not a property this join needs.
 left join current_stint as e on s.student_id = e.student_number
+left join
+    {{ ref("stg_kippadb__contact") }} as adb
+    on s.student_number = adb.school_specific_id

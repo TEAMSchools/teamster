@@ -38,7 +38,7 @@ WITH chain AS (
     ON se.student_enrollment_key = sse.student_enrollment_key
   LEFT JOIN (
     SELECT DISTINCT student_number, academic_year, _dbt_source_project
-    FROM `teamster-332318`.`kipptaf_students`.`int_students__student_enrollments`
+    FROM `teamster-332318`.`kipptaf_students`.`int_students__enrollment_stints`
     WHERE is_out_of_district
   ) AS od
     ON od.student_number = rr.student_number

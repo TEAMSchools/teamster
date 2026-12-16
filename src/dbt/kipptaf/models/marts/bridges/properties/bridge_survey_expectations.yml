@@ -10,9 +10,11 @@ models:
       Eligibility rules by respondent type — staff rows come from primary,
       active staff during the response window for the School Community
       Diagnostic Staff, Manager, and Support surveys; student rows come from
-      enrolled students (grades 3 to 12) for the School Community Diagnostic
-      Student Survey; family rows produce one expectation per contact person for
-      the family survey administrations.
+      every student enrolled in grades 3 to 12 during the survey's academic
+      year, one row on each student's primary enrollment, for the School
+      Community Diagnostic Student Survey (its survey window spans the year);
+      family rows produce one expectation per contact person for the family
+      survey administrations.
     config:
       materialized: table
       meta:

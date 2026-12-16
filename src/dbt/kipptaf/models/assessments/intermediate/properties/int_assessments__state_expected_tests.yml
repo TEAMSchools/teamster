@@ -132,7 +132,7 @@ unit_tests:
               module_code: MAT06,
               illuminate_subject_area: Mathematics,
             }
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &stint
             _dbt_source_project: kippnewark
@@ -179,7 +179,7 @@ unit_tests:
             student_number: 900
             is_proficient: true
           - { <<: *score8, module_code: ALG01 }
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &stint8
             _dbt_source_project: kippnewark
@@ -227,7 +227,7 @@ unit_tests:
             test_date: 2026-05-12
             student_number: 900
             is_proficient: false
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - _dbt_source_project: kippcamden
             region: Camden
@@ -269,7 +269,7 @@ unit_tests:
             test_date: 2026-05-12
             student_number: 900
             is_proficient: false
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - _dbt_source_project: kippnewark
             region: Newark
@@ -320,7 +320,7 @@ unit_tests:
               student_number: 103,
               is_proficient: false,
             }
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &stintgp
             _dbt_source_project: kippnewark
@@ -361,7 +361,7 @@ unit_tests:
             is_proficient: true
           - { <<: *fast, administration_period: PM2, test_date: 2025-12-08 }
           - { <<: *fast, administration_period: PM3, test_date: 2026-05-04 }
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - _dbt_source_project: kippmiami
             region: Miami
@@ -425,7 +425,7 @@ unit_tests:
               illuminate_subject_area: Civics,
               test_date: 2026-05-14,
             }
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &course_stint
             _dbt_source_project: kippnewark
@@ -528,7 +528,7 @@ unit_tests:
             student_number: 900
             is_proficient: true
           - { <<: *late_score, test_date: 2026-05-14 }
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &late_stint
             _dbt_source_project: kippnewark
@@ -618,7 +618,7 @@ unit_tests:
           - { <<: *prior, student_number: 104, is_proficient: true }
           - { <<: *prior, student_number: 105 }
           - { <<: *prior, student_number: 108, grade_level_when_assessed: 8 }
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &eoc_stint
             _dbt_source_project: kippnewark

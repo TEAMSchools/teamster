@@ -111,7 +111,7 @@ paste into a sheet reaches the dashboard only after its staging table rebuilds.
 The diagram leaves out three shared models: the enrollment spine
 (`int_extracts__student_enrollments_subjects`), which drives the dashboard's
 three branches; the enrollment model the spine is built from
-(`int_students__student_enrollments`), which the participation roster and
+(`int_students__enrollment_stints`), which the participation roster and
 `int_assessments__benchmark_expected_tests` read directly; and the school
 calendar (`int_students__calendar_day`), which
 `int_google_sheets__dibels_pm_expectations` counts school days from together
@@ -772,7 +772,7 @@ adds student attributes from the enrollment spine and the teacher of the section
 the resolver picks for the student and round. The scores fact reads the same
 model through `int_assessments__benchmark_scores`, without reading an `rpt_`.
 
-It reads enrollment from `int_students__student_enrollments`, as the roster and
+It reads enrollment from `int_students__enrollment_stints`, as the roster and
 the Benchmark intermediate do. The stint is picked from every enrollment stint,
 and the dashboard then joins the picked stint to the spine's Reading row. A
 picked stint with no Reading row on the spine drops from the dashboard; it does
@@ -789,8 +789,8 @@ day before a window opens is not expected to test in it.
 - `int_extracts__student_enrollments_subjects`: the enrollment spine for the
   dashboard and sight words, a table rebuilt nightly; also carries each
   student's DIBELS composites and eligibility.
-- `int_students__student_enrollments`: enrollment for the participation roster
-  and `int_assessments__benchmark_expected_tests`, read live. The spine is built
+- `int_students__enrollment_stints`: enrollment for the participation roster and
+  `int_assessments__benchmark_expected_tests`, read live. The spine is built
   from it, through an hourly enrollment table, so they differ only by what
   changed since the hourly build that fed the spine's last rebuild. Neither may
   read the spine: the DIBELS marts will read them, directly or through the

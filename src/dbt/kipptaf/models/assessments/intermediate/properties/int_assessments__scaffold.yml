@@ -447,7 +447,7 @@ unit_tests:
               cast(null as int64) as grade_level,
               cast(null as int64) as academic_year,
               cast(null as bool) as is_advanced_math_student
-      - input: ref('int_students__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         rows:
           - {
               student_number: 101,
@@ -674,7 +674,7 @@ unit_tests:
         rows: []
       - input: ref('stg_illuminate__dna_assessments__students_assessments')
         rows: []
-      - input: ref('int_students__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         rows: []
       - input: ref('int_focus__apex_results')
         rows: []
@@ -771,7 +771,7 @@ unit_tests:
         rows: []
       - input: ref('int_assessments__course_enrollments')
         rows: []
-      - input: ref('int_students__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         rows: []
       - input: ref('int_focus__apex_results')
         rows: []

@@ -1,4 +1,427 @@
+{% set invalid_lunch_status = ["", "NoD", "1", "2"] %}
+
 with
+    union_relations as (
+        {{
+            dbt_utils.union_relations(
+                relations=[
+                    source(
+                        "kippnewark_powerschool",
+                        "base_powerschool__student_enrollments",
+                    ),
+                    source(
+                        "kippcamden_powerschool",
+                        "base_powerschool__student_enrollments",
+                    ),
+                    source(
+                        "kipppaterson_powerschool",
+                        "base_powerschool__student_enrollments",
+                    ),
+                ]
+            )
+        }}
+    ),
+
+    focus_students as (
+        select
+            _dbt_source_project,
+            ethnicity,
+            fedethnicity,
+            gifted_and_talented,
+            homeless_code,
+            homeless_primary_nighttime_residence_code,
+            is_homeless,
+            lep_status,
+            lunchstatus,
+            spedlep,
+            student_number,
+        from {{ ref("int_focus__students") }}
+    ),
+
+    -- per-stint attributes int_students__students does not reproduce
+    stint_attributes as (
+        select
+            student_number,
+            academic_year,
+            schoolid,
+            entrydate,
+            lunchstatus,
+            lastfirst,
+            fedethnicity,
+            ethnicity,
+            spedlep,
+            lep_status,
+            homeless_code,
+            is_homeless,
+
+            regexp_extract(_dbt_source_relation, r'(kipp\w+)_') as _dbt_source_project,
+
+            /* Focus only */
+            cast(null as int64) as homeless_primary_nighttime_residence_code,
+            cast(null as string) as gifted_and_talented,
+            cast(null as string) as `state`,
+        from union_relations
+
+        union all
+
+        select
+            enr.network_student_number as student_number,
+            enr.academic_year,
+            enr.ps_schoolid as schoolid,
+            enr.startdate as entrydate,
+            stu.lunchstatus,
+            enr.student_name as lastfirst,
+            stu.fedethnicity,
+            stu.ethnicity,
+            stu.spedlep,
+            stu.lep_status,
+            stu.homeless_code,
+            stu.is_homeless,
+            enr._dbt_source_project,
+
+            /* Focus only */
+            stu.homeless_primary_nighttime_residence_code,
+            stu.gifted_and_talented,
+            enr.state,
+        from {{ ref("int_focus__student_enrollment_roster") }} as enr
+        left join
+            focus_students as stu
+            on enr.network_student_number = stu.student_number
+            and enr._dbt_source_project = stu._dbt_source_project
+    ),
+
+    stints as (
+        select
+            es.*,
+
+            sa.lunchstatus,
+            sa.lastfirst,
+            sa.fedethnicity,
+            sa.ethnicity,
+            sa.spedlep,
+            sa.lep_status,
+            sa.homeless_code,
+            sa.is_homeless,
+            sa.homeless_primary_nighttime_residence_code,
+            sa.gifted_and_talented,
+
+            ss.first_name,
+            ss.middle_name,
+            ss.last_name,
+            ss.enroll_status,
+            ss.dob,
+            ss.gender,
+            ss.state_studentnumber,
+            ss.home_phone,
+            ss.street,
+            ss.city,
+            ss.zip,
+
+            ss.florida_education_identifier as fleid,
+
+            -- the address state: Focus's for Miami, the student spine's elsewhere
+            if(es.region = 'Miami', sa.state, ss.state) as address_state,
+
+            -- PowerSchool keeps only the current value, so past years are unknown
+            if(
+                es.academic_year = {{ var("current_academic_year") }},
+                nji.is_graduation_iep_exempt_ela,
+                null
+            ) as is_graduation_iep_exempt_ela,
+
+            if(
+                es.academic_year = {{ var("current_academic_year") }},
+                nji.is_graduation_iep_exempt_math,
+                null
+            ) as is_graduation_iep_exempt_math,
+        from {{ ref("int_students__enrollment_stints") }} as es
+        left join
+            stint_attributes as sa
+            on es.student_number = sa.student_number
+            and es._dbt_source_project = sa._dbt_source_project
+            and es.academic_year = sa.academic_year
+            -- graduate placeholders have no entrydate, and schoolid can be null
+            and es.schoolid is not distinct from sa.schoolid
+            and es.entrydate is not distinct from sa.entrydate
+        left join
+            {{ ref("int_students__students") }} as ss
+            on es.student_number = ss.student_number
+            and es._dbt_source_project = ss._dbt_source_project
+        left join
+            {{ ref("stg_powerschool__s_nj_stu_x") }} as nji
+            on ss.dcid = nji.studentsdcid
+            and ss._dbt_source_project = nji._dbt_source_project
+    ),
+
+    student_enrollments as (
+        select
+            ar.* except (
+                gifted_and_talented,
+                homeless_code,
+                homeless_primary_nighttime_residence_code,
+                spedlep,
+                lep_status
+            ),
+
+            /* regional differences */
+            suf.newark_enrollment_number,
+            suf.infosnap_id,
+            suf.infosnap_opt_in,
+            suf.media_release,
+            suf.rides_staff,
+
+            njs.districtcoderesident,
+            njs.referral_date,
+            njs.parental_consent_eval_date,
+            njs.eligibility_determ_date,
+            njs.initial_iep_meeting_date,
+            njs.parent_consent_intial_iep_date,
+            njs.annual_iep_review_meeting_date,
+            njs.reevaluation_date,
+            njs.parent_consent_obtain_code,
+            njs.initial_process_delay_reason,
+            njs.special_education_placement,
+            njs.time_in_regular_program,
+            njs.early_intervention_yn,
+            njs.determined_ineligible_yn,
+            njs.counseling_services_yn,
+            njs.occupational_therapy_serv_yn,
+            njs.physical_therapy_services_yn,
+            njs.speech_lang_theapy_services_yn,
+            njs.other_related_services_yn,
+            njs.lepbegindate,
+            njs.lependdate,
+            njs.lep_tf,
+            njs.liep_parent_refusal_date,
+            njs.programtypecode,
+            njs.home_language,
+
+            sr.mail as advisor_email,
+            sr.work_cell as advisor_phone,
+
+            tpd.total_balance as lunch_balance,
+
+            adb.id as salesforce_contact_id,
+            adb.college_match_display_gpa
+            as salesforce_contact_college_match_display_gpa,
+            adb.kipp_hs_class as salesforce_contact_kipp_hs_class,
+            adb.owner_id as salesforce_contact_owner_id,
+            adb.graduation_year,
+
+            adbu.name as salesforce_contact_owner_name,
+            adbu.phone as salesforce_contact_owner_phone,
+            adbu.email as salesforce_contact_owner_email,
+
+            ill.student_id as illuminate_student_id,
+
+            -- ar.gifted_and_talented (stint_attributes) is the Miami source
+            coalesce(
+                njs.gifted_and_talented, ar.gifted_and_talented, 'N'
+            ) as gifted_and_talented,
+
+            if(sip.students_student_number is not null, true, false) as is_sipps,
+
+            coalesce(adb.kipp_hs_class, ar.cohort) as ktc_cohort,
+
+            /* Both Paterson carve-outs here went stale in 4e11acd72, which retired the
+            PowerSchool student_email path they were withheld for -- Paterson's Google
+            address is now the login generator's google_email like every other region,
+            so the username and password behind it come from the same place. Leaving the
+            password null failed every Paterson row of the Google Directory user sync
+            (#4756). The Miami SPED exception below is NOT stale: Miami has no rows in
+            the edplan njsmart union, so it must keep reading ar.spedlep or its IEP data
+            drops to null. Paterson used to share that exception and no longer does --
+            it now pulls EdPlan like Newark and Camden. */
+            sl.username as student_web_id,
+            sl.default_password as student_web_password,
+            sl.google_email as student_email_google,
+
+            if(
+                ar.region = 'Miami' and fte.survey_2 is not null, true, false
+            ) as is_fldoe_fte_2,
+            if(
+                ar.region = 'Miami' and fte.survey_3 is not null, true, false
+            ) as is_fldoe_fte_3,
+            if(
+                ar.region = 'Miami'
+                and fte.survey_2 is not null
+                and fte.survey_3 is not null,
+                true,
+                false
+            ) as is_fldoe_fte_all,
+
+            if(
+                ar.region = 'Miami', ar.spedlep, sped.special_education_code
+            ) as special_education_code,
+
+            if(
+                adb.latest_fafsa_date is null, 'No', 'Yes'
+            ) as salesforce_contact_df_has_fafsa,
+
+            /* The NJ re-enrollment extension records homelessness per enrollment stint,
+            but is not written until well after year end -- it is empty for the current
+            year. The student-level tables are maintained live yet overwritten in place,
+            so they describe only current status. Reading the current year from the
+            student-level tables and closed years from the re-enrollment extension keeps
+            both the live value and the history accurate (#4814). */
+            if(
+                ar.academic_year = {{ var("current_academic_year") }},
+                ar.homeless_code,
+                njr.homeless_code
+            ) as homeless_code,
+
+            -- njs (stg_powerschool__s_nj_stu_x) only ever matches NJ, via
+            -- students_dcid; ar.homeless_primary_nighttime_residence_code
+            -- (stint_attributes) is the Miami equivalent and is only ever populated
+            -- there. The two never overlap, so coalescing is safe.
+            if(
+                ar.academic_year = {{ var("current_academic_year") }},
+                coalesce(
+                    njs.homelessprimarynighttimeres,
+                    ar.homeless_primary_nighttime_residence_code
+                ),
+                njr.homelessprimarynighttimeres
+            ) as homeless_primary_nighttime_residence_code,
+
+            coalesce(
+                if(ar.region = 'Miami', ar.spedlep, sped.spedlep), 'No IEP'
+            ) as spedlep,
+
+            case
+                when ar.region = 'Miami'
+                then ar.lep_status
+                when njs.lepbegindate is null
+                then false
+                when njs.lependdate < ar.entrydate
+                then false
+                when njs.lepbegindate <= ar.last_enrolled_date
+                then true
+                else false
+            end as lep_status,
+
+            case
+                when ar.lunchstatus in unnest({{ invalid_lunch_status }})
+                then null
+                when ar.academic_year < {{ var("current_academic_year") }}
+                then ar.lunchstatus
+                when ar.region = 'Miami'
+                then ar.lunchstatus
+                when ar.rn_year = 1
+                then tpd.eligibility_name
+            end as lunch_status,
+
+            case
+                when ar.academic_year < {{ var("current_academic_year") }}
+                then ar.lunchstatus
+                when ar.region = 'Miami'
+                then ar.lunchstatus
+                when ar.rn_year = 1
+                then
+                    case
+                        when tpd.is_directly_certified
+                        then 'Direct Certification'
+                        when tpd.eligibility_determination_reason is null
+                        then 'No Application'
+                        else
+                            tpd.eligibility
+                            || ' - '
+                            || tpd.eligibility_determination_reason
+                    end
+            end as lunch_application_status,
+
+            case
+                when adb.college_match_display_gpa >= 3.50
+                then '3.50+'
+                when adb.college_match_display_gpa >= 3.00
+                then '3.00-3.49'
+                when adb.college_match_display_gpa >= 2.50
+                then '2.50-2.99'
+                when adb.college_match_display_gpa >= 2.00
+                then '2.00-2.49'
+                when adb.college_match_display_gpa < 2.00
+                then '<2.00'
+                else 'No GPA'
+            end as salesforce_contact_college_match_gpa_band,
+
+            if(
+                extract(
+                    month
+                    from
+                        coalesce(
+                            adb.actual_hs_graduation_date, adb.expected_hs_graduation
+                        )
+                )
+                < 10,
+                extract(
+                    year
+                    from
+                        coalesce(
+                            adb.actual_hs_graduation_date, adb.expected_hs_graduation
+                        )
+                ),
+                extract(
+                    year
+                    from
+                        coalesce(
+                            adb.actual_hs_graduation_date, adb.expected_hs_graduation
+                        )
+                )
+                + 1
+            ) as salesforce_graduation_year,
+
+        from stints as ar
+        left join
+            {{ ref("stg_powerschool__u_studentsuserfields") }} as suf
+            on ar.students_dcid = suf.studentsdcid
+            and ar._dbt_source_project = suf._dbt_source_project
+        left join
+            {{ ref("stg_powerschool__s_nj_stu_x") }} as njs
+            on ar.students_dcid = njs.studentsdcid
+            and ar._dbt_source_project = njs._dbt_source_project
+        left join
+            {{ ref("stg_powerschool__s_nj_ren_x") }} as njr
+            on ar.reenrollments_dcid = njr.reenrollmentsdcid
+            and ar._dbt_source_project = njr._dbt_source_project
+        left join
+            {{ ref("stg_people__student_logins") }} as sl
+            on ar.student_number = sl.student_number
+        left join
+            {{ ref("int_people__staff_roster") }} as sr
+            on ar.advisor_teachernumber = sr.powerschool_teacher_number
+        left join
+            {{ ref("int_edplan__njsmart_powerschool_union") }} as sped
+            on ar.student_number = sped.student_number
+            and ar.academic_year = sped.academic_year
+            and ar._dbt_source_project = sped._dbt_source_project
+            and sped.rn_student_year_desc = 1
+        left join
+            {{ ref("stg_titan__person_data") }} as tpd
+            on ar.student_number = tpd.person_identifier
+            and ar.academic_year = tpd.academic_year
+            and ar._dbt_source_project = tpd._dbt_source_project
+        left join
+            {{ ref("int_fldoe__fte_pivot") }} as fte
+            on ar.state_studentnumber = fte.student_id
+            and ar.academic_year = fte.academic_year
+            and ar._dbt_source_project = fte._dbt_source_project
+        left join
+            {{ ref("stg_kippadb__contact") }} as adb
+            on ar.student_number = adb.school_specific_id
+        left join {{ ref("stg_kippadb__user") }} as adbu on adb.owner_id = adbu.id
+        left join
+            {{ ref("stg_illuminate__public__students") }} as ill
+            on ar.student_number = ill.local_student_id
+        left join
+            {{ ref("int_students__course_enrollments") }} as sip
+            on ar.student_number = sip.students_student_number
+            and ar.academic_year = sip.cc_academic_year
+            and ar._dbt_source_project = sip._dbt_source_project
+            -- the SIPPS foundational reading intervention course
+            and sip.courses_course_number = 'SEM01099G1'
+            and sip.rn_course_number_year = 1
+            and not sip.is_dropped_section
+    ),
+
     school_year_start as (
         select distinct
             _dbt_source_project, academic_year, schoolid, first_day_school_year,
@@ -30,7 +453,7 @@ with
                 school_abbreviation,
                 null
             ) as es_grad_school_abbreviation,
-        from {{ ref("int_students__student_enrollments") }}
+        from student_enrollments
     ),
 
     windowed as (
@@ -147,25 +570,146 @@ with
     )
 
 select
-    e.* except (
-        lastfirst,
-        last_name,
-        first_name,
-        middle_name,
-        school_abbreviation,
-        advisory_section_number,
-        student_email_google,
-        salesforce_contact_id,
-        salesforce_contact_df_has_fafsa,
-        salesforce_contact_college_match_display_gpa,
-        salesforce_contact_college_match_gpa_band,
-        salesforce_contact_owner_name,
-        state_studentnumber,
-        `state`,
-        homeless_code,
-        homeless_primary_nighttime_residence_code,
-        days_enrolled_year
-    ),
+    e._dbt_source_relation,
+    e._dbt_source_project,
+    e.region,
+    e.student_number,
+    e.grade_level,
+    e.schoolid,
+    e.entrydate,
+    e.last_enrolled_date,
+    e.entrycode,
+    e.exitcode,
+    e.enroll_status,
+    e.dob,
+    e.fedethnicity,
+    e.gender,
+    e.ethnicity,
+    e.academic_year,
+    e.cohort_primary,
+    e.rn_all,
+    e.rn_year,
+    e.grade_level_prev,
+    e.year_in_school,
+    e.year_in_network,
+    e.is_enrolled_y1,
+    e.is_enrolled_recent,
+    e.is_enrolled_fdos,
+    e.is_retained_year,
+    e.is_retained_ever,
+    e.boy_status,
+    e.cohort_secondary,
+    e.entry_schoolid,
+    e.entry_grade_level,
+    e.school_name,
+    e.is_homeless,
+    e.homeless_code,
+    e.homeless_primary_nighttime_residence_code,
+    e.advisory_name,
+    e.advisor_lastfirst,
+    e.is_out_of_district,
+    e.reporting_schoolid,
+    e.reporting_school_name,
+    e.school_level,
+    e.cohort,
+    e.studentid,
+    e.students_dcid,
+    e.reenrollments_dcid,
+    e.exitcomment,
+    e.fteid,
+    e.street,
+    e.city,
+    e.zip,
+    e.address_state,
+    e.home_phone,
+    e.next_school,
+    e.sched_nextyeargrade,
+    e.highest_grade_level_achieved,
+    e.yearid,
+    e.track,
+    e.rn_school,
+    e.yearid_prev,
+    e.rn_undergrad,
+    e.cohort_graduated,
+    e.advisor_teachernumber,
+    e.exit_code_kf,
+    e.exit_code_ts,
+    e.is_self_contained,
+    e.fleid,
+    e.is_enrolled_oct01_stint,
+    e.is_enrolled_oct15_stint,
+    e.is_enrolled_mar15_stint,
+    e.rn_school_level,
+    e.school_last_in_session_date,
+    e.enrolled_window_start_date,
+    e.enrolled_window_end_date,
+    e.code_location,
+    e.pearson_local_student_identifier,
+    e.newark_enrollment_number,
+    e.infosnap_id,
+    e.infosnap_opt_in,
+    e.media_release,
+    e.rides_staff,
+    e.districtcoderesident,
+    e.referral_date,
+    e.parental_consent_eval_date,
+    e.eligibility_determ_date,
+    e.initial_iep_meeting_date,
+    e.parent_consent_intial_iep_date,
+    e.annual_iep_review_meeting_date,
+    e.reevaluation_date,
+    e.parent_consent_obtain_code,
+    e.initial_process_delay_reason,
+    e.special_education_placement,
+    e.time_in_regular_program,
+    e.early_intervention_yn,
+    e.determined_ineligible_yn,
+    e.counseling_services_yn,
+    e.occupational_therapy_serv_yn,
+    e.physical_therapy_services_yn,
+    e.speech_lang_theapy_services_yn,
+    e.other_related_services_yn,
+    e.lepbegindate,
+    e.lependdate,
+    e.lep_tf,
+    e.liep_parent_refusal_date,
+    e.programtypecode,
+    e.home_language,
+    e.advisor_email,
+    e.advisor_phone,
+    e.lunch_balance,
+    e.salesforce_contact_kipp_hs_class,
+    e.salesforce_contact_owner_id,
+    e.graduation_year,
+    e.salesforce_contact_owner_phone,
+    e.salesforce_contact_owner_email,
+    e.illuminate_student_id,
+    e.gifted_and_talented,
+    e.is_504,
+    e.districtcoderesident_stint,
+    e.is_tutoring,
+    e.is_sipps,
+    e.ktc_cohort,
+    e.student_web_id,
+    e.student_web_password,
+    e.is_fldoe_fte_2,
+    e.is_fldoe_fte_3,
+    e.is_fldoe_fte_all,
+    e.special_education_code,
+    e.is_graduation_iep_exempt_ela,
+    e.is_graduation_iep_exempt_math,
+    e.spedlep,
+    e.lep_status,
+    e.lunch_status,
+    e.lunch_application_status,
+    e.salesforce_graduation_year,
+    e.has_enrolled_day,
+    e.is_enrolled_oct01,
+    e.is_enrolled_oct15,
+    e.is_enrolled_mar15,
+    e.ms_attended,
+    e.es_attended,
+    e.es_graduated,
 
     sc.contact_1_name,
     sc.contact_1_relationship,

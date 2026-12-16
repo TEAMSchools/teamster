@@ -133,7 +133,7 @@ Two coordination rules:
 
 ## `cohort` is frozen at high school entry
 
-`int_students__student_enrollments` computes `cohort_primary` as
+`int_students__enrollment_stints` computes `cohort_primary` as
 `(academic_year + 13) - grade_level`, but for `grade_level >= 9` it uses
 `cohort_secondary`, which freezes at the student's first year in the school and
 is never recomputed.

@@ -7,7 +7,7 @@ with
             entrydate,
             last_enrolled_date,
             _dbt_source_project,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }}
         where entrydate is not null and last_enrolled_date is not null
     )
 

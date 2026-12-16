@@ -89,12 +89,6 @@ models:
       - name: grade_level
         description: Grade level of the enrollment stint.
 
-      - name: enroll_status
-        description: >-
-          Source-system enrollment status code for the stint. Carried for
-          downstream filtering only -- this model decides membership by entry
-          and exit dates, never by status.
-
       - name: week_start_date
         description: >-
           First day of the school calendar week containing this day. Null on a
@@ -167,12 +161,12 @@ unit_tests:
       number in another region must not match.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 1001 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-07-01' as entrydate, date '2024-09-05' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-03' as enrolled_window_start_date, date '2024-09-05' as enrolled_window_end_date, date '2024-09-09' as school_last_in_session_date
-          union all select 1001 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-06' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, 0 as enroll_status, date '2024-09-06' as enrolled_window_start_date, date '2024-09-09' as enrolled_window_end_date, date '2024-09-09' as school_last_in_session_date
-          union all select 1002 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-09' as entrydate, date '2024-09-19' as last_enrolled_date, 101 as schoolid, 6 as grade_level, 2 as enroll_status, date '2024-09-09' as enrolled_window_start_date, date '2024-09-09' as enrolled_window_end_date, date '2024-09-09' as school_last_in_session_date
+          select 1001 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-07-01' as entrydate, date '2024-09-05' as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-03' as enrolled_window_start_date, date '2024-09-05' as enrolled_window_end_date, date '2024-09-09' as school_last_in_session_date
+          union all select 1001 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-06' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-06' as enrolled_window_start_date, date '2024-09-09' as enrolled_window_end_date, date '2024-09-09' as school_last_in_session_date
+          union all select 1002 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-09' as entrydate, date '2024-09-19' as last_enrolled_date, 101 as schoolid, 6 as grade_level, date '2024-09-09' as enrolled_window_start_date, date '2024-09-09' as enrolled_window_end_date, date '2024-09-09' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         rows:
           - schoolid: 101
@@ -351,11 +345,11 @@ unit_tests:
       stint that starts and ends on the same day still gets that one day.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 2001 as student_number, 'kippmiami' as _dbt_source_project, 'Miami' as region, 2024 as academic_year, date '2024-09-03' as entrydate, date '2024-09-04' as last_enrolled_date, 201 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-03' as enrolled_window_start_date, date '2024-09-04' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
-          union all select 2002 as student_number, 'kippmiami' as _dbt_source_project, 'Miami' as region, 2024 as academic_year, date '2024-09-05' as entrydate, date '2024-09-05' as last_enrolled_date, 201 as schoolid, 6 as grade_level, 2 as enroll_status, date '2024-09-05' as enrolled_window_start_date, date '2024-09-05' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          select 2001 as student_number, 'kippmiami' as _dbt_source_project, 'Miami' as region, 2024 as academic_year, date '2024-09-03' as entrydate, date '2024-09-04' as last_enrolled_date, 201 as schoolid, 5 as grade_level, date '2024-09-03' as enrolled_window_start_date, date '2024-09-04' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          union all select 2002 as student_number, 'kippmiami' as _dbt_source_project, 'Miami' as region, 2024 as academic_year, date '2024-09-05' as entrydate, date '2024-09-05' as last_enrolled_date, 201 as schoolid, 6 as grade_level, date '2024-09-05' as enrolled_window_start_date, date '2024-09-05' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         rows:
           - schoolid: 201
@@ -445,10 +439,10 @@ unit_tests:
       false after.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         format: sql
         rows: |
@@ -507,11 +501,11 @@ unit_tests:
       the day before it begins, at a different school, so no date appears twice.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
-          union all select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-05' as entrydate, cast(null as date) as last_enrolled_date, 102 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-05' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          union all select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-05' as entrydate, cast(null as date) as last_enrolled_date, 102 as schoolid, 5 as grade_level, date '2024-09-05' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         format: sql
         rows: |
@@ -575,11 +569,11 @@ unit_tests:
       before the new entry date, so no date appears twice.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
-          union all select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-05' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-05' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          union all select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-05' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-05' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         format: sql
         rows: |
@@ -639,11 +633,11 @@ unit_tests:
       end.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
-          union all select 1 as student_number, 'kippcamden' as _dbt_source_project, 'Camden' as region, 2024 as academic_year, date '2024-09-05' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-05' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          union all select 1 as student_number, 'kippcamden' as _dbt_source_project, 'Camden' as region, 2024 as academic_year, date '2024-09-05' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-05' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         format: sql
         rows: |
@@ -717,11 +711,11 @@ unit_tests:
       attended. It produces no rows and does not cap the stint before it.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
-          union all select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-05' as entrydate, date '2024-09-04' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-05' as enrolled_window_start_date, date '2024-09-04' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-03' as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-02' as enrolled_window_start_date, date '2024-09-03' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          union all select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-05' as entrydate, date '2024-09-04' as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-05' as enrolled_window_start_date, date '2024-09-04' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         format: sql
         rows: |
@@ -779,10 +773,10 @@ unit_tests:
       A stint ending on the school's last in-session day has no days after it.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-06' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-02' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, date '2024-09-06' as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-02' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         format: sql
         rows: |
@@ -842,11 +836,11 @@ unit_tests:
       stint after it keeps its own days.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-08-15' as entrydate, date '2024-08-20' as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-02' as enrolled_window_start_date, date '2024-08-20' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
-          union all select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-04' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, 2 as enroll_status, date '2024-09-04' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-08-15' as entrydate, date '2024-08-20' as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-02' as enrolled_window_start_date, date '2024-08-20' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
+          union all select 1 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-04' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-04' as enrolled_window_start_date, date '2024-09-06' as enrolled_window_end_date, date '2024-09-06' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         format: sql
         rows: |
@@ -895,11 +889,11 @@ unit_tests:
       A Newark stint in the same year has no rules row and reads null.
     model: int_students__enrollment_daily
     given:
-      - input: ref('int_extracts__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
-          select 1 as student_number, 'kippcamden' as _dbt_source_project, 'Camden' as region, 2024 as academic_year, date '2024-09-02' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, 0 as enroll_status, date '2024-09-02' as enrolled_window_start_date, date '2024-09-02' as enrolled_window_end_date, date '2024-09-02' as school_last_in_session_date
-          union all select 2 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, cast(null as date) as last_enrolled_date, 102 as schoolid, 5 as grade_level, 0 as enroll_status, date '2024-09-02' as enrolled_window_start_date, date '2024-09-02' as enrolled_window_end_date, date '2024-09-02' as school_last_in_session_date
+          select 1 as student_number, 'kippcamden' as _dbt_source_project, 'Camden' as region, 2024 as academic_year, date '2024-09-02' as entrydate, cast(null as date) as last_enrolled_date, 101 as schoolid, 5 as grade_level, date '2024-09-02' as enrolled_window_start_date, date '2024-09-02' as enrolled_window_end_date, date '2024-09-02' as school_last_in_session_date
+          union all select 2 as student_number, 'kippnewark' as _dbt_source_project, 'Newark' as region, 2024 as academic_year, date '2024-09-02' as entrydate, cast(null as date) as last_enrolled_date, 102 as schoolid, 5 as grade_level, date '2024-09-02' as enrolled_window_start_date, date '2024-09-02' as enrolled_window_end_date, date '2024-09-02' as school_last_in_session_date
       - input: ref('int_students__calendar_day')
         format: sql
         rows: |

@@ -137,6 +137,17 @@ cubes:
           contains_pii: true
 
     measures:
+      # Read only by the student_school_enrollments.is_sipps subquery.
+      - name: _n_sipps_sections
+        description: Undropped section enrollments in the SIPPS course.
+        type: count
+        filters:
+          - sql: "{courses.is_sipps}"
+          - sql: "NOT {CUBE}.is_dropped_section"
+        public: false
+        meta:
+          contains_pii: false
+
       - name: count_students
         description: >-
           Distinct students with a section enrollment in the filtered slice.

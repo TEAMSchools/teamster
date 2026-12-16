@@ -226,7 +226,7 @@ Three things about it are load-bearing:
   grades in one window are an mCLASS data error: a warn test on
   `int_amplify__mclass__benchmark_student_summary` lists them for deletion in
   mCLASS. Until then `rn_sitting` keeps the sitting at the student's SIS grade
-  (`int_students__student_enrollments`, `rn_year = 1`), else the later one. That
+  (`int_students__enrollment_stints`, `rn_year = 1`), else the later one. That
   is academics' rule (approved under #6508, built in #6606): the SIS-grade
   sitting wins even with fewer scores, so the student can read Not Tested and
   lose PM rows. Do not change it back to "latest". The SIS join is why this
@@ -585,8 +585,8 @@ scaffold could pick a different stint.
 
 Things to keep when editing it:
 
-- It reads enrollment live from `int_students__student_enrollments`, as the
-  roster and the Benchmark intermediate do. Do not move it onto the spine.
+- It reads enrollment live from `int_students__enrollment_stints`, as the roster
+  and the Benchmark intermediate do. Do not move it onto the spine.
 - A stint overlaps a window through `last_enrolled_date`, the last day the
   student was enrolled. A student whose last enrolled day is the day before a
   window opens is not expected in it. Do not widen the overlap by a day to bring
@@ -766,8 +766,8 @@ columns and the resolved section's teacher.
 
 Two things to keep when editing the intermediate:
 
-- It reads enrollment live from `int_students__student_enrollments`, as the
-  roster does. Do not move either back onto the spine (next section).
+- It reads enrollment live from `int_students__enrollment_stints`, as the roster
+  does. Do not move either back onto the spine (next section).
 - Its score join has no grade predicate. A student who sat only at another grade
   keeps that score and reads Tested, as the dashboard shows.
 
@@ -895,9 +895,9 @@ Models in the family read enrollment from different places:
 | Model                                       | Enrollment source                                                     |
 | ------------------------------------------- | --------------------------------------------------------------------- |
 | `rpt_tableau__dibels_dashboard`             | `int_extracts__student_enrollments_subjects`, a table rebuilt nightly |
-| `int_students__dibels_participation_roster` | `int_students__student_enrollments`, a view, read live                |
-| `int_assessments__benchmark_expected_tests` | `int_students__student_enrollments`, read at its nightly build        |
-| `int_assessments__dibels_pm_expected`       | `int_students__student_enrollments`, read at its nightly build        |
+| `int_students__dibels_participation_roster` | `int_students__enrollment_stints`, a view, read live                  |
+| `int_assessments__benchmark_expected_tests` | `int_students__enrollment_stints`, read at its nightly build          |
+| `int_assessments__dibels_pm_expected`       | `int_students__enrollment_stints`, read at its nightly build          |
 
 The spine is built from that same enrollment model through left joins only, with
 no filter on enrollment rows. It reads it through
@@ -930,11 +930,10 @@ until the next day's refresh, and an overnight probe moves the PM anchor only at
 When the roster or the intermediate and the dashboard disagree for a handful of
 students, treat it as refresh timing until shown otherwise, and check that
 before reading any logic. Compare each student's stints (`entrydate`,
-`exitdate`, `region`, `grade_level`, `enroll_status`) between the spine's ELA
-rows and `int_students__student_enrollments`, and compare the 4 eligibility
-columns between the spine and
-`int_assessments__dibels_benchmark_student_summary`. A student who differs on
-neither is not a timing case.
+`exitdate`, `region`, `grade_level`) between the spine's ELA rows and
+`int_students__enrollment_stints`, and compare the 4 eligibility columns between
+the spine and `int_assessments__dibels_benchmark_student_summary`. A student who
+differs on neither is not a timing case.
 
 One cause looks like timing and is not. The roster keeps one row per round with
 a pick ordered by exit date only, and its join to

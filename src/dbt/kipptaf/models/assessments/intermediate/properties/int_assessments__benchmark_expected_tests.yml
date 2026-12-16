@@ -5,9 +5,9 @@ models:
       sat it. One row per assessment, student, academic year, Benchmark
       administration, round and expected measure standard. score_source names
       the assessment; DIBELS is the only one today. Students in scope are
-      enrolled (enroll_status 0, 2 or 3), not self-contained and not out of
-      district, in a grade the expected assessments sheet lists, in a stint that
-      overlaps the administration's window.
+      enrolled, not self-contained and not out of district, in a grade the
+      expected assessments sheet lists, in a stint that overlaps the
+      administration's window.
 
       The row belongs to one enrollment stint -- the latest stint holding the
       test date, or the window's last day when the student did not test, else
@@ -268,7 +268,7 @@ unit_tests:
       old stint's last enrolled day, so the old stint wins.
     model: int_assessments__benchmark_expected_tests
     given:
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &stint_old
             academic_year: 2025
@@ -276,7 +276,7 @@ unit_tests:
             grade_level: 3
             is_self_contained: false
             is_out_of_district: false
-            enroll_status: 0
+            _dbt_source_project: kippnewark
             student_number: 1001
             schoolid: 100
             entrydate: 2025-07-01

@@ -14,7 +14,7 @@ cubes:
         description: >-
           Surrogate key derived from student_number, _dbt_source_project,
           academic_year, and entrydate. Primary key for this dimension — matches
-          the uniqueness grain on int_students__student_enrollments.
+          the uniqueness grain on int_students__enrollment_stints.
         sql: student_enrollment_key
         type: string
         primary_key: true

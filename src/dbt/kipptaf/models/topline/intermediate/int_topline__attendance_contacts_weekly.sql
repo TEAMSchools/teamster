@@ -8,6 +8,8 @@ with
 
             sum(is_successful_int) as successful_comms_sum,
             count(is_successful_int) as required_comms_count,
+        -- int_topline__attendance_contacts is deleted; rebuild this on the
+        -- marts (rpt_tableau__attendance_comm_log's sources) before re-enabling
         from {{ ref("int_topline__attendance_contacts") }}
         where
             is_enrolled_week and academic_year >= {{ var("current_academic_year") - 1 }}

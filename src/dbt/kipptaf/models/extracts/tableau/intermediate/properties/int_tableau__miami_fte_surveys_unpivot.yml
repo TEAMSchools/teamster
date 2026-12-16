@@ -128,11 +128,32 @@ unit_tests:
               2025 as academic_year,
               date '2026-02-09' as `start_date`,
               date '2026-02-13' as end_date
-      - input: ref('int_students__student_enrollments')
+      - input: ref('int_students__students')
         format: sql
         rows: |
           select
               'FL-A' as state_studentnumber,
+              9001 as student_number,
+              'kippmiami' as _dbt_source_project
+          union all
+          select
+              'FL-B' as state_studentnumber,
+              9002 as student_number,
+              'kippmiami' as _dbt_source_project
+          union all
+          select
+              'FL-C' as state_studentnumber,
+              9003 as student_number,
+              'kippmiami' as _dbt_source_project
+          union all
+          select
+              'FL-D' as state_studentnumber,
+              9004 as student_number,
+              'kippmiami' as _dbt_source_project
+      - input: ref('int_students__enrollment_stints')
+        format: sql
+        rows: |
+          select
               9001 as student_number,
               2025 as academic_year,
               'kippmiami' as _dbt_source_project,
@@ -142,7 +163,6 @@ unit_tests:
               date '2025-12-19' as last_enrolled_date
           union all
           select
-              'FL-A' as state_studentnumber,
               9001 as student_number,
               2025 as academic_year,
               'kippmiami' as _dbt_source_project,
@@ -152,7 +172,6 @@ unit_tests:
               date '2026-06-04' as last_enrolled_date
           union all
           select
-              'FL-B' as state_studentnumber,
               9002 as student_number,
               2025 as academic_year,
               'kippmiami' as _dbt_source_project,
@@ -162,7 +181,6 @@ unit_tests:
               date '2026-06-04' as last_enrolled_date
           union all
           select
-              'FL-C' as state_studentnumber,
               9003 as student_number,
               2024 as academic_year,
               'kippmiami' as _dbt_source_project,
@@ -172,7 +190,6 @@ unit_tests:
               date '2025-06-04' as last_enrolled_date
           union all
           select
-              'FL-D' as state_studentnumber,
               9004 as student_number,
               2025 as academic_year,
               'kippmiami' as _dbt_source_project,

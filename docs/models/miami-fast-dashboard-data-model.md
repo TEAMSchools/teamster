@@ -143,7 +143,7 @@ last spring.
 
 `is_enrolled_fte2`, `is_enrolled_fte3` and `is_enrolled_fte` say whether the
 student was on the county FTE survey file for Survey 2, Survey 3, or both. They
-come from `int_fldoe__fte_pivot` through `int_students__student_enrollments`.
+come from `int_fldoe__fte_pivot` through `int_extracts__student_enrollments`.
 
 The flags are false for every student until the FTE file has rows for the
 current year. The workbook's FTE filter defaults to All for that reason: set to

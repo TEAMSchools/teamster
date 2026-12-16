@@ -61,3 +61,13 @@ cubes:
           ai_context: >-
             Treat it as course enrollment, not a record of intervention services
             delivered.
+
+      # Read only by student_section_enrollments._n_sipps_sections.
+      - name: is_sipps
+        description: >-
+          TRUE when the course is the SIPPS foundational reading intervention
+          course.
+        sql: is_sipps
+        type: boolean
+        meta:
+          contains_pii: false

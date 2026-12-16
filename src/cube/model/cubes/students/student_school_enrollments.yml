@@ -47,7 +47,7 @@ cubes:
         description: >-
           Surrogate key derived from student_number, _dbt_source_project,
           academic_year, and entrydate. Primary key for this dimension — matches
-          the uniqueness grain on int_students__student_enrollments.
+          the uniqueness grain on int_students__enrollment_stints.
         sql: student_enrollment_key
         type: string
         primary_key: true
@@ -167,12 +167,23 @@ cubes:
         meta:
           contains_pii: true
 
+      # Counted in a subquery over the reverse of the section cube's
+      # many_to_one join, so a query without is_sipps never reads sections.
+      - name: _n_sipps_sections
+        description: Undropped SIPPS section enrollments in this stint.
+        sql: "{student_section_enrollments._n_sipps_sections}"
+        type: number
+        sub_query: true
+        public: false
+        meta:
+          contains_pii: true
+
+      # A stint with no section rows gets null from the subquery; read it as 0.
       - name: is_sipps
         description: >-
-          TRUE if the student is enrolled in the SIPPS foundational reading
-          intervention course this school year and has not dropped it. One value
-          for the school year, as the assessment dashboards show it.
-        sql: is_sipps
+          TRUE if the student has an undropped section of the SIPPS foundational
+          reading intervention course in this enrollment stint.
+        sql: "COALESCE({_n_sipps_sections}, 0) > 0"
         type: boolean
         public: true
         meta:
