@@ -66,9 +66,9 @@ select
         )
     }} as college_enrollment_key,
 
-    {{ dbt_utils.generate_surrogate_key(["c.school_specific_id"]) }} as student_key,
+    {{ student_key("c.school_specific_id") }} as student_key,
 
-    {{ dbt_utils.generate_surrogate_key(["t.college_code_branch"]) }} as college_key,
+    {{ college_key("t.college_code_branch") }} as college_key,
 
     t.enrollment_start_date as start_date_key,
     t.enrollment_end_date as end_date_key,
