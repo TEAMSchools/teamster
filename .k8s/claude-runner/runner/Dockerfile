@@ -66,7 +66,7 @@ WORKDIR /
 RUN rm -rf /tmp/managed
 
 # dbt packages: deps run in a copy at the real checkout path so local-package
-# symlinks resolve there. Each project's packages move to a root-owned,
+# symlinks resolve there, then are made absolute (dbt writes them relative). Each project's packages move to a root-owned,
 # read-only /opt/dbt-packages/<project>; the wrapper links them into the session
 # checkout. Needs github.com and hub.getdbt.com at build time only.
 COPY src/dbt /workspaces/teamster/src/dbt
@@ -76,6 +76,8 @@ RUN set -eux; \
     for dir in /workspaces/teamster/src/dbt/*/; do \
       [ -f "${dir}packages.yml" ] || continue; \
       (cd "${dir}" && dbt deps); \
+      find "${dir}dbt_packages" -maxdepth 1 -type l \
+        -exec sh -c 'ln -sfn "$(readlink -f "$1")" "$1"' _ {} \; ; \
       mv "${dir}dbt_packages" "/opt/dbt-packages/$(basename "${dir}")"; \
     done; \
     chmod -R a-w /opt/dbt-packages; \

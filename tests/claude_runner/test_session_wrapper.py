@@ -89,3 +89,29 @@ def test_starts_the_session_when_linking_fails(sandbox):
     assert "args:go" in result.stdout
     assert result.returncode == 7
     assert "warning" in result.stderr.lower()
+
+
+def git(repo, *args):
+    return subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+def test_hides_the_link_from_git_status_and_adds_the_exclude_once(sandbox):
+    repo, _, _ = sandbox
+    git(repo, "init", "-q")
+    (repo / ".gitignore").write_text("dbt_packages/\n")
+    (repo / "src/dbt/kipptaf/dbt_project.yml").write_text("name: x\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "init")
+
+    run(sandbox)
+    run(sandbox)
+
+    assert (repo / "src/dbt/kipptaf/dbt_packages").is_symlink()
+    assert "dbt_packages" not in git(repo, "status", "--porcelain")
+    exclude = (repo / ".git/info/exclude").read_text().splitlines()
+    assert exclude.count("dbt_packages") == 1

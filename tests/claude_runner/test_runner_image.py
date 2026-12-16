@@ -104,3 +104,9 @@ def test_dockerignore_is_an_allowlist():
                 or src.startswith(p + "/")
                 for p in includes
             ), f"{src} is not re-included"
+
+
+def test_rewrites_baked_package_links_to_absolute_before_moving():
+    deps = next(line for line in instructions() if "dbt deps" in line)
+    assert "readlink -f" in deps
+    assert deps.index("readlink -f") < deps.index(" mv ")

@@ -23,4 +23,14 @@ for src in "${packages}"/*/; do
 		echo "warning: could not link dbt packages into ${project}" >&2
 done
 
+# the repo's `dbt_packages/` ignore rule matches directories, not symlinks
+exclude="$(git -C "${repo}" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null)"
+if [[ -n ${exclude} ]]; then
+	grep -qxF dbt_packages "${exclude}" 2>/dev/null ||
+		{ mkdir -p "$(dirname "${exclude}")" && echo dbt_packages >>"${exclude}"; } ||
+		echo "warning: could not update ${exclude}" >&2
+else
+	echo "warning: ${repo} is not a git checkout; dbt_packages left unignored" >&2
+fi
+
 exec "${CLAUDE_RUNNER_CLAUDE_BIN}" "$@"
