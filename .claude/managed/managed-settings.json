@@ -1,0 +1,104 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(gcloud *)",
+      "Bash(gh issue close *)",
+      "Bash(gh issue comment *)",
+      "Bash(gh issue create *)",
+      "Bash(gh issue list *)",
+      "Bash(gh issue view *)",
+      "Bash(gh pr comment *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr review *)",
+      "Bash(gh pr view *)",
+      "Bash(gh repo view *)",
+      "Bash(gh search *)",
+      "Bash(kubectl *)",
+      "Bash(op *)",
+      "Edit(**/.env.*)",
+      "Edit(**/.env)",
+      "Edit(**/*.cer)",
+      "Edit(**/*.key)",
+      "Edit(**/*.pem)",
+      "Edit(**/credentials.json)",
+      "Edit(**/secrets.json)",
+      "Edit(//workspaces/teamster/.claude/hooks/**/*.sh)",
+      "Edit(//workspaces/teamster/.claude/managed/**)",
+      "Edit(//workspaces/teamster/.claude/settings.json)",
+      "Edit(//workspaces/teamster/.claude/settings.local.json)",
+      "Edit(//workspaces/teamster/.devcontainer/scripts/**)",
+      "Edit(//workspaces/teamster/.git/hooks/**)",
+      "Edit(//workspaces/teamster/.trunk/config/**)",
+      "Edit(//workspaces/teamster/.trunk/trunk.yaml)",
+      "Edit(//workspaces/teamster/scripts/install-claude-managed-settings.sh)",
+      "Edit(//home/vscode/.claude/shell-snapshots/**)",
+      "EnterWorktree",
+      "Read(**/.env.*)",
+      "Read(**/.env)",
+      "Read(**/*.cer)",
+      "Read(**/*.key)",
+      "Read(**/*.pem)",
+      "Read(**/credentials.json)",
+      "Read(**/secrets.json)",
+      "Read(//workspaces/teamster/.devcontainer/tpl/**)",
+      "Read(//dev/fd/**)",
+      "Read(//etc/secret-volume/**)",
+      "Read(//home/vscode/.kube/**)",
+      "Read(//home/vscode/.ssh/**)",
+      "Read(//proc/**)",
+      "Read(//workspaces/teamster/env/**)",
+      "mcp__claude_ai_Google_Cloud_BigQuery__execute_sql",
+      "mcp__dagster__get_asset_health",
+      "mcp__dagster__get_run_group",
+      "mcp__dagster__get_run",
+      "mcp__dagster__launch_multiple_runs",
+      "mcp__dagster__launch_run",
+      "mcp__dagster__list_code_locations",
+      "mcp__dagster__list_deployments",
+      "mcp__dagster__list_runs",
+      "mcp__dagster__reexecute_run",
+      "mcp__dagster__search_assets",
+      "mcp__dagster__set_sensor_cursor",
+      "mcp__dagster__terminate_runs",
+      "mcp__github__merge_pull_request"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sed -i -E '/(_SECRET|_TOKEN|_PASSWORD|_CREDENTIAL|_API_KEY|_APP_KEY|PRIVATE_KEY|SERVICE_ACCOUNT|OP_SERVICE)/Id' /home/vscode/.claude/shell-snapshots/snapshot-bash-*.sh 2>/dev/null; true"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|Bash|Grep|Glob|NotebookEdit|WebFetch|WebSearch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /etc/claude-code/hooks/check-sensitive.sh",
+            "statusMessage": "Checking if path is safe to access..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|Read|Grep|NotebookEdit|WebFetch|WebSearch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /etc/claude-code/hooks/check-output.sh",
+            "statusMessage": "Scanning output for secret leakage..."
+          }
+        ]
+      }
+    ]
+  }
+}
