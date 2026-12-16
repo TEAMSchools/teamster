@@ -80,6 +80,7 @@ with
             pc.lep_status,
             pc.homeless_code,
             pc.is_homeless,
+            pc.home_phone,
 
             -- the student spine owns the address pick (Finalsite over PowerSchool)
             ss.state,
@@ -121,6 +122,8 @@ with
             stu.lep_status,
             stu.homeless_code,
             stu.is_homeless,
+            -- PowerSchool only: no Focus source
+            cast(null as string) as home_phone,
             enr.state,
 
             /* PowerSchool only: no Focus source */
@@ -204,7 +207,7 @@ with
             sa.street,
             sa.city,
             sa.zip,
-            es.home_phone,
+            sa.home_phone,
             es.next_school,
             es.sched_nextyeargrade,
             es.highest_grade_level_achieved,
