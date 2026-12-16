@@ -102,24 +102,17 @@ models:
         description: Home state, from the same source as street.
       - name: zip
         description: Home ZIP code, from the same source as street.
-      - name: is_graduation_iep_exempt_ela
+      - name: state_test_student_id
         description: >-
-          Whether the student's IEP exempts them from New Jersey's graduation
-          assessment requirement in ELA. The student's current value; the
-          student record keeps no history, so a reader at year grain fills it
-          for the current academic year only. Null for Miami.
+          The id state assessment results are keyed on — the Florida Education
+          Identifier for Miami, the state student number elsewhere.
         config:
           meta:
             contains_pii: true
-      - name: is_graduation_iep_exempt_math
+      - name: salesforce_contact_id
         description: >-
-          Whether the student's IEP exempts them from New Jersey's graduation
-          assessment requirement in Math. The student's current value; the
-          student record keeps no history, so a reader at year grain fills it
-          for the current academic year only. Null for Miami.
-        config:
-          meta:
-            contains_pii: true
+          The student's KIPP Alumni Database (Salesforce) contact id, matched on
+          student number. Null for students with no alumni contact.
       - name: _dbt_source_project
         description:
           District code location, passed through from the source union view.
@@ -182,18 +175,8 @@ unit_tests:
         rows: []
       - input: ref('int_focus__student_enrollment_roster')
         rows: []
-      # sql format: the union view fixes its columns when built, so a stale
-      # copy of it can lack columns this model reads.
-      - input: ref('stg_powerschool__s_nj_stu_x')
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as studentsdcid,
-            cast(null as string) as _dbt_source_project,
-            cast(null as bool) as is_graduation_iep_exempt_ela,
-            cast(null as bool) as is_graduation_iep_exempt_math,
-          from unnest([1])
-          where false
+      - input: ref('stg_kippadb__contact')
+        rows: []
       - input: ref('int_finalsite__contact_id_attributes')
         format: sql
         rows: |

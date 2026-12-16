@@ -79,8 +79,8 @@ models:
         config:
           meta:
             source_system: Salesforce (KIPPADB)
-            source_model: stg_kippadb__contact
-            source_column: id
+            source_model: int_students__students
+            source_column: salesforce_contact_id
             contains_pii: true
       - name: full_name
         data_type: string

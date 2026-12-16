@@ -122,17 +122,16 @@ with
             -- the address state: Focus's for Miami, the student spine's elsewhere
             if(es.region = 'Miami', sa.state, ss.state) as address_state,
 
-            -- the student record keeps only the current value, so past years
-            -- are unknown
+            -- PowerSchool keeps only the current value, so past years are unknown
             if(
                 es.academic_year = {{ var("current_academic_year") }},
-                ss.is_graduation_iep_exempt_ela,
+                nji.is_graduation_iep_exempt_ela,
                 null
             ) as is_graduation_iep_exempt_ela,
 
             if(
                 es.academic_year = {{ var("current_academic_year") }},
-                ss.is_graduation_iep_exempt_math,
+                nji.is_graduation_iep_exempt_math,
                 null
             ) as is_graduation_iep_exempt_math,
         from {{ ref("int_students__enrollment_stints") }} as es
@@ -148,6 +147,10 @@ with
             {{ ref("int_students__students") }} as ss
             on es.student_number = ss.student_number
             and es._dbt_source_project = ss._dbt_source_project
+        left join
+            {{ ref("stg_powerschool__s_nj_stu_x") }} as nji
+            on ss.dcid = nji.studentsdcid
+            and ss._dbt_source_project = nji._dbt_source_project
     ),
 
     student_enrollments as (

@@ -20,26 +20,7 @@ with
             es.academic_year,
             es._dbt_source_project,
 
-            -- Florida state scores are keyed on the Florida Education Identifier
-            if(
-                es._dbt_source_project = 'kippmiami',
-                ss.florida_education_identifier,
-                ss.state_studentnumber
-            ) as state_test_student_id,
-
-            -- the student record keeps only the current value, so past years
-            -- are unknown
-            if(
-                es.academic_year = {{ var("current_academic_year") }},
-                ss.is_graduation_iep_exempt_ela,
-                null
-            ) as is_graduation_iep_exempt_ela,
-
-            if(
-                es.academic_year = {{ var("current_academic_year") }},
-                ss.is_graduation_iep_exempt_math,
-                null
-            ) as is_graduation_iep_exempt_math,
+            ss.state_test_student_id,
         from {{ ref("int_students__enrollment_stints") }} as es
         left join
             {{ ref("int_students__students") }} as ss
@@ -85,11 +66,14 @@ select
     if(fp.fldoe_dynamic_percentile_rank < .255, true, false) as is_prior_year_low_25,
 
     case
-        sj.discipline
-        when 'ELA'
-        then enr.is_graduation_iep_exempt_ela
-        when 'Math'
-        then enr.is_graduation_iep_exempt_math
+        -- the pathway code keeps only the current value, so past years are unknown
+        when enr.academic_year != {{ var("current_academic_year") }}
+        then null
+        -- New Jersey graduation pathways do not apply in Miami
+        when enr._dbt_source_project = 'kippmiami'
+        then null
+        -- no pathway code recorded means no IEP exemption
+        else coalesce(gp.is_graduation_iep_exempt, false)
     end as is_graduation_iep_exempt,
 from enrollments as enr
 cross join subjects as sj
@@ -118,3 +102,8 @@ left join
     on enr.student_number = db.student_number
     and enr.academic_year = db.academic_year
     and enr._dbt_source_project = db._dbt_source_project
+left join
+    {{ ref("int_students__graduation_pathways") }} as gp
+    on enr.student_number = gp.student_number
+    and enr._dbt_source_project = gp._dbt_source_project
+    and sj.discipline = gp.discipline

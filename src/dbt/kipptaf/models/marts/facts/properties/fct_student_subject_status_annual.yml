@@ -105,13 +105,13 @@ models:
           alternate assessment as the way to meet New Jersey's graduation
           assessment requirement in this discipline. Filled for the current
           academic year only; the source keeps no history, so past years are
-          null, not FALSE. Null for Miami, where New Jersey graduation pathways
-          do not apply.
+          null, not FALSE. FALSE when the student has no pathway code in the
+          discipline. Null for Miami, where New Jersey graduation pathways do
+          not apply.
         config:
           meta:
             contains_pii: true
-            source_column:
-              int_students__students.is_graduation_iep_exempt_ela / _math
+            source_column: int_students__graduation_pathways.is_graduation_iep_exempt
 
 unit_tests:
   - name: test_fct_student_subject_status_annual_by_discipline
@@ -121,9 +121,10 @@ unit_tests:
       NJ student's on the state student number. DIBELS reaches only the ELA row
       and only from the stint's region, a missing state score reads No Test, the
       Low 25 flag turns on below the 25.5th percentile, the graduation IEP
-      exemption reaches each discipline's row from its own subject, the bucket
-      is the year's latest assignment in the subject or Bucket 4 when there is
-      none, and a second stint or a graduate placeholder adds no rows.
+      exemption reaches each discipline's row from its own subject (FALSE with
+      no pathway code), the bucket is the year's latest assignment in the
+      subject or Bucket 4 when there is none, and a second stint or a graduate
+      placeholder adds no rows.
     model: fct_student_subject_status_annual
     overrides:
       vars:
@@ -153,14 +154,22 @@ unit_tests:
           select
               7 as student_number,
               'kippmiami' as _dbt_source_project,
-              'NJ7' as state_studentnumber,
-              'S7' as florida_education_identifier,
-              cast(null as bool) as is_graduation_iep_exempt_ela,
-              cast(null as bool) as is_graduation_iep_exempt_math
+              'S7' as state_test_student_id
           union all
-          select 8, 'kippnewark', 'NJ8', null, true, false
+          select 8, 'kippnewark', 'NJ8'
           union all
-          select 9, 'kippnewark', 'NJ9', null, true, true
+          select 9, 'kippnewark', 'NJ9'
+      - input: ref("int_students__graduation_pathways")
+        format: sql
+        rows: |
+          select
+              8 as student_number,
+              'kippnewark' as _dbt_source_project,
+              'ELA' as discipline,
+              true as is_graduation_iep_exempt
+          union all
+          -- student 8 has no Math code, which reads as not exempt
+          select 9, 'kippnewark', 'ELA', true
       - input: ref("int_assessments__state_scores")
         format: sql
         rows: |

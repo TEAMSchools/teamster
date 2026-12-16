@@ -1,0 +1,39 @@
+models:
+  - name: int_students__graduation_pathways
+    description: >-
+      The New Jersey graduation pathway code each student holds in PowerSchool,
+      one row per student and subject (ELA, Math). Holds only the current value
+      (PowerSchool keeps no history) and only students with a code recorded for
+      that subject; Miami has no pathway codes.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - student_number
+              - _dbt_source_project
+              - discipline
+          config:
+            severity: error
+    columns:
+      - name: student_number
+        description: Student number.
+        config:
+          meta:
+            contains_pii: true
+      - name: _dbt_source_project
+        description:
+          District code location, passed through from the source union view.
+      - name: discipline
+        description: Subject the pathway applies to, ELA or Math.
+      - name: graduation_pathway_code
+        description: The pathway code PowerSchool holds for the subject.
+        config:
+          meta:
+            contains_pii: true
+      - name: is_graduation_iep_exempt
+        description: >-
+          Whether the pathway code is M, meaning the student's IEP exempts them
+          from the graduation assessment requirement in this subject.
+        config:
+          meta:
+            contains_pii: true
