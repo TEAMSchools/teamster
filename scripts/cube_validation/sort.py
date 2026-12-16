@@ -2332,7 +2332,7 @@ def _formula_jobs(
         # One job at a time, so an error outside BigQuery (expired
         # credentials, say) stops only its own check.
         try:
-            mine = trace.dry_runs(wh, list(job.sql.values()))
+            mine = trace.dry_runs(wh, job.dry_runs())
         except Exception as exc:  # noqa: BLE001 - the check never stops `sort`
             print(f"Formula check of {job.comparison} not priced: {exc!r}")
             checks[job.comparison] = _fallen_back(

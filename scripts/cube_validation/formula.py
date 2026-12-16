@@ -77,7 +77,7 @@ _RAN = (REWRITE_DIFFERS, NO_ROWS, FANS_OUT)
 # nothing is spent again until the comparison is compared again; a bump runs
 # every kept check again, so a fix to its formula or coverage verdicts takes
 # effect.
-CHECK_VERSION = 4
+CHECK_VERSION = 5
 
 
 def bigquery_refused(exc: GoogleAPIError) -> str:
@@ -317,6 +317,47 @@ def matched_ctes(
     )
 
 
+# The matched queries build their keys in a temp table of this name first,
+# so each read of `__matched` reads that table: BigQuery copies a CTE into
+# every reference, and a measure whose SQL reads its fact more than once then
+# planned the whole reconcile once per read, and was refused as too complex.
+_BUILD_MATCHED = "CREATE TEMP TABLE __matched AS\n"
+# What a dry run reads `__matched` from instead: BigQuery does not dry-run
+# CREATE TEMP TABLE. The bytes a body bills come from the columns it scans,
+# not from which keys it keeps, so an empty stand-in prices it.
+_STAND_IN = "WITH __matched AS (SELECT CAST(NULL AS STRING) AS __key)\n"
+
+
+def matched_script(ctes: str, body: str) -> list[str]:
+    """A matched query as 2 statements: `matched_ctes` built into the temp
+    table `__matched`, then `body`, which reads it.
+
+    Args:
+        ctes: `matched_ctes`, ending in the `__matched` CTE.
+        body: The SQL reading `__matched` (`dashboard_side_sql` or
+            `cube_side_sql` with `keep`).
+
+    Returns:
+        The statements, for `Warehouse.script`.
+    """
+    return [
+        # trunk-ignore(bandit/B608): the CTEs are the tool's own SQL
+        f"{_BUILD_MATCHED}{ctes}\nSELECT __key FROM __matched",
+        # trunk-ignore(bandit/B608): the body is the tool's own SQL
+        f"SELECT * FROM (\n{body}\n)",
+    ]
+
+
+def priced_sql(sql: str | list[str]) -> list[str]:
+    """The queries a dry run prices for one of `Job.sql`'s entries: a query
+    as it is; a `matched_script` as its keys' SELECT, then its body reading
+    an empty stand-in `__matched`."""
+    if isinstance(sql, str):
+        return [sql]
+    build, body = sql
+    return [build.removeprefix(_BUILD_MATCHED), _STAND_IN + body]
+
+
 ROWS_BYPASSED = "its sheet_query_sql does not read every row through {rows}"
 
 
@@ -363,7 +404,7 @@ def dashboard_side_sql(
         build: The run's moment; the dashboard is read as of its start.
         wh: The warehouse, for view history.
         keep: True reads only the matched rows: the rows the reconcile reads
-            whose key `__matched` holds, so the caller prefixes `matched_ctes`.
+            whose key `__matched` holds (`matched_script` builds it).
             False reads every row through the same rewrite, for the self-check
             that it reproduces the run's cells.
 
@@ -909,7 +950,7 @@ def rewrite_cube_sql(
         columns: The grain's columns on each of them; ignored with a `path`.
         dates: Per column, whether it is a date grain.
         keep: True keeps only the rows whose key `__matched` holds, so the
-            caller prefixes `matched_ctes`. False keeps every row, for the
+            caller builds it (`matched_script`). False keeps every row, for the
             self-check that the rewrite reproduces the run's cells.
         path: The joins that carry the grain to the fact, when it sits off it.
 
@@ -998,7 +1039,7 @@ def cube_side_sql(
             with `hops`, the fact alone.
         grain: Where Cube's row SQL reads the grain (`fact_grain`).
         keep: True reads only the matched rows, so the caller prefixes
-            `matched_ctes`; False reads every row, for the self-check.
+            built by `matched_script`; False reads every row, for the self-check.
 
     Returns:
         A `UNION ALL` of one SELECT per cut, Cube's members by name and the
@@ -1077,17 +1118,22 @@ class Job:
     """One comparison's formula check, planned and ready to price and run.
 
     `sql` holds the queries by name: `dashboard` and `cube` read matched
-    rows only, `dashboard_self` and `cube_self` every row (the self-check),
-    and, for a grain off the fact, `cube_fanout` the fan-out guard
-    (`fanout_sql`). `stored` is the kept check of the same result this one runs again, if
-    any: when this one cannot run, its verdicts stand.
+    rows only, each a `matched_script`; `dashboard_self` and `cube_self`
+    every row (the self-check); and, for a grain off the fact, `cube_fanout`
+    the fan-out guard (`fanout_sql`). `stored` is the kept check of the same
+    result this one runs again, if any: when this one cannot run, its
+    verdicts stand.
     """
 
     comparison: str
     fingerprint: str
     cells: list[dict]
-    sql: dict[str, str]
+    sql: dict[str, str | list[str]]
     stored: Check | None = None
+
+    def dry_runs(self) -> list[str]:
+        """The queries whose dry runs price the job (`priced_sql`)."""
+        return [q for sql in self.sql.values() for q in priced_sql(sql)]
 
 
 def checkable_cells(run: RunResult, comparison: Comparison) -> list[dict]:
@@ -1129,7 +1175,7 @@ def _job_sql(
     schools: set[str],
     sides: pipeline.RowSides,
     table: str,
-) -> dict[str, str]:
+) -> dict[str, str | list[str]]:
     """The check's queries over the cuts `cells` sit in, as `Job.sql` holds them:
     4, plus the fan-out count when the grain is reached through Cube's joins."""
     held = {c["cut"] for c in cells}
@@ -1175,13 +1221,9 @@ def _job_sql(
             ex=ex, sides=sides, tables=tables, grain=grain, keep=keep,
         )  # fmt: skip
 
-    def matched(body: str) -> str:
-        # trunk-ignore(bandit/B608): both parts are the tool's own SQL
-        return f"{ctes}\nSELECT * FROM (\n{body}\n)"
-
-    sql = {
-        "dashboard": matched(dash(True)),
-        "cube": matched(cubes(True)),
+    sql: dict[str, str | list[str]] = {
+        "dashboard": matched_script(ctes, dash(True)),
+        "cube": matched_script(ctes, cubes(True)),
         "dashboard_self": dash(False),
         "cube_self": cubes(False),
     }
@@ -1218,9 +1260,11 @@ def plan(
     `CAPPED`; anything else, `UNBUILT`, with the error printed.
 
     BigQuery reads a table at 1 moment per query, so a sheet query whose
-    template joins a table the Cube row SQL inside `matched_ctes` reads at
-    the other moment is refused when it runs: that lands as a BigQuery
-    error in `run_job`, never a crash.
+    template joins the same table at 2 moments is refused when it runs:
+    that lands as a BigQuery error in `run_job`, never a crash. The matched
+    keys are built in their own statement (`matched_script`), so a table the
+    Cube row SQL inside `matched_ctes` reads at the other moment no longer
+    counts.
 
     Args:
         cfg: The view's config.
@@ -1281,8 +1325,14 @@ def run_job(job: Job, comparison: Comparison, wh: Warehouse) -> Check:
     differ under `FANS_OUT`, and rows that do not carry the comparison's dims
     under `REWRITE_DIFFERS`.
     """
+
+    def run(sql: str | list[str]) -> list[dict]:
+        if isinstance(sql, str):
+            return wh.rows(sql, timeout_s=trace.TIMEOUT_S)
+        return wh.script(sql, timeout_s=trace.TIMEOUT_S)
+
     try:
-        got = {k: wh.rows(sql, timeout_s=trace.TIMEOUT_S) for k, sql in job.sql.items()}
+        got = {k: run(sql) for k, sql in job.sql.items()}
     except GoogleAPIError as exc:
         return not_compared(job.comparison, job.fingerprint, job.cells,
                             bigquery_refused(exc))  # fmt: skip

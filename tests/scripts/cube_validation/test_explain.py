@@ -104,7 +104,7 @@ class Wh:
 
     def __init__(self, duck):
         self.duck = duck
-        self.ran: list[tuple[str, float | None]] = []
+        self.ran: list[tuple[str | list[str], float | None]] = []
         # Each saved table's labels, by table id (`_save`).
         self.labels: dict[str, dict] = {}
 
@@ -117,6 +117,10 @@ class Wh:
     def rows(self, sql, timeout_s=None):
         self.ran.append((sql, timeout_s))
         return self.duck.rows(sql)
+
+    def script(self, statements, timeout_s=None):
+        self.ran.append((list(statements), timeout_s))
+        return self.duck.script(statements)
 
     def table(self, dataset, name):
         return TableInfo("TABLE")

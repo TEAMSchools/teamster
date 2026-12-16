@@ -501,6 +501,19 @@ def test_a_script_runs_as_one_job_and_returns_its_last_rows():
     ]
 
 
+def test_a_script_can_bound_its_run_time():
+    configs = []
+
+    class Client(FakeClient):
+        def query(self, sql, job_config=None):
+            configs.append(job_config)
+            return super().query(sql, job_config)
+
+    Warehouse(client=Client()).script(["SELECT 1", "SELECT 2"], timeout_s=90)
+
+    assert int(configs[0].job_timeout_ms) == 90_000
+
+
 def test_saved_labels_read_a_table_and_none_for_a_missing_one():
     table = SimpleNamespace(labels={"view": "v"})
     assert Warehouse(client=FakeClient(table)).saved_labels("p.d.t") == {"view": "v"}
