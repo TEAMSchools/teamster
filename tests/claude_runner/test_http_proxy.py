@@ -145,3 +145,119 @@ def test_undecoded_content_encoding_is_blocked(proxy):
     status, _, body = proxy.get("/x")
     assert status == 502
     assert b"k-123" not in body
+
+
+def _start(config, fake):
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0), http_proxy.make_handler(config, fake)
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+@pytest.fixture
+def dl_proxy(tmp_path):
+    (tmp_path / "1234").write_text("dl-key\n")
+    (tmp_path / "5678").write_text("dl-key-2\n")
+    (tmp_path / "subdomain").write_text("kippnj\n")
+    config = http_proxy.load_config(
+        {
+            "PROXY_MODE": "deanslist",
+            "PROXY_UPSTREAM": "https://ignored.example.com",
+            "PROXY_SECRET_PATH": str(tmp_path),
+        }
+    )
+    fake = FakeSession()
+    server = _start(config, fake)
+    yield Proxy(server, fake)
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def g_proxy(monkeypatch):
+    creds = SimpleNamespace(valid=False, token=None)
+
+    def refresh(_request):
+        creds.valid, creds.token = True, "tok-abc"
+
+    creds.refresh = refresh
+    seen = []
+    monkeypatch.setattr(
+        http_proxy, "google_credentials", lambda scopes: seen.append(scopes) or creds
+    )
+    config = http_proxy.load_config(
+        {"PROXY_MODE": "google", "PROXY_GOOGLE_SCOPES": "s1,s2"}
+    )
+    fake = FakeSession()
+    server = _start(config, fake)
+    proxy = Proxy(server, fake)
+    proxy.scopes_seen = seen
+    yield proxy
+    server.shutdown()
+    server.server_close()
+
+
+def test_deanslist_maps_school_to_key(dl_proxy):
+    dl_proxy.get("/api/v1/students?x=1", headers={"X-School-Id": "1234"})
+    call = dl_proxy.fake.calls[0]
+    assert call.url.startswith("https://kippnj.deanslistsoftware.com/api/v1/students?")
+    assert "apikey=dl-key" in call.url and "x=1" in call.url
+    assert "X-School-Id" not in call.headers
+
+
+@pytest.mark.parametrize(
+    "headers", [{}, {"X-School-Id": "9999"}, {"X-School-Id": "abc"}]
+)
+def test_deanslist_unknown_school_is_400(dl_proxy, headers):
+    status, _, _ = dl_proxy.get("/api/v1/students", headers=headers)
+    assert status == 400
+    assert dl_proxy.fake.calls == []
+
+
+def test_deanslist_client_apikey_is_replaced(dl_proxy):
+    dl_proxy.get("/x?apikey=attacker&APIKEY=attacker2", headers={"X-School-Id": "1234"})
+    url = dl_proxy.fake.calls[0].url
+    assert "attacker" not in url and url.count("apikey=") == 1
+
+
+def test_deanslist_error_body_is_replaced_not_scrubbed(dl_proxy):
+    dl_proxy.fake.respond(status=500, body=b'{"e":"dl\\u002dkey"}')
+    status, _, body = dl_proxy.get("/x", headers={"X-School-Id": "1234"})
+    assert status == 500
+    assert body == b"upstream error 500"
+
+
+def test_deanslist_success_body_is_scrubbed_of_every_school_key(dl_proxy):
+    dl_proxy.fake.respond(body=b"dl-key and dl-key-2")
+    _, _, body = dl_proxy.get("/x", headers={"X-School-Id": "1234"})
+    assert body == b"[redacted] and [redacted]"
+
+
+def test_google_mode_adds_bearer_and_scrubs_it(g_proxy):
+    g_proxy.fake.respond(status=403, body=b"token tok-abc rejected")
+    status, _, body = g_proxy.get(
+        "/admin/directory/v1/users?customer=my_customer",
+        headers={"Authorization": "Bearer attacker"},
+    )
+    call = g_proxy.fake.calls[0]
+    assert call.url.startswith("https://admin.googleapis.com/admin/directory/v1/")
+    assert call.headers["Authorization"] == "Bearer tok-abc"
+    assert [k for k in call.headers if k.lower() == "authorization"] == [
+        "Authorization"
+    ]
+    assert b"tok-abc" not in body
+    assert g_proxy.scopes_seen == [("s1", "s2")]
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        http_proxy.ProxyConfig(mode="header", upstream="https://a.example.com"),
+        http_proxy.ProxyConfig(mode="deanslist"),
+        http_proxy.ProxyConfig(mode="google"),
+    ],
+)
+def test_make_handler_rejects_incomplete_config(config):
+    with pytest.raises(ValueError):
+        http_proxy.make_handler(config, FakeSession())
