@@ -11,7 +11,9 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
 - `proxies/`: manifests for namespace `claude-proxies`. One file per proxy, plus
   `namespace.yaml` (default-deny) and `onepassword-items.yaml`.
 - `tests/claude_runner/test_proxy_manifests.py` pins the invariants below
-  offline. A manifest edit that loosens one fails there.
+  offline. A manifest edit that loosens one fails there, including an extra
+  NetworkPolicy, since policies are additive: every policy must be the single
+  default-deny or select exactly one proxy, all in `claude-proxies`.
 
 ## Two namespaces
 
@@ -91,7 +93,9 @@ a password_. Do not widen it: no new proxy may pass a credential-changing call.
 - Google APIs share IPs, so the FQDN policy does not stop other Google hosts
   behind the same addresses. For `directory-proxy`, IAM is the real control: the
   runner's service account has no Workspace admin role and no
-  `serviceAccountTokenCreator`. The metadata-server egress rules
+  `serviceAccountTokenCreator`. `directory-proxy` egress names
+  `accounts.google.com` because `http_proxy.py` exchanges its signed token there
+  (`token_uri`); change both together. The metadata-server egress rules
   (169.254.169.252 port 988, 169.254.169.254 port 80) are from memory and
   unverified.
 - sshpiper (`farmer1992/sshpiperd`, `full-v1.6.4`): the YAML plugin cannot send
@@ -103,7 +107,12 @@ a password_. Do not widen it: no new proxy may pass a credential-changing call.
   `known_hosts_data`). Unverified: the plugin path `/sshpiperd/plugins/lua`,
   that `io.open` works in its Lua state, and that the upstream table's password
   key is `password`. Host keys regenerate in `/tmp/hostkeys` on each pod start,
-  so the runner's SFTP client must not pin the proxy's host key.
+  so the runner's SFTP client must not pin the proxy's host key. The daemon runs
+  with `--disable-local-forwarding`, `--disable-remote-forwarding`, and
+  `--allowed-channel-types=session` (all present in the v1.6.4 `main.go`), so
+  the session cannot tunnel through the vendor server. The Lua
+  `known_hosts_data` must never be empty: an empty value skips upstream host-key
+  verification.
 - PgBouncer (`edoburu/pgbouncer`, `v1.26.1-p1`): `auth_type = trust` still needs
   the user in `auth_file`. With no `user=` in `[databases]`, the client's own
   user selects the `auth_file` entry, and its password goes upstream. Empty

@@ -1,5 +1,6 @@
 """Offline invariants for the credential-proxy manifests (no cluster needed)."""
 
+import copy
 import re
 from pathlib import Path
 
@@ -23,7 +24,7 @@ EXPECTED = {
         {
             ("admin.googleapis.com", 443),
             ("iamcredentials.googleapis.com", 443),
-            ("oauth2.googleapis.com", 443),
+            ("accounts.google.com", 443),
         }
         | GOOGLE_METADATA,
     ),
@@ -121,10 +122,29 @@ def test_workloads_are_labeled(deployments):
         assert d["spec"]["selector"]["matchLabels"] == {"app.kubernetes.io/name": name}
 
 
-def test_services_expose_only_the_proxy_port(all_docs):
-    services = {d["metadata"]["name"]: d for d in of_kind(all_docs, "Service")}
+RUNNER_FROM = [
+    {
+        "namespaceSelector": {
+            "matchLabels": {"kubernetes.io/metadata.name": "claude-runner"}
+        },
+        "podSelector": {"matchLabels": {"app.kubernetes.io/name": "claude-runner"}},
+    }
+]
+DNS_TO = [
+    {
+        "namespaceSelector": {
+            "matchLabels": {"kubernetes.io/metadata.name": "kube-system"}
+        },
+        "podSelector": {"matchLabels": {"k8s-app": "kube-dns"}},
+    }
+]
+
+
+def check_services(docs):
+    services = {d["metadata"]["name"]: d for d in of_kind(docs, "Service")}
     assert set(services) == set(EXPECTED)
     for name, (port, _) in EXPECTED.items():
+        assert services[name]["metadata"]["namespace"] == NS
         spec = services[name]["spec"]
         assert spec["selector"] == {"app.kubernetes.io/name": name}
         assert [p["port"] for p in spec["ports"]] == [SERVICE_PORT.get(name, port)]
@@ -132,76 +152,182 @@ def test_services_expose_only_the_proxy_port(all_docs):
         assert spec.get("type", "ClusterIP") == "ClusterIP"
 
 
-def test_every_proxy_accepts_only_the_runner(all_docs):
-    policies = {d["metadata"]["name"]: d for d in of_kind(all_docs, "NetworkPolicy")}
-    for name, (port, _) in EXPECTED.items():
-        pol = policies[name]
-        assert selects(pol, name)
+def check_network_policies(docs):
+    """Raise AssertionError unless the policies pin each proxy exactly.
+
+    NetworkPolicies are additive, so every policy that exists must be accounted
+    for: one default-deny, then one NetworkPolicy and at most one
+    FQDNNetworkPolicy per proxy, each selecting exactly that proxy.
+    """
+    nps = of_kind(docs, "NetworkPolicy")
+    fqdns = of_kind(docs, "FQDNNetworkPolicy")
+    for d in nps + fqdns:
+        assert d["metadata"].get("namespace") == NS, d["metadata"]["name"]
+
+    deny = [d for d in nps if d["spec"]["podSelector"] == {}]
+    assert len(deny) == 1
+    assert set(deny[0]["spec"]["policyTypes"]) == {"Ingress", "Egress"}
+    assert "ingress" not in deny[0]["spec"]
+    assert "egress" not in deny[0]["spec"]
+
+    by_name = {name: ([], []) for name in EXPECTED}
+    for d in nps:
+        if d is deny[0]:
+            continue
+        match = [n for n in EXPECTED if selects(d, n)]
+        assert len(match) == 1, f"{d['metadata']['name']} selects no single proxy"
+        by_name[match[0]][0].append(d)
+    for d in fqdns:
+        match = [n for n in EXPECTED if selects(d, n)]
+        assert len(match) == 1, f"{d['metadata']['name']} selects no single proxy"
+        assert d["apiVersion"] == "networking.gke.io/v1alpha1"
+        by_name[match[0]][1].append(d)
+
+    for name, (port, upstreams) in EXPECTED.items():
+        proxy_nps, proxy_fqdns = by_name[name]
+        assert len(proxy_nps) == 1, name
+        assert len(proxy_fqdns) <= 1, name
+        (pol,) = proxy_nps
         assert set(pol["spec"]["policyTypes"]) == {"Ingress", "Egress"}
         (rule,) = pol["spec"]["ingress"]
-        assert rule["from"] == [
-            {
-                "namespaceSelector": {
-                    "matchLabels": {"kubernetes.io/metadata.name": "claude-runner"}
-                },
-                "podSelector": {
-                    "matchLabels": {"app.kubernetes.io/name": "claude-runner"}
-                },
-            }
-        ]
+        assert rule["from"] == RUNNER_FROM
         assert [p["port"] for p in rule["ports"]] == [port]
 
-
-def egress_destinations(all_docs, name):
-    found = set()
-    for d in of_kind(all_docs, "FQDNNetworkPolicy"):
-        if selects(d, name):
-            assert d["apiVersion"] == "networking.gke.io/v1alpha1"
-            for rule in d["spec"]["egress"]:
-                for m in rule["matches"]:
-                    assert set(m) == {"name"}, "no wildcard patterns"
-                    found |= {(m["name"], p["port"]) for p in rule["ports"]}
-    for d in of_kind(all_docs, "NetworkPolicy"):
-        if not selects(d, name):
-            continue
-        for rule in d["spec"]["egress"]:
-            to = rule["to"]
-            if to == [
-                {
-                    "namespaceSelector": {
-                        "matchLabels": {"kubernetes.io/metadata.name": "kube-system"}
-                    },
-                    "podSelector": {"matchLabels": {"k8s-app": "kube-dns"}},
-                }
-            ]:
+        found = set()
+        for rule in pol["spec"]["egress"]:
+            if rule["to"] == DNS_TO:
                 assert [(p["protocol"], p["port"]) for p in rule["ports"]] == DNS_PORTS
                 continue
-            for t in to:
+            for t in rule["to"]:
                 assert set(t) == {"ipBlock"}
                 assert set(t["ipBlock"]) == {"cidr"}
                 found |= {
                     (f"ipBlock:{t['ipBlock']['cidr']}", p["port"])
                     for p in rule["ports"]
                 }
-    return found
+        for d in proxy_fqdns:
+            for rule in d["spec"]["egress"]:
+                for m in rule["matches"]:
+                    assert set(m) == {"name"}, "no wildcard patterns"
+                    found |= {(m["name"], p["port"]) for p in rule["ports"]}
+        assert found == upstreams, name
 
 
-def test_every_proxy_has_only_its_upstream_egress(all_docs):
-    for name, (_, upstreams) in EXPECTED.items():
-        assert egress_destinations(all_docs, name) == upstreams, name
+def test_services_expose_only_the_proxy_port(all_docs):
+    check_services(all_docs)
 
 
-def test_namespace_default_denies(all_docs):
-    (ns,) = [d for d in of_kind(all_docs, "Namespace")]
+def test_network_policies_pin_every_proxy(all_docs):
+    check_network_policies(all_docs)
+
+
+def test_namespace_exists(all_docs):
+    (ns,) = of_kind(all_docs, "Namespace")
     assert ns["metadata"]["name"] == NS
-    deny = [
-        d for d in of_kind(all_docs, "NetworkPolicy") if d["spec"]["podSelector"] == {}
-    ]
-    assert len(deny) == 1
-    spec = deny[0]["spec"]
-    assert set(spec["policyTypes"]) == {"Ingress", "Egress"}
-    assert "ingress" not in spec
-    assert "egress" not in spec
+
+
+def _extra_np(name, spec):
+    return {
+        "apiVersion": "networking.k8s.io/v1",
+        "kind": "NetworkPolicy",
+        "metadata": {"name": "extra", "namespace": NS},
+        "spec": {
+            "podSelector": {"matchLabels": {"app.kubernetes.io/name": name}}
+            if name
+            else {"matchLabels": {"app.kubernetes.io/part-of": NS}},
+            **spec,
+        },
+    }
+
+
+def _mutate_extra_ingress(docs):
+    docs.append(
+        _extra_np(
+            "overgrad-proxy", {"policyTypes": ["Ingress"], "ingress": [{"from": [{}]}]}
+        )
+    )
+
+
+def _mutate_fqdn_open_egress(docs):
+    docs.append(
+        {
+            "apiVersion": "networking.gke.io/v1alpha1",
+            "kind": "FQDNNetworkPolicy",
+            "metadata": {"name": "wide", "namespace": NS},
+            "spec": {
+                "podSelector": {"matchLabels": {"app.kubernetes.io/part-of": NS}},
+                "egress": [
+                    {"matches": [{"name": "example.com"}], "ports": [{"port": 443}]}
+                ],
+            },
+        }
+    )
+
+
+def _mutate_ipblock_all_pods(docs):
+    docs.append(
+        {
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "NetworkPolicy",
+            "metadata": {"name": "wide", "namespace": NS},
+            "spec": {
+                "podSelector": {},
+                "policyTypes": ["Egress"],
+                "egress": [{"to": [{"ipBlock": {"cidr": "0.0.0.0/0"}}]}],
+            },
+        }
+    )
+
+
+def _mutate_policy_moved(docs):
+    next(
+        d
+        for d in of_kind(docs, "NetworkPolicy")
+        if d["metadata"]["name"] == "ps-tunnel"
+    )["metadata"]["namespace"] = "default"
+
+
+def _mutate_default_deny_moved(docs):
+    next(
+        d
+        for d in of_kind(docs, "NetworkPolicy")
+        if d["metadata"]["name"] == "default-deny"
+    )["metadata"]["namespace"] = "default"
+
+
+def _mutate_second_proxy_policy(docs):
+    docs.append(_extra_np("ldap-proxy", {"policyTypes": ["Egress"], "egress": []}))
+
+
+def _mutate_service_moved(docs):
+    next(d for d in of_kind(docs, "Service") if d["metadata"]["name"] == "ps-tunnel")[
+        "metadata"
+    ]["namespace"] = "default"
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        _mutate_extra_ingress,
+        _mutate_fqdn_open_egress,
+        _mutate_ipblock_all_pods,
+        _mutate_policy_moved,
+        _mutate_default_deny_moved,
+        _mutate_second_proxy_policy,
+    ],
+)
+def test_loosened_network_policies_are_rejected(all_docs, mutate):
+    docs = copy.deepcopy(all_docs)
+    mutate(docs)
+    with pytest.raises(AssertionError):
+        check_network_policies(docs)
+
+
+def test_a_service_moved_out_of_the_namespace_is_rejected(all_docs):
+    docs = copy.deepcopy(all_docs)
+    _mutate_service_moved(docs)
+    with pytest.raises(AssertionError):
+        check_services(docs)
 
 
 def pod_spec(d):
@@ -321,4 +447,20 @@ def test_sshpiper_script_pins_the_upstream_and_checks_its_host_key(all_docs):
     ]
     lua = cm["data"]["route.lua"]
     assert "REPLACE_ME_RENLEARN_HOST:22" in lua
-    assert "known_hosts_data" in lua
+    # an empty value would skip upstream host-key verification
+    assert re.search(
+        r"known_hosts_data\s*=\s*\[\[REPLACE_ME_RENLEARN_KNOWN_HOSTS\]\]", lua
+    )
+
+
+def test_sshpiper_cannot_tunnel_through_the_vendor_server(deployments):
+    (c,) = pod_spec(deployments["renlearn-sftp"])["containers"]
+    args = c["args"]
+    plugin_at = args.index("/sshpiperd/plugins/lua")
+    # daemon flags go before the plugin path
+    for flag in (
+        "--disable-local-forwarding",
+        "--disable-remote-forwarding",
+        "--allowed-channel-types=session",
+    ):
+        assert args.index(flag) < plugin_at

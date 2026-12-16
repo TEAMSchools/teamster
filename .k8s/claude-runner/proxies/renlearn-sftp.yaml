@@ -62,6 +62,10 @@ spec:
           image: farmer1992/sshpiperd@sha256:20515e9a695d2ebfe730d443c05d085cd8291986b108d1a8e2eef7b5ed0f5773
           args:
             - --server-key-dir=/tmp/hostkeys
+            # no tunneling through the vendor's SFTP server to other hosts
+            - --disable-local-forwarding
+            - --disable-remote-forwarding
+            - --allowed-channel-types=session
             - /sshpiperd/plugins/lua
             - --script=/etc/sshpiper/route.lua
           ports:

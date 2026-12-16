@@ -129,7 +129,7 @@ spec:
     - matches:
         - name: admin.googleapis.com
         - name: iamcredentials.googleapis.com
-        - name: oauth2.googleapis.com
+        - name: accounts.google.com
       ports:
         - protocol: TCP
           port: 443
