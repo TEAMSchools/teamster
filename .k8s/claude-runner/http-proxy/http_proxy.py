@@ -88,6 +88,7 @@ def make_handler(
 ) -> type[BaseHTTPRequestHandler]:
     secret = config.secret_path.read_text().strip()
     header_name = config.header_name
+    upstream_netloc = urllib.parse.urlsplit(config.upstream).netloc
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status: int, headers: Mapping[str, str], body: bytes):
@@ -104,9 +105,14 @@ def make_handler(
             if parts.path == "/healthz":
                 return self._send(200, {}, b"ok")
 
-            target = config.upstream + (parts.path or "/")
+            # A target like "@evil.com/x" would otherwise rewrite the URL's host
+            if not parts.path.startswith("/"):
+                return self._send(400, {}, b"bad request target")
+            target = config.upstream + parts.path
             if parts.query:
                 target += "?" + parts.query
+            if urllib.parse.urlsplit(target).netloc != upstream_netloc:
+                return self._send(400, {}, b"bad request target")
 
             headers = {
                 k: v
@@ -115,6 +121,11 @@ def make_handler(
                 and k.lower() not in ("host", header_name.lower())
             }
             headers[header_name] = secret
+            # An encoding requests cannot decode would hide the secret from scrub
+            headers = {
+                k: v for k, v in headers.items() if k.lower() != "accept-encoding"
+            }
+            headers["Accept-Encoding"] = "identity"
 
             length = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(length) if length else None
@@ -133,6 +144,9 @@ def make_handler(
 
             if 300 <= resp.status_code < 400:
                 return self._send(502, {}, b"upstream redirect blocked")
+
+            if resp.headers.get("Content-Encoding", "identity").lower() != "identity":
+                return self._send(502, {}, b"upstream encoding blocked")
 
             out_headers = {
                 k: scrub(v.encode(), [secret]).decode()

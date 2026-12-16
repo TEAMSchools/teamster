@@ -126,3 +126,22 @@ def test_healthz_does_not_call_upstream(proxy):
 def test_load_config_requires_upstream_and_secret(tmp_path):
     with pytest.raises(ValueError):
         http_proxy.load_config({"PROXY_MODE": "header"})
+
+
+@pytest.mark.parametrize("target", ["@evil.com/x", ".evil.com/x"])
+def test_target_that_rewrites_the_host_is_rejected(proxy, target):
+    status, _, _ = proxy.get(target)
+    assert status == 400
+    assert proxy.fake.calls == []
+
+
+def test_client_accept_encoding_is_not_forwarded(proxy):
+    proxy.get("/x", headers={"Accept-Encoding": "br"})
+    assert proxy.fake.calls[0].headers["Accept-Encoding"] == "identity"
+
+
+def test_undecoded_content_encoding_is_blocked(proxy):
+    proxy.fake.respond(body=b"\x00k-123", headers={"Content-Encoding": "br"})
+    status, _, body = proxy.get("/x")
+    assert status == 502
+    assert b"k-123" not in body
