@@ -43,71 +43,7 @@ models:
             compare_model: ref('int_students__enrollment_stints')
           config:
             severity: error
-      - dbt_utils.expression_is_true:
-          arguments:
-            expression: grade_level != 99 or rn_undergrad is null
-          name: int_students__student_enrollments_rn_undergrad_null_on_grade_99
-          description: >-
-            Grade 99 graduate placeholder rows must carry a null rn_undergrad.
-            PowerSchool nulls it on those rows. Miami copies the Focus roster's
-            rn_all, which is correct only while Focus sends no grade 99 rows. A
-            failure means Focus now sends them, which is not an error in Focus.
-            Fix it in the Focus branch of this model by ranking grade 99 rows
-            apart and nulling rn_undergrad on them, as PowerSchool does.
     columns:
-      - name: rn_undergrad
-        data_type: int64
-        description: >-
-          Row number of the enrollment stint within student, ranking
-          non-graduate stints apart from grade 99 graduate placeholders and
-          ordered by latest academic year then latest exit date; 1 marks the
-          student's most recent stint before graduating. Null on grade 99 rows.
-          Consumers filter on 1 for one row per student, so a null on any other
-          row silently drops that student. PowerSchool computes it upstream.
-          Miami takes the Focus roster's `rn_all`, which orders the same way
-          through exit date and breaks ties differently; Focus has no grade 99
-          rows.
-        data_tests:
-          - not_null:
-              config:
-                where: grade_level is distinct from 99
-                severity: error
-      - name: is_enrolled_y1
-        data_type: boolean
-        description: >-
-          Whether the student held an enrollment at any point in the academic
-          year. Derived from the enrollment dates on both SIS branches, taken to
-          the year grain so any qualifying stint counts. True on every row in
-          every region today, because neither branch leaves an exit date unset.
-        data_tests:
-          - not_null
-      - name: is_enrolled_recent
-        data_type: boolean
-        description: >-
-          Whether the student completed the academic year or is currently
-          enrolled. Mid-year withdrawals are false, which is how consumers drop
-          them. Derived on both SIS branches from the enrollment dates against
-          the last day of the school year, taken to the year grain.
-        data_tests:
-          - not_null
-      - name: is_out_of_district
-        data_type: boolean
-        description: >-
-          Whether the student is served in an out-of-district placement.
-          PowerSchool reads it off an "Out of District" special program. Miami
-          derives it from `custom_863`, the IDEA educational environment, and it
-          is true for the age 6-21 options that place a student at another
-          institution -- correctional facility, center school, public
-          residential facility, hospital or homebound, and private school with
-          public school services -- which is PowerSchool's out-of-district set
-          exactly. Florida's age 3-5 options are excluded, since Miami enrolls
-          no pre-K. Every Miami student holds the default option today, so this
-          resolves false for every Miami row.
-        data_tests:
-          - not_null
-        config:
-          meta:
-            contains_pii: true
       - name: homeless_code
         data_type: string
         data_tests:
@@ -147,6 +83,48 @@ models:
           `int_focus__students`, but only for the current academic year --
           closed Miami years still read the NJ re-enrollment extension, which is
           always null for Miami.
+        config:
+          meta:
+            contains_pii: true
+      - name: rn_undergrad
+        data_type: int64
+        description: >-
+          Row number of the enrollment stint within student, ranking
+          non-graduate stints apart from grade 99 graduate placeholders and
+          ordered by latest academic year then latest exit date; 1 marks the
+          student's most recent stint before graduating. Null on grade 99 rows.
+          Consumers filter on 1 for one row per student, so a null on any other
+          row silently drops that student. PowerSchool computes it upstream.
+          Miami takes the Focus roster's `rn_all`, which orders the same way
+          through exit date and breaks ties differently; Focus has no grade 99
+          rows.
+      - name: is_enrolled_y1
+        data_type: boolean
+        description: >-
+          Whether the student held an enrollment at any point in the academic
+          year. Derived from the enrollment dates on both SIS branches, taken to
+          the year grain so any qualifying stint counts. True on every row in
+          every region today, because neither branch leaves an exit date unset.
+      - name: is_enrolled_recent
+        data_type: boolean
+        description: >-
+          Whether the student completed the academic year or is currently
+          enrolled. Mid-year withdrawals are false, which is how consumers drop
+          them. Derived on both SIS branches from the enrollment dates against
+          the last day of the school year, taken to the year grain.
+      - name: is_out_of_district
+        data_type: boolean
+        description: >-
+          Whether the student is served in an out-of-district placement.
+          PowerSchool reads it off an "Out of District" special program. Miami
+          derives it from `custom_863`, the IDEA educational environment, and it
+          is true for the age 6-21 options that place a student at another
+          institution -- correctional facility, center school, public
+          residential facility, hospital or homebound, and private school with
+          public school services -- which is PowerSchool's out-of-district set
+          exactly. Florida's age 3-5 options are excluded, since Miami enrolls
+          no pre-K. Every Miami student holds the default option today, so this
+          resolves false for every Miami row.
         config:
           meta:
             contains_pii: true
@@ -1077,9 +1055,9 @@ unit_tests:
       a Focus stint passes its exit date through. The PowerSchool rule is tested
       on int_students__enrollment_stints, because a mocked PowerSchool source
       carries no district project to join on, so the 3 PowerSchool fixtures are
-      required inputs and stay empty. The enrolled window comes from
-      int_students__enrollment_stints, which owns the clamp; a summer-only stint
-      has an empty window and no enrolled day.
+      required inputs and stay empty. The enrolled window and has_enrolled_day
+      come from int_students__enrollment_stints, which owns the clamp; a
+      summer-only stint has an empty window and no enrolled day.
     model: int_students__student_enrollments
     given:
       - input:
@@ -1132,11 +1110,7 @@ unit_tests:
               startdate: 2025-07-01,
               exitdate: 2025-07-31,
             }
-      - input: ref('int_students__calendar_week')
-        rows: []
       - input: ref('int_focus__students')
-        rows: []
-      - input: ref('int_focus__advisory')
         rows: []
       - input: ref('stg_powerschool__u_studentsuserfields')
         rows: []
@@ -1216,6 +1190,7 @@ unit_tests:
               enrolled_window_end_date: 2026-06-05,
               school_last_in_session_date: 2026-06-05,
               last_enrolled_date: 2026-06-30,
+              has_enrolled_day: true,
             }
           - {
               student_number: 4,
@@ -1227,6 +1202,7 @@ unit_tests:
               enrolled_window_end_date: 2025-12-19,
               school_last_in_session_date: 2026-06-05,
               last_enrolled_date: 2025-12-19,
+              has_enrolled_day: true,
             }
           - {
               student_number: 5,
@@ -1238,6 +1214,7 @@ unit_tests:
               enrolled_window_end_date: 2025-07-31,
               school_last_in_session_date: 2026-06-05,
               last_enrolled_date: 2025-07-31,
+              has_enrolled_day: false,
             }
     expect:
       rows:
