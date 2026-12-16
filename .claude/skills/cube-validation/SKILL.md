@@ -50,6 +50,8 @@ in `scripts/cube_validation/`.
 - Never look up or copy the values of a filter printed "chosen values hidden".
 - `not compared: identifier column` means values were not compared, for privacy;
   never compare them by hand.
+- `not compared: Cube serves it from a pre-aggregation` means a rollup answers
+  the candidate member's query, which cannot be priced: the member stays a lead.
 - Never loosen `decimals` to make a rebuild match.
 - Tableau writes go only to the `TEMP-CB` project.
 - Validation-file changes, explanation files under

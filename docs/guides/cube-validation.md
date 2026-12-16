@@ -78,6 +78,9 @@ A validation does not check everything:
   run's moment. The result names it.
 - An identifier column reads `not compared: identifier column`. The validator
   does not compare its values, for privacy. Never compare them by hand.
+- A candidate member reads `not compared: Cube serves it from a pre-aggregation`
+  when a rollup answers its query: the rollup cannot be priced, so the member
+  stays a lead.
 
 ### Which moment each side reads
 

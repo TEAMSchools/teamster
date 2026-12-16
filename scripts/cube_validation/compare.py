@@ -582,7 +582,8 @@ def _moved_fact_skips(
     Args:
         reads: Per comparison id, the tables its Cube SQL reads.
         held: Per comparison id, whether every table its dashboard side reads
-            held still across the build; a comparison not in it is skipped.
+            was shown to hold still across the build; a comparison not in it
+            is skipped.
     """
     held = held or {}
     moved = [f for f in cfg.also_facts if f in changed]
@@ -595,8 +596,8 @@ def _moved_fact_skips(
                     f"{', '.join(facts)} changed during the build of {cfg.fact} "
                     f"({utc_literal(build.start)} to {utc_literal(build.end)}); "
                     "Cube reads it at the build end and the dashboard's inputs, "
-                    "read at the start, did not all hold still, so pick another "
-                    "build with `--moment`",
+                    "read at the start, were not shown to hold still, so pick "
+                    "another build with `--moment`",
                 )
             )
     return out
@@ -608,20 +609,24 @@ def _held_still(
     changed: set[str],
     wh: Warehouse,
     build: Build,
+    *,
+    scanned: set[str],
 ) -> dict[str, bool]:
     """Per comparison that reads a second fact which changed during the build,
     whether every table its dashboard side reads held still across it.
 
-    Only those comparisons are checked, and only their dashboard tables not
-    already scanned: they are priced, checked against the caps, then
+    Only those comparisons are checked, and only their dashboard tables not in
+    `scanned`, the tables the compare already fingerprinted (`changed` holds
+    those that moved): they are priced, checked against the caps, then
     fingerprinted at both ends of the build. A dashboard side that reads a
-    live (external) table cannot be pinned, so it never holds still.
+    live (external) table cannot be pinned, so it never holds still. When
+    BigQuery refuses the check, it says so and no comparison holds still.
     """
     moved = {f for f in cfg.also_facts if f in changed}
     movers = [p for p in plans if p.cube_tables & moved]
     if not movers:
         return {}
-    known = set(changed) | moved
+    known = set(scanned)
     scanned_now = sorted(
         {t for p in movers if not p.dash_live for t in p.dash_tables} - known
     )
@@ -631,8 +636,8 @@ def _held_still(
             for t in scanned_now
             for ts in (build.start, build.end)
         )
-    except GoogleAPIError:
-        return {}  # unpriced, unchecked: each mover keeps its skip
+    except GoogleAPIError as exc:
+        return _unchecked(exc, "pricing")
     wh.refuse_past_caps(usd)
     print(
         f"{', '.join(sorted(moved))} changed during the build: checking that the "
@@ -641,8 +646,8 @@ def _held_still(
     )
     try:
         dash_changed = set(changed_between(wh, scanned_now, build.start, build.end))
-    except GoogleAPIError:
-        return {}
+    except GoogleAPIError as exc:
+        return _unchecked(exc, "scanning")
     held = {
         p.comparison.id: not p.dash_live
         and not (p.dash_tables & (dash_changed | set(changed)))
@@ -655,6 +660,16 @@ def _held_still(
                 "build, so Cube reads the second fact at the build end."
             )
     return held
+
+
+def _unchecked(exc: GoogleAPIError, step: str) -> dict[str, bool]:
+    """No comparison holds still: say BigQuery refused the check's `step`,
+    by job and reason only, since its message can quote a value."""
+    print(
+        "Could not check that the dashboard's inputs held still: BigQuery "
+        f"refused {step} their tables ({job_failure(exc)})."
+    )
+    return {}
 
 
 # The keys a comparison needs before `compare` can build its queries.
@@ -1233,8 +1248,16 @@ def _compare_all(
             skips += unscanned(t, "a scan of", exc)
     gone = {s.comparison for s in skips}
     held = _held_still(
-        cfg, [p for p in plans if p.comparison.id not in gone], changed, wh, build
+        cfg,
+        [p for p in plans if p.comparison.id not in gone],
+        changed,
+        wh,
+        build,
+        scanned=set(scanned),
     )
+    # A comparison taken from this run's checkpoint was compared at this build,
+    # so it passed this check then; it is not planned again to check it now.
+    held |= {cid: True for cid in slices if cid not in gone}
     skips += _moved_fact_skips(
         cfg,
         build,
