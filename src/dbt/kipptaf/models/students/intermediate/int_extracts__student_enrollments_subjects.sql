@@ -229,7 +229,7 @@ select
         b.bucket in ('Bucket 1', 'Bucket 2', 'Bucket 3'), b.bucket, 'Bucket 4'
     ) as nj_student_tier,
 
-    if(fp.fldoe_dynamic_percentile_rank < .255, true, false) as is_low_25_fl,
+    if(fp.fast_dynamic_percentile_rank < .255, true, false) as is_low_25_fl,
 
     case
         when
@@ -260,7 +260,7 @@ left join
     and sj.discipline = se.discipline
     and se.value_type = 'State Assessment Name'
 left join
-    {{ ref("int_assessments__fast_previous_year") }} as fp
+    {{ ref("int_students__subject_years_scaffold") }} as fp
     on co.academic_year = fp.academic_year
     and co.student_number = fp.student_number
     and co._dbt_source_project = fp._dbt_source_project

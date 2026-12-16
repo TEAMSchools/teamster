@@ -13,7 +13,10 @@ models:
       FTE surveys 2 and 3. Only survey 2 loaded means students counted in survey
       2. No survey data means currently enrolled students (enroll_status 0), so
       that year's dynamic rank moves as students enroll or withdraw, and shifts
-      again once survey data loads.
+      again once survey data loads. FAST rows also carry the Florida sublevel of
+      the prior-year score and two scale-score floors at the student's current
+      grade, looked up in the i-Ready crosswalk sheet; those columns are null on
+      every other row.
     config:
       meta:
         contains_pii: true
@@ -94,6 +97,41 @@ models:
         data_type: boolean
         description:
           True when the prior-year state test is a Florida FAST PM3 score.
+      - name: prior_year_fast_sublevel_name
+        data_type: string
+        description:
+          Florida sublevel name of the prior-year FAST scale score at the tested
+          grade, from the i-Ready crosswalk sheet. Null on rows without a FAST
+          score.
+        config:
+          meta:
+            contains_pii: true
+      - name: prior_year_fast_sublevel_number
+        data_type: int64
+        description:
+          Florida sublevel number of the prior-year FAST scale score at the
+          tested grade, 1 to 8. Null on rows without a FAST score.
+        config:
+          meta:
+            contains_pii: true
+      - name: fast_scale_for_growth
+        data_type: int64
+        description:
+          Lowest scale score of the sublevel above
+          prior_year_fast_sublevel_number, at the student's current grade, from
+          the i-Ready crosswalk sheet. Null when there is no sublevel above.
+        config:
+          meta:
+            contains_pii: true
+      - name: prior_year_fast_sublevel_scale_low
+        data_type: int64
+        description:
+          Lowest scale score of prior_year_fast_sublevel_number at the student's
+          current grade, from the i-Ready crosswalk sheet. Null when the sheet
+          has no scale for that grade, as for grade 9 math.
+        config:
+          meta:
+            contains_pii: true
       - name: fast_percentile_rank
         data_type: float64
         description:
@@ -120,9 +158,49 @@ unit_tests:
       FAST score and an NJ student's NJSLA score both match on the state test
       id. A year with prior-year PM3 scores and no FTE survey rows keeps every
       student, the dynamic percentile rank falls back to currently enrolled
-      students, and an NJ score neither gets a FAST rank nor changes one.
+      students, and an NJ score neither gets a FAST rank nor changes one. The
+      crosswalk lookups apply to FAST rows only, though the NJ subject shares
+      the FAST subject's name.
     model: int_students__subject_years_scaffold
     given:
+      - input: ref('stg_google_sheets__iready__crosswalk')
+        rows:
+          - {
+              source_system: FAST_NEW,
+              destination_system: FL,
+              test_name: English Language Arts,
+              grade_level: 3,
+              sublevel_number: 3,
+              scale_low: 250,
+              scale_high: 299,
+            }
+          - {
+              source_system: FAST_NEW,
+              destination_system: FL,
+              test_name: English Language Arts,
+              grade_level: 3,
+              sublevel_number: 4,
+              scale_low: 300,
+              scale_high: 320,
+            }
+          - {
+              source_system: FAST_NEW,
+              destination_system: FL,
+              test_name: English Language Arts,
+              grade_level: 4,
+              sublevel_number: 4,
+              scale_low: 310,
+              scale_high: 329,
+            }
+          - {
+              source_system: FAST_NEW,
+              destination_system: FL,
+              test_name: English Language Arts,
+              grade_level: 4,
+              sublevel_number: 5,
+              scale_low: 330,
+              scale_high: 349,
+            }
       - input: ref('int_fldoe__fte_pivot')
         rows:
           - { academic_year: 2025, survey_2: 1, survey_3: 1 }
@@ -223,6 +301,8 @@ unit_tests:
         - {
             student_number: 101,
             discipline: ELA,
+            prior_year_fast_sublevel_number: 4,
+            fast_scale_for_growth: 330,
             prior_year_scale_score: 300,
             fast_percentile_rank: 1.0,
             fast_dynamic_percentile_rank: 1.0,
@@ -230,6 +310,8 @@ unit_tests:
         - {
             student_number: 101,
             discipline: Math,
+            prior_year_fast_sublevel_number: null,
+            fast_scale_for_growth: null,
             prior_year_scale_score: null,
             fast_percentile_rank: null,
             fast_dynamic_percentile_rank: null,
@@ -237,6 +319,8 @@ unit_tests:
         - {
             student_number: 102,
             discipline: ELA,
+            prior_year_fast_sublevel_number: 3,
+            fast_scale_for_growth: 310,
             prior_year_scale_score: 280,
             fast_percentile_rank: 0.5,
             fast_dynamic_percentile_rank: null,
@@ -244,6 +328,8 @@ unit_tests:
         - {
             student_number: 102,
             discipline: Math,
+            prior_year_fast_sublevel_number: null,
+            fast_scale_for_growth: null,
             prior_year_scale_score: null,
             fast_percentile_rank: null,
             fast_dynamic_percentile_rank: null,
@@ -251,6 +337,8 @@ unit_tests:
         - {
             student_number: 104,
             discipline: ELA,
+            prior_year_fast_sublevel_number: null,
+            fast_scale_for_growth: null,
             prior_year_scale_score: 290,
             fast_percentile_rank: null,
             fast_dynamic_percentile_rank: null,
@@ -258,6 +346,8 @@ unit_tests:
         - {
             student_number: 104,
             discipline: Math,
+            prior_year_fast_sublevel_number: null,
+            fast_scale_for_growth: null,
             prior_year_scale_score: null,
             fast_percentile_rank: null,
             fast_dynamic_percentile_rank: null,
@@ -271,6 +361,8 @@ unit_tests:
       count once survey data has loaded.
     model: int_students__subject_years_scaffold
     given:
+      - input: ref('stg_google_sheets__iready__crosswalk')
+        rows: []
       - input: ref('int_fldoe__fte_pivot')
         rows:
           - {

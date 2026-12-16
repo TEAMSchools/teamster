@@ -89,7 +89,7 @@ models:
         config:
           meta:
             contains_pii: true
-            source_column: int_assessments__fast_previous_year.fldoe_dynamic_percentile_rank
+            source_column: int_students__subject_years_scaffold.fast_dynamic_percentile_rank
       - name: is_graduation_iep_exempt
         data_type: boolean
         description: >-

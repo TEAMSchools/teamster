@@ -46,6 +46,9 @@ with
             -- for Florida the annual state test is FAST PM3
             coalesce(py.score_source = 'state_fl', false) as has_prior_year_fast,
 
+            -- crosswalk key, null off FAST so NJ subjects of the same name miss
+            if(py.score_source = 'state_fl', py.raw_subject, null) as fast_raw_subject,
+
             case
                 when fa.has_fte3_data
                 then fte.survey_2 is not null and fte.survey_3 is not null
@@ -74,6 +77,24 @@ with
             and es._dbt_source_project = fte._dbt_source_project
         -- grade 99 marks a graduate placeholder row, not an enrollment
         where es.rn_year = 1 and es.grade_level != 99
+    ),
+
+    fast_sublevel as (
+        select
+            py.*,
+
+            cw.sublevel_name as prior_year_fast_sublevel_name,
+            cw.sublevel_number as prior_year_fast_sublevel_number,
+
+            cw.sublevel_number + 1 as fast_growth_sublevel_number,
+        from prior_year as py
+        left join
+            {{ ref("stg_google_sheets__iready__crosswalk") }} as cw
+            on py.fast_raw_subject = cw.test_name
+            and py.prior_year_test_grade = cw.grade_level
+            and py.prior_year_scale_score between cw.scale_low and cw.scale_high
+            and cw.source_system = 'FAST_NEW'
+            and cw.destination_system = 'FL'
     ),
 
     -- the FAST ranks: rows without a FAST score fall in their own partition
@@ -119,30 +140,52 @@ with
                 ),
                 4
             ) as fast_validity_group_percentile_rank,
-        from prior_year
+        from fast_sublevel
     )
 
 select
-    student_number,
-    academic_year,
-    grade_level,
-    _dbt_source_project,
-    discipline,
-    bucket_subject,
-    prior_year_state_student_id,
-    prior_year_test_grade,
-    prior_year_raw_subject,
-    prior_year_aggregated_proficiency,
-    prior_year_performance_level_label,
-    prior_year_performance_level,
-    prior_year_scale_score,
-    has_prior_year_fast,
+    r.student_number,
+    r.academic_year,
+    r.grade_level,
+    r._dbt_source_project,
+    r.discipline,
+    r.bucket_subject,
+    r.prior_year_state_student_id,
+    r.prior_year_test_grade,
+    r.prior_year_raw_subject,
+    r.prior_year_aggregated_proficiency,
+    r.prior_year_performance_level_label,
+    r.prior_year_performance_level,
+    r.prior_year_scale_score,
+    r.has_prior_year_fast,
+    r.prior_year_fast_sublevel_name,
+    r.prior_year_fast_sublevel_number,
 
-    if(has_prior_year_fast, fast_percentile_rank, null) as fast_percentile_rank,
+    cg.scale_low as fast_scale_for_growth,
+
+    cs.scale_low as prior_year_fast_sublevel_scale_low,
+
+    if(r.has_prior_year_fast, r.fast_percentile_rank, null) as fast_percentile_rank,
 
     if(
-        has_prior_year_fast and is_valid_dynamic,
-        fast_validity_group_percentile_rank,
+        r.has_prior_year_fast and r.is_valid_dynamic,
+        r.fast_validity_group_percentile_rank,
         null
     ) as fast_dynamic_percentile_rank,
-from ranked
+from ranked as r
+-- lowest scale of the next sublevel up, at the current grade
+left join
+    {{ ref("stg_google_sheets__iready__crosswalk") }} as cg
+    on r.fast_raw_subject = cg.test_name
+    and r.grade_level = cg.grade_level
+    and r.fast_growth_sublevel_number = cg.sublevel_number
+    and cg.source_system = 'FAST_NEW'
+    and cg.destination_system = 'FL'
+-- lowest scale of the prior-year sublevel, at the current grade
+left join
+    {{ ref("stg_google_sheets__iready__crosswalk") }} as cs
+    on r.fast_raw_subject = cs.test_name
+    and r.grade_level = cs.grade_level
+    and r.prior_year_fast_sublevel_number = cs.sublevel_number
+    and cs.source_system = 'FAST_NEW'
+    and cs.destination_system = 'FL'
