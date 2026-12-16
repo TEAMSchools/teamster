@@ -26,7 +26,6 @@ exposure.shelbys_secret_staff_roster	A8	kipptaf.int_people__staff_roster	#5808
 exposure.stipend_and_bonus_dashboard	A8	source.google_appsheet_frozen.snapshot__stipend_and_bonus__output	#5808
 exposure.tech_data_feeds	A8	kipptaf.stg_ldap__user_person	#5808
 kipptaf.base_powerschool__sections	A1	kipptaf.int_students__course_sections	#5807
-kipptaf.base_powerschool__student_enrollments	A1	kipptaf.int_extracts__student_enrollments	#5807
 kipptaf.bridge_assessment_expectations_student_scoped	A1	kipptaf.stg_google_sheets__reporting__terms	#5806
 kipptaf.bridge_course_section_teachers	A1	kipptaf.base_powerschool__sections	#5809
 kipptaf.bridge_course_section_teachers	A1	kipptaf.int_focus__schedule	#5809

@@ -9,5 +9,7 @@ models:
       model underneath, and repeating them here would rescan every column for no
       additional coverage.
     config:
+      # Google Sheets read it by this dataset name
+      schema: powerschool
       meta:
         contains_pii: true
