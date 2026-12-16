@@ -14,21 +14,25 @@ NJSMART_KEY = AssetKey(["kippnewark", "edplan", "njsmart_powerschool"])
 SECTION_504_KEY = AssetKey(["kippnewark", "edplan", "section_504_student_report"])
 
 
-def _run_sensor(
-    filenames: list[str], sensor=sftp_sensor, cursor: str | None = None
-) -> Sequence[RunRequest]:
+def _evaluate(
+    filenames: list[str],
+    sensor=sftp_sensor,
+    cursor: str | None = None,
+    mtime: int = 1794500000,
+    size: int = 100,
+) -> SensorResult:
     files = []
     for filename in filenames:
         attr = SFTPAttributes()
         attr.filename = filename
-        attr.st_mtime = 1794500000
-        attr.st_size = 100
+        attr.st_mtime = mtime
+        attr.st_size = size
         files.append((attr, f"Reports/{filename}"))
 
     ssh = MagicMock()
     ssh.listdir_attr_r_or_skip.return_value = files
 
-    result = check.inst(
+    return check.inst(
         sensor(
             context=build_sensor_context(sensor_name=sensor.name, cursor=cursor),
             ssh_edplan=ssh,
@@ -36,7 +40,13 @@ def _run_sensor(
         SensorResult,
     )
 
-    return check.not_none(result.run_requests)
+
+def _run_sensor(
+    filenames: list[str], sensor=sftp_sensor, cursor: str | None = None
+) -> Sequence[RunRequest]:
+    return check.not_none(
+        _evaluate(filenames, sensor=sensor, cursor=cursor).run_requests
+    )
 
 
 def test_both_files_request_one_run_per_asset():
@@ -110,3 +120,26 @@ def test_region_sensor_requests_its_504_asset(region, njsmart_file):
         (AssetKey([region, "edplan", "njsmart_powerschool"]),),
         (AssetKey([region, "edplan", "section_504_student_report"]),),
     }
+
+
+def test_file_written_during_previous_tick_is_not_skipped():
+    # mtime is below the previous tick's start but above the file-mtime cursor.
+    key = NJSMART_KEY.to_python_identifier()
+    first = _evaluate(["NJSMART-PowerSchool.txt"], mtime=1797399800)
+    assert json.loads(check.not_none(first.cursor))[key] == 1797399800
+
+    second = _evaluate(
+        ["NJSMART-PowerSchool.txt"], cursor=first.cursor, mtime=1797399865
+    )
+
+    assert [r.asset_selection for r in second.run_requests or []] == [[NJSMART_KEY]]
+    assert json.loads(check.not_none(second.cursor))[key] == 1797399865
+
+
+def test_cursor_holds_when_no_run_is_requested():
+    cursor = json.dumps({NJSMART_KEY.to_python_identifier(): 1797399800})
+
+    result = _evaluate(["NJSMART-PowerSchool.txt"], cursor=cursor, size=0)
+
+    assert not result.run_requests
+    assert json.loads(check.not_none(result.cursor)) == json.loads(cursor)
