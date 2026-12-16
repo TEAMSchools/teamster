@@ -420,7 +420,8 @@ class ViewConfig:
     decisions: list[Decision] = field(default_factory=list)
     tasks: dict[str, str] = field(default_factory=dict)
     # Facts other than `fact` that the view's members read. Cube reads them at
-    # the build end like `fact`; `compare` refuses one that changed during the build.
+    # the build end like `fact`; `compare` refuses one that changed during the
+    # build unless every table the dashboard side reads held still across it.
     also_facts: list[str] = field(default_factory=list)
     # Names this file's saved state. Several files can share one `view`, so the
     # file name, not the view, tells them apart; defaults to `view`.

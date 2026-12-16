@@ -292,6 +292,10 @@ class _Plan:
     cube_tables: set[str]
     live: set[str]
     moved: dict[str, bool] = dataclasses.field(default_factory=dict)
+    # The tables the dashboard side reads, and whether it reads a live
+    # (external) one, which no scan can pin: `_held_still` reads both.
+    dash_tables: set[str] = dataclasses.field(default_factory=set)
+    dash_live: bool = False
 
     def queries(self) -> list[str]:
         """Every query that bills, in the order `_execute` reads their prices:
@@ -338,12 +342,16 @@ def _plan_one(
     measure = measure_fingerprint(cfg, comparison, ex)
     cube_tables: set[str] = set()
     live: set[str] = set()
+    dash_tables: set[str] = set()
+    dash_live = False
     cuts: list[_CutPlan] = []
     for cut in comparison_cuts(comparison):
         cube_at = at(cube_sql(cell_query(cfg.view, comparison, cut)), build.end)
         dash_at = at(sheet_query(cfg, comparison, cut), build.start)
         cube_tables |= cube_at.tables
         live |= cube_at.live | dash_at.live
+        dash_tables |= dash_at.tables
+        dash_live = dash_live or bool(dash_at.live)
         unfiltered = None
         if comparison.dashboard_filters:
             # The sheet query again without them, to name the cells they drop.
@@ -366,6 +374,8 @@ def _plan_one(
         dash_at = at(dashboard_rows_sql(cfg, comparison), build.start)
         cube_tables |= cube_at.tables
         live |= cube_at.live | dash_at.live
+        dash_tables |= dash_at.tables
+        dash_live = dash_live or bool(dash_at.live)
         shared = sorted(cube_at.tables & dash_at.tables)
         # Unchanged between start and end (`_settle_moved` skips otherwise),
         # so the Cube side reads its shared tables at the start: BigQuery
@@ -400,6 +410,8 @@ def _plan_one(
         students_sql=students_sql,
         cube_tables=cube_tables,
         live=live,
+        dash_tables=dash_tables,
+        dash_live=dash_live,
     )
 
 
@@ -552,33 +564,97 @@ def _say_caveats(comparisons: list[Comparison], skips: list[Skip]) -> list[str]:
 
 
 def _moved_fact_skips(
-    cfg: ViewConfig, build: Build, changed: set[str], reads: dict[str, set[str]]
+    cfg: ViewConfig,
+    build: Build,
+    changed: set[str],
+    reads: dict[str, set[str]],
+    held: dict[str, bool] | None = None,
 ) -> list[Skip]:
     """Skip each comparison whose Cube SQL reads a fact in `cfg.also_facts`
-    that is among the `changed` tables.
+    that is among the `changed` tables, unless its dashboard side held still.
 
     The moment is a build of `cfg.fact`: the dashboard is read at its start and
-    Cube at its end, so a second fact must hold still in between, or Cube's
-    answer mixes 2 moments of it. A second fact has no build of its own to
-    pick, so only this check applies to it.
+    Cube at its end. A second fact that changed in between is read at the end,
+    so the 2 sides agree only when every table the dashboard reads held still
+    across the build: then its start is its end too (`_held_still`). A second
+    fact has no build of its own to pick, so only this check applies to it.
 
     Args:
         reads: Per comparison id, the tables its Cube SQL reads.
+        held: Per comparison id, whether every table its dashboard side reads
+            held still across the build; a comparison not in it is skipped.
     """
+    held = held or {}
     moved = [f for f in cfg.also_facts if f in changed]
     out = []
     for cid, tables in reads.items():
-        if facts := [f for f in moved if f in tables]:
+        if (facts := [f for f in moved if f in tables]) and not held.get(cid):
             out.append(
                 Skip(
                     cid,
                     f"{', '.join(facts)} changed during the build of {cfg.fact} "
                     f"({utc_literal(build.start)} to {utc_literal(build.end)}); "
-                    "Cube reads it at the build end and the dashboard's inputs "
-                    "are read at the start, so pick another build with `--moment`",
+                    "Cube reads it at the build end and the dashboard's inputs, "
+                    "read at the start, did not all hold still, so pick another "
+                    "build with `--moment`",
                 )
             )
     return out
+
+
+def _held_still(
+    cfg: ViewConfig,
+    plans: list[_Plan],
+    changed: set[str],
+    wh: Warehouse,
+    build: Build,
+) -> dict[str, bool]:
+    """Per comparison that reads a second fact which changed during the build,
+    whether every table its dashboard side reads held still across it.
+
+    Only those comparisons are checked, and only their dashboard tables not
+    already scanned: they are priced, checked against the caps, then
+    fingerprinted at both ends of the build. A dashboard side that reads a
+    live (external) table cannot be pinned, so it never holds still.
+    """
+    moved = {f for f in cfg.also_facts if f in changed}
+    movers = [p for p in plans if p.cube_tables & moved]
+    if not movers:
+        return {}
+    known = set(changed) | moved
+    scanned_now = sorted(
+        {t for p in movers if not p.dash_live for t in p.dash_tables} - known
+    )
+    try:
+        usd = sum(
+            wh.estimate(fingerprint_sql(t, ts))
+            for t in scanned_now
+            for ts in (build.start, build.end)
+        )
+    except GoogleAPIError:
+        return {}  # unpriced, unchecked: each mover keeps its skip
+    wh.refuse_past_caps(usd)
+    print(
+        f"{', '.join(sorted(moved))} changed during the build: checking that the "
+        f"dashboard's {len(scanned_now)} input tables held still, ${usd:.2f} "
+        "(dry run)."
+    )
+    try:
+        dash_changed = set(changed_between(wh, scanned_now, build.start, build.end))
+    except GoogleAPIError:
+        return {}
+    held = {
+        p.comparison.id: not p.dash_live
+        and not (p.dash_tables & (dash_changed | set(changed)))
+        for p in movers
+    }
+    for cid, ok in held.items():
+        if ok:
+            print(
+                f"Comparison {cid}: the dashboard's inputs held still during the "
+                "build, so Cube reads the second fact at the build end."
+            )
+    return held
 
 
 # The keys a comparison needs before `compare` can build its queries.
@@ -1156,16 +1232,20 @@ def _compare_all(
         except GoogleAPIError as exc:
             skips += unscanned(t, "a scan of", exc)
     gone = {s.comparison for s in skips}
+    held = _held_still(
+        cfg, [p for p in plans if p.comparison.id not in gone], changed, wh, build
+    )
     skips += _moved_fact_skips(
         cfg,
         build,
         changed,
         {p.comparison.id: p.cube_tables for p in plans if p.comparison.id not in gone}
         | {
-            cid: held.cube_tables
-            for cid, (_, held) in slices.items()
+            cid: held_slice.cube_tables
+            for cid, (_, held_slice) in slices.items()
             if cid not in gone
         },
+        held,
     )
     gone = {s.comparison for s in skips}
     slices = {cid: v for cid, v in slices.items() if cid not in gone}
