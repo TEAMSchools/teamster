@@ -69,7 +69,7 @@ https://code.claude.com/docs/en/self-hosted-environments-configuration.md
    untouched, since stdin is the runner's control channel. Test in Task 1.
 3. A loosened runner policy (extra egress host, extra NetworkPolicy, a vendor
    host on the FQDN list) must fail the invariant test. Test in Task 2.
-4. A Secret, `OnePasswordItem`, Role, or RoleBinding added under
+4. A Secret, Role, or RoleBinding, or a third `OnePasswordItem`, added under
    `.k8s/claude-runner/runner/` must fail the invariant test. Test in Task 2.
 5. Cluster nodes with public IPs leave from their own addresses, not the NAT,
    and vendors refuse them: the cluster script must create private nodes. Test
@@ -96,6 +96,10 @@ https://code.claude.com/docs/en/self-hosted-environments-configuration.md
 - The environment secret file is readable by the session, since both run as one
   user. Its only use is the Anthropic control plane, which the allowlist already
   permits. Accepted for the pilot; listed for Compliance.
+- Runner Secrets: both come from `OnePasswordItem`s synced by the operator the
+  proxies plan installs, not from `kubectl create secret`. The runner pod has no
+  service account token or RBAC, so syncing exposes nothing a hand-made Secret
+  would not, and it keeps rotation in 1Password. (Charlie's call, 2026-12-16.)
 - Project ID: `REPLACE_ME_PILOT_PROJECT` in every script, set once at the top.
 
 ---
@@ -188,9 +192,9 @@ git commit -m "feat(claude): add the self-hosted runner image"
 
 - Create: `.k8s/claude-runner/runner/namespace.yaml` (namespace plus
   default-deny), `serviceaccount.yaml`, `deployment.yaml`, `egress.yaml`
-  (NetworkPolicy plus FQDNNetworkPolicy)
+  (NetworkPolicy plus FQDNNetworkPolicy), `onepassword-items.yaml`
 - Modify: `.k8s/claude-runner/CLAUDE.md` (add the runner: layout, invariants,
-  Secrets Charlie creates by hand, settings)
+  1Password items, settings)
 - Test: `tests/claude_runner/test_runner_manifests.py`
 
 **Interfaces:**
@@ -203,9 +207,9 @@ git commit -m "feat(claude): add the self-hosted runner image"
   `claude-runner`.
 - Produces: Deployment `claude-runner`, KSA `claude-runner` annotated for
   Workload Identity with
-  `claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com`, Secrets
-  Charlie creates by hand: `claude-runner-environment-secret` (key
-  `environment-secret`) and `claude-runner-powerschool-oracle`.
+  `claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com`, and 2
+  Secrets synced by the 1Password operator: `claude-runner-environment-secret`
+  (key `environment-secret`) and `claude-runner-powerschool-oracle`.
 
 - [ ] **Step 1: Write the failing invariant tests.** Load every YAML under
       `.k8s/claude-runner/runner/`. Reuse the loader and `selects` helpers from
@@ -217,7 +221,9 @@ ALLOWED_FQDNS = {"api.anthropic.com", "pypi.org", "files.pythonhosted.org",
 PROXY_PORTS = {"overgrad-proxy": 8080, "deanslist-proxy": 8080, "directory-proxy": 8080,
                "renlearn-sftp": 2222, "illuminate-pg": 6432, "ldap-proxy": 1389, "ps-tunnel": 1521}
 
-def test_no_secret_or_rbac_objects(): ...        # no Secret, OnePasswordItem, Role(Binding), ClusterRole(Binding)
+def test_no_secret_or_rbac_objects(): ...        # no Secret, Role(Binding), ClusterRole(Binding)
+def test_onepassword_items_are_exactly_two(): ... # names == {claude-runner-environment-secret, claude-runner-powerschool-oracle}
+def test_pod_mounts_only_those_secrets(): ...     # every secret volume / secretKeyRef / envFrom names one of the 2
 def test_fqdn_egress_is_exactly_the_allowlist(): ...  # names == ALLOWED_FQDNS, ports == [443]
 def test_ip_egress_is_dns_proxies_and_metadata_only(): ...
 def test_namespace_default_denies_both_directions(): ...
@@ -234,32 +240,43 @@ def test_placeholders_are_known(): ...
       `uv run pytest tests/claude_runner/test_runner_manifests.py -v`. Expected:
       FAIL (no manifests).
 
-- [ ] **Step 3: Write the manifests.** Values the tests do not pin: - Args:
-      `self-hosted-runner --environment-secret-file /etc/claude/environment-secret --base-dir /var/lib/claude-runner --repository-folder TEAMSchools/teamster=/workspaces/teamster --capacity 1 --lock-to-account REPLACE_ME_LOCK_ACCOUNT --use-anthropic-git-proxy --kill-session-after-min 480 --confine-repo-settings warn --exec-path /usr/local/bin/claude-session-wrapper`. -
-      Environment: `GITHUB_USER=claude_runner`,
-      `GOOGLE_CLOUD_PROJECT=teamster-332318`,
-      `DBT_PROFILES_DIR=/workspaces/teamster/.dbt`,
-      `UV_PROJECT_ENVIRONMENT=/opt/teamster-venv`, `DISABLE_TELEMETRY=1`,
-      `DISABLE_ERROR_REPORTING=1`, `CLAUDE_CODE_DISABLE_ARTIFACT=1`, plus the
-      Illuminate, Renaissance, and PowerSchool settings in
-      `.k8s/claude-runner/CLAUDE.md` _Runner settings_. Copy variable names from
-      `src/teamster/core/resources.py` and the Illuminate dlt assets;
-      PowerSchool's Oracle login comes from Secret
-      `claude-runner-powerschool-oracle` by `secretKeyRef`. - Health: port 8080
-      named `health`; readiness and liveness on `/healthz` as in the deploy
-      docs. - Metadata egress: `169.254.169.254/32` port 80 and
-      `169.254.169.252/32` port 988, marked unverified as in the proxies'
-      `directory-proxy`. - The runner exits after its session ends (deploy docs,
-      _When the runner exits_). Read that section and the reference's
-      `--exit-if-unused-min` and `--drain-grace-sec`, and record in the report
-      how the pod restarts between sessions and whether the kubelet's restart
-      backoff delays the next claim. Do not add a flag the docs do not support.
+- [ ] **Step 3: Write the manifests.** Values the tests do not pin:
+
+  - Args:
+    `self-hosted-runner --environment-secret-file /etc/claude/environment-secret --base-dir /var/lib/claude-runner --repository-folder TEAMSchools/teamster=/workspaces/teamster --capacity 1 --lock-to-account REPLACE_ME_LOCK_ACCOUNT --use-anthropic-git-proxy --kill-session-after-min 480 --confine-repo-settings warn --exec-path /usr/local/bin/claude-session-wrapper`.
+  - Environment: `GITHUB_USER=claude_runner`,
+    `GOOGLE_CLOUD_PROJECT=teamster-332318`,
+    `DBT_PROFILES_DIR=/workspaces/teamster/.dbt`,
+    `UV_PROJECT_ENVIRONMENT=/opt/teamster-venv`, `DISABLE_TELEMETRY=1`,
+    `DISABLE_ERROR_REPORTING=1`, `CLAUDE_CODE_DISABLE_ARTIFACT=1`, plus the
+    Illuminate, Renaissance, and PowerSchool settings in
+    `.k8s/claude-runner/CLAUDE.md` _Runner settings_. Copy variable names from
+    `src/teamster/core/resources.py` and the Illuminate dlt assets.
+    PowerSchool's Oracle login comes from Secret
+    `claude-runner-powerschool-oracle` by `secretKeyRef`.
+  - Secrets: `onepassword-items.yaml` holds exactly 2 `OnePasswordItem`s, in the
+    shape of `.k8s/claude-runner/proxies/onepassword-items.yaml`:
+    `claude-runner-environment-secret` (its field becomes key
+    `environment-secret`) and `claude-runner-powerschool-oracle`. Item paths are
+    `REPLACE_ME_*`.
+  - Health: port 8080 named `health`; readiness and liveness on `/healthz` as in
+    the deploy docs.
+  - Metadata egress: `169.254.169.254/32` port 80 and `169.254.169.252/32` port
+    988, marked unverified as in the proxies' `directory-proxy`.
+  - The runner exits after its session ends (deploy docs, _When the runner
+    exits_). Read that section and the reference's `--exit-if-unused-min` and
+    `--drain-grace-sec`, and record in the report how the pod restarts between
+    sessions and whether the kubelet's restart backoff delays the next claim. Do
+    not add a flag the docs do not support.
 
 - [ ] **Step 4: Update `.k8s/claude-runner/CLAUDE.md`.** Add a _Runner_ section:
-      the `runner/` layout; the invariants the new test pins; the 2 Secrets
-      Charlie creates by hand with `kubectl create secret` (never a
-      `OnePasswordItem` in `claude-runner`); why `--push-outcome-on-release` is
-      off. Fix the _Two namespaces_ bullet so it names both Secrets.
+      the `runner/` layout; the invariants the new test pins; the 2
+      `OnePasswordItem`s and why `--push-outcome-on-release` is off. Rewrite the
+      _Two namespaces_ bullet: `claude-runner` holds those 2 synced Secrets and
+      nothing else. Replace its reason ("a session can read whatever its own
+      namespace holds") with the true one: the runner pod has no service account
+      token or RBAC, so a session reads only what is mounted into its pod, and
+      the invariant test keeps that list to the 2 Secrets.
 
 - [ ] **Step 5: Run tests and lint.** Run:
       `uv run pytest tests/claude_runner/ -v` and
@@ -314,27 +331,30 @@ def test_vpc_sc_rule_is_bigquery_only(): ...          # serviceName bigquery.goo
 
 - [ ] **Step 4: Write the scripts.** Each opens with a comment naming who runs
       it (Charlie; `02-shared-vpc.sh` by a member of the GCP network admins
-      group) and what IT reviews. - `01-project.sh`: create the project in
-      folder 1012063811546, link billing (placeholder), enable `container`,
-      `artifactregistry`, `cloudbuild`, `iamcredentials` APIs. -
-      `02-shared-vpc.sh`: enable host on `teamster-332318`, associate the pilot
-      project, create subnet `claude-runner-pilot` with secondary ranges
-      (`REPLACE_ME_*`, chosen with IT), grant the pilot's GKE and Cloud Services
-      agents `compute.networkUser` on that subnet and the GKE agent
-      `container.hostServiceAgentUser` on the host. - `03-cluster.sh`:
-      `create-auto` with private nodes on the shared subnet, then
-      `update --enable-fqdn-network-policy`, then print a reminder that nodes
-      restart over hours. - `04-identity.sh`: GSA; `bigquery.jobUser` on
-      `teamster-332318`; create the `zz_claude_runner_*` dev datasets (one per
-      dbt project with a profile in `.dbt/profiles.yml`) and grant `dataEditor`
-      on each; grant `dataViewer` on each prod dataset, skipping `zz_*`;
-      Workload Identity binding for `claude-runner/claude-runner` only. -
-      `05-images.sh` and `cloudbuild.yaml`: build and push the runner and the 3
-      proxy images, pass `CLAUDE_CODE_VERSION`, print the digests. -
-      `vpc-sc-ingress-rule.yaml`: one BigQuery-only rule in the shape of
-      `codespace-bigquery` in `.gcloud/vpc-sc/ingress.yaml`. Kept separate:
-      `apply.sh` replaces the whole list, so it joins `ingress.yaml` only after
-      the GSA exists (Part B).
+      group) and what IT reviews.
+
+  - `01-project.sh`: create the project in folder 1012063811546, link billing
+    (placeholder), enable `container`, `artifactregistry`, `cloudbuild`,
+    `iamcredentials` APIs.
+  - `02-shared-vpc.sh`: enable host on `teamster-332318`, associate the pilot
+    project, create subnet `claude-runner-pilot` with secondary ranges
+    (`REPLACE_ME_*`, chosen with IT), grant the pilot's GKE and Cloud Services
+    agents `compute.networkUser` on that subnet and the GKE agent
+    `container.hostServiceAgentUser` on the host.
+  - `03-cluster.sh`: `create-auto` with private nodes on the shared subnet, then
+    `update --enable-fqdn-network-policy`, then print a reminder that nodes
+    restart over hours.
+  - `04-identity.sh`: GSA; `bigquery.jobUser` on `teamster-332318`; create the
+    `zz_claude_runner_*` dev datasets (one per dbt project with a profile in
+    `.dbt/profiles.yml`) and grant `dataEditor` on each; grant `dataViewer` on
+    each prod dataset, skipping `zz_*`; Workload Identity binding for
+    `claude-runner/claude-runner` only.
+  - `05-images.sh` and `cloudbuild.yaml`: build and push the runner and the 3
+    proxy images, pass `CLAUDE_CODE_VERSION`, print the digests.
+  - `vpc-sc-ingress-rule.yaml`: one BigQuery-only rule in the shape of
+    `codespace-bigquery` in `.gcloud/vpc-sc/ingress.yaml`. Kept separate:
+    `apply.sh` replaces the whole list, so it joins `ingress.yaml` only after
+    the GSA exists (Part B).
 
 - [ ] **Step 5: Run tests and lint.** Run:
       `uv run pytest tests/claude_runner/test_gcloud_scripts.py -v` and
@@ -372,13 +392,14 @@ noted.
       `REPLACE_ME_*` in `runner/` and `proxies/`.
 - [ ] **Step 5: Proxies plan Part B, Task 7** (1Password, Connect, operator,
       Directory account, apply proxies).
-- [ ] **Step 6: Create the runner's Secrets and apply.**
-      `kubectl create secret     generic claude-runner-environment-secret --from-file=environment-secret=...`
-      from the 1Password copy of the `teamster` environment key, and
-      `claude-runner-powerschool-oracle`. Apply `.k8s/claude-runner/runner/`.
-      Expected: pod `Running`; logs show the runner polling and its shutdown
-      budget line. If gVisor is refused, record it and switch to a separate
-      compute class.
+- [ ] **Step 6: Sync the runner's Secrets and apply.** Put the `teamster`
+      environment key and the PowerSchool Oracle login in 1Password, fill the
+      item paths in `runner/onepassword-items.yaml`, and make sure the operator
+      watches `claude-runner` as well as `claude-proxies`. Apply
+      `.k8s/claude-runner/runner/`. Expected: both Secrets exist in
+      `claude-runner`; the pod is `Running`; logs show the runner polling and
+      its shutdown budget line. If gVisor is refused, record it and switch to a
+      separate compute class.
 
 ### Task 5: Acceptance
 
