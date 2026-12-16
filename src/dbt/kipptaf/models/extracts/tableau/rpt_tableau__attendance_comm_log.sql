@@ -100,14 +100,11 @@ with
                 ac.student_key is not null and ac.reason not like 'Att: Unknown%', 1, 0
             ) as is_successful_int,
 
-            -- The workbook shows the name as the source system wrote it:
-            -- PowerSchool's lastfirst carries the middle name, Miami's Focus
-            -- name does not.
-            case
-                when r.name = 'Miami' or s.middle_name is null
-                then s.full_name
-                else concat(s.full_name, ' ', s.middle_name)
-            end as lastfirst,
+            if(
+                s.middle_name is null,
+                s.full_name,
+                concat(s.full_name, ' ', s.middle_name)
+            ) as lastfirst,
 
             -- The workbook reads the numeric status code. 'Inactive' decodes
             -- both -2 and 1; it maps to 1, the only one students hold.

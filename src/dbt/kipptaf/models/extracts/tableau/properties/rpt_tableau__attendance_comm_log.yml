@@ -31,8 +31,8 @@ models:
       - name: lastfirst
         data_type: string
         description: >-
-          The student's name as Last, First, followed by the middle name outside
-          Miami.
+          The student's name as Last, First, followed by the middle name when
+          the student has one.
       - name: academic_year
         data_type: int64
         description: Academic year of the enrollment the absence falls in.
