@@ -6,6 +6,7 @@ from dagster import ConfigurableResource, DagsterLogManager, InitResourceContext
 from dagster_shared import check
 from google.auth import default, load_credentials_from_file
 from google.auth.compute_engine import Credentials
+from google.auth.credentials import AnonymousCredentials
 from google.auth.iam import Signer
 from google.auth.transport import requests
 from google.oauth2 import service_account
@@ -91,6 +92,9 @@ class GoogleDirectoryResource(ConfigurableResource):
         scopes: OAuth 2.0 scopes requested during authentication.
         service_account_file_path: Path to a service account JSON key file.
             If ``None``, Workload Identity (GCE/Cloud Run) is used instead.
+        api_endpoint: Base URL of a credential-injecting proxy. When set, the
+            client sends no credential and only the Directory client is built
+            (``_identity`` is unset).
     """
 
     customer_id: str
@@ -104,6 +108,7 @@ class GoogleDirectoryResource(ConfigurableResource):
         "https://www.googleapis.com/auth/cloud-identity.groups",
     ]
     service_account_file_path: str | None = None
+    api_endpoint: str | None = None
 
     _resource: discovery.Resource = PrivateAttr()
     _identity: discovery.Resource = PrivateAttr()
@@ -125,6 +130,15 @@ class GoogleDirectoryResource(ConfigurableResource):
             context: Dagster resource init context; provides the logger.
         """
         self._log = check.not_none(value=context.log)
+
+        if self.api_endpoint is not None:
+            self._resource = discovery.build(
+                serviceName="admin",
+                version=f"directory_{self.version}",
+                credentials=AnonymousCredentials(),
+                client_options={"api_endpoint": self.api_endpoint},
+            )
+            return
 
         if self.service_account_file_path is not None:
             credentials, _ = load_credentials_from_file(

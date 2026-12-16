@@ -55,3 +55,76 @@ def test_deanslist_default_still_requires_key_dir():
     r = DeansListResource()  # neither base_url nor api_key_dir
     with pytest.raises(ValueError, match="base_url"):
         r.setup_for_execution(build_init_resource_context())
+
+
+def test_ldap_default_is_ssl_ntlm(monkeypatch):
+    from ldap3 import NTLM
+
+    from teamster.libraries.ldap import resources as mod
+
+    server, conn = MagicMock(), MagicMock()
+    monkeypatch.setattr(mod, "Server", server)
+    monkeypatch.setattr(mod, "Connection", conn)
+
+    r = mod.LdapResource(host="h", port="636", user="u", password="p")
+    r.setup_for_execution(build_init_resource_context())
+
+    assert server.call_args.kwargs["use_ssl"] is True
+    assert conn.call_args.kwargs["authentication"] == NTLM
+    assert conn.call_args.kwargs["user"] == "u"
+
+
+def test_ldap_proxy_mode_is_plain_anonymous(monkeypatch):
+    from teamster.libraries.ldap import resources as mod
+
+    server, conn = MagicMock(), MagicMock()
+    monkeypatch.setattr(mod, "Server", server)
+    monkeypatch.setattr(mod, "Connection", conn)
+
+    r = mod.LdapResource(host="ldap-proxy", port="389", use_ssl=False)
+    r.setup_for_execution(build_init_resource_context())
+
+    assert server.call_args.kwargs["use_ssl"] is False
+    assert conn.call_args.kwargs["user"] is None
+    assert conn.call_args.kwargs["password"] is None
+    assert "authentication" not in conn.call_args.kwargs
+
+
+def test_directory_proxy_mode_uses_endpoint_and_no_credentials(monkeypatch):
+    from google.auth.credentials import AnonymousCredentials
+
+    from teamster.libraries.google.directory import resources as mod
+
+    build, default = MagicMock(), MagicMock()
+    monkeypatch.setattr(mod.discovery, "build", build)
+    monkeypatch.setattr(mod, "default", default)
+
+    endpoint = "http://directory.claude-proxies.svc:8080"
+    r = mod.GoogleDirectoryResource(customer_id="C1", api_endpoint=endpoint)
+    r.setup_for_execution(build_init_resource_context())
+
+    default.assert_not_called()
+    assert build.call_count == 1
+    kwargs = build.call_args.kwargs
+    assert kwargs["client_options"] == {"api_endpoint": endpoint}
+    assert isinstance(kwargs["credentials"], AnonymousCredentials)
+
+
+def test_directory_default_unchanged(monkeypatch):
+    from google.auth.compute_engine import Credentials
+
+    from teamster.libraries.google.directory import resources as mod
+
+    default = MagicMock(return_value=(MagicMock(spec=Credentials), "p"))
+    build = MagicMock()
+    monkeypatch.setattr(mod, "default", default)
+    monkeypatch.setattr(mod, "Signer", MagicMock())
+    monkeypatch.setattr(mod.service_account, "Credentials", MagicMock())
+    monkeypatch.setattr(mod.discovery, "build", build)
+
+    r = mod.GoogleDirectoryResource(customer_id="C1")
+    r.setup_for_execution(build_init_resource_context())
+
+    default.assert_called_once()
+    assert build.call_count == 2
+    assert "client_options" not in build.call_args_list[0].kwargs
