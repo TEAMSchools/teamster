@@ -39,13 +39,13 @@ with
             ft.is_proficient_int as is_proficient,
             ft.points_to_proficiency as fast_scale_points_to_proficiency,
 
-            p.prev_pm3_scale,
-            p.prev_pm3_level_int,
-            p.prev_pm3_sublevel_name,
-            p.prev_pm3_sublevel_number,
-            p.scale_for_growth as scale_for_growth_prev_pm3,
-            p.prev_pm3_sublevel_scale_low,
-            p.fldoe_dynamic_percentile_rank,
+            p.prior_year_scale_score as prev_pm3_scale,
+            p.prior_year_performance_level as prev_pm3_level_int,
+            p.prior_year_fast_sublevel_name as prev_pm3_sublevel_name,
+            p.prior_year_fast_sublevel_number as prev_pm3_sublevel_number,
+            p.fast_scale_for_growth as scale_for_growth_prev_pm3,
+            p.prior_year_fast_sublevel_scale_low as prev_pm3_sublevel_scale_low,
+            p.fast_dynamic_percentile_rank as fldoe_dynamic_percentile_rank,
 
             fs.standard as reporting_category,
             fs.performance as category_performance,
@@ -56,26 +56,28 @@ with
             if(co.year_in_network = 1, true, false) as is_new_to_kipp,
 
             -- Level 3 is proficient
-            if(p.prev_pm3_level_int >= 3, true, false) as is_prev_pm3_proficient,
+            if(
+                p.prior_year_performance_level >= 3, true, false
+            ) as is_prev_pm3_proficient,
 
             -- lowest 25 percent of last spring's scores
-            if(p.fldoe_dynamic_percentile_rank < .255, true, false) as is_low_25,
+            if(p.fast_dynamic_percentile_rank < .255, true, false) as is_low_25,
 
             -- sublevels 6, 7 and 8 are Levels 3, 4 and 5
             case
                 when
-                    p.prev_pm3_scale is not null
-                    and ft.sublevel_number > p.prev_pm3_sublevel_number
+                    p.prior_year_scale_score is not null
+                    and ft.sublevel_number > p.prior_year_fast_sublevel_number
                 then true
-                when p.prev_pm3_scale is not null and ft.sublevel_number = 8
+                when p.prior_year_scale_score is not null and ft.sublevel_number = 8
                 then true
                 when
-                    p.prev_pm3_scale is not null
-                    and p.prev_pm3_sublevel_number in (6, 7)
-                    and p.prev_pm3_sublevel_number = ft.sublevel_number
-                    and ft.scale_score > p.prev_pm3_scale
+                    p.prior_year_scale_score is not null
+                    and p.prior_year_fast_sublevel_number in (6, 7)
+                    and p.prior_year_fast_sublevel_number = ft.sublevel_number
+                    and ft.scale_score > p.prior_year_scale_score
                 then true
-                when p.prev_pm3_scale is not null
+                when p.prior_year_scale_score is not null
                 then false
             end as is_fldoe_growth,
 
@@ -111,11 +113,12 @@ with
             -- end-of-course scores also arrive as Math PM3
             and ft.assessment_name = 'FAST'
         left join
-            {{ ref("int_assessments__fast_previous_year") }} as p
+            {{ ref("int_students__subject_years_scaffold") }} as p
             on co.student_number = p.student_number
             and co.academic_year = p.academic_year
-            and co.fast_subject = p.assessment_subject
+            and co.fast_subject = p.prior_year_raw_subject
             and co._dbt_source_project = p._dbt_source_project
+            and p.has_prior_year_fast
         left join
             {{ ref("int_fldoe__fast_standard_performance_unpivot") }} as fs
             on co.fleid = fs.student_id

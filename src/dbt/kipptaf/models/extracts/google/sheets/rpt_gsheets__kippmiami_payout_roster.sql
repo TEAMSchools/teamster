@@ -200,18 +200,20 @@ with
                 avg(
                     case
                         when
-                            py.prev_pm3_scale is not null
-                            and fl.sublevel_number > py.prev_pm3_sublevel_number
-                        then 1
-                        when py.prev_pm3_scale is not null and fl.sublevel_number = 8
+                            py.prior_year_scale_score is not null
+                            and fl.sublevel_number > py.prior_year_fast_sublevel_number
                         then 1
                         when
-                            py.prev_pm3_scale is not null
-                            and py.prev_pm3_sublevel_number in (6, 7)
-                            and py.prev_pm3_sublevel_number = fl.sublevel_number
-                            and fl.scale_score > py.prev_pm3_scale
+                            py.prior_year_scale_score is not null
+                            and fl.sublevel_number = 8
                         then 1
-                        when py.prev_pm3_scale is not null
+                        when
+                            py.prior_year_scale_score is not null
+                            and py.prior_year_fast_sublevel_number in (6, 7)
+                            and py.prior_year_fast_sublevel_number = fl.sublevel_number
+                            and fl.scale_score > py.prior_year_scale_score
+                        then 1
+                        when py.prior_year_scale_score is not null
                         then 0
                     end
                 ),
@@ -219,10 +221,11 @@ with
             ) as criteria,
         from {{ ref("int_fldoe__all_assessments") }} as fl
         left join
-            {{ ref("int_assessments__fast_previous_year") }} as py
-            on fl.student_id = py.student_id
-            and fl.assessment_subject = py.assessment_subject
+            {{ ref("int_students__subject_years_scaffold") }} as py
+            on fl.student_id = py.prior_year_state_student_id
+            and fl.assessment_subject = py.prior_year_raw_subject
             and fl.academic_year = py.academic_year
+            and py.has_prior_year_fast
         where fl.assessment_name = 'FAST' and fl.administration_window = 'PM3'
         group by fl.academic_year, fl.assessment_subject, fl.assessment_grade
 
@@ -239,18 +242,20 @@ with
                 avg(
                     case
                         when
-                            py.prev_pm3_scale is not null
-                            and fl.sublevel_number > py.prev_pm3_sublevel_number
-                        then 1
-                        when py.prev_pm3_scale is not null and fl.sublevel_number = 8
+                            py.prior_year_scale_score is not null
+                            and fl.sublevel_number > py.prior_year_fast_sublevel_number
                         then 1
                         when
-                            py.prev_pm3_scale is not null
-                            and py.prev_pm3_sublevel_number in (6, 7)
-                            and py.prev_pm3_sublevel_number = fl.sublevel_number
-                            and fl.scale_score > py.prev_pm3_scale
+                            py.prior_year_scale_score is not null
+                            and fl.sublevel_number = 8
                         then 1
-                        when py.prev_pm3_scale is not null
+                        when
+                            py.prior_year_scale_score is not null
+                            and py.prior_year_fast_sublevel_number in (6, 7)
+                            and py.prior_year_fast_sublevel_number = fl.sublevel_number
+                            and fl.scale_score > py.prior_year_scale_score
+                        then 1
+                        when py.prior_year_scale_score is not null
                         then 0
                     end
                 ),
@@ -264,10 +269,11 @@ with
             and co.spedlep like 'SPED%'
             and co.rn_year = 1
         left join
-            {{ ref("int_assessments__fast_previous_year") }} as py
-            on fl.student_id = py.student_id
-            and fl.assessment_subject = py.assessment_subject
+            {{ ref("int_students__subject_years_scaffold") }} as py
+            on fl.student_id = py.prior_year_state_student_id
+            and fl.assessment_subject = py.prior_year_raw_subject
             and fl.academic_year = py.academic_year
+            and py.has_prior_year_fast
         where fl.assessment_name = 'FAST' and fl.administration_window = 'PM3'
         group by fl.academic_year, fl.assessment_subject, co.school
 
@@ -284,18 +290,20 @@ with
                 avg(
                     case
                         when
-                            py.prev_pm3_scale is not null
-                            and fl.sublevel_number > py.prev_pm3_sublevel_number
-                        then 1
-                        when py.prev_pm3_scale is not null and fl.sublevel_number = 8
+                            py.prior_year_scale_score is not null
+                            and fl.sublevel_number > py.prior_year_fast_sublevel_number
                         then 1
                         when
-                            py.prev_pm3_scale is not null
-                            and py.prev_pm3_sublevel_number in (6, 7)
-                            and py.prev_pm3_sublevel_number = fl.sublevel_number
-                            and fl.scale_score > py.prev_pm3_scale
+                            py.prior_year_scale_score is not null
+                            and fl.sublevel_number = 8
                         then 1
-                        when py.prev_pm3_scale is not null
+                        when
+                            py.prior_year_scale_score is not null
+                            and py.prior_year_fast_sublevel_number in (6, 7)
+                            and py.prior_year_fast_sublevel_number = fl.sublevel_number
+                            and fl.scale_score > py.prior_year_scale_score
+                        then 1
+                        when py.prior_year_scale_score is not null
                         then 0
                     end
                 ),
@@ -303,10 +311,11 @@ with
             ) as criteria,
         from {{ ref("int_fldoe__all_assessments") }} as fl
         left join
-            {{ ref("int_assessments__fast_previous_year") }} as py
-            on fl.student_id = py.student_id
-            and fl.assessment_subject = py.assessment_subject
+            {{ ref("int_students__subject_years_scaffold") }} as py
+            on fl.student_id = py.prior_year_state_student_id
+            and fl.assessment_subject = py.prior_year_raw_subject
             and fl.academic_year = py.academic_year
+            and py.has_prior_year_fast
         inner join
             {{ ref("int_extracts__student_enrollments") }} as co
             on fl.academic_year = co.academic_year

@@ -89,7 +89,7 @@ models:
         config:
           meta:
             contains_pii: true
-            source_column: int_assessments__fast_previous_year.fldoe_dynamic_percentile_rank
+            source_column: int_students__subject_years_scaffold.fast_dynamic_percentile_rank
       - name: is_graduation_iep_exempt
         data_type: boolean
         description: >-
@@ -108,49 +108,44 @@ models:
 unit_tests:
   - name: test_fct_student_subject_status_annual_by_discipline
     description: >-
-      Gives each student 1 ELA and 1 Math row from the primary stint. A Miami
-      student's state score matches on the Florida Education Identifier and an
-      NJ student's on the state student number. DIBELS reaches only the ELA row
-      and only from the stint's region, a missing state score reads No Test, the
-      Low 25 flag turns on below the 25.5th percentile, the graduation IEP
-      exemption reaches each discipline's row from its own subject (FALSE with
-      no pathway code), the bucket is the year's latest assignment in the
-      subject or Bucket 4 when there is none, and a second stint or a graduate
-      placeholder adds no rows.
+      Each student and subject row reads its own DIBELS, bucket, and graduation
+      pathway. DIBELS reaches only the ELA row and only from the student's
+      region, a missing prior-year state test reads No Test, the Low 25 flag
+      turns on below the 25.5th percentile, the graduation IEP exemption reaches
+      each discipline's row from its own subject (FALSE with no pathway code),
+      and the bucket is the year's latest assignment in the subject or Bucket 4
+      when there is none.
     model: fct_student_subject_status_annual
     overrides:
       vars:
         # the graduation IEP exemption is filled for the current year only
         current_academic_year: 2025
     given:
-      - input: ref("int_students__enrollment_stints")
+      - input: ref("int_students__subject_years_scaffold")
         format: sql
         rows: |
           select
               7 as student_number,
               2025 as academic_year,
               'kippmiami' as _dbt_source_project,
-              1 as rn_year,
-              5 as grade_level,
-              date '2024-08-20' as entrydate,
-              70 as schoolid
+              'ELA' as discipline,
+              'Reading' as bucket_subject,
+              'Level 3' as prior_year_aggregated_proficiency,
+              0.6 as fast_dynamic_percentile_rank
           union all
-          select 7, 2025, 'kippmiami', 2, 5, date '2025-01-06', 71
+          select 7, 2025, 'kippmiami', 'Math', 'Math', cast(null as string), 0.2
           union all
-          select 8, 2025, 'kippnewark', 1, 6, date '2024-09-03', 80
-          union all
-          select 9, 2025, 'kippnewark', 1, 99, cast(null as date), 90
-      - input: ref("int_students__students")
-        format: sql
-        rows: |
           select
-              7 as student_number,
-              'kippmiami' as _dbt_source_project,
-              'S7' as state_test_student_id
+              8, 2025, 'kippnewark', 'ELA', 'Reading', 'Level 4', cast(null as float64)
           union all
-          select 8, 'kippnewark', 'NJ8'
-          union all
-          select 9, 'kippnewark', 'NJ9'
+          select
+              8,
+              2025,
+              'kippnewark',
+              'Math',
+              'Math',
+              cast(null as string),
+              cast(null as float64)
       - input: ref("int_students__graduation_pathways")
         format: sql
         rows: |
@@ -162,29 +157,6 @@ unit_tests:
           union all
           -- student 8 has no Math code, which reads as not exempt
           select 9, 'kippnewark', 'ELA', true
-      - input: ref("int_assessments__state_scores")
-        format: sql
-        rows: |
-          select
-              'S7' as state_student_id,
-              2025 as benchmark_academic_year,
-              'kippmiami' as _dbt_source_project,
-              'Text Study' as illuminate_subject_area,
-              true as is_annual_state_test,
-              'Level 3' as aggregated_proficiency
-          union all
-          select 'NJ8', 2025, 'kippnewark', 'Text Study', true, 'Level 4'
-      - input: ref("int_assessments__fast_previous_year")
-        format: sql
-        rows: |
-          select
-              7 as student_number,
-              2025 as academic_year,
-              'kippmiami' as _dbt_source_project,
-              'Math' as discipline,
-              0.2 as fldoe_dynamic_percentile_rank
-          union all
-          select 7, 2025, 'kippmiami', 'ELA', 0.6
       - input: ref("int_assessments__benchmark_scores")
         format: sql
         rows: |

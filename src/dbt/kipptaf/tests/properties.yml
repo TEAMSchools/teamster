@@ -1528,3 +1528,11 @@ data_tests:
         dagster:
           ref:
             name: stg_google_sheets__finance__ade_rules
+  - name: int_students__enrollment_stints__no_overlap
+    description: >-
+      Fails when 2 of a student's stints in one region and year overlap in
+      dates. Models that pick a stint by date, such as
+      int_assessments__state_expected_tests, rely on at most 1 stint covering
+      any date.
+    config:
+      severity: error

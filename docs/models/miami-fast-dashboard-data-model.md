@@ -28,7 +28,7 @@ The design is in
 int_extracts__student_enrollments_subjects ───┐  roster: who, where, which subjects
 int_students__course_enrollments ─────────────┤  teacher, course, section
 int_fldoe__all_assessments ───────────────────┼─▶ rpt_tableau__miami_fast
-int_assessments__fast_previous_year ──────────┤  last spring's PM3 and gain thresholds
+int_students__subject_years_scaffold ─────────┤  last spring's PM3 and gain thresholds
 int_fldoe__fast_standard_performance_unpivot ─┘  reporting categories
 ```
 
@@ -37,7 +37,7 @@ int_fldoe__fast_standard_performance_unpivot ─┘  reporting categories
 | `int_extracts__student_enrollments_subjects`   | The roster: 1 row per student and subject, with school, grade, ESE, ESOL, bucket and the FTE flags. Drives every row.   |
 | `int_students__course_enrollments`             | The student's ELA or Math teacher, course and section that year (`rn_core_subject_year = 1`).                           |
 | `int_fldoe__all_assessments`                   | The year's FAST scores per window: scale score, level, sublevel, proficiency, points to Level 3.                        |
-| `int_assessments__fast_previous_year`          | Last spring's PM3 score, level and sublevel, the scale needed for a gain, the lowest-25% rank, and the sublevel floor.  |
+| `int_students__subject_years_scaffold`         | Last spring's PM3 score, level and sublevel, the scale needed for a gain, the lowest-25% rank, and the sublevel floor.  |
 | `int_fldoe__fast_standard_performance_unpivot` | 1 row per student, window and reporting category, with below, near or above the standard. A passthrough over kippmiami. |
 
 Sublevels, the Level 3 floor, and the scale needed for a gain all come from the
@@ -130,8 +130,8 @@ or already has a gain. The target depends on last spring's level:
 | Level 3 or 4 (sublevels 6, 7)   | The higher of last spring's score plus 1 and this grade's floor for last spring's level |
 | Level 5 (sublevel 8)            | This grade's Level 5 floor                                                              |
 
-The floors come from `prev_pm3_sublevel_scale_low` in
-`int_assessments__fast_previous_year`: the lowest scale score of last spring's
+The floors come from `prior_year_fast_sublevel_scale_low` in
+`int_students__subject_years_scaffold`: the lowest scale score of last spring's
 sublevel, at the student's current grade.
 
 The old workbook's `fast_scale_points_to_growth` (`points_to_growth` in
