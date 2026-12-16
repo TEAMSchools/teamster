@@ -216,6 +216,14 @@ models:
             source_model: stg_powerschool__students
             source_column: zip
             contains_pii: true
+      - name: address_state
+        data_type: string
+        description:
+          State element of the student's address — Focus's for Miami, the
+          student spine's address of record elsewhere.
+        config:
+          meta:
+            contains_pii: true
       - name: home_phone
         data_type: string
         description: Home phone number for the student. Indexed.
@@ -925,6 +933,26 @@ models:
       - name: self_contained_status
         data_type: string
         description: Conditional on is_self_contained.
+      - name: homeless_code
+        data_type: string
+        description:
+          Raw homelessness code for the enrollment year (N, Y1 or Y2). For the
+          current year, the student-level value; for closed years, the NJ
+          re-enrollment extension's value for the stint. homeless_status decodes
+          it.
+        config:
+          meta:
+            contains_pii: true
+      - name: homeless_primary_nighttime_residence_code
+        data_type: int64
+        description:
+          Raw primary nighttime residence code for a homeless student (1 to 4),
+          current year from the student-level tables, closed years from the NJ
+          re-enrollment extension. homeless_primary_nighttime_residence decodes
+          it.
+        config:
+          meta:
+            contains_pii: true
       - name: homeless_status
         data_type: string
         description:

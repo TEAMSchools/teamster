@@ -61,6 +61,7 @@ with
             cast(null as int64) as homeless_primary_nighttime_residence_code,
             cast(null as string) as gifted_and_talented,
             cast(null as bool) as is_504,
+            cast(null as string) as `state`,
         from union_relations
 
         union all
@@ -84,6 +85,7 @@ with
             stu.homeless_primary_nighttime_residence_code,
             stu.gifted_and_talented,
             stu.is_504,
+            enr.state,
         from {{ ref("int_focus__student_enrollment_roster") }} as enr
         left join
             focus_students as stu
@@ -121,6 +123,9 @@ with
 
             ss.florida_education_identifier as fleid,
             ss.google_email as student_email_google,
+
+            -- the address state: Focus's for Miami, the student spine's elsewhere
+            if(es.region = 'Miami', sa.state, ss.state) as address_state,
         from {{ ref("int_students__enrollment_stints") }} as es
         left join
             stint_attributes as sa
@@ -629,6 +634,8 @@ select
     e.entry_grade_level,
     e.school_name,
     e.is_homeless,
+    e.homeless_code,
+    e.homeless_primary_nighttime_residence_code,
     e.advisory_name,
     e.advisor_lastfirst,
     e.is_out_of_district,
@@ -644,6 +651,7 @@ select
     e.street,
     e.city,
     e.zip,
+    e.address_state,
     e.home_phone,
     e.next_school,
     e.sched_nextyeargrade,
