@@ -20,7 +20,7 @@ comparisons:
     rebuild_check:
       fingerprint: 8bc05b9970c586c75a829c747d29cb016f7256a84dfc667e59d6c0a5f22dc142
       cells: 90
-      matched_at: "2026-12-15T19:58:49.193615+00:00"
+      matched_at: "2026-12-16T00:10:34.010239+00:00"
       workbook_updated_at: "2026-12-15T10:09:57+00:00"
       sheet_query_fingerprint: 0ce4d493799bf54429018dfd4793050a9943937f01fd1ac2b36baaf4566d0f8e
       source_fingerprint: e5c0b80e7d9a55e6ed9dbb5fe3376b00f28ac5535032fc65a077421f468e7e29
@@ -36,7 +36,6 @@ comparisons:
         - MTSS Enrollment
         - Measure Standard
         - Model Type
-        - NJ Student Tier
         - PM Student
         - SIPPS
         - School Level
@@ -45,14 +44,13 @@ comparisons:
         - Model Type
       filter_notes: {}
       missing_columns:
-        Has IEP: iep_status
-        Enroll Status: enroll_status
-        Measure Standard: measure_standard
         Model Type: model_type
-        NJ Student Tier: nj_student_tier
-        School Level: school_level
-        GT: gifted_and_talented
         MTSS Enrollment: mtss_enrollment
+        Enroll Status: enroll_status
+        Has IEP: iep_status
+        Measure Standard: measure_standard
+        GT: gifted_and_talented
+        School Level: school_level
     workbook: 72b16a4a-b3a9-47e5-bdff-ae641d9ee9e6
     sheet: Region Overview BM - Composite Performance Growth by School
     sheet_field: "% of Total Distinct count of Schedule Student Number"
