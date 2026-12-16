@@ -1,0 +1,150 @@
+# PgBouncer holds the Illuminate login. Clients are trusted on the network
+# because the NetworkPolicy lets only the runner pod connect. The 1Password
+# field `userlist.txt` holds one line, `"<user>" "<password>"`. Clients connect
+# as that user with an empty password. The admin console stays off: no
+# admin_users or stats_users, and no Unix socket.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: illuminate-pg
+  namespace: claude-proxies
+data:
+  pgbouncer.ini: |
+    [databases]
+    REPLACE_ME_ILLUMINATE_DBNAME = host=REPLACE_ME_ILLUMINATE_HOST port=REPLACE_ME_ILLUMINATE_PORT dbname=REPLACE_ME_ILLUMINATE_DBNAME
+
+    [pgbouncer]
+    listen_addr = 0.0.0.0
+    listen_port = 6432
+    unix_socket_dir =
+    auth_type = trust
+    auth_file = /etc/pgbouncer/userlist.txt
+    pool_mode = session
+    server_tls_sslmode = require
+    ignore_startup_parameters = extra_float_digits
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: illuminate-pg
+  namespace: claude-proxies
+  labels:
+    app.kubernetes.io/name: illuminate-pg
+    app.kubernetes.io/part-of: claude-proxies
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: illuminate-pg
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: illuminate-pg
+        app.kubernetes.io/part-of: claude-proxies
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pgbouncer
+          # edoburu/pgbouncer v1.26.1-p1 (multi-arch index digest)
+          image: edoburu/pgbouncer@sha256:9a5a4be613e56b8f6aebe3af91bab83b730108832fa902b82e4c3ff534842680
+          # skip the image entrypoint, which can rewrite the config
+          command: [/usr/bin/pgbouncer, /etc/pgbouncer/pgbouncer.ini]
+          ports:
+            - containerPort: 6432
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pgbouncer
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            tcpSocket:
+              port: 6432
+      volumes:
+        - name: config
+          projected:
+            defaultMode: 288 # octal 0440
+            sources:
+              - configMap:
+                  name: illuminate-pg
+              - secret:
+                  name: op-claude-illuminate-pg
+                  items:
+                    - key: userlist.txt
+                      path: userlist.txt
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: illuminate-pg
+  namespace: claude-proxies
+spec:
+  selector:
+    app.kubernetes.io/name: illuminate-pg
+  ports:
+    # the runner's Illuminate settings have no port field, so serve the default
+    - port: 5432
+      targetPort: 6432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: illuminate-pg
+  namespace: claude-proxies
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: illuminate-pg
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: claude-runner
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: claude-runner
+      ports:
+        - port: 6432
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# If the Illuminate host is a bare IP, replace this with an ipBlock rule in the
+# NetworkPolicy above.
+apiVersion: networking.gke.io/v1alpha1
+kind: FQDNNetworkPolicy
+metadata:
+  name: illuminate-pg-egress
+  namespace: claude-proxies
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: illuminate-pg
+  egress:
+    - matches:
+        - name: REPLACE_ME_ILLUMINATE_HOST
+      ports:
+        - protocol: TCP
+          port: REPLACE_ME_ILLUMINATE_PORT

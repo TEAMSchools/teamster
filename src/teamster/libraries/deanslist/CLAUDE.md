@@ -29,14 +29,17 @@ YAMLs misses it. A district using it must also wire `io_manager_gcs_file` in
 
 ## Resource: `DeansListResource`
 
-Configured with a single `api_key_dir` — a directory (the per-city
+Prod sets `api_key_dir` — a directory (the per-city
 `op-deanslist-api-<district>` K8s secret mounted at `/etc/deanslist`) holding
 one file per school (filename = `school_id`, contents = API key) plus a
 `subdomain` file. `load_deanslist_config()` reads the subdomain and builds the
 `{school_id: key}` map from numeric-named files. Provides `get()` and `list()`.
+When `base_url` is set (the runner's credential proxy), the resource reads no
+key directory and sends the school as `X-School-Id` with no `apikey` parameter.
 
-The key travels as an `apikey` query parameter, so it appears in every rendered
-URL and in the message of any `requests` exception. In `_request`:
+With `api_key_dir`, the key travels as an `apikey` query parameter, so it
+appears in every rendered URL and in the message of any `requests` exception. In
+`_request`:
 
 - Add the key to a copy of `params`, never to the caller's dict. Asset factories
   reuse one dict across partitions, so a key left in it gets logged on the next

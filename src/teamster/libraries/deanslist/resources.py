@@ -59,7 +59,10 @@ def load_deanslist_config(
 
 
 class DeansListResource(ConfigurableResource):
-    api_key_dir: str
+    # base_url points at a credential proxy (runner): no key directory is read
+    # and the school travels as an X-School-Id header instead of an apikey
+    api_key_dir: str | None = None
+    base_url: str | None = None
     request_timeout: float = 60.0
 
     _session: Session = PrivateAttr(default_factory=Session)
@@ -69,6 +72,14 @@ class DeansListResource(ConfigurableResource):
 
     def setup_for_execution(self, context: InitResourceContext) -> None:
         self._log = check.not_none(value=context.log)
+
+        if self.base_url is not None:
+            self._api_key_map = {}
+            self._base_url = self.base_url
+            return
+
+        if self.api_key_dir is None:
+            raise ValueError("DeansListResource needs either base_url or api_key_dir")
 
         subdomain, self._api_key_map = load_deanslist_config(
             pathlib.Path(self.api_key_dir)
@@ -100,19 +111,27 @@ class DeansListResource(ConfigurableResource):
             )
         )
 
-        api_key = self._api_key_map.get(school_id)
+        if self.base_url is not None:
+            request_params = dict(params)
+            kwargs["headers"] = {
+                **kwargs.get("headers", {}),
+                "X-School-Id": str(school_id),
+            }
+        else:
+            api_key = self._api_key_map.get(school_id)
 
-        if api_key is None:
-            raise KeyError(
-                f"No DeansList API key for school_id {school_id} in "
-                f"{self.api_key_dir}: add a field labeled '{school_id}' to the "
-                "district's DeansList 1Password item, then re-sync the secret."
-            )
+            if api_key is None:
+                raise KeyError(
+                    f"No DeansList API key for school_id {school_id} in "
+                    f"{self.api_key_dir}: add a field labeled '{school_id}' to "
+                    "the district's DeansList 1Password item, then re-sync the "
+                    "secret."
+                )
 
-        # send the credential from a copy: `params` belongs to the caller and is
-        # shared across an asset's partitions, so a key left behind in it lands
-        # in the log line above on the next call
-        request_params = {**params, "apikey": api_key}
+            # send the credential from a copy: `params` belongs to the caller
+            # and is shared across an asset's partitions, so a key left behind
+            # in it lands in the log line above on the next call
+            request_params = {**params, "apikey": api_key}
 
         # a transport failure never reaches `raise_for_status` below, and its
         # message renders the URL too -- urllib3's MaxRetryError embeds
