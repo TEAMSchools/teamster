@@ -110,9 +110,8 @@ models:
       - name: enroll_status
         data_type: int64
         description:
-          Enrollment status of the stint that matched the round window -- 0, 2
-          or 3; other statuses are excluded. The latest-exiting stint wins when
-          two match.
+          The student's enrollment status, from int_students__students -- 0, 2
+          or 3; other statuses are excluded.
         config:
           meta:
             source_system: PowerSchool
