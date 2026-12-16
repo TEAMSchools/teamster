@@ -36,6 +36,20 @@ cubes:
         sql: "{terms.term_key} = {CUBE}.term_key"
         relationship: many_to_one
 
+      # One join to fct_student_subject_status_annual, matched on the
+      # assessment's bucket_subject, so each score reaches at most 1 row. A
+      # join per discipline would expand the fact twice in every query that
+      # reads it.
+      - name: student_subjects_annual
+        sql: >
+          {student_subjects_annual.student_key} =
+          {student_school_enrollments.student_key} AND
+          {student_subjects_annual.academic_year} =
+          {student_school_enrollments.academic_year} AND
+          {student_subjects_annual.bucket_subject} =
+          {student_assessments.bucket_subject}
+        relationship: many_to_one
+
       # The expected test this score sits: the bridge is 1 row per section
       # enrollment, administration and response_type_code, so each score
       # reaches at most 1. A score reaches the expectation set at its own
@@ -356,10 +370,9 @@ cubes:
         meta:
           contains_pii: true
 
-      # Reads the ELA and math role cubes of fct_student_subject_status_annual,
-      # picked by the assessment's bucket_subject, as is_low_25 does. The pick
-      # stays here, not on the fact: the marts' strict-chain rule keeps another
-      # model's attributes off fact rows.
+      # Reads fct_student_subject_status_annual through the
+      # student_subjects_annual join, which matches the assessment's
+      # bucket_subject, so a score with no bucket subject reads null.
       - name: bucket
         description: >-
           The student's bucket for the subject of this assessment, in the school
@@ -370,10 +383,7 @@ cubes:
           course subject crosswalk row). Bucket 4 when the student has no bucket
           for that subject that year; null before 2025-26 and on grade 99 rows.
         sql: >-
-          CASE {student_assessments.bucket_subject}
-            WHEN 'Reading' THEN {student_subjects_annual_ela.bucket}
-            WHEN 'Math' THEN {student_subjects_annual_math.bucket}
-          END
+          {student_subjects_annual.bucket}
         type: string
         public: true
         meta:
@@ -475,11 +485,7 @@ cubes:
           assessments. Miami only; FALSE in NJ regions. Null where the
           assessment's subject is neither reading nor math.
         sql: >-
-          CASE {student_assessments.bucket_subject}
-            WHEN 'Reading' THEN
-          {student_subjects_annual_ela.is_prior_year_low_25}
-            WHEN 'Math' THEN {student_subjects_annual_math.is_prior_year_low_25}
-          END
+          {student_subjects_annual.is_prior_year_low_25}
         type: boolean
         public: true
         meta:
@@ -495,12 +501,7 @@ cubes:
           assessments, math on math assessments — or No Test when there is none.
           Null where the assessment's subject is neither reading nor math.
         sql: |-
-          CASE {student_assessments.bucket_subject}
-            WHEN 'Reading'
-              THEN {student_subjects_annual_ela.prior_year_state_test_proficiency}
-            WHEN 'Math'
-              THEN {student_subjects_annual_math.prior_year_state_test_proficiency}
-          END
+          {student_subjects_annual.prior_year_state_test_proficiency}
         type: string
         public: true
         meta:
@@ -521,7 +522,7 @@ cubes:
           CASE {student_assessments.bucket_subject}
             WHEN 'Reading'
               THEN COALESCE(
-                {student_subjects_annual_ela.latest_dibels_composite_level},
+                {student_subjects_annual.latest_dibels_composite_level},
                 'No Composite Score Available'
               )
             WHEN 'Math' THEN 'No Composite Score Available'
