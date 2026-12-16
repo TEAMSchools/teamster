@@ -77,6 +77,15 @@ spec:
         has(variables.spec.securityContext.runAsNonRoot) &&
         variables.spec.securityContext.runAsNonRoot))
       message: every container must run as non-root
+    # the pod must set RuntimeDefault; a container may only restate it
+    - expression: >-
+        has(variables.spec.securityContext) &&
+        has(variables.spec.securityContext.seccompProfile) &&
+        variables.spec.securityContext.seccompProfile.type == 'RuntimeDefault'
+        && variables.containers.all(c, !has(c.securityContext) ||
+        !has(c.securityContext.seccompProfile) ||
+        c.securityContext.seccompProfile.type == 'RuntimeDefault')
+      message: the pod and every container must use seccomp RuntimeDefault
     # Kubernetes allows one source per volume, so has(v.secret) excludes hostPath
     - expression: >-
         !has(variables.spec.volumes) || variables.spec.volumes.all(v,

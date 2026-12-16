@@ -55,7 +55,9 @@ POLICY_CHECKS = {
     "runAsNonRoot": "runAsNonRoot",
     "volumes": "has(v.secret)",
     "ephemeral": "ephemeralContainers",
+    "seccomp": "seccompProfile",
 }
+SECCOMP_MESSAGE = "the pod and every container must use seccomp RuntimeDefault"
 
 
 @pytest.fixture(scope="module")
@@ -520,5 +522,20 @@ def test_policy_expressions_evaluate(all_docs):
     ]
     for job in bad:
         assert _evaluate(all_docs, job), job["spec"]["template"]["spec"]
+    pod_sc = {"runAsNonRoot": True, "runAsUser": 1000, "runAsGroup": 1000}
+    unconfined = {"type": "Unconfined"}
+    seccomp_bad = [
+        _tpl(securityContext={**pod_sc, "seccompProfile": unconfined}),
+        _tpl(securityContext=pod_sc),
+        _with_container(
+            securityContext={
+                "allowPrivilegeEscalation": False,
+                "capabilities": {"drop": ["ALL"]},
+                "seccompProfile": unconfined,
+            }
+        ),
+    ]
+    for job in seccomp_bad:
+        assert _evaluate(all_docs, job) == [SECCOMP_MESSAGE]
     # absent optional fields that the template leaves out are allowed
     assert _evaluate(all_docs, _tpl(hostNetwork=False)) == []
