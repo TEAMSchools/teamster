@@ -7,7 +7,7 @@ with
             entrydate,
 
             coalesce(last_enrolled_date, cast('9999-12-31' as date)) as enrollment_end,
-        from {{ ref("int_students__student_enrollments") }}
+        from {{ ref("int_students__enrollment_stints") }}
         -- graduate placeholder rows have no entry date
         where entrydate is not null
     ),

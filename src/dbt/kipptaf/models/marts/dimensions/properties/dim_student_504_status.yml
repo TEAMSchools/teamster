@@ -117,7 +117,7 @@ unit_tests:
           union all select 2003, 'kippnewark', date '2026-10-01', date '2027-10-01', true
           union all select 2004, 'kippnewark', date '2025-01-10', date '2027-01-09', true
           union all select 2004, 'kippnewark', date '2025-06-01', date '2026-06-01', false
-      - input: ref('int_students__student_enrollments')
+      - input: ref('int_students__enrollment_stints')
         format: sql
         rows: |
           select

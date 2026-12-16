@@ -225,7 +225,7 @@ an extract holds, move that logic into the domain `int_` both read.
 - Why: an extract changes when a dashboard changes; a mart that depends on it
   changes with every dashboard edit, and its meaning follows the dashboard's.
 - Good: `int_extracts__student_enrollments` and a mart both read
-  `int_students__student_enrollments`.
+  `int_students__enrollment_stints`.
 - Bad: a domain `int_` reads `int_extracts__student_enrollments` and a mart
   reads that `int_`.
 - Enforced by: `dbt-layer-check`, with a baseline.

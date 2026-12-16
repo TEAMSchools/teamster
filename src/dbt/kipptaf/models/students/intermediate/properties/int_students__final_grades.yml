@@ -16,7 +16,7 @@ models:
       Keyed on `student_number` rather than PowerSchool's `studentid`.
       `base_powerschool__final_grades` carries `studentid` but no
       `student_number`, and the Focus branch has no PowerSchool `studentid` at
-      all — `int_students__student_enrollments` leaves `studentid` and `yearid`
+      all — `int_students__enrollment_stints` leaves `studentid` and `yearid`
       null on all 10,075 Miami rows. `student_number` is the only student key
       both branches share, so `fct_grades_term` joins enrollment on it. The swap
       is row-identical for all 3 NJ regions, measured against prod: `(studentid,

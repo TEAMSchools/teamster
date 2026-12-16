@@ -35,7 +35,7 @@ with
         from {{ ref("int_students__course_enrollments") }} as sec
         -- only sections from the student's latest school stint of the year
         inner join
-            {{ ref("int_students__student_enrollments") }} as enr
+            {{ ref("int_extracts__student_enrollments") }} as enr
             on sec._dbt_source_project = enr._dbt_source_project
             and sec.students_student_number = enr.student_number
             and sec.cc_academic_year = enr.academic_year

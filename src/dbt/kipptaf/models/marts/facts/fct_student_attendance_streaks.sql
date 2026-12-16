@@ -22,7 +22,7 @@ select
     st.streak_length_calendar,
 from {{ ref("int_students__attendance_streak") }} as st
 inner join
-    {{ ref("int_students__student_enrollments") }} as enr
+    {{ ref("int_students__enrollment_stints") }} as enr
     on st.student_number = enr.student_number
     and st.academic_year = enr.academic_year
     and st.streak_start_date >= enr.entrydate

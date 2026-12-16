@@ -10,12 +10,12 @@ with
             e.region,
             e.school_name,
             e.student_number,
-            e.lastfirst,
+            e.student_name,
             e.grade_level,
             e.year_in_school,
         from {{ ref("int_powerschool__gpa_cumulative") }} as g
         inner join
-            {{ ref("int_students__student_enrollments") }} as e
+            {{ ref("int_extracts__student_enrollments") }} as e
             on g.studentid = e.studentid
             and g.schoolid = e.schoolid
             and g._dbt_source_project = e._dbt_source_project
@@ -30,7 +30,7 @@ select
     region,
     school_name,
     student_number,
-    lastfirst as student_name,
+    student_name,
     cumulative_y1_gpa,
     cumulative_y1_gpa_unweighted,
     grade_level,
@@ -46,7 +46,7 @@ select
     region,
     school_name,
     student_number,
-    lastfirst as student_name,
+    student_name,
     cumulative_y1_gpa,
     cumulative_y1_gpa_unweighted,
     grade_level,

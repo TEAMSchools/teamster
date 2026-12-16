@@ -72,23 +72,29 @@ with
             se.academic_year,
             se.region,
             se.student_number,
-            se.enroll_status,
             se.grade_level,
             se.entrydate,
             se.last_enrolled_date,
+
+            ss.enroll_status,
 
             coalesce(b.boy_probe_eligible, 'No Test') as boy_probe_eligible,
             coalesce(b.moy_probe_eligible, 'No Test') as moy_probe_eligible,
             coalesce(b.boy_composite, 'No Test') as dibels_boy_composite,
             coalesce(b.moy_composite, 'No Test') as dibels_moy_composite,
-        from {{ ref("int_students__student_enrollments") }} as se
+        from {{ ref("int_students__enrollment_stints") }} as se
+        inner join
+            {{ ref("int_students__students") }} as ss
+            on se.student_number = ss.student_number
+            and se._dbt_source_project = ss._dbt_source_project
+            and ss.enroll_status in (0, 2, 3)
         left join
             {{ ref("int_assessments__dibels_benchmark_student_summary") }} as b
             on se.student_number = b.student_number
             and se.academic_year = b.academic_year
             and b.measure_standard = 'Composite'
             and b.rn_measure_year = 1
-        where se.enroll_status in (0, 2, 3) and se.grade_level <= 8
+        where se.grade_level <= 8
     ),
 
     -- the seven (season, method) combinations a student could owe testing for

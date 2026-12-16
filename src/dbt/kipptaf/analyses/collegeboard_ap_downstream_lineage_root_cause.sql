@@ -22,7 +22,7 @@ select
     se.student_number,
 from {{ ref("int_students__course_enrollments") }} as ce
 inner join
-    {{ ref("int_students__student_enrollments") }} as se
+    {{ ref("int_extracts__student_enrollments") }} as se
     on ce.cc_studentid = se.studentid
     and ce.cc_academic_year = se.academic_year
     and ce._dbt_source_project = se._dbt_source_project

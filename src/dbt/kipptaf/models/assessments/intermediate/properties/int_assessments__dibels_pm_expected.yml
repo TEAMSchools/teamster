@@ -592,7 +592,7 @@ unit_tests:
         input: ref("int_students__course_enrollments")
         rows:
           - cc_academic_year: 1999
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &enrollment
             academic_year: 2026
@@ -604,11 +604,18 @@ unit_tests:
             schoolid: 1
             school_abbreviation: School A
             grade_level: 3
-            enroll_status: 0
             is_self_contained: false
             is_out_of_district: false
           - { <<: *enrollment, student_number: 1002 }
           - { <<: *enrollment, student_number: 1003 }
+      - input: ref("int_students__students")
+        rows:
+          - &student
+            student_number: 1001
+            _dbt_source_project: kippnewark
+            enroll_status: 0
+          - { <<: *student, student_number: 1002 }
+          - { <<: *student, student_number: 1003 }
       - input: ref("int_assessments__dibels_benchmark_student_summary")
         rows:
           - &summary
@@ -765,9 +772,12 @@ unit_tests:
       - *given_expected_assessments
       - *given_pm_expectations
       - *given_course_enrollments
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - *enrollment
+      - input: ref("int_students__students")
+        rows:
+          - *student
       - input: ref("int_assessments__dibels_benchmark_student_summary")
         rows:
           - *summary
@@ -819,9 +829,12 @@ unit_tests:
       - *given_expected_assessments
       - *given_pm_expectations
       - *given_course_enrollments
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - { <<: *enrollment, student_number: 1003 }
+      - input: ref("int_students__students")
+        rows:
+          - { <<: *student, student_number: 1003 }
       - input: ref("int_assessments__dibels_benchmark_student_summary")
         rows:
           - { <<: *summary, student_number: 1003 }
@@ -959,9 +972,12 @@ unit_tests:
                   ]
               ) as m
       - *given_course_enrollments
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - { <<: *enrollment, student_number: 1003 }
+      - input: ref("int_students__students")
+        rows:
+          - { <<: *student, student_number: 1003 }
       - input: ref("int_assessments__dibels_benchmark_student_summary")
         rows:
           - { <<: *summary, academic_year: 1999 }

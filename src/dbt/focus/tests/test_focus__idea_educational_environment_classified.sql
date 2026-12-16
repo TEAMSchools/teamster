@@ -1,5 +1,5 @@
 -- Guards the custom_863 decode that drives is_out_of_district and its three
--- companion columns in int_students__student_enrollments (#5041). Every option
+-- companion columns in int_students__enrollment_stints (#5041). Every option
 -- must be one the derivation classifies: C, D, F, H and P are out-of-district
 -- placements, Z and N/A are no placement. Anything else is one of Florida's
 -- age 3-5 options, excluded because Miami enrolls no pre-K -- if one appears,

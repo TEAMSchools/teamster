@@ -340,7 +340,7 @@ are excluded because the detector already reports them.
 
 `test_incorrect_student_number_pearson` is the detector. It returns rows from
 2017 on whose `student_number` is null or does not match a
-`int_students__student_enrollments` row for that year and district
+`int_extracts__student_enrollments` row for that year and district
 (`rn_year = 1`). It reads `int_assessments__state_nj_scores`, so it covers
 Cambium too. It sets no severity and inherits kipptaf's `warn`, so it never
 blocks a build. Its failure rows carry `student_test_uuid`, both ids and the
@@ -654,7 +654,7 @@ select
     count(*) as flagged_rows,
 from kipptaf_assessments.int_assessments__state_nj_scores as a
 left join
-    kipptaf_students.int_students__student_enrollments as e
+    kipptaf_students.int_extracts__student_enrollments as e
     on a.student_number = e.student_number
     and a.academic_year = e.academic_year
     and a._dbt_source_project = e._dbt_source_project

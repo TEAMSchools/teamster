@@ -265,7 +265,7 @@ unit_tests:
       old stint's last enrolled day, so the old stint wins.
     model: int_assessments__benchmark_expected_tests
     given:
-      - input: ref("int_students__student_enrollments")
+      - input: ref("int_students__enrollment_stints")
         rows:
           - &stint_old
             academic_year: 2025
@@ -273,7 +273,7 @@ unit_tests:
             grade_level: 3
             is_self_contained: false
             is_out_of_district: false
-            enroll_status: 0
+            _dbt_source_project: kippnewark
             student_number: 1001
             schoolid: 100
             entrydate: 2025-07-01
@@ -296,6 +296,15 @@ unit_tests:
               last_enrolled_date: 2025-09-12,
             }
           - { <<: *stint_new, student_number: 1004, entrydate: 2025-09-15 }
+      - input: ref("int_students__students")
+        rows:
+          - &student
+            student_number: 1001
+            _dbt_source_project: kippnewark
+            enroll_status: 0
+          - { <<: *student, student_number: 1002 }
+          - { <<: *student, student_number: 1003 }
+          - { <<: *student, student_number: 1004 }
       - input: ref("int_google_sheets__dibels_expected_assessments")
         rows:
           - academic_year: 2025
