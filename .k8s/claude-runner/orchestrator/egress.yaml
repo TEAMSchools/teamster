@@ -1,0 +1,50 @@
+# Orchestrator egress: kube-dns, the cluster API server, and api.anthropic.com.
+# No ingress rule: nothing reaches the orchestrator. Policies are additive: add
+# nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: claude-orchestrator
+  namespace: claude-orchestrator
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: claude-orchestrator
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # the control plane's private endpoint, for the hook's kubectl calls
+    # (unverified on Dataplane V2, as in the directory-proxy policy)
+    - to:
+        - ipBlock:
+            cidr: REPLACE_ME_CONTROL_PLANE_IP/32
+      ports:
+        - protocol: TCP
+          port: 443
+---
+apiVersion: networking.gke.io/v1alpha1
+kind: FQDNNetworkPolicy
+metadata:
+  name: claude-orchestrator-egress
+  namespace: claude-orchestrator
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: claude-orchestrator
+  egress:
+    - matches:
+        - name: api.anthropic.com
+      ports:
+        - protocol: TCP
+          port: 443

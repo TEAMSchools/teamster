@@ -303,6 +303,7 @@ def test_pod_lockdown(all_docs):
     assert p["automountServiceAccountToken"] is False
     assert p["serviceAccountName"] == "claude-runner"
     assert p["runtimeClassName"] == "gvisor"
+    assert p["nodeSelector"] == {"kubernetes.io/arch": "amd64"}
     assert p["terminationGracePeriodSeconds"] >= 110
     assert p["securityContext"]["runAsNonRoot"] is True
     assert p["securityContext"]["runAsUser"] == 1000

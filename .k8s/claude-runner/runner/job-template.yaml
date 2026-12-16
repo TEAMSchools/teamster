@@ -22,6 +22,9 @@ spec:
       serviceAccountName: claude-runner
       automountServiceAccountToken: false
       runtimeClassName: gvisor
+      # the Claude binary is linux-amd64 only
+      nodeSelector:
+        kubernetes.io/arch: amd64
       restartPolicy: Never
       terminationGracePeriodSeconds: 120
       securityContext:
