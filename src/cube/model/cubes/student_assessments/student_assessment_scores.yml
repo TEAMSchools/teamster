@@ -1111,7 +1111,9 @@ cubes:
           contains_pii: false
           ai_context: >-
             Use this for "how many students were proficient"; use
-            count_proficient for proficient scores.
+            count_proficient for proficient scores. Group or filter by subject
+            (category) and administration_period, as for
+            pct_students_proficient.
 
       - name: _count_students_scored
         description: >-
@@ -1128,13 +1130,16 @@ cubes:
 
       - name: pct_students_proficient
         description: >-
-          Proficiency rate counted in students: students with at least 1
-          proficient score / students with at least 1 score carrying a verdict.
-          pct_proficient counts scores instead. The 2 differ when a student has
-          more than 1 score in a slice, such as a grade 8 student who sat both
-          the grade 8 math test and Algebra I, or a student who retook a
-          diagnostic: pct_proficient counts each score, while this rate counts
-          the student once, as proficient if any of those scores is.
+          Grain: meaningful only within 1 subject and 1 administration period;
+          across subjects or periods a student counts as proficient if any score
+          in the slice is, a silent-failure trap. Proficiency rate counted in
+          students: students with at least 1 proficient score / students with at
+          least 1 score carrying a verdict. pct_proficient counts scores
+          instead. The 2 differ when a student has more than 1 score in a slice,
+          such as a grade 8 student who sat both the grade 8 math test and
+          Algebra I, or a student who retook a diagnostic: pct_proficient counts
+          each score, while this rate counts the student once, as proficient if
+          any of those scores is.
         sql:
           "1.0 * {count_students_proficient} / NULLIF({_count_students_scored},
           0)"
@@ -1145,8 +1150,11 @@ cubes:
           contains_pii: false
           ai_context: >-
             Use it for a share of students; use pct_proficient for a share of
-            scores. Filter response_type to overall: with it open, a student
-            counts as proficient when any standard or group score is.
+            scores. Group or filter by subject (category for state tests,
+            academic_subject otherwise) and administration_period, and filter
+            response_type to overall: with it open, a student counts as
+            proficient when any standard or group score is. Pooling a subject's
+            tests across grades is intended (STAT's % Proficient does it).
 
       # Below and Far Below shares are percents of students, counted on the
       # same key as count_students. The denominator filters on mastery_level and
