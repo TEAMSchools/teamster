@@ -1,3 +1,5 @@
+{% set max_depth = 20 %}
+
 with
     -- Current-slice reporting edges. The period-intersection edge derivation
     -- lives once in dim_staff_reporting_periods (all history, already filtered to
@@ -43,15 +45,16 @@ with
         from edges
     ),
 
-    -- Walk up to 20 levels by joining the edge array to itself once per level,
-    -- instead of WITH RECURSIVE, which re-reads the edges on every pass. Each
-    -- e<n> is the edge n levels above e0's reportee. Depth 0 self-pairs come
-    -- from both ends of every edge.
+    -- Walk up to max_depth levels by joining the edge array to itself once per
+    -- level, instead of WITH RECURSIVE, which re-reads the edges on every pass.
+    -- Each e<n> is the edge n levels above e0's reportee. Depth 0 self-pairs
+    -- come from both ends of every edge. The walk relies on edges holding 1
+    -- manager per reportee; without that, each level multiplies the rows.
     walks as (
         select w.manager_staff_key, w.reportee_staff_key, w.depth,
         from edges_array as ea
         cross join unnest(ea.edges) as e0
-        {% for i in range(1, 20) -%}
+        {% for i in range(1, max_depth) -%}
             left join
                 unnest(ea.edges) as e{{ i }}
                 on e{{ i - 1 }}.manager_staff_key = e{{ i }}.reportee_staff_key
@@ -66,7 +69,7 @@ with
                     ),
                     struct(e0.manager_staff_key, e0.manager_staff_key, 0),
                     struct(e0.manager_staff_key, e0.reportee_staff_key, 1)
-                    {%- for i in range(1, 20) %}
+                    {%- for i in range(1, max_depth) %}
                         ,
                         struct(
                             e{{ i }}.manager_staff_key,
