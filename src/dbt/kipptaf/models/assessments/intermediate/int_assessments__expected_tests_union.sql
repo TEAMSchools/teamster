@@ -23,6 +23,7 @@ with
         select
             goal_scope,
             academic_year,
+            region,
             school_id,
             grade_level,
             state_assessment_code,
@@ -35,6 +36,7 @@ with
                 assessment_goal_key(
                     "goal_scope",
                     "academic_year",
+                    "region",
                     "school_id",
                     "state_assessment_code",
                     "grade_level",
@@ -328,12 +330,12 @@ inner join
     and p.expected_round_label = rs.administration_period
     and p._dbt_source_project = rs._dbt_source_project
     and rs.source_type = 'dibels_pm'
--- PM goals are set per school, grade, round and measure
+-- PM goals are set per region, grade, round and measure
 left join
     goals as g
-    on p.academic_year = g.academic_year
+    on p.region = g.region
+    and p.academic_year = g.academic_year
     and p.expected_round_label = g.administration_period
     and p.response_type_code = g.response_type_code
-    and rs.powerschool_school_id = g.school_id
     and rs.grade_level = g.grade_level
     and g.goal_scope = 'dibels_pm'

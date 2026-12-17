@@ -508,16 +508,16 @@ unit_tests:
         - expectation_family: internal
           student_number: 101
           # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
-          assessment_goal_key: ef26ee96d41651dd0cbdc139488724f9
+          assessment_goal_key: 740b9aecafdfbffe1188a58e45539f78
         - expectation_family: internal
           student_number: 102
           assessment_goal_key: null
         - expectation_family: state
           student_number: 103
-          assessment_goal_key: 514e1a7d29e1944559756ce05efea25e
+          assessment_goal_key: 10c48a2c6b5964248638e5eab65b0a29
         - expectation_family: dibels
           student_number: 104
-          assessment_goal_key: 0e2eac62b2c470c68e7daea6a85a8f86
+          assessment_goal_key: b7e0f4cf710cccc86fadeb608d9fb19b
 
   - name: test_dibels_pm_measure_and_round_rows
     description: >-
@@ -555,7 +555,8 @@ unit_tests:
           - &pm_goal
             goal_scope: dibels_pm
             academic_year: 2026
-            school_id: 303
+            region: Newark
+            school_id: null
             grade_level: 1
             administration_period: "BOY->MOY: R2"
             response_type_code: ORF
@@ -587,7 +588,7 @@ unit_tests:
           is_aimline_expected: true
           aimline_cohort_level: Below Benchmark
           # trunk-ignore(gitleaks/generic-api-key): surrogate key fixture, not a secret
-          assessment_goal_key: cdf4706ee0469b2fbd728f6108f3a422
+          assessment_goal_key: da8854d4bb2d58b549977fc3b4117921
         - {
             <<: *pm_row,
             response_type_code: NWF,
