@@ -477,6 +477,21 @@ def test_sshpiper_script_pins_the_upstream_and_checks_its_host_key(all_docs):
     )
 
 
+def test_sshpiper_uses_a_fixed_read_only_host_key(deployments):
+    spec = pod_spec(deployments["renlearn-sftp"])
+    (c,) = spec["containers"]
+    assert "--server-key=/etc/sshpiper-host-key/host_key" in c["args"]
+    assert not [a for a in c["args"] if a.startswith("--server-key-dir")]
+    (mount,) = [
+        m for m in c["volumeMounts"] if m["mountPath"] == "/etc/sshpiper-host-key"
+    ]
+    assert mount["readOnly"] is True
+    (vol,) = [v for v in spec["volumes"] if v["name"] == mount["name"]]
+    assert vol["secret"]["secretName"] == "op-claude-renlearn-sftp"
+    assert vol["secret"]["items"] == [{"key": "host_key", "path": "host_key"}]
+    assert vol["secret"]["defaultMode"] == 0o400
+
+
 def test_sshpiper_cannot_tunnel_through_the_vendor_server(deployments):
     (c,) = pod_spec(deployments["renlearn-sftp"])["containers"]
     args = c["args"]

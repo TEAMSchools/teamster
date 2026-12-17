@@ -123,6 +123,10 @@ spec:
             - name: work-order
               mountPath: /etc/claude/work-order
               readOnly: true
+            # the proxy's public host key, for SSHResource's host-key check
+            - name: known-hosts
+              mountPath: /etc/secret-volume
+              readOnly: true
       volumes:
         - name: work-order
           secret:
@@ -130,3 +134,9 @@ spec:
             items:
               - key: environment-secret
                 path: environment-secret
+        - name: known-hosts
+          secret:
+            secretName: claude-runner-known-hosts
+            items:
+              - key: known_hosts
+                path: known_hosts
