@@ -15,7 +15,7 @@ from tenacity import (
 )
 from upath import UPath
 
-from teamster.core.utils.classes import FiscalYear
+from teamster.core.utils.classes import CustomJSONEncoder, FiscalYear
 
 
 @retry(
@@ -143,7 +143,7 @@ class AvroGCSIOManager(GCSUPathIOManager):
             test_path = base_dir / "test" / path.with_suffix(".json")
 
             test_path.parent.mkdir(parents=True, exist_ok=True)
-            json.dump(obj=records, fp=test_path.open("w"))
+            json.dump(obj=records, fp=test_path.open("w"), cls=CustomJSONEncoder)
 
         context.log.info(f"Writing records to {local_path}")
         local_path.parent.mkdir(parents=True, exist_ok=True)
