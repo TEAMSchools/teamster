@@ -473,11 +473,13 @@ models:
         'kipptaf_edplan'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_extracts'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_finalsite'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_finance'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_fldoe'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_focus'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_google_sheets'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_illuminate'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_kippadb'}, {'project': 'teamster-332318', 'dataset':
+        'kipptaf_marts'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_people'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_powerschool'}, {'project': 'teamster-332318', 'dataset':
         'kipptaf_titan'}, ] if target.name == 'prod' else [] }}

@@ -75,7 +75,9 @@ See `src/dbt/kipptaf/CLAUDE.md` for the full exposure YAML reference.
 ## Freshness Policies
 
 `freshness.py` attaches `FreshnessPolicy.cron` to ADP WFN people models
-(deadline 1:15am, 45-minute window).
+(deadline 1:15am, 45-minute window) and to the
+`fct_student_attendance_enrollment_daily` table. A view never rematerializes on
+data, so a cron freshness policy on a view fails at every deadline.
 
 ## ADP WFN `workers` asset
 
