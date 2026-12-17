@@ -254,7 +254,9 @@ class SSHResource(DagsterSSHResource):
         _demote_paramiko_transport_errors()
 
         # dagster-ssh rejects an unlisted host with a bare SSHException, which
-        # the retry predicate and listdir_attr_r_or_skip read as transient
+        # the retry predicate and listdir_attr_r_or_skip read as transient.
+        # shortcut: _known_host_keys is private to dagster-ssh; on an upgrade that
+        # renames it, test_unlisted_host_fails_fast_without_retry fails.
         entry = known_hosts_name(self.remote_host, self.remote_port or 22)
         if not self.no_host_key_check and not self._known_host_keys(entry).known:
             raise HostKeyNotKnownError(f"{entry} is not in {self.known_hosts_file}")

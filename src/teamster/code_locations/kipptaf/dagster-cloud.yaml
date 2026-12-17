@@ -33,6 +33,7 @@ locations:
                         path: id_rsa_egencia
                 - secret:
                     name: op-ssh-known-hosts
+                    optional: true
                     items:
                       - key: known_hosts.txt
                         path: known_hosts.txt
