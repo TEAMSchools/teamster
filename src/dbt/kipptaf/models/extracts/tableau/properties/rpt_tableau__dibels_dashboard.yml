@@ -25,6 +25,10 @@ models:
       round's latest probe date or its last day: an ELA section active on the
       anchor date, else the next ELA section to start, else the homeroom.
 
+      A Benchmark row whose resolved section has no school enrollment is
+      dropped, so it counts in neither the participation numerator nor the
+      denominator, the same as in Cube. A row with no resolved section stays.
+
       The `*_status` and `*_category` columns form a grid: three granularities
       (measure standard, measure name code, round) crossed with four comparison
       lenses (the method's own goal, the benchmark standard, aimline and
