@@ -41,6 +41,8 @@ select
     m.expected_measure_standard,
     m.grade_level_text,
     m.round_number,
+    m.is_tested,
+    m.code_location,
 
     t.start_date,
     t.end_date,

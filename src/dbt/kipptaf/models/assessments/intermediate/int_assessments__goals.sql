@@ -143,21 +143,12 @@ with
         where pm_goal_include is null
     ),
 
-    -- grain projection, not dup-masking: 1 row per round the internal method
-    -- expects
-    internal_pm_rounds as (
-        select distinct academic_year, region, expected_round_label,
-        from {{ ref("int_assessments__dibels_pm_expected") }}
-        where model_type = 'Internal'
-    ),
-
     dibels_goals as (
         select
             g.academic_year,
             g.region,
             g.assessment_grade_int as grade_level,
             g.period as administration_period,
-            g.school as school_abbreviation,
             g.n_admin_season_school_gl_at_above_expected
             as school_students_needed_count,
             g.n_admin_season_school_gl_at_above_expected_iep
@@ -169,7 +160,10 @@ with
             r.region_iep as region_students_needed_count_iep,
             r.region_mll as region_students_needed_count_mll,
 
-            cast(null as int64) as school_id,
+            l.powerschool_school_id as school_id,
+            l.location_key,
+            l.dagster_code_location as code_location,
+
             cast(null as string) as response_type_code,
             cast(null as int64) as starting_score_goal,
             cast(null as int64) as round_growth_goal,
@@ -189,6 +183,11 @@ with
             and g.region = r.region
             and g.assessment_grade_int = r.grade_level
             and g.period = r.administration_period
+        -- drops a school the locations sheet lacks on purpose; the goals sheet's
+        -- school relationships test names it
+        inner join
+            {{ ref("stg_google_sheets__people__locations") }} as l
+            on g.school = l.abbreviation
 
         union all
 
@@ -198,16 +197,16 @@ with
             g.assessment_grade_int as grade_level,
             g.administration_period,
 
-            s.school_short_name as school_abbreviation,
-
             cast(null as int64) as school_students_needed_count,
             cast(null as int64) as school_students_needed_count_iep,
             cast(null as int64) as school_students_needed_count_mll,
             cast(null as int64) as region_students_needed_count,
             cast(null as int64) as region_students_needed_count_iep,
             cast(null as int64) as region_students_needed_count_mll,
+            cast(null as int64) as school_id,
+            cast(null as string) as location_key,
 
-            s.ps_schoolid as school_id,
+            e.code_location,
 
             g.measure_standard as response_type_code,
             g.starting_words as starting_score_goal,
@@ -222,20 +221,18 @@ with
             -- across models
             'Progress Monitoring' as test_type,
         from dibels_pm_goals as g
-        -- only the internal method sets PM goals
+        -- keeps only the measures the internal method expects in that round;
+        -- the sheet is unique on these keys among live PM rows
         inner join
-            internal_pm_rounds as r
-            on g.academic_year = r.academic_year
-            and g.region = r.region
-            and g.administration_period = r.expected_round_label
-        -- the sheet sets goals by region; every school with the grade holds them
-        inner join
-            {{ ref("int_students__school_directory") }} as s
-            on g.academic_year = s.academic_year
-            and g.region = s.region
-            and g.assessment_grade_int = s.grade_level
-            and s.school_source != 'finalsite'
-            and s.school_level_alt != 'HS'
+            {{ ref("int_google_sheets__dibels_expected_assessments") }} as e
+            on g.academic_year = e.academic_year
+            and g.region = e.region
+            and g.assessment_grade_int = e.grade
+            and g.admin_season = e.admin_season
+            and g.round_number = e.round_number
+            and g.measure_standard = e.expected_measure_standard
+            and e.assessment_type = 'PM'
+            and e.is_tested
     )
 
 select
@@ -289,13 +286,10 @@ from academic_goal_rules
 union all
 
 select
-    d.academic_year,
-
-    -- PM goals carry the directory's school; benchmark goals take the sheet's
-    if(d.goal_scope = 'dibels', l.powerschool_school_id, d.school_id) as school_id,
-
-    d.region,
-    d.grade_level,
+    academic_year,
+    school_id,
+    region,
+    grade_level,
 
     cast(null as string) as state_assessment_code,
     cast(null as string) as illuminate_subject_area,
@@ -306,37 +300,32 @@ select
     cast(null as float64) as grade_band_goal,
     cast(null as float64) as assessment_band_goal,
 
-    d.goal_scope,
+    goal_scope,
 
     cast(null as float64) as quarterly_assessment_goal,
 
-    l.location_key,
-    l.dagster_code_location as code_location,
+    location_key,
+    code_location,
 
     cast(null as string) as module_type,
 
-    d.administration_period,
+    administration_period,
 
     cast(null as float64) as grade_goal_differentiated,
     cast(null as float64) as school_goal_differentiated,
     cast(null as float64) as region_goal_differentiated,
 
-    d.school_students_needed_count,
-    d.school_students_needed_count_iep,
-    d.school_students_needed_count_mll,
-    d.region_students_needed_count,
-    d.region_students_needed_count_iep,
-    d.region_students_needed_count_mll,
-    d.response_type_code,
-    d.test_type,
-    d.starting_score_goal,
-    d.round_growth_goal,
-    d.cumulative_growth_goal,
-    d.benchmark_goal,
-    d.benchmark_goal_padded,
-from dibels_goals as d
--- drops a school the locations sheet lacks on purpose; the goals sheet's
--- school relationships test names it
-inner join
-    {{ ref("stg_google_sheets__people__locations") }} as l
-    on d.school_abbreviation = l.abbreviation
+    school_students_needed_count,
+    school_students_needed_count_iep,
+    school_students_needed_count_mll,
+    region_students_needed_count,
+    region_students_needed_count_iep,
+    region_students_needed_count_mll,
+    response_type_code,
+    test_type,
+    starting_score_goal,
+    round_growth_goal,
+    cumulative_growth_goal,
+    benchmark_goal,
+    benchmark_goal_padded,
+from dibels_goals

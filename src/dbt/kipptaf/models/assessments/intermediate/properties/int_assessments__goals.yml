@@ -11,17 +11,18 @@ models:
       DIBELS Benchmark goals sheet's counts of students needed At or Above
       Benchmark, for a school and its region. Region values repeat on every
       school row in the region. dibels_pm rows are the DIBELS Progress
-      Monitoring goals sheet's word goals for a round and measure, which the
-      sheet sets by region and grade; every school in the region with that grade
-      holds them. A sheet row marked to leave out of goals gives none, and so
-      does a round the internal method does not expect, since only the internal
-      method sets PM goals.
+      Monitoring goals sheet's word goals for a round and measure, 1 row per
+      region and grade as the sheet sets them, with no school. A sheet row
+      marked to leave out of goals gives none, and so does a goal for a grade,
+      round and measure the DIBELS expected assessments sheet does not test,
+      since only the internal method sets PM goals.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns:
               - goal_scope
               - academic_year
+              - region
               - school_id
               - state_assessment_code
               - grade_level
@@ -40,17 +41,18 @@ models:
       - name: academic_year
         description: Academic year the goal applies to.
       - name: school_id
-        description: School number of the school the goal is for.
+        description: >-
+          School number of the school the goal is for. Null on dibels_pm rows,
+          which are set for the whole region.
       - name: location_key
         description: >-
-          The goal's school in the locations sheet. Set on dibels and dibels_pm
-          rows only.
+          The goal's school in the locations sheet. Set on dibels rows only.
       - name: code_location
         description: >-
-          District code location of the goal's school. Set on dibels and
-          dibels_pm rows only.
+          District code location of the goal's school, or of its region on
+          dibels_pm rows. Set on dibels and dibels_pm rows only.
       - name: region
-        description: Region of the goal's school.
+        description: Region the goal is for.
       - name: grade_level
         description: Grade level (0 is kindergarten) the goal is for.
       - name: illuminate_subject_area
@@ -253,26 +255,19 @@ unit_tests:
             cast(null as float64) as benchmark_goal,
             cast(null as float64) as benchmark_goal_padded
           from unnest([1]) where false
-      - input: ref("int_assessments__dibels_pm_expected")
+      - input: ref("int_google_sheets__dibels_expected_assessments")
         format: sql
         rows: |
           select
             cast(null as int64) as academic_year,
             cast(null as string) as region,
-            cast(null as string) as expected_round_label,
-            cast(null as string) as model_type
-          from unnest([1]) where false
-      - input: ref("int_students__school_directory")
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as academic_year,
-            cast(null as string) as region,
-            cast(null as int64) as ps_schoolid,
-            cast(null as int64) as grade_level,
-            cast(null as string) as school_short_name,
-            cast(null as string) as school_source,
-            cast(null as string) as school_level_alt
+            cast(null as int64) as grade,
+            cast(null as string) as admin_season,
+            cast(null as int64) as round_number,
+            cast(null as string) as expected_measure_standard,
+            cast(null as string) as assessment_type,
+            cast(null as bool) as is_tested,
+            cast(null as string) as code_location
           from unnest([1]) where false
     expect:
       rows:
@@ -412,26 +407,19 @@ unit_tests:
             cast(null as float64) as benchmark_goal,
             cast(null as float64) as benchmark_goal_padded
           from unnest([1]) where false
-      - input: ref("int_assessments__dibels_pm_expected")
+      - input: ref("int_google_sheets__dibels_expected_assessments")
         format: sql
         rows: |
           select
             cast(null as int64) as academic_year,
             cast(null as string) as region,
-            cast(null as string) as expected_round_label,
-            cast(null as string) as model_type
-          from unnest([1]) where false
-      - input: ref("int_students__school_directory")
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as academic_year,
-            cast(null as string) as region,
-            cast(null as int64) as ps_schoolid,
-            cast(null as int64) as grade_level,
-            cast(null as string) as school_short_name,
-            cast(null as string) as school_source,
-            cast(null as string) as school_level_alt
+            cast(null as int64) as grade,
+            cast(null as string) as admin_season,
+            cast(null as int64) as round_number,
+            cast(null as string) as expected_measure_standard,
+            cast(null as string) as assessment_type,
+            cast(null as bool) as is_tested,
+            cast(null as string) as code_location
           from unnest([1]) where false
     expect:
       rows:
@@ -528,26 +516,19 @@ unit_tests:
             cast(null as float64) as benchmark_goal,
             cast(null as float64) as benchmark_goal_padded
           from unnest([1]) where false
-      - input: ref("int_assessments__dibels_pm_expected")
+      - input: ref("int_google_sheets__dibels_expected_assessments")
         format: sql
         rows: |
           select
             cast(null as int64) as academic_year,
             cast(null as string) as region,
-            cast(null as string) as expected_round_label,
-            cast(null as string) as model_type
-          from unnest([1]) where false
-      - input: ref("int_students__school_directory")
-        format: sql
-        rows: |
-          select
-            cast(null as int64) as academic_year,
-            cast(null as string) as region,
-            cast(null as int64) as ps_schoolid,
-            cast(null as int64) as grade_level,
-            cast(null as string) as school_short_name,
-            cast(null as string) as school_source,
-            cast(null as string) as school_level_alt
+            cast(null as int64) as grade,
+            cast(null as string) as admin_season,
+            cast(null as int64) as round_number,
+            cast(null as string) as expected_measure_standard,
+            cast(null as string) as assessment_type,
+            cast(null as bool) as is_tested,
+            cast(null as string) as code_location
           from unnest([1]) where false
     expect:
       rows:
@@ -567,10 +548,11 @@ unit_tests:
 
   - name: unit_int_assessments__goals_dibels_pm_rows
     description: >-
-      A DIBELS PM goals sheet row gives 1 dibels_pm row per school in its region
-      and grade, labelled with the round and carrying the sheet's 5 goal values.
-      A row the sheet excludes from goals gives none, and so does a round the
-      internal method does not expect.
+      A DIBELS PM goals sheet row gives 1 dibels_pm row for its region and
+      grade, with no school, labelled with the round and carrying the sheet's 5
+      goal values and the region's code location. A row the sheet excludes from
+      goals gives none, and so does a round the expectations sheet does not test
+      the measure in.
     model: int_assessments__goals
     given:
       - input: ref("int_assessments__academic_goals")
@@ -667,50 +649,30 @@ unit_tests:
           select
             2026, 'Newark', 'BOY->MOY', 1, 'ORF', 4, null, 40, 10, 70.5, 60.0,
             63.0
-      - input: ref("int_assessments__dibels_pm_expected")
+      - input: ref("int_google_sheets__dibels_expected_assessments")
         format: sql
         rows: |
           select
             2026 as academic_year,
             'Newark' as region,
-            'BOY->MOY: R2' as expected_round_label,
-            'Internal' as model_type
+            1 as grade,
+            'BOY->MOY' as admin_season,
+            2 as round_number,
+            'ORF' as expected_measure_standard,
+            'PM' as assessment_type,
+            true as is_tested,
+            'kippnewark' as code_location
           union all
-          select 2026, 'Newark', 'BOY->MOY: R4', 'Aimline'
-      - input: ref("int_students__school_directory")
-        format: sql
-        rows: |
-          select
-            2026 as academic_year,
-            'Newark' as region,
-            303 as ps_schoolid,
-            1 as grade_level,
-            'ABC' as school_short_name,
-            'powerschool' as school_source,
-            'ES' as school_level_alt
+          select 2026, 'Newark', 1, 'BOY->MOY', 3, 'ORF', 'PM', true, 'kippnewark'
           union all
-          select 2026, 'Newark', 304, 1, 'DEF', 'powerschool', 'ES'
+          select 2026, 'Newark', 1, 'BOY->MOY', 4, 'ORF', 'PM', false, 'kippnewark'
     expect:
       rows:
         - {
             goal_scope: dibels_pm,
-            school_id: 303,
-            location_key: L1,
-            code_location: kippnewark,
-            grade_level: 1,
-            administration_period: "BOY->MOY: R2",
-            response_type_code: ORF,
-            test_type: Progress Monitoring,
-            starting_score_goal: 40,
-            round_growth_goal: 10,
-            cumulative_growth_goal: 50.5,
-            benchmark_goal: 60.0,
-            benchmark_goal_padded: 63.0,
-          }
-        - {
-            goal_scope: dibels_pm,
-            school_id: 304,
-            location_key: L2,
+            region: Newark,
+            school_id: null,
+            location_key: null,
             code_location: kippnewark,
             grade_level: 1,
             administration_period: "BOY->MOY: R2",
