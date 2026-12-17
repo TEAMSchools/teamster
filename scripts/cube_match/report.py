@@ -36,14 +36,22 @@ def category(why: str) -> str:
 def validated(r: RunResult) -> bool:
     """Whether the run supports "validated": nothing unexplained, nothing stale."""
     served_ok = all(s.differing == 0 or s.lag_explains for s in r.served)
+    rows_ok = bool(r.default) and all(
+        not s["no_dashboard_rows"] and not s["no_cube_rows"] for s in r.default.values()
+    )
     return (
         r.steps_reached == 7
         and not r.not_checked
         and not r.to_reconfirm
+        and not r.no_formulas
+        and rows_ok
         and served_ok
         and not any(r.unexplained.values())
+        and not any(v for f in r.filters.values() for v in f.values())
+        and r.combos_checked >= r.combos_target
         and r.combos_differing == 0
         and r.matching_hidden == 0
+        and all(res.in_range for res in r.rules)
     )
 
 
@@ -56,6 +64,14 @@ def render(r: RunResult) -> str:
         f"{r.steps_reached} of 7.",
         "",
     ]
+    if r.skipped:
+        lines.append("## Sheets left out")
+        lines += [f"- {name}: skipped ({why})" for name, why in r.skipped]
+        lines.append("")
+    if r.no_formulas:
+        lines.append("## Sheets with no confirmed formulas")
+        lines += [f"- {name}" for name in r.no_formulas]
+        lines.append("")
     if r.to_reconfirm:
         lines.append("## Formulas to reconfirm")
         lines += [f"- {f.number}: {f.dashboard} / {f.cube}" for f in r.to_reconfirm]
@@ -72,7 +88,9 @@ def render(r: RunResult) -> str:
     lines += ["", "## Filters"]
     for sheet, checked in r.filters.items():
         for caption, differing in checked.items():
-            lines.append(f"- {sheet}, every {caption}: {differing} cells differ")
+            lines.append(
+                f"- {sheet}, every {caption}: {differing} cells differ unexplained"
+            )
         for caption in r.cube_gaps.get(sheet, []):
             lines.append(f"- {sheet}: Cube can't filter by {caption}")
     lines += ["", "## Served numbers"]
@@ -84,8 +102,9 @@ def render(r: RunResult) -> str:
     lines += [
         "",
         "## Combinations",
-        f"- {r.combos_checked} checked, {r.combos_redrawn} redrawn for fewer than 10 "
-        f"students, {r.combos_differing} differ unexplained",
+        f"- {r.combos_checked} of {r.combos_target} combinations checked, "
+        f"{r.combos_redrawn} redrawn for fewer than 10 students, "
+        f"{r.combos_differing} differ unexplained",
         "",
         "## Rules",
     ]

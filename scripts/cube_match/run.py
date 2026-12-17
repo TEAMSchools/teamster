@@ -46,6 +46,7 @@ class RunResult:
     filters: dict[str, dict[str, int]] = field(default_factory=dict)
     cube_gaps: dict[str, list[str]] = field(default_factory=dict)
     served: list[freshness.Served] = field(default_factory=list)
+    combos_target: int = 0
     combos_checked: int = 0
     combos_redrawn: int = 0
     combos_differing: int = 0
@@ -56,6 +57,8 @@ class RunResult:
     matching_checked: int = 0
     matching_hidden: int = 0
     not_checked: list[tuple[str, str]] = field(default_factory=list)
+    skipped: list[tuple[str, str]] = field(default_factory=list)
+    no_formulas: list[str] = field(default_factory=list)
     confidence_line: str = ""
     steps_reached: int = 0
 
@@ -67,6 +70,8 @@ class _Ctx:
         self.diffs: dict[str, list[rules.StudentDiff]] = {}
         self.rule_students: dict[str, set[str]] = {}
         self.domains: dict[str, dict[str, list]] = {}
+        # Each rule's largest result across every check that applied it.
+        self.rule_totals: dict[str, rules.RuleResult] = {}
 
     def query(self, sql: str):
         out = run_settled(self.wh, sql)
@@ -83,7 +88,10 @@ class _Ctx:
             raise CubeError("not checked: Cube used a rollup the check cannot avoid")
         return compiled.sql
 
-    def compare(self, sheet: Sheet, values=None, group_by=()) -> list[Cell]:
+    def compare(
+        self, sheet: Sheet, values=None, group_by=(), testing=None
+    ) -> list[Cell]:
+        values = compare.effective_values(sheet, values, testing)
         cols = compare.cube_columns(sheet, group_by=group_by)
         cube_sql = self.compile(
             compare.cube_query(sheet, values=values, group_by=group_by)
@@ -92,9 +100,12 @@ class _Ctx:
         sql = compare.cell_sql(sheet, cube_sql, cols, where=where, group_by=group_by)
         return compare.cells(self.query(sql), [k for k in cols if k != "value"])
 
-    def student_diffs(self, sheet: Sheet, values=None) -> list[rules.StudentDiff]:
+    def student_diffs(
+        self, sheet: Sheet, values=None, testing=None
+    ) -> list[rules.StudentDiff]:
         if not sheet.rows_sql:
             return []
+        values = compare.effective_values(sheet, values, testing)
         query = compare.cube_query(
             dataclasses.replace(sheet, cube_query=sheet.cube_rows_query), values=values
         )
@@ -110,13 +121,41 @@ class _Ctx:
             self.rule_students[rule.id] = {str(r["student"]) for r in rows}
         return self.rule_students[rule.id]
 
+    def applicable_students(self, sheet: Sheet) -> dict[str, set[str]]:
+        return {
+            r.id: self.students_of(r) for r in self.d.rules if sheet.name in r.sheets
+        }
+
     def explain(
         self, sheet: Sheet, found: list[Cell], diffs
     ) -> tuple[list[Cell], list]:
-        applicable = [r for r in self.d.rules if sheet.name in r.sheets]
-        students = {r.id: self.students_of(r) for r in applicable}
         off = [c for c in found if c.status != "match"]
-        return rules.explain(sheet, off, diffs, self.d.rules, students)
+        left, results = rules.explain(
+            sheet, off, diffs, self.d.rules, self.applicable_students(sheet)
+        )
+        for res in results:
+            prior = self.rule_totals.get(res.rule)
+            if prior is None or res.students > prior.students:
+                self.rule_totals[res.rule] = res
+        return left, results
+
+    def filter_unexplained(self, sheet: Sheet, f, found: list[Cell], idx: int) -> int:
+        """Count a filter check's differing cells no rule explains, value by value."""
+        extra = idx >= len(sheet.keys)
+        left_total = 0
+        by_value: dict = {}
+        for c in found:
+            if c.status != "match":
+                by_value.setdefault(c.key[idx], []).append(c)
+        for value, cells in by_value.items():
+            diffs = self.student_diffs(sheet, {f.caption: [value]}, testing=f.caption)
+            stripped = [
+                dataclasses.replace(c, key=c.key[: len(sheet.keys)]) if extra else c
+                for c in cells
+            ]
+            left, _ = self.explain(sheet, stripped, diffs)
+            left_total += len(left)
+        return left_total
 
 
 def _live(d: Dashboard) -> list[Sheet]:
@@ -174,6 +213,9 @@ def run(
     except Exception as exc:  # noqa: BLE001
         r.not_checked.append(("formulas", str(exc)))
 
+    r.skipped = [(s.name, s.skip) for s in d.sheets if s.skip]
+    r.no_formulas = [s.name for s in _live(d) if not s.formulas]
+
     # 1. Default cells, and what Cube serves.
     for sheet in _live(d):
 
@@ -194,25 +236,27 @@ def run(
         _safely(ctx, sheet, default)
     r.steps_reached = 1
 
-    # 2. Every value of every mapped filter, once per measure and filter column.
-    seen: set[tuple[str, str]] = set()
+    # 2. Every value of every mapped filter, its default dropped, with rules
+    # applied to what differs.
     for sheet in _live(d):
         r.filters[sheet.name] = {}
         r.cube_gaps[sheet.name] = [f.caption for f in sheet.filters if not f.member]
         for f in sheet.filters:
             if not (f.member and f.column):
                 continue
-            mark = (sheet.cube_query["measures"][0], f.column)
 
-            def each(sheet=sheet, f=f, mark=mark):
-                found = ctx.compare(sheet, group_by=[f])
-                values = sorted({c.key[-1] for c in found if c.key[-1] is not None})
+            def each(sheet=sheet, f=f):
+                found = ctx.compare(sheet, group_by=[f], testing=f.caption)
+                keys = [
+                    *sheet.keys,
+                    *[g.column for g in compare.extra_groupings(sheet, [f])],
+                ]
+                idx = keys.index(f.column)
+                values = sorted({c.key[idx] for c in found if c.key[idx] is not None})
                 ctx.domains.setdefault(sheet.name, {})[f.caption] = values
-                if mark not in seen:
-                    r.filters[sheet.name][f.caption] = sum(
-                        c.status != "match" for c in found
-                    )
-                    seen.add(mark)
+                r.filters[sheet.name][f.caption] = ctx.filter_unexplained(
+                    sheet, f, found, idx
+                )
 
             _safely(ctx, sheet, each)
     r.steps_reached = 2
@@ -239,20 +283,31 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
     r, sheets = ctx.r, _live(ctx.d)
     r.exhaustive = sample.possible(sheets, ctx.domains) <= 60
     by_name = {s.name: s for s in sheets}
-    for combo in sample.draw(sheets, ctx.domains, seed=seed):
-        sheet = by_name[combo.sheet]
+    drawn = sample.draw(sheets, ctx.domains, seed=seed)
+    r.combos_target = len(drawn)
+    for first in drawn:
+        sheet = by_name[first.sheet]
 
-        def check(combo=combo, sheet=sheet):
-            values = {k: [v] for k, v in combo.values.items()}
-            if sheet.rows_sql:
-                where = compare.dash_where(sheet, values)
+        def check(combo=first, sheet=sheet):
+            # A combination on fewer than 10 students is redrawn on the same
+            # sheet, a few times at most; one never large enough is not checked.
+            for _ in range(5):
+                values = {k: [v] for k, v in combo.values.items()}
+                if not sheet.rows_sql:
+                    break
+                applied = compare.effective_values(sheet, values)
+                where = compare.dash_where(sheet, applied)
                 rows_sql = sheet.rows_sql.replace("{where}", f"({where})")
                 n = ctx.query(
                     f"SELECT COUNT(DISTINCT {sheet.student_column}) AS n FROM ({rows_sql})"
                 ).rows[0]["n"]
-                if sample.redraw(combo, n, sheets, ctx.domains, rng) is not None:
-                    r.combos_redrawn += 1
-                    return
+                again = sample.redraw(combo, n, sheets, ctx.domains, rng)
+                if again is None:
+                    break
+                r.combos_redrawn += 1
+                combo = again
+            else:
+                return
             found = ctx.compare(sheet, values=values)
             r.combos_checked += 1
             if any(c.status != "match" for c in found):
@@ -264,7 +319,6 @@ def _combos(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
 
 
 def _rules(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
-    totals: dict[str, rules.RuleResult] = {}
     for sheet in _live(ctx.d):
         found = ctx.cells.get(sheet.name)
         if found is None:
@@ -273,15 +327,11 @@ def _rules(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
         def explain(sheet=sheet, found=found):
             diffs = ctx.student_diffs(sheet)
             ctx.diffs[sheet.name] = diffs
-            left, results = ctx.explain(sheet, found, diffs)
+            left, _ = ctx.explain(sheet, found, diffs)
             ctx.r.unexplained[sheet.name] = len(left)
-            for res in results:
-                prior = totals.get(res.rule)
-                if prior is None or res.students > prior.students:
-                    totals[res.rule] = res
 
         _safely(ctx, sheet, explain)
-    ctx.r.rules = list(totals.values())
+    ctx.r.rules = list(ctx.rule_totals.values())
 
 
 def _clusters(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
@@ -317,8 +367,15 @@ def _drill_matching(ctx: _Ctx, rng: random.Random, seed: int | None) -> None:
     picked = random.Random(seed).sample(
         pool, min(clusters_mod.MATCHING_SAMPLE, len(pool))
     )
+    by_name = {s.name: s for s in _live(ctx.d)}
     for name, c in picked:
-        keys = {tuple(str(v) for v in d.key) for d in ctx.diffs.get(name, [])}
+        covered = set().union(*ctx.applicable_students(by_name[name]).values())
+        key = tuple(str(v) for v in c.key)
+        hidden = {
+            d.student
+            for d in ctx.diffs.get(name, [])
+            if tuple(str(v) for v in d.key) == key and d.student not in covered
+        }
         ctx.r.matching_checked += 1
-        if tuple(str(v) for v in c.key) in keys:
+        if hidden:
             ctx.r.matching_hidden += 1

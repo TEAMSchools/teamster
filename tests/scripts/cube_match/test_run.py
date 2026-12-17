@@ -78,9 +78,21 @@ class FakeCube:
 class FakeWarehouse:
     """Answers by the shape of the SQL it is given."""
 
-    def __init__(self, differ=False, rule_students=()):
+    def __init__(
+        self,
+        differ=False,
+        rule_students=(),
+        filter_differ=False,
+        camden_diff=False,
+        students_per_combo=40,
+        empty=False,
+    ):
         self.differ = differ
         self.rule_students = list(rule_students)
+        self.filter_differ = filter_differ
+        self.camden_diff = camden_diff
+        self.students_per_combo = students_per_combo
+        self.empty = empty
 
     def tables_in(self, sql):
         return []
@@ -89,9 +101,11 @@ class FakeWarehouse:
         return {}
 
     def run(self, sql):
+        is_filter = "SELECT region, grade_level" in sql
         if "WITH dash AS" in sql:
-            keys = ["Camden", "Newark"]
-            cube_v = 60.0 if self.differ else 50.0
+            if self.empty:
+                return QueryResult([], 1000, 0.1)
+            off = self.differ or (self.filter_differ and is_filter)
             rows = [
                 {
                     "region": k,
@@ -99,23 +113,24 @@ class FakeWarehouse:
                     "in_dash": True,
                     "in_cube": True,
                     "dash_value": 50.0,
-                    "cube_value": cube_v if k == "Newark" else 50.0,
+                    "cube_value": 60.0 if (off and k == "Newark") else 50.0,
                 }
-                for k in keys
+                for k in ("Camden", "Newark")
             ]
             return QueryResult(rows, 1000, 0.1)
         if "kind IS NOT NULL" in sql:
-            rows = (
-                [
+            rows = []
+            filtered = "grade_level AS STRING) IN" in sql
+            if self.differ or (self.filter_differ and filtered):
+                rows += [
                     {"region": "Newark", "student": s, "kind": "dashboard_only"}
                     for s in ("s1", "s2", "s3", "s4", "s5", "s6", "s7")
                 ]
-                if self.differ
-                else []
-            )
+            if self.camden_diff:
+                rows.append({"region": "Camden", "student": "s1", "kind": "cube_only"})
             return QueryResult(rows, 10, 0.1)
         if "COUNT(DISTINCT" in sql:
-            return QueryResult([{"n": 40}], 10, 0.1)
+            return QueryResult([{"n": self.students_per_combo}], 10, 0.1)
         if "AS student" in sql:
             return QueryResult([{"student": s} for s in self.rule_students], 10, 0.1)
         return QueryResult([], 0, 0.0)
@@ -297,3 +312,118 @@ def test_result_json_writes_a_category_not_the_error_text():
     entry = report.result_json(r)["not_checked"][0]
     assert entry == {"where": "BAN 1", "why": "Cube error"}
     assert "member not found" in report.render(r)
+
+
+def _sc_rule(**changes):
+    base = dict(
+        id="sc",
+        text="Self-contained students: the dashboard counts them, Cube does not.",
+        higher="dashboard",
+        students="SELECT student_number AS student FROM kipptaf_students.x",
+        expected=(5, 10),
+        kind="deliberate",
+        task=None,
+        sheets=["BAN 1"],
+    )
+    base.update(changes)
+    return dashfile.Rule(**base)
+
+
+SEVEN = [f"s{i}" for i in range(1, 8)]
+
+
+def test_filter_differences_block_validation():
+    r = run.run(
+        _dashboard(),
+        FakeCube(),
+        FakeWarehouse(filter_differ=True),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.filters["BAN 1"]["Grade Level"] == 1
+    assert report.validated(r) is False
+
+
+def test_filter_difference_covered_by_a_rule_validates():
+    r = run.run(
+        _dashboard(rules=[_sc_rule()]),
+        FakeCube(),
+        FakeWarehouse(filter_differ=True, rule_students=SEVEN),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.filters["BAN 1"]["Grade Level"] == 0
+    assert report.validated(r) is True
+
+
+def test_matching_cell_with_a_covered_student_still_validates():
+    r = run.run(
+        _dashboard(rules=[_sc_rule(expected=(1, 10))]),
+        FakeCube(),
+        FakeWarehouse(camden_diff=True, rule_students=["s1"]),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.matching_hidden == 0
+    assert report.validated(r) is True
+
+
+def test_too_few_combinations_checked_does_not_validate():
+    r = run.run(
+        _dashboard(),
+        FakeCube(),
+        FakeWarehouse(students_per_combo=4),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.combos_checked == 0
+    assert report.validated(r) is False
+    assert "combinations" in report.render(r)
+
+
+def test_no_live_sheets_does_not_validate():
+    d = _dashboard(sheets=[dashfile.Sheet.skipped("Sight Words", "no Cube view")])
+    r = run.run(d, FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1)
+    assert report.validated(r) is False
+    assert "Sight Words: skipped (no Cube view)" in report.render(r)
+
+
+def test_sheet_without_formulas_does_not_validate():
+    d = _dashboard(sheets=[_sheet(formulas=[])])
+    r = run.run(d, FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1)
+    assert report.validated(r) is False
+
+
+def test_both_sides_empty_does_not_validate():
+    r = run.run(
+        _dashboard(),
+        FakeCube(),
+        FakeWarehouse(empty=True),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert report.validated(r) is False
+
+
+def test_rule_outside_its_range_blocks_validation():
+    r = run.run(
+        _dashboard(rules=[_sc_rule(expected=(20, 40))]),
+        FakeCube(),
+        FakeWarehouse(differ=True, rule_students=SEVEN),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert r.unexplained["BAN 1"] == 0
+    assert report.validated(r) is False
+
+
+def test_unread_workbook_date_is_reported_not_fatal():
+    r = run.run(_dashboard(), FakeCube(), FakeWarehouse(), None, "production", seed=1)
+    assert r.steps_reached == 7
+    assert report.validated(r) is False
