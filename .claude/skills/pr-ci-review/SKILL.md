@@ -120,7 +120,14 @@ hash-mismatches and fans out to rebuild the whole graph.
 `state:modified+` is branch-vs-deferred-environment, NOT commit-vs-commit. A
 docs-only or `.md`-only push to a branch that already modifies dbt models
 re-runs the whole selection. Batch doc commits before pushing, or land them in a
-separate PR. Verify what a run actually built with `creation_time` in
+separate PR.
+
+The deferred Staging manifest refreshes on every merge to `main`, so a branch
+behind `main` shows every model `main` changed since it branched as modified,
+and CI rebuilds `main`'s older code and everything downstream of it. Before any
+push to an open dbt PR, `git fetch origin main`; if `main` moved, merge
+`origin/main` first (the `resuming-a-branch` skill) and push both together.
+Verify what a run actually built with `creation_time` in
 `region-us.INFORMATION_SCHEMA.TABLES` filtered to `dbt_cloud_pr_<job>_<pr>%` —
 step duration and warning counts are both weak proxies.
 
