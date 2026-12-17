@@ -18,7 +18,7 @@ database ldap
 # matches search_base in src/teamster/code_locations/kipptaf/ldap/assets.py
 suffix "dc=teamschools,dc=kipp,dc=org"
 readonly on
-uri "ldaps://@LDAP_HOST_IP@:@LDAP_PORT@"
+uri "ldaps://@LDAP_HOST@:@LDAP_PORT@"
 # AD returns referrals to hosts the proxy's egress does not allow; hand them to
 # the client as prod sees them instead of chasing them here.
 chase-referrals no

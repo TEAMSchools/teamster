@@ -662,7 +662,7 @@ Before Task 6, Step 4 (or, on a running pilot, in this order):
 - [ ] **Step 1: Make the key.** `ssh-keygen -t ecdsa -b 384 -N '' -f host_key`
       in a scratch directory.
 - [ ] **Step 2: Store the private key.** Add the contents of `host_key` as field
-      `host_key` on the pilot's "Renaissance SFTP" item.
+      `host_key` on the pilot's "RenLearning SFTP Exports - Miami" item.
 - [ ] **Step 3: Store the known_hosts line.** Create a Document item "Claude
       Runner Known Hosts" with a file named `known_hosts.txt`. It holds one
       line: `renlearn-sftp.claude-proxies.svc ecdsa-sha2-nistp384 <base64>`,
