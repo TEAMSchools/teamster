@@ -318,38 +318,13 @@ with
 
     /* Change in total score from the student's previous practice administration of
        the same test, mirroring previous_total_score_change on the official hub.
-       Total rows only -- a section's change is not what the roster reports -- and
-       keyed on the administration rather than the date, because two administrations
-       can share a date where a school splits its testing. Windows over the one
-       scores reference, so BigQuery plans the responses pipeline once per branch. */
+       Total rows only -- a section's change is not what the roster reports. Windows
+       over the one scores reference replace a self-join, which BigQuery would inline
+       as a second copy of the responses pipeline; this way it plans the pipeline
+       once per scores branch. */
     growth as (
         select
-            academic_year,
-            powerschool_student_number,
-            scope,
-            aligned_scope,
-            scope_round,
-            test_type,
-            grade_level,
-            assessment_id,
-            assessment_title,
-            administration_round,
-            course_discipline,
-            test_date,
-            test_month,
-            response_type,
-            response_type_description,
-            `subject`,
-            subject_area,
-            aligned_subject_area,
-            `grouping`,
-            score_type,
-            points,
-            percent_correct,
-            actual_total_subjects_tested,
-            expected_total_subjects_tested,
-            raw_score,
-            scale_score,
+            *,
 
             if(
                 response_type = 'Total',
