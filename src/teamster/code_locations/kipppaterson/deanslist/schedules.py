@@ -20,7 +20,7 @@ deanslist_static_partitioned_assets_job_schedule = build_deanslist_job_schedule(
 
 deanslist_month_partitioned_assets_job_schedule = build_deanslist_job_schedule(
     schedule_name=f"{CODE_LOCATION}__deanslist__month_partitioned_asset_job_schedule",
-    cron_schedule="0 0 * * *",
+    cron_schedule="20 0 * * *",
     execution_timezone=str(LOCAL_TIMEZONE),
     asset_selection=month_partitioned_assets,
     current_fiscal_year=CURRENT_FISCAL_YEAR,
@@ -29,7 +29,7 @@ deanslist_month_partitioned_assets_job_schedule = build_deanslist_job_schedule(
 
 deanslist_year_partitioned_assets_job_schedule = build_deanslist_job_schedule(
     schedule_name=f"{CODE_LOCATION}__deanslist__year_partitioned_asset_job_schedule",
-    cron_schedule="0 0 * * *",
+    cron_schedule="40 0 * * *",
     execution_timezone=str(LOCAL_TIMEZONE),
     asset_selection=year_partitioned_assets,
     current_fiscal_year=CURRENT_FISCAL_YEAR,
