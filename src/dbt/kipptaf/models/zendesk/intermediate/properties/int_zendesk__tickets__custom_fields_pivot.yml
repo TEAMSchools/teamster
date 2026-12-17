@@ -1,5 +1,7 @@
 models:
   - name: int_zendesk__tickets__custom_fields_pivot
+    config:
+      materialized: table
     columns:
       - name: location_key
         data_type: string
