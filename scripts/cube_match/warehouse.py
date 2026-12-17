@@ -1,0 +1,106 @@
+"""BigQuery: run a check's query, and see whether its tables were just written."""
+
+from __future__ import annotations
+
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+PROJECT = "teamster-332318"
+
+# A table written this recently may be part of a dbt build still writing its
+# neighbors, so a check that read it runs once more.
+SETTLE = timedelta(minutes=5)
+
+_TABLE = re.compile(r"(?:`?[\w-]+`?\.)?`?(kipptaf_\w+)`?\.`?(\w+)`?", re.IGNORECASE)
+
+
+@dataclass
+class QueryResult:
+    """A query's rows and what it cost.
+
+    Attributes:
+        rows: One dict per row.
+        bytes_billed: Bytes BigQuery billed.
+        seconds: Wall time of the query.
+    """
+
+    rows: list[dict]
+    bytes_billed: int
+    seconds: float
+
+
+class Warehouse:
+    """BigQuery reads for cube-match.
+
+    Args:
+        client: A `google.cloud.bigquery.Client`, or a fake with `query`.
+        project: The project queries run in.
+    """
+
+    def __init__(self, client: Any | None = None, project: str = PROJECT) -> None:
+        if client is None:
+            from google.cloud import bigquery
+
+            client = bigquery.Client(project=project)
+        self._client = client
+        self._project = project
+
+    def run(self, sql: str) -> QueryResult:
+        """Run one query and return its rows."""
+        start = time.monotonic()
+        job = self._client.query(sql)
+        rows = [dict(r) for r in job.result()]
+        return QueryResult(
+            rows, int(job.total_bytes_billed or 0), time.monotonic() - start
+        )
+
+    def tables_in(self, sql: str) -> list[str]:
+        """Return the `dataset.table` names a query reads, in first-seen order."""
+        seen: dict[str, None] = {}
+        for ds, table in _TABLE.findall(sql):
+            if table.upper() != "__TABLES__":
+                seen[f"{ds}.{table}"] = None
+        return list(seen)
+
+    def modified(self, tables: list[str]) -> dict[str, datetime]:
+        """Return each table's last-modified time, read free from `__TABLES__`."""
+        out: dict[str, datetime] = {}
+        by_dataset: dict[str, list[str]] = {}
+        for t in tables:
+            ds, name = t.split(".", 1)
+            by_dataset.setdefault(ds, []).append(name)
+        for ds, names in by_dataset.items():
+            listed = ", ".join(f"'{n}'" for n in names)
+            rows = self.run(
+                "SELECT table_id, last_modified_time "
+                f"FROM `{self._project}.{ds}.__TABLES__` "
+                f"WHERE table_id IN ({listed})"
+            ).rows
+            for r in rows:
+                out[f"{ds}.{r['table_id']}"] = datetime.fromtimestamp(
+                    r["last_modified_time"] / 1000, tz=UTC
+                )
+        return out
+
+
+def run_settled(
+    wh: Warehouse, sql: str, now: Callable[[], datetime] = lambda: datetime.now(UTC)
+) -> QueryResult:
+    """Run a query, and once more if a table it read was written in the last 5 minutes.
+
+    BigQuery reads every table as of the moment a query starts, so both sides
+    of a check see the same data. A dbt build caught mid-write can still leave
+    2 tables seconds apart; one rerun after the write settles that.
+    """
+    started = now()
+    result = wh.run(sql)
+    tables = wh.tables_in(sql)
+    if tables and any(
+        started - stamp < SETTLE for stamp in wh.modified(tables).values()
+    ):
+        result = wh.run(sql)
+    return result
