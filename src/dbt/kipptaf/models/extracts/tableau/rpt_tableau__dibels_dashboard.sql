@@ -1,5 +1,5 @@
 with
-    benchmark_sections as (
+    resolved_sections as (
         select
             rs.student_number,
             rs.academic_year,
@@ -178,7 +178,7 @@ left join
 -- the section the scores fact and the expectation bridges use, so a student
 -- reads under one teacher everywhere
 left join
-    benchmark_sections as rs
+    resolved_sections as rs
     on t.student_number = rs.student_number
     and t.academic_year = rs.academic_year
     and t.expected_test = rs.administration_period
