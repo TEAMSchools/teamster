@@ -11,6 +11,9 @@ with
 
             syr.school_last_in_session_date,
 
+            -- a stint that ends before it starts never attended
+            coalesce(es.last_enrolled_date >= es.entrydate, true) as is_attended,
+
             {{
                 enrolled_window_start_date(
                     "es.entrydate", "syr.school_first_in_session_date"
@@ -22,9 +25,6 @@ with
                     "es.last_enrolled_date", "syr.school_last_in_session_date"
                 )
             }} as enrolled_window_end_date,
-
-            -- a stint that ends before it starts never attended
-            coalesce(es.last_enrolled_date >= es.entrydate, true) as is_attended,
         from {{ ref("int_students__enrollment_stints") }} as es
         left join
             {{ ref("int_students__school_year_rollup") }} as syr

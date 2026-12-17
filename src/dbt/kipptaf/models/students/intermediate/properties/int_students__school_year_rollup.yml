@@ -5,7 +5,9 @@ models:
       last in-session day. A school with no in-session day in a year has no row.
       Pass these bounds to the enrolled-window macros in
       macros/enrollment_windows.sql to clamp an enrollment stint to its school's
-      in-session year.
+      in-session year. int_students__calendar_rollup does not serve this: it
+      keeps a row per PowerSchool track, counts only days with membership, and
+      has no Miami years before the Focus cutover.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

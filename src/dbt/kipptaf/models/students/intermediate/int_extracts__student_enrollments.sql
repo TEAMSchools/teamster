@@ -158,13 +158,7 @@ with
                 )
             }} as has_enrolled_day,
 
-            -- Miami has no studentid, so it never matches and stays false
-            if(
-                current_date('{{ var("local_timezone") }}')
-                between tut.enter_date and tut.exit_date,
-                true,
-                false
-            ) as is_tutoring,
+            {{ is_tutoring("tut.enter_date", "tut.exit_date") }} as is_tutoring,
         from {{ ref("int_students__enrollment_stints") }} as es
         left join
             stint_attributes as sa
