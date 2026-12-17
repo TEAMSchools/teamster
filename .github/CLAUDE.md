@@ -14,6 +14,9 @@
   Does not prevent multiple locations deploying simultaneously from one commit.
 - `trunk-check.yaml` — runs Trunk linter on PRs (excludes `requirements.txt`).
 - `mkdocs-gh-deploy.yaml` — deploys docs site on push to `main`.
+- `asana-sync.yaml` — mirrors issues and PRs into the TEAMster Asana project and
+  reconciles weekly; run its tests with
+  `node --test .github/scripts/asana-sync/*.test.js` after editing the scripts.
 - `deploy-cube-mcp.yaml` — builds and deploys the Cube MCP server to Cloud Run
   (`teamster-mcp`) on push to `main` when `src/cube/mcp/**` changes.
 

@@ -1,0 +1,54 @@
+name: Asana sync
+
+# Mirrors issues and PRs into the TEAMster Asana project. Logic and tests live in
+# .github/scripts/asana-sync/ (run: node --test .github/scripts/asana-sync/*.test.js).
+on:
+  issues:
+    types: [opened, closed, reopened]
+  pull_request:
+    types: [opened, ready_for_review, closed, reopened]
+  schedule:
+    - cron: 0 11 * * 1
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report the reconcile changes without writing them
+        type: boolean
+        default: true
+
+concurrency:
+  group:
+    asana-sync-${{ github.event.issue.number || github.event.pull_request.number
+    || 'reconcile' }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ASANA_PAT: ${{ secrets.ASANA_PAT }}
+          DRY_RUN:
+            ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        with:
+          script: |
+            const dir = `${process.env.GITHUB_WORKSPACE}/.github/scripts/asana-sync`;
+            const run = require(`${dir}/main.js`);
+            const { createAsana } = require(`${dir}/asana.js`);
+            await run({
+              github,
+              context,
+              core,
+              asana: createAsana(process.env.ASANA_PAT),
+              dryRun: process.env.DRY_RUN === "true",
+            });

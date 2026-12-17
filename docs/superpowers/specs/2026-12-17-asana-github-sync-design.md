@@ -1,6 +1,6 @@
 # Design: GitHub-to-Asana sync as a GitHub Action
 
-**Date:** 2026-12-17 **Status:** Draft **Issue:** #3468
+**Date:** 2026-12-17 **Status:** Approved **Issue:** #3468
 
 Replaces the 2026-03-17 design, which covered task creation only and dropped the
 `#N |` task-name prefix that repo tooling now keys on.
