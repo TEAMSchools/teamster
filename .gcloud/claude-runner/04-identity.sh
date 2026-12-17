@@ -2,7 +2,7 @@
 # Run by Charlie from the repo root. Compliance and IT review: the service
 # account's whole grant list. Project level it has only bigquery.jobUser;
 # dataEditor sits on its own zz_claude_runner_* datasets; dataViewer on every
-# prod dataset (wider than least privilege, accepted for the pilot; student PII
+# prod dataset, kipp* and dagster_* (wider than least privilege, accepted for the pilot; student PII
 # included). Safe to re-run.
 
 set -euo pipefail
@@ -62,7 +62,9 @@ done
 bq ls --project_id="${host_project}" --max_results=1000 --format=json |
 	jq -r '.[].datasetReference.datasetId' |
 	while read -r dataset; do
-		[[ ${dataset} == zz_* ]] && continue
+		# Prod is dbt output (kipp*) and loader output (dagster_*). Everything
+		# else is CI leftovers, archives, logs, or someone's personal scratch.
+		[[ ${dataset} == kipp* || ${dataset} == dagster_* ]] || continue
 		location=$(bq show --format=prettyjson "${host_project}:${dataset}" | jq -r '.location')
 		grant bigquery.dataViewer "${dataset}" "${location}"
 	done
