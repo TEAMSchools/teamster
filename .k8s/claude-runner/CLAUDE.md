@@ -107,6 +107,10 @@ Claude writes these files and never applies them. Every `kubectl`, `gcloud`,
   which needs `container.clusters.connect`; the orchestrator uses the internal
   IP endpoint. A kubectl timeout against a public IP means a stale kubeconfig
   entry; a 403 from the DNS endpoint means that permission is missing.
+  Authorized networks are on with an empty list, which GKE requires for a
+  private endpoint. Do not add
+  `--enable-authorized-networks-on-private-endpoint`: with the empty list it
+  would likely lock the orchestrator out of the internal endpoint.
 - No NetworkPolicy here covers the 1Password Connect server or operator. Connect
   reaches 1Password on 443 through the NAT.
 - The runner's FQDN allowlist assumes every Anthropic call, the git proxy

@@ -57,7 +57,7 @@ def test_control_plane_has_no_external_endpoint():
     assert dns and creds and close
     # GKE rejects a private-only endpoint unless authorized networks are on.
     assert "--enable-master-authorized-networks" in close.group(0)
-    assert "--master-authorized-networks=" not in text
+    assert not re.search(r"--master-authorized-networks[=\s]", text)
     # kubectl moves to the DNS endpoint before the external IP closes.
     assert text.index("create-auto") < dns.start() < creds.start() < close.start()
 
