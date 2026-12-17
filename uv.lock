@@ -3089,6 +3089,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
+    { name = "certifi" },
     { name = "dagster" },
     { name = "dagster-airbyte" },
     { name = "dagster-cloud" },
@@ -3130,6 +3131,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12.2" },
+    { name = "certifi", specifier = ">=2026.11.20" },
     { name = "dagster", specifier = ">=1.13,<1.14" },
     { name = "dagster-airbyte" },
     { name = "dagster-cloud" },
