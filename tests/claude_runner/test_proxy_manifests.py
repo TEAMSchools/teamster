@@ -50,7 +50,6 @@ ALLOWED_PLACEHOLDERS = {
     "REPLACE_ME_DIRECTORY_GSA",
     "REPLACE_ME_DEANSLIST_HOST",
     "REPLACE_ME_RENLEARN_HOST",
-    "REPLACE_ME_ILLUMINATE_ITEM",
     "REPLACE_ME_ILLUMINATE_HOST",
     "REPLACE_ME_ILLUMINATE_PORT",
     "REPLACE_ME_ILLUMINATE_DBNAME",
@@ -482,7 +481,7 @@ PROD_TITLES = {
     "op-claude-overgrad": "Overgrad API - Newark",
     "op-claude-deanslist": "DeansList API - Newark",
     "op-claude-renlearn-sftp": "RenLearning SFTP Exports - Miami",
-    "op-claude-illuminate-pg": "REPLACE_ME_ILLUMINATE_ITEM",
+    "op-claude-illuminate-pg": "Illuminate ODBC",
     "op-claude-ldap": "Active Directory Service Account",
     "op-claude-ps-tunnel": "PowerSchool SSH - Newark",
     "op-claude-ssh-known-hosts": "SSH Known Hosts",
@@ -504,24 +503,22 @@ def _volume_keys(spec, secret):
     return {
         i["key"]
         for v in spec.get("volumes", [])
-        for src in ([v] if "secret" in v else v.get("projected", {}).get("sources", []))
-        if src.get("secret", {}).get("secretName", src.get("secret", {}).get("name"))
-        == secret
-        for i in src["secret"].get("items", [])
+        if v.get("secret", {}).get("secretName") == secret
+        for i in v["secret"].get("items", [])
     }
 
 
 def _env_keys(spec, secret):
     return {
         e["valueFrom"]["secretKeyRef"]["key"]
-        for c in spec["containers"] + spec.get("initContainers", [])
+        for c in spec["containers"]
         for e in c.get("env", [])
         if e.get("valueFrom", {}).get("secretKeyRef", {}).get("name") == secret
     }
 
 
 def test_proxies_read_prod_field_names(deployments):
-    # prod's keys: dagster-cloud.yaml secretKeyRefs; host_key is the pilot's own.
+    # prod's keys: dagster-cloud.yaml secretKeyRefs.
     # Overgrad and DeansList mount their whole Secret, as prod does.
     by_secret = {}
     for d in deployments.values():
@@ -573,6 +570,9 @@ def test_pgbouncer_builds_its_userlist_from_prod_fields(deployments):
     assert "/etc/illuminate-login/username" in script
     assert "/etc/illuminate-login/password" in script
     assert "exec /usr/bin/pgbouncer" in script
+    # a failed read inside printf's arguments would not trip set -e
+    assert "u=$(q /etc/illuminate-login/username)" in script
+    assert "p=$(q /etc/illuminate-login/password)" in script
     assert not [e for e in c.get("env", []) if "valueFrom" in e]
 
 

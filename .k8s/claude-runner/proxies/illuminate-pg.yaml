@@ -1,8 +1,8 @@
 # PgBouncer holds the Illuminate login. Clients are trusted on the network
 # because the NetworkPolicy lets only the runner pod connect. At start the
 # container writes auth_file from the item's `username` and `password` fields
-# (prod's names). Clients connect as that user with an empty password. The admin console stays off: no
-# admin_users or stats_users, and no Unix socket.
+# (prod's names). Clients connect as that user with an empty password. The
+# admin console stays off: no admin_users or stats_users, and no Unix socket.
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -69,8 +69,10 @@ spec:
               : >"$f"
               chmod 600 "$f"
               q() { sed 's/"/""/g' "$1"; }
-              printf '"%s" "%s"\n' "$(q /etc/illuminate-login/username)" \
-                "$(q /etc/illuminate-login/password)" >"$f"
+              # assignments, not printf arguments, so set -e catches a failed read
+              u=$(q /etc/illuminate-login/username)
+              p=$(q /etc/illuminate-login/password)
+              printf '"%s" "%s"\n' "$u" "$p" >"$f"
               exec /usr/bin/pgbouncer /etc/pgbouncer/pgbouncer.ini
           ports:
             - containerPort: 6432

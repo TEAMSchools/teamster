@@ -138,7 +138,7 @@ are the pilot's own.
 | Overgrad API - Newark                         | `credential`                                                                                                                                                                    |
 | DeansList API - Newark                        | the whole item: one field per school id, plus `subdomain`                                                                                                                       |
 | RenLearning SFTP Exports - Miami              | `username`, `password`. Extra: `host_key`, the proxy's private host key (`ssh-keygen -t ecdsa -b 384 -N '' -f host_key`)                                                        |
-| the item behind prod's `op-illuminate-db`     | `username`, `password`; PgBouncer writes its auth file from them at start. Its title fills `REPLACE_ME_ILLUMINATE_ITEM`                                                         |
+| Illuminate ODBC                               | `username`, `password`; PgBouncer writes its auth file from them at start                                                                                                       |
 | Active Directory Service Account              | `username` (prod's NTLM `DOMAIN\user`, used as the simple-bind name), `password`                                                                                                |
 | PowerSchool SSH - Newark                      | `username`, `password`                                                                                                                                                          |
 | SSH Known Hosts                               | `known_hosts.txt`: the PowerSchool tunnel and `renlearn-sftp` check vendor host keys against it                                                                                 |
@@ -213,7 +213,8 @@ a password_. Do not widen it: no new proxy may pass a credential-changing call.
   `known_hosts_data` is the copy of prod's SSH Known Hosts document, read whole;
   the script refuses an empty file, because an empty value skips upstream
   host-key verification. Unverified: that sshpiper matches the vendor's line
-  inside a multi-host known_hosts.
+  inside a multi-host known_hosts, and that it takes `known_hosts_data` as raw
+  text rather than base64.
 - PgBouncer (`edoburu/pgbouncer`, `v1.26.1-p1`): `auth_type = trust` still needs
   the user in `auth_file`. With no `user=` in `[databases]`, the client's own
   user selects the `auth_file` entry, and its password goes upstream. Empty
