@@ -221,3 +221,33 @@ def test_asset_handle_output_schema():
     result = materialize(assets=[asset_def])
 
     assert result.success
+
+
+def test_avro_test_mode_json_dump_handles_bytes(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from dagster import build_output_context
+    from upath import UPath
+
+    from teamster.core.io_managers import gcs
+
+    monkeypatch.setattr(gcs, "_upload_from_filename", lambda **_: None)
+
+    io_manager = gcs.AvroGCSIOManager(bucket="test", client=MagicMock(), test=True)
+    monkeypatch.setattr(io_manager, "path_exists", lambda _: False)
+
+    schema = {
+        "type": "record",
+        "name": "test",
+        "fields": [{"name": "sIDHistory", "type": ["null", "bytes"]}],
+    }
+    path = UPath("test/bytes_json_dump/data")
+
+    io_manager.dump_to_path(
+        context=build_output_context(),
+        obj=([{"sIDHistory": b"\x01\x05"}], schema),
+        path=path,
+    )
+
+    test_path = UPath("/tmp/dagster/test") / path.with_suffix(".json")
+    assert json.loads(test_path.read_text()) == [{"sIDHistory": "b'\\x01\\x05'"}]
