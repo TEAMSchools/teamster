@@ -11,6 +11,14 @@ models:
       any tier. Apex rows cover only students who tested, so every Apex
       expectation is met. Expectations with a section live in
       `bridge_assessment_expectations_enrollment_scoped`.
+    config:
+      materialized: table
+      meta:
+        dagster:
+          # Cron table instead of an eager view — rationale and tick choice
+          # in fct_assessment_scores_enrollment_scoped. Refs #4821
+          automation_condition:
+            cron_schedule: 30 0,10,13,15,17 * * *
     columns:
       - name: assessment_expectation_key
         data_type: string
@@ -19,6 +27,7 @@ models:
         constraints:
           - type: primary_key
             warn_unsupported: false
+            warn_unenforced: false
         data_tests:
           - unique
 
