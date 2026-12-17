@@ -81,7 +81,15 @@ def test_gsa_roles_match_the_spec():
     assert f"host_project={HOST}" in text
     assert "storage." not in text
     assert "bigquery.dataEditor" in text and "bigquery.dataViewer" in text
-    assert "zz_*" in text
+
+
+def test_prod_viewer_grants_are_an_allowlist():
+    # A denylist let CI schemas, personal datasets, and logs through.
+    loop = _text("04-identity.sh").split("bq ls", 1)[1]
+    assert "[[ ${dataset} == kipp* || ${dataset} == dagster_* ]] || continue" in loop
+    assert "zz_*" not in loop
+    # The project holds well over 1,000 datasets; a lower cap drops prod ones.
+    assert "--max_results=10000" in loop
 
 
 def test_identity_skips_powerschool():
