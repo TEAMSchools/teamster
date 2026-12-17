@@ -187,10 +187,6 @@ async function reconcile(ctx) {
     t,
     fill: L.blankFields(t, itemOf(t), true),
   }));
-  const assign = plan.assign.map((t) => ({
-    t,
-    fill: L.blankFields(t, itemOf(t), false),
-  }));
   const label = (verb, t, fill) =>
     [
       verb,
@@ -208,7 +204,6 @@ async function reconcile(ctx) {
         { data: "Item", header: true },
       ],
       ...complete.map(({ t, fill }) => [label("complete", t, fill), t.name]),
-      ...assign.map(({ t, fill }) => [label("fill", t, fill), t.name]),
       ...plan.nest.map(({ task, parent }) => [
         `nest under #${L.parseTaskNumber(parent.name)}`,
         task.name,
@@ -222,7 +217,6 @@ async function reconcile(ctx) {
     await asana.updateTask(t.gid, { completed: true, ...fill });
     await asana.addToSection(C.SECTIONS.ready, t.gid);
   }
-  for (const { t, fill } of assign) await asana.updateTask(t.gid, fill);
   for (const item of create)
     await createInBacklog(asana, item, item.is_pr, core);
   // A nest Asana refuses must not stop the rest of the run.

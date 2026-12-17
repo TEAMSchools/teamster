@@ -128,43 +128,6 @@ test("blankFields fills only an empty assignee and due date", () => {
   );
 });
 
-test("planReconcile assigns open tasks that have no assignee", () => {
-  const now = new Date("2026-12-17T00:00:00Z");
-  const item = (number, extra) => ({
-    number,
-    html_url: `${repo}/issues/${number}`,
-    title: `t${number}`,
-    state: "open",
-    login: "cbini",
-    created_at: "2026-01-01T00:00:00Z",
-    is_pr: false,
-    draft: false,
-    ...extra,
-  });
-  const task = (n, extra) => ({
-    gid: `g${n}`,
-    name: `#${n} | t`,
-    notes: `${repo}/issues/${n}\ncbini`,
-    assignee: null,
-    ...extra,
-  });
-  const plan = planReconcile({
-    tasks: [task(20), task(21, { assignee: { gid: "1" } }), task(22), task(23)],
-    items: [
-      item(20),
-      item(21),
-      item(22, { login: "someone-else" }),
-      item(23, { state: "closed" }),
-    ],
-    now,
-    windowDays: 30,
-  });
-  assert.deepEqual(
-    plan.assign.map((t) => t.gid),
-    ["g20"],
-  );
-});
-
 test("planReconcile nests open sub-issue tasks that have no parent", () => {
   const now = new Date("2026-12-17T00:00:00Z");
   const item = (number) => ({

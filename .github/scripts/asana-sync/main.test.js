@@ -500,7 +500,7 @@ test("onClosed and onReopened skip dependabot and draft PRs", async () => {
   assert.deepEqual(core.warnings, []);
 });
 
-test("reconcile assigns an open task with no assignee", async () => {
+test("reconcile leaves an open task's blank assignee alone", async () => {
   const asana = fakeAsana([
     {
       gid: "t81",
@@ -516,11 +516,12 @@ test("reconcile assigns an open task with no assignee", async () => {
     fakeCore(),
     { dryRun: false, now },
   );
-  assert.deepEqual(
-    asana.calls.find((c) => c[1] === "t81"),
-    ["update", "t81", { assignee: "6657200933414" }],
+  // A person clears an assignee to put a task back on the shared backlog.
+  assert.equal(
+    asana.calls.some((c) => c[1] === "t81"),
+    false,
   );
-  assert.match(JSON.stringify(core.rows), /assign/);
+  assert.doesNotMatch(JSON.stringify(core.rows), /assign/);
 });
 
 test("onOpened nests a sub-issue under its parent issue's task", async () => {

@@ -70,15 +70,6 @@ function planReconcile({ tasks, items, parents = new Map(), now, windowDays }) {
       new Date(i.created_at).getTime() >= cutoff &&
       !tasked.has(i.number),
   );
-  const assign = tasks.filter((t) => {
-    const item = byNumber.get(parseTaskNumber(t.name));
-    return (
-      item &&
-      item.state === "open" &&
-      blankFields(t, item, false).assignee &&
-      isItemTask(t, item.number, item.html_url)
-    );
-  });
   // Only a task with no parent moves, so one placed by hand stays put.
   const issueTask = (n) => {
     const item = byNumber.get(n);
@@ -92,7 +83,7 @@ function planReconcile({ tasks, items, parents = new Map(), now, windowDays }) {
     if (task && parent && !task.parent && byNumber.get(child).state === "open")
       nest.push({ task, parent });
   }
-  return { complete, create, assign, nest };
+  return { complete, create, nest };
 }
 
 module.exports = {
