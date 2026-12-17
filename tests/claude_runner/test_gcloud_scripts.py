@@ -51,10 +51,15 @@ def test_fqdn_policy_is_enabled_after_create():
 
 def test_control_plane_has_no_external_endpoint():
     text = "\n".join(_commands("03-cluster.sh"))
-    update = re.search(r"clusters update [^\n]*--enable-private-endpoint[^\n]*", text)
-    assert update and "--enable-dns-access" in update.group(0)
-    assert text.index("create-auto") < update.start()
-    assert re.search(r"get-credentials [^\n]*--dns-endpoint", text)
+    dns = re.search(r"clusters update [^\n]*--enable-dns-access", text)
+    creds = re.search(r"get-credentials [^\n]*--dns-endpoint", text)
+    close = re.search(r"clusters update [^\n]*--enable-private-endpoint[^\n]*", text)
+    assert dns and creds and close
+    # GKE rejects a private-only endpoint unless authorized networks are on.
+    assert "--enable-master-authorized-networks" in close.group(0)
+    assert "--master-authorized-networks=" not in text
+    # kubectl moves to the DNS endpoint before the external IP closes.
+    assert text.index("create-auto") < dns.start() < creds.start() < close.start()
 
 
 def test_cluster_uses_the_shared_vpc_subnet():
