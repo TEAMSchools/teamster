@@ -71,7 +71,6 @@ views:
           - response_type_root_description
           - is_replacement
           - is_in_reporting_scope
-          - student_grade_band
           - bucket
           - is_low_25
           - state_test_proficiency
@@ -189,6 +188,7 @@ views:
         includes:
           - grade_level
           - grade_level_band
+          - student_grade_band
           - graduation_year
           - year_in_network
           - is_retained_year

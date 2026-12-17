@@ -103,6 +103,28 @@ cubes:
         meta:
           contains_pii: true
 
+      # STAT's School Lvl. STAT reads grade 9 and up as HS; this stops at 12 so
+      # graduate placeholder rows (grade 99) stay null.
+      - name: student_grade_band
+        description: >-
+          The school level of the student's grade: ES for grades K to 4, MS for
+          grades 5 to 8, HS for grades 9 to 12. Null for preschool and for any
+          grade above 12. A band of the student's own grade, not the level of
+          the school they attend.
+        sql: >-
+          CASE
+            WHEN {CUBE}.grade_level BETWEEN 0 AND 4 THEN 'ES'
+            WHEN {CUBE}.grade_level BETWEEN 5 AND 8 THEN 'MS'
+            WHEN {CUBE}.grade_level BETWEEN 9 AND 12 THEN 'HS'
+          END
+        type: string
+        public: true
+        meta:
+          contains_pii: true
+          ai_context: >-
+            For the school's level, use grade_band. For the K-2, 3-4 and 5-8
+            bands, use grade_level_band.
+
       - name: graduation_year
         description: Student graduation year.
         sql: graduation_year

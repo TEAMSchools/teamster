@@ -370,30 +370,6 @@ cubes:
         meta:
           contains_pii: true
 
-      # STAT's School Lvl (#6667). A fixed mapping of the enrollment's grade,
-      # like grade_level_band on student_school_enrollments. It sits here, not
-      # there, because only this view needs it. Left out of proficiency_rollup:
-      # see the note beside grade_level there.
-      - name: student_grade_band
-        description: >-
-          The school level of the student's own grade: ES for grades K to 4, MS
-          for grades 5 to 8, HS for grade 9 and up. Read from the grade of the
-          enrollment the score belongs to. A band of the student's grade, not
-          the level of the school they attend.
-        sql: >-
-          CASE
-            WHEN {student_school_enrollments.grade_level} >= 9 THEN 'HS'
-            WHEN {student_school_enrollments.grade_level} >= 5 THEN 'MS'
-            WHEN {student_school_enrollments.grade_level} >= 0 THEN 'ES'
-          END
-        type: string
-        public: true
-        meta:
-          contains_pii: true
-          ai_context: >-
-            For the school's level, use grade_band. For the K-2, 3-4 and 5-8
-            bands, use grade_level_band.
-
       # Reads fct_student_subject_status_annual through the
       # student_subjects_annual join, which matches the assessment's
       # bucket_subject, so a score with no bucket subject reads null.
@@ -1884,10 +1860,11 @@ cubes:
           - students.race
           - students.gender_identity
           - student_school_enrollments.grade_level
-          # student_grade_band is left out. It is determined by grade_level, so
-          # it would add no rows, but the student-counted measures that slice by
-          # it cannot be stored here, and a definition change rebuilds every
-          # partition. A pct_proficient query grouped by it reads the fact.
+          # student_school_enrollments.student_grade_band is left out. It is
+          # determined by grade_level, so it would add no rows, but the
+          # student-counted measures that slice by it cannot be stored here,
+          # and a definition change rebuilds every partition. A pct_proficient
+          # query grouped by it reads the fact.
           # is_iep and is_ell are the independent additions (each binary, so at
           # most 2x rows each); they serve the IEP and English learner
           # disparity cuts.
