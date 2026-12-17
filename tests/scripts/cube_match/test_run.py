@@ -264,3 +264,39 @@ def test_report_names_unmapped_filters_as_cube_gaps():
         _dashboard(), FakeCube(), FakeWarehouse(), PUBLISHED, "production", seed=1
     )
     assert "Cube can't filter by Has IEP" in report.render(r)
+
+
+def test_result_json_hides_in_range_when_students_are_masked():
+    rule = dashfile.Rule(
+        id="sc",
+        text="Self-contained students.",
+        higher="dashboard",
+        students="SELECT student_number AS student FROM kipptaf_students.x",
+        expected=(5, 8),
+        kind="deliberate",
+        task=None,
+        sheets=["BAN 1"],
+    )
+    r = run.run(
+        _dashboard(rules=[rule]),
+        FakeCube(),
+        FakeWarehouse(differ=True, rule_students=[f"s{i}" for i in range(1, 8)]),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    assert report.result_json(r)["rules"][0]["in_range"] is None
+
+
+def test_result_json_writes_a_category_not_the_error_text():
+    r = run.run(
+        _dashboard(),
+        FakeCube(fail=True),
+        FakeWarehouse(),
+        PUBLISHED,
+        "production",
+        seed=1,
+    )
+    entry = report.result_json(r)["not_checked"][0]
+    assert entry == {"where": "BAN 1", "why": "Cube error"}
+    assert "member not found" in report.render(r)

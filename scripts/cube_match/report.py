@@ -15,6 +15,24 @@ def mask(n: int) -> int | str:
     return "<10" if 0 < n < 10 else n
 
 
+def category(why: str) -> str:
+    """Return a fixed category for a "not checked" reason, safe to commit.
+
+    The full message can carry a value from a query, so it stays in the
+    terminal report.
+    """
+    text = why.lower()
+    if "rollup" in text:
+        return "Cube used a rollup"
+    if "cube" in text:
+        return "Cube error"
+    if "tableau" in text or "session" in text:
+        return "Tableau error"
+    if "bigquery" in text or "400" in text or "403" in text or "query" in text:
+        return "warehouse error"
+    return "error"
+
+
 def validated(r: RunResult) -> bool:
     """Whether the run supports "validated": nothing unexplained, nothing stale."""
     served_ok = all(s.differing == 0 or s.lag_explains for s in r.served)
@@ -136,11 +154,12 @@ def result_json(r: RunResult) -> dict:
             {
                 "id": res.rule,
                 "students": mask(res.students),
-                "in_range": res.in_range,
+                # An in-range flag beside a masked count would narrow it.
+                "in_range": res.in_range if res.students >= 10 else None,
                 "cells_explained": res.cells_explained,
             }
             for res in r.rules
         ],
         "matching": {"checked": r.matching_checked, "hidden": mask(r.matching_hidden)},
-        "not_checked": [{"where": w, "why": why} for w, why in r.not_checked],
+        "not_checked": [{"where": w, "why": category(why)} for w, why in r.not_checked],
     }
