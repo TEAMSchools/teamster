@@ -1064,6 +1064,7 @@ decisions:
       measure: ba7494dbb087c728ecde4ed964550782a85e28a20a5edff106d6d186297bfc4b
       sheet: 8bc05b9970c586c75a829c747d29cb016f7256a84dfc667e59d6c0a5f22dc142
       definitions: 59db2ae0f6c90d49085889b0d9abedc594c3d7dbd6c7fc40301488638506cdb7
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221587116962575
   - id: litg-12
     comparison: pct_students_by_growth_since_first_period__growth_by_school
     cause:
@@ -1079,6 +1080,7 @@ decisions:
       them. Same question as the growth denominator. 426 rows.
     fingerprints:
       explanation: e4fd24bb9d8e338669938eaa89e73934001ba86b3b194955259ee6ea9f63e726
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221591963854943
   - id: litg-13
     comparison: pct_students_by_growth_since_first_period__growth_by_school
     cause:
@@ -1096,6 +1098,7 @@ decisions:
       no BOY expected-test row. <10 rows.
     fingerprints:
       explanation: e4fd24bb9d8e338669938eaa89e73934001ba86b3b194955259ee6ea9f63e726
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221589946600778
   - id: litg-14
     comparison: pct_students_by_growth_since_first_period__growth_by_school
     cause:
@@ -1113,6 +1116,7 @@ decisions:
       no MOY expected-test row. 14 rows.
     fingerprints:
       explanation: 10351460631f21748f7b2778d018f73ad7a3feb0afd13bc3cd10423e6ccef3ce
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221589946870680
   - id: litg-15
     comparison: pct_students_by_growth_since_first_period__growth_by_school
     cause:
@@ -1130,3 +1134,4 @@ decisions:
       lit-5 and lit-24. 10 rows.
     fingerprints:
       explanation: b0dc867ae7ed5d2e88e6b1710a9a2e3302112c620329157e1bea9f366ba981e5
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221592576723485

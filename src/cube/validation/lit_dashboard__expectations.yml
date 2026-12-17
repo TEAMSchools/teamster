@@ -1520,6 +1520,7 @@ decisions:
       with no ELA section count in the participation denominator. 98 rows.
     fingerprints:
       explanation: 659ec66234d24a257029148f6b69e84030e502ca75c4b447ac5225995741445b
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221587116609987
   - id: lit-25
     comparison: pct_tested__school_overview
     cause:
@@ -1553,6 +1554,7 @@ decisions:
       student counts at. <10 students.
     fingerprints:
       explanation: ea1f51ab0166c9d73faea758bebd7336cece034973e17394cfa9a32179ff4774
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221587922964567
   - id: lit-27
     comparison: pct_tested__school_overview
     cause:
@@ -1569,3 +1571,4 @@ decisions:
       student counts at. <10 students.
     fingerprints:
       explanation: ea1f51ab0166c9d73faea758bebd7336cece034973e17394cfa9a32179ff4774
+    task: https://app.asana.com/1/913513768672/project/1205971774138578/task/1221587922964567
