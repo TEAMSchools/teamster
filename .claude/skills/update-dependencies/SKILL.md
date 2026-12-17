@@ -118,20 +118,24 @@ lands every bump.
 
 1. List them with `mcp__github__search_pull_requests`, query
    `is:open author:app/dependabot`, owner `TEAMSchools`, repo `teamster`.
-   `gh pr list` is denied. Keep the PRs whose head branch starts with
-   `dependabot/github_actions/` or `dependabot/docker/`. Read the head branch
-   with `gh api repos/TEAMSchools/teamster/pulls/<n> --jq .head.ref`.
+   `gh pr list` is denied. Read each PR's head branch with
+   `mcp__github__pull_request_read`, method `get` (`head.ref`); the root
+   CLAUDE.md `gh api` allowlist does not cover it. Keep the PRs whose head
+   branch starts with `dependabot/github_actions/` or `dependabot/docker/`.
 2. `git -C <wt> fetch origin <head-branch-1> <head-branch-2> ...`, naming every
    kept branch.
 3. For each, in `<wt>`:
    `s=$(git rev-parse origin/<head-branch>); git cherry-pick -n "$s" && git commit -C "$s" --reset-author`.
    A plain `git cherry-pick` keeps Dependabot as the author, and commit signing
    then fails with `403 | Author is invalid`. `-C` keeps Dependabot's message.
-   On a conflict, keep the newer version.
+   On a conflict, the commit does not run: keep the newer version in each
+   conflicted file, then
+   `git -C <wt> add -u && git -C <wt> commit -C "$s" --reset-author`.
 4. Do not review release notes for these. CI exercises every workflow and builds
    the image on this PR.
-5. In the PR body, write `Supersedes #N` for each folded PR. After merge, close
-   any of them Dependabot leaves open.
+5. In the PR body, write `Supersedes #N` for each folded PR. Also list each open
+   Dependabot `uv` or `npm` PR whose version this branch already meets or
+   passes. After merge, close any of them Dependabot leaves open.
 
 ## 7. Push and open the PR
 
