@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<workbook version='18.1'>
+  <datasources>
+    <datasource name='Parameters' hasconnection='false' inline='true'>
+      <column caption='Start Window' datatype='string' name='[Parameter 1]' param-domain-type='list' role='measure' type='nominal' value='&quot;BOY&quot;'>
+        <calculation class='tableau' formula='&quot;BOY&quot;' />
+      </column>
+    </datasource>
+    <datasource caption='rpt_tableau__dibels_dashboard' name='federated.abc'>
+      <column caption='Region' datatype='string' name='[region]' role='dimension' type='nominal' />
+      <column caption='Rate' datatype='real' name='[Calculation_1]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='COUNTD(IF [met] THEN [student_number] END) / COUNTD([student_number])' />
+      </column>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='BAN 1'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='rpt_tableau__dibels_dashboard' name='federated.abc' />
+          </datasources>
+          <filter class='categorical' column='[federated.abc].[none:region:nk]'>
+            <groupfilter function='union' user:ui-domain='database' user:ui-enumeration='inclusive' xmlns:user='http://www.tableausoftware.com/xml/user'>
+              <groupfilter function='member' level='[none:region:nk]' member='&quot;Camden&quot;' />
+              <groupfilter function='member' level='[none:region:nk]' member='&quot;Newark&quot;' />
+            </groupfilter>
+          </filter>
+          <filter class='quantitative' column='[federated.abc].[sum:grade_level:qk]' included-values='in-range'>
+            <min>3</min>
+            <max>8</max>
+          </filter>
+        </view>
+        <rows>[federated.abc].[none:region:nk]</rows>
+        <cols>[federated.abc].[usr:Calculation_1:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Unused Sheet'>
+      <table><view /></table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Region Overview'>
+      <zones>
+        <zone h='100' id='1' w='100' x='0' y='0'>
+          <zone h='50' id='2' name='BAN 1' w='50' x='0' y='0' />
+        </zone>
+      </zones>
+    </dashboard>
+    <dashboard name='Old Dashboard'>
+      <zones>
+        <zone h='100' id='3' name='Unused Sheet' w='100' x='0' y='0' />
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='dashboard' name='Region Overview' />
+    <window class='dashboard' hidden='true' name='Old Dashboard' />
+    <window class='worksheet' hidden='true' name='BAN 1' />
+    <window class='worksheet' hidden='true' name='Unused Sheet' />
+  </windows>
+</workbook>

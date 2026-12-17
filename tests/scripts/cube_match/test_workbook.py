@@ -1,0 +1,38 @@
+from pathlib import Path
+
+# trunk-ignore(pyright/reportMissingImports): registered by conftest.py
+from cube_match import workbook
+
+TWB = (Path(__file__).parent / "fixtures" / "small.twb").read_text(encoding="utf-8")
+
+
+def test_reads_sheets_on_published_dashboards():
+    sheets = workbook.read(TWB)
+    assert [s.name for s in sheets] == ["BAN 1"]
+    assert sheets[0].dashboards == ["Region Overview"]
+
+
+def test_filter_values_and_kind():
+    sheet = workbook.read(TWB)[0]
+    by_caption = {f["caption"]: f for f in sheet.filters}
+    assert by_caption["Region"]["kind"] == "categorical"
+    assert by_caption["Region"]["values"] == ["Camden", "Newark"]
+    assert by_caption["Region"]["field"] == "region"
+    assert by_caption["grade_level"]["kind"] == "range"
+    assert by_caption["grade_level"]["values"] == ["3", "8"]
+
+
+def test_calc_formula_text():
+    sheet = workbook.read(TWB)[0]
+    assert sheet.calcs["Rate"].startswith("COUNTD(IF [met]")
+
+
+def test_parameters_are_listed():
+    assert workbook.read(TWB)[0].parameters == ["Start Window"]
+
+
+def test_unhide_touches_only_named_windows():
+    out = workbook.unhide(TWB, ["BAN 1"])
+    assert "<window class='worksheet' name='BAN 1' />" in out
+    assert "<window class='worksheet' hidden='true' name='Unused Sheet' />" in out
+    assert "<window class='dashboard' hidden='true' name='Old Dashboard' />" in out
