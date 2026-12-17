@@ -89,7 +89,7 @@ async function setState(ctx, item, completed, section, lookup) {
   });
   if (!tasks.length) core.warning(`No Asana task found for #${item.number}`);
   for (const t of tasks) {
-    const fill = completed ? L.blankFields(t, item, true) : {};
+    const fill = completed ? L.blankFields(t, item, true) : L.reopenFields(t);
     await asana.updateTask(t.gid, { completed, ...fill });
     await asana.addToSection(section, t.gid);
   }

@@ -42,6 +42,14 @@ function blankFields(task, item, withDue) {
   return out;
 }
 
+// Clears a due date only when it is the completion date this workflow wrote.
+const reopenFields = (task) =>
+  task.due_on &&
+  task.completed_at &&
+  easternDate(task.completed_at) === task.due_on
+    ? { due_on: null }
+    : {};
+
 function planReconcile({ tasks, items, now, windowDays }) {
   const byNumber = new Map(items.map((i) => [i.number, i]));
   const complete = tasks.filter((t) => {
@@ -67,8 +75,7 @@ function planReconcile({ tasks, items, now, windowDays }) {
     return (
       item &&
       item.state === "open" &&
-      !t.assignee &&
-      USER_MAP[item.login] &&
+      blankFields(t, item, false).assignee &&
       isItemTask(t, item.number, item.html_url)
     );
   });
@@ -84,4 +91,5 @@ module.exports = {
   relatedIssueNumber,
   planReconcile,
   blankFields,
+  reopenFields,
 };

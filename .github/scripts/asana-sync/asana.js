@@ -3,7 +3,7 @@ const { isItemTask } = require("./logic");
 
 const BASE = "https://app.asana.com/api/1.0";
 const TASK_FIELDS =
-  "name,notes,completed,assignee.gid,due_on,custom_fields.gid,custom_fields.enum_value.gid";
+  "name,notes,completed,completed_at,assignee.gid,due_on,custom_fields.gid,custom_fields.enum_value.gid";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function createAsana(token, { fetchImpl = fetch, sleep = wait } = {}) {

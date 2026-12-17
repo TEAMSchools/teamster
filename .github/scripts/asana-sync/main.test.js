@@ -299,6 +299,37 @@ test("onClosed warns and passes when no task matches", async () => {
   assert.match(core.warnings.join(), /#61/);
 });
 
+test("onReopened clears only a due date that matches the close, and fills nothing", async () => {
+  const asana = fakeAsana([
+    issueTask(71, {
+      assignee: null,
+      due_on: "2026-12-09",
+      completed: true,
+      completed_at: "2026-12-10T03:22:09Z",
+    }),
+    issueTask(71, {
+      gid: "kept",
+      assignee: null,
+      due_on: "2026-12-20",
+      completed: true,
+      completed_at: "2026-12-10T03:22:09Z",
+    }),
+  ]);
+  await go(
+    asana,
+    ctx("issues", "reopened", {
+      issue: issue(71, { closed_at: "2026-12-10T03:22:07Z" }),
+    }),
+  );
+  assert.deepEqual(
+    asana.calls.filter((c) => c[0] === "update"),
+    [
+      ["update", "i71", { completed: false, due_on: null }],
+      ["update", "kept", { completed: false }],
+    ],
+  );
+});
+
 test("onReopened marks incomplete and moves to Backlog", async () => {
   const asana = fakeAsana([issueTask(70, { completed: true })]);
   await go(asana, ctx("issues", "reopened", { issue: issue(70) }));
