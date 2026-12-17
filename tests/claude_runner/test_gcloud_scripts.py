@@ -166,12 +166,9 @@ def test_builds_use_the_dedicated_account():
 
 
 def test_vpc_sc_rule_is_bigquery_only():
-    rules = yaml.safe_load(_text("vpc-sc-ingress-rule.yaml"))
-    assert len(rules) == 1
-    rule = rules[0]
-    gsa = (
-        "serviceAccount:claude-runner@REPLACE_ME_PILOT_PROJECT.iam.gserviceaccount.com"
-    )
+    rules = yaml.safe_load((GCLOUD_DIR.parent / "vpc-sc/ingress.yaml").read_text())
+    [rule] = [r for r in rules if r["title"] == "claude-runner-bigquery"]
+    gsa = "serviceAccount:claude-runner@teamster-claude-runner.iam.gserviceaccount.com"
     assert rule["ingressFrom"]["identities"] == [gsa]
     ops = rule["ingressTo"]["operations"]
     assert [o["serviceName"] for o in ops] == ["bigquery.googleapis.com"]

@@ -120,7 +120,8 @@
           - method: "*"
     resources:
       - projects/624231820004
-# The Claude runner pilot's sessions (.gcloud/claude-runner/). IAM grants in
+# The Claude runner pilot's sessions (.gcloud/claude-runner/). No key: reached
+# only through workload identity from the claude-runner KSA. IAM grants in
 # 04-identity.sh decide what it can read and write.
 - title: claude-runner-bigquery
   ingressFrom:
