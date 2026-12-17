@@ -54,6 +54,7 @@ def test_control_plane_has_no_external_endpoint():
     update = re.search(r"clusters update [^\n]*--enable-private-endpoint[^\n]*", text)
     assert update and "--enable-dns-access" in update.group(0)
     assert text.index("create-auto") < update.start()
+    assert re.search(r"get-credentials [^\n]*--dns-endpoint", text)
 
 
 def test_cluster_uses_the_shared_vpc_subnet():
